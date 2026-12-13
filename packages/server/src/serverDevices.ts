@@ -22,13 +22,11 @@
 //   server-devices/<id>/vault.json         what tells its vault key, and an account's wrap of it (0709, serverDeviceVault.ts)
 //   server-devices/<id>/keys.json          its secret keys and credentials, each sealed by that key: the files above keep only
 //                                         their public halves, and the hub runs only once its person opens the vault key
-//
-// The folder was `seats/` before 0713, when a server device was called a seat: moved once, as the server starts.
 import { createHash, randomBytes } from 'node:crypto';
 import crypto from 'hypercore-crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, realpath, rename, rm } from 'node:fs/promises';
-import { join, relative, resolve, sep } from 'node:path';
+import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
@@ -197,7 +195,6 @@ export class ServerDevices {
   }
 
   async start(): Promise<void> {
-    await this.moveFolderBefore();
     await mkdir(this.root, { recursive: true, mode: 0o700 });
     try {
       const list = JSON.parse(await readFile(join(this.root, 'index.json'), 'utf8')) as ServerDeviceEntry[];
@@ -213,36 +210,6 @@ export class ServerDevices {
     }
     this.sweep = setInterval(() => void this.sweepNow().catch((e: Error) => this.log(`could not look over the server devices: ${e.message}`)), 60_000);
     this.sweep.unref();
-  }
-
-  /**
-   * Their folder before 0713, when a server device was a seat (`seats/`), moved once, as the server first starts with
-   * this: each one's list of workspaces, which names their folders whole, told where they are now.
-   */
-  private async moveFolderBefore(): Promise<void> {
-    const before = join(this.o.data, 'seats');
-    if (!existsSync(before) || existsSync(this.root)) return;
-    const was = [resolve(before), await realpath(before)];
-    await rename(before, this.root);
-    const now = resolve(this.root);
-    const moved = (path: unknown) => {
-      if (typeof path !== 'string') return path;
-      const from = was.find((w) => path === w || path.startsWith(w + sep));
-      return from === undefined ? path : join(now, relative(from, path));
-    };
-    for (const id of await readdir(this.root).catch(() => [] as string[])) {
-      const list = join(this.root, id, 'workspaces', '.kuraa-workspaces.json');
-      if (!SERVER_DEVICE_ID.test(id) || !existsSync(list)) continue;
-      try {
-        const entries = JSON.parse(await readFile(list, 'utf8')) as { dir?: unknown; repository?: unknown }[];
-        if (!Array.isArray(entries)) continue;
-        const next = entries.map((e) => ({ ...e, dir: moved(e.dir), ...(e.repository !== undefined ? { repository: moved(e.repository) } : {}) }));
-        await writePrivate(list, JSON.stringify(next, null, 2));
-      } catch (e) {
-        this.log(`${id}: its list of workspaces could not be told where they are now (${(e as Error).message})`);
-      }
-    }
-    this.log(`their folder moved, from ${before} to ${this.root}`);
   }
 
   async close(): Promise<void> {
@@ -961,8 +928,7 @@ export class ServerDevices {
     const signing = await serverDeviceKey(join(dir, 'signing.json'));
     const vouched = readVouched(JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')), signing.publicKey.toString('hex'));
     if (!vouched) throw new Error('This server device’s word from its person cannot be read: make this server one of your devices again');
-    // Its key held by the server (0174), where its person's word says so (before 0702); a server made one of their
-    // devices is not.
+    // A device of its person's, by their identity's statement for it (0702), never a key held for them.
     const who: Pick<PeerOptions, 'person' | 'vouched' | 'revokedFile'> = { vouched, person: null, revokedFile: join(dir, 'revoked.json') };
     const hub = await startHub({
       root: join(dir, 'workspaces'),

@@ -38,8 +38,8 @@ export const youType: DocumentType = {
 };
 
 /**
- * The store as one of its devices knows it, for another computer of yours to copy (copyFromDevice): carried in the
- * `kuraa-id:` line (person.ts) with your identity.
+ * The store as one of its devices knows it, for another computer of yours to copy (copyFromDevice): given with the
+ * holder's vouch for it (0454; person.ts, youOf).
  */
 export interface YouSource {
   workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
@@ -690,7 +690,7 @@ export class YouKeeper {
   }
 
   /**
-   * Take your store from another computer of yours (its source came with your identity, in the `kuraa-id:` line):
+   * Take your store from another computer of yours (its source came with the holder's vouch for this one, 0454):
    * the one here, if any, put aside, and what it had filled in where yours has nothing yet. Started at once; done
    * in the background, as the other computer is reached.
    */

@@ -1,5 +1,4 @@
-// One place holds your identity (0454, step 5): Move… between two devices, kept only here where it was copied to
-// several before, and a device seeing the move in a workspace letting its copy go.
+// One place holds your identity (0454, step 5): Move… between two devices, and a move the holder never made (0702, M6).
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,9 +8,10 @@ import crypto from 'hypercore-crypto';
 import { move, moveText, resolve, rotate, vouchCounts, type Move } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { keyFromSecret } from '../src/keys.js';
-import { createPerson, exportPerson, identityKeyOf, identityUnderApp, importPerson, personInfo, readPerson, recoveryFile, signingFile, signingKey, vouchedFile } from '../src/peers/person.js';
-import { adoptLog, keepOnlyHere, moveHere, moveNotMadeHere, moveOffer, movedAway, movedWithout, moveRequest, readMoveRequest, stopMove, takeMove } from '../src/peers/holder.js';
+import { createPerson, identityKeyOf, identityUnderApp, personInfo, readPerson, recoveryFile, signingFile, signingKey, vouchedFile } from '../src/peers/person.js';
+import { adoptLog, moveHere, moveNotMadeHere, moveOffer, movedAway, movedWithout, moveRequest, readMoveRequest, stopMove, takeMove } from '../src/peers/holder.js';
 import { readVouched } from '../src/peers/approvals.js';
+import { vouchedDevice } from './vouchedDevice.js';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'kuraa-one-holder-'));
 const signingOf = async (file: string) => (await signingKey(signingFile(file))).publicKey.toString('hex');
@@ -33,44 +33,12 @@ describe('one place holds your identity (0454)', () => {
     process.env.KURAA_PERSON = before;
   });
 
-  it('is kept only here, where it was copied to several devices: moved to a key made here, and the other copy let go of as it sees the move', async () => {
-    const made = await createPerson('Ada', a);
-    expect(made.only).toBe(true);
-    // Copied to another device before (an older Kuraa, a line pasted): not kept only anywhere.
-    const copied = await importPerson(exportPerson(made), b);
-    expect(copied.only).toBeUndefined();
-    const [sa, sb] = [await signingOf(a), await signingOf(b)];
-
-    const kept = await keepOnlyHere([sa, sb], a);
-    expect(kept.only).toBe(true);
-    expect(kept.publicKey.equals(made.publicKey)).toBe(false);
-    expect(kept.events.at(-1)).toMatchObject({ t: 'mov', from: made.publicKey.toString('hex'), keep: [sa, sb].sort() });
-    // A line copied before the move, pasted on the device keeping it: nothing older replaces it.
-    await expect(importPerson(exportPerson(made), a)).resolves.toMatchObject({ id: made.id });
-
-    // The other device sees the move (a workspace's records): its copy let go of, its own key vouched for first.
-    const healed = await adoptLog(kept.events, b);
-    expect(healed?.secretKey).toBeNull();
-    expect(healed?.publicKey.equals(kept.publicKey)).toBe(true);
-    expect(onFile(b).secretKey).toBeUndefined();
-    const vouched = readVouched(JSON.parse(readFileSync(vouchedFile(b), 'utf8')), sb);
-    expect(vouched?.personKey).toBe(made.publicKey.toString('hex'));
-    // What the old key vouched for counts still, the move keeping that signing key.
-    expect(vouchCounts(resolve(kept.events)!, vouched!.personKey, sb)).toBe(true);
-    // The line from before the move: not the identity's key now, said so.
-    await expect(importPerson(exportPerson(made), b)).rejects.toThrow('from before your identity moved');
-    // Nothing more to take: a log no longer than its own.
-    expect(await adoptLog(kept.events, b)).toBeNull();
-  });
-
   it('is moved by Move…: the new holder asks with a key made there, the holder signs the move, and lets its key go once the new holder signed too', async () => {
     const made = await createPerson('Ada', a);
-    // The other device knows the identity's public half (vouched for, 0454): from a copy let go of here, for the test.
-    await importPerson(exportPerson(made), b);
+    // The other device knows the identity's public half: vouched for by the holder (0454).
+    await vouchedDevice(made, b);
     const sa = await signingOf(a);
     const sb = await signingOf(b);
-    await keepOnlyHere([sa, sb], a);
-    await adoptLog((await readPerson(a))!.events, b);
 
     // On the device to keep it: a key made for it, asked for by its words.
     await expect(moveHere(a)).rejects.toThrow('kept on this device already');
@@ -87,7 +55,6 @@ describe('one place holds your identity (0454)', () => {
     const event = await takeMove(offer, key, b);
     const there = (await readPerson(b))!;
     expect(there.secretKey?.equals(key.secretKey)).toBe(true);
-    expect(there.only).toBe(true);
     expect(existsSync(vouchedFile(b))).toBe(false);
 
     // Back on the old holder: the move taken in, its key let go of; it goes on vouched for.
@@ -145,9 +112,7 @@ describe('one place holds your identity (0454)', () => {
 
   it('is not moved to a device with nowhere to keep its key: an app with no key store', async () => {
     const made = await createPerson('Ada', a);
-    await importPerson(exportPerson(made), b);
-    await keepOnlyHere([], a);
-    await adoptLog((await readPerson(a))!.events, b);
+    await vouchedDevice(made, b);
     // This computer's own identity (identityHome: another file than its own keeps it there).
     process.env.KURAA_PERSON = b;
     identityUnderApp(true, false);

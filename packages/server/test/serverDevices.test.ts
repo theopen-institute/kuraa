@@ -199,38 +199,6 @@ describe('a session run out by time', () => {
   });
 });
 
-describe('their folder before 0713', () => {
-  it('is moved once, from seats/ to server-devices/, each one’s list of workspaces told where they are now', async () => {
-    const data = mkdtempSync(join(tmpdir(), 'kuraa-server-devices-'));
-    dirs.push(data);
-    const old = join(data, 'seats');
-    mkdirSync(join(old, ID, 'workspaces', 'notes'), { recursive: true });
-    writeFileSync(join(old, 'index.json'), JSON.stringify([{ id: ID, person: 'p', name: 'Cy', kind: 'vouched', created: Date.now() }]));
-    const list = (root: string) => join(root, ID, 'workspaces', '.kuraa-workspaces.json');
-    writeFileSync(list(old), JSON.stringify([{ id: 'w', name: 'Notes', dir: join(old, ID, 'workspaces', 'notes'), added: 'now' }, { id: 'x', name: 'Elsewhere', dir: '/srv/elsewhere', added: 'now' }]));
-    const logged: string[] = [];
-    const s = new ServerDevices({ data, server: {} as never, name: 'Test server', peers: {}, log: (m) => logged.push(m) });
-    await s.start();
-    open.push(s);
-    const now = join(data, 'server-devices');
-    expect(existsSync(old)).toBe(false);
-    expect(s.get(ID)?.name).toBe('Cy');
-    expect((JSON.parse(readFileSync(list(now), 'utf8')) as { dir: string }[]).map((e) => e.dir)).toEqual([join(now, ID, 'workspaces', 'notes'), '/srv/elsewhere']);
-    expect(logged.some((m) => m.includes('moved'))).toBe(true);
-  });
-
-  it('is left where both are: the folder of now is read, and nothing of the other', async () => {
-    const data = mkdtempSync(join(tmpdir(), 'kuraa-server-devices-'));
-    dirs.push(data);
-    mkdirSync(join(data, 'seats', ID), { recursive: true });
-    writeFileSync(join(data, 'seats', 'index.json'), JSON.stringify([{ id: ID, person: 'p', name: 'Cy', kind: 'vouched', created: Date.now() }]));
-    mkdirSync(join(data, 'server-devices'), { recursive: true });
-    const { serverDevices: s } = await serverDevices(data);
-    expect(s.get(ID)).toBeNull();
-    expect(existsSync(join(data, 'seats'))).toBe(true);
-  });
-});
-
 describe('an account’s person’s passkeys (0713: one store)', () => {
   it('are their account’s, the server device’s own joined to them once, and back in its folder as the account goes', async () => {
     const data = mkdtempSync(join(tmpdir(), 'kuraa-server-devices-'));

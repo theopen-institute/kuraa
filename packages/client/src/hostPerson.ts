@@ -72,7 +72,6 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
         return said(e);
       }
     },
-    keepHere: () => attempt(() => api.keepIdentityHere()),
     stopMove: () => attempt(() => api.stopMove()),
     revoke: (key, elsewhere) => attempt(() => api.revokeKey(key, elsewhere)),
     confirmDevices: async (keep, remove) => {

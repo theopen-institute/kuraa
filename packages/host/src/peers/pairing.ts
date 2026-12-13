@@ -1,5 +1,5 @@
-// Pairing words (0171): a line that would otherwise be pasted (an invite link, an
-// identity) handed from one computer to another by a short code read out or typed,
+// Pairing words (0171): a line that would otherwise be pasted (an invite link, a
+// server's, a device's request) handed from one computer to another by a short code read out or typed,
 // such as `maple guitar sunset ocean`, while both are online.
 //
 // The code is four words: the first two a nameplate, the others the secret. The
@@ -41,12 +41,12 @@ import { bootstrapNode, useDht } from './dht.js';
 export const PAIR_PROTOCOL = 'kuraa-pair/2';
 
 /** What a code can hand over, by the line's prefix. */
-export type PairKind = 'invite' | 'identity' | 'server' | 'device' | 'move';
+export type PairKind = 'invite' | 'server' | 'device' | 'move';
 /**
  * A server's line (0442): its name, where to reach it, and a pairing with it (serverAdd.ts). A device's (0454): a new
  * device asking your identity's holder to vouch for its key; one asking to hold your identity from now on.
  */
-const PREFIX: Record<PairKind, string> = { invite: 'kuraa-invite:', identity: 'kuraa-id:', server: 'kuraa-server:', device: 'kuraa-device:', move: 'kuraa-move:' };
+const PREFIX: Record<PairKind, string> = { invite: 'kuraa-invite:', server: 'kuraa-server:', device: 'kuraa-device:', move: 'kuraa-move:' };
 const KINDS = new Set<string>(Object.keys(PREFIX));
 /** The kinds answered (0454): the line a request, the redeemer's reply to it, and the offerer's last word to that. */
 const ANSWERED = new Set<PairKind>(['device', 'move']);
@@ -158,13 +158,13 @@ export interface PairOffer {
 }
 
 /**
- * Offer `line` (an invite link or an identity) to whoever types the code made
+ * Offer `line` (an invite link, a server's line, a device's request) to whoever types the code made
  * here, until it is taken, `ms` passes, or ATTEMPTS logins were answered
  * without it being taken. A kind answered (0454): `answer` takes the reply and
  * gives the last word; the offer is taken once it has, and stands if it throws.
  */
 export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms?: number; answer?: (reply: string) => Promise<string> } = {}): PairOffer {
-  if (!line.startsWith(PREFIX[kind])) throw new Error(`Not ${kind === 'invite' ? 'an invite link' : kind === 'server' ? 'a server’s line' : kind === 'identity' ? 'an identity' : 'a device’s request'} (it starts with ${PREFIX[kind]})`);
+  if (!line.startsWith(PREFIX[kind])) throw new Error(`Not ${kind === 'invite' ? 'an invite link' : kind === 'server' ? 'a server’s line' : 'a device’s request'} (it starts with ${PREFIX[kind]})`);
   if (isAnswered(kind) !== !!o.answer) throw new Error(isAnswered(kind) ? 'A device’s request is answered' : 'Only a device’s request is answered');
   const code = makeCode();
   let finish!: (end: OfferEnd) => void;

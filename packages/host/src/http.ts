@@ -723,7 +723,7 @@ export const keysDo = async (fn: () => Promise<unknown>) => {
   try {
     await fn();
   } catch (e) {
-    // The identity's key asked for (0454) stays a 428, for the page to ask for its line.
+    // The identity's key asked for (0454) stays a 428, for the page to say where it is (or ask the server keeping it, 0702).
     throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
   }
 };
@@ -834,17 +834,6 @@ const personRoutes: Route<PersonHere>[] = [
         return { name: c.name, account: c.account, ...(a ? { label: a.label } : {}), ...(site ? { site } : {}), ...(a?.declared.revoke ? { revoke: a.declared.revoke } : {}) };
       }),
     });
-  }),
-  // Your identity kept on this device and nowhere else (0454: copied to several before): moved to a key made here.
-  route('POST', '/api/person/keep-here', async ({ host, res }) => {
-    const before = await hostPerson(host);
-    if (!before.identity) throw new HttpError(404, 'Your identity is not on this device');
-    const keys = await personKeys(host);
-    const keep = await keysKept(host, before.identity.id);
-    await keys.identityAct('keep your identity on this device alone', () => keysDo(async () => void (await keys.keepOnlyHere(keep))));
-    await personChanged(host);
-    host.log('your identity is kept on this device alone now, with a key made here (0454)');
-    send(res, 200, { person: await hostPerson(host) });
   }),
   // A move of your identity this device never made, from the key it holds (0702, M6): stopped by a move of its own at
   // the same place, a dispute, so the one who took the key acts as no one until you recover it with your recovery key.
@@ -1210,7 +1199,6 @@ function wrongPlace(got: import('./peers/pairing.js').PairKind, wanted: import('
   if (wanted === 'server') return 'Those words did not come from a server: on the server, run kuraa-host server pair, and type the words it shows';
   if (got === 'device') return 'Those words come from a device asking to be yours: type them under Settings › You › Add a device…, on the device that holds your identity';
   if (got === 'move') return 'Those words come from a device asking to hold your identity: type them under Settings › You › Move…, on the device that holds it now';
-  if (got === 'identity') return 'Those words carried a whole identity, from an older Kuraa: update it, then add this device from it (Settings › You › Add a device…)';
   return 'Those words carried an invite link: type a code for a link in Add workspace › Join';
 }
 

@@ -1,5 +1,5 @@
 // The client's words for you (0044): this device's name, your keys and who uses this device, pairing words, your
-// identity's line and passkey, your identity in a server's control, the person signed in, and your servers. Each
+// identity's recovery key and passkey, your identity in a server's control, the person signed in, and your servers. Each
 // section made with `messages('core', …, '<section>')` (0269), so a language pack may give its plain strings;
 // strings.ts puts them together as `S`.
 import { messages } from '@kuraa-writer/language-kit';
@@ -41,16 +41,13 @@ export const identityStrings = {
     movingAsks: (name: string) => `${quote(name)} asks to keep your identity.`,
     movingYes: 'Move it there',
     notMoved: (name: string) => `Your identity stays here: ${name} was not given it.`,
-    moved: (name: string) => `Your identity is kept on ${name} now. If you keep its line in a password manager, copy it again from there: the old line no longer works.`,
+    moved: (name: string) => `Your identity is kept on ${name} now.`,
     keepHereInstead: 'Keep your identity on this device…',
     keepHereAbout: 'Type these four words on the device keeping your identity now, in Settings › You › Move your identity…. Your identity is then kept here, with a key made here.',
-    keptHereNow: 'Your identity is kept on this device now. If you keep its line in a password manager, copy it again: the old line no longer works.',
-    onlyAsk: 'Your identity may also be kept on other devices of yours, copied there before. Keep it only on this device: it moves to a key made here, and your other devices go on as devices vouched for.',
-    keepOnly: 'Keep it only here',
+    keptHereNow: 'Your identity is kept on this device now.',
     movedWithout: 'Your identity was moved from this device by a move it never made: someone may have its key. This device kept it. Stop the move now, so that whoever made it cannot act as you, then recover your identity with your recovery key.',
     stopMove: 'Stop the move',
     moveStopped: 'The move is stopped: neither it nor this device can change your identity now. Recover your identity with your recovery key to go on.',
-    keptOnly: 'Your identity is kept only on this device now. If you keep its line in a password manager, copy it again: the old line no longer works.',
     // 0578: renamed while the identity's key is in the system's key store, which Kuraa reads only when you confirm it is you.
     nameToSay: (name: string) => `Your workspaces still show your old name. Your identity says ${quote(name)} to them once you confirm it is you.`,
     sayName: 'Confirm…',
@@ -277,7 +274,7 @@ export const identityStrings = {
     moveOutAbout: 'Take it back from the server, which then deletes your account',
     moveOutTitle: 'Keep your identity on this device',
     moveOutExplain: (server: string) => `${server} gives this device your identity, which moves to a key made here; then it deletes your account. Nothing it kept can act as you after. Your other devices go on as they are.`,
-    movedOut: 'Your identity is kept on this device now. If you keep its line in a password manager, copy it again.',
+    movedOut: 'Your identity is kept on this device now.',
     movedOutRecovery: 'Your identity is kept on this device now, with a new recovery key: save it somewhere safe (Your identity, below).',
     changeEmail: 'Change its address…',
     passkeys: 'Passkeys',

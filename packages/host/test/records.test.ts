@@ -9,8 +9,10 @@ import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink } from '../src/peers/invite.js';
 import { judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Standing } from '../src/peers/records.js';
-import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
-import { eventHash, identityId, incept, move, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
+import { createPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
+import { eventHash, identityId, incept, move, moveText, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
+import { adoptLog, moveOffer } from '../src/peers/holder.js';
+import { vouchedDevice } from './vouchedDevice.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { keyFromSecret } from '../src/keys.js';
 import { makeOp } from '../src/peers/policyOps.js';
@@ -212,18 +214,14 @@ describe('records a device makes about itself', () => {
     expect(await id.personOf(hex(desk))).toBeNull();
   });
 
-  it('an identity: made, exported, imported on another computer, vouching there for that computer’s key', async () => {
+  it('an identity: made, kept, vouching for a computer’s key', async () => {
     const one = join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json');
-    const two = join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json');
     const made = await createPerson('Ada Lovelace', one);
     await expect(createPerson('Ada again', one)).rejects.toThrow('already');
-    expect(exportPerson(made)).toMatch(/^kuraa-id:/);
-    const there = await importPerson(exportPerson(made), two);
-    // Only kuraa-id: lines.
-    await expect(importPerson(exportPerson(made).replace(/^kuraa-id:/, 'kuraa-person:'), two)).rejects.toThrow('Not an identity');
-    expect(there.publicKey.equals(made.publicKey)).toBe(true);
-    expect(there.id).toBe(made.id);
-    expect((await readPerson(two))?.name).toBe('Ada Lovelace');
+    const kept = (await readPerson(one))!;
+    expect(kept.publicKey.equals(made.publicKey)).toBe(true);
+    expect(kept.id).toBe(made.id);
+    expect(kept.name).toBe('Ada Lovelace');
     const { id } = repo();
     await id.found();
     const key = crypto.keyPair();
@@ -473,9 +471,9 @@ describe('recovering an identity', () => {
     // Their word that they have it: saved.
     await recoverySaved(f);
     expect(await recoveryState(f)).toBe('saved');
-    // On another computer, taken from this one: the recovery key is wherever the identity was made, never missing.
+    // On another computer, vouched for by this one: the recovery key is wherever the identity was made, never missing.
     const other = file();
-    await importPerson(exportPerson(made), other);
+    await vouchedDevice(made, other);
     expect(await recoveryState(other)).toBe('saved');
   });
 
@@ -522,20 +520,21 @@ describe('recovering an identity', () => {
     expect(readRecoveryLine((await recoveryLine(second))!).id).toBe(made.id);
     // The old recovery key was used: it recovers nothing again.
     await expect(recoverPerson(line, [], second)).rejects.toThrow('used before');
-    // The first computer's copy, found again, is older: copying the new one there replaces it.
-    const back = await importPerson(exportPerson(p), first);
-    expect(back.publicKey.equals(p.publicKey)).toBe(true);
-    expect(await importPerson(exportPerson(made), first)).toMatchObject({ id: made.id, events: p.events });
+    // The first computer, found again, sees the recovery: it follows it, and lets go of the key it held.
+    const back = await adoptLog(p.events, first);
+    expect(back?.publicKey.equals(p.publicKey)).toBe(true);
+    expect(back?.secretKey).toBeNull();
   });
 
-  it('keeps the recovery key here when the identity’s line after a move is pasted, as it still waits for that key (0473, M3)', async () => {
+  it('keeps the recovery key here when the identity moves to another device, as it still waits for that key (0473, M3)', async () => {
     const f = file();
     const made = await createPerson('Ada', f);
     expect(await recoveryState(f)).toBe('here');
-    // Moved to a key on another device of hers; its line pasted here: the move keeps the recovery key's commitment.
+    // Moved by Move… to a key on another device of hers, seen here: the move keeps the recovery key's commitment.
     const to = crypto.keyPair();
-    const mv = await move(made.events, edSigner({ publicKey: made.publicKey, secretKey: made.secretKey! }), edSigner(to), []);
-    await importPerson(exportPerson({ ...made, publicKey: to.publicKey, secretKey: to.secretKey, events: [...made.events, mv] }), f);
+    const offer = await moveOffer(made, hex(to), [], f);
+    const mv = readEvent({ ...offer.move, keySig: crypto.sign(moveText(offer.move), to.secretKey).toString('hex') })!;
+    expect((await adoptLog([...made.events, mv], f))?.secretKey).toBeNull();
     expect(await recoveryState(f)).toBe('here');
     expect(readdirSync(dirname(f)).some((n) => n.startsWith('recovery.json.replaced-'))).toBe(false);
   });
@@ -556,9 +555,6 @@ describe('recovering an identity', () => {
     expect(a!.publicKey.equals(k.publicKey)).toBe(true);
     expect((await readPerson(f))!.id).toBe(a!.id);
     expect(await recoveryState(f)).toBe('here');
-    // Lines copied by an older kuraa (no log) are refused, to be copied again.
-    const old = `kuraa-id:${Buffer.from(JSON.stringify({ name: 'Old', secretKey: k.secretKey.toString('hex') })).toString('base64url')}`;
-    await expect(importPerson(old, file())).rejects.toThrow('older kuraa');
   });
 });
 

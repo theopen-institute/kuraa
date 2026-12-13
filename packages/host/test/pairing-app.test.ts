@@ -60,7 +60,7 @@ describe('pairing words in the app', () => {
     const made = (await (await post(a, '/api/peers/links', { hours: 1, once: true })).json()) as { link: string };
 
     // Only a link: nothing else is shown as a code for an invite.
-    expect((await post(a, '/api/pair', { kind: 'invite', line: 'kuraa-id:abc' })).status).toBe(400);
+    expect((await post(a, '/api/pair', { kind: 'invite', line: 'kuraa-device:abc' })).status).toBe(400);
     const offered = await post(a, '/api/pair', { kind: 'invite', line: made.link });
     expect(offered.status).toBe(201);
     const { id, code } = (await offered.json()) as { id: string; code: string };
@@ -170,8 +170,8 @@ describe('pairing words in the app', () => {
     expect(JSON.parse(readFileSync(join(homeA, 'person.json'), 'utf8')).secretKey).toBeUndefined();
     process.env.KURAA_PERSON = join(homeB, 'person.json');
     await expect.poll(() => stateOf(b, move.id)).toBe('paired');
-    const holder = ((await (await api(b, '/api/person')).json()) as { person: { identity: { key: string; keyHere: string | null; only: boolean } } }).person.identity;
-    expect(holder).toMatchObject({ keyHere: 'file', only: true });
+    const holder = ((await (await api(b, '/api/person')).json()) as { person: { identity: { key: string; keyHere: string | null } } }).person.identity;
+    expect(holder).toMatchObject({ keyHere: 'file' });
     expect(holder.key).not.toBe(me.person.identity.key);
 
     // Words of a device typed where an invite is wanted: said where they go.

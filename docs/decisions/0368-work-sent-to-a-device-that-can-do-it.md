@@ -322,7 +322,7 @@ offers first.
   next run then starts a fresh session and says why (*"Started afresh for this run: …"*).
 - **Not done:** 0137's full fix for hidden files spelt differently (`PAY.CSV` for `pay.csv` on a case-insensitive
   disk) gives each session a folder of its own made of links. It needs Podman to build and to test, and this computer
-  has none. It waits for a computer that does.
+  has none. It waits for a computer that does. *Done in [0137](0137-before-a-public-release.md#the-fix-as-built).*
 
 ## Step 3, as built (runs elsewhere)
 

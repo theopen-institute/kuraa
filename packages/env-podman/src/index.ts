@@ -1,7 +1,9 @@
 // The Podman environment component: each process runs in a locked-down container.
 //
 //   - the workspace is mounted read-only at /work (read-write only if the policy
-//     allows), with .git hidden; a scratch folder read-write at /scratch; the
+//     allows), with .git hidden, and each folder holding a file hidden from the
+//     document's readers shown as a read-only folder of its own, without it
+//     (standins.ts, 0137); a scratch folder read-write at /scratch; the
 //     engine's files read-only at /kuraa; nothing else of the host is visible
 //   - no network unless the policy allows it
 //   - read-only root file system, a private /tmp, all capabilities dropped,
@@ -44,11 +46,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { statSync, type Dirent } from 'node:fs';
 import { lstat, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { ENVIRONMENTS, parseSize, type Environment, type ImageRecipe, type Mount, type Policy, type SandboxProcess, type StartRequest } from '@kuraa-writer/run-kit';
 import { findExecutable, mappedView } from '@kuraa-writer/run-kit/node';
+import { showHidden, type Shown, type ShownMounts } from './standins.js';
 
 const run = promisify(execFile);
 const OWN_GROUP = process.platform !== 'win32';
@@ -125,11 +128,54 @@ function mountablePath(rel: string): string {
   return rel;
 }
 
+/** A folder of this computer's, as it can go in a --mount option (see mountablePath), or the run is refused. */
+function mountableSource(path: string): string {
+  if (/[,"\x00-\x1f\x7f]/.test(path)) {
+    throw new Error(`Code cannot run here while the workspace is in "${path}": a comma, a quote or a control character in that name keeps a folder holding a hidden file from being shown apart. Move or rename it to run code.`);
+  }
+  return path;
+}
+
+/**
+ * The workspace's mounts: the workspace (or, where its top holds a hidden file, its stand-in), the stand-ins of folders
+ * holding hidden files and the folders in them (standins.ts), and an empty file or folder over each other hidden path.
+ * Deepest last, so each goes over what holds it.
+ */
+function workspaceMounts(workspace: string, policy: Policy, shown?: ShownMounts): string[] {
+  const access = policy.workspace === 'read-write' ? 'rw' : 'ro';
+  const at = (rel: string) => (rel ? `${INSIDE.workspace}/${mountablePath(rel)}` : INSIDE.workspace);
+  const bind = (source: string, rel: string, readonly: boolean) => `--mount=type=bind,source=${mountableSource(source)},destination=${at(rel)}${readonly ? ',readonly' : ''}`;
+  const top = shown?.standIns.find((s) => s.rel === '');
+  const mounts: { rel: string; arg: string }[] = [];
+  for (const s of shown?.standIns ?? []) if (s.rel) mounts.push({ rel: s.rel, arg: bind(s.host, s.rel, true) });
+  for (const rel of shown?.folders ?? []) mounts.push({ rel, arg: bind(join(workspace, rel), rel, access === 'ro') });
+  // Hidden paths: an empty, inaccessible tmpfs over each. notmpcopyup matters:
+  // by default Podman copies what is already at the path into the tmpfs, which
+  // would put a copy of .git inside instead of hiding it.
+  // A file: an empty one in its place, as /dev/null is (the `.git` pointer; any file where no stand-in is made).
+  for (const p of shown ? shown.covered : policy.hide) {
+    const rel = mountablePath(p.replace(/^\/+|\/+$/g, ''));
+    mounts.push({
+      rel,
+      arg: isFile(join(workspace, rel))
+        ? `--mount=type=bind,source=/dev/null,destination=${INSIDE.workspace}/${rel},readonly`
+        : `--mount=type=tmpfs,destination=${INSIDE.workspace}/${rel},tmpfs-size=4k,tmpfs-mode=0,notmpcopyup`,
+    });
+  }
+  const depth = (rel: string) => rel.split('/').length;
+  return [
+    top ? bind(top.host, '', true) : `--volume=${workspace}:${INSIDE.workspace}:${access}`,
+    ...mounts.sort((a, b) => depth(a.rel) - depth(b.rel)).map((m) => m.arg),
+  ];
+}
+
 /** `podman run` arguments for a session, from the policy. */
 export function runArgs(opts: {
   name: string; tag: string; policy: Policy;
   workspace: string; scratch: string; files: string; mounts?: Mount[];
   argv: string[]; cwd: string; env?: Record<string, string>;
+  /** Folders holding hidden files, shown apart (standins.ts); without it, each hidden path is covered by its name. */
+  shown?: ShownMounts;
 }): string[] {
   const { policy } = opts;
   return [
@@ -144,19 +190,7 @@ export function runArgs(opts: {
     '--userns=keep-id',
     '--env=HOME=/tmp',
     ...Object.entries(opts.env ?? {}).map(([k, v]) => `--env=${k}=${v}`),
-    ...(policy.workspace === 'none' ? [] : [
-      `--volume=${opts.workspace}:${INSIDE.workspace}:${policy.workspace === 'read-write' ? 'rw' : 'ro'}`,
-      // Hidden paths: an empty, inaccessible tmpfs over each. notmpcopyup matters:
-      // by default Podman copies what is already at the path into the tmpfs, which
-      // would put a copy of .git inside instead of hiding it.
-      // A file (a document of a narrower audience, 0066): an empty one in its place, as /dev/null is.
-      ...policy.hide.map((p) => {
-        const rel = mountablePath(p.replace(/^\/+|\/+$/g, ''));
-        return isFile(join(opts.workspace, rel))
-          ? `--mount=type=bind,source=/dev/null,destination=${INSIDE.workspace}/${rel},readonly`
-          : `--mount=type=tmpfs,destination=${INSIDE.workspace}/${rel},tmpfs-size=4k,tmpfs-mode=0,notmpcopyup`;
-      }),
-    ]),
+    ...(policy.workspace === 'none' ? [] : workspaceMounts(opts.workspace, policy, opts.shown)),
     `--volume=${opts.scratch}:${INSIDE.scratch}:rw`,
     `--volume=${opts.files}:${INSIDE.files}:ro`,
     ...(opts.mounts ?? []).map((m) => `--volume=${m.host}:${m.inside}:${m.access === 'read-write' ? 'rw' : 'ro'}`),
@@ -399,7 +433,18 @@ export const podmanEnvironment: Environment = {
     cleaned ??= removeOrphans(podman, req.log).catch((e: Error) => req.log(`podman: could not look for containers left behind: ${e.message}`));
     const limit = parseSize(req.policy.disk);
     if (limit === null) throw new Error(`Not a size: "${req.policy.disk}".`);
-    const child = spawn(podman, runArgs({ name, tag, policy: req.policy, workspace: req.workspace, scratch: req.scratch, files: req.files, mounts: req.mounts, argv, cwd, env }), {
+    // Folders holding hidden files, shown apart (0137): beside scratch, which Podman's machine is given too.
+    const shown: Shown | null = req.policy.workspace === 'none' || !req.policy.hide.length
+      ? null
+      : await showHidden(req.workspace, req.policy.hide, join(dirname(req.scratch), 'shown'));
+    let args: string[];
+    try {
+      args = runArgs({ name, tag, policy: req.policy, workspace: req.workspace, scratch: req.scratch, files: req.files, mounts: req.mounts, argv, cwd, env, ...(shown ? { shown } : {}) });
+    } catch (e) {
+      await shown?.remove();
+      throw e;
+    }
+    const child = spawn(podman, args, {
       detached: OWN_GROUP, stdio: ['pipe', 'pipe', 'pipe'],
     });
     // Writing to a process that has gone fails; the engine finds out from `exited`, and the host must not crash.
@@ -457,9 +502,10 @@ export const podmanEnvironment: Environment = {
       });
     }, MEASURE_MS);
     watch.unref();
-    const exited = ended.then((r) => {
+    const exited = ended.then(async (r) => {
       using--;
       clearInterval(watch);
+      await shown?.remove();
       return reason ? { ...r, reason } : r;
     });
     const proc: SandboxProcess = {
@@ -467,6 +513,7 @@ export const podmanEnvironment: Environment = {
       // Exactly one SIGINT, to the process in the container.
       interrupt: () => void run(podman, ['kill', '--signal=SIGINT', name]).catch((e: Error) => req.log(`podman kill: ${e.message}`)),
       kill,
+      ...(shown?.standIns.length ? { refresh: () => shown.refresh() } : {}),
     };
     return proc;
   },

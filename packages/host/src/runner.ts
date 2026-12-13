@@ -25,7 +25,7 @@ import {
   DEFAULT_POLICY, parseSize,
   type ChunkOutput, type ComponentContext, type Engine, type EngineSession, type Environment, type EnvironmentStatus,
   type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunResult,
-  type Tool, type ToolUse,
+  type SandboxProcess, type Tool, type ToolUse,
 } from '@kuraa-writer/run-kit';
 import { emptiedDir, readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { ChunkRef, MadeFrom, RunRecord, RunStep } from '@kuraa-writer/run-kit';
@@ -218,10 +218,13 @@ interface Session {
   /** The workspace paths hidden from it (besides the policy's own), once it has been told them: as it opens. */
   hide: string[] | null;
   /**
-   * Which file on disk each hidden path was as it opened (hideStamps): a file replaced since (a save writes a new file
-   * and renames it over the old; a checkout does the same) is no longer covered by what hides it (0137).
+   * Which file or folder on disk each hidden path was as it opened (hideStamps): one replaced since (a save writes a new
+   * file and renames it over the old; a checkout does the same) is no longer covered by what hides it (0137), unless
+   * the environment shows the session the workspace afresh before each run (`processes`' refresh).
    */
-  hideStamps: string | null;
+  hideStamps: string[] | null;
+  /** The environment's processes started for it that see the workspace, while they run: refreshed before each run. */
+  processes: SandboxProcess[];
   /** When it last ran something, as a count of the host's runs: the one unused longest makes room for another. */
   usedAt: number;
   info: RunSessionInfo;
@@ -1074,7 +1077,7 @@ export class Runner {
     this.makeRoom(path);
     const s: Session = {
       key, path, id: randomBytes(6).toString('hex'), engine, environment: this.env!,
-      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, hideStamps: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
+      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, hideStamps: null, processes: [], usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
     };
     this.sessions.set(key, s);
     this.setInfo(s, 'starting', null);
@@ -1120,8 +1123,24 @@ export class Runner {
     s.hideStamps = await hideStamps(this.o.root, hide);
     // Restarted, left idle or closed while that was asked (0136): opened now, its process would be nobody's to stop.
     if (s.dropped) throw new Error('The session was stopped before it started.');
+    // Its processes kept as the environment starts them, to be shown the workspace afresh before each run (0137).
+    const environment = ctx.environment;
+    const watched: Environment = Object.assign(Object.create(environment) as Environment, {
+      start: async (req: Parameters<Environment['start']>[0], options: unknown) => {
+        const proc = await environment.start(req, options);
+        if (req.policy.workspace !== 'none') {
+          s.processes.push(proc);
+          void proc.exited.then(() => {
+            const i = s.processes.indexOf(proc);
+            if (i >= 0) s.processes.splice(i, 1);
+          });
+        }
+        return proc;
+      },
+    });
     const session = engine.open({
       ...ctx,
+      environment: watched,
       policy: { ...ctx.policy, hide: [...ctx.policy.hide, ...hide] },
       scratch,
       install: (refs) => this.installPackages(engine.id, refs, byNow()),
@@ -1212,13 +1231,23 @@ export class Runner {
     if (s.hide) {
       const hide = await this.unlessCancelled(job, this.hiddenNow(path));
       const changed = hide.length !== s.hide.length || hide.some((p, i) => p !== s.hide![i]);
-      // Or a file it hides was replaced on disk since it opened (0137): what hid the old one does not cover the new.
-      const replaced = !changed && s.hideStamps !== null && (await this.unlessCancelled(job, hideStamps(this.o.root, hide))) !== s.hideStamps;
-      if (this.sessions.get(s.key) === s && (changed || replaced)) {
-        this.forget(s, 'stopped', changed ? 'Stopped: which files this document’s code may read has changed.' : 'Stopped: a file this document’s code may not read was saved, so its session starts afresh.');
+      // Where the environment shows the session each folder holding a hidden file as a folder of its own, made again
+      // before each run (0137), a hidden file replaced on disk is still not in it: only a hidden folder's matters.
+      const shownAfresh = s.processes.length > 0 && s.processes.every((p) => p.refresh);
+      // Or something it hides was replaced on disk since it opened (0137): what hid the old one does not cover the new.
+      const replaced = !changed && s.hideStamps !== null && replacedSince(s.hideStamps, await this.unlessCancelled(job, hideStamps(this.o.root, hide)), shownAfresh);
+      // Shown the workspace as it is now; a folder added or taken away beside a hidden file only a new session shows.
+      const unshown = !changed && !replaced && !(await this.unlessCancelled(job, refreshed(s.processes)));
+      if (this.sessions.get(s.key) === s && (changed || replaced || unshown)) {
+        const why = changed
+          ? ['Stopped: which files this document’s code may read has changed.', 'what it may not see has changed', 'which files this document’s code may read has changed']
+          : replaced
+            ? ['Stopped: a file this document’s code may not read was saved, so its session starts afresh.', 'a file it may not see was replaced', 'a file this document’s code may not read was saved']
+            : ['Stopped: a folder was added or taken away beside a file this document’s code may not read, so its session starts afresh.', 'a folder beside a file it may not see was added or taken away', 'a folder was added or taken away beside a file this document’s code may not read'];
+        this.forget(s, 'stopped', why[0]!);
         await this.stopSession(s);
-        this.o.log(`stopped the ${s.engine.id} session for ${path}: ${changed ? 'what it may not see has changed' : 'a file it may not see was replaced'}`);
-        afresh = changed ? 'which files this document’s code may read has changed' : 'a file this document’s code may not read was saved';
+        this.o.log(`stopped the ${s.engine.id} session for ${path}: ${why[1]}`);
+        afresh = why[2]!;
       }
       s = this.sessionFor(path, job.engine);
     }
@@ -1371,17 +1400,33 @@ export class Runner {
 }
 
 /**
- * Which file or folder on disk each hidden path is now (its device and inode), in one string to compare (0137): a path
- * replaced (a new file renamed over it, a folder moved away and made again) is another, and what was put over the old
- * one in a session no longer covers it. One gone is said as gone.
+ * Which file or folder on disk each hidden path is now (whether a folder, its device and inode), to compare (0137): a
+ * path replaced (a new file renamed over it, a folder moved away and made again) is another, and what was put over the
+ * old one in a session no longer covers it. One gone is said as gone.
  */
-async function hideStamps(root: string, hide: string[]): Promise<string> {
+async function hideStamps(root: string, hide: string[]): Promise<string[]> {
   const out: string[] = [];
   for (const rel of hide) {
     const st = await lstat(join(root, rel)).catch(() => null);
-    out.push(st ? `${st.dev}:${st.ino}` : '-');
+    out.push(st ? `${st.isDirectory() ? 'd' : 'f'}:${st.dev}:${st.ino}` : '-');
   }
-  return out.join(',');
+  return out;
+}
+
+/**
+ * Whether a hidden path is another on disk than it was (hideStamps, for the same paths). A file's change is passed
+ * over where the session's folders holding hidden files are made afresh before each run (`filesShownAfresh`): a file
+ * replaced is left out of them as the one before was. A folder's never is: an empty one lies over the old.
+ */
+export function replacedSince(before: string[], now: string[], filesShownAfresh: boolean): boolean {
+  if (before.length !== now.length) return true;
+  return before.some((b, i) => b !== now[i] && !(filesShownAfresh && !b.startsWith('d') && !now[i]!.startsWith('d')));
+}
+
+/** Show each process the workspace as it is now (SandboxProcess.refresh); false where one can only be by a new one. */
+async function refreshed(processes: SandboxProcess[]): Promise<boolean> {
+  const all = await Promise.all(processes.map((p) => (p.refresh ? p.refresh().catch(() => false) : Promise.resolve(true))));
+  return all.every(Boolean);
 }
 
 /** The most folders looked into to find those hidden whole: past it, each file is hidden by its own name. */

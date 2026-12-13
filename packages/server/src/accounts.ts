@@ -129,8 +129,8 @@ export interface Account {
    */
   serverCopy?: string;
   /**
-   * Whether a passcode mailed to its address may add a passkey (0702: their choice, off unless they or the server's
-   * admins chose it): whoever reads that mail can act as them then.
+   * Whether a passcode mailed to its address may add a passkey (0702: their choice; unset, on where the server keeps a
+   * recovery key, 0709, else off unless the server's admins chose it): whoever reads that mail can act as them then.
    */
   emailPasskeys?: boolean;
   devices: AccountDevice[];
@@ -511,16 +511,20 @@ export class Accounts {
     if (!(Math.abs(this.now() - at) < ASKED_WITHIN_MS)) throw new AccountRefused(403, 'Asked too long ago: see that this computer’s clock is right');
     const message = what ? accountAskMessage(this.o.serverKey, account.email, what, at) : accountGivenMessage(this.o.serverKey, account.email, at);
     if (typeof body.sig !== 'string' || !verifyHex(body.key, message, body.sig)) throw new AccountRefused(403, 'Not signed by that device');
-    // Each signed ask taken once (0709): one seen on its way (a proxy's log, a copy of the request) is not asked again.
-    const now = this.now();
-    for (const [sig, when] of this.seenAsks) {
-      if (now - when <= 2 * ASKED_WITHIN_MS) break;
-      this.seenAsks.delete(sig);
-    }
-    if (this.seenAsks.has(body.sig)) throw new AccountRefused(403, 'This ask was made already: ask again');
-    if (this.seenAsks.size >= 100_000) this.seenAsks.delete(this.seenAsks.keys().next().value!);
-    this.seenAsks.set(body.sig, now);
+    this.once(body.sig);
     return account;
+  }
+
+  /** A device's signed ask taken once (0709): one seen on its way (a proxy's log, a copy of the request) is not taken again. */
+  private once(sig: string): void {
+    const now = this.now();
+    for (const [seen, when] of this.seenAsks) {
+      if (now - when <= 2 * ASKED_WITHIN_MS) break;
+      this.seenAsks.delete(seen);
+    }
+    if (this.seenAsks.has(sig)) throw new AccountRefused(403, 'This ask was made already: ask again');
+    if (this.seenAsks.size >= 100_000) this.seenAsks.delete(this.seenAsks.keys().next().value!);
+    this.seenAsks.set(sig, now);
   }
 
   /** Devices' signed asks taken lately, by signature, oldest first: none taken twice while it would still be good. */
@@ -884,7 +888,15 @@ export class Accounts {
    * server's admins did for every account; and for an account with no passkey at all, which nothing else reaches.
    */
   private byMail(account: Account): boolean {
-    return !!this.o.emailPasskeys || account.emailPasskeys === true || !account.passkeys?.length;
+    return !!this.o.emailPasskeys || this.mineByMail(account) || !account.passkeys?.length;
+  }
+
+  /**
+   * Its person's own choice of passkeys added by mail: on unless they turned it off, where the server keeps a recovery
+   * key (0709: there mail alone restores an account, as accounts are for); else off unless they turned it on.
+   */
+  private mineByMail(account: Account): boolean {
+    return account.emailPasskeys ?? this.recovers;
   }
 
   /** An account's passkeys, and how passkeys may be added, for a device of its person's (0702), signed for that. */
@@ -895,7 +907,7 @@ export class Accounts {
     const vaulted = isVaulted(account.key);
     return {
       passkeys: (account.passkeys ?? []).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, byEmail: p.byEmail === true, unlocks: !vaulted || !!account.vault?.[p.id] || !!this.byServer(account) })),
-      emailPasskeys: { mine: account.emailPasskeys === true, server: !!this.o.emailPasskeys },
+      emailPasskeys: { mine: this.mineByMail(account), server: !!this.o.emailPasskeys },
       ...(sealed ? { vault: sealed } : {}),
     };
   }
@@ -1128,12 +1140,16 @@ export class Accounts {
    * is removed as lost, and one kept once would give the devices after an old secret, which finds no one; a device
    * removed is no longer one of the account's, so it hands nothing.
    */
-  async keepYou(body: { email?: unknown; you?: unknown; key?: unknown; sig?: unknown }): Promise<{ kept: boolean }> {
+  async keepYou(body: { email?: unknown; you?: unknown; key?: unknown; at?: unknown; sig?: unknown }): Promise<{ kept: boolean }> {
     const email = emailOf(body.email);
     const account = email ? (await this.load())[email] : undefined;
     const you = youOf(body.you);
     if (!account || !you || typeof body.key !== 'string' || !account.devices.some((d) => d.key === body.key)) throw new AccountRefused(403, 'Not a device of this account');
-    if (typeof body.sig !== 'string' || !verifyHex(body.key, accountYouMessage(this.o.serverKey, account.email, JSON.stringify(body.you)), body.sig)) throw new AccountRefused(403, 'Not signed by that device');
+    // Signed with when, within five minutes of now, and taken once (0709): a copy sent again puts back nothing handed before.
+    const at = typeof body.at === 'number' ? body.at : Number.NaN;
+    if (!(Math.abs(this.now() - at) < ASKED_WITHIN_MS)) throw new AccountRefused(403, 'Asked too long ago: see that this computer’s clock is right');
+    if (typeof body.sig !== 'string' || !verifyHex(body.key, accountYouMessage(this.o.serverKey, account.email, JSON.stringify(body.you), at), body.sig)) throw new AccountRefused(403, 'Not signed by that device');
+    this.once(body.sig);
     if (account.you && JSON.stringify(account.you) === JSON.stringify(you)) return { kept: false };
     account.you = you;
     await this.save();

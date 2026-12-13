@@ -288,7 +288,8 @@ which only that app can use; nobody is to be given that code.
 Passkeys are listed in Settings › You (*Passkeys*, under the server keeping your identity), where one is removed
 (never the last), and another added by **Add a passkey…**, which opens the server's page with a link good once, for a
 few minutes: a passkey is added only from a device of yours ([0702](../decisions/0702-one-holder-and-devices.md)). A
-passcode to the address adds one only where its person chose that there (*A code mailed to … can add a passkey*), or
+passcode to the address adds one only where its person chose that there (*A code mailed to … can add a passkey*: on
+at first where the server keeps a recovery key, below, off at first where it does not), or
 the server's admins chose it for every account (*A code mailed to an account's address adds a passkey* in Accounts,
 or `--accounts-email-passkeys`): whoever reads that mail can then act as them. Passcodes and the page's codes are six digits; a passcode
 works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day

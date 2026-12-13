@@ -185,8 +185,8 @@ export const claimsMessage = (workspace: string, lost: string, person: string) =
 export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][]) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places)));
 /** What a signing key signs to say it is held by a server (0174): it changes nothing about the workspace from then on. */
 export const heldMessage = (key: string) => Buffer.from(signedText('kuraa-held', key));
-/** What a device signs to hand the server keeping its person's identity their settings' workspace (0611); `you` as JSON. */
-export const accountYouMessage = (server: string, email: string, you: string) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex')));
+/** What a device signs to hand the server keeping its person's identity their settings' workspace (0611); `you` as JSON, `at` when (0709). */
+export const accountYouMessage = (server: string, email: string, you: string, at: number) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex'), at));
 /** What the identity signs to tell the server keeping it that a device of theirs was removed (0611). */
 export const accountGoneMessage = (server: string, person: string, key: string) => Buffer.from(accountGoneText(server, person, key));
 /**

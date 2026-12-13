@@ -53,6 +53,11 @@ accounts alone, that mail restores everything (below).
    new passkey; a passkey with no PRF is accepted and opens by that copy each time. Without a recovery key, accounts fall
    back to *sign in only*: a passkey added by mail signs in and opens nothing (the page says so), every passkey needs a
    PRF, and the server says so as it starts and in the app's server settings. *Built.*
+   **Mail adds a passkey by default there** (the owner): where the server has a recovery key, each account's own choice
+   of passkeys added by mail (*A code mailed to … can add a passkey*, 0702) is on until its person turns it off, so mail
+   restores an account without the admins choosing it for everyone (`--accounts-email-passkeys` still does, and then no
+   account can turn it off). Turned off, a passcode asked for is answered by a note, no code. Without a recovery key it
+   stays off until its person turns it on, as 0702 has it. *Built.*
 4. **A server made your device keeps *sign in only*.** No mail path: losing every passkey means making the server your
    device again from one of your devices. *Built.*
 5. **The held guards gone** (2.2): `answerSeat`, `yourKeysNow`/`yourKeysCut`, and the local refusals in policyMaking,
@@ -123,7 +128,10 @@ while you are away.
   the folder layout is known (`credentials/`).
 - **A key pinned on first proof:** the app trusts the first key a server's page proves; one later that differs is
   refused, but the first contact still rests on TLS.
-- **`/you` and `/devices/forget` asks carry no time,** and are not taken once only: sent again, they do the same again.
+- **`/devices/forget` carries no time** and may be sent again: it only forgets again a device already forgotten. `/you`
+  (your settings' workspace handed to the server) is signed with its time and taken once, as the other device asks are,
+  so a copy of an old one cannot put back what was handed before (the text it signs is `kuraa-account-you-2`: an app
+  from before cannot hand it to a server from after, nor the other way, until both are updated). *Built.*
 
 ## Later
 

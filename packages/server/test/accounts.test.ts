@@ -277,9 +277,10 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(x.a.offered.recovers).toBe(false);
     await expect(x.a.create({ proof: (await prove(x, 'bea@example.org')).proof, name: 'Bea', recovery: recoveryHalf() }, passkey(), null)).rejects.toEqual(refusal(400));
 
-    // With one: the server's copy opens it, for a passkey added by mail (given its own wrap) and for one with no PRF.
+    // With one: the server's copy opens it, for a passkey added by mail (given its own wrap) and for one with no PRF. Mail
+    // adds a passkey there without the admins choosing it for everyone: each account's own choice, on at first.
     const recoveryKey = randomBytes(32);
-    const y = accounts({ emailPasskeys: true, recoveryKey });
+    const y = accounts({ recoveryKey });
     const ada = await made(y);
     const lost = passkey();
     const restored = await y.a.addPasskey((await prove(y, ada.account.email)).proof, ...withPrf(lost));
@@ -295,6 +296,14 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     await expect(copy.unlock(there, plain.id, null)).rejects.toEqual(refusal(403));
     expect((await copy.unlock(there, lost.id, prfOfKey(lost))).secret).toEqual(opened.secret);
     expect(readFileSync(y.file, 'utf8')).not.toContain(recoveryKey.toString('hex'));
+
+    // Its person turned that off (Settings › You): mail adds no passkey then, recovery key or not.
+    const kept = JSON.parse(readFileSync(y.file, 'utf8')) as { accounts: Record<string, { emailPasskeys?: boolean }> };
+    kept.accounts[ada.account.email]!.emailPasskeys = false;
+    writeFileSync(y.file, JSON.stringify(kept));
+    const off = { ...y, a: y.make() };
+    await expect(prove(off, ada.account.email)).rejects.toEqual(refusal(400));
+    expect(off.mails.at(-1)!.text).toContain('Your account adds passkeys only from a device of yours');
   });
 
   it('mails an address at most once a minute, and only at the domains offered', async () => {
@@ -407,11 +416,16 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const first = await made(x);
     const firstKey = first.asked.key;
     const you = { workspace: { id: 'w1', secret: 's' }, from: { key: 'k', name: 'Laptop' }, seal: 'ab'.repeat(32) };
-    const sig = (body: unknown, key = firstKey) => crypto.sign(accountYouMessage(SERVER, 'ada@example.org', JSON.stringify(body)), key.secretKey).toString('hex');
+    const sig = (body: unknown, key = firstKey, at = x.clock.now) => crypto.sign(accountYouMessage(SERVER, 'ada@example.org', JSON.stringify(body), at), key.secretKey).toString('hex');
     const stranger = crypto.keyPair();
-    await expect(x.a.keepYou({ email: 'ada@example.org', you, key: stranger.publicKey.toString('hex'), sig: sig(you, stranger) })).rejects.toEqual(refusal(403));
-    await expect(x.a.keepYou({ email: 'ada@example.org', you, key: firstKey.publicKey.toString('hex'), sig: sig({ ...you, workspace: { id: 'w2' } }) })).rejects.toEqual(refusal(403));
-    expect(await x.a.keepYou({ email: 'ada@example.org', you, key: firstKey.publicKey.toString('hex'), sig: sig(you) })).toEqual({ kept: true });
+    await expect(x.a.keepYou({ email: 'ada@example.org', you, key: stranger.publicKey.toString('hex'), at: x.clock.now, sig: sig(you, stranger) })).rejects.toEqual(refusal(403));
+    await expect(x.a.keepYou({ email: 'ada@example.org', you, key: firstKey.publicKey.toString('hex'), at: x.clock.now, sig: sig({ ...you, workspace: { id: 'w2' } }) })).rejects.toEqual(refusal(403));
+    const handed = { email: 'ada@example.org', you, key: firstKey.publicKey.toString('hex'), at: x.clock.now, sig: sig(you) };
+    expect(await x.a.keepYou(handed)).toEqual({ kept: true });
+    // A copy of that ask, sent again, is not taken (0709); nor one signed long ago.
+    await expect(x.a.keepYou(handed)).rejects.toEqual(refusal(403, 'This ask was made already: ask again'));
+    const old = x.clock.now - 10 * 60_000;
+    await expect(x.a.keepYou({ ...handed, at: old, sig: sig(you, firstKey, old) })).rejects.toEqual(refusal(403));
 
     const phone = await device();
     const r = await x.a.signIn({ grant: await granted(x, first.account, 'sign-in'), device: phone.said('Phone') });
@@ -420,10 +434,11 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(r.you).toEqual({ workspace: { id: 'w1', secret: 's' }, from: { key: 'k', name: 'Laptop' } });
     expect(x.mails.at(-1)!.subject).toBe('Phone signed in to your account on Field server');
     await keepVouched(r.vouched, phone.asked, phone.file);
-    // The same again changes nothing; its secret made anew (a device removed as lost, 0702, M11) replaces it.
-    expect(await x.a.keepYou({ email: 'ada@example.org', you, key: firstKey.publicKey.toString('hex'), sig: sig(you) })).toEqual({ kept: false });
+    // The same again, asked anew, changes nothing; its secret made anew (a device removed as lost, 0702, M11) replaces it.
+    x.clock.now += 1000;
+    expect(await x.a.keepYou({ email: 'ada@example.org', you, key: firstKey.publicKey.toString('hex'), at: x.clock.now, sig: sig(you) })).toEqual({ kept: false });
     const anew = { ...you, workspace: { id: 'w1', secret: 't' } };
-    expect(await x.a.keepYou({ email: 'ada@example.org', you: anew, key: firstKey.publicKey.toString('hex'), sig: sig(anew) })).toEqual({ kept: true });
+    expect(await x.a.keepYou({ email: 'ada@example.org', you: anew, key: firstKey.publicKey.toString('hex'), at: x.clock.now, sig: sig(anew) })).toEqual({ kept: true });
     expect((await x.a.signIn({ grant: await granted(x, first.account, 'sign-in'), device: phone.said('Phone') })).you).toEqual({ workspace: { id: 'w1', secret: 't' }, from: { key: 'k', name: 'Laptop' } });
     // Signing in again on the same device mails nothing more.
     const mailed = x.mails.length;

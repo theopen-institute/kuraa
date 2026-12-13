@@ -152,9 +152,10 @@ export function offerYou(o: { origin: string; email: string; source: () => Promi
         try {
           const { key: server } = await serverInfo(o.origin);
           const signing = await o.signing();
-          const sig = crypto.sign(accountYouMessage(server, o.email, JSON.stringify(you)), signing.secretKey).toString('hex');
+          const at = Date.now();
+          const sig = crypto.sign(accountYouMessage(server, o.email, JSON.stringify(you), at), signing.secretKey).toString('hex');
           const key = signing.publicKey.toString('hex');
-          await callAccount(o.origin, '/you', { email: o.email, you, key, sig });
+          await callAccount(o.origin, '/you', { email: o.email, you, key, at, sig });
           return true;
         } catch (e) {
           o.log(`your account: your settings' workspace was not handed to ${o.origin}: ${(e as Error).message}`);

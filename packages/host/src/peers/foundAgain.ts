@@ -56,11 +56,14 @@ export const genesisOf = (workspace: string, person: string, signer: string) => 
 export function foundedRecords(records: MemberRecord[], entries: Map<string, PolicyEntry>, policy: Policy, pin: string | null, personOfKey: (key: string) => string | null): { here: Founding | null; elsewhere: { founder: string; owner: string; genesis: string } | null } {
   let here: MemberRecord | null = null;
   let elsewhere: MemberRecord | null = null;
+  // Pinned to a fresh start (0712): the genesis it goes on from, which the founded record names.
+  const root = pin ? entries.get(pin)?.op : undefined;
+  const genesis = root?.t === 'start' ? root.from : pin;
   for (const r of records) {
     if (r.kind !== 'founded') continue;
-    if (r.subject === pin) {
+    if (r.subject === genesis) {
       // Signed by the key that signed the genesis: its founder's word, no one else's.
-      if (entries.get(pin)?.signer === r.signer && (!here || r.at > here.at)) here = r;
+      if (entries.get(genesis)?.signer === r.signer && (!here || r.at > here.at)) here = r;
       continue;
     }
     const founder = personOfKey(r.signer!);

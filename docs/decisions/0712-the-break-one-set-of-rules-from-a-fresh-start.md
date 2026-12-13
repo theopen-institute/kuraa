@@ -1,0 +1,87 @@
+---
+status: proposed
+area: people
+changes: [0121, 0174, 0504, 0702, 0708, 0711]
+---
+# 0712 · The break: one set of rules, from a fresh start the owner signs
+
+> Changes [0121](0121-server-review.md), whose `rules` operations made every past version of the rules live in the
+> judging code (12 to 22 by now); [0504](0504-the-policy-settled.md), whose base is chosen by the earliest time its
+> maker wrote on it; [0174](0174-keys-a-server-holds-change-no-one.md), whose `held` keys are still judged;
+> [0702](0702-one-holder-and-devices.md), whose dispute takes every device of a person out; and
+> [0708](0708-four-holes-in-the-identity-closed.md) and [0711](0711-only-those-who-may-invite-let-people-in.md), whose
+> rules 21 and 22 become the only rules.
+
+**Status: asked for by the owner (2026-12-13), the break of the identity review after 0708: its items 4.1 and 4.2,
+with 3.1, 3.3 and the rest of 2.2. Proposed; built in the steps below, each merged on its own.**
+
+## What is there
+
+Every device judges a workspace's whole policy, each operation by the rules in force where it falls: versions 12 to 22
+are all live, in about 34 branches across 13 files, with the record kinds, links and keys of older ways kept for them
+(`held`, `add`, `remove`, `witness`, unbound links, a second way of telling whose a key is before rules 17). What the
+policy starts from (its base, 0504) is the earliest one a device of the owner's or a founder's says it made, by its
+own clock. A key no longer its person's is out in six ways (`cut`, `formerly`, `dropped`, `cutoffs`, `takenOut`,
+`removedBefore`), with two meanings of a cutoff. An identity in dispute takes every device of its person out of every
+workspace until they recover.
+
+## What is decided
+
+The owner chose (2026-12-13) **a fresh start the owner signs**, over judging the old history again by today's rules
+(which would have put out anyone let in under looser rules: by a member's device before 0711, by a link with no key of
+its own, or a device never confirmed in Settings › You). No one's place changes.
+
+1. **The fresh start (`start`).** The owner's device signs, as one policy operation, the workspace's policy as it
+   stands: its owner, groups and roles, permissions, spaces, servers, keys dropped and their cutoffs, links unlinked
+   and used, publications, those taken out, and the base its order goes on in (3.1: named by the owner, never chosen by
+   a clock). A device checks it once, by the old rules (step 1), and from then on pins it as it pins a genesis: what
+   came before is not judged again, and only what comes after is, by one set of rules. Links made before it let no one
+   in (their grant names the old genesis); the owner makes new ones.
+2. **One set of rules** (4.1): those of 22 (statements only, 0702; revocations by what their revoker saw, 0708; only
+   those who may invite let people in, 0711), with no `rules` operation and no version to judge by. What the old ways
+   kept goes: `held`, `add`, `remove` and `witness` records, links with no key of their own and those from before 0050,
+   the clock's word on the workspace's secret, the identities' `kuraa-id` lines kept for tests, an identity on several
+   devices (`only` false), and the server's paths for older keys, sealing and codes.
+3. **One record for a key cut off** (4.2): a key out from a point, with the commits that still count as its, for a
+   drop, a revocation, a recovery and a person taken out alike; the six sets become one.
+4. **A dispute keeps what both sides kept** (3.3, the owner's choice): while an identity is in dispute, every device
+   either side's change keeps among its person's still counts; nothing either side vouches for or revokes with the
+   identity's key counts until a recovery settles it; admins still block a device in their workspace. No lapse, and no
+   admin vouching for anyone.
+5. **What is left of `held`** (2.2): judging by it, and the data it reads, go with step 2.
+
+## Steps
+
+1. **The fresh start.** *Built.* The `start` operation (start.ts); a device of the owner's makes it once every device
+   of the owner's own has its statement, the maker first (below), and before any invite link it makes, so no link is
+   made under a genesis about to be left; every device checks it by the rules as they are now (`whyNotFollow`), then
+   pins it, the base's order too (`pinIn`); joins, links and the order go on from it, and its owner's and admins count
+   as ever admins; the base it names begins the base's chain (3.1). The old judging stays, to check a start and to judge
+   a workspace not yet started. Protocol 23, the oldest synced with too, so no device of before carries on from the old
+   genesis.
+2. **One set of rules from the start.** *Built:* after a start, every operation is judged by this build's rules (22)
+   alone, and a `rules` operation changes nothing; from rules 17 on, `held` and `witness` records already count for
+   nothing, so a started workspace reads none of the old ways, and a link with no key of its own lets no one in. The
+   code of the old ways (the record kinds, links, versions' branches and paths of (2) and (5), roughly 600 to 800
+   lines) still judges a workspace not yet started, and checks its start: it goes with step 5.
+3. **One record for a key cut off** (4.2).
+4. **A dispute keeps what both sides kept** (3.3). *Built:* while an identity is in dispute (kel.ts), a device its log
+   vouched for before the fork counts where either side's change keeps it; a vouch or revocation since, by any key of
+   the identity's, counts for nothing until a recovery settles it.
+5. **The old judging gone**, once every workspace in use has its start (a release later): the module that checks one
+   removed, with the old ways' code (step 2), and a workspace without a start opened only to be begun again by its owner.
+
+## Decided as it was planned
+
+The owner, 2026-12-13:
+
+- **The start does not wait for devices not yet confirmed** in Settings › You. The owner's device makes it once its own
+  devices speak the new protocol; a device not confirmed counts for nothing after the start until its person confirms
+  it, and is back then. Waiting could stall for good on a lost device no one confirms. (Step 1 makes the start at rules
+  16 too, then.)
+- **As built, it waits for the owner's own.** Another person's device not confirmed comes back through its person's
+  settings, where its statement is made; but a device of the owner's would be shut out of the owner's settings (a
+  workspace like any, its owner its only person) before it could take its statement there. So the owner's device makes
+  the start once every device of the owner's own is confirmed: in Settings › You, as before 0712 to raise the rules.
+- **A workspace whose owner's device does not come back** before step 5 is founded again by an admin, as since 0688:
+  their device begins it again from its copy in the owner's place, and gives the others their places back as they come.

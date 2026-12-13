@@ -64,7 +64,7 @@ describe('pairing words in the app', () => {
     const offered = await post(a, '/api/pair', { kind: 'invite', line: made.link });
     expect(offered.status).toBe(201);
     const { id, code } = (await offered.json()) as { id: string; code: string };
-    expect(code).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
+    expect(code).toMatch(/^[a-z]+ [a-z]+ [a-z]+ [a-z]+$/);
     expect(await stateOf(a, id)).toBe('waiting');
 
     const h = await startHub({ root: temp('kuraa-pair-hub-'), hosts: { timings: FAST }, peers });

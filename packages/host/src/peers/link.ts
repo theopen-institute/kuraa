@@ -111,9 +111,11 @@ export const CONTROL = 'kuraa/control/1';
  * judge the policy otherwise, so the two sync only while the workspace's rules
  * are older); 22: 0711 (rules 22: a join by a link counts only where someone who
  * could have made the link let its holder in: an older device would judge the
- * policy otherwise, so the two sync only while the workspace's rules are older).
+ * policy otherwise, so the two sync only while the workspace's rules are older);
+ * 23: 0712's break (a fresh start of the policy, `start`, which an older device
+ * would drop as unreadable, and judge on from the old genesis: MIN_PROTOCOL).
  */
-export const PROTOCOL = 22;
+export const PROTOCOL = 23;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -128,8 +130,10 @@ export const PROTOCOL = 22;
  * calls it under its key of the week for a stranger; a hello says why. 20 since
  * 0702's break: nothing older is carried forward (no older version vouches the
  * old way for a key that new devices would count, nor drops their statements).
+ * 23 since 0712's break: a device from before can't read a workspace's fresh
+ * start, and would judge what follows it otherwise.
  */
-export const MIN_PROTOCOL = 20;
+export const MIN_PROTOCOL = 23;
 
 /**
  * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those

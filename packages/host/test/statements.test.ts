@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { DEVICE_RULES } from '../src/peers/policy.js';
+import { DEVICE_RULES, KNOWN_RULES } from '../src/peers/policy.js';
 import { createPerson, readPerson, signingKey, signingFile, vouchFor } from '../src/peers/person.js';
 import { keepVouched, requestKey } from '../src/peers/holder.js';
 import { boxKeys } from '../src/boxKey.js';
@@ -82,7 +82,7 @@ describe('your devices stated afresh (0702)', () => {
 
   type Me = { person: { identity: { id: string } | null; keys: { key: string; thisComputer: boolean; stated: boolean }[] } };
 
-  it('states a device vouched for the old way once its holder confirms it, raising your settings to rules 17', async () => {
+  it('states a device vouched for the old way once its holder confirms it; then your settings start afresh (0712)', async () => {
     // Ada's identity, held on the laptop.
     const laptopFile = join(temp('kuraa-stated-ada-'), 'person.json');
     const ada = await createPerson('Ada', laptopFile);
@@ -93,7 +93,8 @@ describe('your devices stated afresh (0702)', () => {
     await keepVouched(vouchFor(ada, desk, ada.name), { key: asked.key, pending: asked.pending }, desktopFile);
     expect((await readPerson(desktopFile))?.secretKey).toBeNull();
 
-    // The desktop's settings, founded there, which the laptop takes: at 16, as the desktop is no device of Ada's from 17.
+    // The desktop's settings, founded there, which the laptop takes: at 16, as the desktop is no device of Ada's from 17,
+    // and not started afresh (0712) while a device of their owner's has no statement, which it would shut out.
     const desktop = await computer('Desktop', desktopFile);
     const laptop = await computer('Laptop', laptopFile);
     await laptop.you.join((await desktop.you.source())!);
@@ -111,10 +112,12 @@ describe('your devices stated afresh (0702)', () => {
     // Its statement, in Ada's settings by its key, naming its box.
     expect((await laptop.you.statements())?.[desk]).toMatchObject({ id: ada.id, box });
 
-    // Taken by the desktop as its vouch, said in the workspace: a device of Ada's from 17, and the settings raised.
+    // Taken by the desktop as its vouch, said in the workspace: every device of Ada's stated, and her settings started
+    // afresh, judged by the latest rules, the desktop a device of hers there.
     await until(() => (JSON.parse(readFileSync(join(desktopFile, '..', 'vouched.json'), 'utf8')) as { box?: string }).box === box, 60_000, 'the desktop to take its statement');
     await until(async () => (await listed())?.stated === true, 60_000, 'the desktop stated in Ada’s settings');
-    await until(async () => (await rules()) === DEVICE_RULES, 60_000, 'Ada’s settings raised to rules 17');
+    await until(async () => (await rules()) === KNOWN_RULES, 60_000, 'Ada’s settings started afresh');
+    expect((await laptop.you.host!.host.peers!.node.identity.personOf(desk))?.key).toBe(ada.id);
     // Still the desktop's own key, the same identity.
     expect(hex((await signingKey(signingFile(desktopFile))).publicKey)).toBe(desk);
     expect((await readPerson(desktopFile))?.id).toBe(ada.id);

@@ -7,7 +7,7 @@ import * as z from 'zod';
 import type { KeyPair } from '../keys.js';
 import { commit, hexKey, parsed, signature, sortedUnique } from './shapes.js';
 import { signedList, signedText } from '@kuraa-writer/kernel/signed';
-import { WORKSPACE, type Role } from './policy.js';
+import { WORKSPACE, type Perm, type Publication, type Role } from './policy.js';
 
 const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 
@@ -51,7 +51,49 @@ export type PolicyOp =
    * a space, which `space` names; `version`, the commit of the file's history it shows.
    */
   | { t: 'publish'; id: string; path: string; space?: string; version: string; kind: 'document' }
-  | { t: 'unpublish'; id: string };
+  | { t: 'unpublish'; id: string }
+  /**
+   * The fresh start (0712): the owner's word for the workspace's policy as it stands, from which it is judged from now
+   * on, by one set of rules; `from`, the genesis (or start) it goes on from. A device that has checked it pins it as it
+   * pins a genesis: nothing before it is judged again.
+   */
+  | { t: 'start'; from: string; state: StartState };
+
+/**
+ * A workspace's policy as a fresh start says it (0712): each list sorted, so that it is said one way. Links are not in
+ * it: every link made before it names the genesis it went on from, and lets no one in after it.
+ */
+export interface StartState {
+  owner: string;
+  /** Each group, and its people and groups by role. */
+  groups: [string, [string, Role][]][];
+  perms: [string, Perm][];
+  spaces: [string, { audience: string[]; by: string }][];
+  /** Servers' signing keys (0099). */
+  servers: string[];
+  /** Signing keys dropped (0072), with the commits they signed that still count. */
+  dropped: [string, string[]][];
+  /** People out of the workspace, with the commits of theirs that still count (gate.ts). */
+  cutoffs: [string, string[]][];
+  /** Of those, the people taken out by someone else (0702, M13). */
+  takenOut: string[];
+  publications: Publication[];
+  /** Publications' IDs unpublished, gone for good (0268). */
+  unpublished: string[];
+  /** The base its order goes on in (0504), as the owner names it (0712: never chosen by a clock); none, none yet. */
+  base?: string;
+}
+
+/** A start's state as it is signed: its fields in one order, so that every device reads the same text. */
+export function startStateText(s: StartState): string {
+  const perm = (p: Perm) => ({ ...(p.write ? { write: p.write } : {}), ...(p.read ? { read: p.read } : {}), ...(p.space ? { space: p.space } : {}) });
+  const publication = (p: Publication) => ({ id: p.id, path: p.path, space: p.space, version: p.version, kind: p.kind, by: p.by, op: p.op });
+  return JSON.stringify({
+    owner: s.owner, groups: s.groups, perms: s.perms.map(([path, p]) => [path, perm(p)]), spaces: s.spaces.map(([id, x]) => [id, { audience: x.audience, by: x.by }]),
+    servers: s.servers, dropped: s.dropped, cutoffs: s.cutoffs, takenOut: s.takenOut, publications: s.publications.map(publication), unpublished: s.unpublished,
+    ...(s.base ? { base: s.base } : {}),
+  });
+}
 
 /** A policy operation as a record carries it (records.ts, kind `policy`). */
 export interface PolicyEntry {
@@ -84,6 +126,7 @@ function encodeOp(op: PolicyOp): string {
     case 'admit': return signedText('admit', op.link, op.key);
     case 'publish': return signedText('publish', op.id, op.path, op.space ?? '-', op.version, op.kind);
     case 'unpublish': return signedText('unpublish', op.id);
+    case 'start': return signedText('start', op.from, startStateText(op.state));
   }
 }
 
@@ -170,6 +213,27 @@ const cutoff = sortedUnique(commit).optional();
 const who = z.string().regex(whoTest);
 const writers = (o: { min?: number } = {}) => sortedUnique(z.string().regex(writerTest), o);
 
+/** Whether a list of pairs is sorted by their first part, each said once. */
+const firstsAscending = (list: readonly (readonly [string, unknown])[]) => list.every((v, i) => i === 0 || list[i - 1]![0] < v[0]);
+/** Whether a list is sorted by ID, each said once. */
+const idsAscending = (list: readonly { id: string }[]) => list.every((v, i) => i === 0 || list[i - 1]!.id < v.id);
+const heads = sortedUnique(commit);
+const permShape = z.object({ write: writers({ min: 1 }).optional(), read: writers({ min: 1 }).optional(), space: spaceId.optional() });
+/** A start's state (0712), each list sorted and said once. */
+const startState = z.object({
+  owner: hexKey,
+  groups: z.array(z.tuple([group, z.array(z.tuple([who, role])).refine(firstsAscending)])).refine(firstsAscending),
+  perms: z.array(z.tuple([z.string().refine((p) => isRulePath(p) || /^h:[0-9a-f]{64}$/.test(p)), permShape])).refine(firstsAscending),
+  spaces: z.array(z.tuple([spaceId, z.object({ audience: writers({ min: 1 }), by: hexKey })])).refine(firstsAscending),
+  servers: sortedUnique(hexKey),
+  dropped: z.array(z.tuple([hexKey, heads])).refine(firstsAscending),
+  cutoffs: z.array(z.tuple([hexKey, heads])).refine(firstsAscending),
+  takenOut: sortedUnique(hexKey),
+  publications: z.array(z.object({ id: publicationId, path: z.string().min(1), space: spaceId.nullable(), version: commit, kind: z.literal('document'), by: hexKey, op: hexKey })).refine(idsAscending),
+  unpublished: sortedUnique(publicationId),
+  base: hexKey.optional(),
+});
+
 /** A policy operation as it travels (0163), checked for shape (not for who may make it). */
 export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('genesis'), admins: sortedUnique(hexKey), legacy: z.literal(false) }),
@@ -200,6 +264,7 @@ export const policyOp = z.discriminatedUnion('t', [
     // A file in a space is named by its hash, and only it (0268): who does not read it learns nothing of its name.
     .refine((o) => (o.space !== undefined) === o.path.startsWith('h:')),
   z.object({ t: z.literal('unpublish'), id: publicationId }),
+  z.object({ t: z.literal('start'), from: hexKey, state: z.lazy(() => startState) }),
 ]);
 
 /** An operation from elsewhere, checked for shape (not for who may make it); null if it is not one. */

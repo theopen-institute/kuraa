@@ -17,7 +17,7 @@ import { ANOTHER_COPY_HERE } from '../src/peers/peers.js';
 import { decodeLink } from '../src/peers/invite.js';
 import { peerCommand } from '../src/peers/cli.js';
 import { standardManifests } from '@kuraa-writer/features';
-import { ADA, BO, FAST, NOTES, PIXEL, SLOW, api, connect, deviceOfSomeone, dirs, file, follow, git, head, hosts, insertAt, inviteFrom, joinWorkspace, pair, people, personFor, repo, signingKeyFor, signingKeys, start, swarmOf, testnet, together, until } from './peers-setup.js';
+import { ADA, BO, FAST, NOTES, PIXEL, SLOW, api, connect, deviceFileFor, deviceOfSomeone, dirs, file, follow, git, head, hosts, insertAt, inviteFrom, joinWorkspace, pair, people, personFor, repo, signingKeyFor, signingKeys, start, swarmOf, testnet, together, until } from './peers-setup.js';
 
 describe('someone who lost their identity (0686)', () => {
   it('an admin gives a new identity of theirs their place: groups, roles, permissions and spaces; the old one out; shown as continuing it', async () => {
@@ -667,6 +667,9 @@ describe('equal members, and forks', () => {
   // joined showed the link and no longer the proof, so only the device that let it in, and those that heard, knew it.
   it('let in a device that joined through another, gone offline before the rest heard of it', async () => {
     const { a, b, dirA, dirB } = await pair();
+    // Bo an admin, who could have made Ada's link, so his device lets its holder in (0711: a member's leaves it to them).
+    await a.host.peers!.setRole((await personFor(dirB)).id, 'admin');
+    await until(async () => (await b.host.peers!.people()).admin, 15_000, 'Bo an admin on his device');
     // Bo's device is off while Ada invites Joe and lets him in; then hers is off too.
     await b.close();
     hosts.splice(hosts.indexOf(b), 1);
@@ -679,7 +682,7 @@ describe('equal members, and forks', () => {
     expect(git(dirB, 'remote').split('\n')).not.toContain('joe');
     // Joe and Bo meet: Bo's device, which has not heard of Joe, lets him in by the link he holds, as Ada's did.
     const said: string[] = [];
-    const again = await startHost({ manifests: standardManifests, features: [searchFeature], dir: dirB, timings: FAST, peers: { bootstrap: testnet.bootstrap as never, signing: signingKeyFor(dirB), person: await personFor(dirB) }, log: (m) => said.push(m) });
+    const again = await startHost({ manifests: standardManifests, features: [searchFeature], dir: dirB, timings: FAST, peers: { bootstrap: testnet.bootstrap as never, signing: signingKeyFor(dirB), person: await personFor(dirB), personFile: deviceFileFor(dirB) }, log: (m) => said.push(m) });
     hosts.push(again);
     const c = await start(dirC);
     const joeKey = (await c.host.peers!.status()).device.key;
@@ -721,6 +724,9 @@ describe('equal members, and forks', () => {
     const b = await start(dirB);
     const bKey = b.host.peers!.node.myKey;
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === bKey && d.online), 15_000, 'Bo’s device online on Ada’s');
+    // Bo an admin, who could have made the link, so his device lets people in by it (0711).
+    await a.host.peers!.setRole((await personFor(dirB)).id, 'admin');
+    await until(async () => (await b.host.peers!.people()).admin, 15_000, 'Bo an admin on his device');
     // Ada's device away: Joe joins by the same link, let in by Bo's.
     await a.close();
     hosts.splice(hosts.indexOf(a), 1);

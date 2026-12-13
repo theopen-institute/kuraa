@@ -1440,6 +1440,11 @@ export class PeerNode {
   /** Signed records (records.ts): each taken if its signer may make it, whoever passed it on (gossip.ts, takeRecords). */
   private async takeRecords(link: PeerLink, records: unknown[]): Promise<void> {
     await this.gossiping.takeRecords(link, records);
+    // A fresh start of the policy among them (0712), the owner's: pinned, and the topics and members as it has them.
+    if (!this.o.joining && (await this.identity.followStart((m) => this.o.log(m)).catch(() => false))) {
+      void this.retopic();
+      void this.membersChanged().catch((e: Error) => this.logUnlessClosing(e));
+    }
     this.keepBase();
     await this.confirmHeld(link);
   }

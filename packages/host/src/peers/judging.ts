@@ -5,7 +5,7 @@
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { ADMIT_RULES, KNOWN_RULES, PUBLISHING_RULES, Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
-import { CHANGES_WORKSPACE, admittedGrantMessage, boundGrantMessage, linkProofMessage, spaceIdFor, type PolicyEntry } from './policyOps.js';
+import { CHANGES_WORKSPACE, admittedGrantMessage, boundGrantMessage, linkProofMessage, spaceIdFor, type PolicyEntry, type StartState } from './policyOps.js';
 
 export interface PolicyContext {
   workspace: string;
@@ -40,7 +40,8 @@ export interface PolicyContext {
  * as the records before it in the order say (who.ts, policyInOrder); else `ctx` for all.
  */
 export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (e: PolicyEntry, rules: number) => PolicyContext): Policy {
-  const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && e.op.t === 'genesis') : undefined;
+  // What it is judged from: the genesis it is pinned to, or a fresh start (0712), pinned as a genesis is.
+  const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && (e.op.t === 'genesis' || e.op.t === 'start')) : undefined;
   if (!genesis) return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
   // Each one's past: what a revoked key's revoker, or a held key's marks, had seen is asked of it.
   const place = new Map<string, number>([[genesis.id, 0]]);
@@ -48,7 +49,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
   const ops: PolicyEntry[] = [];
   const seen = new Set<string>();
   for (const e of order) {
-    if (e.op.t === 'genesis' || seen.has(e.id) || !e.parents.length || !e.parents.every((p) => anc.has(p))) continue;
+    if (e.op.t === 'genesis' || e.op.t === 'start' || seen.has(e.id) || !e.parents.length || !e.parents.every((p) => anc.has(p))) continue;
     seen.add(e.id);
     const at = ops.length + 1;
     const bits = new Uint32Array((at >>> 5) + 1);
@@ -63,10 +64,13 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     ops.push(e);
   }
   if (ops.length > OPERATIONS_KEPT_MOST) throw new PolicyTooLarge(ops.length);
-  const everAdmins = new Set<string>(genesis.op.t === 'genesis' ? genesis.op.admins : []);
-  const nonceSpaces = new Set<string>();
-  const env: Env = { ctx, grants: new Map(), rules: 12, everAdmins, nonceSpaces };
   const s = freshState(genesis);
+  // From a fresh start (0712): one set of rules, this build's, and no `rules` to say otherwise; its admins and owner
+  // those ever made admins, and every space it holds one no one makes again.
+  const started = genesis.op.t === 'start';
+  const everAdmins = new Set<string>(genesis.op.t === 'genesis' ? genesis.op.admins : started ? [s.owner, ...[...s.groups.get(WORKSPACE)!].filter(([, r]) => r === 'admin').map(([w]) => w)] : []);
+  const nonceSpaces = new Set<string>(started ? s.spaces.keys() : []);
+  const env: Env = { ctx, grants: new Map(), rules: started ? KNOWN_RULES : 12, everAdmins, nonceSpaces, started };
   const judged: PolicyEntry[] = [];
   const counted = new Set<string>();
   const clashes: Clash[] = [];
@@ -82,7 +86,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     if (!who) continue;
     const cut = c.cutKey?.(e.signer);
     if (cut && !cut.some((h) => h === e.id || anc.get(h)?.has(e.id))) continue;
-    if (env.rules >= 14) {
+    if (env.rules >= 14 && !started) {
       const held = CHANGES_WORKSPACE.has(op.t) ? c.heldKey?.(e.signer) : op.t === 'join' ? c.heldKey?.(op.granter) : undefined;
       if (held && !held.every((heads) => heads.some((h) => h === e.id || anc.get(h)?.has(e.id)))) continue;
     }
@@ -106,12 +110,12 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     else if (op.t === 'owner') everAdmins.add(op.who);
     else if (op.t === 'join' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(who);
     else if (op.t === 'space' && op.nonce) nonceSpaces.add(op.id);
-    env.rules = Math.min(s.rules, KNOWN_RULES);
+    if (!started) env.rules = Math.min(s.rules, KNOWN_RULES);
   }
   clashes.sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0));
   const parents = new Set(ops.flatMap((e) => e.parents));
   const heads = [genesis, ...ops].filter((e) => !parents.has(e.id)).map((e) => e.id).sort();
-  const cutoffs = new Map<string, string[]>();
+  const cutoffs = new Map<string, string[]>(genesis.op.t === 'start' ? genesis.op.state.cutoffs.filter(([who]) => !s.groups.get(WORKSPACE)!.has(who)) : []);
   const appliedSet = new Set(s.applied);
   for (const e of judged) {
     const op = e.op;
@@ -122,7 +126,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, cutoffs, takenOut: s.takenOut,
     spaces: s.spaces, owner: s.owner, dropped: s.dropped, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
     unlinked: new Set([...s.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: s.servers,
-    rulesVersion: s.rules, publications: s.publications,
+    rulesVersion: s.rules, publications: s.publications, unpublished: s.unpublished,
   });
 }
 
@@ -200,6 +204,7 @@ interface State {
 const view = (s: State, workspace: string) => new Policy({ groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers });
 
 function freshState(genesis: PolicyEntry): State {
+  if (genesis.op.t === 'start') return startedState(genesis.id, genesis.op.state);
   const groups = new Map<string, Map<string, Role>>([[WORKSPACE, new Map()]]);
   const admins = genesis.op.t === 'genesis' ? genesis.op.admins : [];
   for (const id of admins) groups.get(WORKSPACE)!.set(id, 'admin');
@@ -208,6 +213,18 @@ function freshState(genesis: PolicyEntry): State {
     groups, perms: new Map(), spaces: new Map(), owner: admins[0] ?? '', usedLinks: new Map(), applied: [genesis.id], dropped: new Map(),
     unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(), admitters: new Map(), servers: new Set(), wasServer: new Set(), rules: 12,
     publications: new Map(), unpublished: new Set(), takenOut: new Set(),
+  };
+}
+
+/** The state a fresh start says (0712), to judge what comes after it by. */
+function startedState(id: string, st: StartState): State {
+  const groups = new Map<string, Map<string, Role>>(st.groups.map(([g, list]) => [g, new Map(list)]));
+  if (!groups.has(WORKSPACE)) groups.set(WORKSPACE, new Map());
+  return {
+    groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by }])), owner: st.owner,
+    usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped), unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(),
+    admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers), rules: KNOWN_RULES,
+    publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
   };
 }
 
@@ -251,10 +268,15 @@ interface Env {
   everAdmins: Set<string>;
   /** Spaces made with a nonce (0121): their IDs their makers'. */
   nonceSpaces: Set<string>;
+  /** Judged from a fresh start (0712): by one set of rules, this build's. */
+  started: boolean;
 }
 
-/** Whether a join's grant is signed, checked once: as a link of its own key (0121), or one from before it (`/3`). */
-function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx'>): boolean {
+/**
+ * Whether a join's grant is signed, checked once: as a link of its own key (0121), or one from before it (`/3`), which
+ * since a fresh start lets no one in (0712).
+ */
+function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx' | 'started'>): boolean {
   const had = env.grants.get(e.id);
   if (had !== undefined) return had;
   const op = e.op;
@@ -265,7 +287,7 @@ function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx'>): boolean {
   const ok = op.linkKey
     ? signed(boundGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires, op.issuer, op.linkKey, op.reads ?? ''))
       && crypto.verify(linkProofMessage(ctx.workspace, op.link, e.signer), Buffer.from(op.linkProof!, 'hex'), Buffer.from(op.linkKey, 'hex'))
-    : signed(admittedGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires, op.issuer));
+    : !env.started && signed(admittedGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires, op.issuer));
   env.grants.set(e.id, ok);
   return ok;
 }
@@ -389,7 +411,8 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       return holdsMaker && !env.nonceSpaces.has(op.id) ? null : 'other';
     }
     case 'rules':
-      // The owner's to say (0121).
+      // The owner's to say (0121); after a fresh start, no one's: there is one set of rules (0712).
+      if (env.started) return 'other';
       return now.isOwner(by) ? null : 'ownersOnly';
     case 'publish':
     case 'unpublish': {
@@ -405,6 +428,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       return may(op.space ?? null) ? null : 'notTheirs';
     }
     case 'genesis':
+    case 'start':
       return 'other';
   }
 }
@@ -509,6 +533,7 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       s.publications.delete(op.id);
       return true;
     case 'genesis':
+    case 'start':
       return false;
   }
 }

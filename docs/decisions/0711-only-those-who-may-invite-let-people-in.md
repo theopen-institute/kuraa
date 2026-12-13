@@ -5,6 +5,10 @@ changes: [0071, 0112, 0121]
 ---
 # 0711 · Only those who may invite let people in
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md).
+<!-- /made -->
+
 > Changes [0071](0071-network-review.md) and [0121](0121-server-review.md), whose admit, by any
 > device in the workspace, made a join by a link count; and [0112](0112-server-hardening.md), whose servers let in by a
 > link for one person, which stays.

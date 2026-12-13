@@ -263,6 +263,8 @@ export interface PolicyParts {
   rulesVersion?: number;
   /** Pages published (0268), by ID. */
   publications?: Map<string, Publication>;
+  /** Their IDs unpublished, gone for good (0268): said again in a fresh start (0712). */
+  unpublished?: Set<string>;
 }
 
 export class Policy {
@@ -289,6 +291,7 @@ export class Policy {
   readonly rulesVersion: number;
   /** Pages published (0268), by ID: those not unpublished. */
   readonly publications: Map<string, Publication>;
+  readonly unpublished: Set<string>;
 
   constructor(p: PolicyParts) {
     this.groups = p.groups;
@@ -311,6 +314,7 @@ export class Policy {
     this.servers = p.servers ?? new Set();
     this.rulesVersion = p.rulesVersion ?? 12;
     this.publications = p.publications ?? new Map();
+    this.unpublished = p.unpublished ?? new Set();
   }
 
   /** Whether the owner said the workspace is judged by rules this build does not know (0121): it is to be updated. */

@@ -7,7 +7,7 @@ replaces: [0172, 0583, 0587]
 # 0702 · One holder and devices: the identity audit of 2026-12-13, and the model it leads to
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0708](0708-four-holes-in-the-identity-closed.md) and [0709](0709-a-servers-keys-open-only-while-you-are-there.md).
+> Changed by [0708](0708-four-holes-in-the-identity-closed.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md) and [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md).
 <!-- /made -->
 
 Follows [0453](0453-identity-review-of-2026-12-07.md) and [0473](0473-the-second-identity-review.md). Changes

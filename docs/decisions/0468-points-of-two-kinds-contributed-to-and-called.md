@@ -139,9 +139,9 @@ services: [offer(REFERENCE_LIBRARIES, service)],        // service checked again
 ### 3. Not done
 
 - **No second machinery.** Versions, `POINTS`, `SERVED`, translations, `requires` and `uses`, `pnpm compat`: one of each,
-  for both kinds.
+  for both kinds. *Decided against: one of each, for both kinds.*
 - **No kind in the `POINTS` tables or the manifest.** A point's kind is its token's (which function made it), so the
-  tools read it there; a manifest names points, not kinds.
+  tools read it there; a manifest names points, not kinds. *Decided against: a point's kind is its token's.*
 
 ## Steps
 
@@ -176,17 +176,17 @@ string form is one more to carry to the next major.
    contribution points**, or every point contributed to called a provider contract. The owner chose "contribution
    point", and parallel names for the two kinds (7 December). *Recommended: the first. 0418 §9 kept "provider" for doing one job
    interchangeably, and a feature adding a command to `shell.menus` is not one of several doing the same job; calling it
-   a provider would empty the word the broker model rests on.*
+   a provider would empty the word the broker model rests on.* *Settled by [0468](0468-points-of-two-kinds-contributed-to-and-called.md).*
 2. **`extensionPoint` renamed `contributionPoint`**, beside `servicePoint`, the old name an alias until feature-kit's
    next planned major; or kept. *Recommended: renamed (the owner asked for parallel terms, 7 December). The two kinds
-   then read alike in the code as in the docs, and Kuraa's own uses are a rename the typechecker covers.*
+   then read alike in the code as in the docs, and Kuraa's own uses are a rename the typechecker covers.* *Settled by [0468](0468-points-of-two-kinds-contributed-to-and-called.md).*
 3. **The string form of `ctx.service` kept beside the token until each kit's next planned major**, or removed now while
    the kits are unpublished. *Recommended: kept, with the lint refusing it in Kuraa's own code. `kuraa.format` 4.0 is
-   released, and removing a member from it would major it; one rule for every context is simpler than one per kit.*
+   released, and removing a member from it would major it; one rule for every context is simpler than one per kit.* *Settled by [0468](0468-points-of-two-kinds-contributed-to-and-called.md).*
 4. **`services: [offer(TOKEN, value)]`**, or the map kept and checked by a helper (`services: { ...offer(TOKEN, value)
-   }`). *Recommended: the list. It reads as `contributes` does, so a part's two kinds of point are written the same way.*
+   }`). *Recommended: the list. It reads as `contributes` does, so a part's two kinds of point are written the same way.* *Settled by [0468](0468-points-of-two-kinds-contributed-to-and-called.md).*
 5. **The order**: words first (step 1), then tokens (2 and 3) before the kits' first publish; or both at once. *Recommended:
-   words first. They are worth having alone, cost nothing, and settle question 1 before the code takes the names.*
+   words first. They are worth having alone, cost nothing, and settle question 1 before the code takes the names.* *Settled by [0468](0468-points-of-two-kinds-contributed-to-and-called.md).*
 
 ## Step 1, as built
 

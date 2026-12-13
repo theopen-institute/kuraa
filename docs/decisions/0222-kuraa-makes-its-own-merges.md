@@ -95,4 +95,4 @@ never did). Merges run in the background, at sync, so this is not felt.
   guessed it.
 - A folder renamed outside Kuraa: files the other side added in it stay in the old folder.
 - 0151's oldest git (2.38, for `merge-tree --write-tree`) is no longer needed for merging; it stands
-  until what else needs a newer git is checked.
+  until what else needs a newer git is checked. *Done in [0346](0346-libgit2-the-hosts-only-git.md).*

@@ -33,4 +33,4 @@ so the list shown and the folder now agree.
 ## Not done
 
 - A field at both ends, or one that follows the scroll: the top is where a set opens, and two fields would split
-  where new rows show.
+  where new rows show. *Decided against: the top is where a set opens, and two fields would split where new rows show.*

@@ -81,6 +81,6 @@ in git config and `kuraa-host online`: installed devices and their configuration
   joins by an invite link, and then adds the backup. Carrying a person's records, and the spaces
   they read, would make it a whole backup, and widen what sits on a git host; a decision of its own.
 - **One-way only** (pushed to, never fetched from) was weighed and not chosen: it would give up one
-  person's computers meeting through it.
+  person's computers meeting through it. *Decided against: it would give up one person's computers meeting through it.*
 - **A branch new to this device** is still taken as it comes, from a backup as from a device
   (`Host.bringBranch`: no history of it here to judge against). Not changed here.

@@ -72,7 +72,7 @@ switches are as you left them.
 - **Settings beyond components**: the theme, the formatting bar, a component's own settings (a spell-check language, a
   read-aloud voice). Each a setting of its own kind, with its own way to show it is set; the same layering would carry
   them (`sets` grows a key for each), once one is chosen.
-- **Device components** (a device's, 0417 §10): set per computer, not per person; not set by a server.
+- **Device components** (a device's, 0417 §10): set per computer, not per person; not set by a server. *Decided against: set per computer, not per person.*
 - **Servers paired for them** and a help link in Kuraa: 0697's fourth item.
 - **A component a server sets that their Kuraa does not have**: said nowhere; it could be offered for them to add.
 - **Limits per person**, not the same for all; and a limit on what is given (0698), not only what they hand it.

@@ -111,5 +111,5 @@ yet. What it would take, when pushes come to this:
 ## Not decided
 
 - **Whom a workspace is given to by role or group** (a workspace's groups), not only as a member.
-- **What the server sets for them** (0697's third step): components, settings and limits.
-- **A server before 0698** answers none of this: its Settings… shows no *Workspaces given*, and the app asks it nothing.
+- **What the server sets for them** (0697's third step): components, settings and limits. *Done in [0699](0699-what-a-server-sets-for-its-people.md).*
+- **A server before 0698** answers none of this: its Settings… shows no *Workspaces given*, and the app asks it nothing. *Dropped: nothing before 0702's break (protocol 20) is synced with.*

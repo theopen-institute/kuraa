@@ -646,11 +646,11 @@ says why, rather than guessing.
 - Who keeps a note in step once that person leaves the workspace: for now someone takes it over by
   hand, as Document settings offers.
 - Whether a person's key goes with them to their other computers (with their identity, sealed) or is
-  entered on each. On each for now.
+  entered on each. On each for now. *Settled by [0440](0440-credentials-on-all-your-computers-by-default.md).*
 - Zotero's **local API** (the desktop app's `localhost:23119`: no key, offline, read-only until Zotero
   10's authorised writes). It could be a second component of this kind, for the same person's own
   computer. Not in step 1.
 - Writing cited entries into a `.bib` file the header names (the entry as BibLaTeX, which Zotero's API
-  can give), rather than a `references.json` beside it.
+  can give), rather than a `references.json` beside it. *Decided against: Kuraa never writes into a bibliography a header names (0195).*
 - Merging the bibliography file entry by entry, as a format's merge, should line-by-line merges of
   two people citing at once prove not to be enough.

@@ -42,5 +42,5 @@ which row it was, and the field it was typed in stayed below, so each new docume
 
 ## Not done
 
-- Moving the cursor into the new row in its sorted place: it ends typing several in a row, the field left behind.
-- Scrolling to the new row and flashing it: in a long list it scrolls away from where you are typing.
+- Moving the cursor into the new row in its sorted place: it ends typing several in a row, the field left behind. *Decided against: it ends typing several in a row.*
+- Scrolling to the new row and flashing it: in a long list it scrolls away from where you are typing. *Decided against: it scrolls away from where you are typing.*

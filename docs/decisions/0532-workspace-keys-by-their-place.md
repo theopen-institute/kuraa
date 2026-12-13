@@ -34,10 +34,10 @@ them by place, and the order is already arranged in Settings › You. A key that
 
 ## Not done
 
-- **⌘9 for the last workspace**, as some browsers do: the owner's *and so on* is read as the ninth workspace by ⌘9.
+- **⌘9 for the last workspace**, as some browsers do: the owner's *and so on* is read as the ninth workspace by ⌘9. *Decided against: the owner's and so on is read as the ninth workspace.*
 - **The same keys on every computer**: the order is kept in step, but a computer that does not hold a workspace leaves
   it out, so the places after it move up there. That is what the menu shows on that computer, and the keys follow the
-  menu.
+  menu. *Decided against: the keys follow the menu each computer shows.*
 
 ## Where it is
 

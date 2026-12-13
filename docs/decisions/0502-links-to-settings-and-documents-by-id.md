@@ -78,6 +78,6 @@ The desktop app's page lists every link (*Links to Kuraa*), which 0391 had said 
 - **Open With in Finder or Explorer** (a file outside any workspace opened by the app, its kinds declared to the
   system): a mechanism of its own, and a question of where such a file opens; not asked for yet.
 - **The platform contract's word for the links** (`platform-kit`'s `links`): unchanged. The page reads them; the apps pass
-  on every `kuraa:` link as they are, so a new action needs nothing of them.
+  on every `kuraa:` link as they are, so a new action needs nothing of them. *Decided against: the apps pass on every kuraa: link as it is, so nothing is needed of it.*
 - **Untried on the devices**, as 0391's links were: the parsing and following are tested, the parts of Settings opened
   have been built and type-checked.

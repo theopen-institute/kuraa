@@ -47,5 +47,5 @@ harder to find than before (0396's newcomer), and the person who wants it steady
 
 ## Not done
 
-- Touch screens' bar at the editor's foot (0315) is unchanged: it is there while typing, for typing.
-- The window's row (0514) and the sidebar's heading are unchanged.
+- Touch screens' bar at the editor's foot (0315) is unchanged: it is there while typing, for typing. *Decided against: it is there while typing, for typing.*
+- The window's row (0514) and the sidebar's heading are unchanged. *Decided against: left as they were, outside this record's bar.*

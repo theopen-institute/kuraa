@@ -34,4 +34,4 @@ bounds), as git's `pack-objects` does; not the pack. Taking a pack in was stream
 ## Not yet
 
 The pack is made in the host's process, holding it while libgit2 finds deltas: seconds for a large first copy. In a
-worker, once that is measured to matter (as housekeeping, 0256).
+worker, once that is measured to matter (as housekeeping, 0256). *Done in [0266](0266-libgit2-on-threads-of-its-own.md).*

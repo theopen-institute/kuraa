@@ -369,6 +369,6 @@ paths are to be one.
 
 ## Not decided
 
-- isomorphic-git or another in-process git (step 0).
+- isomorphic-git or another in-process git (step 0). *Settled by [0227](0227-libgit2-in-the-host.md).*
 - When servers move to Bare, if ever: once its TLS, certificates and passkeys are proven.
 - How App Review treats components' page halves loaded at run time (0196).

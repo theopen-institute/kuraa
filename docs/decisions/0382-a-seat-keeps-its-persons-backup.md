@@ -69,6 +69,6 @@ where the site allows it (GitHub's fine-grained tokens), limits what it reaches 
 ## Not done here
 
 - **A token shared from your computers into a seat.** It would need the seat to keep your settings' workspace (0205,
-  0206), which it does not.
+  0206), which it does not. *Decided against: built as 0587, then removed by 0702.*
 - **An SSH key for a seat.** A key the seat made, its public half given to the git host, would avoid tokens. It is
-  another thing to explain, and tokens serve.
+  another thing to explain, and tokens serve. *Decided against: another thing to explain, and tokens serve.*

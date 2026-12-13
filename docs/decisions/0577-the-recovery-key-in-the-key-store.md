@@ -42,6 +42,6 @@ so in one line under your devices, where few look.
 
 ## Left
 
-- Where else to keep it (iCloud Keychain, a passkey, a password, the vault), as 0454 left it, with 0455.
+- Where else to keep it (iCloud Keychain, a passkey, a password, the vault), as 0454 left it, with 0455. *Settled by [0702](0702-one-holder-and-devices.md).*
 - No reminder outside Settings › You and the welcome (a notice after some days, a badge on You): to be asked for if the
   line is not enough.

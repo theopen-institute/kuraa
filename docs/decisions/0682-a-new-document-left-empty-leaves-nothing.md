@@ -35,4 +35,4 @@ commit where there is no file).
 ## Not done
 
 - A document with a name of its own (given by its title, or by hand) is left alone, even emptied: emptying a document
-  is not deleting it.
+  is not deleting it. *Decided against: emptying a document is not deleting it.*

@@ -6,3 +6,4 @@ apps/tauri/src-tauri/test-keys/** -text
 packages/git-native/build/es-git.patch -text
 # The decision records' index is made from the records (0703): both sides' rows kept, then made again (lint, merge-to-main).
 docs/decisions/README.md merge=union
+docs/decisions/open.md merge=union

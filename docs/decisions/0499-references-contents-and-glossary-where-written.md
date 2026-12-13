@@ -61,4 +61,4 @@ On Pandoc's tree, as 0501's and 0498's passes:
 - **No index** of terms with pages: a glossary lists meanings, not where words are used.
 - **No glossary built from terms marked in the text**: the glossary is written, and referred to.
 - **Word's contents is a list of links, not Word's TOC field**: a field asks to be updated on opening, and its page
-  numbers are Word's to make; the list reads the same everywhere but a PDF.
+  numbers are Word's to make; the list reads the same everywhere but a PDF. *Decided against: a TOC field asks to be updated and its page numbers are Word's.*

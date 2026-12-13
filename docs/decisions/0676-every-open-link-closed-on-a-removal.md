@@ -49,7 +49,7 @@ taking someone out knows which it is; Kuraa does not.
 
 ## Not done
 
-- **Closing every link by default** on a removal: built first, and undone the same day, as above.
+- **Closing every link by default** on a removal: built first, and undone the same day, as above. *Decided against: built first and undone the same day.*
 - **Telling those sent a link.** Kuraa does not know who was sent which link; the person who sent it does, and sends a
-  new one.
-- **Closing them later.** Invite links can revoke any link at any time, one by one, as before.
+  new one. *Decided against: Kuraa does not know who was sent which link.*
+- **Closing them later.** Invite links can revoke any link at any time, one by one, as before. *Decided against: Invite links revoke any link at any time.*

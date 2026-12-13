@@ -130,4 +130,4 @@ member could use them too.
 - **Measuring scale** (many workspaces, many members, the reconnecting after a nightly restart).
 - **A server's key shut out everywhere without it** (a key lost with its computer): owners block it
   one workspace at a time; `new-key --force` starts the server afresh.
-- **The release workflow's new jobs** are proven only by the next release.
+- **The release workflow's new jobs** are proven only by the next release. *Done: proven by every release since 0.12.0 (`.github/workflows/release.yml`).*

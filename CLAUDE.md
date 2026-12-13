@@ -119,7 +119,9 @@ Each change that departs from or interprets the design is a decision record in
 [docs/decisions/](docs/decisions/), with a header (status, area, the records it changes or replaces) that its README,
 the index, is made from: how to write one is at the README's top, and `node scripts/decisions.mjs --write` makes the
 index again ([0703](docs/decisions/0703-the-decisions-index-made-from-the-records.md)). A record holds the decision and
-its steps, each marked built in a word as it is; the building itself is the commits'. How the app is used, run and built (its
+its steps, each marked built in a word as it is; the building itself is the commits'. What it leaves open goes under
+`## Not decided` and `## Later`, gathered in [open.md](docs/decisions/open.md); a record that settles or builds such an
+item marks it there (*Settled by …*, *Done in …*: [0704](docs/decisions/0704-what-the-records-leave-open.md)). How the app is used, run and built (its
 features, settings, options, servers, development and releases) is in the wiki's pages,
 [docs/wiki/](docs/wiki/Home.md): a change that alters what they say updates the page it belongs on.
 The README at the top is a short introduction for writers, not coders, with screenshots: leave details and technical terms (git, Markdown, servers) out

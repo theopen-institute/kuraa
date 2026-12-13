@@ -144,21 +144,21 @@ phone's); else by git's fetch, as before. Git's way stays: for devices on an old
   it took: one iOS version for the C and the Rust alike (`IPHONEOS_DEPLOYMENT_TARGET`, else libgit2's C, built
   for the SDK's own, wants a helper an older one lacks), `cargo build` itself (napi's command line knows no iOS
   names to copy the library by), and XQuartz's `makedepend` kept from OpenSSL's build. Still to try: loading it
-  in bare-kit, with the iOS app (0221's step 8). Android's targets es-git builds already.
+  in bare-kit, with the iOS app (0221's step 8). Android's targets es-git builds already. *Done in [0275](0275-kuraa-on-ios-a-first-app.md).*
 - **Upstream.** Not offered yet; until it is, and taken, Kuraa builds its own.
 - **The default.** The git program stays the host's git on computers; libgit2 becomes it where it
   answers everything the host asks, as the steps above say: everywhere, servers too, with the git program beside
   it only for serving `/git` and housekeeping ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md)). Likewise packs: a computer fetches by them
   where told to, until they have run beside git's fetch for a while; then by default, git's kept for
-  older devices and the command line.
+  older devices and the command line. *Done in [0283](0283-libgit2-and-packs-the-default.md).*
 - **A serving device's pack is made whole in memory** (since written to a file as made and sent from it:
   [0259](0259-packs-sent-as-made.md)) (libgit2's `writeBuffer`; the git program's
   streams): a first copy of a large workspace is held whole while it is sent. To come: written as it is
-  made.
+  made. *Done in [0259](0259-packs-sent-as-made.md).*
 - **Negotiation** is simpler than git's: a device says the tips of its refs, not every commit it has,
   so a commit it got from a third device may be sent again. More is sent, never less.
 - **A phone's housekeeping.** libgit2 does not repack: with no git program, the packs a phone keeps
-  are gathered by nothing yet. To come: Kuraa's own, by libgit2's pack builder.
+  are gathered by nothing yet. To come: Kuraa's own, by libgit2's pack builder. *Done in [0256](0256-housekeeping-without-git.md).*
 
 ## Found by packs: a space before the move that fills it
 

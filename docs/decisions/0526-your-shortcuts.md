@@ -101,6 +101,6 @@ for it*.
 ## Not done
 
 - Keys of the source editor (CodeMirror), whose modules list none.
-- A component's keys that are not commands (its own key handlers, the file list's arrows): they are not the map's.
+- A component's keys that are not commands (its own key handlers, the file list's arrows): they are not the map's. *Decided against: they are not the map's.*
 - More than one key for a slot beyond its defaults (a module's line keeps one slot for each key it lists).
 - Importing or exporting a keymap, or presets (another editor's keys).

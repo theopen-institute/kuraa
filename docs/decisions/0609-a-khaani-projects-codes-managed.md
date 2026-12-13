@@ -97,10 +97,10 @@ adds is the concept map beside each code, which none of them has: the code's exp
 
 - **Density** (ATLAS.ti's links between codes): Kuraa's codes have no relations to each other but their tree yet.
 - **A merge's line in the kept code's memo** (MAXQDA's and ATLAS.ti's audit trail): the commit says it, and the
-  synonym stays on its row; a code's definition is not written to.
+  synonym stays on its row; a code's definition is not written to. *Decided against: the commit says it, and the synonym stays on its row.*
 - **Renamed in tandem only where a Khaani view sees it.** A map renamed with no Khaani view open (on another device, or
   with every view closed) is not followed by its code: the Codes page then says the map is named otherwise, with both
   ways to put it right. Doing it in the host would have Khaani write Coding's codebook, which only Coding writes.
 - **Others' codings moved**, and **codings in a document open here, or open on another device** (its room led there):
   the room would need a way to be given changed annotations from outside it.
-- **A split's passages proposed** (by words they share with the new codes' names, say): each is the person's choice.
+- **A split's passages proposed** (by words they share with the new codes' names, say): each is the person's choice. *Decided against: each passage is the person's choice.*

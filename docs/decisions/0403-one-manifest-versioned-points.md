@@ -334,8 +334,8 @@ what they may do.
 
 ## Left for later
 
-- Feature 5.0: the feature contract split into points by place, the contexts by what they may do, `may` checked.
-- The services' kit, moving `kuraa.run.syncs`, `references`, `devices` and `voices` to their consumers' points.
+- Feature 5.0: the feature contract split into points by place, the contexts by what they may do, `may` checked. *Done in [0417](0417-feature-5-shell-and-surfaces.md).*
+- The services' kit, moving `kuraa.run.syncs`, `references`, `devices` and `voices` to their consumers' points. *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*
 - Publishing as `@kuraa-writer/*`, and the rename with it.
 - Outside components on phones: `runtimes` is said from step 2, so they can be loaded later without asking anything
   more of their authors.

@@ -4,6 +4,10 @@ area: process
 ---
 # 0703 · The decisions index, made from the records
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0704](0704-what-the-records-leave-open.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-13); built.** The owner asked how large the decision records had grown and
 whether to consolidate or reorganize them, then, of the answer: *"Yes, do all of this"*.
 
@@ -87,7 +91,7 @@ limits. Rendering and Running R code: outputs in the git folder beside the works
 
 ## Not done
 
-- The old records' status lines are left as they were: the header is what says the status now.
+- The old records' status lines are left as they were: the header is what says the status now. *Decided against: the header is what says the status now.*
 - Code comments that 0702 made untrue (`hubApi.ts`'s `askYours`, `hub-routes.ts`: *as you confirm with your passkey*)
   were noticed, not changed.
 - Whether 0533 (a browser's present key in its server's row) is wholly replaced: 0702 ended present keys but does not

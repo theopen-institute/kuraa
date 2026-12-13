@@ -76,5 +76,5 @@ and the sealed entries it cannot open. A seat from before 0174 (`held`, the serv
 ## Left open
 
 - **Someone who only used a browser installing the app**: their identity comes to the app from the browser; carrying the
-  store with it (as the `kuraa-id:` line does between computers) is not done here.
-- **Seats on two servers**, for someone who only uses a browser, found two stores.
+  store with it (as the `kuraa-id:` line does between computers) is not done here. *Dropped: no identity is kept only in a browser since 0702.*
+- **Seats on two servers**, for someone who only uses a browser, found two stores. *Dropped: since 0702 a seat is a device of yours, in your one settings workspace.*

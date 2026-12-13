@@ -51,7 +51,7 @@ files dropped on the folder.
 ## Not decided
 
 - **A dialog for large files.** Images have one (sizes to choose; what they add to the history). Other files have
-  none, as nothing is to be chosen about them; what they add to the history could be said before a large one is added.
-- **Folders dropped**, their files added as they are, with the folders between.
+  none, as nothing is to be chosen about them; what they add to the history could be said before a large one is added. *Settled by [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md).*
+- **Folders dropped**, their files added as they are, with the folders between. *Settled by [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md).*
 - **A file the app does not open, opened in the computer's own app** for its kind (the desktop app could), or
-  downloaded from a browser.
+  downloaded from a browser. *Settled by [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md).*

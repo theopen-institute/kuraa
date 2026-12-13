@@ -58,4 +58,4 @@ Every import goes through pandoc's tree for this (as one with Word comments did 
 
 - A table with joined cells kept as a table: the editor's tables have no spans (0159).
 - Asking LibreOffice why Writer sends no tile invalidations in its WebAssembly build: the viewer no longer depends on
-  them.
+  them. *Dropped: the viewer no longer depends on tile invalidations.*

@@ -62,8 +62,8 @@ better privacy model anyway."* The device-name request to Apple is withdrawn (03
 
 ## Not done
 
-- A device already set up is not asked: it keeps its name until renamed in Settings › You.
-- A server's name stays its flags' or its computer's; its owner renames it from a workspace's Devices as before.
+- A device already set up is not asked: it keeps its name until renamed in Settings › You. *Decided against: a device keeps its name until renamed in Settings › You.*
+- A server's name stays its flags' or its computer's; its owner renames it from a workspace's Devices as before. *Done in [0638](0638-a-servers-settings-from-the-app.md).*
 
 ## Tested
 

@@ -62,4 +62,4 @@ the folder shown, for a blank page. Its right-click menu is as it was.
 ## What is not decided here
 
 A draft left with only a title and no body is made (its title is something written). A draft open in
-two browsers at once is not possible, as only the browser that made it knows its name.
+two browsers at once is not possible, as only the browser that made it knows its name. *Settled by [0682](0682-a-new-document-left-empty-leaves-nothing.md).*

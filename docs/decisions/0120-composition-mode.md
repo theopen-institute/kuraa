@@ -82,5 +82,5 @@ They are in Settings › Components, under its row (**Composition mode ›**).
 ### Not yet
 
 - Its own background and page width.
-- Typewriter scrolling outside composition mode.
+- Typewriter scrolling outside composition mode. *Settled by [0558](0558-a-page-for-writing.md).*
 - The page alone for a past version or a source view.

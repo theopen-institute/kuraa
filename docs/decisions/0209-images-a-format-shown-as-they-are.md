@@ -104,7 +104,7 @@ bar). Without ⌥ the pane opens it, as before (0178). One rule for both: ⌥ pu
 - **Editing an image.** Crop, rotate, flip and make smaller would each write a whole new file, which git keeps for
   good (0108's cost), so a deliberate **Save** with the dialog's "adds X" and never as it goes; no live editing
   together, a conflict over one left to the person as for any file the app does not open. Cropping for one use belongs
-  in the document that shows it, as its width and place do (0130), and adds nothing to the history. Neither is built.
+  in the document that shows it, as its width and place do (0130), and adds nothing to the history. Neither is built. *Settled by [0448](0448-images-cropped-the-picture-kept-whole.md).*
 - **SVGs as pictures** (above): shown, with their code one step away, or kept as Text has them.
 - **Comments on a place in an image.** A PDF's passages have them since [0202](0202-highlights-and-comments-on-pdfs.md),
   through places its view names (`FilePlaces`, `FormatViewContext.offer`). An image's view names none: its places

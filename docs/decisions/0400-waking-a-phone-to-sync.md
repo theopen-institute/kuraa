@@ -110,11 +110,11 @@ the only one there is to wake). C leaves most workspaces out; D after B, if want
 ## Questions for the owner
 
 1. **A service run by you?** B needs one service only you can run (the push key is your team's), always up. Worth
-   it, or A alone?
-2. **Who wakes a phone?** Any device with work it lacks (recommended), or only a workspace's servers (C)?
+   it, or A alone? *Settled by [0400](0400-waking-a-phone-to-sync.md).*
+2. **Who wakes a phone?** Any device with work it lacks (recommended), or only a workspace's servers (C)? *Settled by [0400](0400-waking-a-phone-to-sync.md).*
 3. **Where does the relay run?** A mode of the server program, on a server of yours (recommended), or a hosted
-   function?
-4. **The longer task while charging** (A's `BGProcessingTask`): build it now, whatever else is chosen?
+   function? *Settled by [0400](0400-waking-a-phone-to-sync.md).*
+4. **The longer task while charging** (A's `BGProcessingTask`): build it now, whatever else is chosen? *Settled by [0400](0400-waking-a-phone-to-sync.md).*
 
 ## Decided
 

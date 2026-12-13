@@ -129,6 +129,6 @@ admin's removal by rank).
 ## Not done
 
 - A grant from before links were let in by (`kuraa-grant/2`), for anyone, can be made into a join
-  by whoever holds the policy, until it is unlinked (0075).
+  by whoever holds the policy, until it is unlinked (0075). *Done in [0163](0163-legacy-gone-and-libraries.md).*
 - Clashes list the latest twenty, with nothing saying when one was made again: an old one stays
   listed.

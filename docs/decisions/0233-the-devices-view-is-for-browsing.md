@@ -110,6 +110,6 @@ conveniences not the primary site of comprehensive functionality."*
 ## Not decided
 
 - **PDFs and EPUBs** in the library have no Bring in or Link yet: a copy of a PDF into the workspace,
-  or one linked, is the same principle, and the next step.
+  or one linked, is the same principle, and the next step. *Done in [0465](0465-a-tablets-folder-linked-whole.md).*
 - **Where handwriting sits across the page.** A drawing keeps its share of the page's width (0181), but
   not its distance from the page's left edge.

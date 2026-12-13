@@ -70,4 +70,4 @@ leaving them on a path where nothing is.
 
 Permissions for files made other than from the app (another editor, a render) in a private folder:
 they are the workspace's until moved. A folder read by fewer, renamed by its admin, moves its
-files' space entries and its permission, but not the spaces themselves (who reads them stays).
+files' space entries and its permission, but not the spaces themselves (who reads them stays). *Done in [0373](0373-files-changed-outside-committed.md).*

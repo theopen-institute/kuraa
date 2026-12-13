@@ -74,7 +74,7 @@ well. What follows the `#` is never sent to the server by the browser. In the ap
 - **Removing an account by its owner**: deleting an account the server made deletes that identity, with all its
   devices; for later, with a way to warn and a time to take it back.
 - **Workspaces given with an invitation**: a server cannot invite to a workspace (its owner does, 0451); a person
-  invited is invited to a workspace as now, once they have an identity.
+  invited is invited to a workspace as now, once they have an identity. *Done in [0698](0698-workspaces-a-server-gives.md).*
 - **Passkeys in place of passwords**: the owner's next question. Signing in by the server's web page (the app opening it
   and taken back by a one-time `kuraa://` link) would let accounts use passkeys; whether vaults (0620) stay, sealed by a
-  passkey's PRF in place of a password, or go, is for that record.
+  passkey's PRF in place of a password, or go, is for that record. *Done in [0643](0643-passkeys-not-passwords.md).*

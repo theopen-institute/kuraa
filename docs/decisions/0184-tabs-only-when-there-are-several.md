@@ -41,4 +41,4 @@ The owner: *"About tabs: only show them when there are multiple of them. If only
 ## Not yet
 
 - Double-clicking a file in the file tree to keep its tab (as editors do), so a preview can be
-  kept without writing in it while the strip is away.
+  kept without writing in it while the strip is away. *Dropped: no preview tabs since [0192](0192-one-page-tabs-and-beside.md).*

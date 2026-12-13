@@ -45,8 +45,8 @@ name of (they are hashed with the ID).
 
 - **Telling those who stay.** The old workspace shows only that the founder and each who followed left. A notice there,
   with the link, would need the founder's word to reach them before they hold its device out. Built in
-  [0689](0689-continuity-carried-further.md), which also replaced `founded-again.json` with a record.
+  [0689](0689-continuity-carried-further.md), which also replaced `founded-again.json` with a record. *Done in [0689](0689-continuity-carried-further.md).*
 - **Places given back while the founder is away.** Only the founder's device keeps them; another device of theirs, or
-  an admin, could. 0689: any admin gives what it may.
+  an admin, could. 0689: any admin gives what it may. *Done in [0689](0689-continuity-carried-further.md).*
 - **A recognised founder.** Who founded it again is said by the link alone: each member judges whom they trust, as they
-  do any invite.
+  do any invite. *Decided against: each member judges whom they trust, as with any invite.*

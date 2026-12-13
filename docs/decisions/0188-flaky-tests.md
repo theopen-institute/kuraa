@@ -100,9 +100,9 @@ rename under typing.
 
 ## Not done
 
-- The browser tests still do not hold up a release (0122).
+- The browser tests still do not hold up a release (0122). *Done in [0228](0228-against-a-main-that-moves.md).*
 - `devices.spec.ts`'s member leaving failed once in WebKit (the workspace menu without its Settings),
-  through a path to Settings the tests no longer take; not seen since, no cause found.
+  through a path to Settings the tests no longer take; not seen since, no cause found. *Dropped: the tests no longer take that path to Settings, and it has not been seen since.*
 - Returning to a room the host let go of shows, for a moment, the banner for an access code refused,
   as the client moves to the file's new room: the refusal is the same answer as a code refused.
 - On a loaded computer the host can take seconds to answer (an order, a set's change), longer than a

@@ -41,18 +41,18 @@ Fewer sockets and copies on a phone, and one port per hub, not one per workspace
    opened, its host is handed a request made again of what was read (`heldRequest`: a `Readable.from` of the body, with
    the request's method, address, headers and socket), which it reads as any (`for await`, a pipe, `data`). Tried
    under Node (the hub's tests: a file made while its workspace is opened again) and under Bare (host-bare's test:
-   a file made, and one read, while the phone's hub opens its workspace).
+   a file made, and one read, while the phone's hub opens its workspace). *Settled by [0509](0509-the-hubs-workspaces-in-its-own-process.md).*
 2. **Hocuspocus given requests by a server that never listens.** Its server is made as ever, never told to listen:
    `requestHandler` is public, and its upgrade listener is reached by `emit('upgrade', …)` on its server, so rooms, the
    change feed (0204) and the host's routes go the way they went. Nothing in it reads `address()` or waits for
-   `listening` but `listen` itself.
+   `listening` but `listen` itself. *Settled by [0509](0509-the-hubs-workspaces-in-its-own-process.md).*
 3. **Closing such a server on Bare.** `close()` of a server that never listened closes at once, under Node (an
    `ERR_SERVER_NOT_RUNNING` to a callback, none given) and Bare (bare-tcp's server with no handle closes when asked).
    But a server's closing never ended its upgraded sockets, so a page's WebSocket to a host closed (a workspace
    opened again, taken off the list) stayed open to nothing. The relay now keeps the sockets handed to it and ends each
    once its rooms are let go of (destroyed a second after, if the client has not let go); a page then connects again,
    to the workspace opened again through the hub. Tried under Node (the WebSocket to a workspace opened again ends) and
-   under Bare (a workspace taken off the phone's hub with a WebSocket open to it: taken off, and the socket ended).
+   under Bare (a workspace taken off the phone's hub with a WebSocket open to it: taken off, and the socket ended). *Settled by [0509](0509-the-hubs-workspaces-in-its-own-process.md).*
 
 The hub still keeps every socket it has handed on, and those waiting for a workspace opening, and ends them as it
 closes, as it did its tunnels.

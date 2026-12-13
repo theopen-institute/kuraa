@@ -33,5 +33,5 @@ sessions show no PDF.
 
 - **any-ascii** (534 kB, filenames from titles in other scripts, 0158) stays in the first script: it is one function
   over string tables, which engines skim until it is called (about 2–4 ms to load on a Mac), and `slugify` and
-  `pathForTitle` are synchronous in feature-kit, so loading it later would name a file differently before it came.
-- The EPUB and office views are smaller (about 60 kB and 26 kB) and EPUB's reader is already loaded when shown.
+  `pathForTitle` are synchronous in feature-kit, so loading it later would name a file differently before it came. *Decided against: loading it later would name a file differently before it came.*
+- The EPUB and office views are smaller (about 60 kB and 26 kB) and EPUB's reader is already loaded when shown. *Decided against: they are small, and the EPUB reader already loads when shown.*

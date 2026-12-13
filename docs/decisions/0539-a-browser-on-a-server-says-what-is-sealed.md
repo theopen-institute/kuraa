@@ -73,7 +73,7 @@ Nothing new: the names of sealed credentials and the keys of your servers are in
 
 - **A server you own made one of your computers**: an opt-in, per server you own, giving it the settings key, so its
   browsers open what your computers do, saying that the server can then read your shared credentials and reach your
-  other servers. Offered; not wanted yet.
+  other servers. Offered; not wanted yet. *Settled by [0702](0702-one-holder-and-devices.md).*
 - **Your other servers' names**, asked of your computers as 0467 asks for your workspaces' (confirmed with your
   passkey). Little use while nothing can be done with them in the browser.
 

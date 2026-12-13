@@ -878,33 +878,33 @@ so that the move itself is mechanical. Nothing is published between them.
    shell, in feature-kit. Or the points move to a kit (feature-kit, as `sidebar.views` goes), or contract and
    component share one package with two entries (as the sidebar had). *Recommended: the contract apart, what the
    core reads the shell's. A second editor provides the points without Kuraa's editor, and the core imports nothing
-   of either.*
+   of either.* *Settled by [0423](0423-the-editor-a-component-its-contract-apart.md).*
 2. **The editor's shape** (§2): a surface opening documents in a tab, a contribution to `shell.tabs` (`shows:
    'document'`), reading its own points, as the inspector reads its sections. *Recommended: it is what 0418 §7's "a
-   tab shows a surface" says.*
+   tab shows a surface" says.* *Settled by [0423](0423-the-editor-a-component-its-contract-apart.md).*
 3. **ProseMirror in the contract** (§7): every editor of text documents is a ProseMirror editor, and the open document
    is its view; or an editor interface of Kuraa's own, which the seven readers would be rewritten against. *Recommended:
    ProseMirror. The room's binding, the formats' modules and the readers are ProseMirror's already, and an interface
    over it would buy an engine nobody has asked for.* **Decided so, with the owner's caveat**: keep other editors
    possible, as another kind of document surface in the same slot, the room's base and the open document's common
-   reads engine-neutral (§3, §4, §7).
+   reads engine-neutral (§3, §4, §7). *Settled by [0423](0423-the-editor-a-component-its-contract-apart.md).*
 4. **The room the core's** (§4, §6), carrying what was typed, rooms replaced and renames, its standings the shell's,
    opened through `kuraa.rooms`, gated by `workspace.live`. *Recommended: it is a fundamental, and the editor holding
-   it is why the core's view of a document's live state depends on an editor today.*
+   it is why the core's view of a document's live state depends on an editor today.* *Settled by [0423](0423-the-editor-a-component-its-contract-apart.md).*
 5. **The runner the core's** (`kuraa.code` 1.1), the chunks found and drawn by the editor. *Recommended: what runs and
-   where is the host's (0368), and outputs are kept with the document for everyone.*
+   where is the host's (0368), and outputs are kept with the document for everyone.* *Settled by [0423](0423-the-editor-a-component-its-contract-apart.md).*
 6. **The Source view and past versions the editor's**, inside the component, not components of their own.
    *Recommended: both are the same document bound to the same room and view; apart, each would need the editor's view
-   as a service, and nothing else wants them.*
+   as a service, and nothing else wants them.* *Settled by [0423](0423-the-editor-a-component-its-contract-apart.md).*
 7. **Which editor opens a document, a slot** (§2): the device's, chosen in Settings › This device once there is a
    second, Kuraa's own the default; or the workspace's. *Recommended: the device's. How one edits is the person's way of
-   seeing, and every editor keeps to the same room.*
+   seeing, and every editor keeps to the same room.* *Settled by [0423](0423-the-editor-a-component-its-contract-apart.md).*
 8. **`editor.footer` to the shell's menus, `shown.places` and `shown.view` to the core** (§1). *Recommended: the ⋯ menu
-   and shown files' views are the core's.*
+   and shown files' views are the core's.* *Settled by [0423](0423-the-editor-a-component-its-contract-apart.md).*
 9. **The kernel's functions the editor needs, through editor-kit** (§7), or the kernel a shared module. *Recommended:
-   editor-kit. It re-exports the kernel's types for formats already, and the kernel is not published.*
+   editor-kit. It re-exports the kernel's types for formats already, and the kernel is not published.* *Settled by [0423](0423-the-editor-a-component-its-contract-apart.md).*
 10. **Names**: the component `@kuraa-writer/text-editor`, its feature `editor` (Settings › Components: *Editor*), so its
     services (`editor.embed`) are under its own id by 0417's rule; a second editor offering them waits for a rule that a
-    part may offer the services of a point it provides. *Recommended.*
+    part may offer the services of a point it provides. *Recommended.* *Settled by [0423](0423-the-editor-a-component-its-contract-apart.md).*
 11. **The order of the steps**, after 0424, the room first and the move last. *Recommended: steps 1–3 inside the
-    client leave the move mechanical, and each step is worth having alone.*
+    client leave the move mechanical, and each step is worth having alone.* *Settled by [0423](0423-the-editor-a-component-its-contract-apart.md).*

@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: sync
 ---
 # 0696 · A copied folder is not that device
@@ -129,9 +129,37 @@ a coder's repository opened as a workspace, its `.git` left in it. In both the k
 - **Signing out with your keys deleted** (0402) takes each listed workspace's item out of the store too, the file left
   naming it, so the folder opened again is no longer this computer's device; a workspace merely taken off the list keeps
   its item (its folder may be opened again, as the same device).
-- **Left open**: the base's corestore primary key stays in `base/` (whoever copies it can write the device's base
-  core, but cannot connect as the device or sign its records); a workspace's item stays in the store after its
-  workspace is taken off the list and its folder deleted (a few bytes, nothing a copy can use).
+- **Left open**: a workspace's item stays in the store after its workspace is taken off the list and its folder
+  deleted (a few bytes, nothing a copy can use).
+
+### Known limit, kept: the base's own keys stay in `base/`
+
+The owner asked to move *"the base key into the Keychain too"*. It cannot be, with the libraries the base is made of,
+and was weighed and kept as a limit (the owner, 2026-12-13: *"yes, record it in 0696"*):
+
+- **What it is.** The base (0504) is the workspace's ordered record of who is in it and what each may do, one log per
+  device, all put in one order. Its store (Corestore 7) keeps a **primary key**, a seed each device's log key is made
+  from, and each log (Hypercore 11) keeps its own **secret key**, this device's writing key among them. Neither is the
+  device key: they write to this device's log in the base on this computer, and do nothing else.
+- **Why it stays.** Both are written into the store's own database (`setSeed`; each core's header), not a file beside
+  it; Corestore takes a primary key given from outside but writes it there all the same, and refuses one that differs.
+  No option keeps them out. Doing so would mean patching Hypercore and Corestore, at the heart of syncing on every
+  platform, checked again at each of their updates: not done, as established libraries are kept as they are.
+- **Who could use them.** Only someone with a copy of `~/.kuraa` or of the disk (a backup, a computer restored from one):
+  a copied workspace folder carries no `.git` since 0700, and none of the base. And they must also be let in to the
+  workspace, as a member's device or by a live invite link (the copy holds none: `links.json` keeps links' ids, not
+  their secrets), as devices carry the base only over links let in (`baseKeeper.ts`, `carry`).
+- **What they could do.** Add entries to their copy of this device's log and hand them on: Hypercore takes a log's
+  entries from any peer that has them, signed by its key. Devices that take them see this device's log in two
+  versions, and turn away its real later writes to the base (its policy changes) until that is put right; where the
+  device is an indexer (an owner's device, usually), perhaps sway the order the base settles, not looked into further.
+- **What they could not.** Make anything count: each entry is a record judged by its own signature, made by a device's
+  or an identity's key the copy has not (the device key in the key store; the identity's on its holder). Nor connect as
+  the device.
+- **Weighed against the rest.** The same copy holds every workspace's whole history in plain text: reading is the larger
+  exposure, and its answer is the copy's own: an encrypted disk (FileVault) and encrypted backups, and sealing what
+  leaves the devices (0073). The worst left here is a member with a backup of yours disrupting your device's policy
+  writes; no one is impersonated, nothing is taken over.
 
 ## Where
 

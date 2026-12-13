@@ -219,16 +219,14 @@ export class HubYours {
    * On a seat (0467): one of the workspaces your computers answered with, copied here from those that hold it, as any
    * device of yours copies one (0376); what it is copied by asked of them, confirmed in your browser first.
    */
-  private async seatOpenYours(workspace: string, given?: unknown): Promise<{ added: HubWorkspace; backup: string | null }> {
+  private async seatOpenYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
     this.p.mayAdd();
     await this.p.opened();
     const offer = (await this.seatOffers()).find((w) => w.id === workspace);
     if (!offer) throw new HttpError(404, 'That workspace is not among those your other devices answered with, or is here already: ask them again');
-    // Opened in your browser (0583), its entry given with the ask: else your computers asked for it, as you confirm.
-    const opened = given === undefined ? null : readSeatEntry(given, workspace);
-    if (given !== undefined && !opened) throw new HttpError(400, 'That is not what the workspace is copied by');
-    const answers = opened ? [] : await this.askYourComputers('entry', workspace);
-    const entry = opened ?? answers.map((a) => readSeatEntry(a, workspace)).find((e): e is SeatEntry => !!e);
+    // Your computers asked for it, as you confirm.
+    const answers = await this.askYourComputers('entry', workspace);
+    const entry = answers.map((a) => readSeatEntry(a, workspace)).find((e): e is SeatEntry => !!e);
     if (!entry) throw new HttpError(409, 'None of your other devices said how to copy that workspace: ask them again');
     return this.p.copyHere(entry.src.workspace, entry.src.name, async (dir, id, tell) => ({ node: await this.p.copyFromDevices(dir, id, entry.src, entry.also, undefined, tell) }));
   }
@@ -269,8 +267,8 @@ export class HubYours {
    * them answers within a while (or none holds it), from its personal backup (0445). Where it came from: a backup's
    * address, or null (a computer of yours).
    */
-  async openYours(workspace: string, given?: unknown): Promise<{ added: HubWorkspace; backup: string | null }> {
-    if (this.p.o.you?.seat) return this.seatOpenYours(workspace, given);
+  async openYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
+    if (this.p.o.you?.seat) return this.seatOpenYours(workspace);
     this.p.mayAdd();
     await this.p.opened();
     const found = await this.p.yours()?.source(workspace);

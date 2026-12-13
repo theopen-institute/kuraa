@@ -599,7 +599,7 @@ export class Seats {
         ...(this.o.timings ? { timings: this.o.timings } : {}),
         run: { engines: [] },
       },
-      peers: { ...this.o.peers, ...who, signing, heldByServer: vouched.held === true, lan: false, computer: `seat:${id}` } as PeerOptions,
+      peers: { ...this.o.peers, ...who, signing, lan: false, computer: `seat:${id}` } as PeerOptions,
       // Its person's settings (0384): taken from the store their identity's word names.
       you: { dir: join(dir, 'you'), seat: { found: false, source: () => this.youSource(id) } },
       ...(this.o.here ? { seatServer: () => this.o.here!(e.person) } : {}),

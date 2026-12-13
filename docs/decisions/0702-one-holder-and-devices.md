@@ -432,6 +432,10 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    recovering it with the recovery key (filled in where it is still on the device), keeping the devices that are its
    person's; the rotation gives it a new key and recovery key, so a copy of an older key is worth nothing, and names
    the backup. An account's identity made before is renewed by moving it out, or with the fourth part.
+   *What a browser opened, gone* (d, fourth part, begun): the 0583 and 0587 browser half (`you/sealed`, `yours/noted`,
+   `yours/opened`, an entry given with a copy, `/api/credentials/copied`, the page's `openedYours.ts`), inert since no
+   browser holds a key of yours, removed, a seat asking your computers as before; and the `heldByServer` option a seat
+   ran with, as a seat is vouched for as a device: a held mark of before is still judged as it was up to rules 16.
 4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.

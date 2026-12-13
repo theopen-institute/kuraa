@@ -35,7 +35,6 @@ export interface SelfContext {
   revokedFile(): string | undefined;
   /** Whose device this is, by their identity's file (NodeOptions.personFile); undefined: personFile(). */
   personFile(): string | undefined;
-  heldByServer(): boolean | undefined;
   /** The commits this device's branches and spaces are at (tips.ts). */
   branchTips(): Promise<string[]>;
 }
@@ -205,9 +204,6 @@ export class Self {
     const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.ctx.identity.signsWith(key);
-    // A seat (0174): its key held by a server, in its own word, with the policy operations it has (what it signed among
-    // them still counts; nothing after changes the workspace). Before its person's word, which marks it too.
-    if (this.ctx.heldByServer()) await this.ctx.identity.markHeld(key);
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
     if (vouched) {
       await this.ctx.identity.vouchFrom(vouched, key);
@@ -239,7 +235,7 @@ export class Self {
       const inHand = identityInHand(person);
       const given = inHand ? null : (await vouchedHere(this.file())) ?? (await this.ownVouchFound(person, key));
       if (given) await this.ctx.identity.vouchFrom(given, key);
-      else await this.ctx.identity.vouch(inHand ? { ...person, secretKey: inHand.secretKey } : person, key, this.ctx.heldByServer() === true ? { held: true } : await this.box().then((box) => (box ? { box } : {}))).catch((e: unknown) => {
+      else await this.ctx.identity.vouch(inHand ? { ...person, secretKey: inHand.secretKey } : person, key, await this.box().then((box) => (box ? { box } : {}))).catch((e: unknown) => {
         if (e instanceof RecoveryKeyUsed) return this.ctx.log(`peers: ${e.message} (0702)`);
         if (!(e instanceof IdentityKeyNeeded)) throw e;
         this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');

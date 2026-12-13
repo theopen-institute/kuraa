@@ -48,12 +48,12 @@ export const settingsStrings = {
      * (0386), and a way of its own to a server's account (0611, 0620), signed in to or made, as anyone may make one.
      */
     haveKuraa: 'Sign in from another device',
-    haveKuraaAbout: 'With three words from it.',
+    haveKuraaAbout: 'With four words from it.',
     signInQuestion: 'Sign in from another device',
     useServer: 'Use a server account',
     useServerAbout: 'With a passkey, on a server that keeps your identity.',
     useServerHow: 'A server that offers accounts keeps your identity for you. Type its address: its page opens in your browser, where you sign in, or make an account, with a passkey.',
-    signInAbout: 'On the device holding your identity, open Settings › You › Add a device…, and type the three words shown here.',
+    signInAbout: 'On the device holding your identity, open Settings › You › Add a device…, and type the four words shown here.',
     signingIn: 'Signing in…',
     signInNone: 'Nothing arrived that signs you in. Try again with new words.',
     newHere: 'I am new to Kuraa',

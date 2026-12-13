@@ -887,7 +887,7 @@ button.device-tag:disabled { cursor: progress; }
 .invite textarea { font: 12px var(--mono); font-variation-settings: var(--mono-axes); resize: none; word-break: break-all; }
 .invite .segmented { justify-self: start; }
 .invite .check { display: flex; gap: var(--sp-8); align-items: center; font-size: var(--fs-13); }
-/* A pairing code shown (PairingCode.vue, 0171): three words, read out or typed. */
+/* A pairing code shown (PairingCode.vue, 0171): four words, read out or typed. */
 /* A link made, offered two ways (0515): to send for later, and as words for now. */
 .invite-way { display: grid; gap: var(--sp-8); }
 .invite-way + .invite-way { padding-top: var(--sp-12); border-top: 1px solid var(--border); }

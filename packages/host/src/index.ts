@@ -69,7 +69,7 @@ export function serverAdds() {
 }
 export type { AddAnswer, AddRequest, CheckedIdentity, ComponentSet, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/serverAdd.js';
 
-/** Pairing words (0171): a line offered as three words, or fetched by them (loaded only when called). */
+/** Pairing words (0171): a line offered as four words, or fetched by them (loaded only when called). */
 export function pairingWords() {
   return import('./peers/pairing.js');
 }

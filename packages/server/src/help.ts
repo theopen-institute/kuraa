@@ -160,10 +160,10 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
     {
       command: cmd('pair'),
       group: 'Server',
-      summary: 'Pair it with a person, by three words typed in the app',
+      summary: 'Pair it with a person, by four words typed in the app',
       usage: [`${cmd('pair')} [--owner] [--data <folder>]`],
       about: [
-        'Shows three words, for ten minutes and three tries, to type in the app under Settings › You › Your servers › Pair a server…. Whoever types them becomes its owner if it has none, else an admin; they can then hand it workspaces from any computer of theirs, and it takes their new workspaces by itself.',
+        'Shows four words, for ten minutes and three tries, to type in the app under Settings › You › Your servers › Pair a server…. Whoever types them becomes its owner if it has none, else an admin; they can then hand it workspaces from any computer of theirs, and it takes their new workspaces by itself.',
         'It announces the words on the network first (a minute at most): with no network, or UDP blocked, it shows none and says why. It says when the words are typed, and paired once the app has claimed its role. A server no one paired is run from its command line alone.',
       ],
       options: [{ flags: [['--owner', 'Words making whoever types them the owner (the owner before stays an admin).'], DATA] }],

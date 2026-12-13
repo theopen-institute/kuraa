@@ -691,7 +691,7 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
 }
 
 /**
- * Pair the running server with a person (0442, 0456): three words to type in the app (Settings › You › Your servers),
+ * Pair the running server with a person (0442, 0456): four words to type in the app (Settings › You › Your servers),
  * for ten minutes, making whoever types them its owner where it has none, else an admin; with `owner`, the owner.
  * `until`: how the offer ended, once it has (paired, expired, refused: too many wrong tries, cancelled).
  */

@@ -14,7 +14,7 @@ enum SyncSheet: String, Identifiable {
 }
 
 /**
- * This app made one of its person's devices (0454): three words shown, typed in Kuraa where their identity is held
+ * This app made one of its person's devices (0454): four words shown, typed in Kuraa where their identity is held
  * (Settings › You › Add a device…). Kuraa must be in these notes first (Invite a Device…), so that the notes this app's
  * own identity owned can be handed to theirs.
  */

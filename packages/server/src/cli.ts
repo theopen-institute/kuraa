@@ -51,7 +51,7 @@
 //                                      workspace's members online, latest work brought in, size (0112)
 // server remove <id> [--data <folder>] let go of a workspace (its copy here taken away; still in it until its owner takes it out)
 // server key [--data <folder>]         its key: what workspaces know it by
-// server pair [--data <folder>]        pair it with a person (0442, 0456): three words to type in the app (Settings ›
+// server pair [--data <folder>]        pair it with a person (0442, 0456): four words to type in the app (Settings ›
 //                                      You › Your servers), making whoever types them its owner where it has none,
 //                                      else an admin; they hand it workspaces from any computer of theirs, and the
 //                                      owner says there who the admins are. No one paired: run from here alone

@@ -11,7 +11,7 @@
 // for someone who only reads, where everyone could change everything, asks first,
 // as whoever joins by a link made before reads only after it. A link made is
 // offered two ways, each saying when it serves (0515): the link, to send for
-// someone to join later, and the same link as three words (0171), made at once,
+// someone to join later, and the same link as four words (0171), made at once,
 // to read out to someone joining now. Once the words are used, that is said
 // plainly in their place (0518): they have the link and are joining, then who
 // was let in by it, as the link's record says.

@@ -1124,7 +1124,7 @@ async function allowed<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-// Pairing words (0171): a line shown as a code of three words for another computer to type, while both are online,
+// Pairing words (0171): a line shown as a code of four words for another computer to type, while both are online,
 // instead of copied. Offered here (an invite link made here, or this computer's identity) and watched by the app until
 // taken; typed where the line would be pasted (Add workspace, the hub's join; Sign in here, on the identity's holder).
 const pairing = () => import('./peers/pairing.js');

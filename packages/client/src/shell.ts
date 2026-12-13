@@ -260,7 +260,7 @@ export interface PersonShell {
   /** Your identity in a server's control (0611), where this host can keep one. */
   account?: AccountShell;
   /**
-   * This device asking the one holding your identity to vouch for it (0454): three words shown here, typed there. Once
+   * This device asking the one holding your identity to vouch for it (0454): four words shown here, typed there. Once
    * paired, your identity's public half is here, and this device's key vouched for.
    */
   pairing: import('./api.js').PairingSource;
@@ -275,7 +275,7 @@ export interface PersonShell {
    */
   answer(asking: string, yes: boolean): Promise<{ key: string; name: string } | null | string>;
   /**
-   * This device asking to keep your identity (0454: Move…): three words shown here, typed on the device keeping it now,
+   * This device asking to keep your identity (0454: Move…): four words shown here, typed on the device keeping it now,
    * which moves it to a key made here. Once paired, it is kept here.
    */
   moving: import('./api.js').PairingSource;

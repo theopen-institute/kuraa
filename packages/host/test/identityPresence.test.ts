@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useKeyStore } from '../src/credentials.js';
 import { errorBody } from '../src/error-kinds.js';
 import {
-  createPerson, identityAct, identityInHand, identityKey, IdentityNotAsked, IdentityNotConfirmed, identityUnderApp, keepOwnVouch, personHere, personInfo,
+  createPerson, holdsIdentity, identityAct, identityInHand, identityKey, IdentityNotAsked, IdentityNotConfirmed, identityUnderApp, keepOwnVouch, personHere, personInfo,
   readPerson, renamePerson, sayName, signingFile, signingKey, unlocked, vouchedHere, vouchFor,
 } from '../src/peers/person.js';
 import { revokedFile, revokeKey } from '../src/peers/revoked.js';
@@ -54,6 +54,17 @@ describe('the identity’s key, read only for an act you start (0578)', () => {
     identityUnderApp(false);
     useKeyStore(null);
     process.env.KURAA_PERSON = before;
+  });
+
+  it('no longer holds the identity once its key is gone from the key store: the ways back open (0702, M7)', async () => {
+    await createPerson('Ada');
+    const p = (await readPerson())!;
+    expect(holdsIdentity(p)).toBe(true);
+    store.kept.clear();
+    await expect(identityAct('add Bo’s iPhone to your devices', () => identityKey(p))).rejects.toThrow('no longer in this computer’s key store');
+    const after = (await readPerson())!;
+    expect(after.id).toBe(p.id);
+    expect(holdsIdentity(after)).toBe(false);
   });
 
   it('asks once for an act, the dialog saying what it is, and keeps nothing after it', async () => {

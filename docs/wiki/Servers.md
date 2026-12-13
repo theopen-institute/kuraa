@@ -80,7 +80,7 @@ one of its people: its **owner** if it has none yet, otherwise an **admin**
 [0451](../decisions/0451-a-servers-owner-and-admins.md), [0456](../decisions/0456-pairing-makes-a-servers-people.md)):
 
 ```sh
-~/.kuraa/server/kuraa-host server pair          # three words, for ten minutes: whoever types them is its owner if it has none, else an admin
+~/.kuraa/server/kuraa-host server pair          # four words, for ten minutes: whoever types them is its owner if it has none, else an admin
 ~/.kuraa/server/kuraa-host server pair --owner  # words making whoever types them the owner (the owner before stays an admin)
 ~/.kuraa/server/kuraa-host server people        # its owner and admins, by identity
 ~/.kuraa/server/kuraa-host server owner <id>    # an admin made the owner

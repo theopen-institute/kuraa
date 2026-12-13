@@ -23,7 +23,7 @@
 // {"save":{"path":"a.md","base":"…","text":"…"}}, a note to write (base: the text the app last read of it, null for a
 // new one: never written over what came since, NotesHost.save); {"invite":{"hours":N}};
 // {"memory":true}, its memory said ({memory}); {"close":true}, saving first; {"yours":true}: to be one of its person's
-// devices (0454), three words said ({yoursWords}) for the device holding their identity, then, once vouched for,
+// devices (0454), four words said ({yoursWords}) for the device holding their identity, then, once vouched for,
 // {yours: {name}} and the worklet ends, to be started again with its new key ({yoursFailed} where refused).
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';

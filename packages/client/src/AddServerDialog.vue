@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Workspace settings › People › Add a server… (0099, 0442, 0507): the two ways a server comes into the workspace, in one
 // dialog. First your own servers (paired with you, Settings › You › Your servers): each not in the workspace yet has
-// Add, which hands it the workspace, and it joins by itself; Pair a server… takes the three words of one not paired
+// Add, which hands it the workspace, and it joins by itself; Pair a server… takes the four words of one not paired
 // yet, which is then offered here too. Then any other server: an invite link for one server, made as the dialog opens,
 // for a week, to give to `kuraa-host server join` on it. The owner's, as adding a server always was.
 import { onMounted, ref, shallowRef } from 'vue';

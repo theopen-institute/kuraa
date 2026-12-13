@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Welcome to Kuraa, for someone who already uses it on another device (0386): signed in here from the start, in place
-// of being asked a name and made a new identity. This device shows three words (0454), typed on the device holding
+// of being asked a name and made a new identity. This device shows four words (0454), typed on the device holding
 // your identity, which vouches for this one: your identity stays there (0702: never a line pasted). The name is the identity's (0292), and the email and colour come with your settings (0205), taken
 // from the other device as it answers; this device's name is still asked (0332), suggested from the name. Your
 // workspaces on your other devices are offered too (0376, 0387), each copied here only if ticked. Or, by the welcome's

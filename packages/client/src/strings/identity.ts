@@ -31,16 +31,16 @@ export const identityStrings = {
     keeps: 'keeps your identity',
     move: 'Move your identity…',
     moveTitle: 'Move your identity',
-    moveAbout: 'On the device that is to keep your identity, open Settings › You and choose Keep your identity on this device…, then type the three words it shows here. This device then goes on as one of your devices, vouched for.',
-    moveLabel: 'The three words the other device shows',
-    movePlaceholder: 'three words',
+    moveAbout: 'On the device that is to keep your identity, open Settings › You and choose Keep your identity on this device…, then type the four words it shows here. This device then goes on as one of your devices, vouched for.',
+    moveLabel: 'The four words the other device shows',
+    movePlaceholder: 'four words',
     moveGo: 'Move',
     movingAsks: (name: string) => `${quote(name)} asks to keep your identity.`,
     movingYes: 'Move it there',
     notMoved: (name: string) => `Your identity stays here: ${name} was not given it.`,
     moved: (name: string) => `Your identity is kept on ${name} now. If you keep its line in a password manager, copy it again from there: the old line no longer works.`,
     keepHereInstead: 'Keep your identity on this device…',
-    keepHereAbout: 'Type these three words on the device keeping your identity now, in Settings › You › Move your identity…. Your identity is then kept here, with a key made here.',
+    keepHereAbout: 'Type these four words on the device keeping your identity now, in Settings › You › Move your identity…. Your identity is then kept here, with a key made here.',
     keptHereNow: 'Your identity is kept on this device now. If you keep its line in a password manager, copy it again: the old line no longer works.',
     onlyAsk: 'Your identity may also be kept on other devices of yours, copied there before. Keep it only on this device: it moves to a key made here, and your other devices go on as devices vouched for.',
     keepOnly: 'Keep it only here',
@@ -70,11 +70,11 @@ export const identityStrings = {
     /** What kind of device, chosen in Add a device…: the steps differ (0435). */
     addKind: 'Where you will use Kuraa',
     addDevice: 'Another computer or phone',
-    addDeviceAbout: 'It shows three words; you type them here. Your identity stays here.',
+    addDeviceAbout: 'It shows four words; you type them here. Your identity stays here.',
     /** Adding a device (0454): the words it shows, typed on the device holding your identity. */
-    addDeviceWords: 'On the new device, choose Sign in from another device, and type the three words it shows here while it stays open. No one from Kuraa will ever ask you for them.',
+    addDeviceWords: 'On the new device, choose Sign in from another device, and type the four words it shows here while it stays open. No one from Kuraa will ever ask you for them.',
     addDeviceLabel: 'The words your new device shows',
-    addDevicePlaceholder: 'three words',
+    addDevicePlaceholder: 'four words',
     addDeviceGo: 'Add',
     added: (name: string) => `${name} is one of your devices now. Your identity stays on this one.`,
     /** A device's request, shown before anything is signed for it (0473 W4). */
@@ -90,14 +90,14 @@ export const identityStrings = {
     lost: 'Lost a device, or someone has your identity?',
     lostAbout: 'Recovering gives your identity a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
     signInHere: 'Sign in here as you from another device',
-    signInHereAbout: 'Show three words here and type them on the device holding your identity (Settings › You › Add a device…).',
+    signInHereAbout: 'Show four words here and type them on the device holding your identity (Settings › You › Add a device…).',
     replaceAsk: (name: string) => `This device stops working as ${name}. To let someone else use Kuraa here, sign out instead.`,
     replace: 'Replace it',
     keys: 'Keys',
     /** A device whose key your identity revoked, from another device of yours: it comes back by signing in again. */
     removedHere: 'This device was removed from your workspaces on another of your devices. Sign in again to use them here.',
     again: 'Sign in again',
-    againAbout: 'Type the three words shown here on the device holding your identity (Settings › You › Add a device…), or paste your recovery key.',
+    againAbout: 'Type the four words shown here on the device holding your identity (Settings › You › Add a device…), or paste your recovery key.',
     againPlaceholder: 'kuraa-recovery:…',
     againLabel: 'Your recovery key',
     againDone: 'Signed in again: your workspaces sync here again.',
@@ -203,7 +203,7 @@ export const identityStrings = {
     forgetAnyway: 'Forget anyway',
   }, 'onDevice'),
 
-  // Pairing words (0171): a line shown as three words for another computer to type, while both are online.
+  // Pairing words (0171): a line shown as four words for another computer to type, while both are online.
   pairing: messages('core', {
     getting: 'Making a code…',
     waiting: (minutes: number) => `Waiting for the other computer… The code lasts ${minutes} minutes, and works once.`,
@@ -351,8 +351,8 @@ export const identityStrings = {
     removed: (name: string, r: { left: boolean }) =>
       r.left ? `${name} is off your list.` : `${name} is off your list, but could not be reached to take you off it there.`,
     pair: 'Pair a server…',
-    pairAbout: 'Run kuraa-host server pair on the server, or ask its owner for words, and type the three words. The first to pair becomes its owner.',
-    words: 'Three words',
+    pairAbout: 'Run kuraa-host server pair on the server, or ask its owner for words, and type the four words. The first to pair becomes its owner.',
+    words: 'Four words',
     wordsPlaceholder: 'maple guitar sunset',
     pairing: 'Pairing…',
     pairButton: 'Pair',

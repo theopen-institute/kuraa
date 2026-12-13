@@ -81,12 +81,27 @@ export class FollowGit {
 
   /** Look at where git is, and follow it (followGit). One look at a time; asked again meanwhile, the queued one serves. */
   checkGit(): Promise<void> {
-    this.gitCheck ??= this.host.serial(() => this.followGit())
+    // Looked at first outside the workspace’s queue: where nothing moved, as nearly always, followGit would do
+    // nothing, and the queue is not held for the look (on a phone 1–2 s while the app starts, every request waiting).
+    this.gitCheck ??= this.moved()
+      .then((moved) => (moved ? this.host.serial(() => this.followGit()) : undefined))
       .catch((e) => this.host.log(`following git failed: ${e}`))
       .finally(() => {
         this.gitCheck = null;
       });
     return this.gitCheck;
+  }
+
+  /**
+   * Whether git may have moved since it was last followed: where it is, what the workspace requires (0208) or the tip
+   * of its branch differs from what followGit last saw. Where none does, followGit would change nothing.
+   */
+  private async moved(): Promise<boolean> {
+    if (this.port.closed()) return false;
+    const was = this.gitState;
+    const st = await this.host.readGitState();
+    if (st.branch !== was.branch || st.operation !== was.operation || (st.format ?? null) !== (was.format ?? null) || st.branch !== this.onBranch) return true;
+    return (await this.host.git.head()) !== this.tip;
   }
 
   /**

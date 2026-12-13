@@ -848,8 +848,8 @@ export class Host {
       savingBattery: () => this.budget.budget().battery === 'save',
       // Sent to a device that would make it for this one, where this one cannot (0368, step 4).
       remote: {
-        can: async (path, format) => !!this.peers && (await this.peers.renderingFor(extensionOf(path), format)).some((d) => d.online),
-        formats: async (path) => (this.peers ? this.peers.renderFormatsFor(extensionOf(path)) : []),
+        can: async (path, format) => !!this.peers && (await this.peers.renderingFor(extensionOf(path), format, path)).some((d) => d.online),
+        formats: async (path) => (this.peers ? this.peers.renderFormatsFor(extensionOf(path), path) : []),
         render: async (path, format, comments, progress, signal) => {
           if (!this.peers) return { why: null };
           const text = await readFile(this.resolvePath(path));
@@ -1356,7 +1356,7 @@ export class Host {
     if ('record' in asked) return { record: this.askedHere(run.path, asked.record) };
     if (asked.why) return asked;
     // None online that would run it for this one: it waits here for the first that would, once online (step 5).
-    const later = (await this.peers.runningFor(run.language))[0];
+    const later = (await this.peers.runningFor(run.language, run.path))[0];
     if (later && this.peers.waitingRuns) {
       const engine = later.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])).find((e) => e.handles.includes(run.language));
       return { record: this.askedHere(run.path, await this.peers.waitingRuns.add({ ...run, id: run.id ?? newRunId() }, by, engine?.id ?? run.language, later.name)) };

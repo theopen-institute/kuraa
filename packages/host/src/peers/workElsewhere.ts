@@ -68,7 +68,7 @@ export class WorkElsewhere {
    * turn until one takes it. The run as it was queued there, named as that device's; or why none did.
    */
   async runElsewhere(run: WorkRun): Promise<{ record: RunRecord } | { why: string | null }> {
-    const devices = (await this.runningFor(run.language)).filter((d) => d.online);
+    const devices = (await this.runningFor(run.language, run.path)).filter((d) => d.online);
     const last = this.runsTakenBy.get(run.path);
     devices.sort((a, b) => Number(b.key === last) - Number(a.key === last));
     let why: string | null = null;
@@ -87,29 +87,48 @@ export class WorkElsewhere {
 
   /**
    * The devices that would run code for this one (0368), in Peers.offering's order: those whose run offer is for the
-   * members, or for their own person's devices and this is one; of a language only, where given.
+   * members, or for their own person's devices and this is one; of a language only, where given; and where a
+   * document is given, only those whose person reads it (0073, step 0), as the code, its path and what it makes go to
+   * them.
    */
-  async runningFor(language?: string): Promise<OfferingDevice[]> {
+  async runningFor(language?: string, path?: string): Promise<OfferingDevice[]> {
     const forMe = (o: Offer, own: boolean) => o.work === 'run' && (o.for === 'members' || (o.for === 'own' && own)) && (!language || o.engines.some((e) => e.handles.includes(language)));
-    return (await this.offering((offers) => offers.some((o) => forMe(o, true)))).filter((d) => d.offers.some((o) => forMe(o, d.own)));
+    return this.readersOf(path, (await this.offering((offers) => offers.some((o) => forMe(o, true)))).filter((d) => d.offers.some((o) => forMe(o, d.own))));
+  }
+
+  /**
+   * Of these devices, those whose person reads the document (0073, step 0): work about it is sent to no other, as the
+   * device asked refuses it anyway (work.ts) and the asking would have handed over its code, path and comments
+   * first. Before 0073, servers and the owner read every space, so only a member's own device could be left out;
+   * once they read only what they are readers of, this is what keeps a space's code and comments with its readers.
+   * All of them, where no document is given.
+   */
+  private readersOf(path: string | undefined, devices: OfferingDevice[]): OfferingDevice[] {
+    if (path === undefined) return devices;
+    const space = this.host.spaceOf(path);
+    return devices.filter((d) => this.node.mayReadSpace(d.key, space));
   }
 
   /**
    * The devices that would render a file of this extension (`.rmd`) to `format` for this one (0368, step 4), in
-   * Peers.offering's order: by an offer for the members, or for their own person's devices and this is one.
+   * Peers.offering's order: by an offer for the members, or for their own person's devices and this is one; where a
+   * document is given, only those whose person reads it (0073, step 0).
    */
-  async renderingFor(extension: string, format: string): Promise<OfferingDevice[]> {
+  async renderingFor(extension: string, format: string, path?: string): Promise<OfferingDevice[]> {
     const ext = extension.toLowerCase();
     const forMe = (o: Offer, own: boolean) => o.work === 'render' && (o.for === 'members' || (o.for === 'own' && own)) && o.extensions.includes(ext) && o.formats.includes(format);
-    return (await this.offering((offers) => offers.some((o) => forMe(o, true)))).filter((d) => d.offers.some((o) => forMe(o, d.own)));
+    return this.readersOf(path, (await this.offering((offers) => offers.some((o) => forMe(o, true)))).filter((d) => d.offers.some((o) => forMe(o, d.own))));
   }
 
-  /** The formats the devices online would render a file of this extension to for this one (0368, step 4). */
-  async renderFormatsFor(extension: string): Promise<string[]> {
+  /**
+   * The formats the devices online would render a file of this extension to for this one (0368, step 4); where a
+   * document is given, those whose person reads it (0073, step 0).
+   */
+  async renderFormatsFor(extension: string, path?: string): Promise<string[]> {
     const ext = extension.toLowerCase();
     const forMe = (o: Offer, own: boolean) => o.work === 'render' && (o.for === 'members' || (o.for === 'own' && own)) && o.extensions.includes(ext);
     const out = new Set<string>();
-    for (const d of await this.offering((offers) => offers.some((o) => forMe(o, true)))) {
+    for (const d of this.readersOf(path, await this.offering((offers) => offers.some((o) => forMe(o, true))))) {
       if (!d.online) continue;
       for (const o of d.offers) if (forMe(o, d.own) && o.work === 'render') for (const f of o.formats) out.add(f);
     }
@@ -121,7 +140,7 @@ export class WorkElsewhere {
    * until one does not refuse. What it made (or why it could not), and which device; or why none would.
    */
   async renderElsewhere(extension: string, ask: RenderAsk, progress: (m: string) => void, signal: AbortSignal): Promise<{ device: string; answer: Exclude<RenderAnswer, { refused: string }> } | { why: string | null }> {
-    const devices = (await this.renderingFor(extension, ask.format)).filter((d) => d.online);
+    const devices = (await this.renderingFor(extension, ask.format, ask.path)).filter((d) => d.online);
     let why: string | null = null;
     for (const d of devices) {
       const link = this.node.links.get(d.key);

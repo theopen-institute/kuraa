@@ -111,6 +111,11 @@ describe('a move (0454): the identity handed to a new key, by its key now', () =
     // Another move from the same place, to another key: still two changes, a dispute.
     const other = await move([icp], edSigner(k0), p256Signer(), [], at);
     expect(resolve([icp, once, twice, other])!.disputed).toBe(true);
+    // Her recovery after either signing of her move settles it for that move (0702, low: one after the twin known by
+    // the later hash was missed).
+    const later = eventHash(once) > eventHash(twice) ? once : twice;
+    const back = rotate([icp, later], k1, k2, []);
+    expect(resolve([icp, once, twice, other, back])).toMatchObject({ current: hex(k1), disputed: false });
   });
 
   it('is refused but from the identity’s key now, and to a key it never had', async () => {

@@ -145,8 +145,8 @@ export const shellStrings = {
     noDocument: (path: string) => `A link from another app names a document that is not here: ${path}.`,
     noCommand: (id: string) => `A link from another app names a command there is not here: ${id}.`,
     failed: (why: string) => `A link from another app could not be followed: ${why}`,
-    allowed: 'Links from other apps may make and add to documents, and run commands, without asking',
-    allowedHint: 'Shortcuts and scripts open kuraa: links; so may any web page. Opening a document or Settings is never asked about.',
+    allowed: 'Links from other apps may make and add to documents without asking',
+    allowedHint: 'Shortcuts and scripts open kuraa: links; so may any web page. Opening a document or Settings is never asked about; running a command always is.',
     /** The open document's link copied (0502). */
     copied: (doc: string) => `A link to “${doc}” is on the clipboard: other apps open it in Kuraa.`,
     notCopied: 'The link could not be put on the clipboard.',

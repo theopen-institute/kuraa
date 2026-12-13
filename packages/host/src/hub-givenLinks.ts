@@ -30,12 +30,22 @@ export interface GivenLinksPort {
 
 /** How long a question is kept open (a server holds it at most twenty minutes), and the waits after failures. */
 const WATCH_WAIT_MS = 15 * 60_000;
+/** At least this long between a watch's rounds (0702, low): a server answering at once each time is not asked at once. */
+const WATCH_ROUND_MS = 3_000;
+/**
+ * The most links handed to one server for one workspace in a day (0702, low): what is left is the server's word, and a
+ * server saying none are left at each round would otherwise have this computer make links without end.
+ */
+export const HANDED_A_DAY_MOST = GIVEN_LINKS * 10;
+const DAY_MS = 24 * 60 * 60_000;
 const WATCH_RETRY_MS = [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
 
 export class GivenLinks {
   private running: Promise<void> | null = null;
   /** What each server's last answer said, in a word (by its key). */
   private readonly since = new Map<string, string>();
+  /** Links handed, by server and workspace: when, and how many (HANDED_A_DAY_MOST). */
+  private readonly handed = new Map<string, { at: number; n: number }[]>();
   /** The questions kept open, by server key. */
   private readonly watching = new Map<string, AbortController>();
   private stopped = false;
@@ -99,7 +109,16 @@ export class GivenLinks {
   private async handMore(servers: YourServers, s: { key: string; name: string }, given: ServerGivenShown[]): Promise<void> {
     for (const g of given) {
       if (g.left >= GIVEN_LINKS / 2) continue;
-      const links = await this.p.makeLinks(g.workspace, GIVEN_LINKS - g.left);
+      const key = `${s.key} ${g.workspace}`;
+      const now = Date.now();
+      const recent = (this.handed.get(key) ?? []).filter((h) => h.at > now - DAY_MS);
+      const room = HANDED_A_DAY_MOST - recent.reduce((n, h) => n + h.n, 0);
+      if (room <= 0) {
+        this.p.log(`given workspaces: ${s.name} asked for more links for ${g.name} than a day's ${HANDED_A_DAY_MOST}; none made until tomorrow`);
+        continue;
+      }
+      const links = await this.p.makeLinks(g.workspace, Math.min(GIVEN_LINKS - g.left, room));
+      if (links?.length) this.handed.set(key, [...recent, { at: now, n: links.length }]);
       if (!links?.length) continue;
       await servers.giveLinks(s.key, g.workspace, links);
       this.p.log(`given workspaces: ${links.length} more links for ${g.name} handed to ${s.name}`);
@@ -121,6 +140,13 @@ export class GivenLinks {
           const r = await servers.givenHeld(key, { wait: WATCH_WAIT_MS, ...(since ? { since } : {}) });
           if (stop.signal.aborted) break;
           failed = 0;
+          // Not asked again at once, whatever it answers (WATCH_ROUND_MS).
+          await new Promise<void>((resolve) => {
+            const t = setTimeout(resolve, WATCH_ROUND_MS);
+            t.unref?.();
+            stop.signal.addEventListener('abort', () => (clearTimeout(t), resolve()), { once: true });
+          });
+          if (stop.signal.aborted) break;
           if (r.digest === since) continue;
           this.since.set(key, r.digest);
           await this.handMore(servers, { key, name }, r.given);

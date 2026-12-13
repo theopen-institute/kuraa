@@ -481,7 +481,14 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    asked for and not there, the identity's file no longer names it, so the device no longer says it holds the identity
    and the ways back (recovering it, moving it here) are open; said so, in words. *Four pairing words* (M16): the
    nameplate is two words, one of some four million places to meet, so no one can watch them all to spend each offer's
-   three tries or answer as a decoy; the secret stays two words, protocol `kuraa-pair/2`.
+   three tries or answer as a decoy; the secret stays two words, protocol `kuraa-pair/2`. *Low, on this device*: a
+   rotation or move keeping more than 1000 keys refused before anything is signed or let go of; keys no longer lent
+   from one request to the next (`identityAct` keeps nothing past its act; the approvals that lent them went with 3c,
+   and the presence asked before the asker was seen with them); a log read in steps that grow with it, not its square;
+   a recovery after either twin of a move seen; a key a server holds no longer raising `rules`; an old folder
+   permission's files put in a space of this person's own, never another's; a command a link names always asked,
+   whatever *Don't ask again* says; the recovery key removed only once its person says it is them; links handed to a
+   server for a workspace at most `HANDED_A_DAY_MOST` a day, its rounds three seconds apart.
 
 ## Not decided
 

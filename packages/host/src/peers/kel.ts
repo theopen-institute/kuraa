@@ -80,7 +80,15 @@ export function rotate(log: KeyEvent[], recovery: KeyPair, nextRecovery: { publi
   return signed<Rotation>({ v: 1, t: 'rot', id: state.id, seq: last.t === 'icp' ? 1 : last.seq + 1, prior: eventHash(last), key, next: nextDigest(nextRecovery.publicKey.toString('hex')), keep: clean, at, ...(backup !== undefined ? { backup } : {}) }, recovery);
 }
 
-const keptKeys = (keep: string[]) => [...new Set(keep)].filter((k) => hexKey.safeParse(k).success).sort();
+/** The most keys a rotation or move keeps (sortedUnique's limit): one keeping more would be made, and read by no one. */
+export const KEPT_MOST = 1000;
+
+/** The keys kept, as an event names them; refused past KEPT_MOST (0702, low), before anything is signed or let go of. */
+function keptKeys(keep: string[]): string[] {
+  const kept = [...new Set(keep)].filter((k) => hexKey.safeParse(k).success).sort();
+  if (kept.length > KEPT_MOST) throw new Error(`An identity keeps at most ${KEPT_MOST} devices’ keys: remove some first`);
+  return kept;
+}
 
 /**
  * Hand the identity to `to` (which becomes its key), signed by `from`, its key now, keeping `keep` as the person's
@@ -188,6 +196,8 @@ export function resolveAll(events: KeyEvent[]): Map<string, IdentityState> {
  */
 function follow(icp: Inception, which: string, after: (prior: string) => (Rotation | Move)[]): IdentityState {
   const chain: KeyEvent[] = [icp];
+  // Every key the chain has had, so a move back to one is told at once, not by reading the chain again (0702, low).
+  const keys = new Set([icp.key]);
   // The hashes the last event in the chain is known by: one, or a change's twins (below).
   let priors = [eventHash(icp)];
   for (;;) {
@@ -199,7 +209,7 @@ function follow(icp: Inception, which: string, after: (prior: string) => (Rotati
       for (const r of after(prior)) {
         if (r.id !== which || r.seq !== seq) continue;
         if (r.t === 'rot' && nextDigest(r.key) === last.next) rotations.set(eventHash(r), r);
-        if (r.t === 'mov' && r.from === last.key && r.next === last.next && !chain.some((e) => e.key === r.key)) moves.set(eventHash(r), r);
+        if (r.t === 'mov' && r.from === last.key && r.next === last.next && !keys.has(r.key)) moves.set(eventHash(r), r);
       }
     }
     // Twins (0473, L3): one change signed twice (a retry, a key whose signatures differ each time, as P-256's do) is
@@ -216,12 +226,13 @@ function follow(icp: Inception, which: string, after: (prior: string) => (Rotati
     // commitment, so a rotation further down one branch is that key's word for the branch, which no one holding only
     // the key moved from can give; and a recovery made after the person's own move then takes the identity back,
     // even where the device recovering never saw the other move.
-    const recovered = !rotations.size && candidates.length > 1 ? candidates.filter((m) => rotatedBelow(m as Move, which, after)) : [];
+    const recovered = !rotations.size && candidates.length > 1 ? candidates.filter((m) => rotatedBelow(m as Move, twins.get(body(m))!.hashes, which, after)) : [];
     // Two of a kind otherwise: a dispute, until a recovery (0702: no witnesses; the holder stops a move it never made).
     const r = candidates.length > 1 ? (recovered.length === 1 ? recovered[0] : undefined) : candidates[0];
     if (next.size > 1 && !r) return { id: which, events: chain, current: last.key, disputed: true };
     if (!r) return { id: which, events: chain, current: last.key, disputed: false };
     chain.push(r);
+    keys.add(r.key);
     priors = twins.get(body(r))!.hashes;
   }
 }
@@ -234,19 +245,19 @@ const BELOW_MOST = 10_000;
  * that follow it (each keeping that commitment). Moves are signed by the identity's key, so only a holder of it makes a
  * branch longer; looking stops at BELOW_MOST events, as no person moves their identity so often.
  */
-function rotatedBelow(move: Move, which: string, after: (prior: string) => (Rotation | Move)[]): boolean {
-  const waiting: KeyEvent[] = [move];
+function rotatedBelow(move: Move, hashes: string[], which: string, after: (prior: string) => (Rotation | Move)[]): boolean {
+  // From each of the move's twins (0702, low): a recovery made after one signing of it is made after it.
+  const waiting: [KeyEvent, string][] = hashes.map((h) => [move, h]);
   const seen = new Set<string>();
   while (waiting.length && seen.size < BELOW_MOST) {
-    const e = waiting.pop()!;
-    const hash = eventHash(e);
+    const [e, hash] = waiting.pop()!;
     if (seen.has(hash)) continue;
     seen.add(hash);
     const seq = e.t === 'icp' ? 1 : e.seq + 1;
     for (const r of after(hash)) {
       if (r.id !== which || r.seq !== seq) continue;
       if (r.t === 'rot' && nextDigest(r.key) === e.next) return true;
-      if (r.t === 'mov' && r.from === e.key && r.next === e.next) waiting.push(r);
+      if (r.t === 'mov' && r.from === e.key && r.next === e.next) waiting.push([r, eventHash(r)]);
     }
   }
   return false;

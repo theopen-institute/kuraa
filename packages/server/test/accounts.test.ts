@@ -234,9 +234,9 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect((await x.a.addPasskey(proof, ...withPrf(second))).passkeys).toHaveLength(2);
     await expect(x.a.addPasskey(proof, ...withPrf(passkey()))).rejects.toEqual(refusal(401));
     expect(x.mails.at(-1)!.text).toMatch(/from a device of yours/);
-    // Listed for a device, signed for that.
+    // Listed for a device, signed for that; with the account's vault key sealed to its box key (0709), for a passkey it adds.
     const listed = await x.a.passkeysFor(asking('passkeys'));
-    expect(listed).toEqual({ passkeys: expect.arrayContaining([expect.objectContaining({ id: second.id, byEmail: false }), expect.objectContaining({ id: laptop.key.id, byEmail: false })]), emailPasskeys: { mine: false, server: false } });
+    expect(listed).toEqual({ passkeys: expect.arrayContaining([expect.objectContaining({ id: second.id, byEmail: false }), expect.objectContaining({ id: laptop.key.id, byEmail: false })]), emailPasskeys: { mine: false, server: false }, vault: expect.any(String) });
     expect(listed.passkeys).toHaveLength(2);
     // By mail, once they chose it, by an act approved on the page: marked so.
     const on = { kind: 'email-passkeys' as const, on: true };

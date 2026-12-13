@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-242 not decided and 349 left for later, in 264 records.
+242 not decided and 356 left for later, in 265 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 61
-- [Identity, keys and permissions](#identity-keys-and-permissions): 33
+- [Identity, keys and permissions](#identity-keys-and-permissions): 40
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1430,6 +1430,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0713-a-device-stated-once-and-bound-by-number-server-devices.md#later)):
 
 - Account calls over the DHT link the app has to that server (Not now, the owner, 2026-12-13): its handshake proves the device, and the time-and-once guard would go; the page and passkeys stay on HTTPS.
+
+### [0716](0716-a-person-made-with-their-file.md) A person made with their file: one class for a person's keys, handed down
+
+*Later* ([Later](0716-a-person-made-with-their-file.md#later)):
+
+- The free functions' default (`file = personFile()`, about 55 of them): the command line and some 240 calls in the tests rely on it, and `SettingsKeys`' `person?`, whose tests switch `KURAA_PERSON` between two…
+- The files beside a person's, one list: `signingFile`, `revokedFile`, `vouchedFile`, `recoveryFile`, `boxFile`, `sealKeyFile`, `anewFile`, `signedFile`, `takenFile`, `movesMadeFile`, `movedWithoutFile`,…
+- A server device's hub has no person's file of its own: it is given its signing key, vouch and revoked keys apart (`signing`, `vouched`, `revokedFile`), and its `personFile` falls back on the server process's, so its…
+- What tests give in memory (`person`, `signing`): `Self` and `Members` still branch on a person given (`followLog`, `ownVouchFound`, adopting a log, `revokeOwn`); tests could give a `PersonKeys` whose file holds them.
+- The person as a device reads it: `personOf` for the hub and your settings; `Self.person()` (cached by the file's time) and the hub's `copyMadeOurs` (a vouch in its place) still their own.
+- The server's side (`Accounts`, `ServerDevices`): files of their own, named by hand.
+- http.ts' `personKeys`: spreads person.ts, holder.ts and the host's `PersonKeys` into one object; the routes could take the class and the modules apart.
 
 ## Hosts, hubs and servers
 

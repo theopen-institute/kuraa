@@ -53,8 +53,10 @@ only the people an admin chooses, at the top of Workspace settings' **Permission
 one's say at once (everyone in it then is ticked); an admin unticks whoever should only read, and an invite
 link says **Read and change** or **Only read** for whoever joins by it. Someone who only reads sees
 everything and comments, as theirs, but whatever they change reaches no one else; each document is marked
-**Read only** at its top right, its tooltip saying which admin to ask ([0639](../decisions/0639-read-only-a-quiet-mark.md)). Admins can always change things. Whoever joins by a link made before
-the choice can only read until they are ticked. Behind it is an ordinary group (`can-change`) and the
+**Read only** at its top right, its tooltip saying which admin to ask ([0639](../decisions/0639-read-only-a-quiet-mark.md)). Admins can always change things. A **Read and change** link keeps its word whenever it was made:
+whoever joins by one made while everyone could change things can still change them once people are
+chosen ([0729](../decisions/0729-a-change-link-keeps-its-word.md)), so neither the choice nor a first
+**Only read** link asks first. Behind it is an ordinary group (`can-change`) and the
 whole workspace's Default permission naming it and the admins, which the app shows as people ticked;
 where the Default permission names anyone else, it says so and leaves it to that permission. Wherever you
 may not make a file (only reading, or a folder whose permission names others), ＋ is not offered, a
@@ -181,7 +183,11 @@ settings, **Leave this workspace…** takes you out (everyone is told, and the f
 [0484](../decisions/0484-your-name-chosen-where-you-export.md)),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
-blocked from here, as it signs with the same key. A computer removed from its workspace with no way
+blocked from here, as it signs with the same key. A computer removed from its workspace, or one waiting for its owner
+to begin it again, has **Join again…** beside the message in People: the new invite link it is sent goes there, a link
+for that workspace alone. It joins into a new folder, which takes the removed copy's place in the list, the old folder
+left where it is; a link for the workspace begun again goes on in the same folder, unless this copy was removed, which
+joins into a new folder all the same ([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way
 back in (blocked, or no one left to invite it) may **Start afresh…**: its copy goes on as a workspace
 of its own, you its owner, its files, history, permissions and private folders as they were
 ([0138](../decisions/0138-a-blocked-computer-starts-afresh.md)). From the command line, `pnpm host
@@ -223,7 +229,8 @@ with your identity. Removing the server's row signs out every browser there too.
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
-identity, or your recovery key) gives it a new key and brings its workspaces back. Ticking **This device is lost or stolen**, in
+identity, or your recovery key; where a server keeps your identity, **Sign in again with your passkey…** at that server)
+gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). Ticking **This device is lost or stolen**, in
 red, also gives each workspace it is in a new secret, so it can come back only by joining each again. A device that
 never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
 device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at
@@ -253,8 +260,12 @@ cannot act as you, until you recover your identity with your recovery key, which
 ([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. Your
 devices added before Kuraa 0.29 are in none of your workspaces since 0.29.1, and say so in the list of your devices:
 remove one with its **Remove…**, then add it again with **Add a device…** and the words it shows. None is removed by
-being left ([0727](../decisions/0727-devices-of-before-removed-and-added-again.md)). Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
-recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). A device removed as lost or stolen is said so in its revocation, so every
+being left ([0727](../decisions/0727-devices-of-before-removed-and-added-again.md)). The device you are on, if it was
+added before 0.29, says so in Settings › You and in each workspace's People (not that it was removed), and **Sign in
+again** brings it back: where your identity is kept on it, by confirming it is you; where a server keeps it, with your
+passkey there; else as any device removed ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). A
+workspace made before 0.29 that waits for you, its owner, to begin it again offers **Begin again…** once it has. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
+recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
 and you go on as a new identity, given your old one's place in each workspace ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)); if your identity was moved twice from one place (its key in two hands), the move
@@ -274,7 +285,7 @@ no identity line any more, and your recovery key is your backup.
 *Sign in here*, and as *Use a server account* in the welcome) takes the server's address and opens its page in your browser, where you approve
 with your account's passkey, or make the account (your address proved by a passcode mailed to it, then a passkey made);
 the page sends you back to Kuraa, or shows a code to type there. There is no password. The server vouches for each
-device you sign in on. Whoever runs that server could act as you: it is your choice. Where something needs your
+device you sign in on. Where something needs your
 identity's key (removing a device, adding one, a new name), Kuraa asks you to confirm with your passkey on the
 server's page, which names the act: the server signs that one act, and never gives the key out. Your passkeys are listed there too: **Add a passkey…** adds one from this device, and a passcode to your address adds one only if you chose that (whoever reads your mail could then act as you).
 **Change its address…**, beside the server's name, moves the account to another address of yours, proved by a

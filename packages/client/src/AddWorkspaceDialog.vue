@@ -24,10 +24,15 @@ const props = defineProps<{
   hub: HubApi;
   /** A folder of the host's computer can be opened as a workspace (the desktop app, or a host's owner). */
   canOpenFolder?: boolean;
+  /**
+   * A listed workspace to join again (0730: from its People, where this device was removed or waits for a link), by its
+   * id on the hub and its name: only a link for it is taken, and the copy it joins replaces a removed one on the list.
+   */
+  rejoin?: { id: string; name: string } | null;
 }>();
 const emit = defineEmits<{ added: [workspace: HubWorkspace]; cancel: []; openFolder: []; openYours: [w: YourWorkspace] }>();
 
-const mode = ref<'new' | 'join' | 'folder'>('new');
+const mode = ref<'new' | 'join' | 'folder'>(props.rejoin ? 'join' : 'new');
 const name = ref('');
 const invitation = ref('');
 const busy = ref(false);
@@ -166,13 +171,15 @@ async function submit() {
       const id = joinId();
       follow(id);
       try {
-        w = await props.hub.join(invitation.value.trim(), id);
+        w = await props.hub.join(invitation.value.trim(), id, false, props.rejoin?.id);
       } catch (e) {
         // A workspace this computer has a copy of, founded again (0688): that copy continues there, if they say so.
-        const here = e instanceof ApiError && e.status === 409 ? (e.body as { foundedAgain?: unknown } | undefined)?.foundedAgain : undefined;
+        const body = e instanceof ApiError && e.status === 409 ? (e.body as { foundedAgain?: unknown; link?: unknown } | undefined) : undefined;
+        const here = body?.foundedAgain;
         if (typeof here !== 'string') throw e;
         if (!(await askConfirm(S.addWorkspace.goOnAsk(here), S.addWorkspace.goOnButton))) return;
-        w = await props.hub.join(invitation.value.trim(), id, true);
+        // Four words are spent once they have fetched the link: asked again by the link they fetched.
+        w = await props.hub.join(typeof body?.link === 'string' ? body.link : invitation.value.trim(), id, true, props.rejoin?.id);
       }
     }
     emit('added', w);
@@ -188,16 +195,16 @@ async function submit() {
 <template>
   <ModalDialog labelledby="add-workspace-title" @escape="onEscape" @backdrop="onEscape">
     <form class="modal naming add-workspace" data-testid="add-workspace" @submit.prevent="submit">
-      <h2 id="add-workspace-title">{{ S.addWorkspace.title }}</h2>
-      <YoursSection v-if="!busy && !made" :hub="hub" testid="add-workspace-yours" @copy="(w) => emit('openYours', w)" />
-      <div class="segmented" role="group" :aria-label="S.addWorkspace.how">
+      <h2 id="add-workspace-title">{{ rejoin ? S.addWorkspace.rejoinTitle(rejoin.name) : S.addWorkspace.title }}</h2>
+      <YoursSection v-if="!busy && !made && !rejoin" :hub="hub" testid="add-workspace-yours" @copy="(w) => emit('openYours', w)" />
+      <div v-if="!rejoin" class="segmented" role="group" :aria-label="S.addWorkspace.how">
         <button type="button" :class="{ active: mode === 'new' }" :aria-pressed="mode === 'new'" data-testid="add-workspace-new" :disabled="busy || !!made" @click="mode = 'new'; error = null">{{ S.addWorkspace.newFolder }}</button>
         <button type="button" :class="{ active: mode === 'join' }" :aria-pressed="mode === 'join'" data-testid="add-workspace-join" :disabled="busy || !!made" @click="mode = 'join'; error = null">{{ S.addWorkspace.join }}</button>
         <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'folder' }" :aria-pressed="mode === 'folder'" data-testid="add-workspace-folder" :disabled="busy || !!made" @click="mode = 'folder'; error = null">{{ S.addWorkspace.folder }}</button>
       </div>
       <p class="naming-hint">
         <template v-if="mode === 'new'">{{ S.addWorkspace.newAbout }}</template>
-        <template v-else-if="mode === 'join'">{{ S.addWorkspace.joinAbout }}</template>
+        <template v-else-if="mode === 'join'">{{ rejoin ? S.addWorkspace.rejoinAbout : S.addWorkspace.joinAbout }}</template>
         <template v-else>{{ S.addWorkspace.folderAbout }}</template>
       </p>
       <label v-if="mode === 'join'" class="field">

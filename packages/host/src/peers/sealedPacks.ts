@@ -1,0 +1,557 @@
+// Sealed pack logs between readers (0073, step 3a): for each space its person reads, this device keeps a Hypercore of
+// its own, sealed by the space's keys (spaceKeyring.ts), and appends a pack to it as the space's branches move here:
+// an envelope (the branches, the commits it builds on, how many blocks follow) and the thin pack from the tips of the
+// pack before (Repository.writePack), in blocks of 1 MiB. Readers' devices learn of each other's logs by the device's
+// signed word binding a log to it, replicate them on the link, and take each pack in as a fetched pack is taken
+// (quarantined, checked, kept), on refs of their own (SEALED_SPACES), from which they are brought into the space (step
+// 3b, bringing.ts). Part of a workspace's node (node.ts), which it reaches through SealedPacksContext.
+//
+// From time to time a pack is a **snapshot** (step 3c): the whole space, its whole history, built on nothing: a log's
+// first pack, and the next once the packs since the last snapshot come to as much as it. A device new to a log starts at
+// its latest snapshot (said beside the log's binding), never reading what came before; and each device that holds a
+// log keeps its last two snapshots and the packs after the newer, clearing the rest (0073, *Decided* 11).
+//
+// Each block is sealed in Hypercore's place for it (its `encryption` provider), as 0073's spike had it: in the padding
+// Hypercore leaves before each block, the epoch's name (32 bytes), a random nonce (24) and XChaCha20-Poly1305's tag
+// (16); the log's key and the block's index its associated data, so a block opens only where it was written. A carrier
+// (step 4) keeps the blocks as they are, padding and all, and opens none.
+import { mkdir, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import sodium from 'sodium-universal';
+import Corestore, { type Core, type Encryption } from 'corestore';
+import { packLogText } from '@kuraa-writer/kernel/signed';
+import { randomBytes } from '../crypto.js';
+import { writePrivate, type KeyPair } from '../keys.js';
+import type { Repository } from '../repository.js';
+import { serialQueue } from '../serial.js';
+import { SPACES } from '../spaces.js';
+import type { Identity } from './identity.js';
+import type { ControlMessage, PeerLink } from './link.js';
+import { checkReached } from './objectCheck.js';
+import type { SpaceKeyring } from './spaceKeyring.js';
+
+/** Where the packs of another device's log are taken to: `<signing key>/<space>/heads/<branch>`. Hidden from every fetch. */
+export const SEALED_SPACES = 'refs/kuraa/sealed-spaces/';
+
+/** A pack's data blocks: 1 MiB each, well within a link's largest frame. */
+export const BLOCK = 1024 * 1024;
+/** The most a pack may be (2 GiB, as a fetch's most): an envelope saying more is not read. */
+const MOST_BYTES = 2 * 1024 ** 3;
+
+const EPOCH = 32;
+const NONCE = () => sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES;
+const TAG = () => sodium.crypto_aead_xchacha20poly1305_ietf_ABYTES;
+const HEX64 = /^[0-9a-f]{64}$/;
+const OID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+
+/** The associated data of a block: its log's key and its index, so it opens only where it was written. */
+function placeOf(core: { key: Buffer | null }, index: number): Buffer {
+  const at = Buffer.alloc(8);
+  at.writeBigUInt64BE(BigInt(index));
+  return Buffer.concat([Buffer.from('kuraa-pack-block\0'), core.key ?? Buffer.alloc(32), at]);
+}
+
+/** Thrown where a block's epoch does not open here (yet): its lockbox has not come. */
+export class NoKey extends Error {}
+
+/** A space's keys as Hypercore's encryption provider: `current` seals what is appended; any epoch this device opens, opens. */
+export class SpaceSealing implements Encryption {
+  current: { epoch: string; key: Buffer } | null = null;
+
+  constructor(private readonly open: (epoch: string) => Promise<Buffer | null>) {}
+
+  padding(): number {
+    return EPOCH + NONCE() + TAG();
+  }
+
+  encrypt(index: number, block: Buffer, _fork: number, core: { key: Buffer | null }): void {
+    if (!this.current) throw new Error('no epoch to seal under');
+    const head = block.subarray(0, this.padding());
+    const body = block.subarray(this.padding());
+    Buffer.from(this.current.epoch, 'hex').copy(head, 0);
+    const nonce = head.subarray(EPOCH, EPOCH + NONCE());
+    sodium.randombytes_buf(nonce);
+    sodium.crypto_aead_xchacha20poly1305_ietf_encrypt_detached(body, head.subarray(EPOCH + NONCE()), body, placeOf(core, index), null, nonce, this.current.key);
+  }
+
+  async decrypt(index: number, block: Buffer, core: { key: Buffer | null }): Promise<void> {
+    const head = block.subarray(0, this.padding());
+    const body = block.subarray(this.padding());
+    const epoch = head.subarray(0, EPOCH).toString('hex');
+    const key = await this.open(epoch);
+    if (!key) throw new NoKey(`no key here for epoch ${epoch.slice(0, 8)}…`);
+    // sodium-native throws where it does not open; a binding that answers false instead is taken as well.
+    let ok: boolean | undefined;
+    try {
+      ok = sodium.crypto_aead_xchacha20poly1305_ietf_decrypt_detached(body, null, body, head.subarray(EPOCH + NONCE()), placeOf(core, index), head.subarray(EPOCH, EPOCH + NONCE()), key);
+    } catch {
+      ok = false;
+    }
+    if (ok === false) throw new Error(`block ${index} does not open under its epoch`);
+  }
+}
+
+/** A device's word that a space's pack log is its own: the log's key, the signing key that says so, its signature. */
+export interface PackLogBinding {
+  space: string;
+  core: string;
+  by: string;
+  sig: string;
+}
+
+export function bindLog(workspace: string, space: string, core: string, signer: KeyPair): PackLogBinding {
+  const by = signer.publicKey.toString('hex');
+  return { space, core, by, sig: crypto.sign(Buffer.from(packLogText(workspace, space, core, by)), signer.secretKey).toString('hex') };
+}
+
+/** A binding as another device sent it, checked for its shape and signature; null where it is not one. */
+export function readBinding(workspace: string, v: unknown): PackLogBinding | null {
+  if (!v || typeof v !== 'object') return null;
+  const b = v as Record<string, unknown>;
+  if (typeof b.space !== 'string' || !/^[0-9a-f]{32}$/.test(b.space) || typeof b.core !== 'string' || !HEX64.test(b.core) || typeof b.by !== 'string' || !HEX64.test(b.by) || typeof b.sig !== 'string' || !/^[0-9a-f]{128}$/.test(b.sig)) return null;
+  try {
+    return crypto.verify(Buffer.from(packLogText(workspace, b.space, b.core, b.by)), Buffer.from(b.sig, 'hex'), Buffer.from(b.by, 'hex')) ? { space: b.space, core: b.core, by: b.by, sig: b.sig } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A pack's envelope: its first block. The branches it carries, the commits it builds on, its data blocks and bytes. A
+ * snapshot's carries the whole space and builds on nothing.
+ */
+export interface Envelope {
+  v: 1;
+  kind: 'pack' | 'snapshot';
+  refs: Record<string, string>;
+  builds: string[];
+  blocks: number;
+  bytes: number;
+}
+
+export function readEnvelope(block: Buffer): Envelope | null {
+  let e: Record<string, unknown>;
+  try {
+    e = JSON.parse(block.toString('utf8')) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (e.v !== 1 || (e.kind !== 'pack' && e.kind !== 'snapshot') || !e.refs || typeof e.refs !== 'object' || !Array.isArray(e.builds)) return null;
+  const refs = Object.entries(e.refs as Record<string, unknown>);
+  if (refs.length > 10_000 || !refs.every(([b, o]) => typeof o === 'string' && OID.test(o) && !!b && b.length <= 1000 && !/(^|\/)\.\.?(\/|$)|\/\/|[\x00-\x20\x7f~^:?*[\\]/.test(b))) return null;
+  if (e.builds.length > 10_000 || !e.builds.every((o) => typeof o === 'string' && OID.test(o)) || (e.kind === 'snapshot' && e.builds.length)) return null;
+  if (!Number.isSafeInteger(e.blocks) || !Number.isSafeInteger(e.bytes) || (e.bytes as number) < 0 || (e.bytes as number) > MOST_BYTES) return null;
+  if ((e.blocks as number) !== Math.ceil((e.bytes as number) / BLOCK)) return null;
+  return { v: 1, kind: e.kind, refs: Object.fromEntries(refs) as Record<string, string>, builds: e.builds as string[], blocks: e.blocks as number, bytes: e.bytes as number };
+}
+
+/** What the sealed packs reach of the node they are part of (node.ts builds it): each read as it is when asked. */
+export interface SealedPacksContext {
+  stateDir(): string;
+  workspace(): string;
+  git(): Repository;
+  readonly identity: Identity;
+  readonly keyring: SpaceKeyring;
+  personOfDevice(device: string): string | null;
+  links(): Iterable<PeerLink>;
+  signingKeyNow(): Promise<KeyPair>;
+  closing(): boolean;
+  log(m: string): void;
+  /** A pack taken in moved a device's refs of a space (`by`: the signing key its log is bound to): brought in (0073 step 3b). */
+  taken(by: string, space: string): void;
+}
+
+type LogsMessage = Extract<ControlMessage, { type: 'pack-logs' }>;
+
+/** A snapshot in a log: its envelope's index, its data blocks, and (this device's own) its bytes. */
+export interface Snapshot {
+  at: number;
+  blocks: number;
+  bytes?: number;
+}
+
+/**
+ * What is kept of the logs, in pack-logs.json: this device's own (the branches its last pack carried, its last two
+ * snapshots, the bytes of its packs since the newer), and others' (how far taken, the last two snapshots taken, and
+ * where a device said the latest is, not yet read).
+ */
+interface State {
+  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number }>;
+  theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number }>;
+}
+
+/** The last two snapshots, with one more. */
+const lastTwo = (list: Snapshot[] | undefined, s: Snapshot) => [...(list ?? []).filter((x) => x.at !== s.at), s].sort((x, y) => x.at - y.at).slice(-2);
+
+/** A log's binding as it is said: with its latest snapshot, where there is one. */
+type Said = PackLogBinding & { snapshot?: number };
+
+/** Where a device said a log's latest snapshot is: an index, or undefined where it said none (or nothing that is one). */
+function saidSnapshot(v: unknown): number | undefined {
+  const at = (v as { snapshot?: unknown } | null)?.snapshot;
+  return typeof at === 'number' && Number.isSafeInteger(at) && at >= 0 ? at : undefined;
+}
+
+export class SealedPacks {
+  private store: Corestore | null = null;
+  private state: State | null = null;
+  private readonly cores = new Map<string, Core>();
+  private readonly carried = new WeakSet<PeerLink>();
+  private readonly writing = serialQueue();
+  private readonly reading = new Map<string, Promise<void>>();
+  private readonly again = new Set<string>();
+  private closed = false;
+
+  constructor(private readonly ctx: SealedPacksContext) {}
+
+  private get dir(): string {
+    return join(this.ctx.stateDir(), 'pack-logs');
+  }
+
+  private get file(): string {
+    return join(this.ctx.stateDir(), 'pack-logs.json');
+  }
+
+  private async load(): Promise<State> {
+    if (this.state) return this.state;
+    let state: State = { mine: {}, theirs: {} };
+    try {
+      const raw = JSON.parse(await readFile(this.file, 'utf8')) as Partial<State>;
+      state = { mine: raw.mine ?? {}, theirs: raw.theirs ?? {} };
+    } catch {
+      // None yet.
+    }
+    return (this.state ??= state);
+  }
+
+  private save(): Promise<void> {
+    return writePrivate(this.file, JSON.stringify(this.state));
+  }
+
+  /** The store being opened: one opening for all who ask meanwhile, as a second on the same folder finds it locked. */
+  private opening: Promise<Corestore> | null = null;
+
+  private open(): Promise<Corestore> {
+    if (this.store) return Promise.resolve(this.store);
+    this.opening ??= (async () => {
+      await mkdir(this.dir, { recursive: true });
+      const store = new Corestore(this.dir);
+      await store.ready();
+      if (this.closed) {
+        await store.close();
+        throw new Error('closed');
+      }
+      this.store = store;
+      for (const link of this.ctx.links()) this.carry(link);
+      return store;
+    })().finally(() => {
+      this.opening = null;
+    });
+    return this.opening;
+  }
+
+  /** This device's own logs, opened: one session each, its sealing set before each append. */
+  private readonly mineOpen = new Map<string, { core: Core; sealing: SpaceSealing }>();
+
+  /** A log's core, opened (this device's by its name, another's by its key), sealed by the space's keys. */
+  private async core(binding: PackLogBinding, mine: boolean): Promise<{ core: Core; sealing: SpaceSealing }> {
+    const open = mine ? this.mineOpen.get(binding.space) : undefined;
+    if (open) return open;
+    const store = await this.open();
+    const sealing = new SpaceSealing((epoch) => this.ctx.keyring.open(binding.space, epoch));
+    const core = mine ? store.get({ name: `packs/${binding.space}`, encryption: sealing }) : store.get({ key: Buffer.from(binding.core, 'hex'), encryption: sealing });
+    await core.ready();
+    if (mine) this.mineOpen.set(binding.space, { core, sealing });
+    return { core, sealing };
+  }
+
+  /** Who reads a space for sealing (its audience alone, as step 2's keys), and whose each signing key is. */
+  private async readers(): Promise<{ reads(person: string | null | undefined, space: string): boolean; personOfKey: Map<string, string> }> {
+    const [policy, sealing] = await Promise.all([this.ctx.identity.policy(), this.ctx.identity.sealing()]);
+    return { reads: (person, space) => !!person && policy.audienceReaders(space).has(person), personOfKey: sealing.personOfKey };
+  }
+
+  /** Carry the logs over a link let in (Corestore's replication on the link members already have), once the store is open. */
+  carry(link: PeerLink): void {
+    if (!this.store || this.carried.has(link) || link.closed || !link.accepted) return;
+    this.carried.add(link);
+    try {
+      this.store.replicate(link.conn);
+    } catch (e) {
+      this.ctx.log(`peers: pack logs not carried to ${link.key.slice(0, 8)}…: ${(e as Error).message}`);
+    }
+  }
+
+  /**
+   * The spaces' branches may have moved here: a pack appended to this device's log of each space its person reads,
+   * where its branches are not where its last pack left them. Where the space's key is not ready here (prepare: no
+   * epoch opens yet), not now. `readersChanged`: who reads may have changed, so each space's keys are prepared even
+   * where it has not moved: a reader new to it given its lockbox now, not at its next change, so that it can start at
+   * the log's latest snapshot.
+   */
+  spacesMoved(o: { readersChanged?: boolean } = {}): Promise<void> {
+    return this.writing(async () => {
+      if (this.closed || this.ctx.closing()) return;
+      const git = this.ctx.git();
+      const r = await this.readers();
+      const me = await this.ctx.signingKeyNow();
+      const mine = r.personOfKey.get(me.publicKey.toString('hex'));
+      const bySpace = new Map<string, Record<string, string>>();
+      for (const { name, oid } of await git.refs(SPACES)) {
+        const m = /^refs\/spaces\/([0-9a-f]{32})\/heads\/(.+)$/.exec(name);
+        if (m) bySpace.set(m[1]!, { ...bySpace.get(m[1]!), [m[2]!]: oid });
+      }
+      for (const [space, refs] of bySpace) {
+        if (!r.reads(mine, space)) continue;
+        try {
+          await this.pack(space, refs, me, !!o.readersChanged);
+        } catch (e) {
+          this.ctx.log(`peers: a space's pack not sealed: ${(e as Error).message}`);
+        }
+      }
+    });
+  }
+
+  private async pack(space: string, refs: Record<string, string>, me: KeyPair, readersChanged: boolean): Promise<void> {
+    const state = await this.load();
+    const before = state.mine[space];
+    if (before && JSON.stringify(Object.entries(before.refs).sort()) === JSON.stringify(Object.entries(refs).sort())) {
+      if (readersChanged) await this.ctx.keyring.prepare(space);
+      return;
+    }
+    const ready = await this.ctx.keyring.prepare(space);
+    if (!ready) return;
+    const git = this.ctx.git();
+    const binding = before?.binding ?? { space, core: '', by: '', sig: '' };
+    const { core, sealing } = await this.core(binding, true);
+    if (!before) Object.assign(binding, bindLog(this.ctx.workspace(), space, core.key!.toString('hex'), me));
+    // A snapshot where the log has none (its first pack), or the packs since the last come to as much as it.
+    const newest = before?.snapshots?.at(-1);
+    const snapshot = !newest || (before?.since ?? 0) >= (newest.bytes ?? 0);
+    // Built on what the last pack carried, of it what is still here (a branch taken away and its commits gone: not).
+    const builds: string[] = [];
+    if (!snapshot) for (const oid of new Set(Object.values(before?.refs ?? {}))) if (await git.has(oid)) builds.push(oid);
+    const want = [...new Set(Object.values(refs))];
+    const tmp = join(this.ctx.stateDir(), `pack-${randomBytes(6).toString('hex')}.pack`);
+    let data: Buffer;
+    try {
+      await git.writePack(want, builds, tmp);
+      data = await readFile(tmp);
+    } finally {
+      await rm(tmp, { force: true });
+    }
+    const blocks: Buffer[] = [];
+    for (let at = 0; at < data.length; at += BLOCK) blocks.push(data.subarray(at, at + BLOCK));
+    const envelope: Envelope = { v: 1, kind: snapshot ? 'snapshot' : 'pack', refs, builds, blocks: blocks.length, bytes: data.length };
+    sealing.current = ready;
+    const at = core.length;
+    await core.append([Buffer.from(JSON.stringify(envelope)), ...blocks]);
+    const snapshots = snapshot ? lastTwo(before?.snapshots, { at, blocks: blocks.length, bytes: data.length }) : (before?.snapshots ?? []);
+    state.mine[space] = { binding, refs, snapshots, since: snapshot ? 0 : (before?.since ?? 0) + data.length };
+    await this.save();
+    if (snapshot) {
+      await this.clear(core, snapshots);
+      this.sayAll();
+    }
+  }
+
+  /** A log kept from its older snapshot on, without the packs between the two (kept: the last two snapshots, the packs after the newer). */
+  private async clear(core: Core, snapshots: Snapshot[]): Promise<void> {
+    const [older, newer] = snapshots.length > 1 ? snapshots : [undefined, snapshots[0]];
+    if (!newer) return;
+    const gaps: [number, number][] = older ? [[0, older.at], [older.at + 1 + older.blocks, newer.at]] : [[0, newer.at]];
+    for (const [start, end] of gaps) if (end > start) await core.clear(start, end).catch((e: Error) => this.ctx.log(`peers: a pack log not cleared: ${e.message}`));
+  }
+
+  /** Which blocks of a log (by its key) this device holds, of how many: null where it holds none of the log open. */
+  async held(coreKey: string): Promise<{ length: number; held: number[] } | null> {
+    const core = [...this.mineOpen.values()].find((m) => m.core.key?.toString('hex') === coreKey)?.core ?? this.cores.get(coreKey);
+    if (!core) return null;
+    const held: number[] = [];
+    for (let i = 0; i < core.length; i++) if (await core.has(i)) held.push(i);
+    return { length: core.length, held };
+  }
+
+  /** Say to a device let in the logs of each space its person reads (this device's and others' it knows). */
+  async say(link: PeerLink): Promise<void> {
+    if (!link.accepted || link.closed) return;
+    const state = await this.load();
+    const r = await this.readers();
+    const person = this.ctx.personOfDevice(link.key);
+    const logs: Said[] = [...Object.values(state.mine), ...Object.values(state.theirs)]
+      .filter((x) => r.reads(person, x.binding.space))
+      .map((x) => {
+        const at = x.snapshots?.at(-1)?.at;
+        return at === undefined ? x.binding : { ...x.binding, snapshot: at };
+      });
+    if (logs.length) {
+      await this.open();
+      this.carry(link);
+      link.send({ type: 'pack-logs', logs });
+    }
+  }
+
+  sayAll(): void {
+    for (const link of this.ctx.links()) void this.say(link).catch((e: Error) => this.ctx.log(`peers: could not say pack logs: ${e.message}`));
+    // Logs said before this device could judge them, judged again now (take).
+    for (const [core, { link, said }] of this.unjudged) {
+      this.unjudged.delete(core);
+      if (!link.closed) void this.take(link, { type: 'pack-logs', logs: [said] }).catch(() => undefined);
+    }
+  }
+
+  /** Logs said that this device could not judge yet, by their key: judged again as the members change. */
+  private readonly unjudged = new Map<string, { link: PeerLink; said: Said }>();
+
+  /**
+   * Logs a device said: each kept and followed where it is bound to a reader's signing key, of a space this device's
+   * person and the sender's read; taken only from such a device, so passed on among readers alone.
+   */
+  async take(link: PeerLink, m: LogsMessage): Promise<void> {
+    const r = await this.readers();
+    const sender = this.ctx.personOfDevice(link.key);
+    const me = (await this.ctx.signingKeyNow()).publicKey.toString('hex');
+    const mine = r.personOfKey.get(me);
+    const state = await this.load();
+    let added = false;
+    for (const v of m.logs.slice(0, 10_000)) {
+      const b = readBinding(this.ctx.workspace(), v);
+      if (!b || b.by === me || Object.values(state.mine).some((x) => x.binding.core === b.core)) continue;
+      // Where the log's latest snapshot is, as the device says: read from there by one that has not read so far (readLog).
+      const latest = saidSnapshot(v);
+      const known = state.theirs[b.core];
+      if (known) {
+        if (latest !== undefined && latest > known.taken && latest > (known.latest ?? -1) && r.reads(sender, b.space)) {
+          known.latest = latest;
+          added = true;
+        }
+        continue;
+      }
+      if (!r.reads(sender, b.space) || !r.reads(mine, b.space) || !r.reads(r.personOfKey.get(b.by), b.space)) {
+        // Not judged yet where this device does not know the space, or the log's device, yet (its policy operation, or
+        // its person's statement, not come): kept aside, and judged again as the members change (sayAll).
+        if (this.unjudged.size < 1000) this.unjudged.set(b.core, { link, said: latest === undefined ? b : { ...b, snapshot: latest } });
+        continue;
+      }
+      this.unjudged.delete(b.core);
+      state.theirs[b.core] = latest === undefined ? { binding: b, taken: 0 } : { binding: b, taken: 0, latest };
+      added = true;
+    }
+    if (!added) return;
+    await this.save();
+    await this.open();
+    this.carry(link);
+    this.retry();
+  }
+
+  /** Read every log followed again from where it was left: after keys came (a lockbox), or commits a pack waits for. */
+  retry(): void {
+    void this.load().then((state) => {
+      for (const core of Object.keys(state.theirs)) this.read(core);
+    });
+  }
+
+  /** Read a log from where it was left, once at a time; asked again meanwhile, once more after. */
+  private read(coreKey: string): void {
+    if (this.closed) return;
+    if (this.reading.has(coreKey)) {
+      this.again.add(coreKey);
+      return;
+    }
+    const run = this.readLog(coreKey)
+      .catch((e: Error) => {
+        if (!(e instanceof NoKey) && !this.closed) this.ctx.log(`peers: a sealed pack log not read: ${e.message}`);
+      })
+      .finally(() => {
+        this.reading.delete(coreKey);
+        if (this.again.delete(coreKey)) this.read(coreKey);
+      });
+    this.reading.set(coreKey, run);
+  }
+
+  private async readLog(coreKey: string): Promise<void> {
+    const state = await this.load();
+    const entry = state.theirs[coreKey];
+    if (!entry) return;
+    let core = this.cores.get(coreKey);
+    if (!core) {
+      core = (await this.core(entry.binding, false)).core;
+      this.cores.set(coreKey, core);
+      core.on('append', () => this.read(coreKey));
+    }
+    await core.update({ wait: true }).catch(() => false);
+    const git = this.ctx.git();
+    // Said to have a snapshot past what is read here: read from it, the packs before it never fetched.
+    if (entry.latest !== undefined && entry.latest > entry.taken && entry.latest < core.length) {
+      const head = await core.get(entry.latest, { timeout: 30_000 });
+      if (!head) return;
+      if (readEnvelope(head)?.kind === 'snapshot') entry.taken = entry.latest;
+      delete entry.latest;
+      await this.save();
+    } else if (entry.latest !== undefined && entry.latest <= entry.taken) delete entry.latest;
+    while (!this.closed && entry.taken < core.length) {
+      const head = await core.get(entry.taken, { timeout: 30_000 });
+      if (!head) return;
+      const envelope = readEnvelope(head);
+      if (!envelope) throw new Error(`block ${entry.taken} of a log is no pack's envelope`);
+      if (entry.taken + 1 + envelope.blocks > core.length) return;
+      // It waits until the commits it builds on have come, from its own log or another's.
+      for (const oid of envelope.builds) if (!(await git.has(oid))) return;
+      const parts: Buffer[] = [];
+      for (let i = 1; i <= envelope.blocks; i++) {
+        const b = await core.get(entry.taken + i, { timeout: 30_000 });
+        if (!b) return;
+        parts.push(b);
+      }
+      const data = Buffer.concat(parts);
+      if (data.length !== envelope.bytes) throw new Error('a pack is not the size its envelope says');
+      await this.takePack(entry.binding, envelope, data);
+      if (envelope.kind === 'snapshot') entry.snapshots = lastTwo(entry.snapshots, { at: entry.taken, blocks: envelope.blocks });
+      entry.taken += 1 + envelope.blocks;
+      await this.save();
+      if (envelope.kind === 'snapshot') {
+        await this.clear(core, entry.snapshots!);
+        this.sayAll();
+      }
+    }
+  }
+
+  /** A pack taken in as a fetched one is (packs.ts, fetchPack): apart, checked, kept; then its branches set on the log's refs. */
+  private async takePack(binding: PackLogBinding, envelope: Envelope, data: Buffer): Promise<void> {
+    const git = this.ctx.git();
+    const tips = [...new Set(Object.values(envelope.refs))];
+    if (data.length) {
+      const held = await git.quarantine();
+      try {
+        await held.repo.takePack((async function* () {
+          yield data;
+        })());
+        const problem = await checkReached(held.repo, tips, envelope.builds);
+        if (problem) throw new Error(`a sealed pack refused: ${problem}`);
+        await held.keep();
+      } finally {
+        await held.drop();
+      }
+    } else {
+      const problem = tips.length ? await checkReached(git, tips, envelope.builds) : null;
+      if (problem) throw new Error(`a sealed pack refused: ${problem}`);
+    }
+    const prefix = `${SEALED_SPACES}${binding.by}/${binding.space}/heads/`;
+    const now = await git.refs(prefix);
+    const updates = Object.entries(envelope.refs).filter(([b, oid]) => !now.some((r) => r.name === prefix + b && r.oid === oid)).map(([b, oid]) => ({ name: prefix + b, oid: oid as string | null }));
+    for (const r of now) if (!(r.name.slice(prefix.length) in envelope.refs)) updates.push({ name: r.name, oid: null });
+    if (updates.length) {
+      await git.setRefs(updates);
+      this.ctx.taken(binding.by, binding.space);
+    }
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    await Promise.allSettled([...this.reading.values(), this.opening]);
+    const store = this.store;
+    this.store = null;
+    await store?.close().catch(() => undefined);
+  }
+}

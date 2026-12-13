@@ -465,7 +465,9 @@ export type ControlMessage =
    * Space keys (0073, spaceKeyring.ts), only to a device whose person reads the space: what this one holds of each (a
    * hash, `have`; `reply`: answering the other's, not answered again), or the records where the other's differ.
    */
-  | { type: 'space-keys'; have?: Record<string, string>; records?: unknown[]; reply?: boolean };
+  | { type: 'space-keys'; have?: Record<string, string>; records?: unknown[]; reply?: boolean }
+  /** Pack logs (0073, sealedPacks.ts), only to a device whose person reads the space: each bound to its device by its signed word. */
+  | { type: 'pack-logs'; logs: unknown[] };
 
 /** A ref's name as git allows one: no control characters, spaces or what git refuses. */
 const refName = z.string().refine((name) => !!name && name.length <= 1000 && !name.includes('..') && !name.startsWith('-') && !name.startsWith('/') && !name.endsWith('/')

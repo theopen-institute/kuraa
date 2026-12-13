@@ -23,7 +23,7 @@ import type { PeerOptions } from './peers.js';
 import { createOnly, keyJson, type KeyPair } from '../keys.js';
 import { gate } from './gate.js';
 import { Identity } from './identity.js';
-import { NOT_MINE_TO_LET_IN } from './inviting.js';
+import { NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
 import { syncGitOf } from '../syncGit.js';
 import { LinkRefused } from '../errors.js';
 import type { Login } from '../repository.js';
@@ -179,8 +179,12 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const welcomed = new Promise<void>((resolveWelcome, reject) => {
     // Reached only devices that leave letting people in to someone who may invite them (0711): said so at the end.
     let onlyOthers = false;
+    // Reached only the workspace's servers, which let no one in by a link for anyone (0112): said so at the end.
+    let onlyServers = false;
     const timer = setTimeout(() => reject(onlyOthers
       ? new LinkRefused('Could not join: none of the devices of someone who may invite people was online to let you in. Try again when the person who sent you the link has Kuraa open.')
+      : onlyServers
+      ? new LinkRefused('Could not join: the workspace’s server lets people in only by a link for one person, and none of the devices of its people was online to let you in. Ask for a link for you alone, or try again when the person who sent you the link has Kuraa open.')
       : new Error('Could not reach a device of the workspace: is one running, with syncing on? If one is, the link may have been used or revoked: ask for a new one.')), o.timeoutMs ?? 120_000);
     let done = false;
     // Turned away (a revoked, used or expired link): another device may still
@@ -197,6 +201,11 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       // Not a refusal of the link (0711): a device of someone who may invite people may still come, so wait on.
       if (reason.includes(NOT_MINE_TO_LET_IN)) {
         onlyOthers = true;
+        return;
+      }
+      // Nor a server's, turning away a link for anyone (0112): a device of a person in it may let this one in by it.
+      if (reason.includes(SERVER_ONE_PERSON)) {
+        onlyServers = true;
         return;
       }
       const why = reason.replace(/^not paired with this device, and /, '').replace(/^not paired with this device$/, 'the link was not accepted');

@@ -1007,10 +1007,10 @@ index 2d61f36..0d137eb 100644
  }
 diff --git a/src/thinpack.rs b/src/thinpack.rs
 new file mode 100644
-index 0000000..172f8da
+index 0000000..a2f1888
 --- /dev/null
 +++ b/src/thinpack.rs
-@@ -0,0 +1,235 @@
+@@ -0,0 +1,249 @@
 +use crate::repository::Repository;
 +use napi_derive::napi;
 +use std::collections::{HashMap, HashSet};
@@ -1106,39 +1106,49 @@ index 0000000..172f8da
 +}
 +
 +/// What a pack of the walk's commits holds: each commit, and each tree and file a commit has that none of its parents
-+/// has at the same place, the version a parent has there named as its base.
++/// has at the same place, the version a parent has there named as its base. Each version named is marked the
++/// receiver's where the parent is (a commit of `have`'s, not in the pack): those are left out of the pack, as the
++/// receiver has them. Sent again, as a delta of one sent as a delta of it (a change undone before the receiver asked),
++/// they make a chain that ends where it starts, and libgit2's indexer waits on itself for good taking it.
 +struct Collect<'r> {
 +  repo: &'r git2::Repository,
 +  entries: Vec<Entry>,
 +  seen: HashSet<git2::Oid>,
++  theirs: HashSet<git2::Oid>,
 +}
 +
 +impl<'r> Collect<'r> {
-+  fn tree(&mut self, id: git2::Oid, before: &[git2::Oid]) -> crate::Result<()> {
-+    if before.contains(&id) || !self.seen.insert(id) {
++  /// A tree, and what each parent has at its place: the version, and whether it is the receiver's.
++  fn tree(&mut self, id: git2::Oid, before: &[(git2::Oid, bool)]) -> crate::Result<()> {
++    self.theirs.extend(before.iter().filter(|(_, theirs)| *theirs).map(|(b, _)| *b));
++    if before.iter().any(|(b, _)| *b == id) || !self.seen.insert(id) {
 +      return Ok(());
 +    }
-+    self.entries.push(Entry { oid: id, base: before.first().copied() });
++    self.entries.push(Entry { oid: id, base: before.first().map(|(b, _)| *b) });
 +    let tree = self.repo.find_tree(id)?;
-+    let olds = before.iter().map(|b| self.repo.find_tree(*b)).collect::<Result<Vec<_>, _>>()?;
++    let olds = before
++      .iter()
++      .map(|(b, theirs)| self.repo.find_tree(*b).map(|t| (t, *theirs)))
++      .collect::<Result<Vec<_>, _>>()?;
 +    for entry in tree.iter() {
 +      let name = entry.name_bytes();
 +      let kind = entry.kind();
 +      // What each parent has at this name, of the same kind.
-+      let at: Vec<git2::Oid> = olds
++      let at: Vec<(git2::Oid, bool)> = olds
 +        .iter()
-+        .filter_map(|t| t.get_name_bytes(name))
-+        .filter(|e| e.kind() == kind)
-+        .map(|e| e.id())
++        .filter_map(|(t, theirs)| t.get_name_bytes(name).map(|e| (e, *theirs)))
++        .filter(|(e, _)| e.kind() == kind)
++        .map(|(e, theirs)| (e.id(), theirs))
 +        .collect();
 +      match kind {
 +        Some(git2::ObjectType::Tree) => self.tree(entry.id(), &at)?,
 +        Some(git2::ObjectType::Blob) => {
++          self.theirs.extend(at.iter().filter(|(_, theirs)| *theirs).map(|(b, _)| *b));
 +          let id = entry.id();
-+          if at.contains(&id) || !self.seen.insert(id) {
++          if at.iter().any(|(b, _)| *b == id) || !self.seen.insert(id) {
 +            continue;
 +          }
-+          self.entries.push(Entry { oid: id, base: at.first().copied() });
++          self.entries.push(Entry { oid: id, base: at.first().map(|(b, _)| *b) });
 +        }
 +        // A submodule's commit is not an object of this repository.
 +        _ => {}
@@ -1177,16 +1187,20 @@ index 0000000..172f8da
 +    for h in &have {
 +      walk.hide(git2::Oid::from_str(h)?)?;
 +    }
-+    let mut collect = Collect { repo, entries: Vec::new(), seen: HashSet::new() };
++    let mut collect = Collect { repo, entries: Vec::new(), seen: HashSet::new(), theirs: HashSet::new() };
 +    for id in walk {
 +      let commit = repo.find_commit(id?)?;
 +      if !collect.seen.insert(commit.id()) {
 +        continue;
 +      }
 +      collect.entries.push(Entry { oid: commit.id(), base: None });
-+      let before = commit.parents().map(|p| p.tree_id()).collect::<Vec<_>>();
++      // A parent not in the pack is the receiver's (the walk gives parents first).
++      let before = commit.parents().map(|p| (p.tree_id(), !collect.seen.contains(&p.id()))).collect::<Vec<_>>();
 +      collect.tree(commit.tree_id(), &before)?;
 +    }
++    // What the receiver has, not sent again: a delta of it then takes it from the receiver's objects.
++    let theirs = std::mem::take(&mut collect.theirs);
++    collect.entries.retain(|e| !theirs.contains(&e.oid));
 +
 +    let odb = repo.odb()?;
 +    let file = std::fs::File::create(&path).map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;

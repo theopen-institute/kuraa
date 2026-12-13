@@ -366,6 +366,38 @@ describe('the policy settled in the workspace’s base (0504)', () => {
     expect((await a.host.peers!.status()).settling).toMatchObject({ stopped: false });
   });
 
+  it('begun again with the owner on two devices: one new base, settled, not begun again and again', async () => {
+    const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
+    dirs.push(people);
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const a = await start(repo(), { person: ada });
+    const idA = a.host.peers!.node.identity;
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    signingKeys.set(dirB, crypto.keyPair());
+    // Ada's second device (her phone, say): the same person, so the owner's too.
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: ada, signing: signingKeys.get(dirB) });
+    const b = await start(dirB, { person: ada });
+    const idB = b.host.peers!.node.identity;
+    const bKey = b.host.peers!.node.myKey;
+    const writes = (o: Awaited<ReturnType<typeof idA.baseOrder>>) => !!o?.records.some((r) => r.kind === 'signs' && r.by === bKey && r.writer);
+    await until(async () => writes(await idA.baseOrder()) && writes(await idB.baseOrder()), 15_000, 'the second device’s log named in the order');
+    const bases = async () => (await idA.records()).filter((r) => r.kind === 'base').length;
+    const before = await bases();
+    expect((await api(a, '/api/peers/settle-again', { method: 'POST' })).status).toBe(200);
+    const after = (await idA.baseRecord())!;
+    await until(async () => {
+      const [x, y] = [await idA.baseOrder(), await idB.baseOrder()];
+      return !!x && !!y && x.base === y.base && x.settled === x.records.length && y.settled === y.records.length;
+    }, 20_000, 'both devices in one new base, all of it settled');
+    // A while on: no base begun after it (the loop seen on 2026-12-13 began one every few seconds).
+    await new Promise((r) => setTimeout(r, 6000));
+    expect(await bases()).toBe(before + 1);
+    expect((await idA.baseRecord())!.subject).toBe(after.subject);
+    expect((await a.host.peers!.status()).settling).toMatchObject({ stopped: false });
+  });
+
   it('says which secret counts by its order, not by clocks: one made after a removal counts, though a clock ahead dated another later (0517)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);

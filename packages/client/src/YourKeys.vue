@@ -188,7 +188,12 @@ const changing = ref<'email' | null>(null);
 watch(sub, (open) => {
   if (open !== 'account') changing.value = null;
 });
-const accountAct = computed(() => (changing.value && account.value ? changing.value : accountMode.value));
+/** Signing in again at the server keeping your identity (0433, 0727), where it was asked for: its sign-in, as you only. */
+const againAccount = ref(false);
+watch(sub, (open) => {
+  if (open !== 'account') againAccount.value = false;
+});
+const accountAct = computed(() => (changing.value && account.value ? changing.value : againAccount.value ? 'sign-in' : accountMode.value));
 /** An account's act done: the subpanel closed, and what was done said. */
 async function accountDone(said: string) {
   sub.value = null;
@@ -465,6 +470,33 @@ async function recoverySaved() {
 
 const againLine = ref('');
 const againBusy = ref(false);
+/** Where a server keeps your identity: Sign in again with your passkey…, at that server. */
+async function againAtServer() {
+  if (!account.value) return;
+  sub.value = null;
+  await nextTick();
+  accountAt.value = account.value.server;
+  againAccount.value = true;
+  sub.value = 'account';
+}
+/** Where your identity is kept here (0727): stated again, once you confirm it is you. */
+async function againHere() {
+  if (!person.value || againBusy.value) return;
+  againBusy.value = true;
+  try {
+    await done(await person.value.againHere(), S.account.againDone);
+  } finally {
+    againBusy.value = false;
+  }
+}
+/** A server's host name, as people say it. */
+const hostName = (origin: string) => {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return origin;
+  }
+};
 async function signInAgain() {
   if (!person.value || !againLine.value.trim() || againBusy.value) return;
   againBusy.value = true;
@@ -481,6 +513,12 @@ async function signInAgain() {
 const recoveryLine = ref('');
 const lostDetails = ref<HTMLDetailsElement | null>(null);
 /** Renewing (0702, 3d): the recovery form opened, its key filled in where it is still on this device. */
+/** No recovery key to renew with (0736): asked no more, and what that means said once, with the workspaces you own alone. */
+async function renewDeclined() {
+  if (!person.value) return;
+  const alone = me.value?.identity?.ownedAlone ?? [];
+  await done(await person.value.renewDeclined(), S.account.renewDeclined(alone));
+}
 async function renewStart() {
   if (lostDetails.value) lostDetails.value.open = true;
   if (!recoveryLine.value.trim() && person.value) recoveryLine.value = (await person.value.recoveryLine()) ?? '';
@@ -591,7 +629,7 @@ const vouchedOn = (k: string) => {
 
     <!-- An account on a server (0611): signing in or making one, or Move… either way between it and this device. -->
     <section v-if="sub === 'account' && person?.account && accountAct" class="settings-part" data-testid="subpanel-account">
-      <ServerAccount :account="person.account" :mode="accountAct!" :kept="account" :at="accountAt" @done="accountDone" />
+      <ServerAccount :account="person.account" :mode="accountAct!" :kept="account" :at="accountAt" :again="againAccount" @done="accountDone" />
     </section>
 
     <template v-if="!sub">
@@ -608,9 +646,21 @@ const vouchedOn = (k: string) => {
 
       <template v-if="person && me">
 
-        <!-- Removed from another device of yours (0433): signing in again brings this one back. -->
-        <form v-if="me.removed" class="settings-part account-warning" data-testid="removed-here" @submit.prevent="signInAgain">
-          <p role="alert">{{ S.account.removedHere }}</p>
+        <!-- Removed from another device of yours (0433), or added before Kuraa 0.29 (0727): signing in again brings this
+             one back, where your identity is: at the server keeping it (your passkey), here (your presence), or from the
+             device keeping it (the words) or your recovery key. -->
+        <section v-if="me.removed && account && !me.identity?.keyHere" class="settings-part account-warning" data-testid="removed-here">
+          <p role="alert">{{ me.addedBefore ? S.account.addedBeforeHere : S.account.removedHere }}</p>
+          <p class="menu-facts">{{ S.account.againServerAbout(hostName(account.server)) }}</p>
+          <div class="menu-actions"><button type="button" class="primary" data-testid="again-server" @click="againAtServer">{{ S.account.againServer }}</button></div>
+        </section>
+        <section v-else-if="me.removed && me.addedBefore && me.identity?.keyHere" class="settings-part account-warning" data-testid="removed-here">
+          <p role="alert">{{ S.account.addedBeforeHere }}</p>
+          <p class="menu-facts">{{ S.account.againHereAbout }}</p>
+          <div class="menu-actions"><button type="button" class="primary" :disabled="againBusy" data-testid="again-here" @click="againHere">{{ S.account.again }}</button></div>
+        </section>
+        <form v-else-if="me.removed" class="settings-part account-warning" data-testid="removed-here" @submit.prevent="signInAgain">
+          <p role="alert">{{ me.addedBefore ? S.account.addedBeforeHere : S.account.removedHere }}</p>
           <p class="menu-facts">{{ S.account.againAbout }}</p>
           <button v-if="!words" type="button" data-testid="again-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
           <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
@@ -717,7 +767,10 @@ const vouchedOn = (k: string) => {
             <!-- From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key. -->
             <div v-if="me.identity.renew && !me.identity.movedWithout" class="account-warning" data-testid="renew-identity">
               <p class="menu-facts">{{ S.account.renew }}</p>
-              <div class="menu-actions"><button type="button" data-testid="renew-start" @click="renewStart">{{ S.account.renewStart }}</button></div>
+              <div class="menu-actions">
+                <button type="button" data-testid="renew-start" @click="renewStart">{{ S.account.renewStart }}</button>
+                <button type="button" data-testid="renew-no-key" @click="renewDeclined">{{ S.account.renewNoKey }}</button>
+              </div>
             </div>
             <!-- Moved from this device's key by a move it never made (0702, M6): its key kept, the move to stop. -->
             <div v-if="me.identity.movedWithout" class="account-warning" data-testid="moved-without">

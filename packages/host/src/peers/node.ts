@@ -54,6 +54,7 @@ import { Welcomes } from './welcomes.js';
 import { Hearing } from './hearing.js';
 import { Inbox } from './inbox.js';
 import { SpaceKeyring } from './spaceKeyring.js';
+import { SealedPacks } from './sealedPacks.js';
 import { boxKeys } from '../boxKey.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
@@ -99,6 +100,11 @@ export interface NodeOptions extends DeviceFor {
    * sends it a room's changes (the notes host's, 0601). Not said: it does.
    */
   rooms?: boolean;
+  /**
+   * Spaces between readers' devices by their sealed packs alone (0073 step 3b): plain git fetches a device's branches,
+   * not its spaces. Tried by the tests while plain git still carries them too; the way once carriers keep the packs.
+   */
+  spacesSealedOnly?: boolean;
   /** Whether it keeps components' device data (Peers given data): false, it reads and announces none (0601). Not said: it does. */
   data?: boolean;
   /** How long a device is dialled for, when there is reason to (dial), in ms. Default a minute. */
@@ -135,7 +141,7 @@ export interface NodeOptions extends DeviceFor {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data'> & DeviceFor;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly'> & DeviceFor;
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -188,6 +194,8 @@ export interface NodeEvents {
   unheld?(link: PeerLink, ids: string[]): void;
   /** What is only shown of a device changed (0622): a server's health, or which devices one reaches (0121). */
   shown?(link: PeerLink): void;
+  /** A pack from a device's sealed pack log was taken in, moving its refs of a space (0073 step 3b). */
+  sealed?(by: string, space: string): void;
 }
 
 export class PeerNode {
@@ -264,6 +272,8 @@ export class PeerNode {
   private readonly inbox: Inbox;
   /** Space keys (0073, step 2): made before sealing, passed among readers' devices (spaceKeyring.ts). */
   readonly spaceKeys: SpaceKeyring;
+  /** Sealed pack logs between readers (0073, step 3a): sealedPacks.ts. */
+  readonly sealedPacks: SealedPacks;
   /** Devices met that speak another protocol (PROTOCOL), and which: they do not sync until updated (hearing.ts). */
   get versions(): Map<string, number> {
     return this.hearing.versions;
@@ -411,6 +421,12 @@ export class PeerNode {
       letGo: (link) => this.letGo(link),
       secretChanged: () => this.secretChanged(),
       lost: (r) => this.events.lost?.(r),
+      readersChanged: () => {
+        this.spaceKeys.sayAll();
+        this.sealedPacks.sayAll();
+        // A reader new to a space given its lockbox now, to start at the log's latest snapshot (0073, step 3c).
+        void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.logUnlessClosing(e));
+      },
       keyEvents: async () => {
         if (await this.self.followLog()) void this.membersChanged().catch(() => undefined);
       },
@@ -544,6 +560,7 @@ export class PeerNode {
         const member = (await this.identity.remotes()).find((m) => m.name === remote);
         return member ? this.links.get(member.key) : undefined;
       },
+      spacesSealedOnly: () => !!this.o.spacesSealedOnly,
     }, o.maxFetchBytes);
     // Going away and coming back, and a round in the background, and what they reach of this node.
     this.away = new Away({
@@ -628,7 +645,10 @@ export class PeerNode {
       tellPresence: () => this.reaching.tellPresence(),
       sayAlso: (link) => this.sayAlso(link),
       refsMissed: (link) => void this.refsMissed(link).catch((e: Error) => this.logUnlessClosing(e)),
-      sayKeys: (link) => void this.spaceKeys.say(link).catch((e: Error) => this.logUnlessClosing(e)),
+      sayKeys: (link) => {
+        void this.spaceKeys.say(link).catch((e: Error) => this.logUnlessClosing(e));
+        void this.sealedPacks.say(link).catch((e: Error) => this.logUnlessClosing(e));
+      },
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
@@ -640,11 +660,26 @@ export class PeerNode {
       links: () => this.links.values(),
       signingKeyNow: () => this.signingKeyNow(),
       box: () => boxKeys(this.o.keys.file),
+      changed: () => this.sealedPacks.retry(),
       log: (m) => this.o.log(m),
+    });
+    this.sealedPacks = new SealedPacks({
+      stateDir: () => this.o.stateDir,
+      workspace: () => this.ws.id,
+      git: () => this.o.git,
+      identity: this.identity,
+      keyring: this.spaceKeys,
+      personOfDevice: (device) => this.access.personOfDevice(device),
+      links: () => [...this.links.values()].filter((l) => l.accepted && !l.closed),
+      signingKeyNow: () => this.signingKeyNow(),
+      closing: () => this.closing,
+      log: (m) => this.o.log(m),
+      taken: (by, space) => this.events.sealed?.(by, space),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({
       spaceKeys: this.spaceKeys,
+      sealedPacks: this.sealedPacks,
       identity: this.identity,
       hearing: this.hearing,
       welcomes: this.welcomes,
@@ -1465,6 +1500,8 @@ export class PeerNode {
     this.keepBase();
     // Who reads a space may have changed: what this device holds of each said again to those who read it now.
     this.spaceKeys.sayAll();
+    this.sealedPacks.sayAll();
+    void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.logUnlessClosing(e));
     return this.gossiping.membersChanged(except);
   }
 
@@ -1513,6 +1550,8 @@ export class PeerNode {
   async broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void> {
     // The spaces read once, and each device told those its person may read (0071: not once for each device).
     const listed = await this.o.git.refs(SPACES);
+    // Each space's moves sealed in this device's pack log of it, where its person reads it (0073, step 3a).
+    void this.sealedPacks.spacesMoved().catch((e: Error) => this.logUnlessClosing(e));
     for (const link of this.links.values()) {
       if (this.removedKeys.has(link.key)) continue;
       // Held back (0670): told once another device shows it in still (confirmHeld).
@@ -1581,6 +1620,7 @@ export class PeerNode {
     this.transfer.close();
     this.connections.close();
     await this.keeping.close().catch((e: Error) => this.o.log(`peers: the workspace's base: ${e.message}`));
+    await this.sealedPacks.close().catch((e: Error) => this.o.log(`peers: pack logs: ${e.message}`));
     if (this.key) this.tunnels.unregister();
     await this.local?.close();
     await this.hintsStore.flush();

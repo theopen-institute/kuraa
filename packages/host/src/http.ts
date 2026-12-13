@@ -669,7 +669,13 @@ export const hostPerson = async (host: PersonHere) => {
   if (!host.options.managePerson) throw new HttpError(404, 'Your identity is managed only on the computer running this host, while it is not open to the network');
   const keys = await personKeys(host);
   const p = await keys.readPerson();
-  return keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);
+  const info = await keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);
+  // Said with the ask to renew (0736): where a lost identity's place could not be given back.
+  if (p && info.identity?.renew) {
+    const alone = (await host.person.ownedAlone?.(p.id)) ?? [];
+    if (alone.length) info.identity.ownedAlone = alone;
+  }
+  return info;
 };
 /** What workspaces know of this identity's keys (0433): every workspace on a hub, else this one (PersonScope). */
 const keysSeen = (host: PersonHere, id: string) => host.person.keysSeen(id);
@@ -926,12 +932,35 @@ const personRoutes: Route<PersonHere>[] = [
     host.log('signed in again on this device, with a new signing key (0433)');
     send(res, 200, { person: await hostPerson(host) });
   }),
+  // Signing in again where your identity is kept on this device and this device was added before Kuraa 0.29 (0727):
+  // nothing revoked its key; your identity states it as a device of yours now (vouchOwn), asking for your presence, and
+  // every copy starts again with it. Where a server keeps your identity, its sign-in does this (account-routes.ts).
+  route('POST', '/api/person/again/here', async ({ host, res }) => {
+    const before = await hostPerson(host);
+    if (!before.removed || !before.addedBefore) throw new HttpError(409, 'This device was not added before Kuraa 0.29: there is nothing to state again');
+    const keys = await personKeys(host);
+    const p = await keys.readPerson();
+    if (!p || !keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is not kept on this device: sign in again from the device or server keeping it');
+    await keys.identityAct('sign in again on this device', async () => {
+      await keysDo(() => keys.sayName());
+      await host.person.comeBack();
+      await personChanged(host);
+    });
+    host.log('signed in again on this device, stated as a device of yours (0727)');
+    send(res, 200, { person: await hostPerson(host) });
+  }),
   // The recovery key (0066): shown until the person says it is saved elsewhere, then removed from this computer.
   route('GET', '/api/person/recovery', async ({ host, res }) => {
     await hostPerson(host);
     const line = await (await personKeys(host)).recoveryLine();
     if (!line) throw new HttpError(404, 'Your recovery key is not on this computer');
     send(res, 200, { line });
+  }),
+  // Not having the recovery key to renew your identity with (0736): Settings › You asks no more, until a recovery.
+  route('POST', '/api/person/renew/declined', async ({ host, res }) => {
+    await hostPerson(host);
+    await keysDo(async () => (await personKeys(host)).renewDeclined());
+    send(res, 200, { person: await hostPerson(host) });
   }),
   route('POST', '/api/person/recovery/saved', async ({ host, res }) => {
     await hostPerson(host);

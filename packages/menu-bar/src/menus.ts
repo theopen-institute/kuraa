@@ -1,7 +1,6 @@
 // Where each of Kuraa's commands goes in the app's menu bar (0369, step 4): the core's each in the menu a computer's
 // app has it in (Settings in the app's menu, New Document and Add a workspace… in File, the sidebar and the panes in
-// View, Back and
-// Forward in Go, the shortcuts in Help, what is done to the open document in Document); every component's in Tools,
+// View, Back and Forward in Go, the shortcuts in Help, what is done to the open document in Document); every component's in Tools,
 // each component's together. Only what can be done now is there (`commandList`), so the menus change with it.
 import type { MenuBarItem, MenuBarMenu, PaletteCommand } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
@@ -42,10 +41,17 @@ const ORDER = ['app', 'file', 'edit', 'view', 'go', 'document', 'tools', 'window
 const LABELS: { readonly [id: string]: string } = { go: S.go, document: S.document, tools: S.tools };
 
 /**
- * Kuraa's menus always in the menu bar, whatever can be done now (0488): one that came and went with the open document
- * was disorienting. With nothing in it, a greyed line says why.
+ * Kuraa's menus always in the menu bar, whatever can be done now (0488, 0734): one that came and went with the open
+ * document, or with where you had been, was disorienting. With nothing in it, Document holds a greyed line saying why;
+ * Go holds Back and Forward always, each greyed while there is nowhere to go.
  */
-const ALWAYS: { readonly [id: string]: MenuBarItem } = { document: { id: 'menu-bar:no-document', label: S.noDocument, disabled: true } };
+const ALWAYS: { readonly [id: string]: readonly MenuBarItem[] } = {
+  go: [
+    { id: 'core:back', label: S.back, disabled: true },
+    { id: 'core:forward', label: S.forward, disabled: true },
+  ],
+  document: [{ id: 'menu-bar:no-document', label: S.noDocument, disabled: true }],
+};
 
 /** Kuraa's menus, from what can be done now. */
 export function menusOf(commands: PaletteCommand[]): MenuBarMenu[] {
@@ -65,6 +71,10 @@ export function menusOf(commands: PaletteCommand[]): MenuBarMenu[] {
   // Each component's together, a line between them.
   const tools = [...groups.values()].flatMap((items, i) => (i ? [null, ...items] : items));
   if (tools.length) menus.set('tools', tools);
-  for (const [id, empty] of Object.entries(ALWAYS)) if (!menus.has(id)) menus.set(id, [empty]);
+  for (const [id, always] of Object.entries(ALWAYS)) {
+    const items = menus.get(id) ?? [];
+    if (id === 'go') menus.set(id, always.map((greyed) => items.find((i) => i?.id === greyed.id) ?? greyed));
+    else if (!items.length) menus.set(id, [...always]);
+  }
   return ORDER.filter((id) => menus.has(id)).map((id) => ({ id, label: LABELS[id] ?? id, items: menus.get(id)! }));
 }

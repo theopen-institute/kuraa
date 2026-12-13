@@ -8,6 +8,7 @@ import { SPACES } from '../spaces.js';
 import type { Capability, Policy } from './policy.js';
 import type { Identity } from './identity.js';
 import { PEER_SPACES } from './transfer.js';
+import { SEALED_SPACES } from './sealedPacks.js';
 
 /** What the access cache reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
 export interface AccessContext {
@@ -92,7 +93,7 @@ export class Access {
    * that only hidden refs reach, and takes no want for what it did not show.
    */
   hiddenRefs(device: string): string[] {
-    const hidden = [PEER_SPACES, SPACES];
+    const hidden = [PEER_SPACES, SEALED_SPACES, SPACES];
     const a = this.now;
     if (!a) return hidden;
     const person = a.personOf.get(device) ?? null;

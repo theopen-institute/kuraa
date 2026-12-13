@@ -104,6 +104,9 @@ declare module 'sodium-universal' {
     crypto_aead_xchacha20poly1305_ietf_ABYTES: number;
     crypto_aead_xchacha20poly1305_ietf_encrypt(out: Buffer, message: Buffer, ad: Buffer | null, nsec: null, nonce: Buffer, key: Buffer): number;
     crypto_aead_xchacha20poly1305_ietf_decrypt(out: Buffer, nsec: null, sealed: Buffer, ad: Buffer | null, nonce: Buffer, key: Buffer): number;
+    /** In place, the tag apart: as a pack log's blocks are sealed in Hypercore's padding (sealedPacks.ts). */
+    crypto_aead_xchacha20poly1305_ietf_encrypt_detached(out: Buffer, tag: Buffer, message: Buffer, ad: Buffer | null, nsec: null, nonce: Buffer, key: Buffer): number;
+    crypto_aead_xchacha20poly1305_ietf_decrypt_detached(out: Buffer, nsec: null, sealed: Buffer, tag: Buffer, ad: Buffer | null, nonce: Buffer, key: Buffer): boolean | undefined;
     randombytes_buf(out: Buffer): void;
   };
   export default sodium;
@@ -163,9 +166,35 @@ declare module 'blind-relay' {
 /** Hypercores kept together on disk (RocksDB), as the policy's base keeps them (0504). */
 declare module 'corestore' {
   import type { Duplex } from 'node:stream';
+  /** A Hypercore as a pack log uses one (0073, sealedPacks.ts). */
+  export interface Core {
+    readonly key: Buffer | null;
+    readonly length: number;
+    readonly writable: boolean;
+    ready(): Promise<void>;
+    append(blocks: Buffer | Buffer[]): Promise<unknown>;
+    /** `wait: false`: null where the block is not here; `timeout` (ms): a peer waited for that long at most. */
+    get(index: number, opts?: { wait?: boolean; timeout?: number }): Promise<Buffer | null>;
+    update(opts?: { wait?: boolean }): Promise<boolean>;
+    /** Whether the block (or each of `start`..`end`) is held here. */
+    has(start: number, end?: number): Promise<boolean>;
+    /** Blocks `start`..`end` (not including it) dropped from this store; the log's length and others' copies stay. */
+    clear(start: number, end?: number): Promise<unknown>;
+    on(event: 'append', listener: () => void): this;
+    off(event: 'append', listener: () => void): this;
+    close(): Promise<void>;
+  }
+  /** A Hypercore encryption provider (hypercore 11): padding before each block, sealed and opened in place. */
+  export interface Encryption {
+    padding(core: { key: Buffer | null }, index: number): number;
+    encrypt(index: number, block: Buffer, fork: number, core: { key: Buffer | null }): void | Promise<void>;
+    decrypt(index: number, block: Buffer, core: { key: Buffer | null }): void | Promise<void>;
+  }
   export default class Corestore {
     constructor(dir: string);
     ready(): Promise<void>;
+    /** A core by its name (one of this store's own, writable) or its key (another's), sealed by `encryption`. */
+    get(o: { name?: string; key?: Buffer; encryption?: Encryption }): Core;
     replicate(stream: Duplex | boolean): Duplex;
     close(): Promise<void>;
   }

@@ -412,6 +412,71 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    Readers exchange them first, so packs are proven before any carrier keeps one. **Thin** (*The spike*): a pack
    carries each changed file as a change to what the commits it builds on hold, not whole. *Built* before the rest, in
    [0724](0724-thin-packs.md): Kuraa writes the deltas itself, with libgit2's own encoder, for every device's syncing.
+   Made specific on 2026-12-13, in three merges:
+   - **3a, sealed pack logs between readers, beside plain git.** Each reader's device keeps, for each space its person
+     reads, a Hypercore of its own (a key of its own, never the device's, bound to the device by its signed word), sealed
+     by the space's keys (step 2's `prepare`) in Hypercore's place for encryption, as the spike had it: each block's
+     epoch, nonce and tag in its padding. As the space's branches move here, a pack is appended: an envelope (the
+     branches it carries, the commits it builds on, how many blocks follow) and the thin pack from the tips of the pack
+     before (`writePack`), in blocks of 1 MiB. Its binding is said to readers' devices alone, which replicate the log on
+     the link and take each pack in as a fetched pack is taken (quarantined, checked, kept), on refs of their own
+     (`refs/kuraa/sealed-spaces/<device>/…`), not yet brought into the space: plain git still syncs it, and the two are
+     compared. A pack whose commits it builds on are not here yet waits.
+     *Built* (`peers/sealedPacks.ts`):
+     - Each pack log is a Corestore's core in the device's state (`pack-logs`), sealed by `SpaceSealing`, its blocks
+       bound to the log and their place in it. A pack is an envelope block, then the pack in blocks of 1 MiB.
+     - A log's binding is said in a `pack-logs` message to readers' devices alone. One said before this device's policy
+       knows who reads its space is judged again when it does.
+     - The store is replicated on every link let in. Refs under `refs/kuraa/sealed-spaces/` are hidden from every fetch,
+       as `refs/kuraa/peer-spaces/` are.
+     - A log is read again as keys come (`changed`, from the keyring) and as it grows. A block whose epoch no key here
+       opens waits for one.
+     - Space keys and pack logs are said again whenever records are taken, by gossip or from the base: who reads a
+       space may have changed (gossip's `readersChanged`). Before, a device that heard of keys before it knew who read
+       their space never asked again.
+     - `sealed-packs.test.ts`: two devices in a space of two readers each take the other's pack in, on refs of their own,
+       the same commits as plain git brings, and the log's store holds no commit id or ref name in the clear.
+     - Its test found a pack libgit2 could not take: mended in [0724](0724-thin-packs.md) (*A change undone*).
+   - **3b, spaces brought in from sealed packs** as from a device's fetched spaces, plain git between readers kept.
+     *Built* (`peers/bringing.ts`, `bringSealed`):
+     - A pack taken in on a device's sealed refs brings each of its branches into the space at once, as a fetched
+       space's branch is brought (fast-forwarded, or merged by the one device that merges for the two, with the
+       policy's word on who may change what), whether or not that device is linked now. The device is found by the
+       log's signer (`devicesSigningWith`); one that may not read the space here, or this device not, is not brought.
+     - The merger's tips weigh its sealed refs as well as its fetched ones, so either way one merge is made.
+     - Sealed refs left from before are brought in as the peers start. A space not brought yet (a word of the policy
+       not yet here) is tried again later, backing off, and at once on `retryNow`.
+     - Plain git still fetches spaces as well. A test option, `spacesSealedOnly`, fetches branches alone, so spaces
+       come by sealed packs or not at all.
+     - `sealed-packs.test.ts`: by sealed packs alone, a space reaches its other reader, each change goes both ways,
+       and edits made on both at once end in one merge both hold.
+   - **3c, snapshots**: from time to time a pack of the whole space, at the current epoch, after which a log may start
+     again from it.
+     *Built* (`peers/sealedPacks.ts`), in the same log, not a new one:
+     - A snapshot is a pack whose envelope says `snapshot`: every branch of the space, built on nothing. It is a log's
+       first pack, and the next one once the packs since the last snapshot come to as many bytes as it. As the space's
+       history grows, snapshots come further apart. A log then holds about two and a half times the space's history at
+       most: the last two snapshots and the packs after the newer.
+     - It is sealed, as every pack is, at the epoch current as it is made. No snapshot is made only because the epoch
+       changed: a reader who left had read everything before it anyway, and what comes after is sealed at the new
+       epoch.
+     - Every device holding a log keeps its last two snapshots and the packs after the newer. It clears the rest from
+       its store (Hypercore's `clear`): the log's owner as it makes a snapshot, others' devices as they take one in.
+     - A log's binding is said with its latest snapshot (`snapshot`: the index of its envelope). That is not signed,
+       and need not be: the block there is the log's own, signed by its key, and read from only if it is a snapshot's
+       envelope. A device that has not read so far starts there, and never fetches the blocks before it. One partway
+       behind does the same, as the packs it lacks may be cleared.
+     - Readers changing now prepares each space's keys on each of its readers' devices, even where the space has not
+       moved. A reader new to a space so gets its lockbox at once, not at the space's next change, and starts at the
+       latest snapshot.
+     - `sealed-packs.test.ts`: in a space Ada alone reads, her log's first pack is a snapshot, and a second follows as
+       she changes it. Her device keeps both snapshots and the packs after the newer, not those between. Given the
+       space then, Bo's device starts at her latest snapshot, fetches nothing of the log before it, and holds the
+       space's whole history.
+     - Its test found the logs' store opened twice at once, the second finding it locked, after which the device read
+       no log: now opened once for all who ask meanwhile.
+     - Left to step 4: a carrier keeping the older snapshot to fall back on, where the newer one does not open or is
+       refused.
 4. **Servers as carriers, and a server that is your device sealed while you are away**, not merged without each other.
    - A server reads no space. It keeps pack logs, checks each pack's signer against the policy and counts it against
      them; admits a newcomer without giving them content; passes packs on, not commits; merges nothing it cannot read;

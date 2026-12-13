@@ -53,8 +53,11 @@ export const identityStrings = {
     sayName: 'Confirm…',
     nameSaid: 'Your workspaces show your new name as they sync.',
     // 0702 (3d, third part): an identity from before its log named a backup key, renewed once by recovering it.
-    renew: 'This version of Kuraa renews your identity once: recover it with your recovery key, keeping the devices that are yours. Your identity then names a backup key, made from your recovery key, and a copy of its old key is worth nothing.',
+    renew: 'Your identity was made before this version of Kuraa. Renew it once with your recovery key: your devices stay signed in, you get a new recovery key to save, and any old copy of your identity’s key stops working.',
     renewStart: 'Renew…',
+    // 0736: no recovery key to renew with; asked no more. `alone`: workspaces you own with no one else in them.
+    renewNoKey: 'I don’t have it',
+    renewDeclined: (alone: string[]) => `Kuraa won’t ask again. Your identity works as before, but without your recovery key it can’t be taken back if this device is lost: your other devices would go on as you, and no new one could be added. A server keeping your identity would let you sign in with your passkey on any device.${alone.length ? ` No one else is in ${listOf(alone.map(quote))}, so no one could give your place there to a new identity.` : ''}`,
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
     recoveryMissing: 'Your recovery key is not on this device. Without it, a lost device cannot be recovered from.',
     recoveryHaveIt: 'I have it saved',
@@ -101,6 +104,13 @@ export const identityStrings = {
     againPlaceholder: 'kuraa-recovery:…',
     againLabel: 'Your recovery key',
     againDone: 'Signed in again: your workspaces sync here again.',
+    /** Out only as a device added before Kuraa 0.29 (0727): nothing removed it. */
+    addedBeforeHere: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Sign in again to use them here.',
+    /** Your identity kept on this device (0727): it states this device again, once you confirm it is you. */
+    againHereAbout: 'Your identity is kept on this device: confirm it is you, and it counts this device as yours again.',
+    /** Your identity kept on a server (0611): signed in again there, with your passkey. */
+    againServerAbout: (server: string) => `Your identity is kept on ${server}: sign in again there with your passkey.`,
+    againServer: 'Sign in again with your passkey…',
     /** Removing one of your devices (0433): one dialog, from Account and from a workspace's People. */
     removeAsk: (name: string, seen: string | null) => (seen ? `Remove ${name} (seen ${seen})?` : `Remove ${name}?`),
     removeWhat: 'It stops syncing your workspaces and no longer counts as you. It keeps the copies it has, and can come back by signing in again.',
@@ -238,8 +248,10 @@ export const identityStrings = {
     passcodePlaceholder: '6 digits',
     confirm: 'Continue',
     /** Where the server keeps it, said as it is chosen (0611). */
-    byServerAbout: 'Whoever runs the server could act as you, and so could anyone who reads your mail: a lost passkey is replaced by a passcode mailed to you.',
+    byServerAbout: 'A lost passkey is replaced by a passcode mailed to you.',
     signedIn: (server: string) => `Signed in. ${server} keeps your identity.`,
+    /** Signing in again on this device (0433, 0727), at the server keeping your identity. */
+    againExplain: (server: string) => `Sign in with your passkey on ${server}’s page, and this device is yours again, with a new key. Sign in to your own account: another is refused.`,
     /** Your passkey used on the server's page (0643): what for, then waiting for the page to send you back, or its code typed. */
     approveAbout: (server: string, what: string) => `This goes on at ${server}, in your browser: ${what}. Kuraa goes on once the page sends you back here.`,
     approveWhat: (kind: string) =>
@@ -258,7 +270,7 @@ export const identityStrings = {
     approveGo: 'Continue',
     approveNotCode: 'The code is the eight digits the page shows.',
     /** Under Your identity, where a server keeps it. */
-    kept: (server: string, email: string) => `Your identity is kept by ${server}, for ${email}. Whoever runs it could act as you.`,
+    kept: (server: string, email: string) => `Your identity is kept by ${server}, for ${email}.`,
     moveIn: 'Move your identity to a server account…',
     moveInAbout: 'Sign in on any device with a passkey',
     moveInTitle: 'Move your identity to a server account',

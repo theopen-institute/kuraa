@@ -33,7 +33,8 @@ it("puts the core's commands where a computer's apps have them, every component'
     // Undo and Redo in Edit, in place of the webview's own (0398).
     { id: 'edit', label: 'edit', items: [{ id: 'core:undo', label: 'Undo', keys: 'Mod-z' }, { id: 'core:redo', label: 'Redo', keys: 'Mod-Shift-z' }] },
     { id: 'view', label: 'view', items: [{ id: 'core:beside', label: 'Open a Pane Beside', keys: 'Mod-\\' }] },
-    { id: 'go', label: 'Go', items: [{ id: 'core:back', label: 'Back', keys: 'Ctrl-Mod-ArrowLeft' }] },
+    // Forward greyed while there is nowhere to go (0734).
+    { id: 'go', label: 'Go', items: [{ id: 'core:back', label: 'Back', keys: 'Ctrl-Mod-ArrowLeft' }, { id: 'core:forward', label: 'Forward', disabled: true }] },
     { id: 'document', label: 'Document', items: [{ id: 'core:insert-table', label: 'Insert Table', keys: 'Mod-Alt-t' }] },
     {
       id: 'tools',
@@ -49,12 +50,14 @@ it("puts the core's commands where a computer's apps have them, every component'
   ]);
 });
 
-it('keeps Document in the menu bar with no document open, a greyed line in it (0488)', () => {
+it('keeps Document in the menu bar with no document open, a greyed line in it (0488), and Go with nowhere to go, Back and Forward greyed (0734)', () => {
   const noDocument = { id: 'document', label: 'Document', items: [{ id: 'menu-bar:no-document', label: 'No document open', disabled: true }] };
-  expect(menusOf([])).toEqual([noDocument]);
-  expect(menusOf([c('core:new-document', 'New Document'), c('core:back', 'Back')])).toEqual([
+  const back = { id: 'core:back', label: 'Back', disabled: true };
+  const forward = { id: 'core:forward', label: 'Forward', disabled: true };
+  expect(menusOf([])).toEqual([{ id: 'go', label: 'Go', items: [back, forward] }, noDocument]);
+  expect(menusOf([c('core:new-document', 'New Document'), c('core:forward', 'Forward', 'Ctrl-Mod-ArrowRight')])).toEqual([
     { id: 'file', label: 'file', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }] },
-    { id: 'go', label: 'Go', items: [{ id: 'core:back', label: 'Back' }] },
+    { id: 'go', label: 'Go', items: [back, { id: 'core:forward', label: 'Forward', keys: 'Ctrl-Mod-ArrowRight' }] },
     noDocument,
   ]);
 });

@@ -345,7 +345,8 @@ export interface ServerRole {
  * (the join asked again, `goOn`), by the copy's name.
  */
 export class FoundedAgainHere extends HttpError {
-  constructor(readonly foundedAgain: string) {
+  /** `link`: the invite link, where it was fetched by a code's words (spent once fetched): asked again with it, not them. */
+  constructor(readonly foundedAgain: string, readonly link?: string) {
     super(409, `This link is for ${foundedAgain}, founded again by someone in it: your copy here can go on there`);
   }
 }
@@ -1832,18 +1833,21 @@ export class Hub {
    * id the app asks how it is going by (joinStatus) until it is done. It is
    * called what it calls itself (0061), known once it is copied; a workspace
    * that names itself nowhere (shared before 0061) is "Shared workspace" until
-   * someone renames it.
+   * someone renames it. `replaces` (0730): the listed workspace this join is to stand for, joined again from its own
+   * People: the link must be for it, and a copy of it out of the workspace (removed) is taken off the list once the new
+   * one is in, its folder left as it is.
    */
-  join(invitation: string, progress?: string, goOn = false): Promise<HubWorkspace> {
-    return this.keptUnderWay(this.joinNow(invitation, progress, goOn));
+  join(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
+    return this.keptUnderWay(this.joinNow(invitation, progress, goOn, replaces));
   }
 
-  private async joinNow(invitation: string, progress?: string, goOn = false): Promise<HubWorkspace> {
+  private async joinNow(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
     const tell = (s: JoinStatus) => {
       if (progress) this.joins.set(progress, s);
     };
     // A pairing code's words (0171): the link fetched first from the computer showing them, then joined by.
-    if (isPairCode(invitation)) {
+    const words = isPairCode(invitation);
+    if (words) {
       tell({ step: 'pairing', slowNetwork: false });
       try {
         invitation = await redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, invitation, 'invite');
@@ -1857,7 +1861,7 @@ export class Hub {
     try {
       // The list's turn only for what is quick (0099): which folder, whether held already; the copy, which may be
       // long, is made outside it, so it holds up no other join, nor taking a workspace off the list.
-      const prep = await this.serial(async (): Promise<{ held: HubWorkspace } | { goOn: Entry; workspace: string } | { id: string; dir: string; workspace: string }> => {
+      const prep = await this.serial(async (): Promise<{ held: HubWorkspace } | { goOn: Entry; workspace: string } | { id: string; dir: string; workspace: string; old: Entry | null }> => {
         this.mayAdd();
         let link: ReturnType<typeof decodeLink>;
         try {
@@ -1869,13 +1873,26 @@ export class Hub {
         if (this.o.server && link.grant?.role !== 'server') throw new HttpError(400, 'A server joins by an invite link for a server: ask the workspace’s owner for one (Workspace settings › People › Add a server…)');
         const workspace = link.workspace.id;
         if (this.joiningWorkspaces.has(workspace)) throw new HttpError(409, 'This workspace is being joined already: wait for that join to finish');
-        // A copy of it here, and the link is for it founded again (0688): that copy goes on there, once asked.
+        // Joined again from its own People (0730): by a link for it, and nothing else.
+        let old: Entry | null = null;
+        if (replaces !== undefined && !this.o.server) {
+          const e = this.entries.find((x) => x.id === replaces);
+          if (!e) throw new HttpError(404, `No workspace ${replaces}`);
+          await this.opened();
+          if ((await this.heldWorkspace(workspace))?.id !== e.id) throw new HttpError(400, `That invite link is for another workspace, not ${e.name}: ask for a link to ${e.name}`);
+          // Out of it, this copy (removed): the new one takes its place on the list. In still, or waiting (0712), it stays.
+          const node = this.hosts.get(e.id)?.host.peers?.node;
+          if (node && (await node.identity.removed()).includes(node.myKey)) old = e;
+        }
+        // A copy of it here, and the link is for it founded again (0688): that copy goes on there, once asked. Not one
+        // removed (0730): its device key is refused there as here, so it joins into a new folder, as any removed copy.
         if (!this.o.server) {
           await this.opened();
           const here = await this.heldWorkspace(workspace);
           const peers = here ? this.hosts.get(here.id)?.host.peers : undefined;
-          if (here && peers && (await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null })) === null) {
-            if (!goOn) throw new FoundedAgainHere(here.name);
+          const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
+          if (here && peers && !out && (await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null })) === null) {
+            if (!goOn) throw new FoundedAgainHere(here.name, words ? invitation : undefined);
             this.joiningWorkspaces.add(workspace);
             return { goOn: here, workspace };
           }
@@ -1900,7 +1917,7 @@ export class Hub {
         const id = this.freeId('Shared workspace');
         this.reserved.add(id);
         this.joiningWorkspaces.add(workspace);
-        return { id, dir: join(this.root, id), workspace };
+        return { id, dir: join(this.root, id), workspace, old };
       });
       if ('held' in prep) return prep.held;
       if ('goOn' in prep) {
@@ -1912,7 +1929,7 @@ export class Hub {
           this.joiningWorkspaces.delete(prep.workspace);
         }
       }
-      const { id, dir, workspace } = prep;
+      const { id, dir, workspace, old } = prep;
       try {
         let joined;
         try {
@@ -1932,7 +1949,12 @@ export class Hub {
         const name = (await readWorkspaceName(dir)) ?? 'Shared workspace';
         return await this.serial(async () => {
           try {
-            return await this.add({ id, name, dir, added: new Date().toISOString() }, joined.node);
+            const added = await this.add({ id, name, dir, added: new Date().toISOString() }, joined.node);
+            // The copy it was joined again for, out of the workspace (0730): off the list, its folder as it is.
+            if (old && this.entries.includes(old)) {
+              await this.removeNow(old.id).catch((e: Error) => this.log(`[${old.id}] joined again as ${id}, but stays on the list: ${e.message}`));
+            }
+            return added;
           } catch (err) {
             // Joined, but not kept on the list (a full disk, say): let go of, whole, rather than left syncing unlisted.
             await joined.node?.close().catch(() => undefined);

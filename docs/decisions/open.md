@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-242 not decided and 360 left for later, in 270 records.
+244 not decided and 364 left for later, in 275 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 62
-- [Identity, keys and permissions](#identity-keys-and-permissions): 36
+- [Sync, history and backups](#sync-history-and-backups): 66
+- [Identity, keys and permissions](#identity-keys-and-permissions): 38
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1327,6 +1327,28 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Deltas against the same path in the first parent only.
 
+### [0731](0731-a-device-on-another-log-is-not-out.md) A device on another log is not out
+
+*Later* ([Later](0731-a-device-on-another-log-is-not-out.md#later)):
+
+- The `base` records the loop left (900 and more in each of the two workspaces) stay: each names the one before, and the chain says which base is the workspace's now on every device.
+
+### [0733](0733-begun-again-by-itself-not-on-and-on.md) Begun again by itself, not on and on
+
+*Later* ([Later](0733-begun-again-by-itself-not-on-and-on.md#later)):
+
+- Telling the owner on their other devices, not only on the one holding back.
+
+### [0735](0735-not-begun-again-where-the-base-counts-this-device-out.md) Not begun again where the base counts this device out
+
+*Not decided* ([Not decided](0735-not-begun-again-where-the-base-counts-this-device-out.md#not-decided)):
+
+- What to do with a device pinned to a fresh start its records do not follow (the two workspaces here): go back to the genesis and wait for its owner to found it again (0712, step 5), say so to the owner, or leave it.
+
+*Later* ([Later](0735-not-begun-again-where-the-base-counts-this-device-out.md#later)):
+
+- The bases begun by the loop stay on record (as 0731's).
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -1467,6 +1489,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The person as a device reads it: `personOf` for the hub and your settings; `Self.person()` (cached by the file's time) and the hub's `copyMadeOurs` (a vouch in its place) still their own.
 - The server's side (`Accounts`, `ServerDevices`): files of their own, named by hand.
 - http.ts' `personKeys`: spreads person.ts, holder.ts and the host's `PersonKeys` into one object; the routes could take the class and the modules apart.
+
+### [0730](0730-join-again-from-people.md) Join again from People
+
+*Later* ([Later](0730-join-again-from-people.md#later)):
+
+- Joining again in the same folder, with a new device key there, and what was written after the removal offered back.
+
+### [0732](0732-this-device-added-before-signs-in-again.md) This device, added before, signs in again
+
+*Not decided* ([Not decided](0732-this-device-added-before-signs-in-again.md#not-decided)):
+
+- Whether the server-held sign-in again should ask the server by the identity (an ask naming the person), so that the wrong account is never offered on its page, rather than refused after.
 
 ## Hosts, hubs and servers
 

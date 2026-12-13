@@ -192,6 +192,25 @@ for (const [serverKind, server] of kinds) {
         expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
       });
 
+      it('sends nothing they have again where a change was undone, so no tree is sent as a change of itself (0724)', async () => {
+        const a = repo();
+        // A tree large enough to go as a change (64 bytes or more).
+        for (const n of ['one', 'two', 'three', 'four']) commitFile(a, `${n}.md`, `${n}\n`);
+        const b = repo();
+        const from = open(server, a);
+        const to = open(client, b);
+        expect((await exchange(from, to)).ok).toBe(true);
+        // A file made and taken away again before they ask: the tree is back to the one they have. Sent as a change of
+        // the tree with the file, itself sent as a change of that one, libgit2's indexer waited on itself for good.
+        commitFile(a, 'plan.md', 'A plan.\n');
+        git(a, 'rm', '-q', 'plan.md');
+        git(a, 'commit', '-q', '-m', 'Take the plan away');
+        const back = git(a, 'rev-parse', 'HEAD');
+        expect(await exchange(from, to)).toEqual({ ok: true, said: '' });
+        expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).toBe(back);
+        expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
+      });
+
       it('counts as had only what their refs reach: a commit hidden from this device neither cuts the pack nor is answered about', async () => {
         const a = repo();
         commitFile(a, 'notes.md', '# Notes\n');

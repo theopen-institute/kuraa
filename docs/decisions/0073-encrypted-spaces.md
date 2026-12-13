@@ -412,6 +412,34 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    Readers exchange them first, so packs are proven before any carrier keeps one. **Thin** (*The spike*): a pack
    carries each changed file as a change to what the commits it builds on hold, not whole. *Built* before the rest, in
    [0724](0724-thin-packs.md): Kuraa writes the deltas itself, with libgit2's own encoder, for every device's syncing.
+   Made specific on 2026-12-13, in three merges:
+   - **3a, sealed pack logs between readers, beside plain git.** Each reader's device keeps, for each space its person
+     reads, a Hypercore of its own (a key of its own, never the device's, bound to the device by its signed word), sealed
+     by the space's keys (step 2's `prepare`) in Hypercore's place for encryption, as the spike had it: each block's
+     epoch, nonce and tag in its padding. As the space's branches move here, a pack is appended: an envelope (the
+     branches it carries, the commits it builds on, how many blocks follow) and the thin pack from the tips of the pack
+     before (`writePack`), in blocks of 1 MiB. Its binding is said to readers' devices alone, which replicate the log on
+     the link and take each pack in as a fetched pack is taken (quarantined, checked, kept), on refs of their own
+     (`refs/kuraa/sealed-spaces/<device>/…`), not yet brought into the space: plain git still syncs it, and the two are
+     compared. A pack whose commits it builds on are not here yet waits.
+     *Built* (`peers/sealedPacks.ts`):
+     - Each pack log is a Corestore's core in the device's state (`pack-logs`), sealed by `SpaceSealing`, its blocks
+       bound to the log and their place in it. A pack is an envelope block, then the pack in blocks of 1 MiB.
+     - A log's binding is said in a `pack-logs` message to readers' devices alone. One said before this device's policy
+       knows who reads its space is judged again when it does.
+     - The store is replicated on every link let in. Refs under `refs/kuraa/sealed-spaces/` are hidden from every fetch,
+       as `refs/kuraa/peer-spaces/` are.
+     - A log is read again as keys come (`changed`, from the keyring) and as it grows. A block whose epoch no key here
+       opens waits for one.
+     - Space keys and pack logs are said again whenever records are taken, by gossip or from the base: who reads a
+       space may have changed (gossip's `readersChanged`). Before, a device that heard of keys before it knew who read
+       their space never asked again.
+     - `sealed-packs.test.ts`: two devices in a space of two readers each take the other's pack in, on refs of their own,
+       the same commits as plain git brings, and the log's store holds no commit id or ref name in the clear.
+     - Its test found a pack libgit2 could not take: mended in [0724](0724-thin-packs.md) (*A change undone*).
+   - **3b, spaces brought in from sealed packs** as from a device's fetched spaces, plain git between readers kept.
+   - **3c, snapshots**: from time to time a pack of the whole space, at the current epoch, after which a log may start
+     again from it.
 4. **Servers as carriers, and a server that is your device sealed while you are away**, not merged without each other.
    - A server reads no space. It keeps pack logs, checks each pack's signer against the policy and counts it against
      them; admits a newcomer without giving them content; passes packs on, not commits; merges nothing it cannot read;

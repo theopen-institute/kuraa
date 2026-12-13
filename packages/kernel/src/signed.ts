@@ -254,3 +254,6 @@ export const spaceEpochText = (workspace: string, space: string, epoch: string, 
 /** What the device sealing an epoch's key for a box key signs (0073's lockbox): which epoch, for whom, how sealed, the sealed key, by whom. */
 export const spaceLockboxText = (workspace: string, space: string, epoch: string, forKey: string, seal: string, sealed: string, by: string) =>
   signedText('kuraa-space-lockbox', workspace, space, epoch, forKey, seal, sealed, by);
+
+/** What a reader's device signs to bind a space's pack log to itself (0073, step 3): the log's own key is never its own. */
+export const packLogText = (workspace: string, space: string, core: string, by: string) => signedText('kuraa-pack-log', workspace, space, core, by);

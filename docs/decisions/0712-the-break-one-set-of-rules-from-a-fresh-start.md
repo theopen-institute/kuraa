@@ -64,12 +64,19 @@ its own, or a device never confirmed in Settings › You). No one's place change
    nothing, so a started workspace reads none of the old ways, and a link with no key of its own lets no one in. The
    code of the old ways (the record kinds, links, versions' branches and paths of (2) and (5), roughly 600 to 800
    lines) still judges a workspace not yet started, and checks its start: it goes with step 5.
-3. **One record for a key cut off** (4.2).
+3. **One record for a key cut off** (4.2). *Built:* a key out and someone out are one record (cuts.ts, a cut): whose
+   their past word is, the commits that still count as theirs, the policy operations that do, and how they came out
+   (dropped, revoked or left behind at a recovery, taken out, gone by themselves). The policy's drops and those out of
+   the workspace (`dropped`, `cutoffs`, `takenOut`) are its `out`; who is who's keys revoked or left behind (`cut`,
+   `formerly`) one map of cuts; `cutKeys` gives a key's for judging commits; and cuts.ts alone says whether a commit, or
+   an operation, still counts. A start signs what it signed (no change of protocol). Devices removed by the `remove`
+   records from before 0072 (`removedBefore`) are an old way's, read by no rule: they go with step 5.
 4. **A dispute keeps what both sides kept** (3.3). *Built:* while an identity is in dispute (kel.ts), a device its log
    vouched for before the fork counts where either side's change keeps it; a vouch or revocation since, by any key of
    the identity's, counts for nothing until a recovery settles it.
-5. **The old judging gone**, once every workspace in use has its start (a release later): the module that checks one
-   removed, with the old ways' code (step 2), and a workspace without a start opened only to be begun again by its owner.
+5. **The old judging gone**, once the owner's own workspaces have their start: straight after the release carrying 0712,
+   not a release later (the owner, 2026-12-13). The module that checks one removed, with the old ways' code (step 2) and
+   what step 3 leaves, and a workspace without a start opened only to be begun again by its owner.
 
 ## Decided as it was planned
 

@@ -89,8 +89,9 @@ window in front alone, at once, their workspaces and keys kept (Settings › You
 them; [0554](../decisions/0554-the-accounts-menu.md)), their window saying *Signing out…* while their workspaces are saved and synced; someone new who has not said who they are yet is signed out at once, leaving nothing of theirs for the next someone new, who starts afresh ([0637](../decisions/0637-someone-new-starts-afresh.md)), and asking for someone new again
 while they are signed in brings back their window rather than making another. Where memory runs short, the workspaces
 of those whose window is not in front stop syncing for a while, and start again as their window comes forward.
-Anyone using the computer's login can open everyone's windows and folders: a password on a person is
-left for later. Each person's identity, keys, settings, list of workspaces and their workspaces' histories are kept in a
+Anyone using the computer's login can open everyone's windows and folders: the login is the boundary
+between people, and people who must not read each other's work use logins of their own
+([0715](../decisions/0715-the-computers-login-is-the-boundary-between-people.md)). Each person's identity, keys, settings, list of workspaces and their workspaces' histories are kept in a
 folder of their own (`~/.kuraa/people/<folder>/`, and the same in the app's data), the first person's too, so that
 signing out with their workspaces removed, or forgetting someone, takes everything of theirs with them
 ([0705](../decisions/0705-every-person-in-a-folder-of-their-own.md)). Notifications, search results and links open in their person's window. On a phone, which has no Accounts

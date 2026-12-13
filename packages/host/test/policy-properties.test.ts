@@ -303,11 +303,11 @@ function summary(p: Policy) {
     spaces: sorted([...p.spaces]),
     applied: p.applied,
     heads: p.heads,
-    cutoffs: sorted([...p.cutoffs]),
+    out: sorted([...p.out.people]),
     clashes: p.clashes,
     counted: [...p.counted].sort(),
     usedLinks: [...p.usedLinks].sort(),
-    dropped: sorted([...p.dropped]),
+    dropped: sorted([...p.out.keys]),
     servers: [...p.servers].sort(),
   };
 }
@@ -428,11 +428,11 @@ function brokenInOrder(p: Policy, order: PolicyEntry[], forged: Set<string>, hel
     const who = r.op.who;
     const rejoined = applied.some((j) => j.signer === who && j.op.t === 'join' && j.op.role === 'server' && after(j, r));
     if (p.servers.has(who) && !rejoined) out.push('a server taken out is back with no join of its own after');
-    if (!p.servers.has(who) && !p.cutoffs.has(who)) out.push('a server taken out with no cutoff on record');
+    if (!p.servers.has(who) && !p.out.people.has(who)) out.push('a server taken out with no cutoff on record');
   }
   for (const sv of p.servers) {
     for (const [g, members] of p.groups) if (members.has(sv)) out.push(`a server is in ${g}`);
-    if (p.dropped.has(sv)) out.push('a dropped key is a server');
+    if (p.out.keys.has(sv)) out.push('a dropped key is a server');
     if (personOf(sv)) out.push('a person’s key is a server');
     for (const path of PATHS) if (p.mayWrite(sv, `${path}x.md`)) out.push('a server may change a file');
     for (const sp of SPACES) if (p.mayRead(sv, sp) !== p.spaces.has(sp)) out.push('a server does not read a space, or reads one not made');

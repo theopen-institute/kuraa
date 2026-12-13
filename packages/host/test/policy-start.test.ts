@@ -64,7 +64,7 @@ describe('a fresh start of the policy (0712)', () => {
     expect(after.owner).toBe(h.O.id);
     expect(after.role(A.id)).toBe('admin');
     expect(after.role(M.id)).toBe('member');
-    expect(after.dropped.has(hex(gone))).toBe(true);
+    expect(after.out.keys.has(hex(gone))).toBe(true);
     expect(after.rulesVersion).toBe(KNOWN_RULES);
     // No rules to adopt: refused.
     h.add({ t: 'rules', v: 12 }, h.O.key);

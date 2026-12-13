@@ -2027,7 +2027,7 @@ export class Hub {
   async keyDropped(key: string): Promise<boolean> {
     for (const e of this.entries) {
       const node = this.hosts.get(e.id)?.host.peers?.node;
-      if (node && (await node.policy()).policy.dropped.has(key)) return true;
+      if (node && (await node.policy()).policy.out.keys.has(key)) return true;
     }
     return false;
   }

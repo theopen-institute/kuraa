@@ -323,6 +323,7 @@ Each step is a worktree and a merge of its own.
    copy; and with them, a server that is your device reading only while you are there (your key sealed by your passkey
    and for your devices, opened by a session or an ask from a device of yours, kept by work you started up to a day;
    shut and carrying while you are away). Not merged without it.
+   With them, **the keys in a process of their own** (*Decided*, 8): the signer that holds them.
 4. **Any device a carrier:** budgets, and each space's readers choosing how widely it is carried.
 5. **Rooms through a carrier.**
 6. **Readers only:** the owner reads what they are a reader of, and servers read only as people's devices (0110 and
@@ -356,6 +357,12 @@ Of the four questions the amended record left open, the owner, 2026-12-13:
    identity asking the server to run an R script: *"yes, add both to 0073 and merge"*): an ask from one of your own
    devices opens your key on the server for it, as a browser session does, and work you started there keeps it until
    it ends, at most a day. Answers when a server that is your device shuts.
+8. **The keys in a process of their own, with this release** (the identity review's item 5.2, put off by the owner
+   to this record: *"5.2 we'll postpone for the 0073 release. Make a note there that it should be included."*): a
+   small signer, apart from the host, holds a device's and an identity's keys (the space keys too, once there are
+   any) and signs or opens only what it is asked for, so that a fault in the host, a component or a runner cannot
+   copy a key. It belongs with step 3: a server's keys opened by a session or an ask, and kept by work you started,
+   are the signer's to hold. How it is asked, and what it shows before signing, is for its step.
 
 ## Elsewhere
 

@@ -40,8 +40,12 @@ export interface Settling {
   unmovedSince: number | null;
   /** Stopped for good: most of those it counts on are out (the owner's device begins again by itself). */
   stopped: boolean;
-  /** Stopped for good, and not begun again by itself, having begun again too often lately (0733): the owner's to do. */
-  heldBack?: boolean;
+  /**
+   * Stopped for good, and not begun again by itself: having begun again too often lately (0733: `often`), the owner's
+   * to do; or as the base's own records do not count this device in, so a new base, carrying them, would stop as this
+   * one did (0735: `uncounted`).
+   */
+  heldBack?: 'often' | 'uncounted';
 }
 
 export interface BaseKeeperContext {
@@ -57,6 +61,8 @@ export interface BaseKeeperContext {
   links: () => Iterable<PeerLink>;
   log: (message: string) => void;
 }
+
+const UNCOUNTED = 'The workspace’s policy, as its base’s records have it, does not count this device in, so a new base would stop too';
 
 export class BaseKeeper {
   private base: PolicyBase | null = null;
@@ -209,6 +215,8 @@ export class BaseKeeper {
     return this.run(async () => {
       if (!this.base) throw new Error('This workspace has no base to settle its policy in yet');
       if (!(await this.ownersDevice())) throw new Error('Only the workspace’s owner begins settling again');
+      const ws = await this.ctx.identity.workspace();
+      if (ws && !this.counted((await this.orderOf(this.base, ws.id)).records, ws.id)) throw new Error(UNCOUNTED);
       await this.beginAgainNow();
     });
   }
@@ -233,6 +241,18 @@ export class BaseKeeper {
   private movedAt = Date.now();
   /** Said once that it held back (0733), until it begins again. */
   private heldBackSaid = false;
+  /** Said once that the base's records do not count this device in (0735). */
+  private uncountedSaid = false;
+
+  /**
+   * Whether the order counts this device among its writers (policyOrder.ts, membersOf): its policy as the order makes
+   * it, from the start every device follows (pinIn), not the start this device may have pinned by itself.
+   */
+  private counted(records: MemberRecord[], workspace: string): boolean {
+    const self = this.ctx.self();
+    const mine = new Set(records.flatMap((r) => (r.kind === 'signs' && r.by === self && r.writer ? [r.writer] : [])));
+    return membersOf(records, workspace).writers.some((w) => mine.has(w));
+  }
 
   /** How many bases this device began after another in the last hour (BEGUN_WITHIN_MS), by its records. */
   private async begunLately(workspace: string): Promise<number> {
@@ -337,15 +357,23 @@ export class BaseKeeper {
     const stopped = this.stoppedForGood(base, records, ws.id);
     this.state = { settled: order.settled, of: records.length, unmovedSince: order.settled < records.length ? this.movedAt : null, stopped };
     if (stopped && !this.beginning && (await this.ownersDevice())) {
-      // Not more than so often by itself (0733): counted from the bases it began, on record, so a restart counts them too.
-      if ((await this.begunLately(ws.id)) < BEGUN_BY_ITSELF_MOST) {
+      // Not where the base's records do not count this device in (0735): a new base carries them, and would stop at
+      // once as this one did (its device pinned to a fresh start they do not follow: begun again by turns, on and on).
+      // And not more than so often by itself (0733): counted from the bases it began, on record, so a restart counts
+      // them too.
+      if (!this.counted(records, ws.id)) {
+        this.state = { ...this.state, heldBack: 'uncounted' };
+        if (!this.uncountedSaid) this.ctx.log(`peers: settling stopped for good, and not begun again: ${UNCOUNTED.toLowerCase()}`);
+        this.uncountedSaid = true;
+      } else if ((await this.begunLately(ws.id)) < BEGUN_BY_ITSELF_MOST) {
         this.heldBackSaid = false;
         this.ctx.log('peers: settling stopped for good (most of the devices it counts on are out): begun again');
         return this.beginAgainNow();
+      } else {
+        this.state = { ...this.state, heldBack: 'often' };
+        if (!this.heldBackSaid) this.ctx.log(`peers: settling stopped for good, but this device began it again ${BEGUN_BY_ITSELF_MOST} times in the last hour: not again by itself (the owner may, from Settings)`);
+        this.heldBackSaid = true;
       }
-      this.state = { ...this.state, heldBack: true };
-      if (!this.heldBackSaid) this.ctx.log(`peers: settling stopped for good, but this device began it again ${BEGUN_BY_ITSELF_MOST} times in the last hour: not again by itself (the owner may, from Settings)`);
-      this.heldBackSaid = true;
     }
     // Newly an indexer: something of its own written at once (Autobase leaves one named beside a former one idle
     // until it writes: the spike, step 2). Its own `signs` again: the same record twice counts once.

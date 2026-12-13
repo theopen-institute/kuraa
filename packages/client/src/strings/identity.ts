@@ -53,7 +53,7 @@ export const identityStrings = {
     sayName: 'Confirm…',
     nameSaid: 'Your workspaces show your new name as they sync.',
     // 0702 (3d, third part): an identity from before its log named a backup key, renewed once by recovering it.
-    renew: 'This version of Kuraa renews your identity once: recover it with your recovery key, keeping the devices that are yours. Your identity then names a backup key, made from your recovery key, and a copy of its old key is worth nothing.',
+    renew: 'Your identity was made before this version of Kuraa. Renew it once with your recovery key: your devices stay signed in, you get a new recovery key to save, and any old copy of your identity’s key stops working.',
     renewStart: 'Renew…',
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
     recoveryMissing: 'Your recovery key is not on this device. Without it, a lost device cannot be recovered from.',
@@ -245,7 +245,7 @@ export const identityStrings = {
     passcodePlaceholder: '6 digits',
     confirm: 'Continue',
     /** Where the server keeps it, said as it is chosen (0611). */
-    byServerAbout: 'Whoever runs the server could act as you, and so could anyone who reads your mail: a lost passkey is replaced by a passcode mailed to you.',
+    byServerAbout: 'A lost passkey is replaced by a passcode mailed to you.',
     signedIn: (server: string) => `Signed in. ${server} keeps your identity.`,
     /** Signing in again on this device (0433, 0727), at the server keeping your identity. */
     againExplain: (server: string) => `Sign in with your passkey on ${server}’s page, and this device is yours again, with a new key. Sign in to your own account: another is refused.`,
@@ -267,7 +267,7 @@ export const identityStrings = {
     approveGo: 'Continue',
     approveNotCode: 'The code is the eight digits the page shows.',
     /** Under Your identity, where a server keeps it. */
-    kept: (server: string, email: string) => `Your identity is kept by ${server}, for ${email}. Whoever runs it could act as you.`,
+    kept: (server: string, email: string) => `Your identity is kept by ${server}, for ${email}.`,
     moveIn: 'Move your identity to a server account…',
     moveInAbout: 'Sign in on any device with a passkey',
     moveInTitle: 'Move your identity to a server account',

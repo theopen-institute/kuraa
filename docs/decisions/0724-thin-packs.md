@@ -8,8 +8,7 @@ Interprets [0227](0227-libgit2-in-the-host.md)'s packs between devices and
 [0281](0281-libgit2-carried-by-the-app-and-the-server.md)'s carried es-git: an addition to es-git.patch, and the host
 using it. Step 3 of [0073](0073-encrypted-spaces.md) asked for it.
 
-**Status: built.** Needs a new release of the builds, `es-git-326e273-kuraa.4`, published and pinned before a release
-of Kuraa carries it.
+**Status: built**, its builds released as `es-git-326e273-kuraa.4` and pinned (2026-12-13).
 
 ## What was wrong
 
@@ -39,7 +38,8 @@ carriers keep for good.
   older Kuraa take thin packs too. The test repository that uses the git program (`programRepository.ts`) asks for
   `--thin` and `--fix-thin`, as git's own fetch does.
 - **A new release of the builds**, `es-git-326e273-kuraa.4`. The patch changed, so `kuraa.3` is no longer this
-  checkout's (pinned.mjs says so), and CI builds es-git in its place until the new one is pinned.
+  checkout's. Published by the "Dependency: libgit2" workflow from a branch of its own, every platform built and tried,
+  and pinned (`release.mjs --pin`).
 
 ## Measured
 
@@ -53,9 +53,6 @@ bytes. Without thin packs it was 29.7 KB.
 
 - The fallback to the whole pack is to go once every build carries `writeThinPack` (a release pinned with `kuraa.4`,
   and iOS's frameworks built again).
-- Until `kuraa.4` is published and pinned, an install here fetches no libgit2 (use-pin.mjs refuses a pin of another
-  patch), and a release cannot be made. The "Dependency: libgit2" workflow is run from a pushed branch, then
-  `release.mjs --pin` (0281).
 - A pack of 100 objects or more is kept as it came, and libgit2 appends to it the bases it lacked,
   as git's `index-pack --fix-thin` does: on disk, as git keeps a fetch.
 

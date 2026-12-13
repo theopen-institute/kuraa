@@ -125,6 +125,17 @@ class Net {
       }
     }
   }
+  /** The link between two devices alone mended (the others' cuts kept). */
+  mend(a: Device, b: Device): void {
+    this.cut_.delete(this.pair(a.key, b.key));
+    for (const [x, y] of [[a, b], [b, a]] as const) {
+      const n = x.node as unknown as { unban(k: string): void; dial(k: string): void; dialling: Map<string, NodeJS.Timeout> };
+      n.unban(y.key);
+      clearTimeout(n.dialling.get(y.key));
+      n.dialling.delete(y.key);
+      if (x.key < y.key) n.dial(y.key);
+    }
+  }
   heal(): void {
     this.cut_.clear();
     for (const a of this.devices) {
@@ -511,7 +522,25 @@ describe('one leader per session (0077)', () => {
     expect((await post(mid, 'middle.md')).status).toBe(201);
     expect((await post(low, 'lowest.md')).status).toBe(201);
     await until(() => has(mid, 'middle.md') && has(low, 'lowest.md') && head(high) === head(low), 20_000, 'each side committed, the highest at the lowest’s commit');
+    // The middle one meets the lowest first, and knows what it holds, before it meets the highest: else, the highest
+    // met first, it merges the highest's work as it must, not knowing that the lowest holds it (one merge still, but
+    // its own: seen on CI as the links came up by turns). The lowest's merge held back meanwhile, so that it comes once
+    // the middle one has the highest's work too.
+    const lowBring = low.host.host.bringBranch.bind(low.host.host);
+    let open = () => {};
+    const held = new Promise<void>((r) => (open = r));
+    low.host.host.bringBranch = async (branch, ref) => {
+      await held;
+      return lowBring(branch, ref);
+    };
+    net.mend(mid, low);
+    await until(() => {
+      const l = mid.node.links.get(low.key);
+      return !!l?.accepted && Object.values(l.heads ?? {}).includes(head(low));
+    }, 10_000, 'the middle one linked to the lowest, its head known');
     net.heal();
+    await until(() => !!mid.node.links.get(high.key)?.accepted, 10_000, 'the middle one linked to the highest');
+    open();
     await until(() => devices.every((d) => has(d, 'middle.md') && has(d, 'lowest.md') && head(d) === head(low)), 30_000, 'one commit everywhere, with both');
     await sleep(1000);
     expect(devices.map(head)).toEqual(devices.map(() => head(low)));

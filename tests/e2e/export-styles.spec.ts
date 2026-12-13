@@ -49,7 +49,8 @@ test('a style chosen, edited and made in the Export panel, the page rendered in 
   await editor.getByTestId('style-fontsize').fill('15');
   await expect(editor.getByTestId('style-editor-status')).toHaveText('Saved.');
   expect(readFileSync(styleFile('book'), 'utf8')).toMatch(/^fontsize: 15$/m);
-  await expect.poll(() => root.evaluate((e) => getComputedStyle(e).fontSize), { timeout: 60_000 }).toBe('20px');
+  // The frame may be rendered again as it is read (Firefox): read again, not failed at once.
+  await expect.poll(() => root.evaluate((e) => getComputedStyle(e).fontSize).catch(() => null), { timeout: 60_000 }).toBe('20px');
   // A setting no style may have is not saved, and says why.
   await editor.getByTestId('style-margin').fill('wide');
   await expect(editor.getByTestId('style-editor-status')).toContainText('Not saved: margin');

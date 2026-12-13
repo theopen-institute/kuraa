@@ -71,7 +71,7 @@ const me = computed(() => {
 /** Never started and waiting for its owner (0712), who is not you: you may found it again, from nothing. */
 const waitingOnOwner = computed(() => {
   const i = peers.value?.enabled ? peers.value : null;
-  return !!i?.waiting && !i.waiting.mayBegin && !i.removed;
+  return !!i?.waiting && !i.waiting.mayBegin && !i.removed && me.value?.role !== 'owner';
 });
 /**
  * Whether no one else is in it (0545), for Delete this workspace…: one that does not sync, or whose people are you

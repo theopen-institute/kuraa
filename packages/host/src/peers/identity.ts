@@ -9,7 +9,6 @@
 //   revoked; and those that sign with a key the policy has as a server (0099). Each is a git remote whose URL is `kuraa://<device key>`, so
 //   `git fetch laptop` works and their branches are `laptop/main`; the remotes
 //   follow the records (syncRemotes).
-// - Devices removed before (0072: no longer made): `kuraa.removed`, never accepted again.
 // - Invite links this device made: .git/kuraa/links.json; revoked or used ones,
 //   `kuraa.revokedlinks` (shared with the other devices, as removals are). The
 //   link this device joined by: .git/kuraa/joined-link.
@@ -20,11 +19,11 @@ import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
-import { whyNotFollow } from './start.js';
+import { firstState } from './start.js';
 import { together, type Cut } from './cuts.js';
 import { policyEntry, readRecord, recordKey, signRecord, type MemberRecord, type RecordKind } from './records.js';
-import { DEVICE_RULES, WORKSPACE, type Policy } from './policy.js';
-import { admittedGrantMessage, boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
+import { WORKSPACE, type Policy } from './policy.js';
+import { boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp, type StartState } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import type { KeyPair } from '../keys.js';
@@ -32,7 +31,7 @@ import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.j
 import { add, latestBy, latestEach } from './recordIndex.js';
 import { devicesFrom, identitiesOf, ownWrapped, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore, type BaseOrder } from './recordStore.js';
-import { BASE_KINDS, movingOrder } from './policyOrder.js';
+import { BASE_KINDS, followable, movingOrder } from './policyOrder.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
@@ -49,7 +48,7 @@ export const MAX_PROOF = 200;
 export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
-type Decided = { places?: [string, string, 'admin' | 'member'][]; held?: true; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
+type Decided = { places?: [string, string, 'admin' | 'member'][]; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
 
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
@@ -147,8 +146,6 @@ export class Identity {
       records: () => this.records(),
       policy: (list) => this.policy(list),
       who: (list) => this.who(list),
-      devicesStated: (signer, list) => this.devicesStated(signer, list),
-      stated: (signer, list) => this.devicesStated(signer, list, true),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
     });
     this.keyRecords = new KeyRecords({
@@ -251,19 +248,18 @@ export class Identity {
   async devices(list?: MemberRecord[]): Promise<DevicesInOut> {
     const records = list ?? (await this.records());
     const ws = await this.workspace();
-    const before = await this.settings.getAll('kuraa.removed');
     // Worked out once for the same records: asked for at every hello.
-    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${before.join(',')}\0`).update(records.map((r) => r.sig).join('\n')).digest('hex');
+    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0`).update(records.map((r) => r.sig).join('\n')).digest('hex');
     if (this.devicesMemo?.key === key) return this.devicesMemo.value;
-    const value = this.devicesBy(records, await this.policy(records), ws?.id ?? '', new Set(before));
+    const value = this.devicesBy(records, await this.policy(records), ws?.id ?? '');
     this.devicesMemo = { key, value };
     return value;
   }
 
   private devicesMemo: { key: string; value: DevicesInOut } | null = null;
 
-  private devicesBy(records: MemberRecord[], policy: Policy, workspace: string, removedBefore: Set<string>): DevicesInOut {
-    return devicesFrom(this.whoUnder(records.filter((r) => r.workspace === workspace), policy.rulesVersion), policy, removedBefore);
+  private devicesBy(records: MemberRecord[], policy: Policy, workspace: string): DevicesInOut {
+    return devicesFrom(this.whoUnder(records.filter((r) => r.workspace === workspace)), policy);
   }
 
   /**
@@ -277,7 +273,7 @@ export class Identity {
     const policy = this.evaluatePolicy(records, workspace, await this.pin());
     if (!policy.founded) return new Set();
     // `people`: people's devices only, not servers' (0099: a device joining takes its first copy from a person's).
-    return new Set([...this.devicesBy(records, policy, workspace, new Set()).in].filter(([, d]) => !o.people || !policy.isServer(d.person)).map(([k]) => k));
+    return new Set([...this.devicesBy(records, policy, workspace).in].filter(([, d]) => !o.people || !policy.isServer(d.person)).map(([k]) => k));
   }
 
   /**
@@ -312,7 +308,7 @@ export class Identity {
     const pin = await this.pin();
     const ordered = await this.inOrder(all, ws.id, pin);
     const policy = ordered ? policyInOrder(ordered, ws.id, pin) : this.evaluatePolicy(all, ws.id, pin);
-    if (!this.devicesBy(all, policy, ws.id, new Set(await this.settings.getAll('kuraa.removed'))).in.has(device)) return [];
+    if (!this.devicesBy(all, policy, ws.id).in.has(device)) return [];
     const counted = new Set(policy.applied);
     return mine.filter((r) => r.kind !== 'policy' || counted.has(r.subject));
   }
@@ -337,10 +333,9 @@ export class Identity {
       const granter = w.personOf.get(op.granter)?.key ?? null;
       if (!policy.isAdmin(granter, op.group)) return false;
       // A link of its own key (0121): its grant names the key, and the key's word on the join's signing key.
-      const message = op.linkKey
-        ? boundGrantMessage(ws!.id, pin, op.link, op.group, op.role, op.once, op.expires ?? 0, op.issuer, op.linkKey, op.reads ?? '')
-        : admittedGrantMessage(ws!.id, pin, op.link, op.group, op.role, op.once, op.expires ?? 0, op.issuer);
-      if (op.linkKey && !crypto.verify(linkProofMessage(ws!.id, op.link, r.signer ?? ''), Buffer.from(op.linkProof ?? '', 'hex'), Buffer.from(op.linkKey, 'hex'))) return false;
+      if (!op.linkKey) return false;
+      const message = boundGrantMessage(ws!.id, pin, op.link, op.group, op.role, op.once, op.expires ?? 0, op.issuer, op.linkKey, op.reads ?? '');
+      if (!crypto.verify(linkProofMessage(ws!.id, op.link, r.signer ?? ''), Buffer.from(op.linkProof ?? '', 'hex'), Buffer.from(op.linkKey, 'hex'))) return false;
       return crypto.verify(message, Buffer.from(op.grant, 'hex'), Buffer.from(op.granter, 'hex'));
     });
   }
@@ -353,7 +348,7 @@ export class Identity {
   async devicesOf(workspace: string): Promise<Set<string>> {
     const records = (await this.records()).filter((r) => r.workspace === workspace);
     const policy = this.evaluatePolicy(records, workspace, await this.pin());
-    return new Set(this.devicesBy(records, policy, workspace, new Set(await this.settings.getAll('kuraa.removed'))).in.keys());
+    return new Set(this.devicesBy(records, policy, workspace).in.keys());
   }
 
   /** Let go of the remotes of devices that are not in (0112): a server's (remotes.ts). */
@@ -420,11 +415,11 @@ export class Identity {
   }
 
   /**
-   * The keys an identity's keys vouched for here, not those held by a server: each with the identity's key that vouched,
-   * and when (0702, H3: a recovery offers them with who vouched and when, not only those that count now).
+   * The keys an identity's keys vouched for here: each with the identity's key that vouched, and when (0702, H3: a
+   * recovery offers them with who vouched and when, not only those that count now).
    */
   async vouchesOf(id: string): Promise<{ key: string; by: string; at: number }[]> {
-    return (await this.records()).filter((r) => r.kind === 'vouch' && r.person === id && !r.held && typeof r.personKey === 'string').map((r) => ({ key: r.subject, by: r.personKey!, at: r.at }));
+    return (await this.records()).filter((r) => r.kind === 'vouch' && r.person === id && typeof r.personKey === 'string').map((r) => ({ key: r.subject, by: r.personKey!, at: r.at }));
   }
 
   /** An identity's log as this workspace knows it; null if it knows none. */
@@ -432,18 +427,14 @@ export class Identity {
     return this.identities(await this.records()).get(id) ?? null;
   }
 
-  /**
-   * Who is who, from the records (who.ts, whoOf), by the rules the workspace is judged by now (0702: from 17, devices
-   * only): the policy of its records, worked out once for them, not again for each list asked about.
-   */
+  /** Who is who, from the records (who.ts, whoOf): a key a person's by their statement for it as a device (0702). */
   private async who(list: MemberRecord[]): Promise<Who> {
-    return this.whoUnder(list, (await this.policy()).rulesVersion);
+    return this.whoUnder(list);
   }
 
-  /** Who is who, from the records (who.ts, whoOf), by the rules `rules`. */
-  private whoUnder(list: MemberRecord[], rules: number): Who {
+  /** Who is who, from the records (who.ts, whoOf); `devices` false: by every vouch, as before 0702 (keysOf). */
+  private whoUnder(list: MemberRecord[], devices = true): Who {
     // Worked out once for the same records (0072): asked for at every turn, and each identity's log is checked by its signatures.
-    const devices = rules >= DEVICE_RULES;
     const key = `${devices ? 'devices:' : ''}${recordsKey(list)}`;
     if (this.whoMemo?.key === key) return this.whoMemo.value;
     const value = whoOf(list, this.identities(list), devices);
@@ -451,33 +442,7 @@ export class Identity {
     return value;
   }
 
-  /**
-   * Whether every device in the workspace whose key is a person's now has its person's statement for it as a device
-   * (0702: a vouch naming its box key), so that raising the rules to 17 takes no one's place: a key held by a server
-   * aside, which changes nothing now either; and `signer`, the key that would raise them, stated as its person's.
-   * `ownOnly`: of the devices of the signer's person alone (0712: a fresh start waits for its maker's own devices).
-   */
-  async devicesStated(signer: string, list?: MemberRecord[], ownOnly = false): Promise<boolean> {
-    const records = list ?? (await this.records());
-    const policy = await this.policy(records);
-    const now = this.whoUnder(records, policy.rulesVersion);
-    const then = this.whoUnder(records, DEVICE_RULES);
-    if (!now.personOf.get(signer) || then.personOf.get(signer)?.key !== now.personOf.get(signer)!.key) return false;
-    for (const [device] of (await this.devices()).in) {
-      const key = now.signsWith.get(device);
-      const p = key && now.personOf.get(key);
-      if (!key || !p || now.held.has(key) || (ownOnly && p.key !== now.personOf.get(signer)!.key)) continue;
-      if (then.personOf.get(key)?.key !== p.key) return false;
-    }
-    return true;
-  }
-
   private whoMemo: { key: string; value: Who } | null = null;
-
-  /** Say, in this workspace, that this device's signing key is held by a server (0174: keyRecords.ts). */
-  markHeld(key: KeyPair): Promise<void> {
-    return this.keyRecords.markHeld(key);
-  }
 
   /** The signing key a device's commits are signed with, as it says (with that key's signature); null if it has not said. */
   async signingKeyOf(device: string): Promise<string | null> {
@@ -502,23 +467,22 @@ export class Identity {
 
   /**
    * A person's signing keys as this workspace knows them (0433: your devices in Account): each key that is theirs now
-   * with the devices that sign with it and their names, whether a server holds it (0174), and whether it is stated as
-   * a device of theirs (0702: counted under rules 17); and their keys revoked or left behind (cut), whose devices are out.
+   * with the devices that sign with it and their names, and whether it is stated as a device of theirs (0702); and their
+   * keys revoked or left behind (cut), whose devices are out.
    */
-  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; server: string | null } | null; box: string | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
+  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; stated: boolean; said: { name: string; server: string | null } | null; box: string | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
     const list = await this.records();
     const w = (await this.who(list));
-    const asDevices = this.whoUnder(list, DEVICE_RULES);
-    const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; server: string | null } | null; box: string | null }>();
+    const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; stated: boolean; said: { name: string; server: string | null } | null; box: string | null }>();
     // `said`: what the identity said the key is (0550), where it did. `box`: where to seal to it, as its statement as a
     // device names it (0708), never as the device says.
-    // Those vouched for the old way too, not stated (rules 16's who): counting for nothing since a fresh start (0712) until
-    // their person confirms them, so listed for that.
-    const before = this.whoUnder(list, DEVICE_RULES - 1);
+    // Those vouched for the old way too, not stated: counting for nothing since a fresh start (0712) until their person
+    // confirms them, so listed for that.
+    const before = this.whoUnder(list, false);
     for (const who of [w, before]) for (const [key, p] of who.personOf) {
       if (p.key !== person || keys.has(key)) continue;
-      const stated = asDevices.personOf.get(key)?.key === person;
-      keys.set(key, { key, devices: [], held: who.held.has(key), stated, said: who.keyNames.get(key) ?? null, box: stated ? (asDevices.boxes.get(key) ?? null) : null });
+      const stated = w.personOf.get(key)?.key === person;
+      keys.set(key, { key, devices: [], stated, said: who.keyNames.get(key) ?? null, box: stated ? (w.boxes.get(key) ?? null) : null });
     }
     for (const [device, key] of w.signsWith) keys.get(key)?.devices.push({ key: device, name: w.names.get(device) ?? '' });
     const cut = [...w.cut].filter(([, c]) => c.person === person).map(([k]) => k);
@@ -716,13 +680,31 @@ export class Identity {
   /**
    * Whether this copy may start afresh (0138): this device is out of the
    * workspace (its key dropped, or its person taken out), and its key is still
-   * this person's (not revoked: a computer taken from them starts nothing).
+   * this person's (not revoked: a computer taken from them starts nothing). Or
+   * (mayBeginAgain) the workspace waits for this person, its owner, to begin it again.
    */
   async mayStartAfresh(person: string, key: KeyPair): Promise<boolean> {
     if (!(await this.workspace()) || !(await this.pin())) return false;
+    if (await this.mayBeginAgain(person, key)) return true;
     const self = (await this.deviceKey()).publicKey.toString('hex');
     if (!(await this.removed()).includes(self)) return false;
     return (await this.who(await this.records())).personOf.get(key.publicKey.toString('hex'))?.key === person;
+  }
+
+  /**
+   * Whether this person may begin the workspace again (0712, step 5): it was never started, so it is judged no more
+   * (Policy.waiting), and they are its owner, as its genesis names them, signing with a key of theirs; and no start of
+   * it is on record here (one this device does not follow: it is let in again by a link, not begun apart from it).
+   */
+  async mayBeginAgain(person: string, key: KeyPair): Promise<boolean> {
+    const ws = await this.workspace();
+    const pin = await this.pin();
+    if (!ws || !pin) return false;
+    const records = await this.records();
+    const policy = await this.policy(records);
+    if (!policy.waiting || !policy.isOwner(person)) return false;
+    if (records.some((r) => r.kind === 'policy' && r.workspace === ws.id && r.op?.t === 'start' && r.op.from === pin)) return false;
+    return (await this.who(records)).personOf.get(key.publicKey.toString('hex'))?.key === person;
   }
 
   /**
@@ -730,11 +712,15 @@ export class Identity {
    * back in (its key blocked for good, or no one left to let it in), goes on
    * as a workspace of its own, this person its owner. The same workspace id
    * (what private paths are hashed with, and spaces' ids made from), a new
-   * secret, and a new genesis pinned here, under which the permissions and
-   * spaces go on as they were; no one else is in it, and its old policy, links
-   * and secrets are let go of. Who signs with which key (signs, vouches, key
-   * events) stays on record. The devices of the old workspace never take it:
-   * they hold this device out. Its genesis.
+   * secret, and a new genesis and its start pinned here, under which the
+   * permissions and spaces go on as they were; no one else is in it, and its
+   * old policy, links and secrets are let go of. Who signs with which key
+   * (signs, vouches, key events) stays on record. The devices of the old
+   * workspace never take it: they hold this device out. Or a workspace waiting
+   * for its owner (0712, step 5: mayBeginAgain) begun again by them, from
+   * nothing: who else was in it and what they might do could only be known by
+   * the old rules, so nothing is carried over; the others come back by a link.
+   * Its genesis.
    */
   async startAfresh(person: string, key: KeyPair): Promise<string> {
     if (!(await this.mayStartAfresh(person, key))) throw new Error('Only a device out of its workspace starts it afresh, as the person whose key it still signs with');
@@ -744,10 +730,11 @@ export class Identity {
   /**
    * Found the workspace again (0688): as startAfresh, on a device that has just left it, with the owner's place (`owner`,
    * who lost their identity) given to this person wherever a permission or space named them. Who else is in it is put
-   * back as each comes (Members: the roles kept to give back). Its genesis.
+   * back as each comes (Members: the roles kept to give back). A workspace never started (0712, step 5), from nothing,
+   * as its owner begins it. Its genesis.
    */
   async foundAgain(person: string, key: KeyPair, owner: string): Promise<string> {
-    if (!(await this.mayStartAfresh(person, key))) throw new Error('Only a device that has left its workspace founds it again, as the person whose key it still signs with');
+    if (!(await this.mayStartAfresh(person, key)) && !(await this.policy()).waiting) throw new Error('Only a device that has left its workspace founds it again, as the person whose key it still signs with');
     return this.beginAgain(person, key, owner);
   }
 
@@ -779,29 +766,25 @@ export class Identity {
     });
   }
 
-  /** The workspace begun again here, this person its owner (startAfresh, foundAgain); `swap`, whose place they take. */
+  /**
+   * The workspace begun again here, this person its owner (startAfresh, foundAgain): a new genesis, and its start
+   * saying the permissions and spaces as they were (`swap`, whose place they take, given to this person), or nothing
+   * where the old policy was judged no more (0712, step 5: waiting). Its genesis.
+   */
   private async beginAgain(person: string, key: KeyPair, swap: string | null): Promise<string> {
     const old = await this.policy();
-    const named = (list: string[] | undefined) => (list && swap && list.includes(swap) ? [...new Set(list.map((x) => (x === swap ? person : x)))].sort() : list);
-    const perms = [...old.perms].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([path, p]) => {
-      const write = named(p.write);
-      const read = named(p.read);
-      return [path, { ...(write ? { write } : {}), ...(read ? { read } : {}), ...(p.space ? { space: p.space } : {}) }] as const;
-    });
-    const spaces = [...old.spaces].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, s]) => [id, { audience: named(s.audience)! }] as const);
+    const named = (list: string[]) => (swap && list.includes(swap) ? [...new Set(list.map((x) => (x === swap ? person : x)))].sort() : list);
+    const state: StartState = firstState(person);
+    if (!old.waiting) {
+      state.perms = [...old.perms].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([path, p]) =>
+        [path, { ...(p.write ? { write: named(p.write) } : {}), ...(p.read ? { read: named(p.read) } : {}), ...(p.space ? { space: p.space } : {}) }]);
+      // Each space made again by this person (its maker the start's owner), its audience as it was.
+      state.spaces = [...old.spaces].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, s]) => [id, { audience: named(s.audience), by: person }]);
+    }
     await this.letGoOfPolicy();
     await this.newSecret();
     await this.secret.applySecret();
-    const genesis = await this.makePolicy({ t: 'genesis', admins: [person], legacy: false }, key);
-    await this.setPin(genesis);
-    const make = (op: PolicyOp) => this.makePolicy(op, key);
-    for (const [path, perm] of perms) await make({ t: 'perm', path, ...perm });
-    for (const [id, s] of spaces) {
-      // A space is made by someone it holds: made for this person first where it does not, then given its audience.
-      if (!s.audience.includes(person) && !s.audience.includes('admins')) await make({ t: 'space', id, audience: [person] });
-      await make({ t: 'space', id, audience: s.audience });
-    }
-    return genesis;
+    return this.making.found(person, key, state);
   }
 
   /** The workspace's policy, as the operations on record make it. */
@@ -846,7 +829,7 @@ export class Identity {
   /**
    * The policy records make under a genesis where there is no base's order (0616): in one order, the one every device
    * places what its base's order lacks in (movingOrder: who is who first, the operations parents first then by ID, each
-   * revocation and mark of a held key after the last operation its maker had seen), each judged by all before it, as
+   * revocation after the last operation its maker had seen), each judged by all before it, as
    * the base's order is (policyInOrder). None pinned, no policy yet.
    */
   private evaluatePolicy(records: MemberRecord[], workspace: string, pin: string | null): Policy {
@@ -869,7 +852,7 @@ export class Identity {
    * policy yet), and the person each device is, where known: who may remove a
    * device (an admin, or the same person: 0068).
    */
-  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; rules: number }> {
+  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; adminDevices: Set<string>; assigners: Set<string> }> {
     const records = list ?? (await this.records());
     const policy = await this.policy(records);
     const w = (await this.who(records));
@@ -883,7 +866,7 @@ export class Identity {
       if (policy.isAdmin(id)) managers.add(d);
       if (policy.mayAssignAdmins(id)) assigners.add(d);
     }
-    return { managers: policy.founded ? managers : null, persons, adminDevices: new Set(managers), assigners, rules: policy.rulesVersion };
+    return { managers: policy.founded ? managers : null, persons, adminDevices: new Set(managers), assigners };
   }
 
   /**
@@ -1108,13 +1091,6 @@ export class Identity {
     // A workspace from before 0136: its config, which holds the secret, was readable by everyone on the computer.
     await this.settings.closeConfig();
     const mine = list.filter((r) => r.workspace === ws.id);
-    // Removals from before (0072: none made now).
-    const removed = new Set(await this.settings.getAll('kuraa.removed'));
-    const remotes = new Set((await this.remotes()).map((m) => m.key));
-    for (const r of mine) if (r.kind === 'remove' && (!removed.has(r.subject) || remotes.has(r.subject))) {
-      await this.remoteSet.removeMemberNow(r.subject);
-      removed.add(r.subject);
-    }
     await this.remoteSet.syncRemotesNow();
     const revoked = new Set(await this.revokedLinks());
     for (const r of mine) if (r.kind === 'revoke-link' && !revoked.has(r.subject)) {
@@ -1155,9 +1131,7 @@ export class Identity {
 
   /** Apply a record taken. */
   private async apply(r: MemberRecord, o: { secretLater?: boolean } = {}): Promise<void> {
-    // Pairings from before say nothing now (0072); removals from before still count.
-    if (r.kind === 'remove') await this.remoteSet.removeMemberNow(r.subject);
-    else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
+    if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
     // The secret, its mark (0517), or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
     if (!o.secretLater && (SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind))) await this.secret.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
@@ -1222,11 +1196,6 @@ export class Identity {
     return this.inviting.joinPolicy(l, key);
   }
 
-  /** The devices this one came into the workspace through, back to the first (inviting.ts). */
-  cameInThrough(): Promise<string[]> {
-    return this.inviting.cameInThrough();
-  }
-
   /** Revoke a link, on record, and unlink it in the policy with this person's key (inviting.ts, revokeLink). */
   revokeLink(id: string, key?: KeyPair): Promise<void> {
     return this.inviting.revokeLink(id, key);
@@ -1237,41 +1206,22 @@ export class Identity {
     return this.inviting.unlinkStale(key, now);
   }
 
-  /** The owner's device says the workspace is judged by the rules this build knows (0121: policyMaking.ts); whether it said so now. */
-  adoptRules(key: KeyPair): Promise<boolean> {
-    return this.making.adoptRules(key);
-  }
-
   /**
-   * The fresh start (0712): on a device of the owner's, made where there is none yet (PolicyMaking.makeStart), naming
-   * the base its order goes on in; then, on every device, followed (followStart). Whether this device pinned one now.
-   */
-  async freshStart(key: KeyPair, log: (m: string) => void): Promise<boolean> {
-    if (await this.making.makeStart(key, (await this.baseRecord())?.subject ?? null)) log('peers: this workspace’s policy starts afresh from here, judged by one set of rules (0712)');
-    return this.followStart(log);
-  }
-
-  /**
-   * Pin a fresh start (0712) that goes on from the genesis this device is pinned to, where one on record is the owner's
-   * and lifts no drop (start.ts, whyNotFollow): of several, the one of the least ID, so every device pins the same, the
-   * owner's own devices too. What came before it is not judged again. Whether it pinned one now.
+   * Pin a fresh start (0712) that goes on from the genesis this device is pinned to, where its copy says it is the
+   * owner's (start.ts, whyNotFollow: the genesis's owner its signer, nothing that could have changed it): of several,
+   * the one of the least ID, so every device pins the same, the owner's own devices too. What came before it is not
+   * judged again. Whether it pinned one now. One not followed lets this device in again only by a link made under it.
    */
   async followStart(log: (m: string) => void): Promise<boolean> {
     const ws = await this.workspace();
     const pin = await this.pin();
     if (!ws || !pin) return false;
-    const records = await this.records();
-    const entries = records.filter((r) => r.kind === 'policy' && r.workspace === ws.id).map(policyEntry);
+    const records = (await this.records()).filter((r) => r.workspace === ws.id);
+    const entries = records.filter((r) => r.kind === 'policy').map(policyEntry);
+    if (entries.find((e) => e.id === pin)?.op.t !== 'genesis') return false;
     const starts = entries.filter((e) => e.op.t === 'start' && e.op.from === pin).sort((a, b) => (a.id < b.id ? -1 : 1));
-    if (!starts.length) return false;
-    const policy = await this.policy(records);
-    const w = await this.who(records);
     for (const e of starts) {
-      const why = whyNotFollow(policy, entries, e, w.personOf.get(e.signer)?.key ?? null, pin);
-      if (why) {
-        log(`peers: a fresh start of this workspace's policy not followed: ${why}`);
-        continue;
-      }
+      if (!followable(records, entries, e, pin, (why) => log(`peers: a fresh start of this workspace's policy not followed: ${why}`))) continue;
       await this.setPin(e.id);
       return true;
     }

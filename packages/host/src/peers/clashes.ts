@@ -77,7 +77,6 @@ function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null,
     case 'ownersOnly':
       switch (op.t) {
         case 'owner': return 'only the owner hands on the owner’s role';
-        case 'rules': return 'only the owner changes the workspace’s rules';
         case 'drop': return 'only the owner removes an admin’s computer, or a server’s';
         case 'grant': case 'revoke': return 'only the owner makes and unmakes admins, and takes out a server';
         default: return 'only the owner can make it';

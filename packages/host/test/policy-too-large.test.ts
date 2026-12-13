@@ -13,7 +13,7 @@ import { signRecord } from '../src/peers/records.js';
 import { identityId, incept } from '../src/peers/kel.js';
 import { makeOp, type PolicyEntry } from '../src/peers/policyOps.js';
 import { OPERATIONS_KEPT_MOST, PolicyTooLarge, SHARE_MOST } from '../src/peers/judging.js';
-import { evaluate } from './policyOf.js';
+import { evaluate, startAfter } from './policyOf.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 
 const WS = 'ab'.repeat(16);
@@ -37,13 +37,15 @@ describe('a policy of very many operations', () => {
   const ada = { key: crypto.keyPair(), id: 'a1'.repeat(32) };
   const bo = { key: crypto.keyPair(), id: 'b0'.repeat(32) };
   const personOf = (k: string) => [ada, bo].find((p) => hex(p.key) === k)?.id ?? null;
-  const genesis = makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], ada.key);
+  // Its genesis, and its start (0712) the policy is judged from, as one.
+  const made = makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], ada.key);
+  const genesis = startAfter(WS, made, ada.key);
   const grant = makeOp(WS, { t: 'grant', group: 'workspace', who: bo.id, role: 'member' }, [genesis.id], ada.key);
   const ctx = { workspace: WS, pin: genesis.id, personOf };
 
   it('is worked out by going along them once, whatever their number, made one after another or side by side', () => {
     // Made by the owner, whose operations are all judged (0702, H6).
-    const entries = [genesis, grant, ...many(WS, 4000, grant.id, ada.key, 'line')];
+    const entries = [made, genesis, grant, ...many(WS, 4000, grant.id, ada.key, 'line')];
     const before = process.memoryUsage().heapUsed;
     const policy = evaluate(entries, ctx);
     expect(policy.judged).toHaveLength(4001);
@@ -51,17 +53,17 @@ describe('a policy of very many operations', () => {
     expect(process.memoryUsage().heapUsed - before).toBeLessThan(400e6);
     // Side by side, each is judged by all before it in the order too (0616: before, by its own past, put together
     // afresh, the cube of their number, so that hundreds were too many to work out).
-    expect(evaluate([genesis, grant, ...many(WS, 800, grant.id, bo.key, 'sides')], ctx).judged).toHaveLength(801);
+    expect(evaluate([made, genesis, grant, ...many(WS, 800, grant.id, bo.key, 'sides')], ctx).judged).toHaveLength(801);
   });
 
   it('more than any workspace has is not worked out: it says so', () => {
-    expect(() => evaluate([genesis, grant, ...many(WS, OPERATIONS_KEPT_MOST, grant.id, bo.key, 'line')], ctx)).toThrow(PolicyTooLarge);
+    expect(() => evaluate([made, genesis, grant, ...many(WS, OPERATIONS_KEPT_MOST, grant.id, bo.key, 'line')], ctx)).toThrow(PolicyTooLarge);
   });
 
   it('judges no more than one person’s share of theirs, and still the owner’s after them, so whoever floods it can be removed (0702, H6)', () => {
     const flood = many(WS, SHARE_MOST + 500, grant.id, bo.key, 'line');
     const removed = makeOp(WS, { t: 'revoke', group: 'workspace', who: bo.id }, [flood.at(-1)!.id], ada.key);
-    const policy = evaluate([genesis, grant, ...flood, removed], ctx);
+    const policy = evaluate([made, genesis, grant, ...flood, removed], ctx);
     // Bo's first share judged, the rest passed over; the owner's removal after them all, judged and applied.
     expect(policy.judged).toHaveLength(1 + SHARE_MOST + 1);
     expect(policy.judged).toContain(removed.id);
@@ -87,7 +89,7 @@ describe('records that would make a policy too large to work out', () => {
     const icp = incept(key, recovery);
     const myKey = crypto.keyPair();
     await id.signsWith(myKey);
-    await id.vouch({ name: 'Ada', ...key, id: identityId(icp), events: [icp] }, myKey);
+    await id.vouch({ name: 'Ada', ...key, id: identityId(icp), events: [icp] }, myKey, { box: 'cd'.repeat(32) });
     await id.ensureGenesis(identityId(icp), myKey, true);
     const had = await id.policy();
     const kept = (await id.records()).length;

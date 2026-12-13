@@ -1,7 +1,8 @@
 // A workspace's fresh start (0712): the owner's word for its policy as it stands, judged from then on by one set of
-// rules, as a genesis is. Made by the owner's device (PolicyMaking.makeStart); followed by every other device that
-// checks it (Identity.followStart): signed by the owner as its policy says, going on from the genesis it is pinned to,
-// and keeping every key a drop in its past took out. What came before is not judged again once it is pinned.
+// rules, as a genesis was. Made by the owner's device of the release that brought it, for every workspace it synced;
+// since step 5 made by this one only for a workspace just made, or begun again, right after its genesis
+// (PolicyMaking.ensureGenesis). Followed by every device that has not pinned it yet, by what its copy says without
+// judging what came before (whyNotFollow); what came before is not judged again once it is pinned.
 import { WORKSPACE, type Policy } from './policy.js';
 import type { PolicyEntry, StartState } from './policyOps.js';
 
@@ -25,6 +26,11 @@ export function startStateOf(p: Policy, base?: string | null): StartState {
   };
 }
 
+/** A workspace's first start (0712, step 5), right after its genesis: its owner its one admin, nothing else said yet. */
+export const firstState = (owner: string): StartState => ({
+  owner, groups: [[WORKSPACE, [[owner, 'admin']]]], perms: [], spaces: [], servers: [], dropped: [], cutoffs: [], takenOut: [], publications: [], unpublished: [],
+});
+
 /** The operations an entry has in its past, by their parents (itself not among them). */
 export function pastOf(entries: readonly PolicyEntry[], id: string): Set<string> {
   const byId = new Map(entries.map((e) => [e.id, e]));
@@ -39,21 +45,57 @@ export function pastOf(entries: readonly PolicyEntry[], id: string): Set<string>
   return out;
 }
 
+/** The operations that have an entry in their past (itself not among them). */
+function futureOf(entries: readonly PolicyEntry[], id: string): Set<string> {
+  const children = new Map<string, string[]>();
+  for (const e of entries) for (const p of e.parents) children.set(p, [...(children.get(p) ?? []), e.id]);
+  const out = new Set<string>();
+  const waiting = [...(children.get(id) ?? [])];
+  while (waiting.length) {
+    const next = waiting.pop()!;
+    if (out.has(next)) continue;
+    out.add(next);
+    waiting.push(...(children.get(next) ?? []));
+  }
+  return out;
+}
+
 /**
- * Why this device does not follow a fresh start, or null where it does (0712): it goes on from the genesis this device
- * is pinned to; its signer is the owner, as this device's policy has it now; it says an owner, its workspace group
- * holding them as an admin; and every key a drop in its past took out (one that counted here) is still out in it, so
- * no start lifts a drop. `signer`: whose the start's signing key is, as the records say.
+ * The keys a workspace's owner dropped, each with its cutoff (0072), as its operations say without judging them (0712,
+ * step 5): those signed by a key of the owner's (`personOf`: whose a drop's signer is), or by the dropped key itself (a
+ * server's, 0112). For a workspace judged no more, or a start checked without judging what came before: a drop only
+ * shuts out, so taking it as it says lets no one in.
  */
-export function whyNotFollow(policy: Policy, entries: readonly PolicyEntry[], e: PolicyEntry, signer: string | null, pin: string | null): string | null {
+export function droppedByOwner(entries: readonly PolicyEntry[], owner: string, personOf: (e: PolicyEntry) => string | null): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const e of entries) if (e.op.t === 'drop' && !!owner && (e.signer === e.op.key || personOf(e) === owner)) out.set(e.op.key, [...new Set([...(out.get(e.op.key) ?? []), ...(e.op.cutoff ?? [])])].sort());
+  return out;
+}
+
+/**
+ * Why this device does not follow a fresh start, or null where it does (0712, step 5). Its copy's history before the
+ * start is judged no more, so it follows one only where its copy alone says the start is the owner's: it goes on from
+ * the genesis this device is pinned to; its signer is, by who is who (`signer`, by the statements on record), the
+ * person that genesis names as owner, who signs as its owner and keeps the place in it; nothing in the copy could have
+ * changed the owner (no `owner` operation but after the start); its signing key is neither dropped by them nor by
+ * itself (droppedByOwner), nor revoked (no person's then); and every key they dropped before it is still out in it, so
+ * no start lifts a drop. Else the device is let in again only by a link made under the start, as anyone new
+ * (Identity.leaveFor). `entries`: every operation of the workspace on record here.
+ */
+export function whyNotFollow(entries: readonly PolicyEntry[], e: PolicyEntry, signer: string | null, pin: string | null, personOf: (e: PolicyEntry) => string | null): string | null {
   if (e.op.t !== 'start') return 'not a fresh start';
-  if (!pin || e.op.from !== pin) return 'it goes on from another history of this workspace';
-  if (!policy.founded || !signer || !policy.isOwner(signer)) return 'it is not the owner’s';
+  const genesis = pin ? entries.find((x) => x.id === pin) : undefined;
+  if (!genesis || genesis.op.t !== 'genesis' || e.op.from !== pin) return 'it goes on from another history of this workspace';
+  const owner = genesis.op.admins[0] ?? '';
+  if (!owner || signer !== owner) return 'it is not signed by the owner its genesis names';
   const st = e.op.state;
-  if (st.owner !== policy.owner || st.groups.find(([g]) => g === WORKSPACE)?.[1].find(([w]) => w === st.owner)?.[1] !== 'admin') return 'it names no owner in the workspace';
-  const past = pastOf(entries, e.id);
-  const applied = new Set(policy.applied);
+  if (st.owner !== owner || st.groups.find(([g]) => g === WORKSPACE)?.[1].find(([w]) => w === owner)?.[1] !== 'admin') return 'it names another owner';
+  const after = futureOf(entries, e.id);
+  if (entries.some((x) => x.op.t === 'owner' && !after.has(x.id))) return 'the owner may have changed before it, which only the old rules could tell';
+  const dropped = droppedByOwner(entries.filter((x) => !after.has(x.id) && x.id !== e.id), owner, personOf);
+  if (dropped.has(e.signer)) return 'it is signed by a key its owner dropped';
   const out = new Set(st.dropped.map(([k]) => k));
-  for (const x of entries) if (x.op.t === 'drop' && past.has(x.id) && applied.has(x.id) && !out.has(x.op.key)) return 'it lets a dropped key back in';
+  const past = pastOf(entries, e.id);
+  for (const x of entries) if (x.op.t === 'drop' && past.has(x.id) && dropped.has(x.op.key) && !out.has(x.op.key)) return 'it lets a dropped key back in';
   return null;
 }

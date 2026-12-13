@@ -158,9 +158,8 @@ export class Hearing {
       const release = h.version !== undefined && isVersion(h.version) ? h.version : null;
       this.ctx.hintsStore.noteServer(link.key, { protocol: theirs, min: theirMin, release, updatesItself: h.updatesItself === true });
     }
-    // Another protocol, but one both speak, for rules this workspace is judged by (0121): synced, as the older speaks.
-    const rules = this.ctx.access.policy?.rulesVersion ?? 12;
-    if (theirs !== PROTOCOL && !protocolsMeet({ protocol: PROTOCOL, min: MIN_PROTOCOL }, { protocol: theirs, min: theirMin }, rules)) {
+    // Another protocol, but one both speak (0121): synced, as the older speaks.
+    if (theirs !== PROTOCOL && !protocolsMeet({ protocol: PROTOCOL, min: MIN_PROTOCOL }, { protocol: theirs, min: theirMin })) {
       const known = this.versions.get(link.key);
       this.versions.delete(link.key);
       this.versions.set(link.key, theirs);

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in progress
 area: people
 changes: [0121, 0174, 0504, 0702, 0708, 0711]
 ---
@@ -77,6 +77,44 @@ its own, or a device never confirmed in Settings › You). No one's place change
 5. **The old judging gone**, once the owner's own workspaces have their start: straight after the release carrying 0712,
    not a release later (the owner, 2026-12-13). The module that checks one removed, with the old ways' code (step 2) and
    what step 3 leaves, and a workspace without a start opened only to be begun again by its owner.
+   *Built, to be merged after the release carrying 0712 is published.* The owner chose (2026-12-13) that a workspace not
+   started by then is **begun again from nothing**: refounding it by carrying its old policy over was turned down, as
+   only the old judging could say what that policy was. What went:
+   - **The old judging**: versions 12 to 22 and their branches, the `rules` operation (`rulesVersion`, `KNOWN_RULES`,
+     `adoptRules`, and each version's constant), the policy judged from a genesis, and a start checked by judging all
+     before it. A policy is worked out only from a start, by one set of rules (22).
+   - **The old ways' records and links**: `held`, `add`, `remove` and `witness` records (no longer read: refused as any
+     unknown kind), the held keys' marks and their judging; links with no key of their own (and the grants of before
+     0050 and 0071 with them): a join counts only by a link of its own key, and a device refuses any other link as made
+     by an older kuraa; devices removed before 0072 (`kuraa.removed`, `removedBefore`); the second way of telling whose
+     a key is (vouches with no box key): a key is a device of its person's only by a statement.
+   - **What a start kept only to convert**: a new workspace has its start straight after its genesis, its owner its
+     one admin (`firstState`), so nothing converts one any more.
+
+   **A device pinned to a genesis follows a start** without judging what came before, by the simplest rule that lets
+   no one in: only where its own copy says the start is the owner's (start.ts, `whyNotFollow`). It goes on from the
+   genesis the device is pinned to; its signer is, by the statements on record, the person that genesis names as owner,
+   and the start names them owner and an admin; no `owner` operation is before it (only the old rules could say who the
+   owner was then); its key was not dropped by its owner, nor by itself; and every key its owner dropped before it is
+   out in it. Drops are taken as they say, by their signer's person (a drop only shuts out). Anything else is not
+   followed, and the device is let in again by a link made under the start, as anyone new. Its owner's devices, which
+   made the starts in the release before, follow too, as do devices that skipped that release.
+
+   **A workspace never started** is judged no more: its policy waits (`Policy.waiting`), its genesis's owner its one
+   admin, the keys its owner dropped still out, nothing else counted. Nothing about who is in it can change; no link is
+   made under it, and none lets anyone in. Its owner's device, as its genesis names them, is offered **Begin again…**
+   (Workspace settings › Devices; `Identity.startAfresh`, by `mayBeginAgain`): its genesis made again and a start after
+   it, the owner its one admin, a new secret; its files, their history and who signs with which key stay, and the others
+   come back by a link. Anyone else is told it waits for its owner, or founds it again (0688), from nothing too, as its owner would.
+   Where a start of it is on record that this device does not follow, it is not begun again apart from it.
+
+   Left as they were: the base's order named by its owner (3.1), what anyone ever made an admin, and links made before a
+   start letting no one in. The clock's word on the workspace's secret where the base has no order yet (0517) is still
+   read: it is how a workspace with no base orders its secrets, not an old way of judging. The identities' `kuraa-id`
+   lines, an identity on several devices (`only` false) and the server's paths for older keys, sealing and codes are in
+   person.ts, holder.ts and the server, being reworked apart: they go with that work. **Protocol** stays 24, the oldest
+   synced with too: the protocol already shut out every device from before starts (23), and nothing said between
+   devices changed; a device of 24 that still judges by the old rules reads a policy as this one does, from its start.
 
 ## Decided as it was planned
 

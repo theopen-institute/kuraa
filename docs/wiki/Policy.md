@@ -31,7 +31,7 @@ the operations in full are in [docs/policy.md](../policy.md), with the code in
 
 Which **devices** are in follows from it, with no change of its own: a device is in where it signs with
 a key that a person in the workspace vouched for, and that key has been neither dropped nor revoked
-([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). From rules 17, the vouch must be a
+([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). The vouch must be a
 *statement*: the identity naming the key as a device of its person's, with that device's box key
 ([0702](../decisions/0702-one-holder-and-devices.md)), and what it is among their devices where said (a key
 name, and the server device it signs in through). The device's `signs` record, its *binding*, says which signing
@@ -49,7 +49,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 
 | In the app, or `pnpm host` | The operation |
 | --- | --- |
-| Making a workspace | `genesis`: its first admin, the owner. Every invite link carries it, so a device joins only the workspace it was invited to |
+| Making a workspace | `genesis`: its first admin, the owner; and straight after it its `start` (below), which the policy is judged from. Every invite link carries the start, so a device joins only the workspace it was invited to |
 | Someone joining by an invite link | `admit`, by the device that let them in, then their own `join` |
 | Revoking an invite link | `unlink` |
 | Making someone an admin or a member (`role`); adding to a group (`group`) | `grant` |
@@ -60,7 +60,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | Found again…, and asking for a lost identity's place ([0689](../decisions/0689-continuity-carried-further.md)) | a `founded` record (taken only from someone who left by themselves) and a `claims` record: both only say things; places are given back by ordinary `grant`s, as accepted |
 | A file's or folder's Permissions… (`rule`) | `rule`, `perm`, `space` |
 | Publish, and taking a page down | `publish`, `unpublish` |
-| The owner's device moving the workspace to newer rules | `rules` (below) |
+| Begin again… on a workspace never started (below) | a new `genesis` and its `start` |
 
 Who may make which is the table in [docs/policy.md](../policy.md#operations).
 
@@ -71,8 +71,8 @@ workspace keeps about itself: people's identities and their key changes (`key-ev
 [0454](../decisions/0454-one-place-holds-your-identity.md)), which signing key is whose (`vouch`, `revoke-key`,
 `signs`), invite links (`link`, `revoke-link`), the workspace's secret (`secret`) and a mark that one was made
 (`rekey`), the workspace's base (`base`), and how much of the policy a device holds (`ack`). Records of kinds no
-longer made, keys a server held for someone (`held`) and devices' witnesses of changes to an identity (`witness`),
-are still read and kept as history, settling nothing ([0702](../decisions/0702-one-holder-and-devices.md)). Each
+longer made (`held`, `witness`, `add`, `remove`) are no longer read
+([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)). Each
 device keeps them in its workspace's git folder (`kuraa/records.json`; the git folder is beside the workspace's
 folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)) and passes them on, so a record
 reaches every device through any other ([records.ts](../../packages/host/src/peers/records.ts)).
@@ -97,8 +97,8 @@ reaches every device through any other ([records.ts](../../packages/host/src/pee
 ([policyBase.ts](../../packages/host/src/peers/policyBase.ts),
 [baseKeeper.ts](../../packages/host/src/peers/baseKeeper.ts)). Each device that writes to it appends to a log
 of its own, and Autobase puts all the logs in one order, the same on every device. Into it go the policy's
-operations and the records that say who is who as the policy reads them (`key-event`, `witness`, `vouch`,
-`revoke-key`, `held`, `signs`), and the marks of secrets made (`rekey`). Invite links, acknowledgements and
+operations and the records that say who is who as the policy reads them (`key-event`, `vouch`,
+`revoke-key`, `signs`), and the marks of secrets made (`rekey`). Invite links, acknowledgements and
 the secret itself stay in gossip only: every device ever let in holds the base, one removed later too, so the
 secret must never go into it. Which secret counts is the one the last mark in the order names
 ([0517](../decisions/0517-the-secret-by-the-order.md)).
@@ -139,19 +139,19 @@ The order a device judges by is the base's, and after it whatever has come here 
 is in the order. Going through it, every device does the same:
 
 1. **Which count at all.** The signature is good, the key is a person's as the records before it in the
-   order say (or a server's own, for its own join), and the operation descends from the workspace's genesis.
-   An operation that reaches the order before one of its parents waits until right after the last of them,
-   the same on every device; one whose parents never come is left out. A key revoked, or marked as held by a
-   server, cuts off only what comes after that in the order; a dropped key's operations after its drop count
-   for nothing. From rules 21, a key revoked by its own person (lost or stolen) is cut wherever its revocation
+   order say (or a server's own, for its own join), and the operation descends from the start the device is
+   pinned to. An operation that reaches the order before one of its parents waits until right after the last
+   of them, the same on every device; one whose parents never come is left out. A key revoked cuts off only
+   what comes after that in the order; a dropped key's operations after its drop count for nothing. A key
+   revoked by its own person (lost or stolen) is cut wherever its revocation
    falls: whatever the key made that the revoking device had not seen counts for nothing, before the revocation
    in the order too, settled or not ([0708](../decisions/0708-four-holes-in-the-identity-closed.md)).
 2. **Each judged by all before it.** An operation counts if its maker may make it in the policy that
    everything before it in the order makes ([the table](../policy.md#operations)). Not by its own past, and
    not by what was made at the same time: nothing is "at the same time" in one order. What anyone was ever
-   made an admin of, the spaces made, and the rules' version are as far as the order has come, never what
-   comes after. From rules 13 on, a change about someone who was ever an admin (or the owner) counts only
-   from the owner or that person themselves.
+   made an admin of (and those its start names) and the spaces made are as far as the order has come, never
+   what comes after. A change about someone who was ever an admin (or the owner) counts only from the owner
+   or that person themselves.
 3. **Two changes made apart are simply ordered.** Ada, an admin, adds Bo to the editors while the owner,
    offline, takes Ada out: the base puts one before the other, the same on every device, by no merit. If the
    removal comes first, Ada is no longer in when her change falls, and it is refused; if Ada's comes first,
@@ -172,7 +172,7 @@ Nothing in these steps reads a clock: devices whose clocks differ would reach di
 link's expiry is checked once, by the device letting its holder in, which says so in its `admit`; so a `join` counts
 only where that device's person could have made the link (an admin of its group, the owner for one that makes admins
 or one for a server), or it is a server's, by a link for one person
-([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md), rules 22).
+([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)).
 
 **Counted per person** ([0702](../decisions/0702-one-holder-and-devices.md)). A policy is worked out from at most
 20 000 operations. Of people neither the owner nor an admin, at most 10 000 count, and at most 1 000 from any one of
@@ -201,34 +201,32 @@ made at the same time the one giving less counted). Once it holds the base's ord
 - **Who is connected.** A device out has its links closed as soon as the others hold its removal: nothing
   that takes away ever waits.
 
-## Versions of the rules
+## One set of rules, from a start
 
-The rules change now and then. Which version a workspace is judged by is its owner's to say, by a `rules`
-operation ([0121](../decisions/0121-server-review.md)), which the owner's device makes once it runs a version
-that knows newer rules; where none says, version 12. The current one is 17: 13 chiefly limits who may override
-changes about admins, 14 makes keys a server holds for someone change nothing about the workspace
-([0174](../decisions/0174-keys-a-server-holds-change-no-one.md)), 16 adds published pages, and 17 counts a key as a
-person's only by their statement for it as a device, none held
-([0702](../decisions/0702-one-holder-and-devices.md)): what keys counted before signed before it is judged as it was,
-and nothing they sign after it changes the workspace. The owner's device raises a workspace to 17 only once every
-device in it has its statement, so the raise takes no one's place; until then it stays at 16.
+Every workspace is judged from its **start** ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)),
+by one set of rules: those above, with no version to judge by. A start is a policy operation its owner signs: the
+policy as it stands (owner, groups, permissions, spaces, servers, keys dropped and their cutoffs, those taken out,
+publications, and the base its order goes on in). A device pins it as it pins a genesis: what came before is not judged
+again, and only what comes after is. A new workspace has one straight after its genesis, its owner its one admin.
 
-**A fresh start** ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)) ends the versions.
-The owner's device signs, once, the policy as it stands (owner, groups, permissions, spaces, servers, keys dropped and
-their cutoffs, those taken out, publications, and the base its order goes on in) as a `start` operation, and every
-device that finds it the owner's, going on from the genesis it is pinned to and letting no dropped key back in, pins it
-as it pins a genesis: what came before is not judged again, and what comes after is judged by the latest rules alone,
-with no `rules` operation. The owner's device makes it once every device of the owner's own is confirmed in Settings ›
-You, and before any invite link it makes; another person's device without its statement counts for nothing after it
-until its person confirms it there. Invite links made before it let no one in; changes made on another device off the old
-history while it was made are lost. Of two starts, every device pins the one of the lower ID.
+Workspaces from before had theirs made by their owner's device in the release that brought starts, which judged their
+whole history by the rules of its time, versions 12 to 22, once. Those rules are gone since
+([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md), step 5), so a device pinned to a genesis
+judges nothing before a start, and follows one only where its own copy says, without judging, that it is the owner's:
+it goes on from the genesis the device is pinned to, is signed by a key the records say is the person that genesis names
+as owner, who keeps the place in it; no `owner` operation could have changed the owner before it; its key was neither
+dropped by its owner nor by itself; and every key the owner dropped before it is still out in it. Otherwise the device
+is let in again by a link made under the start, as anyone new. Of two starts, every device pins the one of the lower
+ID. Invite links made before a start let no one in.
 
-A version applies **from where its `rules` operation falls** in the order, not to the whole history: with
-the order fixed by no one's choice, a maker can no longer dodge a rule by naming parents from before it.
-Settling in the base is not a version of the rules of its own: it began with the base.
+**A workspace never started** (its owner's device never ran that release) waits for its owner: nothing under its
+genesis is judged, and nothing about who is in it can change. Its owner's device offers **Begin again…** in Workspace
+settings › Devices: the workspace begun again from nothing, its genesis made again and a start after it, its owner its
+one admin, and a new secret; its files, their history and who signs with which key stay, and the others come back by a
+link. Anyone else is told it waits for its owner, or founds it again
+([0688](../decisions/0688-a-workspace-founded-again.md)), from nothing too.
 
-A device that does not know the version a workspace is on says it is to be updated. The version of the
-rules is not the version of the protocol devices speak to each other, which each says in its hello.
+The version of the protocol devices speak to each other, which each says in its hello, is another thing.
 
 ## What always holds
 
@@ -246,7 +244,7 @@ each holds, in any order Autobase might settle on (parents first):
   of its own after;
 - every change judged that did not count is on record as refused, and none on record as refused counted;
 - **nothing that comes later changes how one before it was judged**: settled stays settled; but for a key's
-  revocation by its own person, which from rules 21 takes back what the key made that its revoker had not seen (0708);
+  revocation by its own person, which takes back what the key made that its revoker had not seen (0708);
 - the same order, with any operation repeated, gives the same policy.
 
 The same file checks the order used where there is no base yet (parents first, then by ID): the same

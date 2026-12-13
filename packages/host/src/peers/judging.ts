@@ -1,16 +1,18 @@
-// How a workspace's policy is worked out from its operations (0066; docs/policy.md): in one order, the base's (0504),
-// or where there is none parents first, then by hash (linearOrder, 0616), each operation judged by everything before it
-// (refusal) and applied if it counts (effect). What each operation is, and who may make it, is said at the top of
-// policy.ts; the Policy this makes, policy.ts's too.
+// How a workspace's policy is worked out from its operations (0066; docs/policy.md): from the fresh start it is pinned
+// to (0712), in one order, the base's (0504), or where there is none parents first, then by hash (linearOrder, 0616),
+// each operation judged by everything before it (refusal), by one set of rules, and applied if it counts (effect). A
+// workspace pinned to a genesis with no start is judged no more (0712, step 5): it waits for its owner. What each
+// operation is, and who may make it, is said at the top of policy.ts; the Policy this makes, policy.ts's too.
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
-import { ADMIT_RULES, KNOWN_RULES, PUBLISHING_RULES, Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
+import { Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
 import { opCounts, together, type Cut } from './cuts.js';
-import { CHANGES_WORKSPACE, admittedGrantMessage, boundGrantMessage, linkProofMessage, spaceIdFor, type PolicyEntry, type StartState } from './policyOps.js';
+import { droppedByOwner } from './start.js';
+import { boundGrantMessage, linkProofMessage, spaceIdFor, type PolicyEntry, type StartState } from './policyOps.js';
 
 export interface PolicyContext {
   workspace: string;
-  /** The genesis this workspace is pinned to; null: none (no policy yet). */
+  /** The start this workspace is pinned to (or a genesis with none: waiting); null: none (no policy yet). */
   pin: string | null;
   /** The person (identity ID) a signing key is, as the records show; null if no one's (a server's key is no one's: 0099). */
   personOf(signingKey: string): string | null;
@@ -21,12 +23,6 @@ export interface PolicyContext {
    * operation, so nothing after it counts.)
    */
   cutKey?: (signingKey: string) => Cut | undefined;
-  /**
-   * A signing key held by a server (0174): the policy operations each of its own marks had (`held` records), of
-   * which an operation changing the workspace that it signed counts only if in the past of every one; [[]] where
-   * only a vouch marks it (nothing it signs changes the workspace); undefined, not held. Under rules 14.
-   */
-  heldKey?: (signingKey: string) => string[][] | undefined;
 }
 
 /**
@@ -37,13 +33,22 @@ export interface PolicyContext {
  * made with a nonce and the rules' version are as far as the order has come, never what comes after: so nothing later
  * changes how one before it was judged, which is what settling needs. `order` must put each operation after its
  * parents (Autobase's does); one whose parents are not all before it is left out. `at`: who is who for each operation,
- * as the records before it in the order say (who.ts, policyInOrder); else `ctx` for all.
+ * as the records before it in the order say (who.ts, policyInOrder); else `ctx` for all. Pinned to a genesis with no
+ * start: waiting (waitingPolicy).
  */
-export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (e: PolicyEntry, rules: number) => PolicyContext): Policy {
-  // What it is judged from: the genesis it is pinned to, or a fresh start (0712), pinned as a genesis is.
-  const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && (e.op.t === 'genesis' || e.op.t === 'start')) : undefined;
-  if (!genesis) return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
-  // Each one's past: what a revoked key's revoker, or a held key's marks, had seen is asked of it.
+export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (e: PolicyEntry) => PolicyContext): Policy {
+  // What it is judged from: the fresh start it is pinned to (0712), as a genesis was.
+  const pinned = ctx.pin ? order.find((e) => e.id === ctx.pin && (e.op.t === 'genesis' || e.op.t === 'start')) : undefined;
+  if (pinned?.op.t === 'genesis') {
+    // Keys its owner dropped (by a key of theirs, as the records before it say), or each dropped itself: taken as they
+    // say, a drop shutting out and never letting in (start.ts, droppedByOwner).
+    const owner = pinned.op.admins[0] ?? '';
+    const dropped = droppedByOwner(order, owner, (e) => (at?.(e) ?? ctx).personOf(e.signer));
+    return waitingPolicy(pinned, ctx.workspace, dropped);
+  }
+  const genesis = pinned;
+  if (!genesis || genesis.op.t !== 'start') return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
+  // Each one's past: what a revoked key's revoker had seen is asked of it.
   const place = new Map<string, number>([[genesis.id, 0]]);
   const anc = new Map<string, Past>([[genesis.id, new Past(place, new Uint32Array(1))]]);
   const ops: PolicyEntry[] = [];
@@ -64,13 +69,11 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     ops.push(e);
   }
   if (ops.length > OPERATIONS_KEPT_MOST) throw new PolicyTooLarge(ops.length);
-  const s = freshState(genesis);
-  // From a fresh start (0712): one set of rules, this build's, and no `rules` to say otherwise; its admins and owner
-  // those ever made admins, and every space it holds one no one makes again.
-  const started = genesis.op.t === 'start';
-  const everAdmins = new Set<string>(genesis.op.t === 'genesis' ? genesis.op.admins : started ? [s.owner, ...[...s.groups.get(WORKSPACE)!].filter(([, r]) => r === 'admin').map(([w]) => w)] : []);
-  const nonceSpaces = new Set<string>(started ? s.spaces.keys() : []);
-  const env: Env = { ctx, grants: new Map(), rules: started ? KNOWN_RULES : 12, everAdmins, nonceSpaces, started };
+  const s = startedState(genesis.id, genesis.op.state);
+  // From a fresh start (0712): its admins and owner those ever made admins, and every space it holds one no one makes again.
+  const everAdmins = new Set<string>([s.owner, ...[...s.groups.get(WORKSPACE)!].filter(([, r]) => r === 'admin').map(([w]) => w)]);
+  const nonceSpaces = new Set<string>(s.spaces.keys());
+  const env: Env = { ctx, grants: new Map(), everAdmins, nonceSpaces };
   const judged: PolicyEntry[] = [];
   const counted = new Set<string>();
   const clashes: Clash[] = [];
@@ -81,14 +84,10 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
   let others = 0;
   for (const e of ops) {
     const op = e.op;
-    const c = (env.ctx = at?.(e, env.rules) ?? ctx);
+    const c = (env.ctx = at?.(e) ?? ctx);
     const who = c.personOf(e.signer) ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
     if (!who) continue;
     if (!opCounts(c.cutKey?.(e.signer), e.id, (h) => anc.get(h))) continue;
-    if (env.rules >= 14 && !started) {
-      const held = CHANGES_WORKSPACE.has(op.t) ? c.heldKey?.(e.signer) : op.t === 'join' ? c.heldKey?.(op.granter) : undefined;
-      if (held && !held.every((heads) => heads.some((h) => h === e.id || anc.get(h)?.has(e.id)))) continue;
-    }
     if (s.owner !== who && s.groups.get(WORKSPACE)!.get(who) !== 'admin') {
       const n = (shares.get(who) ?? 0) + 1;
       if (n > SHARE_MOST || others >= OPERATIONS_MOST) continue;
@@ -109,7 +108,6 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     else if (op.t === 'owner') everAdmins.add(op.who);
     else if (op.t === 'join' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(who);
     else if (op.t === 'space' && op.nonce) nonceSpaces.add(op.id);
-    if (!started) env.rules = Math.min(s.rules, KNOWN_RULES);
   }
   clashes.sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0));
   const parents = new Set(ops.flatMap((e) => e.parents));
@@ -119,7 +117,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
   const people = new Map<string, Cut>();
   const out = (who: string, commits: readonly string[] | undefined) =>
     people.set(who, { person: who, commits: together(people.get(who)?.commits, commits), ops: null, why: s.takenOut.has(who) ? 'takenOut' : 'left' });
-  if (genesis.op.t === 'start') for (const [who, commits] of genesis.op.state.cutoffs) if (!s.groups.get(WORKSPACE)!.has(who)) out(who, commits);
+  for (const [who, commits] of genesis.op.state.cutoffs) if (!s.groups.get(WORKSPACE)!.has(who)) out(who, commits);
   const appliedSet = new Set(s.applied);
   for (const e of judged) {
     const op = e.op;
@@ -130,7 +128,21 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys: s.dropped, people },
     spaces: s.spaces, owner: s.owner, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
     unlinked: new Set([...s.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: s.servers,
-    rulesVersion: s.rules, publications: s.publications, unpublished: s.unpublished,
+    publications: s.publications, unpublished: s.unpublished,
+  });
+}
+
+/**
+ * A workspace pinned to a genesis with no start (0712, step 5): made by a Kuraa from before 0712 and never started, its
+ * history is judged no more (what it said could only be known by the old rules). Read from its genesis alone: its owner,
+ * the genesis's first admin, is the one person in it, so the devices of theirs bring it a start their own make; it
+ * waits for them to begin it again (Identity.beginAgain), or for a start that this device can follow (start.ts).
+ */
+export function waitingPolicy(genesis: PolicyEntry, workspace: string, dropped: ReadonlyMap<string, string[]> = new Map()): Policy {
+  const owner = genesis.op.t === 'genesis' ? (genesis.op.admins[0] ?? '') : '';
+  return new Policy({
+    groups: new Map([[WORKSPACE, new Map<string, Role>(owner ? [[owner, 'admin']] : [])]]), geneses: [genesis.id], applied: [genesis.id], heads: [genesis.id],
+    counted: new Set([genesis.id]), owner, workspace, waiting: true, out: { keys: new Map([...dropped].map(([k, c]) => [k, droppedCut(c)])), people: new Map() },
   });
 }
 
@@ -195,8 +207,6 @@ interface State {
   /** Servers' signing keys (0099); and every key that has been one. */
   servers: Set<string>;
   wasServer: Set<string>;
-  /** The rules the owner said the workspace is judged by (0121): 12 until they say. */
-  rules: number;
   /** Pages published (0268), and the IDs unpublished, gone for good. */
   publications: Map<string, Publication>;
   unpublished: Set<string>;
@@ -210,19 +220,6 @@ const droppedCut = (commits: readonly string[]): Cut => ({ person: null, commits
 /** A view of a state to judge by. */
 const view = (s: State, workspace: string) => new Policy({ groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers });
 
-function freshState(genesis: PolicyEntry): State {
-  if (genesis.op.t === 'start') return startedState(genesis.id, genesis.op.state);
-  const groups = new Map<string, Map<string, Role>>([[WORKSPACE, new Map()]]);
-  const admins = genesis.op.t === 'genesis' ? genesis.op.admins : [];
-  for (const id of admins) groups.get(WORKSPACE)!.set(id, 'admin');
-  // The genesis names its first admin, the owner (0070).
-  return {
-    groups, perms: new Map(), spaces: new Map(), owner: admins[0] ?? '', usedLinks: new Map(), applied: [genesis.id], dropped: new Map(),
-    unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(), admitters: new Map(), servers: new Set(), wasServer: new Set(), rules: 12,
-    publications: new Map(), unpublished: new Set(), takenOut: new Set(),
-  };
-}
-
 /** The state a fresh start says (0712), to judge what comes after it by. */
 function startedState(id: string, st: StartState): State {
   const groups = new Map<string, Map<string, Role>>(st.groups.map(([g, list]) => [g, new Map(list)]));
@@ -230,7 +227,7 @@ function startedState(id: string, st: StartState): State {
   return {
     groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by }])), owner: st.owner,
     usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits)])), unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(),
-    admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers), rules: KNOWN_RULES,
+    admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
   };
 }
@@ -269,21 +266,14 @@ interface Env {
   ctx: PolicyContext;
   /** Grants in joins, checked once each: whether signed. */
   grants: Map<string, boolean>;
-  /** The rules judged by (0121): 12, or the owner's `rules` once one counts before. */
-  rules: number;
   /** Everyone ever made an admin, or the owner, before (0121): only the owner overrides what they are. */
   everAdmins: Set<string>;
   /** Spaces made with a nonce (0121): their IDs their makers'. */
   nonceSpaces: Set<string>;
-  /** Judged from a fresh start (0712): by one set of rules, this build's. */
-  started: boolean;
 }
 
-/**
- * Whether a join's grant is signed, checked once: as a link of its own key (0121), or one from before it (`/3`), which
- * since a fresh start lets no one in (0712).
- */
-function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx' | 'started'>): boolean {
+/** Whether a join's grant is signed, checked once: as a link of its own key (0121); one of no key of its own lets no one in (0712). */
+function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx'>): boolean {
   const had = env.grants.get(e.id);
   if (had !== undefined) return had;
   const op = e.op;
@@ -291,10 +281,9 @@ function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx' | 'started'>): 
   const ctx = env.ctx;
   const signed = (m: Buffer) => crypto.verify(m, Buffer.from(op.grant, 'hex'), Buffer.from(op.granter, 'hex'));
   // A link of its own key (0121): its grant names the key, and the key signed this join's signing key; else nothing.
-  const ok = op.linkKey
-    ? signed(boundGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires, op.issuer, op.linkKey, op.reads ?? ''))
-      && crypto.verify(linkProofMessage(ctx.workspace, op.link, e.signer), Buffer.from(op.linkProof!, 'hex'), Buffer.from(op.linkKey, 'hex'))
-    : !env.started && signed(admittedGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires, op.issuer));
+  const ok = !!op.linkKey
+    && signed(boundGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires, op.issuer, op.linkKey, op.reads ?? ''))
+    && crypto.verify(linkProofMessage(ctx.workspace, op.link, e.signer), Buffer.from(op.linkProof!, 'hex'), Buffer.from(op.linkKey, 'hex'));
   env.grants.set(e.id, ok);
   return ok;
 }
@@ -310,7 +299,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
   const op = e.op;
   // By the rules of 0121: what anyone ever made an admin, or the owner, is, only the owner undoes (or they themselves):
   // judged by who they ever were before it in the order, not only who they are there.
-  const guarded = (who: string | null) => env.rules >= 13 && !!who && env.everAdmins.has(who) && who !== by && !now.isOwner(by);
+  const guarded = (who: string | null) => !!who && env.everAdmins.has(who) && who !== by && !now.isOwner(by);
   /** Not an admin where it needed one: not one, or not in the workspace at all. */
   const notAdmin = (): Refusal => (now.role(by) ? 'notAdmin' : 'notIn');
   // Signed by a key dropped before it: no one's word (0072).
@@ -359,7 +348,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // By the rules of 0711: let in by someone who could have made the link, as they are here, or by a server for a
       // link for one person. A link's expiry is the clock of whoever let them in, which no rule reads: only those who
       // could make a new link anyway are taken at their word.
-      if (env.rules >= ADMIT_RULES && ![...(s.admitters.get(`${op.link} ${e.signer}`) ?? [])].some((a) =>
+      if (![...(s.admitters.get(`${op.link} ${e.signer}`) ?? [])].some((a) =>
         s.servers.has(a) ? op.once : op.role === 'server' ? now.isOwner(a) : op.group === WORKSPACE && op.role === 'admin' ? now.mayAssignAdmins(a) : now.isAdmin(a, op.group))) return 'notLetIn';
       const granter = env.ctx.personOf(op.granter);
       const used = op.once && s.usedLinks.has(op.link);
@@ -417,14 +406,9 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       if (op.nonce) return holdsMaker && op.id === spaceIdFor(env.ctx.workspace, by, op.nonce) ? null : 'other';
       return holdsMaker && !env.nonceSpaces.has(op.id) ? null : 'other';
     }
-    case 'rules':
-      // The owner's to say (0121); after a fresh start, no one's: there is one set of rules (0712).
-      if (env.started) return 'other';
-      return now.isOwner(by) ? null : 'ownersOnly';
     case 'publish':
     case 'unpublish': {
-      // Under the rules that know it (0268); whoever may say who reads the file, as all before it has it.
-      if (env.rules < PUBLISHING_RULES) return 'other';
+      // Whoever may say who reads the file (0268), as all before it has it.
       if (!now.role(by)) return 'notIn';
       const had = s.publications.get(op.id);
       const may = (space: string | null) => (space ? now.mayChangeSpace(by, space) : now.isAdmin(by));
@@ -525,9 +509,6 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       s.admitters.set(at, who);
       return true;
     }
-    case 'rules':
-      s.rules = Math.max(s.rules, op.v);
-      return true;
     case 'publish': {
       // Unpublished before, or another file under the same ID: what was there stays (0268; refusal says so first).
       const had = s.publications.get(op.id);

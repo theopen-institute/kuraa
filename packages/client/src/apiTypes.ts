@@ -195,6 +195,8 @@ export type PeersInfo =
       removed?: boolean;
       /** Removed, with no way back in (0138): this copy may start afresh, a workspace of its own. */
       mayStartAfresh?: boolean;
+      /** Never started (0712): made by an older Kuraa, it waits for its owner to begin it again; `mayBegin`: you are its owner. */
+      waiting?: { mayBegin: boolean };
       /** Removed only because your identity revoked this device's key, from another device of yours (0433): signing in again brings it back. */
       mayComeBack?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */

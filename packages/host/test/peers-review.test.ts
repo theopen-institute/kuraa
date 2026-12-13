@@ -17,10 +17,10 @@ import type { SwarmConnection } from 'hyperswarm';
 import { Identity } from '../src/peers/identity.js';
 import { BLOCKED_HERE } from '../src/peers/policyMaking.js';
 import { decodeLink, linkProofFor } from '../src/peers/invite.js';
-import { KNOWN_RULES, WORKSPACE } from '../src/peers/policy.js';
-import { admittedGrantMessage, makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { WORKSPACE } from '../src/peers/policy.js';
+import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluateInOrder, type PolicyContext } from '../src/peers/judging.js';
-import { evaluate } from './policyOf.js';
+import { evaluate, joinOp, startAfter } from './policyOf.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { PeerLink, ROOM_PROTOCOL, type RoomMessage } from '../src/peers/link.js';
@@ -42,6 +42,8 @@ function said(r: Rooms, link: PeerLink, m: Record<string, unknown>): void {
 }
 type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
+/** A device's box key, which its person's statement names (0702): a statement, which alone makes a key a device. */
+const BOX = 'cd'.repeat(32);
 // With libgit2 alone (CI's job, as a phone has it), no git program serves an upload-pack (0346).
 const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
 const dirs: string[] = [];
@@ -78,20 +80,21 @@ describe('invite links in the policy', () => {
     const p = people();
     const [ada, bo, mal, mal2] = [p.person(), p.person(), p.person(), p.person()];
     const entries: PolicyEntry[] = [];
-    const ctx = (): PolicyContext => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf: p.personOf });
+    const ctx = (): PolicyContext => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf: p.personOf });
     const now = () => evaluate(entries, ctx());
     const add = (op: PolicyOp, by: { key: Key }, parents = op.t === 'genesis' ? [] : now().heads) => {
       const e = makeOp(WS, op, parents, by.key);
       entries.push(e);
       return e;
     };
-    const g = add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    const g = startAfter(WS, add({ t: 'genesis', admins: [ada.id], legacy: false }, ada), ada.key);
+    entries.push(g);
     add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' }, ada);
     const link = '0123456789abcdef';
     const expires = Date.now() - 30 * 86_400_000;
     const issuer = 'cd'.repeat(32);
-    const grant = crypto.sign(admittedGrantMessage(WS, g.id, link, 'workspace', 'member', false, expires, issuer), ada.key.secretKey).toString('hex');
-    const join: PolicyOp = { t: 'join', group: 'workspace', role: 'member', link, once: false, granter: hex(ada.key), grant, expires, issuer };
+    /** The join by it of `who`, its key's word for theirs (0121). */
+    const join = (who: { key: Key }): PolicyOp => joinOp(WS, g.id, { signer: hex(who.key), granter: ada.key, link, role: 'member', once: false, issuer, expires });
     /** In the order they were made, as a base appends them (0504). */
     const inMadeOrder = () => evaluateInOrder(entries, ctx());
     return { ada, bo, mal, mal2, entries, now, add, g, link, join, inMadeOrder };
@@ -100,7 +103,7 @@ describe('invite links in the policy', () => {
   it('lets no one in by a link unlinked: not someone taken out coming back as another, nor anyone at the same time', () => {
     const w = workspace();
     w.add({ t: 'admit', link: w.link, key: hex(w.mal.key) }, w.ada);
-    w.add(w.join, w.mal);
+    w.add(w.join(w.mal), w.mal);
     expect(w.now().role(w.mal.id)).toBe('member');
     w.add({ t: 'revoke', group: 'workspace', who: w.mal.id }, w.ada);
     w.add({ t: 'unlink', link: w.link, group: 'workspace' }, w.ada);
@@ -109,17 +112,17 @@ describe('invite links in the policy', () => {
     // unlink: made after it, a base puts it after it, so not in. (With no base, it falls where its ID puts it among
     // those made since its parents: 0616.)
     const admitted = w.add({ t: 'admit', link: w.link, key: hex(w.mal2.key) }, w.ada, [w.g.id]);
-    w.add(w.join, w.mal2, [admitted.id]);
+    w.add(w.join(w.mal2), w.mal2, [admitted.id]);
     expect(w.inMadeOrder().role(w.mal2.id)).toBeNull();
     // Nor after it.
-    w.add(w.join, w.mal2);
+    w.add(w.join(w.mal2), w.mal2);
     expect(w.inMadeOrder().role(w.mal2.id)).toBeNull();
   });
 
   it('keeps those who came in by a link before it was unlinked; an unlink is an admin’s of its group', () => {
     const w = workspace();
     w.add({ t: 'admit', link: w.link, key: hex(w.mal.key) }, w.ada);
-    w.add(w.join, w.mal);
+    w.add(w.join(w.mal), w.mal);
     // Bo, a member, may not unlink it.
     w.add({ t: 'unlink', link: w.link, group: 'workspace' }, w.bo);
     expect(w.now().unlinked.size).toBe(0);
@@ -130,17 +133,17 @@ describe('invite links in the policy', () => {
   it('counts a join by a grant made since only for whom a device in let in by its link (it checked the link had not expired)', () => {
     const w = workspace();
     // The expired link's grant, alone: no one is let in by it.
-    w.add(w.join, w.mal2, [w.g.id]);
+    w.add(w.join(w.mal2), w.mal2, [w.g.id]);
     expect(w.now().role(w.mal2.id)).toBeNull();
     // A stranger saying they let someone in does not count.
     const p = people();
     const stranger = p.person();
     w.add({ t: 'admit', link: w.link, key: hex(w.mal2.key) }, stranger);
-    w.add(w.join, w.mal2);
+    w.add(w.join(w.mal2), w.mal2);
     expect(w.now().role(w.mal2.id)).toBeNull();
-    // Bo's device let Mal in by it: Mal's join counts; Mal2's, whom it did not, still does not.
-    w.add({ t: 'admit', link: w.link, key: hex(w.mal.key) }, w.bo);
-    w.add(w.join, w.mal);
+    // Ada's device let Mal in by it: Mal's join counts; Mal2's, whom it did not, still does not.
+    w.add({ t: 'admit', link: w.link, key: hex(w.mal.key) }, w.ada);
+    w.add(w.join(w.mal), w.mal);
     expect(w.now().role(w.mal.id)).toBe('member');
     expect(w.now().role(w.mal2.id)).toBeNull();
   });
@@ -157,14 +160,14 @@ function identity(): TestIdentity {
 function deviceOf(ws: string, person: TestIdentity, name: string) {
   const device = crypto.keyPair();
   const signing = crypto.keyPair();
-  const m = vouchMessage(hex(signing), person.id, name);
+  const m = vouchMessage(hex(signing), person.id, name, false, BOX);
   return {
     device,
     signing,
     records: [
       ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
       signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing) }, device),
-      signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing) }, device),
+      signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing), box: BOX }, device),
     ],
   };
 }
@@ -536,9 +539,10 @@ describe('the gate, on what a commit brings', () => {
   function ctx(...ops: PolicyOp[]): GateContext {
     const p = people();
     const ada = p.person();
-    const entries: PolicyEntry[] = [makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], ada.key)];
+    const genesis = makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], ada.key);
+    const entries: PolicyEntry[] = [genesis, startAfter(WS, genesis, ada.key)];
     for (const op of ops) entries.push(makeOp(WS, op, [entries.at(-1)!.id], ada.key));
-    return { policy: evaluate(entries, { workspace: WS, pin: entries[0]!.id, personOf: p.personOf }), known: new Set(entries.map((e) => e.id)), personOf: p.personOf, nameOf: () => null };
+    return { policy: evaluate(entries, { workspace: WS, pin: entries[1]!.id, personOf: p.personOf }), known: new Set(entries.map((e) => e.id)), personOf: p.personOf, nameOf: () => null };
   }
 
   it('refuses a link (a symlink) a commit brings, whatever the rules, keeping the rest', async () => {
@@ -641,13 +645,13 @@ describe('a device its own person removed comes back (0433)', () => {
   /** A device's word that it signs with a new key, and its person's vouch for it: what it shows once signed in again. */
   function newKey(ws: string, device: Key, person: TestIdentity, name: string) {
     const signing = crypto.keyPair();
-    const m = vouchMessage(hex(signing), person.id, name);
+    const m = vouchMessage(hex(signing), person.id, name, false, BOX);
     return {
       signing,
       records: [
         ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
         signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing), name, at: Date.now() + 10 }, device),
-        signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing) }, device),
+        signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing), box: BOX }, device),
       ],
     };
   }
@@ -707,7 +711,7 @@ describe('a device its own person removed comes back (0433)', () => {
     // Signed in again: a new key, vouched for, and it is in.
     const fresh = crypto.keyPair();
     await id.signsWith(fresh);
-    await id.vouch({ name: 'Ada', ...ada.key, id: ada.id, events: ada.events }, fresh);
+    await id.vouch({ name: 'Ada', ...ada.key, id: ada.id, events: ada.events }, fresh, { box: BOX });
     expect(await id.removed()).not.toContain(hex(await id.deviceKey()));
     expect(await id.mayComeBackHere(ada.id)).toBe(false);
   });
@@ -733,7 +737,7 @@ describe('a device its own person removed comes back (0433)', () => {
 
 describe('a computer blocked in its own workspace (0138)', () => {
   // As on a computer with two copies of a workspace, one removed from the other: both sign with the computer's key,
-  // so the owner's own key is dropped, in a workspace still judged by the rules of before (12).
+  // so the owner's own key is dropped.
   async function blocked() {
     const w = await workspace();
     const space = await w.id.newSpace([w.ada.id], w.adaKey);
@@ -744,16 +748,12 @@ describe('a computer blocked in its own workspace (0138)', () => {
     return { ...w, space, self };
   }
 
-  it('makes nothing it signs, which would count for nothing: no rules said again and again, no unlinks', async () => {
+  it('makes nothing it signs, which would count for nothing: no unlinks', async () => {
     const { id, adaKey } = await blocked();
     const before = (await id.records()).length;
-    expect((await id.policy()).rulesVersion).toBe(12);
-    for (let i = 0; i < 3; i++) {
-      expect(await id.adoptRules(adaKey)).toBe(false);
-      await id.unlinkStale(adaKey);
-    }
+    for (let i = 0; i < 3; i++) await id.unlinkStale(adaKey);
     expect((await id.records()).length).toBe(before);
-    await expect(id.makePolicy({ t: 'rules', v: 13 }, adaKey)).rejects.toThrow(BLOCKED_HERE);
+    await expect(id.makePolicy({ t: 'grant', group: 'workspace', who: identity().id, role: 'member' }, adaKey)).rejects.toThrow(BLOCKED_HERE);
   });
 
   it('starts afresh: the same workspace, a new secret and genesis, its owner this person, permissions and spaces kept', async () => {
@@ -773,13 +773,9 @@ describe('a computer blocked in its own workspace (0138)', () => {
     expect(p.out.keys.size).toBe(0);
     expect(p.spaces.get(space)?.audience).toEqual([ada.id]);
     expect([...p.perms.values()]).toEqual([{ read: [ada.id], write: [ada.id], space }]);
-    // The old policy let go of: every policy record left counts under the new genesis.
-    const policies = (await id.records()).filter((r) => r.kind === 'policy');
+    // The old policy let go of: every policy record left is its genesis, or counts from its start (0712).
+    const policies = (await id.records()).filter((r) => r.kind === 'policy' && r.op?.t !== 'genesis');
     expect(policies.every((r) => p.applied.includes(r.subject))).toBe(true);
-    // And its owner says it is judged by today's rules, once.
-    expect(await id.adoptRules(adaKey)).toBe(true);
-    expect(await id.adoptRules(adaKey)).toBe(false);
-    expect((await id.policy()).rulesVersion).toBe(KNOWN_RULES);
   });
 
   it('a device still in starts nothing afresh', async () => {

@@ -51,7 +51,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 91 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 47 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 44 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
 - [How Kuraa is made](#how-kuraa-is-made): 47 records
 - [Open](#open): 37 records proposed, decided or in progress
 
@@ -852,12 +852,13 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0401](0401-memory-let-go-large-files-wait-for-libgit2.md) | Memory let go of when it runs short; large files fetched on demand wait for libgit2 | done |
 | [0412](0412-closing-shows-it-is-at-work.md) | Closing shows it is at work | done |
 | [0446](0446-two-crashes-of-2026-12-06.md) | Two crashes of 2026-12-06: libgit2's repository opened again, and downloads asked after | done |
-| [0488](0488-document-menu-always-there.md) | The Document menu always in the menu bar | done |
+| [0488](0488-document-menu-always-there.md) | The Document menu always in the menu bar | done; changed by [0734](0734-the-go-menu-always-there.md) |
 | [0492](0492-smaller-downloads.md) | Smaller downloads: a server for each platform, no source map, Mermaid fetched | done |
 | [0601](0601-a-notes-app-on-kuraas-sync.md) | A notes app on Kuraa's sync | in progress |
 | [0624](0624-the-device-apps-glue-said-once.md) | The device apps' glue said once | done |
 | [0644](0644-older-kuraa-says-the-data-is-newer.md) | An older Kuraa says the data is newer, and finds its update | done |
 | [0679](0679-a-phones-frictions.md) | A phone's frictions | done |
+| [0734](0734-the-go-menu-always-there.md) | The Go menu always in the menu bar | done |
 
 ## How Kuraa is made
 

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-240 not decided and 344 left for later, in 258 records.
+239 not decided and 344 left for later, in 258 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 62
-- [Identity, keys and permissions](#identity-keys-and-permissions): 29
+- [Identity, keys and permissions](#identity-keys-and-permissions): 28
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 39
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1323,7 +1323,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Lockboxes sealed against a quantum computer too (X25519 with ML-KEM), for readers' devices, which keep them for good.
 - Packs padded to sizes in steps, so their sizes say less.
 - How long a carrier keeps packs every reader has: for good (a backup), or until a snapshot.
-- When a server that is your device shuts: at the end of your last session, or after a time without one, and whether a session kept open for days keeps it open.
 
 ### [0078](0078-restrictive-wins.md) Restrictive wins, clashes shown, workspaces from before founded again, and four features gone
 

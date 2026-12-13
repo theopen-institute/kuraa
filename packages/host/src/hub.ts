@@ -31,7 +31,7 @@
 import { publishedPage, type PublishedPage } from './publications.js';
 import { randomBytes } from './crypto.js';
 import { existsSync, realpathSync } from 'node:fs';
-import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -370,6 +370,8 @@ export interface Entry {
 const CLOSING = 'Kuraa is closing: try again once it has started again';
 /** Why a listed workspace is not open, where its folder is not where the list has it (0151; 0700 step 3: asked after). */
 const GONE = 'Its folder is gone';
+/** How long the other workspaces wait, at most, for the one shown last to open first (openShownFirst). */
+const SHOWN_FIRST_MS = 3000;
 
 /** The folders the hubs of this process have open, each by the hub that last opened it (0479: one hub to a folder). */
 const heldFolders = new Map<string, Hub>();
@@ -609,6 +611,7 @@ export class Hub {
     this.passing = new HubPass({
       o, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, errors: this.errors,
       entries: () => this.entries, openingWait: (id) => this.openingWait(id), closing: () => this.closing,
+      early: (id) => this.early.get(id), shown: (id) => this.noteShown(id),
     });
     this.person = new HubPerson({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
@@ -851,7 +854,7 @@ export class Hub {
       // answers meanwhile (0103), so one slow to open keeps no one from the others. A server's part opens its own
       // (0099: a few at a time, after putting right what a stop left), and the hub answers meanwhile too.
       if (this.o.server) await this.o.server.start();
-      else this.entries.map((e) => this.open(e));
+      else this.openShownFirst(await this.readShown());
     }
     if (!this.o.server) void this.services.forgetOldSearch().catch((e: Error) => this.log(`the system's search, as the hub kept it: ${e.message}`));
     this.services.startWake();
@@ -1226,13 +1229,48 @@ export class Hub {
     }
   }
 
+  /** Workspaces answering what is read from disk while they open (hub-pass's EARLY), by id: until they have opened. */
+  private readonly early = new Map<string, Host>();
+  /** Where the hub keeps which workspace a page showed last, beside its list. */
+  private get shownFile(): string {
+    return join(dirname(this.registry), '.kuraa-shown-workspace');
+  }
+  /** The workspace a page showed last (its file list asked for), as written in shownFile. */
+  private shownLast: string | null = null;
+
+  private async readShown(): Promise<string | null> {
+    this.shownLast = await readFile(this.shownFile, 'utf8').then((t) => t.trim() || null, () => null);
+    return this.shownLast;
+  }
+
+  /** A page's own workspace, its file list asked for: kept, to be opened first the next time (openShownFirst). */
+  private noteShown(id: string): void {
+    if (id === this.shownLast || this.o.server) return;
+    this.shownLast = id;
+    void writeFile(this.shownFile, `${id}\n`).catch((e: Error) => this.log(`which workspace was shown could not be kept: ${e.message}`));
+  }
+
+  /**
+   * Every workspace on the list opened as the hub starts: the one a page showed last first, the others once it has
+   * opened (or SHOWN_FIRST_MS have gone, a slow one keeping none long). All at once they share the process's one thread
+   * (a phone's, slow), each slower than alone, and the page waits for its own. Each is opening from now (openingWait).
+   */
+  private openShownFirst(shown: string | null): void {
+    const first = shown ? this.entries.find((e) => e.id === shown) : undefined;
+    if (!first || this.entries.length < 2) return void this.entries.map((e) => this.open(e));
+    const firstOpen = this.open(first);
+    const after = Promise.race([firstOpen, new Promise<void>((done) => setTimeout(done, SHOWN_FIRST_MS).unref?.())]);
+    for (const e of this.entries) if (e !== first) void this.open(e, false, undefined, after);
+  }
+
   /**
    * Start a workspace's host. A workspace that cannot open is listed with why.
-   * `joined`: the node that just joined it, still connected, for its host to go on with.
+   * `joined`: the node that just joined it, still connected, for its host to go on with. `after`: what it waits for
+   * first (the workspace shown, opening before it).
    */
-  private open(e: Entry, init = false, joined?: PeerNode): Promise<void> {
+  private open(e: Entry, init = false, joined?: PeerNode, after?: Promise<void>): Promise<void> {
     const opening: Promise<void> = Promise.all([
-      this.openNow(e, init, joined),
+      this.openNow(e, init, joined, after),
       // Whether a cloud service keeps its folder: known by the time it has opened.
       cloudService(e.dir).then((s) => void (s ? this.clouds.set(e.id, s) : this.clouds.delete(e.id))),
     ]).then(() => undefined).finally(() => {
@@ -1387,10 +1425,12 @@ export class Hub {
     });
   }
 
-  private async openNow(e: Entry, init: boolean, joined?: PeerNode): Promise<void> {
+  private async openNow(e: Entry, init: boolean, joined?: PeerNode, after?: Promise<void>): Promise<void> {
     // Its steps timed, in the hub (slowSteps.ts); its host times its own.
     const steps = stepTimer('the hub opening it', (m) => this.log(`[${e.id}] ${m}`));
     try {
+      steps.begin('waiting for the workspace shown to open');
+      await after;
       steps.begin('claiming its folder');
       // No host started once the hub closes (0613 M7): close() closes those it has, and none after; a joined node let go of.
       if (this.closing) throw new Error(CLOSING);
@@ -1419,6 +1459,9 @@ export class Hub {
         token: this.o.server ? undefined : this.token, requests: this.gate,
         // Handed what is asked of it by the hub, in this process: on no port of its own (0497).
         listens: false, peers, log: (m) => this.log(`[${e.id}] ${m}`),
+        // What is read from disk answered as it starts to sync (hub-pass's EARLY): a page draws it before then. Not a
+        // server's, whose answers wait for the workspace's policy (who may read what).
+        ...(this.o.server ? {} : { answersEarly: (host: Host) => void (this.closing ? undefined : this.early.set(e.id, host)) }),
         // The list says what the workspace calls itself (0061), and keeps it for when it is not open.
         onName: (name) => this.named(e, name),
         // People may invite others to a hub's workspaces from the app (every member has the same say, 0038);
@@ -1461,6 +1504,7 @@ export class Hub {
         ...(this.o.settings && this.owner && !this.o.server ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
       });
       steps.done();
+      this.early.delete(e.id);
       // What your other computers share (0206), taken in as the workspace opens.
       void takeShared(h.host).catch((err: Error) => this.log(`your shared credentials: ${err.message}`));
       // Those still in their files moved into the system's key store (0391, step 4), as the workspace opens.
@@ -1478,6 +1522,7 @@ export class Hub {
       void this.syncMadeBefore(e, h.host).then(() => this.yours?.note());
     } catch (err) {
       steps.done();
+      this.early.delete(e.id);
       // Its host never took the joined node: let it go (the next start connects anew).
       await joined?.close();
       this.errors.set(e.id, (err as Error).message);

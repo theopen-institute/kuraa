@@ -5,7 +5,7 @@ area: servers
 # 0103 · Workspaces out of cloud storage folders, and a hub that answers at once
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0509](0509-the-hubs-workspaces-in-its-own-process.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md) and [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md).
+> Changed by [0509](0509-the-hubs-workspaces-in-its-own-process.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md) and [0741](0741-the-workspace-shown-opened-first.md).
 <!-- /made -->
 
 **Status: built.** New workspaces go in **Kuraa Workspaces**, in the home folder, not in Documents. A

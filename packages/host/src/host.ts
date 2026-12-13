@@ -168,6 +168,11 @@ export interface HostOptions {
    */
   listens?: boolean;
   /**
+   * Told once it can answer what is read of it from disk (its workspace, its file list, a file's text) while it is still
+   * starting to sync: a hub hands it those meanwhile, so a page draws them before syncing has started.
+   */
+  answersEarly?: (host: Host) => void;
+  /**
    * Who may talk to it from a web page (origins.ts). Default: what listening at
    * `host` allows, with no other origins; a hub gives its own, as requests to its
    * workspaces come through it.
@@ -924,6 +929,7 @@ export class Host {
       rec.mine.set(id, set);
     });
     if (this.options.watchFiles !== false) this.outside.startWatcher();
+    this.options.answersEarly?.(this);
     // Branches switched, commits made and operations run outside the app are seen here (and by the watcher, sooner):
     // each second while rooms are open; else each tenth where the watcher gave up (0613 M2), which sees them itself.
     // (Nothing edits a server's folders, which are not watched: 0099.)
@@ -1454,6 +1460,11 @@ export class Host {
     } finally {
       clearInterval(tell);
     }
+  }
+
+  /** Whether it will sync but has not started to yet (as it opens): what the workspace's policy says is not known. */
+  get syncNotYet(): boolean {
+    return !!this.options.peers && !this.peers && !this.closed;
   }
 
   /** Syncing being started, for a second ask meanwhile to wait for (0588: a workspace made now is turned on twice at once). */

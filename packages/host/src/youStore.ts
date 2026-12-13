@@ -99,10 +99,10 @@ export interface YouKeeperOptions {
    * Kept by a seat on a server (0384): never founded as the hub starts. Joined from a computer of its person's, where
    * their approval brought the store (`source`); else, for someone who only uses a browser (`found`), founded when a
    * page of theirs first asks, by their browser's key once they confirm with their passkey. Never handed on (no source
-   * for another), and never with the key what is shared among your computers is sealed with (0206). Where your computers
-   * sign every setting (0673), a change from a page here is signed by that browser's present key, as the page confirms.
+   * for another), and never with the key what is shared among your computers is sealed with (0206). A change from a
+   * page here is signed by the seat's own signing key (`signing`), as a device of yours (0702), so your computers take it.
    */
-  seat?: { found: boolean; source: () => Promise<YouSource | null> };
+  seat?: { found: boolean; source: () => Promise<YouSource | null>; signing?: () => Promise<KeyPair> };
   /**
    * Never kept here, only read as another process on this computer keeps it (0582): `pnpm dev`'s, whose branch's code
    * must change nothing your other computers take, nor hold the lock the desktop app would wait for.
@@ -376,11 +376,9 @@ export class YouKeeper {
   }
 
   /**
-   * On a seat (0673): a change a page of its person's asks for. Where their computers sign every setting (the store says
-   * since when), each setting it changes is signed by the page's present key (0174), the page asking them to confirm with
-   * their passkey where it has not just done so: not confirmed, nothing changed. Nothing filled in then (`fill`), which
-   * would ask as the page opens. For someone who only uses a browser, written as it is. The store's text now, and
-   * whether it changed.
+   * On a seat (0673): a change a page of its person's asks for, each setting it changes signed by the seat's own key, a
+   * device of yours (0702), as a computer of yours signs. Nothing filled in where your computers sign every setting
+   * (`fill`, as the page opens: theirs are the ones). The store's text now, and whether it changed.
    */
   private async changeOnSeat(r: KeptHost, fn: (before: string) => string, message: string, fill = false): Promise<{ text: string; moved: boolean }> {
     const file = join(this.o.dir, YOU_FILE);
@@ -389,9 +387,10 @@ export class YouKeeper {
     if (signs && fill) return { text: before, moved: false };
     const changed = changedSaid(before, fn(before));
     if (!Object.keys(changed).length) return { text: before, moved: false };
-    // Unsigned until a seat signs as the device of yours it is (0702, the break): your computers do not take it yet.
-    if (signs) this.o.log('your settings: changed here unsigned, as this seat signs no settings yet: your computers will not take it');
-    const signed = changed;
+    // Signed by this seat's own key, a device of yours (0702): taken by your computers as any of theirs is.
+    const signing = await this.o.seat?.signing?.();
+    if (signs && !signing) this.o.log('your settings: changed here unsigned, as this seat has no key to sign with: your computers will not take it');
+    const signed = signing ? Object.fromEntries(Object.entries(changed).map(([name, k]) => [name, signKept(name, k, signing)])) : changed;
     return r.host.serial(async () => {
       const now = await readFile(file, 'utf8').catch(() => '');
       const e = readEntries(now);

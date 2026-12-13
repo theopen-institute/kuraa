@@ -1,7 +1,7 @@
 // A seat keeps its person's settings (0384): taken from their computer, the server made one of their devices (0702),
 // and never founded there; nothing sealed opened, nothing handed on.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -9,6 +9,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa-writer/formats';
 import { createPerson, vouchFor, type Person } from '../src/peers/person.js';
 import { forSeat, YouKeeper, type YouSource } from '../src/youStore.js';
+import { readEntries, YOU_FILE } from '../src/you.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -63,14 +64,16 @@ function seat(person: Person, o: { source?: YouSource | null }) {
   const peers = () => ({
     bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(person, hex(signing), person.name), lan: false, computer: 'seat:test',
   });
+  const dir = join(temp('kuraa-you-seat-'), 'you');
   const keeper = new YouKeeper({
-    dir: join(temp('kuraa-you-seat-'), 'you'),
+    dir,
     peers,
     types: standardTypes, timings: FAST, log: log('seat'),
-    seat: { found: false, source: async () => o.source ?? null },
+    // Signing what a page changes with its own key, as a device of Ada's (0702), as the hub gives it.
+    seat: { found: false, source: async () => o.source ?? null, signing: async () => signing },
   });
   keepers.push(keeper);
-  return { keeper, signing, peers };
+  return { keeper, signing, peers, dir };
 }
 
 describe('a seat keeps its person’s settings (0384)', () => {
@@ -98,6 +101,10 @@ describe('a seat keeps its person’s settings (0384)', () => {
     expect(await s.keeper.read()).toMatchObject({ name: 'Ada', color: '#30a46c' });
     // Changed in the browser (on the seat): the laptop takes it; and the other way.
     await s.keeper.change({ color: '#8e4ec6' });
+    // Signed by the seat's own key, a device of hers (0702), as her computers sign theirs.
+    const kept = readEntries(readFileSync(join(s.dir, YOU_FILE), 'utf8')).color;
+    expect(kept).toMatchObject({ value: '#8e4ec6', by: hex(s.signing) });
+    expect(kept?.sig).toMatch(/^[0-9a-f]{128}$/);
     await until(async () => (await laptop.read())?.color === '#8e4ec6', 40_000, 'the laptop to take the seat’s change');
     await laptop.change({ editorsOff: ['text'] });
     await until(async () => (await s.keeper.read())?.editorsOff?.[0] === 'text', 40_000, 'the seat to take the laptop’s change');

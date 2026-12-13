@@ -442,7 +442,9 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    key>` in your settings, the identity's vouch naming the box key it said), which it takes as its vouch, as one given
    by words, and says in each workspace; one left unticked is removed, as *Remove…* does; one whose box key your
    settings lack yet (not opened since) waits, said back. Once every device in a workspace is stated, its owner's device
-   raises it to 17.
+   raises it to 17. *A seat signs* (d, fourth part): what a page changes in your settings through a seat is signed by
+   the seat's own key, a device of yours, as a computer of yours signs its own, so your computers take it; the seat
+   still opens nothing sealed in them, which waits for 0073.
 4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.

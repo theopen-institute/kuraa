@@ -2,7 +2,7 @@
 // repository, whose name goes on commits, and make it one. Shells call these
 // instead of running git themselves, so the host stays the only part of the
 // system that touches the working tree.
-import { readdir } from 'node:fs/promises';
+import { readdir, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { repositoryAt } from './repositoryAt.js';
@@ -80,7 +80,11 @@ export async function inspectFolder(dir: string): Promise<FolderInfo> {
   const entries = (await readdir(dir)).filter((f) => !f.startsWith('.')).length;
   const top = await repositoryAt(dir).topLevel();
   // Resolved: git gives C:/Users/… on Windows, which compares unequal to C:\Users\….
-  return { dir, repoRoot: top ? resolve(top) : null, entries };
+  const root = top ? resolve(top) : null;
+  // The folder chosen, named as it was chosen, where it is the repository's: git spells it as the disk does (on a Mac,
+  // /private/var/… for /var/…), which the list and the answers would then show for a folder no one named so.
+  const same = root !== null && root !== dir && (await realpath(root).catch(() => root)) === (await realpath(dir).catch(() => dir));
+  return { dir, repoRoot: same ? dir : root, entries };
 }
 
 /** The git identity configured for a folder (repository, global or system); empty when unset. */

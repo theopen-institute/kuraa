@@ -94,7 +94,7 @@ describe('the gate, step 4', () => {
     const p = policy();
     const personOf = (k: string) => (k === hex(sam.key) ? sam.id : p.personOf(k));
     // Even a revocation with a cutoff naming the commit, as its own identity could say, makes it no one's still.
-    const cutKeys = new Map([[hex(sam.key), { person: sam.id, heads: [samsCommit] }]]);
+    const cutKeys = new Map([[hex(sam.key), { person: sam.id, commits: [samsCommit], ops: null, why: 'revoked' as const }]]);
     const judged = (from: string | null) => gate(r.git, r.base, samsCommit, { ...p, personOf, cutKeys, servers: new Set([server]), from });
     // Brought by a server: no one known signed it, so refused, though no rule names free.md.
     expect((await judged(server)).refused.map((x) => [x.commit, x.path])).toEqual([[samsCommit, 'free.md']]);
@@ -139,7 +139,7 @@ describe('the gate, step 4', () => {
     const lost = crypto.keyPair();
     const before = await commit(r, 'notes.md', '# Notes\n\nBo’s, from the laptop he later lost.\n', lost);
     const after = await commit(r, 'notes.md', '# Notes\n\nWhoever found the laptop.\n', lost);
-    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [bo.id] }), cutKeys: new Map([[hex(lost), { person: bo.id, heads: [before] }]]) };
+    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [bo.id] }), cutKeys: new Map([[hex(lost), { person: bo.id, commits: [before], ops: null, why: 'revoked' as const }]]) };
     expect((await gate(r.git, r.base, before, ctx)).keeps.size).toBe(0);
     const g = await gate(r.git, r.base, after, ctx);
     expect([...g.keeps.keys()]).toEqual(['notes.md']);

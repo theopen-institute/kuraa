@@ -200,7 +200,7 @@ export class Welcomes {
     // Out, its own join counted or not (0099): a key removed for good, or a link that did not let it back in.
     if ((await this.ctx.identity.removed()).includes(this.ctx.myKey())) {
       const key = (await this.ctx.signingKeyNow()).publicKey.toString('hex');
-      const why = (await this.ctx.identity.policy()).dropped.has(key)
+      const why = (await this.ctx.identity.policy()).out.keys.has(key)
         ? 'this computer’s key was removed from the workspace for good (lost or stolen), so it cannot join with it again'
         : 'this computer is out of the workspace, and the link did not let it back in';
       this.ctx.log(`peers: ${why}`);

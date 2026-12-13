@@ -68,7 +68,7 @@ describe('keys a server holds (0174, rules 14)', () => {
     h.add({ t: 'rule', path: 'plan.md', by: [h.O.id] }, serverDevice.key);
     expect(h.now().rules.size).toBe(0);
     h.add({ t: 'drop', key: hex(B.key) }, serverDevice.key);
-    expect(h.now().dropped.has(hex(B.key))).toBe(false);
+    expect(h.now().out.keys.has(hex(B.key))).toBe(false);
     // The same, from the owner's own computer: counts.
     h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, h.O.key);
     expect(h.now().role(M.id)).toBe('member');

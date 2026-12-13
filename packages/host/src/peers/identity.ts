@@ -21,6 +21,7 @@ import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
 import { whyNotFollow } from './start.js';
+import { together, type Cut } from './cuts.js';
 import { policyEntry, readRecord, recordKey, signRecord, type MemberRecord, type RecordKind } from './records.js';
 import { DEVICE_RULES, WORKSPACE, type Policy } from './policy.js';
 import { admittedGrantMessage, boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
@@ -29,7 +30,7 @@ import type { Person, Vouched } from './person.js';
 import type { KeyPair } from '../keys.js';
 import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
 import { add, latestBy, latestEach } from './recordIndex.js';
-import { devicesFrom, identitiesOf, ownWrapped, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
+import { devicesFrom, identitiesOf, ownWrapped, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore, type BaseOrder } from './recordStore.js';
 import { BASE_KINDS, movingOrder } from './policyOrder.js';
 import { Inviting } from './inviting.js';
@@ -325,7 +326,7 @@ export class Identity {
   private async mayProve(mine: MemberRecord[]): Promise<boolean> {
     const policy = await this.policy();
     if (!policy.founded) return true;
-    if (mine.some((r) => r.kind === 'vouch' && !!r.person && (policy.role(r.person) !== null || policy.cutoffs.has(r.person)))) return true;
+    if (mine.some((r) => r.kind === 'vouch' && !!r.person && (policy.role(r.person) !== null || policy.out.people.has(r.person)))) return true;
     if (mine.some((r) => r.kind === 'signs' && policy.isServer(r.subject))) return true;
     const ws = await this.workspace();
     const pin = await this.pin();
@@ -392,7 +393,7 @@ export class Identity {
     const self = (await this.deviceKey()).publicKey.toString('hex');
     if (!(await this.mayComeBack()).has(self)) return false;
     const w = (await this.who(await this.records()));
-    return w.formerly.get(w.signsWith.get(self) ?? '')?.key === person;
+    return w.cut.get(w.signsWith.get(self) ?? '')?.person === person;
   }
 
   // Signed records (records.ts) --------------------------------------------
@@ -520,7 +521,7 @@ export class Identity {
       keys.set(key, { key, devices: [], held: who.held.has(key), stated, said: who.keyNames.get(key) ?? null, box: stated ? (asDevices.boxes.get(key) ?? null) : null });
     }
     for (const [device, key] of w.signsWith) keys.get(key)?.devices.push({ key: device, name: w.names.get(device) ?? '' });
-    const cut = [...w.cut.keys()].filter((k) => w.formerly.get(k)?.key === person);
+    const cut = [...w.cut].filter(([, c]) => c.person === person).map(([k]) => k);
     // Revoked, by which of the identity's keys (0454: a recovery undoes what the key it replaces revoked, where asked).
     const named = (k: string) => [...new Set([...w.signsWith].filter(([, s]) => s === k).map(([d]) => w.names.get(d) ?? '').filter(Boolean))];
     const revoked = revocationsCounting(list, this.identities(list)).filter((r) => r.person === person && r.personKey !== r.subject).map((r) => ({ key: r.subject, by: r.personKey!, names: named(r.subject) }));
@@ -656,21 +657,21 @@ export class Identity {
   }
 
   /**
-   * Signing keys whose word no longer counts here (revoked by their person, or
-   * no longer theirs since their identity was recovered), with whose they were
-   * and the commits that still count as theirs (every cutoff said of them,
-   * together); for judging commits (gate.ts).
+   * Signing keys whose word no longer counts here (dropped, revoked by their person, or no longer theirs since their
+   * identity was recovered and then revoked), each its cut (0712, 4.2: cuts.ts): whose it was, and the commits that
+   * still count as theirs (every cutoff said of them, together); for judging commits (gate.ts). A key dropped that was
+   * no one's is not among them: a server's is judged as a server's.
    */
-  async cutKeys(): Promise<Map<string, { person: string; heads: string[] }>> {
+  async cutKeys(): Promise<Map<string, Cut>> {
     const list = await this.records();
     const ids = this.identities(list);
     const w = (await this.who(list));
     const now = w.personOf;
-    const out = new Map<string, { person: string; heads: string[] }>();
+    const out = new Map<string, Cut>();
     // Dropped here (0072): its cutoff the commits the dropper had.
-    for (const [key, heads] of (await this.policy(list)).dropped) {
-      const p = now.get(key) ?? w.formerly.get(key);
-      if (p) out.set(key, { person: p.key, heads: [...heads].sort() });
+    for (const [key, dropped] of (await this.policy(list)).out.keys) {
+      const person = personOfKey(w, key);
+      if (person) out.set(key, { ...dropped, person, commits: together(dropped.commits) });
     }
     // Revoked: the commits its revokers had, together. Where a device of its own person said so, theirs alone (0708): a
     // revocation passed on by someone else's device (an admin's, where the person has none in) cuts as an admin's drop
@@ -683,7 +684,7 @@ export class Identity {
     }
     for (const [key, rs] of [...others].filter(([k]) => !own.has(k)).concat([...own])) {
       const had = out.get(key);
-      out.set(key, { person: rs[0]!.person!, heads: [...new Set([...(had?.heads ?? []), ...rs.flatMap((r) => r.heads ?? [])])].sort() });
+      out.set(key, { person: rs[0]!.person!, commits: together(had?.commits, ...rs.map((r) => r.heads)), ops: w.cut.get(key)?.ops ?? null, why: had?.why ?? 'revoked' });
     }
     return out;
   }
@@ -860,8 +861,7 @@ export class Identity {
 
   /** The person a signing key is or was (a key revoked, for its past word), as the records say; null if no one's. */
   async personOfKey(key: string): Promise<string | null> {
-    const w = (await this.who(await this.records()));
-    return (w.personOf.get(key) ?? w.formerly.get(key))?.key ?? null;
+    return personOfKey(await this.who(await this.records()), key);
   }
 
   /**
@@ -1034,12 +1034,12 @@ export class Identity {
     const entries = new Map(records.filter((r) => r.kind === 'policy').map((r) => [r.subject, policyEntry(r)]));
     // A server, now or before (0099), by its key: its devices confirm, as people's do.
     const servers = await this.everServers(records);
-    const personOfKey = (k: string) => (w.personOf.get(k) ?? w.formerly.get(k))?.key ?? (servers.has(k) ? k : null);
+    const whoseKey = (k: string) => personOfKey(w, k) ?? (servers.has(k) ? k : null);
     // What each person's devices hold of the policy: all their acknowledged heads descend from.
     const held = new Map<string, Set<string>>();
     for (const device of new Set(records.filter((r) => r.kind === 'ack').map((r) => r.by))) {
       const ack = latestBy('ack', device, records)!;
-      const person = personOfKey(w.signsWith.get(device) ?? '');
+      const person = whoseKey(w.signsWith.get(device) ?? '');
       if (!person) continue;
       const seen = held.get(person) ?? new Set<string>();
       for (const todo = [...(ack.policyHeads ?? [])]; todo.length;) {
@@ -1054,9 +1054,9 @@ export class Identity {
     for (const id of [...policy.applied].reverse()) {
       const e = entries.get(id);
       if (!e) continue;
-      const who = e.op.t === 'revoke' && e.op.group === WORKSPACE ? e.op.who : e.op.t === 'drop' ? personOfKey(e.op.key) : null;
+      const who = e.op.t === 'revoke' && e.op.group === WORKSPACE ? e.op.who : e.op.t === 'drop' ? whoseKey(e.op.key) : null;
       if (!who) continue;
-      const by = personOfKey(e.signer);
+      const by = whoseKey(e.signer);
       const confirmedBy = [...held].filter(([p, ops]) => p !== by && p !== who && ops.has(id)).map(([p]) => p).sort();
       // A server taken out, or its key dropped for good (0099); a person taken out; a computer removed.
       const kind = e.op.t === 'drop' ? (servers.has(e.op.key) ? 'server' : 'computer') : servers.has(who) ? 'server-out' : 'person';

@@ -371,7 +371,7 @@ describe('cutoffs for keys no longer a person’s (0066, step 4)', () => {
     const heads = ['cd'.repeat(20)];
     await id.takeRecords([signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(stolen), person: bo1.id, personKey: hex(bo2.key), proof: sign(revokeKeyMessage(hex(stolen)), bo2.key), heads }, bo)]);
     expect(await id.droppedKeys(bo1.id)).toEqual([]);
-    expect(await id.cutKeys()).toEqual(new Map([[hex(stolen), { person: bo1.id, heads }]]));
+    expect(await id.cutKeys()).toEqual(new Map([[hex(stolen), { person: bo1.id, commits: heads, ops: null, why: 'revoked' }]]));
     // A cutoff's heads are signed with the record: changed after, not a record.
     const r = (await id.records()).find((x) => x.kind === 'revoke-key')!;
     expect(readRecord({ ...r, heads: ['ef'.repeat(20)] })).toBeNull();
@@ -411,7 +411,7 @@ describe('cutoffs for keys no longer a person’s (0066, step 4)', () => {
     // Its word about another key: the proof is not that key's, so not a record.
     expect(readRecord(signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(other), person: ada.id, personKey: hex(other), proof: sign(revokeKeyMessage(hex(other)), present), heads }, bo))).toBeNull();
     await id.takeRecords([signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(present), person: ada.id, personKey: hex(present), proof: sign(revokeKeyMessage(hex(present)), present), heads }, bo)]);
-    expect(await id.cutKeys()).toEqual(new Map([[hex(present), { person: ada.id, heads }]]));
+    expect(await id.cutKeys()).toEqual(new Map([[hex(present), { person: ada.id, commits: heads, ops: null, why: 'revoked' }]]));
   });
 
   it('says a device lost or stolen in the revocation itself (0454), under the record’s signature', () => {

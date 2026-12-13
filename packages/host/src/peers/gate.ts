@@ -15,7 +15,7 @@
 // them itself): one it says it does not hold is no one's, and is not waited for
 // (peers.ts, knownFrom); the commits are judged by the policy held.
 //
-// Cutoffs (step 4): a commit signed by a key no longer its person's (revoked, or
+// Cutoffs (step 4; one record since 0712, cuts.ts): a commit signed by a key no longer its person's (revoked, or
 // dropped when their identity was recovered), or by someone taken out of the
 // workspace, counts only if it is among the commits that the revocation or
 // removal named (what its maker had then); any other is refused, whatever the
@@ -47,6 +47,7 @@ import { renamesFollowed } from '../merging.js';
 import type { Repository } from '../repository.js';
 import { commitSigner } from '../signing.js';
 import { documentsBeside, type Policy } from './policy.js';
+import { commitCounts, cutOf, type Cut } from './cuts.js';
 import { ownerOf } from '@kuraa-writer/kernel/references';
 import { isHexKey } from './shapes.js';
 
@@ -74,8 +75,8 @@ export interface GateContext {
   policy: Policy;
   /** The space whose history is judged (null: the workspace's own): who reads what is in it, for a person's own files (0082). */
   space?: string | null;
-  /** Signing keys no longer their person's: whose they were, and the commits that still count (Identity.cutKeys). */
-  cutKeys?: Map<string, { person: string; heads: string[] }>;
+  /** Signing keys out (dropped, or no longer their person's), each its cut: whose they were, and the commits that still count (Identity.cutKeys). */
+  cutKeys?: Map<string, Cut>;
   /** Servers' signing keys, now or before (0099): nothing they sign changes anything. */
   servers?: Set<string>;
   /**
@@ -137,7 +138,7 @@ export async function policyWaits(git: Repository, ours: string | null, theirs: 
  */
 function membersOnly(ctx: GateContext): GateContext {
   if (!ctx.policy.founded) return ctx;
-  const counts = (p: string) => ctx.policy.role(p) !== null || ctx.policy.cutoffs.has(p);
+  const counts = (p: string | null) => !!p && (ctx.policy.role(p) !== null || ctx.policy.out.people.has(p));
   const from = ctx.from === undefined || ctx.from === null || ctx.servers?.has(ctx.from) || counts(ctx.from) ? ctx.from : null;
   const cutKeys = ctx.cutKeys && new Map([...ctx.cutKeys].filter(([, g]) => counts(g.person)));
   return {
@@ -150,12 +151,6 @@ function membersOnly(ctx: GateContext): GateContext {
     },
     rawPersonOf: (k) => ctx.personOf(k),
   };
-}
-
-/** Whether a commit is one of `heads` or in their history. */
-async function among(git: Repository, c: string, heads: string[]): Promise<boolean> {
-  for (const h of heads) if (h === c || (await git.isAncestor(c, h))) return true;
-  return false;
 }
 
 /**
@@ -172,11 +167,11 @@ async function attribute(git: Repository, c: string, ctx: GateContext): Promise<
   const raw = signer && !by ? ctx.rawPersonOf?.(signer) ?? null : null;
   const stranger = raw && !ctx.cutKeys?.has(signer!) ? raw : null;
   let cut = false;
+  // Its key out, else its person (0712, 4.2: cuts.ts): it counts, as theirs, only among the commits its cut keeps.
   const gone = signer ? ctx.cutKeys?.get(signer) : undefined;
-  if (gone) {
-    if (await among(git, c, gone.heads)) by = gone.person;
-    else cut = true;
-  } else if (by && ctx.policy.cutoffs.has(by) && !(await among(git, c, ctx.policy.cutoffs.get(by)!))) cut = true;
+  const out = cutOf(ctx.cutKeys, ctx.policy.out.people, signer, by);
+  if (out && !(await commitCounts(git, c, out))) cut = true;
+  else if (gone) by = gone.person;
   // A server's (0099): no change of its counts, whatever the rules.
   if (signer && ctx.servers?.has(signer)) {
     cut = true;
@@ -204,7 +199,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   if (waitFor.size) return { ...none, waitFor: [...waitFor].sort() };
   const list = (await git.walk([theirs], not)).map((c) => [c.oid, ...c.parents]);
   if (!list.length) return none;
-  const cutKeys = ctx.cutKeys ?? new Map<string, { person: string; heads: string[] }>();
+  const cutKeys = ctx.cutKeys ?? new Map<string, Cut>();
   // Last refused change of each file (null once someone who may change it has), and the commit that proposes its text:
   // as it stands at each commit, from the commits before it (0136), and at the last, what is refused of the whole. A
   // refusal carried to where the other side of a merge moved the file says the mover's version there (`moved`), to keep
@@ -263,7 +258,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   };
   // Write rules, or cutoffs, to judge by; else only what no one brings in this way (unsafePaths).
   // From a server or a device no one in (0099), every commit is looked at: one no one known signed is refused.
-  const judging = ctx.policy.rules.size > 0 || cutKeys.size > 0 || ctx.policy.cutoffs.size > 0 || !!ctx.servers?.size || ctx.from === null;
+  const judging = ctx.policy.rules.size > 0 || cutKeys.size > 0 || ctx.policy.out.people.size > 0 || !!ctx.servers?.size || ctx.from === null;
   // What each commit says of each file it changes, judged once (0099): a commit never changes, so with the same records,
   // the same space and the same device bringing it, the same; asked again for every merge and both sides of it, else.
   // People whose keys signed work here but who are not in the workspace yet, waited for (0121).

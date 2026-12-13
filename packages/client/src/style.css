@@ -197,16 +197,11 @@ pre { font-weight: var(--mono-weight); }
 }
 .window-row-button:active:not(:disabled) { background: var(--selected); color: var(--text); }
 .window-row-menu[aria-expanded='true'] { background: var(--selected); color: var(--text); }
-/* The row short (0565): navigation put away, no tabs, the room for the window's buttons (a Mac's) and the button that
-   brings navigation back (0706) over the panes' top left corner, with nothing behind it but the page's band. No line under it: the page beside it runs to the
+/* The row short (0565): navigation put away on a Mac's window, no tabs, the room for the window's buttons alone over the
+   panes' top left corner, with nothing behind it but the page's band. No line under it: the page beside it runs to the
    window's top. */
 .window-row-short { position: absolute; top: 0; left: 0; z-index: 25; background: none; border-bottom: 0; }
 .window-row-short .window-row-start { padding-right: var(--sp-4); }
-/* The button that brings navigation back (0706), where navigation's own is on its top line (sidebar's styles.css: 6px
-   in, or 82px after a Mac's window buttons, 12px clear of them as the workspace's name was): 2px back from the row's 8px
-   padding, and after the buttons' room in the start (its gap 6px); after it in the main part, whose gap is 4px, as is. */
-.window-row-show { margin-left: -2px; }
-.window-row-main > .window-row-buttons + .window-row-show { margin-left: 0; }
 /* Whose window this is (0479), at the page's top right (0565) in ⋯'s place (0568): their monogram, quiet until pointed
    at; its menu open, ringed as ⋯ is shaded. */
 .window-person { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; }
@@ -283,8 +278,8 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 @media (prefers-reduced-motion: reduce) { .nav-divider::before { transition: none; } }
 .app.page-alone .nav-divider { display: none; }
 /* Navigation hidden (0168): its column gone at once (the page's text wrapped again once), the layout kept, unseen and
-   out of the focus's way. The button that shows it again is the window's row's, at the top left (0706); .nav-show, at
-   the lower left (0190), is the drawer's alone, at a phone's width (0294), its look set below. */
+   out of the focus's way; where it was, at its lower left (0190, where the sidebar's own button puts it away), a quiet
+   button of the core's that shows it again, clearer when pointed at. */
 .panes.nav-hidden { --nav: 0px; }
 .panes.nav-hidden > .layout-area > * { visibility: hidden; }
 .nav-show { position: absolute; bottom: 6px; left: 8px; z-index: 5; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); opacity: 0.45; transition: opacity 0.2s, background-color 0.2s; animation: nav-show-in 0.4s ease-out; }

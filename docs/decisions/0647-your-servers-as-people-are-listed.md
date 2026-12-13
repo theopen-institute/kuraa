@@ -5,6 +5,10 @@ changes: [0442]
 ---
 # 0647 · Your servers listed as a workspace's people are, each opening a view of its own
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0722](0722-settings-in-parts-under-headings.md).
+<!-- /made -->
+
 > Changes how [0442](0442-your-servers-take-your-new-workspaces.md)'s Your servers shows each server, with
 > [0451](0451-a-servers-owner-and-admins.md)'s **People…**, [0520](0520-your-servers-said-reached.md)'s *not reached · check
 > again* and [0638](0638-a-servers-settings-from-the-app.md)'s **Settings…**; takes [0111](0111-people-first.md)'s

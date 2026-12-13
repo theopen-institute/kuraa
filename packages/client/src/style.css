@@ -724,10 +724,17 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 /* Settings › You › Your servers (0442, 0647): each a line as People's, opening its own view; Pair a server… beneath. */
 /* Your keys in Settings › You, hidden whole while a server's own view is open (0647): its parts laid out as You's own. */
 .settings-you-keys { display: contents; }
-/* A server's settings (0638): its form, how it stands, its workspaces. */
-.your-server-settings { display: grid; gap: var(--sp-8); }
-.your-server-settings h4 { margin: var(--sp-8) 0 0; font-size: var(--fs-13); }
+/* A server's settings (0638): its form, how it stands, its workspaces; each part a card as the view's others (0722). */
+.your-server-settings { display: contents; }
+.your-server-settings-cards { display: block; min-width: 0; }
 .your-server-settings-form { display: grid; gap: var(--sp-8); }
+/* Save beneath the settings' cards; with changes, kept at the window's foot while any of them is in view. */
+.your-server-save { display: grid; gap: var(--sp-6); margin-top: var(--sp-12); padding: var(--sp-10) var(--sp-18); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-10); }
+/* Its cards' words spaced by the card's gap alone, not a paragraph's margins too. */
+.your-server-view .pref-group > p, .your-server-view .pref-group > section > p, .your-server-view .pref-group form > p { margin: 0; }
+.your-server-for-people-list > summary { cursor: pointer; font-size: var(--fs-13); }
+.your-server-for-people-list[open] > summary { margin-bottom: var(--sp-6); }
+.your-server-save.floating { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -4px 12px color-mix(in srgb, var(--text) 8%, transparent); }
 .your-server-settings .check { display: flex; gap: var(--sp-6); align-items: center; }
 .your-server-smtp { display: grid; grid-template-columns: minmax(0, 2fr) minmax(5em, 1fr); gap: var(--sp-8) var(--sp-10); }
 .your-server-test-mail { display: flex; flex-wrap: wrap; gap: var(--sp-6) var(--sp-10); align-items: flex-end; }

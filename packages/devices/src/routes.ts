@@ -89,7 +89,7 @@ export const LIBRARY = defineRoute({
   method: 'GET',
   path: 'library',
   query: z.object({ device: z.string() }),
-  reply: z.object({ entries: z.array(Entry), own: z.string().nullable(), changes: z.boolean(), linked: z.array(z.string()), folders: z.array(z.object({ id: z.string(), path: z.string() })).optional() }),
+  reply: z.object({ entries: z.array(Entry), own: z.string().nullable(), changes: z.boolean(), linked: z.array(z.string()), folders: z.array(z.object({ id: z.string(), path: z.string() })).optional(), adds: z.boolean().optional() }),
 });
 
 /** A folder link as it stands (0465: FolderLinkView). */
@@ -127,6 +127,18 @@ export const LIBRARY_FOLDER = defineRoute({
   method: 'POST',
   path: 'library/folder',
   body: z.object({ device: z.string(), parent: z.string(NOT_A_FOLDER).max(200, NOT_A_FOLDER), name: z.string(NOT_A_FOLDER) }),
+  reply: Entry,
+});
+
+/** The largest file added to a device from here (0720): as much as a route takes. */
+export const MOST_FILE_BYTES = 64 * 1024 * 1024;
+const NOT_A_FILE = 'That is not a file to add.';
+/** A file of the computer added in a folder of the device (0720): its bytes as they are; it, as listed. */
+export const LIBRARY_FILE = defineRoute({
+  method: 'POST',
+  path: 'library/file',
+  query: z.object({ device: z.string(NOT_A_FILE), parent: z.string(NOT_A_FILE).max(200, NOT_A_FILE), name: z.string(NOT_A_FILE).min(1, NOT_A_FILE).max(1000, NOT_A_FILE) }),
+  body: BYTES,
   reply: Entry,
 });
 

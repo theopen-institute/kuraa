@@ -92,3 +92,40 @@ button.read-aloud-text {
 .read-aloud-field select.read-aloud-voice {
   max-width: 220px;
 }
+
+/* Voices in the list (0721): read aloud's panel of your settings, a provider's voices folded under its name. */
+.read-aloud-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+.read-aloud-list-group {
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+  border-radius: var(--r-6);
+  padding: var(--sp-4) var(--sp-8);
+}
+.read-aloud-list-group summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-8);
+  cursor: pointer;
+}
+.read-aloud-list-provider {
+  font-weight: 600;
+}
+.read-aloud-list-count,
+.read-aloud-list-facts {
+  color: var(--muted, #666);
+  font-size: var(--fs-12);
+}
+.read-aloud-list-actions {
+  display: flex;
+  gap: var(--sp-4);
+  margin: var(--sp-6) 0 var(--sp-4);
+}
+.read-aloud-list-voice {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-6);
+  padding: var(--sp-1) 0;
+}

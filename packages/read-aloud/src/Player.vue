@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The player (0254), at the page's foot while a document is read: pause and go on, a sentence back and forward,
 // the speed, the voice, back to the reading once the page was scrolled away, from the cursor once the person put it
-// away from the reading (0692), and stop.
+// away from the reading (0692), and stop. Its voices are those the person's setting lists (0721), and More voices… shows
+// them all until it closes.
 import { computed, onBeforeUnmount, ref } from 'vue';
 import type { SurfaceFrame } from '@kuraa-writer/page-kit';
 import { reader, type Shown } from './reader.js';
@@ -14,8 +15,12 @@ const shown = ref<Shown>(reader.state());
 const stop = reader.onChange((s) => (shown.value = s));
 onBeforeUnmount(stop);
 
+/** The voices listed (0721), or every one for now (More voices…). */
+const listed = computed(() => (shown.value.everyVoice ? shown.value.voices : reader.listed(shown.value.voices)));
+/** How many the setting leaves out: offered as More voices…. */
+const left = computed(() => shown.value.voices.length - reader.listed(shown.value.voices).length);
 /** The voices by provider, those of the document's language first; each named under its provider with its quality. */
-const groups = computed(() => voiceGroups(shown.value.voices, reader.language(), S.own));
+const groups = computed(() => voiceGroups(listed.value, reader.language(), S.own));
 const voiceLabel = (v: Voice) => [v.name, S.quality[v.quality], v.language, v.sends && !v.sends.consented ? S.sendsTo(v.sends.to) : ''].filter(Boolean).join(' · ');
 /** The voice chosen, with its provider: a closed list shows only its option. */
 const chosenTitle = computed(() => {
@@ -38,8 +43,18 @@ function toggle() {
   const surface = reader.reading() ?? (view ? reader.editorSurface(view) : reader.lastFileShown());
   if (surface) reader.toggle(surface);
 }
+/** The list's own items, beside the voices. */
+const MORE = 'read-aloud:more';
+const FEWER = 'read-aloud:fewer';
 function chooseVoice(e: Event) {
-  const v = shown.value.voices.find((x) => x.id === (e.target as HTMLSelectElement).value);
+  const select = e.target as HTMLSelectElement;
+  if (select.value === MORE || select.value === FEWER) {
+    reader.showEveryVoice(select.value === MORE);
+    // The voice read with stays chosen.
+    select.value = shown.value.voice?.id ?? '';
+    return;
+  }
+  const v = shown.value.voices.find((x) => x.id === select.value);
   if (v) reader.setVoice(v);
 }
 function chooseSpeed(e: Event) {
@@ -86,12 +101,14 @@ function chooseSpeed(e: Event) {
         <option v-for="s in SPEEDS" :key="s" :value="s">{{ s }}×</option>
       </select>
     </label>
-    <label v-if="groups.length" class="read-aloud-field">
+    <label v-if="shown.voices.length" class="read-aloud-field">
       <span class="read-aloud-label">{{ S.voice }}</span>
       <select :value="shown.voice?.id" :title="chosenTitle" class="read-aloud-voice" data-testid="read-aloud-voice" @change="chooseVoice">
         <optgroup v-for="g in groups" :key="g.provider" :label="g.provider" :data-testid="`read-aloud-voices:${g.provider}`">
           <option v-for="v in g.voices" :key="v.id" :value="v.id">{{ voiceLabel(v) }}</option>
         </optgroup>
+        <option v-if="shown.everyVoice && left > 0" :value="FEWER" data-testid="read-aloud-fewer-voices">{{ S.fewerVoices }}</option>
+        <option v-else-if="left > 0" :value="MORE" data-testid="read-aloud-more-voices">{{ S.moreVoices(left) }}</option>
       </select>
     </label>
     <template v-for="s in offers" :key="s.id">

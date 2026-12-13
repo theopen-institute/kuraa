@@ -30,4 +30,25 @@ export const S = {
   askYes: 'Send it',
   askNo: 'Not here',
   failed: (why: string) => `The voice could not read this: ${why}`,
+  /** The player's list, where the setting leaves voices out (0721): all of them for now, and back. */
+  moreVoices: (n: number) => `More voices… (${n})`,
+  fewerVoices: 'Fewer voices',
+  /** Read aloud's panel of your settings (0721): which voices the player lists. */
+  list: {
+    label: 'Voices in the list',
+    about: 'Which voices the player lists and may choose for you. A voice not listed is never chosen for you; the player’s More voices… shows them all.',
+    yourLanguages: 'Only voices in your languages',
+    yourLanguagesAbout: (names: string) => `${names}, and the language of the document read.`,
+    yourLanguagesNone: 'The languages your browser asks for, and the language of the document read.',
+    better: 'Only the better voices',
+    betterAbout: 'Leaves out a provider’s plain voices of a language where it has enhanced or premium ones.',
+    count: (listed: number, all: number) => `${listed} of ${all} listed`,
+    all: 'All',
+    none: 'None',
+    rules: 'Back to the rules',
+    rulesAbout: 'Forget the voices you ticked and unticked.',
+    loading: 'Looking for voices…',
+    empty: 'There are no voices here yet.',
+    later: 'Voices still to download, or needing a key, are listed here once they can read.',
+  },
 };

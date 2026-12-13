@@ -107,14 +107,16 @@ Workspace settings lists people ([decision 0647](../decisions/0647-your-servers-
 - After your identity is recovered, each server is marked *look at its people* until you open it: whoever had your
   identity's key before may have changed who runs it, and the recovery does not undo that there.
 
-Clicking a line opens **the server's own view** in the card's place, with **‹ You** to go back:
+Clicking a line opens **the server's own view** in the card's place, with **‹ You** to go back. Each of its parts is a
+card under a heading ([0722](../decisions/0722-settings-in-parts-under-headings.md)), and what an action says shows in
+its card:
 
-- Your role, whether it is reached and why not, with **Check again** where it is not (it says *Checking…* until the
+- **Status**: your role, whether it is reached and why not, with **Check again** where it is not (it says *Checking…* until the
   server answers, up to 15 seconds).
-- **New workspaces**: where ticked (on when paired), **Add a workspace** has *Add “…”* ticked under the name for this
+- **Workspaces**, first **New workspaces**: where ticked (on when paired), **Add a workspace** has *Add “…”* ticked under the name for this
   server. The workspace is handed to it as it is made, and the server joins it by itself, as `server join` would:
   your browsers signed in to that server see it there.
-- **Workspaces**: each of this device's workspaces with a box, to add the server to several at once
+  Beneath it, each of this device's workspaces with a box, to add the server to several at once
   ([0718](../decisions/0718-a-server-added-to-several-workspaces.md)). Those it holds are ticked and greyed; those you
   may not add it to are greyed, saying why (only a workspace's owner adds a server, or it is not open on this device).
   Tick the others and **Add to N workspaces**: each is handed to it in turn, as **Add a server…** does one.
@@ -122,9 +124,10 @@ Clicking a line opens **the server's own view** in the card's place, with **‹ 
   You asks each server as it opens), its answer shows at once while it is asked again. **Only the owner** makes
   admins (**Add an admin…** shows words to pass on), takes them off (**Remove…**), and hands the role to one of them
   (**Make owner…**), staying an admin.
-- **Settings**: the server's settings and how it stands, which **only the owner** changes
+- **From a browser**: **Make it one of your devices…** (below).
+- Its settings and how it stands, which **only the owner** changes
   ([0638](../decisions/0638-a-servers-settings-from-the-app.md)); see *Its settings, from the app* below.
-- **Remove…**, at its foot, takes you off the server there. If you were its owner, it is left with no owner: its
+- **Remove from your servers**, last: **Remove…** takes you off the server there. If you were its owner, it is left with no owner: its
   admins stay, and its command line changes the rest.
 
 **Add a server…** in Workspace settings lists each server of yours not in the workspace yet, with **Add** (the
@@ -133,9 +136,10 @@ owner's), and **Pair a server…** for one not paired yet.
 #### Its settings, from the app
 
 *[Decision 0638](../decisions/0638-a-servers-settings-from-the-app.md).* **Settings**, in a server's own view under Your servers, shows,
-to its owner and its admins:
+to its owner and its admins, each in a card of its own:
 
-- **Its settings**, which its owner changes: its **name** (in pairing words, on its sign-in page and in the app, on
+- **Its settings**, which its owner changes, in four cards saved together (**Settings**, **Server devices**,
+  **Accounts**, **Mail**; their **Save** beneath them stays at the window's foot while there are changes): its **name** (in pairing words, on its sign-in page and in the app, on
   its row once it restarts with it; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
   **updates itself**, what **server devices** may keep (people's personal backups, their credentials), and **accounts** with
   their mail: on or off, the addresses allowed, whether their people's workspaces are kept there too, the address mail is sent from, and the mail server (host, port, user,

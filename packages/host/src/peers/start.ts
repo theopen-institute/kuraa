@@ -33,7 +33,7 @@ export const firstState = (owner: string): StartState => ({
 });
 
 /**
- * A workspace founded again (0688, 0739) by `person`, its owner, as `old` stands: its permissions and spaces as they
+ * A workspace founded again (0688, 0740) by `person`, its owner, as `old` stands: its permissions and spaces as they
  * were, `swap` (the owner who lost their identity, if they take that place) named this person wherever they were named,
  * each space made again by this person. Sealed, it stays so: whom the start names in the lost one's place is added as
  * someone who did not read it adds (0073, step 2b), reading it, and sealed for, only once one of its readers who follows

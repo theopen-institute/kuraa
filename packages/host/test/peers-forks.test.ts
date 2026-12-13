@@ -552,7 +552,7 @@ describe('equal members, and forks', () => {
     });
   });
 
-  it('never let one copy on a computer block the other; a copy blocked so is founded again alone, a workspace of its own (0138, 0739)', async () => {
+  it('never let one copy on a computer block the other; a copy blocked so is founded again alone, a workspace of its own (0138, 0740)', async () => {
     // Ada's workspace, and a second copy of it on the same computer: her person, the computer's one signing key.
     const dirA = repo();
     const a = await start(dirA);
@@ -582,7 +582,7 @@ describe('equal members, and forks', () => {
     await b.host.peers!.node.membersChanged();
     await until(async () => (await a.host.peers!.status()).removed, 20_000, 'the first copy takes its removal');
     expect((await b.host.peers!.status()).removed).toBe(true);
-    // Started again, it does not look for anyone; it may be founded again alone (0739).
+    // Started again, it does not look for anyone; it may be founded again alone (0740).
     await a.close();
     hosts.splice(hosts.indexOf(a), 1);
     const again = await start(dirA);

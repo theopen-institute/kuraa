@@ -47,10 +47,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 163 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
-- [Sync, history and backups](#sync-history-and-backups): 88 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 95 records, 7 replaced
 - [Sync, history and backups](#sync-history-and-backups): 89 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 94 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 95 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 47 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
@@ -594,7 +592,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0078](0078-restrictive-wins.md) | Restrictive wins, clashes shown, workspaces from before founded again, and four features gone | done; changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md) |
 | [0110](0110-the-owner-reads-everything.md) | The owner, and the workspace's servers, read everything | done; changed by [0687](0687-new-private-file.md) |
 | [0111](0111-people-first.md) | People, each with a view of their own | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0503](0503-people-said-by-their-dots.md) |
-| [0138](0138-a-blocked-computer-starts-afresh.md) | A blocked computer starts afresh | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0739](0739-lost-identity-tidied.md) |
+| [0138](0138-a-blocked-computer-starts-afresh.md) | A blocked computer starts afresh | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0740](0740-lost-identity-tidied.md) |
 | [0163](0163-legacy-gone-and-libraries.md) | Workspaces from before 0078 no longer read; shapes by zod; small helpers from libraries | done |
 | [0171](0171-pairing-words.md) | Pairing words: a line handed over by a short code | done; changed by [0454](0454-one-place-holds-your-identity.md), [0515](0515-invite-words-at-once.md) |
 | [0172](0172-sign-in-codes-as-words.md) | The sign-in code is words, as pairing words are | replaced by [0702](0702-one-holder-and-devices.md) |
@@ -651,7 +649,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
 | [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done |
 | [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
-| [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0739](0739-lost-identity-tidied.md) |
+| [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md) |
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done |
 | [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
@@ -660,7 +658,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0708](0708-four-holes-in-the-identity-closed.md) | Four holes in the identity closed | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
 | [0709](0709-a-servers-keys-open-only-while-you-are-there.md) | A server's keys open only while you are there | done; changed by [0710](0710-work-on-your-server-runs-to-its-end.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
 | [0711](0711-only-those-who-may-invite-let-people-in.md) | Only those who may invite let people in | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
-| [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) | The break: one set of rules, from a fresh start the owner signs | done; changed by [0739](0739-lost-identity-tidied.md) |
+| [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) | The break: one set of rules, from a fresh start the owner signs | done; changed by [0740](0740-lost-identity-tidied.md) |
 | [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) | A device stated once and bound by number; server devices, one store each | done |
 | [0715](0715-the-computers-login-is-the-boundary-between-people.md) | The computer's login is the boundary between people on it | done |
 | [0719](0719-a-person-made-with-their-file.md) | A person made with their file: one class for a person's keys, handed down | done |
@@ -671,8 +669,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0732](0732-this-device-added-before-signs-in-again.md) | This device, added before, signs in again | done |
 | [0736](0736-renewing-without-the-recovery-key.md) | Not renewing an identity without its recovery key | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
 | [0737](0737-a-start-not-to-follow-let-go.md) | A fresh start not to follow, let go of | done |
-| [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done; changed by [0739](0739-lost-identity-tidied.md) |
-| [0739](0739-lost-identity-tidied.md) | A lost identity, tidied: one Found again, no claim | done |
+| [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done; changed by [0740](0740-lost-identity-tidied.md) |
+| [0740](0740-lost-identity-tidied.md) | A lost identity, tidied: one Found again, no claim | done |
 
 ## Hosts, hubs and servers
 

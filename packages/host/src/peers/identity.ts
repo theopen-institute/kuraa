@@ -715,7 +715,7 @@ export class Identity {
   }
 
   /**
-   * Whether this copy may be founded again alone, in no one's place (0138, 0739): this device is out of the workspace
+   * Whether this copy may be founded again alone, in no one's place (0138, 0740): this device is out of the workspace
    * (its key dropped, or its person taken out), and its key is still this person's (not revoked: a computer taken from
    * them founds nothing). Or (mayBeginAgain) the workspace waits for this person, its owner, to begin it again.
    */
@@ -744,7 +744,7 @@ export class Identity {
   }
 
   /**
-   * Found the workspace again (0688, 0739), this person its owner: the same workspace id (what private paths are hashed
+   * Found the workspace again (0688, 0740), this person its owner: the same workspace id (what private paths are hashed
    * with, and spaces' ids made from), a new secret, and a new genesis and its start pinned here, under which the
    * permissions and spaces go on as they were; its old policy, links and secrets let go of, who signs with which key
    * (signs, vouches, key events) kept. The devices of the old workspace never take it: they hold this device out.

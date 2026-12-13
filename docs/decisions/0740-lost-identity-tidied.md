@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0138, 0689, 0712, 0738]
 ---
-# 0739 · A lost identity, tidied: one Found again, no claim
+# 0740 · A lost identity, tidied: one Found again, no claim
 
 **Status: asked for by the owner (2026-12-13); built.** After 0738 the owner asked whether the way back from a lost
 identity was clean, and to tidy what was left: *"yes, do all that, and also merge start afresh and found again if they

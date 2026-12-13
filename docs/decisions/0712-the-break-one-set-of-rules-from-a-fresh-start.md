@@ -6,7 +6,7 @@ changes: [0121, 0174, 0504, 0702, 0708, 0711]
 # 0712 · The break: one set of rules, from a fresh start the owner signs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0739](0739-lost-identity-tidied.md).
+> Changed by [0740](0740-lost-identity-tidied.md).
 <!-- /made -->
 
 > Changes [0121](0121-server-review.md), whose `rules` operations made every past version of the rules live in the

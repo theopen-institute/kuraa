@@ -170,7 +170,7 @@ choose **Continue there**: their copy goes on in it, their places given back
 may give each, as they accept it under People (**Accept…**), admins by the owner.
 Those who stay see under People who founded it again, to ask them for a link. A workspace founded again stays sealed
 if it was: a sealed space opens to its new owner once one of its readers who follows agrees
-([0739](../decisions/0739-lost-identity-tidied.md)). Someone else who lost their identity is invited back by an admin
+([0740](../decisions/0740-lost-identity-tidied.md)). Someone else who lost their identity is invited back by an admin
 (**Invite back in their place…** on their page, which then says while the link is unused). Spaces the admin could not change are proposed under People to their maker or the owner, carried over as they
 accept (**Accept…**), never by themselves ([0702](../decisions/0702-one-holder-and-devices.md)), and comments and
 annotations by the lost identity name it *(now …)* ([0689](../decisions/0689-continuity-carried-further.md)). Admins have
@@ -196,7 +196,7 @@ left where it is; a link for the workspace begun again goes on in the same folde
 joins into a new folder all the same ([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way
 back in (blocked, or no one left to invite it) may **Found again…**: its copy goes on as a workspace
 of its own, you its owner, its files, history, permissions and private folders as they were, and no one in the old one
-is told ([0138](../decisions/0138-a-blocked-computer-starts-afresh.md), [0739](../decisions/0739-lost-identity-tidied.md)). From the command line, `pnpm host
+is told ([0138](../decisions/0138-a-blocked-computer-starts-afresh.md), [0740](../decisions/0740-lost-identity-tidied.md)). From the command line, `pnpm host
 devices` and `people` list them; `remove-device`, `role <person> admin|member`, `remove-person`,
 `name` and `fork` manage them. Paired devices
 are git remotes (`kuraa://<device key>`): `git log laptop/main` shows what a device has.

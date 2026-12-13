@@ -125,7 +125,7 @@ export const peopleStrings = {
     /** Out only as a device added before Kuraa 0.29 (0727): no one removed it. */
     addedBeforeComeBack: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Everything here is still here. Sign in again to sync.',
     comeBack: 'Sign in again…',
-    /** Out with no way back in (0138): this copy founded again alone (0739). */
+    /** Out with no way back in (0138): this copy founded again alone (0740). */
     foundAlone: 'Found again…',
     foundAloneAbout: 'Or found it again from this copy, as your own workspace, history and all.',
     foundAloneAsk: 'Found it again from this copy, as your own workspace? Everything here stays, and you become its owner. It never syncs with the old workspace again.',
@@ -378,7 +378,7 @@ export const peopleStrings = {
     inviteBackAbout: (name: string) => `If ${name} lost their identity and made a new one, invite it back in their place: whoever joins by this link takes ${name}’s groups, roles, and what they could read and change, and ${name}’s old identity is taken out.`,
     inviteBackButton: 'Invite back in their place…',
     inviteBackAsk: (name: string) => `Make a link that gives ${name}’s place to whoever joins by it? Send it only to ${name}, once you are sure it is them: ask them something only they would know, or check with them in person. It lets one person in, within a week.`,
-    /** A link already made to invite them back (0739), on the lost person's page, until it is used. */
+    /** A link already made to invite them back (0740), on the lost person's page, until it is used. */
     invitedBack: (when: string) => `A link to invite them back was made ${when} and hasn’t been used yet. Make another only if that one was lost.`,
     takesPlaceLeft: (n: number) => `Done. ${n === 1 ? 'One space' : `${n} spaces`} they read can only be changed by ${n === 1 ? 'its' : 'their'} maker or the owner, who ${n === 1 ? 'is' : 'are'} asked to add the new identity.`,
     /** Yours to decide (0702, H5): spaces to carry over to someone's new identity (0689), places to give back (0688). */

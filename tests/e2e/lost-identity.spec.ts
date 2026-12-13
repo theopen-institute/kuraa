@@ -1,4 +1,4 @@
-// Someone who lost their identity (0686, 0688, 0738, 0739), in the app: an admin gives a new identity the old one's
+// Someone who lost their identity (0686, 0688, 0738, 0740), in the app: an admin gives a new identity the old one's
 // place, or invites it back in that place by a link it joins by; a member founds the workspace again in its owner's
 // place, and the owner's copy is told; the owner's new identity founds it again from the old folder. Each host with a
 // browser on it, on a local DHT, so nothing leaves this machine.
@@ -119,7 +119,7 @@ test('a member founds the workspace again in its owner’s place; the owner’s 
   }
 });
 
-test('someone who lost their identity is invited back in their place by a link, which their new one joins by in the app (0738, 0739)', async ({ browser }) => {
+test('someone who lost their identity is invited back in their place by a link, which their new one joins by in the app (0738, 0740)', async ({ browser }) => {
   test.setTimeout(180_000);
   const w = await workspace('back', ['Bo']);
   const hub = await newIdentity('Bea', w.bootstrap);

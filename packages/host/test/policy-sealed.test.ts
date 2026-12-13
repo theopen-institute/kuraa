@@ -146,7 +146,7 @@ describe('sealing on a reader’s word (0073, step 2b)', () => {
     expect([...p.proposed(s)]).toEqual([C.id]);
   });
 
-  it('founded again in the lost owner’s place, stays sealed: whom it names there reads once a reader who follows agrees (0739)', () => {
+  it('founded again in the lost owner’s place, stays sealed: whom it names there reads once a reader who follows agrees (0740)', () => {
     const { h, A, B, C } = workspace();
     const s = h.space(B, [B.id]);
     h.say(s, [h.O.id, B.id, C.id], B);

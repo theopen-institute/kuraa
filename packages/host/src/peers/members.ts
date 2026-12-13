@@ -49,7 +49,7 @@ export interface PeopleInfo {
    */
   /**
    * `continues` (0686): someone who lost their identity, whose place an admin gave this one; by their name, where known.
-   * `invitedBack` (0739): when a link of this device's, not used yet, was made to invite their new identity back in
+   * `invitedBack` (0740): when a link of this device's, not used yet, was made to invite their new identity back in
    * their place (0738); only this device knows it, and gives the place.
    */
   people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null }; invitedBack?: number }[];
@@ -569,7 +569,7 @@ export class Members {
     await this.node.membersChanged();
   }
 
-  /** Whether this copy may be founded again alone (0138, 0739): out of the workspace, as the person this computer's key is still said to be, or its owner beginning it again. */
+  /** Whether this copy may be founded again alone (0138, 0740): out of the workspace, as the person this computer's key is still said to be, or its owner beginning it again. */
   async mayFoundAlone(): Promise<boolean> {
     const person = await this.node.me();
     return !!person && (await this.node.identity.mayFoundAlone(person.id, await this.node.signingKeyNow()));
@@ -742,7 +742,7 @@ export class Members {
 
   /**
    * What founding the workspace again starts from (0688, foundAgain.ts): whose place this person takes, and the places
-   * to give back as each comes. Null where it is founded again alone (0739: mayFoundAlone), in no one's place. Refused
+   * to give back as each comes. Null where it is founded again alone (0740: mayFoundAlone), in no one's place. Refused
    * where they may do neither: its owner, in it.
    */
   async founding(): Promise<Founding | null> {

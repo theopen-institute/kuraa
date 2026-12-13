@@ -178,7 +178,7 @@ export interface PeersStatus {
   removed: boolean;
   /**
    * Removed, with no way back in (0138): this copy may be founded again alone, a workspace of its own with this person
-   * its owner (foundAgain, 0739).
+   * its owner (foundAgain, 0740).
    */
   mayFoundAlone: boolean;
   /**

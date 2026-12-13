@@ -1509,7 +1509,7 @@ export class Host {
    * Found the workspace again (0688): its owner lost their identity, so this person takes their place. This device
    * leaves the old workspace first (its devices then take nothing of the new one), then its copy begins again here,
    * this person its owner, its permissions and spaces as they were; each who comes by a link is given back their place.
-   * Or alone (0138, 0739): a device out of its workspace with no way back in, or the owner of one waiting to be begun
+   * Or alone (0138, 0740): a device out of its workspace with no way back in, or the owner of one waiting to be begun
    * again (0712), goes on as a workspace of its own, told to no one there. Its files and history stay.
    */
   async foundAgain(): Promise<void> {
@@ -1537,7 +1537,7 @@ export class Host {
     } finally {
       again = await this.startPeers(this.peerOptions);
     }
-    if (!f) return this.log('founded again alone: this copy is a workspace of its own now, with you its owner (0138, 0739)');
+    if (!f) return this.log('founded again alone: this copy is a workspace of its own now, with you its owner (0138, 0740)');
     // This person's own places in other groups, and the owner's, theirs at once.
     await again.giveBackPlaces().catch((e: Error) => this.log(`giving back places: ${e.message}`));
     this.log('founded again: this copy is the workspace founded again, with you its owner, in the place of the one before (0688)');

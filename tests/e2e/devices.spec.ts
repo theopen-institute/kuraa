@@ -171,7 +171,7 @@ test('people on two devices edit one document; a member made owner renames their
     await ada.getByTestId('settings-tab-workspace').click();
     await expect(ada.getByTestId('device-removed')).toContainText('removed from the workspace', { timeout: 10_000 });
     await expect(ada.getByTestId('invite-button')).toHaveCount(0);
-    // Blocked for good, she may found it again from her copy alone (0138, 0739): asked first, then a workspace of her own, hers.
+    // Blocked for good, she may found it again from her copy alone (0138, 0740): asked first, then a workspace of her own, hers.
     await ada.getByTestId('found-alone').click();
     await expect(ada.getByTestId('ask')).toContainText('you become its owner');
     await ada.getByTestId('ask').getByRole('button', { name: 'Found again' }).click();

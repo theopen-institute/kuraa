@@ -54,7 +54,7 @@ async function blockFormer(f: { key: string; name: string }) {
   if (await askConfirm(S.keys.blockServerAsk(f.name), S.servers.blockButton, true)) await act(() => props.api.removeServer(f.key, true));
 }
 
-/** Out of the workspace with no way back in (0138): this copy founded again alone (0739), a workspace of its own, asked first. */
+/** Out of the workspace with no way back in (0138): this copy founded again alone (0740), a workspace of its own, asked first. */
 async function foundAlone() {
   if (await askConfirm(S.devices.foundAloneAsk, S.devices.foundAloneButton, true)) await act(() => props.api.foundAgain());
 }

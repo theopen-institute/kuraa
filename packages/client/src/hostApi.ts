@@ -247,7 +247,7 @@ export class HostApi {
   }
   renameDevice(name: string) { return this.json<{ name: string }>('/api/peers/name', { method: 'POST', body: JSON.stringify({ name }) }); }
   /**
-   * Found the workspace again (0688): in its owner's place, who lost their identity; or alone (0138, 0739), out of it
+   * Found the workspace again (0688): in its owner's place, who lost their identity; or alone (0138, 0740), out of it
    * with no way back in or beginning it again as its owner (0712), a workspace of your own. This copy the one founded.
    */
   foundAgain() { return this.json<{ ok: boolean }>('/api/peers/found-again', { method: 'POST' }); }

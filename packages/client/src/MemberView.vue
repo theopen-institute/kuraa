@@ -269,7 +269,7 @@ async function rename(current: string) {
       <details v-if="m.kind === 'person' && mayInviteBack" class="member-place" data-testid="member-invite-back" :open="!!backLink || !!m.p.invitedBack">
         <summary class="menu-subhead">{{ S.people.inviteBack }}</summary>
         <p class="menu-facts">{{ S.people.inviteBackAbout(nameOf(m.p)) }}</p>
-        <!-- A link already made for it, not used yet (0739): said, so that another is made only when it is meant. -->
+        <!-- A link already made for it, not used yet (0740): said, so that another is made only when it is meant. -->
         <p v-if="m.p.invitedBack && !backLink" class="menu-facts" data-testid="member-invited-back">{{ S.people.invitedBack(ago(m.p.invitedBack)) }}</p>
         <template v-if="backLink">
           <textarea class="member-place-link" readonly rows="3" spellcheck="false" :value="backLink" data-testid="member-invite-back-link" @focus="($event.target as HTMLTextAreaElement).select()" />

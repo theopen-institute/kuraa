@@ -109,9 +109,11 @@ export const CONTROL = 'kuraa/control/1';
  * MIN_PROTOCOL); 21: 0708 (rules 21: a revoked key's operations cut by what its
  * revoker had seen, and revocations passed on by admins: an older device would
  * judge the policy otherwise, so the two sync only while the workspace's rules
- * are older).
+ * are older); 22: 0711 (rules 22: a join by a link counts only where someone who
+ * could have made the link let its holder in: an older device would judge the
+ * policy otherwise, so the two sync only while the workspace's rules are older).
  */
-export const PROTOCOL = 21;
+export const PROTOCOL = 22;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where

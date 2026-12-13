@@ -4,7 +4,7 @@
 // policy.ts; the Policy this makes, policy.ts's too.
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
-import { KNOWN_RULES, PUBLISHING_RULES, Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
+import { ADMIT_RULES, KNOWN_RULES, PUBLISHING_RULES, Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
 import { CHANGES_WORKSPACE, admittedGrantMessage, boundGrantMessage, linkProofMessage, spaceIdFor, type PolicyEntry } from './policyOps.js';
 
 export interface PolicyContext {
@@ -182,6 +182,8 @@ interface State {
   admitted: Set<string>;
   /** Of those, the ones a person let in (0112): a server's admit counts only for a link for one person. */
   admittedByPerson: Set<string>;
+  /** Who let them in, as `<link> <signing key>`: their identities (or a server's key), judged at the join (0711). */
+  admitters: Map<string, Set<string>>;
   /** Servers' signing keys (0099); and every key that has been one. */
   servers: Set<string>;
   wasServer: Set<string>;
@@ -204,7 +206,7 @@ function freshState(genesis: PolicyEntry): State {
   // The genesis names its first admin, the owner (0070).
   return {
     groups, perms: new Map(), spaces: new Map(), owner: admins[0] ?? '', usedLinks: new Map(), applied: [genesis.id], dropped: new Map(),
-    unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(), servers: new Set(), wasServer: new Set(), rules: 12,
+    unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(), admitters: new Map(), servers: new Set(), wasServer: new Set(), rules: 12,
     publications: new Map(), unpublished: new Set(), takenOut: new Set(),
   };
 }
@@ -325,6 +327,11 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // By a link for anyone (0112), only where a person let them in: a server lets in by a link for one person alone,
       // as its admit would otherwise let anyone in by any such link's grant, which every join by it carries, expired or not.
       if (!op.once && op.role !== 'server' && !s.admittedByPerson.has(`${op.link} ${e.signer}`)) return 'notLetIn';
+      // By the rules of 0711: let in by someone who could have made the link, as they are here, or by a server for a
+      // link for one person. A link's expiry is the clock of whoever let them in, which no rule reads: only those who
+      // could make a new link anyway are taken at their word.
+      if (env.rules >= ADMIT_RULES && ![...(s.admitters.get(`${op.link} ${e.signer}`) ?? [])].some((a) =>
+        s.servers.has(a) ? op.once : op.role === 'server' ? now.isOwner(a) : op.group === WORKSPACE && op.role === 'admin' ? now.mayAssignAdmins(a) : now.isAdmin(a, op.group))) return 'notLetIn';
       const granter = env.ctx.personOf(op.granter);
       const used = op.once && s.usedLinks.has(op.link);
       // A server (0099): by the owner's link for one server, let in by a device in the workspace, signed by a key no
@@ -478,10 +485,15 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
     case 'unlink':
       s.unlinked.add(`${op.link} ${op.group}`);
       return true;
-    case 'admit':
-      s.admitted.add(`${op.link} ${op.key}`);
-      if (!s.servers.has(by)) s.admittedByPerson.add(`${op.link} ${op.key}`);
+    case 'admit': {
+      const at = `${op.link} ${op.key}`;
+      s.admitted.add(at);
+      if (!s.servers.has(by)) s.admittedByPerson.add(at);
+      const who = s.admitters.get(at) ?? new Set<string>();
+      who.add(by);
+      s.admitters.set(at, who);
       return true;
+    }
     case 'rules':
       s.rules = Math.max(s.rules, op.v);
       return true;

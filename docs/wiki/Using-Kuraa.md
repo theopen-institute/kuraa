@@ -726,9 +726,9 @@ on one line ([0564](../decisions/0564-the-row-only-with-tabs.md)). Open a second
 back over the page ([0514](../decisions/0514-the-windows-row.md)): ‹ and ›, the tabs and **⋯**, the formatting bar
 below it. The sidebar runs to the window's top, the workspace's name its top line; in the desktop app on a Mac the
 window's three buttons are before the name, on its line, and the window is dragged by what at its top is not a button
-([0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)). The button that puts the sidebar away (as ⌘\ does) is at
-the right of its foot; put away, the button that brings it back is at the window's lower left, and on a Mac the window's
-buttons at the page's top left, before ‹ and ›. At the window's lower right, **Update ready** while an update waits,
+([0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)). The button that puts the sidebar away (as ⌘\ does) is first
+on its top line, before the workspace's name (after the window's buttons on a Mac); put away, the button that brings it
+back is in that very place, at the page's top left before ‹ and › ([0706](../decisions/0706-the-sidebars-button-beside-the-windows.md)). At the window's lower right, **Update ready** while an update waits,
 which says it again, and who else has the open document open, by their monograms. Where several people are signed in on
 the computer, whose window it is is at the page's top right, in the place of **⋯**: their monogram, opening the
 document's menu as ⋯ does (Settings › You where no document is shown).
@@ -751,7 +751,8 @@ far down. What you copy, link or cite from there names the workspace it goes int
 ([decision 0429](../decisions/0429-yours-beside-the-workspaces.md)). Below the header are
 the files (⇧⌘E), with a quiet bar above them, their name (a menu of the workspace's views, where a component adds one) and
 a magnifier at its right for Search (⇧⌘F); ‹ in the bar goes back from Search to the view it was opened over. Where
-the window is a phone's width, the sidebar is a drawer, opened and put away from the button at the window's lower left;
+the window is a phone's width, the sidebar is a drawer, opened from the button at the window's lower left and put away
+by its own on its top line;
 it goes once something is opened from it, and stays open when another workspace is chosen in it
 ([0190](../decisions/0190-the-sidebar-without-its-strip.md), [0294](../decisions/0294-the-page-at-a-phones-width.md)).
 Below it, the workspace folder; right-click the space below the files for a new file or folder, or a folder for one inside it. Documents (Markdown and R Markdown) are listed by their **title**;

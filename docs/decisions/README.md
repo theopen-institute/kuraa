@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
 - [Formats and files](#formats-and-files): 38 records
 - [Reading and research](#reading-and-research): 53 records
-- [The window](#the-window): 158 records, 3 replaced
+- [The window](#the-window): 159 records, 3 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 83 records, 1 replaced
@@ -283,7 +283,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0184](0184-tabs-only-when-there-are-several.md) | Tabs only when there are several | done; changed by [0192](0192-one-page-tabs-and-beside.md) |
 | [0186](0186-settings-in-the-strip-and-the-sidebars-width.md) | Settings in the strip, and the sidebar's width | done; changed by [0190](0190-the-sidebar-without-its-strip.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md) |
 | [0187](0187-the-workspaces-tile.md) | The workspace's tile, the sidebar put away | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
-| [0190](0190-the-sidebar-without-its-strip.md) | The sidebar without its strip | done; changed by [0232](0232-the-views-under-the-files-name.md), [0276](0276-the-sidebars-views-as-peers.md), [0294](0294-the-page-at-a-phones-width.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md), [0565](0565-the-workspace-at-the-top.md) |
+| [0190](0190-the-sidebar-without-its-strip.md) | The sidebar without its strip | done; changed by [0232](0232-the-views-under-the-files-name.md), [0276](0276-the-sidebars-views-as-peers.md), [0294](0294-the-page-at-a-phones-width.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md), [0565](0565-the-workspace-at-the-top.md), [0706](0706-the-sidebars-button-beside-the-windows.md) |
 | [0192](0192-one-page-tabs-and-beside.md) | One page, tabs by ⌘, two side by side, and each command where it belongs | done; changed by [0489](0489-panes-of-any-shape.md) |
 | [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md) |
 | [0203](0203-search-by-properties.md) | Search by properties | done |
@@ -382,7 +382,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0561](0561-recursive-drafting-mono-and-a-faces-axes.md) | Recursive and Drafting Mono, and a face's axes set by a theme | done |
 | [0563](0563-the-theme-editor-opens-in-the-pages-scheme.md) | The theme editor opens in the page's scheme | done |
 | [0564](0564-the-row-only-with-tabs.md) | The window's row only with tabs | done; changed by [0565](0565-the-workspace-at-the-top.md) |
-| [0565](0565-the-workspace-at-the-top.md) | The workspace at the top, the sidebar's tools in its bar | done; changed by [0568](0568-one-line-one-menu-one-button.md) |
+| [0565](0565-the-workspace-at-the-top.md) | The workspace at the top, the sidebar's tools in its bar | done; changed by [0568](0568-one-line-one-menu-one-button.md), [0706](0706-the-sidebars-button-beside-the-windows.md) |
 | [0566](0566-a-theme-based-on-another.md) | A theme based on another | done |
 | [0567](0567-kuraa-default-in-recursive-and-literata.md) | Kuraa Default in Recursive and Literata | done |
 | [0568](0568-one-line-one-menu-one-button.md) | One line, one menu, one button | done |
@@ -398,6 +398,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0678](0678-a-testers-small-frictions.md) | A tester's small frictions | done |
 | [0681](0681-a-sets-new-document-box-at-the-top.md) | A set's New document box at the top | done |
 | [0685](0685-sections.md) | Sections: folders grouped under headings | done |
+| [0706](0706-the-sidebars-button-beside-the-windows.md) | The sidebar's button beside the window's | done |
 
 ## Rendering, export and publishing
 

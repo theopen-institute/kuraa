@@ -7,7 +7,7 @@ replaces: [0176, 0180, 0187]
 # 0190 · The sidebar without its strip
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0232](0232-the-views-under-the-files-name.md), [0276](0276-the-sidebars-views-as-peers.md), [0294](0294-the-page-at-a-phones-width.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md) and [0565](0565-the-workspace-at-the-top.md).
+> Changed by [0232](0232-the-views-under-the-files-name.md), [0276](0276-the-sidebars-views-as-peers.md), [0294](0294-the-page-at-a-phones-width.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md), [0565](0565-the-workspace-at-the-top.md) and [0706](0706-the-sidebars-button-beside-the-windows.md).
 <!-- /made -->
 
 *Since [0304](0304-the-sidebars-settings-open-at-you.md):* ⚙ opens Settings at You, whether a workspace is open or not.

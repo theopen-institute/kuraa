@@ -219,7 +219,7 @@ describe('the link a lost device joined by (0670)', () => {
       ...(o.revoked === false ? [] : [{ kind: 'revoke-link', subject: LINK, by: 'ff'.repeat(32) }]),
     ] as unknown as MemberRecord[];
     const makePolicy = vi.fn(async () => 'h');
-    const policy = { founded: true, rulesVersion: 14, unlinked: new Set<string>(), dropped: new Set<string>(), isAdmin: () => o.admin !== false };
+    const policy = { founded: true, rulesVersion: 14, unlinked: new Set<string>(), out: { keys: new Map(), people: new Map() }, isAdmin: () => o.admin !== false };
     const ctx = {
       stateDir: mkdtempSync(join(tmpdir(), 'kuraa-inviting-')),
       workspace: async () => ({ id: WS, secret: '12'.repeat(32), forkedFrom: null }), pin: async () => 'pin', policy: async () => policy,

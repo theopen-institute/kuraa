@@ -89,6 +89,7 @@
 // members, other groups (`group:<name>`).
 import { hashing } from '../crypto.js';
 import { documentOfFiles, filesFolderOf, ownerOf } from '@kuraa-writer/kernel/references';
+import { noCuts, type Cuts } from './cuts.js';
 
 export type Role = 'admin' | 'member';
 
@@ -239,16 +240,16 @@ export interface PolicyParts {
   perms?: Map<string, Perm>;
   /** Clashes (0078): operations that did not count where they fell in the order, and why. */
   clashes?: Clash[];
-  /** People out of the workspace, and the commits they had made that still count (their removals' cutoffs, gate.ts). */
-  cutoffs?: Map<string, string[]>;
-  /** Of those, the people taken out by someone else, not put back since (0702, M13); the rest left by themselves. */
-  takenOut?: Set<string>;
+  /**
+   * What is out (0712, 4.2: cuts.ts): signing keys dropped here (0072), with the commits they signed that still count;
+   * and people out of the workspace, with the commits of theirs that still count (their removals' cutoffs), each taken
+   * out by someone else (0702, M13) or gone by themselves. Keys revoked by their person are who is who's (who.ts).
+   */
+  out?: Cuts;
   /** Spaces (step 5): ID → who may read it, and who made it. */
   spaces?: Map<string, { audience: string[]; by: string }>;
   /** The workspace's owner (0070); null where there is no policy. */
   owner?: string | null;
-  /** Signing keys dropped here (0072): key → the commits they signed that still count (their cutoff, gate.ts). */
-  dropped?: Map<string, string[]>;
   /** Operations judged (their key counting where they fell), whether or not they counted, in the one order. */
   judged?: string[];
   /** Operations that counted (changing something or not). */
@@ -277,11 +278,9 @@ export class Policy {
   readonly usedBy: Map<string, string>;
   readonly perms: Map<string, Perm>;
   readonly clashes: Clash[];
-  readonly cutoffs: Map<string, string[]>;
-  readonly takenOut: Set<string>;
+  readonly out: Cuts;
   readonly spaces: Map<string, { audience: string[]; by: string }>;
   readonly owner: string | null;
-  readonly dropped: Map<string, string[]>;
   readonly judged: string[];
   readonly counted: Set<string>;
   readonly unlinked: Set<string>;
@@ -302,11 +301,9 @@ export class Policy {
     this.usedBy = p.usedBy ?? new Map();
     this.perms = p.perms ?? new Map();
     this.clashes = p.clashes ?? [];
-    this.cutoffs = p.cutoffs ?? new Map();
-    this.takenOut = p.takenOut ?? new Set();
+    this.out = p.out ?? noCuts();
     this.spaces = p.spaces ?? new Map();
     this.owner = p.owner ?? null;
-    this.dropped = p.dropped ?? new Map();
     this.judged = p.judged ?? [];
     this.counted = p.counted ?? new Set(p.applied);
     this.unlinked = p.unlinked ?? new Set();

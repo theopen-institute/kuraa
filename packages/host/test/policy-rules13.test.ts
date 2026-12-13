@@ -79,7 +79,7 @@ describe('the rules of 0121: who may override whom', () => {
     h.add({ t: 'revoke', group: 'workspace', who: C.id }, A.key, [gA.id]);
     h.add({ t: 'drop', key: hex(C.key) }, A.key, [gA.id]);
     expect(h.now().role(C.id)).toBe('admin');
-    expect(h.now().dropped.has(hex(C.key))).toBe(false);
+    expect(h.now().out.keys.has(hex(C.key))).toBe(false);
   });
 
   it('stops an admin unlinking a server’s link after the fact, which would take out the server and everyone it let in', () => {

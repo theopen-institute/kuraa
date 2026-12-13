@@ -23,13 +23,12 @@ import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import { readPerson } from './peers/person.js';
 import { readSealKey } from './sealing.js';
-import { boxMessage } from './settingsKeys.js';
 import crypto from 'hypercore-crypto';
 import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, unsignedSealed, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, unsignedSaid, type Judge, type Since } from './settingsTaken.js';
-import { isHexKey, isSignature } from './peers/shapes.js';
+import { isHexKey } from './peers/shapes.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -553,40 +552,6 @@ export class YouKeeper {
   }
 
   /**
-   * On a seat (0583): what its person's browsers may open of your settings' sealed part, by their present keys (`keys`):
-   * which settings key is sealed with now, what is sealed to each of them (sealed to its box key: the seat cannot open
-   * it), each one's box key said, and your workspaces as stored (sealed); with `credential`, what your computers share of
-   * that credential, sealed (0587), where they share one. Null where the store is not here.
-   */
-  async forBrowsers(keys: readonly string[], credential?: string): Promise<{ current: string | null; sealedFor: Record<string, { id: string; sealed: string }>; boxes: Record<string, string>; workspaces: ReturnType<typeof readWorkspaces>; credential?: string } | null> {
-    if (!this.running || !this.o.seat) return null;
-    const text = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
-    const k = readKeys(text);
-    const pick = <T>(r: Record<string, T>) => Object.fromEntries(keys.filter((key) => r[key]).map((key) => [key, r[key]!]));
-    const shared = credential ? readSealed(text).sealed[credential] : undefined;
-    return { current: k.current?.id ?? null, sealedFor: pick(k.sealedFor), boxes: Object.fromEntries(Object.entries(pick(k.boxes)).map(([key, b]) => [key, b.box])), workspaces: readWorkspaces(text), ...(shared ? { credential: shared } : {}) };
-  }
-
-  /**
-   * On a seat (0583): a browser's box key said in your settings, as its present key signed it (`proof`), for your
-   * computers to seal your settings key to it as to any of theirs. Checked here, and by each computer before it seals.
-   */
-  async sayBrowserBox(key: string, box: string, proof: string): Promise<void> {
-    const r = this.running;
-    if (!r || !this.o.seat) throw this.notKept();
-    if (!isHexKey(key) || !isHexKey(box) || !isSignature(proof) || !crypto.verify(boxMessage(box), Buffer.from(proof, 'hex'), Buffer.from(key, 'hex'))) {
-      throw new HttpError(400, 'That is not your browser’s key’s word for its box');
-    }
-    await r.host.serial(async () => {
-      const file = join(this.o.dir, YOU_FILE);
-      const before = await readFile(file, 'utf8').catch(() => '');
-      if (readKeys(before).boxes[key]?.box === box) return;
-      await writeAtomic(file, changeKeys(before, { boxes: { [key]: { box, proof } } }, Date.now()));
-      await r.host.commitPaths([YOU_FILE], 'Say where your computers seal your settings key to this browser');
-    });
-  }
-
-  /**
    * On a seat (0660): a new settings key asked of your computers, as a device of yours was removed here (a browser's
    * removal). Unsigned, as a seat has no key of yours: a computer makes it only where each device it names is yours no
    * longer there. Beside one asked before and not yet made.
@@ -744,12 +709,12 @@ export class YouKeeper {
     }
     await this.shut();
     const aside = existsSync(this.o.dir) ? await this.putAside() : null;
-    const { bootstrap, relays, lan, person, vouched, heldByServer, signing, computer, revokedFile, personFile } = this.o.peers();
+    const { bootstrap, relays, lan, person, vouched, signing, computer, revokedFile, personFile } = this.o.peers();
     let copied;
     try {
       copied = await copyFromDevice({
         signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[your settings] ${m}`),
-        ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}),
+        ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}),
         ...(signing ? { signing } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}),
       });
     } catch (e) {

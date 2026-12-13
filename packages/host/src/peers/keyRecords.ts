@@ -44,7 +44,8 @@ export class KeyRecords {
   /**
    * Say, in this workspace, that this device's signing key is held by a server (0174: a seat, 0170), with the
    * policy operations it has now: what it signed among them still counts, and nothing it signs after changes the
-   * workspace. Once: a key's later word could only narrow what it allowed.
+   * workspace. Once: a key's later word could only narrow what it allowed. Nothing in Kuraa marks a key so since 0702
+   * (a seat is a device of its person's, stated as one); a mark of before is judged as it was up to rules 16.
    */
   async markHeld(key: KeyPair): Promise<void> {
     if (!(await this.ctx.workspace())) return;

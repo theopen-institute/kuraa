@@ -8,7 +8,6 @@
 import { onBeforeUnmount, ref, shallowRef, type Ref } from 'vue';
 import type { HubApi, YoursNow } from './hubApi.js';
 import { useForApi } from './forApi.js';
-import { openYoursHere } from './openedYours.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
 
@@ -38,8 +37,8 @@ export function useYoursNow(hub: () => HubApi | null): { now: Readonly<Ref<Yours
     asking.value = true;
     error.value = null;
     try {
-      // Opened in this browser where your settings key is sealed to it (0583); else your computers asked (0467).
-      const r = (await openYoursHere(h)) ?? (await h.askYours());
+      // Your computers asked (0467).
+      const r = await h.askYours();
       if (!stopped) set(r);
     } catch (e) {
       if (!stopped) error.value = e;

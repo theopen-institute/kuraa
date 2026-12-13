@@ -66,8 +66,6 @@ export interface PeerOptions {
    * computer): who this computer is for, without the identity's key. Not with `person`.
    */
   vouched?: Vouched;
-  /** This computer's signing key is held by a server (0174: a seat on one), said in each workspace: it changes nothing about the workspace. */
-  heldByServer?: boolean;
   /** How this computer answers a seat of its person's asking for their workspaces (0467): given only your settings' peers, on a computer that keeps your identity. */
   yoursAnswer?: YoursAnswerer;
   /** This computer's signing key (person.ts); default: the one this computer keeps, made on first use. Tests give their own. */
@@ -466,7 +464,6 @@ export class Peers {
       person: this.opts.person,
       personMade: this.opts.personMade,
       vouched: this.opts.vouched,
-      heldByServer: this.opts.heldByServer,
       signing: this.opts.signing,
       revokedFile: this.opts.revokedFile,
       personFile: this.opts.personFile,

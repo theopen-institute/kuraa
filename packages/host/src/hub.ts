@@ -1863,10 +1863,10 @@ export class Hub {
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
-          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, person, vouched, heldByServer, computer, revokedFile, personFile, lan, personMade } = this.peerOptions();
+          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, person, vouched, computer, revokedFile, personFile, lan, personMade } = this.peerOptions();
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
           // A seat's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
-          const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(lan !== undefined ? { lan } : {}), ...(personMade ? { personMade } : {}) };
+          const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(lan !== undefined ? { lan } : {}), ...(personMade ? { personMade } : {}) };
           joined = await joinWorkspace({ signal: this.stopping.signal, dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}), apart: this.apartFor() });
         } catch (err) {
           // Leave nothing half-made behind.
@@ -2064,8 +2064,8 @@ export class Hub {
   }
 
   /** One of your workspaces copied here (0376), from your computers that hold it, else from its personal backup (0445). */
-  openYours(workspace: string, given?: unknown): Promise<{ added: HubWorkspace; backup: string | null }> {
-    return this.yourWorkspaces.openYours(workspace, given);
+  openYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
+    return this.yourWorkspaces.openYours(workspace);
   }
 
   /**
@@ -2080,11 +2080,11 @@ export class Hub {
 
   /** A copy from a device of it (copyFromDevice), its node kept for the host; `reachMs`: how long to wait for one to answer. */
   private async copyFromDevices(dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void): Promise<PeerNode | undefined> {
-    const { bootstrap, relays, person, vouched, heldByServer, computer, revokedFile, personFile, signing, lan } = this.peerOptions();
+    const { bootstrap, relays, person, vouched, computer, revokedFile, personFile, signing, lan } = this.peerOptions();
     const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(src.workspace.id) : undefined;
     const copied = await copyFromDevice({
       signal: this.stopping.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}), ...(tell ? { progress: tell } : {}),
-      ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(signing ? { signing } : {}),
+      ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(signing ? { signing } : {}),
       ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
       apart: this.apartFor(),
     });
@@ -2632,9 +2632,6 @@ export class Hub {
     readOwnIds: () => this.readOwnIds(),
     shown: (w) => this.shown(w),
     seatServers: () => this.seatServers(),
-    heldHere: () => this.yourWorkspaces.heldHere(),
-    heldWorkspaceIds: () => this.yourWorkspaces.heldWorkspaceIds(),
-    seatAnswered: (list) => this.yourWorkspaces.seatListedNow(list),
     keysHere: () => this.person.keysHere(),
     signInAgain: (line) => this.person.signInAgain(line),
     log: (m) => this.log(m),

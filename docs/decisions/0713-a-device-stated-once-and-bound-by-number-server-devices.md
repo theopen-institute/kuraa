@@ -92,7 +92,9 @@ The owner chose (2026-12-13):
    identity moves here; as an account goes, its passkeys are written to its server device's folder first, each with its
    wrap of that device's vault key, then the account is deleted. A server started with its accounts off gives each
    account's person's passkeys that open their server device back to its folder (read from `accounts.json`, where
-   passkeys are written as they are), so they still sign in; turned on again, they are joined to the account again.
+   passkeys are written as they are), so they still sign in, their ids noted (`passkeys-given.json`); turned on again,
+   they are joined to the account again, and one removed on the page meanwhile (a lost device's, most often) is removed
+   from the account too, its sessions ended, never brought back.
    **The vault stays two keys, chained:** the account's opens the server device's, never the reverse, as a session's
    cookie opens the server device's and must never open the identity's.
 5. **One of each.** `serverOrigin`, the `/info` fetchers, `AccountAct`, and the two ways a server device is made.

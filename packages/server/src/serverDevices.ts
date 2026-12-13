@@ -460,7 +460,15 @@ export class ServerDevices {
       const e = typeof a?.person === 'string' ? this.byPerson(a.person) : null;
       const passkeys = (Array.isArray(a?.passkeys) ? a.passkeys : []).filter((p): p is Passkey => !!p && typeof p.id === 'string' && typeof p.publicKey === 'string' && typeof p.vault === 'string');
       if (!e || !passkeys.length) continue;
-      const added = await this.inTurn(e.id, () => this.toFolder(e.id, passkeys, false));
+      const added = await this.inTurn(e.id, async () => {
+        // Which were given back (`passkeys-given.json`): one removed on its page by the time accounts are on again is
+        // removed from the account then (`joinPasskeys`). One noted is never given anew: removed since, it stays removed.
+        const noted = await this.given(e.id);
+        const ids = passkeys.map((p) => p.id).filter((id) => !noted.includes(id));
+        const n = await this.toFolder(e.id, passkeys.filter((p) => !noted.includes(p.id)), false);
+        if (ids.length) await writePrivate(this.givenFile(e.id), JSON.stringify([...noted, ...ids]));
+        return n;
+      });
       if (!added) continue;
       given++;
       this.log(`${e.name}'s server device: ${added} passkey${added === 1 ? '' : 's'} of their account given back to it, as accounts are off here (0713)`);
@@ -477,17 +485,48 @@ export class ServerDevices {
     let joined = 0;
     for (const e of person ? [this.byPerson(person)].filter((x): x is ServerDeviceEntry => !!x) : [...this.entries]) {
       const store = await this.storeOf(e.id);
-      if (!store || !existsSync(join(this.dir(e.id), 'passkeys.json'))) continue;
-      await this.inTurn(e.id, async () => {
+      if (!store || !(existsSync(join(this.dir(e.id), 'passkeys.json')) || existsSync(this.givenFile(e.id)))) continue;
+      const ended = await this.inTurn(e.id, async () => {
         const own = await this.readList<Passkey>(e.id, 'passkeys.json');
+        // Given back while accounts were off, and removed on its page since (a lost device's, most often): removed from the
+        // account too, never brought back by joining, the sessions it signed in ended as a removal ends them.
+        const dropped = (await this.given(e.id)).filter((id) => !own.some((p) => p.id === id));
         const added = await store.join(own);
+        let ended = false;
+        for (const id of dropped) {
+          try {
+            await store.remove(id);
+            this.log(`${e.name}'s server device: a passkey removed on its page while accounts were off removed from their account too`);
+          } catch (err) {
+            this.log(`${e.name}'s server device: a passkey removed on its page while accounts were off is their account's last, kept there: ${(err as Error).message}`);
+          }
+          if (await this.endSignedInBy(e.id, id)) ended = true;
+        }
         await rm(join(this.dir(e.id), 'passkeys.json'), { force: true });
+        await rm(this.givenFile(e.id), { force: true });
         this.lists.delete(`${e.id}/passkeys.json`);
         this.log(`${e.name}'s server device: its ${own.length} passkey${own.length === 1 ? '' : 's'} joined to their account's (${added} new to it), one store for them (0713)`);
+        return ended;
       });
+      if (ended) await this.sessionsEnded(e.id);
       joined++;
     }
     return joined;
+  }
+
+  /** Where the ids of the account's passkeys given back to a server device are noted (`giveBackPasskeys`). */
+  private givenFile(id: string): string {
+    return join(this.dir(id), 'passkeys-given.json');
+  }
+
+  /** The ids of the account's passkeys given back to a server device while accounts were off; none where none were. */
+  private async given(id: string): Promise<string[]> {
+    try {
+      const v = JSON.parse(await readFile(this.givenFile(id), 'utf8')) as unknown;
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
   }
 
   /** Where the server device's passkeys are kept, where not in its folder: its person's account's (0713). */

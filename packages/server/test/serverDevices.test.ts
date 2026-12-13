@@ -299,7 +299,8 @@ describe('an account’s person’s passkeys (0713: one store)', () => {
     const made = newServerDeviceVault(ID);
     await writeServerDeviceVault(dir, made.file);
     const prf = randomBytes(32);
-    writeFileSync(join(dir, 'passkeys.json'), JSON.stringify([{ ...passkey('mine'), vault: wrapServerDevice(ID, made.vault, prf, passkeyWrap('mine')) }]));
+    const lostPrf = randomBytes(32);
+    writeFileSync(join(dir, 'passkeys.json'), JSON.stringify([{ ...passkey('mine'), vault: wrapServerDevice(ID, made.vault, prf, passkeyWrap('mine')) }, { ...passkey('lost'), vault: wrapServerDevice(ID, made.vault, lostPrf, passkeyWrap('lost')) }]));
     const file = join(data, 'accounts.json');
     writeFileSync(file, JSON.stringify({ accounts: { 'cy@example.org': { email: 'cy@example.org', person, name: 'Cy', events: [], key: '00', passkeys: [{ ...passkey('unused'), byEmail: true }], devices: [], made: 1, changed: 1 } } }));
     const start = async (on: boolean) => {
@@ -321,14 +322,22 @@ describe('an account’s person’s passkeys (0713: one store)', () => {
 
     // Started with accounts off: given back to the server device (only the one that opens it), and it signs in. Once.
     const off = await start(false);
-    expect((await off.passkeys(ID)).map((p) => p.id)).toEqual(['mine']);
+    expect((await off.passkeys(ID)).map((p) => p.id).sort()).toEqual(['lost', 'mine']);
     expect(await signsIn(off)).toBe(true);
     expect(await off.giveBackPasskeys(file)).toBe(0);
+    // A lost device's passkey removed on the page while accounts are off: its session ended, and never given back again.
+    const lostSession = await off.newSession(ID, 'A browser', { credential: 'lost' });
+    await off.removePasskey(ID, 'lost');
+    expect(await off.sessionOf(lostSession)).toBeNull();
     await off.close();
+    const offAgain = await start(false);
+    expect((await offAgain.passkeys(ID)).map((p) => p.id)).toEqual(['mine']);
+    await offAgain.close();
 
-    // Accounts on again: joined again, the account's one store.
+    // Accounts on again: joined again, the account's one store, without the passkey removed meanwhile.
     const again = await start(true);
     expect(existsSync(join(dir, 'passkeys.json'))).toBe(false);
+    expect(existsSync(join(dir, 'passkeys-given.json'))).toBe(false);
     expect((await again.passkeys(ID)).map((p) => p.id).sort()).toEqual(['mine', 'unused']);
     expect(await signsIn(again)).toBe(true);
   });

@@ -71,7 +71,9 @@ function page(s: S) {
     /** A passkey made for the address proved: an account (with a name), a passkey lost, or a move here. */
     async made<T>(proof: string, name: string | null, extra: { app?: string; recovery?: string } = {}) {
       const { challenge, options } = await post<{ challenge: string; options: never }>('/passkey/new', { proof });
-      return post<T>('/passkey/made', { challenge, response: auth.create(options, ORIGIN), proof, ...(name ? { name } : {}), ...extra });
+      // An account made: its recovery key made here, as the page makes it in its person's browser (0702).
+      const recovery = name && !extra.recovery ? { recovery: crypto.keyPair().publicKey.toString('hex') } : {};
+      return post<T>('/passkey/made', { challenge, response: auth.create(options, ORIGIN), proof, ...(name ? { name } : {}), ...recovery, ...extra });
     },
     /** The account's passkey used, to approve an app's ask. */
     async used<T>(extra: { app?: string }) {
@@ -113,13 +115,18 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     const said = await json<{ name: string; accounts: unknown }>(await call(laptop, '/api/person/account/server', { server: s.server }));
     expect(said).toMatchObject({ name: 'Field server', accounts: { passkeys: true } });
 
-    // Signing in, with no account yet: the page proves the address, makes the account and its passkey, and approves.
+    // Signing in, with no account yet: the page proves the address, makes the account, its passkey and its recovery key
+    // (in the browser: shown to save, never the server's), and approves.
+    const recoveryKey = crypto.keyPair();
+    let born: unknown[] = [];
     const first = await asked(laptop, 'sign-in', async (id) => {
       const shown = await browser.post<{ for: string; device: string }>('/ask/show', { ask: id });
       expect(shown).toMatchObject({ for: 'sign-in' });
       const { proof, account } = await browser.prove('Ada@Example.org');
       expect(account).toBe(false);
-      return browser.made<{ code: string }>(proof, 'Ada', { app: id });
+      const r = await browser.made<{ code: string; events: unknown[] }>(proof, 'Ada', { app: id, recovery: recoveryKey.publicKey.toString('hex') });
+      born = r.events;
+      return r;
     }, s.server);
     // A grant typed wrong is refused; right, the device is signed in.
     const wrongCode = first.code === '000000' ? '111111' : '000000';
@@ -169,11 +176,12 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     expect((await call(laptop, '/api/person/revoke', { key: phoneKey }, header(revoke))).status).toBe(401);
     expect(await s.accounts.list()).toMatchObject([{ devices: 1 }]);
 
-    // Taken back to the laptop: held there now, a new recovery key made; the account gone, with its passkey.
+    // Taken back to the laptop: held there now, its recovery key the one the page made (no new one: the server never
+    // had it); the account gone, with its passkey.
     const out = await asked(laptop, 'move-out', (id) => browser.used<{ code: string }>({ app: id }));
     const left = await call(laptop, '/api/person/account/move-out', { grant: out });
     expect(left.status).toBe(200);
-    expect(await json(left)).toMatchObject({ recoveryMade: true });
+    expect(await json(left)).toMatchObject({ recoveryMade: false });
     expect((await identityOf(laptop))?.keyHere).toBeTruthy();
     expect(await json(await call(laptop, '/api/person/account'))).toEqual({ account: null });
     expect(await s.accounts.list()).toEqual([]);
@@ -204,9 +212,9 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     expect(await identityOf(laptop)).toMatchObject({ id: made!.id, keyHere: null });
     expect(await s.accounts.list()).toMatchObject([{ email: 'ada@example.org', person: made!.id, passkeys: 1 }]);
 
-    // Recovered with the recovery key the laptop made as it took the identity back (it stays the person's): the account,
+    // Recovered with the recovery key the page made (it stays the person's, saved as the page showed it): the account,
     // whose key acts as no one now, deleted on the log that shows it; the laptop holds the identity, no longer the account's.
-    const { line: recovery } = await json<{ line: string }>(await call(laptop, '/api/person/recovery'));
+    const recovery = `kuraa-recovery:${Buffer.from(JSON.stringify({ name: 'Ada', secretKey: recoveryKey.secretKey.toString('hex'), events: born })).toString('base64url')}`;
     expect((await call(laptop, '/api/person/recover', { line: recovery })).status).toBe(200);
     expect((await identityOf(laptop))?.keyHere).toBeTruthy();
     expect(await json(await call(laptop, '/api/person/account'))).toEqual({ account: null });
@@ -243,7 +251,7 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     const browser = page(s);
     // An account from before passkeys: none kept with it.
     const { proof } = await browser.prove('dee@example.org');
-    await s.accounts.create({ proof, name: 'Dee' }, { id: 'old', publicKey: 'AA', counter: 0, created: 1, lastUsed: null, label: 'old' });
+    await s.accounts.create({ proof, name: 'Dee', recovery: crypto.keyPair().publicKey.toString('hex') }, { id: 'old', publicKey: 'AA', counter: 0, created: 1, lastUsed: null, label: 'old' });
     const kept = (await (s.accounts as unknown as { load(): Promise<Record<string, { person: string; passkeys?: unknown[] }>> }).load())['dee@example.org']!;
     delete kept.passkeys;
     const laptop = await device();

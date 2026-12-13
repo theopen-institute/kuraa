@@ -499,7 +499,10 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    passcodes, mail sent, tries a minute) never let go of for another's, stale ones dropped and, full still, refused;
    passcodes mailed at most ten an hour from one address and a thousand from all. Already met: a move here of an
    identity kept under another address (refused since M9); the sign-in code in a URL (no code since 3c); seats made
-   by a link (one seat a person, by their account).
+   by a link (one seat a person, by their account). *The recovery key never the server's* (the owner, 2026-12-13: kept
+   by its person outside Kuraa, theirs to lose): an account is made only with the recovery key its page made in the
+   browser, none made on the server for a page or app that gives none; one made before keeps the server's until Move…
+   back rotates it to its person's own.
 
 ## Not decided
 

@@ -1,6 +1,7 @@
 {
   "name": "@kuraa-writer/notifications",
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
   "description": "What happened while Kuraa was not in front, told by the system's notifications (0391).",
   "private": true,
   "type": "module",

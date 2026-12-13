@@ -52,7 +52,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44 records
-- [How Kuraa is made](#how-kuraa-is-made): 45 records
+- [How Kuraa is made](#how-kuraa-is-made): 46 records
 - [Open](#open): 37 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
@@ -885,6 +885,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0684](0684-ci-s-longest-jobs-in-parts.md) | CI's longest jobs in parts | done |
 | [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md) |
 | [0704](0704-what-the-records-leave-open.md) | What the records leave open, in one list | done |
+| [0707](0707-kuraa-under-the-agpl.md) | Kuraa under the GNU AGPL, with a permission for app stores | done |
 
 ## Open
 

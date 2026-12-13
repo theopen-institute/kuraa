@@ -1,6 +1,7 @@
 {
   "name": "@kuraa-writer/session-prosemirror",
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
   "description": "ProseMirror's binding to the session's rooms (0627): a document written into a room and read back, anchors in its positions, and on the page the editor's plugins (the sync, the others' cursors, undo). The core's one copy of y-prosemirror.",

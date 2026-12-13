@@ -1,5 +1,9 @@
 # Developing Kuraa
 
+Kuraa is free software under the GNU AGPL, version 3 or later, with a permission for app stores
+([LICENSING.md](../../LICENSING.md), [0707](../decisions/0707-kuraa-under-the-agpl.md)); components are AGPL too, for now.
+What a contribution is agreed to be is in [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
 ## Requirements
 
 - Node 24 or later, and pnpm (`corepack enable pnpm`)

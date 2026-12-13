@@ -1,6 +1,7 @@
 {
   "name": "@kuraa-writer/publish",
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
   "description": "A document's pages published for anyone with a link: the Publish dialog, from the document's menu (0268, 0328).",
   "private": true,
   "type": "module",

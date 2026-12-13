@@ -53,8 +53,10 @@ only the people an admin chooses, at the top of Workspace settings' **Permission
 one's say at once (everyone in it then is ticked); an admin unticks whoever should only read, and an invite
 link says **Read and change** or **Only read** for whoever joins by it. Someone who only reads sees
 everything and comments, as theirs, but whatever they change reaches no one else; each document is marked
-**Read only** at its top right, its tooltip saying which admin to ask ([0639](../decisions/0639-read-only-a-quiet-mark.md)). Admins can always change things. Whoever joins by a link made before
-the choice can only read until they are ticked. Behind it is an ordinary group (`can-change`) and the
+**Read only** at its top right, its tooltip saying which admin to ask ([0639](../decisions/0639-read-only-a-quiet-mark.md)). Admins can always change things. A **Read and change** link keeps its word whenever it was made:
+whoever joins by one made while everyone could change things can still change them once people are
+chosen ([0729](../decisions/0729-a-change-link-keeps-its-word.md)), so neither the choice nor a first
+**Only read** link asks first. Behind it is an ordinary group (`can-change`) and the
 whole workspace's Default permission naming it and the admins, which the app shows as people ticked;
 where the Default permission names anyone else, it says so and leaves it to that permission. Wherever you
 may not make a file (only reading, or a folder whose permission names others), ＋ is not offered, a

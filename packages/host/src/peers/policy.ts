@@ -354,6 +354,16 @@ export class Policy {
     return !!s && (this.isOwner(id) || s.audience.some((e) => this.holds(e, id)));
   }
 
+  /**
+   * Who reads a space by its audience alone (0073, *Decided* 1: readers only): each person in the workspace its audience
+   * holds; no server (a carrier), and the owner only where the audience names them. Whom its key is sealed for.
+   */
+  audienceReaders(space: string): Set<string> {
+    const s = this.spaces.get(space);
+    if (!this.founded || !s) return new Set();
+    return new Set([...(this.groups.get(WORKSPACE)?.keys() ?? [])].filter((id) => /^[0-9a-f]{64}$/.test(id) && !this.isServer(id) && !!this.role(id) && s.audience.some((e) => this.holds(e, id))));
+  }
+
   /** Whether a person may change who reads a space (0110): whoever made it, or the owner. */
   mayChangeSpace(id: string | null, space: string): boolean {
     const s = this.spaces.get(space);

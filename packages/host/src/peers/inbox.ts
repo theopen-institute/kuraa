@@ -15,6 +15,7 @@ import type { NodeEvents } from './node.js';
 import { MAX_HAVE, MAX_RECORDS } from './gossip.js';
 import { readHeads, readData, type ControlMessage, type PeerLink } from './link.js';
 import { saidByPeer } from './said.js';
+import type { SpaceKeyring } from './spaceKeyring.js';
 
 /** What taking a message reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
 export interface InboxContext {
@@ -27,6 +28,8 @@ export interface InboxContext {
   /** Who is in, passed on (gossip.ts), and the workspaces of this computer others share (tunnels.ts). */
   readonly gossiping: Gossip;
   readonly tunnels: Tunnels;
+  /** Space keys, passed among readers' devices (0073, spaceKeyring.ts). */
+  readonly spaceKeys: SpaceKeyring;
   ws(): WorkspaceIdentity;
   events(): NodeEvents;
   /** NodeOptions.joining, as it is now. */
@@ -104,6 +107,9 @@ export class Inbox {
     else if (m.type === 'health') {
       // Only a server's word (0121), and where its web side is (0268): serverWord.ts.
       await this.ctx.serverWord.health(link, m);
+    }
+    else if (m.type === 'space-keys') {
+      if (link.hello?.workspace === this.ctx.ws().id) await this.ctx.spaceKeys.take(link, m);
     }
     else if (m.type === 'present') {
       link.present = new Set(m.keys);

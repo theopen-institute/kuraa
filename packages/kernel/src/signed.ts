@@ -243,3 +243,14 @@ export const roomPassText = (session: string, id: string, over: string, to: stri
  * same on every device and in the browser, so the backup key needs nothing more saved than the recovery key.
  */
 export const BACKUP_KEY_INFO = 'kuraa-backup-key';
+
+/**
+ * What the device making a space's epoch signs (0073, step 2): the workspace, the space, the epoch (named by its key's
+ * hash), the epochs it follows, the keys of those it seals (`<epoch>:<sealed>`), and the signing key that made it.
+ */
+export const spaceEpochText = (workspace: string, space: string, epoch: string, after: readonly string[], back: readonly string[], by: string) =>
+  signedText('kuraa-space-epoch', workspace, space, epoch, signedList(after), signedList(back), by);
+
+/** What the device sealing an epoch's key for a box key signs (0073's lockbox): which epoch, for whom, how sealed, the sealed key, by whom. */
+export const spaceLockboxText = (workspace: string, space: string, epoch: string, forKey: string, seal: string, sealed: string, by: string) =>
+  signedText('kuraa-space-lockbox', workspace, space, epoch, forKey, seal, sealed, by);

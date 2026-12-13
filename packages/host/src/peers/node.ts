@@ -53,6 +53,8 @@ import { Saying } from './saying.js';
 import { Welcomes } from './welcomes.js';
 import { Hearing } from './hearing.js';
 import { Inbox } from './inbox.js';
+import { SpaceKeyring } from './spaceKeyring.js';
+import { boxKeys } from '../boxKey.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
 
@@ -260,6 +262,8 @@ export class PeerNode {
   private readonly hearing: Hearing;
   /** Each message another device says, handed to what takes it (inbox.ts). */
   private readonly inbox: Inbox;
+  /** Space keys (0073, step 2): made before sealing, passed among readers' devices (spaceKeyring.ts). */
+  readonly spaceKeys: SpaceKeyring;
   /** Devices met that speak another protocol (PROTOCOL), and which: they do not sync until updated (hearing.ts). */
   get versions(): Map<string, number> {
     return this.hearing.versions;
@@ -624,11 +628,23 @@ export class PeerNode {
       tellPresence: () => this.reaching.tellPresence(),
       sayAlso: (link) => this.sayAlso(link),
       refsMissed: (link) => void this.refsMissed(link).catch((e: Error) => this.logUnlessClosing(e)),
+      sayKeys: (link) => void this.spaceKeys.say(link).catch((e: Error) => this.logUnlessClosing(e)),
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
+    this.spaceKeys = new SpaceKeyring({
+      stateDir: () => this.o.stateDir,
+      workspace: () => this.ws.id,
+      identity: this.identity,
+      personOfDevice: (device) => this.access.personOfDevice(device),
+      links: () => this.links.values(),
+      signingKeyNow: () => this.signingKeyNow(),
+      box: () => boxKeys(this.o.keys.file),
+      log: (m) => this.o.log(m),
+    });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({
+      spaceKeys: this.spaceKeys,
       identity: this.identity,
       hearing: this.hearing,
       welcomes: this.welcomes,
@@ -1441,6 +1457,8 @@ export class PeerNode {
    */
   membersChanged(except?: PeerLink): Promise<void> {
     this.keepBase();
+    // Who reads a space may have changed: what this device holds of each said again to those who read it now.
+    this.spaceKeys.sayAll();
     return this.gossiping.membersChanged(except);
   }
 

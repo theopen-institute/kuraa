@@ -113,6 +113,7 @@ const kinds = {
   bye: z.looseObject({ type: z.literal('bye'), reason: z.string() }),
   room: z.looseObject({ type: z.literal('room'), op: z.string() }),
   data: z.looseObject({ type: z.literal('data'), shelf: z.string(), frame: z.object({ meta: z.record(z.string(), z.unknown()), data: z.array(bytes) }) }),
+  'space-keys': z.looseObject({ type: z.literal('space-keys'), have: z.record(z.string(), hexKey).optional(), records: z.array(z.unknown()).optional(), reply: z.boolean().optional() }),
 } satisfies { [K in ControlMessage['type']]: z.ZodType<Extract<ControlMessage, { type: K }>> };
 
 /** What became of a message checked: taken (of its shape), dropped as not of it (`why`), or of a kind not known here. */

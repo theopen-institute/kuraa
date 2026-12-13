@@ -31,6 +31,7 @@ import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.j
 import { add, latestBy, latestEach } from './recordIndex.js';
 import { devicesFrom, identitiesOf, ownWrapped, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore, type BaseOrder } from './recordStore.js';
+import { backupNamed } from './backupKey.js';
 import { BASE_KINDS, followable, movingOrder } from './policyOrder.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
@@ -490,6 +491,27 @@ export class Identity {
     const named = (k: string) => [...new Set([...w.signsWith].filter(([, s]) => s === k).map(([d]) => w.names.get(d) ?? '').filter(Boolean))];
     const revoked = revocationsCounting(list, this.identities(list)).filter((r) => r.person === person && r.personKey !== r.subject).map((r) => ({ key: r.subject, by: r.personKey!, names: named(r.subject) }));
     return { keys: [...keys.values()], cut, revoked };
+  }
+
+  /**
+   * Where to seal for each person (0073, step 2), by their identity's ID: the box key each of their signing keys is
+   * stated with now (0702: a statement as a device names it, never the device's own word), and the backup key their log
+   * names (backupKey.ts; null: none). And whose each signing key is now: a key cut or revoked is no one's.
+   */
+  async sealing(): Promise<{ people: Map<string, { boxes: string[]; backup: string | null }>; personOfKey: Map<string, string> }> {
+    const list = await this.records();
+    const w = await this.who(list);
+    const ids = this.identities(list);
+    const people = new Map<string, { boxes: string[]; backup: string | null }>();
+    const personOfKey = new Map<string, string>();
+    for (const [key, p] of w.personOf) {
+      personOfKey.set(key, p.key);
+      const e = people.get(p.key) ?? { boxes: [], backup: backupNamed(ids.get(p.key)?.events ?? []) };
+      const box = w.boxes.get(key);
+      if (box && !e.boxes.includes(box)) e.boxes.push(box);
+      people.set(p.key, e);
+    }
+    return { people, personOfKey };
   }
 
   /** The person a device (or a signing key) is, as their identity vouched for its signing key; null if none (or revoked). */

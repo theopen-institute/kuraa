@@ -186,7 +186,7 @@ export async function newSealKey(person = personFile()): Promise<Buffer> {
 }
 
 /**
- * A settings key given this computer (carried in the `kuraa-id:` line, or sealed to it in your store), sealed with from
+ * A settings key given this computer (with the holder's vouch for it, or sealed to it in your store), sealed with from
  * now on; the one it replaces kept. False where it is not one.
  */
 export async function keepSealKey(text: string, person = personFile()): Promise<boolean> {

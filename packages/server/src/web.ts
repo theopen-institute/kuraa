@@ -869,7 +869,7 @@ export class Web {
       const box = await this.o.serverDevices.deviceBox(person);
       const unlocked = await accounts.unlock(account, passkey.id, prf);
       const had = this.o.serverDevices.byPerson(person);
-      const got = await accounts.vouchServerDevice(account, unlocked, async () => ({ key, box }), undefined, had ? await this.o.serverDevices.vouched(had.id) : null);
+      const got = await accounts.vouchServerDevice(account, unlocked, async () => ({ key, box }), had ? await this.o.serverDevices.vouched(had.id) : null);
       const serverDevice = await this.o.serverDevices.approve(got.vouched, forServerDevice(got.you));
       // The server device's keys (0709), opened as the account's are: by the passkey's PRF, or the account's vault key, both of
       // which then wrap the server device's vault key too, the passkey's wrap kept on it, in the account (0713).
@@ -951,7 +951,6 @@ export class Web {
     const page = req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html');
     if (page) {
       // The server device's id says whose storage in the browser this page uses, and `shared` that it keeps none (0173).
-      // `keys`: changes to the workspace are signed in their browsers, by a present key of each (0174, steps 2 and 3).
       this.pages.set(req, `<meta name="kuraa-signed-in" content="${escapeAttr(JSON.stringify({ name: serverDevice.name, server: this.o.name, serverDevice: serverDevice.id, ...(shared ? { shared } : {}) }))}" />`);
       delete req.headers['accept-encoding'];
     }

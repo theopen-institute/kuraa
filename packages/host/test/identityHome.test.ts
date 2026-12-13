@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useKeyStore } from '../src/credentials.js';
-import { createPerson, deleteKeys, exportPerson, identityHome, identityKeyOf, IdentityKeyNeeded, identityUnderApp, personHere, readPerson, recoverPerson, recoveryLine, vouchFor } from '../src/peers/person.js';
+import { createPerson, deleteKeys, identityHome, identityKeyOf, IdentityKeyNeeded, identityUnderApp, personHere, readPerson, recoverPerson, recoveryLine, vouchFor } from '../src/peers/person.js';
 
 /** A stand-in for the system's key store: names to secrets. */
 function fakeStore() {
@@ -103,7 +103,6 @@ describe('the identity’s key, where it is kept (0454)', () => {
     expect(here.id).toBe(made.id);
     expect(here.secretKey).toBeNull();
     expect(() => vouchFor(here, SIGNING)).toThrow(IdentityKeyNeeded);
-    expect(() => exportPerson(here)).toThrow(IdentityKeyNeeded);
     // Written again here (renamed, say), the file still names where the app keeps it.
     const { renamePerson } = await import('../src/peers/person.js');
     await renamePerson('Fay B');

@@ -633,12 +633,12 @@ describe('this computer’s person’s key, through the host', () => {
       const recovery = ((await (await call(own, '/api/person/recovery')).json()) as { line: string }).line;
       expect((await again(recovery)).status).toBe(409);
       // Removed from another device: its key revoked by the identity, as revoked.json says once that is synced here.
-      const { ownRevocation, exportPerson, createPerson, readPerson, recoveryLine } = await import('../src/peers/person.js');
+      const { ownRevocation, createPerson, recoveryLine } = await import('../src/peers/person.js');
       const { keepRevoked, revokedKeys } = await import('../src/peers/revoked.js');
       await keepRevoked((await ownRevocation())!);
       expect(await info()).toMatchObject({ removed: true, keys: [{ key: before.signing, thisComputer: true }] });
-      // The identity's line is no longer taken (0702: its key is never copied).
-      const pasted = await again(exportPerson((await readPerson())!));
+      // Anything but a recovery key is not taken: no line of the identity's (0702: its key is never copied).
+      const pasted = await again(`kuraa-id:${Buffer.from('{"name":"Ada Lovelace"}').toString('base64url')}`);
       expect(pasted.status).toBe(400);
       expect(((await pasted.json()) as { error: string }).error).toContain('no longer taken');
       const boFile = join(mkdtempSync(join(tmpdir(), 'kuraa-person-bo-')), 'person.json');

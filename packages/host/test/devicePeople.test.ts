@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DeviceHub, DeviceMemory, DevicePeople, FIRST, folderLabel, personFile, startHub, type PersonStart } from './kuraa-host.js';
 import { pointerOf } from '../src/repositoryHome.js';
-import { createPerson, exportPerson, homePersonFile, importPerson, kuraaHome, recoveryLine, severalPeople, signingKey, signingFile } from '../src/peers/person.js';
+import { createPerson, homePersonFile, kuraaHome, recoveryLine, severalPeople, signingKey, signingFile } from '../src/peers/person.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
+import { vouchedDevice } from './vouchedDevice.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const dirs: string[] = [];
@@ -156,9 +157,10 @@ describe('the people on a device', () => {
     expect(await people.arrived(graceFolder)).toBe(false);
     expect(people.awayOf(graceFolder)?.id).toBe(grace.id);
     expect(other.id).not.toBe(grace.id);
-    // Hers: back, the revocation she left kept with her identity, for every workspace to say.
+    // Hers (signed in again, vouched for by the device holding her identity): back, the revocation she left kept with her
+    // identity, for every workspace to say.
     rmSync(people.personFileOf(graceFolder));
-    await importPerson(exportPerson(grace), people.personFileOf(graceFolder));
+    await vouchedDevice(grace, people.personFileOf(graceFolder));
     expect(await people.arrived(graceFolder)).toBe(true);
     expect(people.awayOf(graceFolder)).toBeNull();
     expect(JSON.parse(readFileSync(join(people.folderOf(graceFolder), 'revoked.json'), 'utf8'))).toEqual([revoked]);

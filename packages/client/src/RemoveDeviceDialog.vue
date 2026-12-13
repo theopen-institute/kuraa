@@ -63,12 +63,11 @@ onMounted(async () => {
   if (me.value?.identity?.recovery === 'here') keyHere.value = await props.person.recoveryLine();
 });
 /**
- * Whether the device may hold your identity's key (0473, W2): not where this device keeps it alone, nor where your
- * settings say another keeps it; otherwise (it does, or a copy from before 0454 may be anywhere) it may.
+ * Whether the device may hold your identity's key (0473, W2): not where this device keeps it (alone, 0702), nor where
+ * your settings say another keeps it; otherwise it may.
  */
 const mayHold = computed(() => {
-  const id = me.value?.identity;
-  if (id?.keyHere && id.only === true) return false;
+  if (me.value?.identity?.keyHere) return false;
   return props.holds !== false;
 });
 /** Your identity known here, and the device may hold it: recovered here. */

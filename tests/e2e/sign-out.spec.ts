@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DeviceHub, DevicePeople, FIRST, startHub } from '../../packages/host/test/kuraa-host.js';
-import { createPerson, exportPerson, readPerson, recoveryLine, severalPeople } from '../../packages/host/src/peers/person.js';
+import { createPerson, readPerson, recoveryLine, severalPeople } from '../../packages/host/src/peers/person.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openYourSettings } from './sidebar.js';
 
@@ -124,10 +124,11 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     expect(await readPerson(people.personFileOf(adaF))).toBeNull();
     await her.click();
 
-    // Her folder asks for her recovery key: her line is no longer taken (0702), another's key is refused, hers signs her in.
+    // Her folder asks for her recovery key: nothing else is taken (0702: no line of her identity's), another's key is
+    // refused, hers signs her in.
     const away = page.getByTestId('away-sign-in');
     await expect(away).toContainText('Sign in as Ada', { timeout: 30_000 });
-    await away.getByTestId('away-line').fill(exportPerson(ada));
+    await away.getByTestId('away-line').fill(`kuraa-id:${Buffer.from('{"name":"Ada"}').toString('base64url')}`);
     await away.getByTestId('away-sign-in-button').click();
     await expect(away.getByTestId('away-error')).toContainText('no longer taken');
     const boFile = join(base, 'bo', 'person.json');

@@ -394,7 +394,7 @@ test('a device lost or stolen that never held your identity: removed, with no re
   const id = 'a'.repeat(64);
   const IPHONE = '1'.repeat(64);
   // Kept on this device alone (0454): the iPhone held only its own key.
-  const identity = { name: 'Ada Lovelace', id, key: 'b'.repeat(64), recovery: 'here', keyHere: 'store', only: true };
+  const identity = { name: 'Ada Lovelace', id, key: 'b'.repeat(64), recovery: 'here', keyHere: 'store' };
   const keys = [{ key: 'f'.repeat(64), thisComputer: true }, { key: IPHONE, thisComputer: false, names: ['Ada’s iPhone'] }];
   const calls: { path: string; body: unknown }[] = [];
   await page.route(/\/api\/person(\/|$|\?)/, async (route) => {

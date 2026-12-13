@@ -91,9 +91,9 @@ const load = async () => {
   keyNames.value = { ...localMap(LOCAL_KEY_NAMES), ...(you?.keyNames ?? {}) };
   browserServers.value = { ...localMap(LOCAL_BROWSER_SERVERS), ...(you?.browserServers ?? {}) };
   holder.value = you?.identityHolder ?? null;
-  // Kept here alone (made, moved or recovered here): said in your settings, for your other devices to name it.
+  // Kept here (alone, 0702): said in your settings, for your other devices to name it.
   const m = me.value;
-  if (m?.identity?.keyHere && m.identity.only && holder.value !== m.signing && props.hub) {
+  if (m?.identity?.keyHere && holder.value !== m.signing && props.hub) {
     if (await props.hub.changeYou({ identityHolder: m.signing }).then(() => true, () => false)) holder.value = m.signing;
   }
   void nameKnownBrowsers();
@@ -349,17 +349,6 @@ async function stopMove() {
     await done(await person.value.stopMove(), S.account.moveStopped);
   } finally {
     stoppingMove.value = false;
-  }
-}
-/** Kept here alone (copied to several before): moved to a key made here. */
-const keepingOnly = ref(false);
-async function keepOnlyHere() {
-  if (!person.value || keepingOnly.value) return;
-  keepingOnly.value = true;
-  try {
-    await done(await person.value.keepHere(), S.account.keptOnly);
-  } finally {
-    keepingOnly.value = false;
   }
 }
 
@@ -773,11 +762,6 @@ const vouchedOn = (k: string) => {
             <div v-if="me.identity.movedWithout" class="account-warning" data-testid="moved-without">
               <p class="menu-facts">{{ S.account.movedWithout }}</p>
               <div class="menu-actions"><button type="button" :disabled="stoppingMove" data-testid="stop-move" @click="stopMove">{{ S.account.stopMove }}</button></div>
-            </div>
-            <!-- Copied to several devices before (0454): kept only here, once asked. -->
-            <div v-if="me.identity.keyHere && me.identity.only === false" class="account-warning" data-testid="keep-only-ask">
-              <p class="menu-facts">{{ S.account.onlyAsk }}</p>
-              <div class="menu-actions"><button type="button" :disabled="keepingOnly" data-testid="keep-only-here" @click="keepOnlyHere">{{ S.account.keepOnly }}</button></div>
             </div>
           </template>
         </div>

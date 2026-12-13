@@ -53,7 +53,6 @@ describe('recovery as one procedure (0702, step 1)', () => {
     expect(mov).toMatchObject({ t: 'mov', from: rot!.key });
     expect(recovered.publicKey.toString('hex')).toBe(mov!.key);
     expect(recovered.publicKey.toString('hex')).not.toBe(rot!.key);
-    expect(recovered.only).toBe(true);
   });
 
   it('refuses a recovery key already used, wherever the log gathered shows it (H2)', async () => {

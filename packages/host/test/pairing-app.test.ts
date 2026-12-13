@@ -170,8 +170,8 @@ describe('pairing words in the app', () => {
     expect(JSON.parse(readFileSync(join(homeA, 'person.json'), 'utf8')).secretKey).toBeUndefined();
     process.env.KURAA_PERSON = join(homeB, 'person.json');
     await expect.poll(() => stateOf(b, move.id)).toBe('paired');
-    const holder = ((await (await api(b, '/api/person')).json()) as { person: { identity: { key: string; keyHere: string | null; only: boolean } } }).person.identity;
-    expect(holder).toMatchObject({ keyHere: 'file', only: true });
+    const holder = ((await (await api(b, '/api/person')).json()) as { person: { identity: { key: string; keyHere: string | null } } }).person.identity;
+    expect(holder).toMatchObject({ keyHere: 'file' });
     expect(holder.key).not.toBe(me.person.identity.key);
 
     // Words of a device typed where an invite is wanted: said where they go.

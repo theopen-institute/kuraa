@@ -55,7 +55,6 @@ describe('one place holds your identity (0454)', () => {
     const event = await takeMove(offer, key, b);
     const there = (await readPerson(b))!;
     expect(there.secretKey?.equals(key.secretKey)).toBe(true);
-    expect(there.only).toBe(true);
     expect(existsSync(vouchedFile(b))).toBe(false);
 
     // Back on the old holder: the move taken in, its key let go of; it goes on vouched for.

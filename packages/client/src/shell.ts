@@ -132,11 +132,6 @@ export interface PersonInfo {
      */
     keyHere?: 'store' | 'file' | 'memory' | null;
     /**
-     * Kept here and nowhere else (0454): made, moved or recovered here, or kept only here when asked. False where it was
-     * copied to several devices before: asked to be kept only here. Absent: an older host.
-     */
-    only?: boolean;
-    /**
      * Renamed while its key is in the system's key store (0578): the new name is not yet said by it in your workspaces,
      * until you confirm it is you (`sayName`), or do anything else with your identity here.
      */
@@ -283,8 +278,6 @@ export interface PersonShell {
   moving: import('./api.js').PairingSource;
   /** The device showing these words, asking to keep your identity (0454): what it is called, for you to answer by `answer` (0473 W4), or an error message. */
   move(words: string): Promise<DeviceAsking | string>;
-  /** Keep your identity on this device alone (0454: copied to several before), moved to a key made here. An error message, or null. */
-  keepHere(): Promise<string | null>;
   /**
    * Stop a move of your identity this device never made (0702, M6): a move of its own at the same place, so neither
    * counts until you recover your identity with your recovery key. An error message, or null.

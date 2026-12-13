@@ -156,12 +156,14 @@ describe('records a device makes about itself', () => {
     await id.takeRecords([...eventRecords(ws.id, boIdentity), vouchFor(ws.id, browser, boIdentity, 'Bo')]);
     expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, stated: false, said: null, box: null }]);
     const proof = sign(keyNameMessage(hex(browser), boIdentity.id, 'Firefox, on example.org', hex(seat)), boIdentity.key);
-    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(seat), proof)).toBe(true);
+    // A vouch naming no box key: named by the key name's own proof, as before (0713: a statement only where it names one).
+    const naming = { statement: () => { throw new Error('no statement for a vouch naming no box key'); }, keyNameProof: () => proof };
+    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(seat), naming)).toBe(true);
     expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, stated: false, said: { name: 'Firefox, on example.org', seat: hex(seat) }, box: null }]);
     expect((await id.personOf(hex(browser)))?.name).toBe('Bo');
     // Said once; and not for a key no vouch here is for.
-    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(seat), proof)).toBe(false);
-    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(mallory), 'Firefox, on example.org', hex(seat), proof)).toBe(false);
+    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(seat), naming)).toBe(false);
+    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(mallory), 'Firefox, on example.org', hex(seat), naming)).toBe(false);
   });
 
   it('a key whose holder vouched for it in two names is no one’s', async () => {

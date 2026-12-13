@@ -57,9 +57,13 @@ The owner chose (2026-12-13):
 
 1. **The statement.** `kuraa-device-2` (key, person, name, box, key name, kind, `n`), made by every path that states a
    device (a holder in hand, words, Settings › You's confirm, a server device); read with 0702's `kuraa-device` as
-   `n` 0; ordered by the identity's log, then `n`. Protocol 24.
+   `n` 0; ordered by the identity's log, then `n`. Protocol 24. *Built:* `n` is the holder's time as it signs, past
+   any it knows it signed for the key; the key's own proof stays over 0702's `kuraa-device` text, which neither a
+   number nor a key name changes, so naming a key (Settings › You) is a statement anew the identity signs, the key's
+   word carried over. A vouch naming no box key (held, or a browser's present key) keeps the old texts, its key name
+   by a proof of its own.
 2. **The binding.** `kuraa-signs-2` (device key, log, name, `n`), signed by the signing key; `latestBy` for `signs` by
-   `n`; the record store keeps the highest.
+   `n`; the record store keeps the highest. *Built:* one from before is bound anew as the device next says its key.
 3. **Server devices.** The rename, and the server's folder moved.
 4. **One store.** The account's passkeys and vault folded into its person's server device.
 5. **One of each.** `serverOrigin`, the `/info` fetchers, `AccountAct`, and the two ways a server device is made.

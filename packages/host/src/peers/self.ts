@@ -180,7 +180,7 @@ export class Self {
     if (!person.inStore || this.ctx.person() !== undefined) return null;
     const v = await this.ctx.identity.vouchSaid(person.id, person.publicKey.toString('hex'), key.publicKey.toString('hex'), person.name, await this.box());
     if (!v) return null;
-    const found: Vouched = { id: person.id, name: v.name, personKey: person.publicKey.toString('hex'), events: person.events, proof: v.proof, ...(v.box !== undefined ? { box: v.box } : {}) };
+    const found: Vouched = { ...v, id: person.id, personKey: person.publicKey.toString('hex'), events: person.events };
     return (await keepOwnVouch(found, this.file())) ? found : null;
   }
 

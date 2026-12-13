@@ -29,7 +29,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, statementMessage, statementNumber, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
@@ -1069,7 +1069,10 @@ export class Accounts {
     // As a device, naming its box key (0702), where it said one, or said it before.
     const kept = account.devices.find((d) => d.key === device.signing);
     const box = device.box ?? kept?.box;
-    const proof = crypto.sign(vouchMessage(device.signing, account.person, account.name, false, box), secret).toString('hex');
+    // Numbered (0713), where it is a statement.
+    const n = box ? statementNumber() : undefined;
+    const message = box && n ? statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n) : vouchMessage(device.signing, account.person, account.name);
+    const proof = crypto.sign(message, secret).toString('hex');
     if (!kept) account.devices.push({ key: device.signing, name: device.name, added: this.now(), ...(box ? { box } : {}) });
     else if (box && kept.box !== box) {
       kept.box = box;
@@ -1077,7 +1080,7 @@ export class Accounts {
     }
     // The vault key sealed to it (0709), for it to give back when it asks to add a passkey.
     if (unlocked.vault) this.sealForDevices(account, unlocked.vault);
-    return { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof, ...(box ? { box } : {}) };
+    return { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof, ...(box && n ? { box, n } : {}) };
   }
 
   /** A device signed in, by a grant: its key vouched for by the identity held here, and the person's settings' workspace given. */
@@ -1103,8 +1106,9 @@ export class Accounts {
   async vouchSeat(account: Account, unlocked: Unlocked, seatFor: (person: string) => Promise<{ key: string; box: string }>, present?: string): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
     const { key: seat, box } = await seatFor(account.person);
     const secret = unlocked.secret;
-    // As a device, naming the seat's box key (0702).
-    const vouched: Vouched = { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof: crypto.sign(vouchMessage(seat, account.person, account.name, false, box), secret).toString('hex'), box };
+    // As a device, naming the seat's box key (0702), numbered (0713).
+    const n = statementNumber();
+    const vouched: Vouched = { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof: crypto.sign(statementMessage(seat, account.person, account.name, box, undefined, undefined, n), secret).toString('hex'), box, n };
     const presentProof = present && HEX64.test(present) ? crypto.sign(vouchMessage(present, account.person, account.name), secret).toString('hex') : undefined;
     await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
       `A browser signed in to ${this.o.name} with your account, to your workspaces there.\n\nIf it was not you, remove the browser from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);

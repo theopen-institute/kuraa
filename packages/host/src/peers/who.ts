@@ -8,7 +8,7 @@ import { DEVICE_RULES, REVOCATION_RULES, type Policy } from './policy.js';
 import type { PolicyEntry } from './policyOps.js';
 import { evaluateInOrder, type PolicyContext } from './judging.js';
 import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
-import { add, latestBy, latestEach } from './recordIndex.js';
+import { add, latestBy, latestEach, saidLater } from './recordIndex.js';
 
 /** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
 export function recordsKey(list: MemberRecord[]): string {
@@ -126,10 +126,11 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     if ((!devices || (r.box !== undefined && !r.held)) && counts(r, vouchCounts)) add(vouches, r.subject, r);
     if (ever(r)) add(once, r.subject, r);
   }
-  // Their latest name: said with the identity's latest key, then the latest said.
+  // Their latest name: said with the identity's latest key, then the latest said, by the statement's number (0713:
+  // saidLater; by its maker's clock only between two from before).
   const latestOf = (vs: MemberRecord[]) => {
     const place = (v: MemberRecord) => ids.get(v.person!)!.events.findIndex((e) => e.key === v.personKey);
-    return vs.reduce((a, b) => (place(b) > place(a) || (place(b) === place(a) && (b.at > a.at || (b.at === a.at && b.sig > a.sig))) ? b : a));
+    return vs.reduce((a, b) => (place(b) > place(a) || (place(b) === place(a) && saidLater(b, a)) ? b : a));
   };
   // A person's name is the latest their identity said for any of their keys (0292): renamed on one computer, every
   // key of theirs goes by it, not each by the name it was last vouched for with.
@@ -150,8 +151,9 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     // Where to seal to it (0708): the box key its identity's latest statement for it named, never one the device says.
     const stated = vs.filter((x) => x.box !== undefined);
     if (stated.length) boxes.set(key, latestOf(stated).box!);
-    // What it is, as the latest of those saying so says (0550).
-    const named = vs.filter((x) => x.keyName);
+    // What it is, as the latest of those saying so says (0550); where the latest is a numbered statement (0713), as it
+    // says, or nothing: what the key is is part of the statement, not a word of its own.
+    const named = v.n !== undefined ? (v.keyName ? [v] : []) : vs.filter((x) => x.keyName);
     if (named.length) {
       const n = latestOf(named);
       keyNames.set(key, { name: n.keyName!, seat: n.seat ?? null });

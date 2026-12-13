@@ -33,7 +33,13 @@ Which **devices** are in follows from it, with no change of its own: a device is
 a key that a person in the workspace vouched for, and that key has been neither dropped nor revoked
 ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). From rules 17, the vouch must be a
 *statement*: the identity naming the key as a device of its person's, with that device's box key
-([0702](../decisions/0702-one-holder-and-devices.md)).
+([0702](../decisions/0702-one-holder-and-devices.md)), and what it is among their devices where said (a key
+name, and the server device it signs in through). The device's `signs` record, its *binding*, says which signing
+key it signs with in this workspace, with its name and its log in the base, signed by that key. Each is numbered by
+whoever signs it, the statement by the identity and the binding by the device, and of several the higher number
+counts (a statement under the identity's latest key first), never the time whoever passed it on wrote on it; one
+from before carries none and counts as 0 ([0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md),
+protocol 24).
 
 ## Changes to it: operations
 

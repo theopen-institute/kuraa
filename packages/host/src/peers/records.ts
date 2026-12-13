@@ -43,7 +43,7 @@ import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
-import { accountGivenText, accountGoneText, accountYouText, keyNameText, revokeKeyText, signedList, signedText, vouchText } from '@kuraa-writer/kernel/signed';
+import { accountGivenText, accountGoneText, accountYouText, bindingText, keyNameText, revokeKeyText, signedList, signedText, statementText, vouchText } from '@kuraa-writer/kernel/signed';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { REVOCATION_RULES } from './policy.js';
@@ -92,6 +92,14 @@ export interface MemberRecord {
   keyName?: string;
   seat?: string;
   keyNameProof?: string;
+  /**
+   * vouch: the statement's number (0713), as the identity signed it with the rest (statementMessage, `proof`): with it,
+   * a statement naming its box key, its key name and seat inside what the identity signed (no `keyNameProof`), and the
+   * key's own word (`keyProof`) 0702's (vouchMessage with the box). signs: the binding's number, as the signing key
+   * signed it with the device, its log and its name (bindingMessage). Of several, the higher counts, not the later
+   * `at`; none (made before): 0.
+   */
+  n?: number;
   /**
    * revoke-key: the device may be in someone else's hands (0454: lost or stolen), as the person's device says, with its
    * signature over the record: every device of the workspace where a device signs with it makes the secret anew.
@@ -150,7 +158,9 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   // What a key is among its person's devices (a vouch's), likewise.
   const places = r.places !== undefined ? ['places', JSON.stringify(r.places)] : [];
   const keyName = r.keyName !== undefined ? ['keyName', r.keyName, r.seat ?? '', r.keyNameProof ?? ''] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...box, ...lost, ...writer, ...encryption, ...previous, ...keyName, ...places));
+  // A statement's or binding's number (0713), likewise.
+  const n = r.n !== undefined ? ['n', r.n] : [];
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...box, ...lost, ...writer, ...encryption, ...previous, ...keyName, ...places, ...n));
 }
 
 /**
@@ -161,12 +171,25 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
  */
 export const rekeyOf = (secret: Pick<MemberRecord, 'sig'>) => hashing('sha256').update(signedText('kuraa-rekey', secret.sig)).digest('hex');
 
-/** What a signing key signs to say a device signs with it. */
+/** What a signing key signed to say a device signs with it, before bindings were numbered (0713: read, never made). */
 export const signsMessage = (device: string) => Buffer.from(signedText('kuraa-signs', device));
+/** What a signing key signs to bind a device to it in a workspace (0713): the device, its log in the base, its name, numbered. */
+export const bindingMessage = (device: string, writer: string | undefined, name: string | undefined, n: number) => Buffer.from(bindingText(device, writer, name, n));
+/** What a `signs` record's proof signs: its binding (0713) where numbered, else the device alone, as before. */
+export const signsProofMessage = (r: Pick<MemberRecord, 'by' | 'writer' | 'name' | 'n'>) => (r.n !== undefined ? bindingMessage(r.by, r.writer, r.name, r.n) : signsMessage(r.by));
 /** What a person's identity (its key, for its ID) and a signing key both sign to say the key is theirs (in every workspace). */
 // Held by a server (0174): another message, so the mark is in what the identity signs, and cannot be taken off. With
 // the device's box key (0702), its statement as a device, which alone counts from rules 17 on.
 export const vouchMessage = (key: string, person: string, name: string, held = false, box?: string) => Buffer.from(vouchText(key, person, name, held, box));
+/** A device's statement (0713): what a person's identity signs, numbered, to say a key is one of its person's devices, with its box key, key name and seat. */
+export const statementMessage = (key: string, person: string, name: string, box: string, keyName: string | undefined, seat: string | undefined, n: number) =>
+  Buffer.from(statementText(key, person, name, box, keyName, seat, n));
+/**
+ * What the identity's proof of a vouch signs (0713): its statement, where numbered; else 0702's statement or the vouch
+ * before it (vouchMessage). The key's own proof is over vouchMessage either way.
+ */
+export const vouchProofMessage = (key: string, v: { person: string; name: string; held?: boolean; box?: string; keyName?: string; seat?: string; n?: number }) =>
+  v.n !== undefined && v.box !== undefined ? statementMessage(key, v.person, v.name, v.box, v.keyName, v.seat, v.n) : vouchMessage(key, v.person, v.name, v.held === true, v.box);
 /** What a person's identity signs to say what one of its keys is among their devices, and the seat it signs in through ('': none). */
 export const keyNameMessage = (key: string, person: string, name: string, seat = '') => Buffer.from(keyNameText(key, person, name, seat));
 /** What a signing key signs to witness one change in a person's log (0454; 0453, H2): the identity, and the event's hash. */
@@ -255,7 +278,7 @@ const freeField = z.string().refine((s) => !s.includes('\0'));
 const anyRecord = z.object({
   v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, encryptionKey: absent, previous: absent, keyName: absent, seat: absent, keyNameProof: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, encryptionKey: absent, previous: absent, keyName: absent, seat: absent, keyNameProof: absent, n: absent,
 });
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
@@ -267,13 +290,16 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('rekey') }),
   anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId }),
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
-  anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional() }),
+  // Numbered since 0713 (`n`, its proof over the binding); none: one from before, its proof over the device alone.
+  anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional(), n: z.int().positive().optional() }),
   // The workspace's base (0504): its key, and what it is encrypted with.
   anyRecord.extend({ kind: z.literal('base'), encryptionKey: hexKey, previous: hexKey.optional() }),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
   // What the key is among its person's devices (a browser's), where said: its name and its proof together, a seat only with them.
-  anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: identityKey, proof: signature, name: freeField, keyProof: signature, held: z.literal(true).optional(), box: hexKey.optional(), keyName: freeField.optional(), seat: hexKey.optional(), keyNameProof: signature.optional() })
-    .refine((r) => (r.keyName === undefined) === (r.keyNameProof === undefined) && (r.seat === undefined || r.keyName !== undefined) && !(r.held && r.box !== undefined)),
+  // Numbered (0713): a statement, naming its box key, its key name and seat in what the identity signed (no proof of their own).
+  anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: identityKey, proof: signature, name: freeField, keyProof: signature, held: z.literal(true).optional(), box: hexKey.optional(), keyName: freeField.optional(), seat: hexKey.optional(), keyNameProof: signature.optional(), n: z.int().positive().optional() })
+    .refine((r) => (r.seat === undefined || r.keyName !== undefined) && !(r.held && r.box !== undefined)
+      && (r.n !== undefined ? r.box !== undefined && r.keyNameProof === undefined : (r.keyName === undefined) === (r.keyNameProof === undefined))),
   // A key held by a server, in its own word (0174), with the policy operations its device had: those it signed among them still count.
   anyRecord.extend({ kind: z.literal('held'), keyProof: signature, policyHeads }),
   anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional() }),
@@ -301,12 +327,14 @@ export function readRecord(v: unknown): MemberRecord | null {
   // Each says what only the key it is about could say (an identity's key, Ed25519 or P-256: 0454).
   const proven = (message: Buffer, key: string, proof = rec.proof!) => verifyHex(key, message, proof);
   const kind = rec.kind;
-  if (kind === 'signs' && !proven(signsMessage(rec.by), rec.subject)) return null;
+  if (kind === 'signs' && !proven(signsProofMessage(rec), rec.subject)) return null;
   // Whether the key that signed is the identity's (and counts) is for whoever reads the records with the identity's log (identity.ts).
   if (kind === 'vouch') {
+    // The key's own word: the vouch (0702's statement, where it names a box). The identity's: its numbered statement
+    // where it is one (0713), which holds the key name and seat; else the same, and the key name by a proof of its own.
     const m = vouchMessage(rec.subject, rec.person!, rec.name!, rec.held === true, rec.box);
-    if (!proven(m, rec.personKey!) || !proven(m, rec.subject, rec.keyProof)) return null;
-    if (rec.keyName !== undefined && !proven(keyNameMessage(rec.subject, rec.person!, rec.keyName, rec.seat), rec.personKey!, rec.keyNameProof)) return null;
+    if (!proven(vouchProofMessage(rec.subject, { ...rec, person: rec.person!, name: rec.name! }), rec.personKey!) || !proven(m, rec.subject, rec.keyProof)) return null;
+    if (rec.n === undefined && rec.keyName !== undefined && !proven(keyNameMessage(rec.subject, rec.person!, rec.keyName, rec.seat), rec.personKey!, rec.keyNameProof)) return null;
   }
   if (kind === 'held' && !proven(heldMessage(rec.subject), rec.subject, rec.keyProof)) return null;
   if (kind === 'witness' && !proven(witnessMessage(rec.person!, rec.subject), rec.signer!)) return null;

@@ -18,7 +18,7 @@ import { copyFile, mkdir, readdir, readFile, rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { keyNameMessage, revokeKeyMessage, vouchMessage } from './records.js';
+import { keyNameMessage, revokeKeyMessage, statementMessage, vouchMessage } from './records.js';
 import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import { edSigner } from './keyKinds.js';
 import { backupNamed, backupOf } from './backupKey.js';
@@ -419,8 +419,9 @@ async function vouchOwn(p: Person, file: string): Promise<void> {
   // As a device, naming its box key (0702); made again where an older one does not.
   const box = (await boxKeys(file)).publicKey.toString('hex');
   const now = await vouchedHere(file);
-  if (now && now.id === p.id && now.personKey === p.publicKey.toString('hex') && now.name === p.name && !now.held && now.box === box) return;
-  await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing, p.name, { box })));
+  // Numbered (0713): one from before made again, past the number of the one kept.
+  if (now && now.id === p.id && now.personKey === p.publicKey.toString('hex') && now.name === p.name && !now.held && now.box === box && now.n !== undefined) return;
+  await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing, p.name, { box, after: now?.n })));
 }
 
 /**
@@ -953,23 +954,46 @@ export interface Vouched {
   personKey: string;
   /** The identity's log, as the computer that vouched knew it. */
   events: KeyEvent[];
-  /** The identity's signature over vouchMessage(key, id, name, held, box), hex. */
+  /** The identity's signature over vouchProofMessage: its statement where numbered (0713), else vouchMessage(key, id, name, held, box), hex. */
   proof: string;
   /** The key is held by a server (0174: a seat): marked in what the identity signed, so it changes nothing about the workspace. */
   held?: true;
   /** The device's box key (0454), named in what the identity signed (0702): its statement as a device, which alone counts from rules 17 on. */
   box?: string;
+  /**
+   * The statement's number (0713), with a box key only: what the identity signed, with what the key is among its
+   * person's devices and the server device it signs in through where said (0550's key name and seat, joined in).
+   */
+  n?: number;
+  keyName?: string;
+  seat?: string;
 }
 
 /**
- * Vouch, as this identity, for a signing key another computer holds (0170): what that computer keeps. With `box`, the
- * device's box key (0454), as a device's statement (0702): the only vouch that counts from rules 17 on.
+ * A statement's number (0713): the time as the identity signs it, past `after` (the highest it signed for that key that
+ * the signer knows of), so a later statement is never numbered below an earlier one by a clock set back.
  */
-export function vouchFor(p: Person, key: string, name = p.name, o: { held?: boolean; box?: string } = {}): Vouched {
-  if (!isHexKey(key) || (o.box !== undefined && !isHexKey(o.box))) throw new Error('Not a key');
+export const statementNumber = (after = 0) => Math.max(Date.now(), Math.floor(after) + 1);
+
+/**
+ * Vouch, as this identity, for a signing key another computer holds (0170): what that computer keeps. With `box`, the
+ * device's box key (0454), as a device's statement (0702), numbered (0713: statementNumber, past `after`), with what
+ * the key is among its person's devices and the server device it signs in through, where said: the only vouch that
+ * counts from rules 17 on. Without, the vouch of before (held, or a browser's present key).
+ */
+export function vouchFor(p: Person, key: string, name = p.name, o: { held?: boolean; box?: string; keyName?: string; seat?: string; after?: number } = {}): Vouched {
+  if (!isHexKey(key) || (o.box !== undefined && !isHexKey(o.box)) || (o.seat !== undefined && !isHexKey(o.seat))) throw new Error('Not a key');
+  if (o.keyName !== undefined && (!o.keyName.trim() || o.keyName.includes('\0') || o.keyName.length > 200)) throw new Error('Not a name');
   const held = o.held === true && o.box === undefined;
-  const proof = crypto.sign(vouchMessage(key, p.id, name, held, o.box), identityKeyOf(p).secretKey).toString('hex');
-  return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof, ...(held ? { held: true as const } : {}), ...(o.box !== undefined ? { box: o.box } : {}) };
+  const pk = p.publicKey.toString('hex');
+  if (o.box === undefined) {
+    const proof = crypto.sign(vouchMessage(key, p.id, name, held), identityKeyOf(p).secretKey).toString('hex');
+    return { id: p.id, name, personKey: pk, events: p.events, proof, ...(held ? { held: true as const } : {}) };
+  }
+  const n = statementNumber(o.after);
+  const keyName = o.keyName, seat = keyName !== undefined ? o.seat : undefined;
+  const proof = crypto.sign(statementMessage(key, p.id, name, o.box, keyName, seat, n), identityKeyOf(p).secretKey).toString('hex');
+  return { id: p.id, name, personKey: pk, events: p.events, proof, box: o.box, n, ...(keyName !== undefined ? { keyName } : {}), ...(seat !== undefined ? { seat } : {}) };
 }
 
 /**

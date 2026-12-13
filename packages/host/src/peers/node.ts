@@ -441,6 +441,7 @@ export class PeerNode {
       identity: this.identity,
       stateDir: o.stateDir,
       self: () => this.myKey,
+      signingKeyNow: () => this.signingKeyNow(),
       changed: (before, taken) => this.gossiping.changed(before, taken),
       links: () => [...this.links.values()].filter((l) => l.accepted && l.hello?.workspace === this.ws.id),
       log: (m) => this.o.log(m),

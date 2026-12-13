@@ -12,6 +12,7 @@ import { readVouched } from './peers/approvals.js';
 import { boxKeys } from './boxKey.js';
 import { revokedFile, revokedKeys } from './peers/revoked.js';
 import { eventHash } from './peers/kel.js';
+import type { KeyNaming } from './peers/keyRecords.js';
 import type { Left } from './deviceHub.js';
 import type { Host } from './host.js';
 import type { HubOptions } from './hub.js';
@@ -279,8 +280,8 @@ export class HubPerson {
   }
 
   /** What one of a person's keys is (0550), said in each workspace and your settings' store that has its vouch: how many. */
-  private async nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<number> {
-    const said = await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.nameKey(person, personKey, key, name, seat, proof).catch((e: Error) => (this.p.log(`a key's name: ${e.message}`), false)) ?? false));
+  private async nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, naming: KeyNaming): Promise<number> {
+    const said = await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.nameKey(person, personKey, key, name, seat, naming).catch((e: Error) => (this.p.log(`a key's name: ${e.message}`), false)) ?? false));
     return said.filter(Boolean).length;
   }
 

@@ -16,6 +16,7 @@ import { recordKey, type MemberRecord } from './records.js';
 import { latestBy } from './recordIndex.js';
 import type { BaseOrder } from './recordStore.js';
 import { recordsKey } from './who.js';
+import type { KeyPair } from '../keys.js';
 
 /** How long closing waits for the base before going on (ms). */
 const CLOSE_MS = 5000;
@@ -39,6 +40,8 @@ export interface BaseKeeperContext {
   stateDir: string;
   /** This device's key, hex. */
   self: () => string;
+  /** The signing key this device signs with now: what binds it to its log in the base (0713). */
+  signingKeyNow: () => Promise<KeyPair>;
   /** Who is in may have changed (Gossip.changed): `before`, the devices in before; `taken`, the records new here. */
   changed: (before: Set<string>, taken: MemberRecord[]) => Promise<void>;
   /** The links let in, now. */
@@ -177,7 +180,7 @@ export class BaseKeeper {
     if (previous) await this.closeNow(true);
     this.base = base;
     this.dir = dir;
-    await id.nameWriter(base.writerKey);
+    await id.nameWriter(base.writerKey, await this.ctx.signingKeyNow());
     for (const r of previous ? previous.records : movingOrder(await id.records(), workspace)) await this.append(r);
     this.ctx.log(previous
       ? `peers: settling begun again, in a new base (${base.key.slice(0, 8)}…) carrying on from ${previous.key.slice(0, 8)}…`
@@ -253,7 +256,7 @@ export class BaseKeeper {
       for (const r of movingOrder(list, ws.id)) await this.append(r);
       return this.orderOf(base, ws.id);
     };
-    await id.nameWriter(base.writerKey);
+    await id.nameWriter(base.writerKey, await this.ctx.signingKeyNow());
     base.onChange(() => void this.run(() => this.readNow()).catch((e: Error) => this.ctx.log(`peers: the workspace's base: ${e.message}`)));
     for (const link of this.ctx.links()) this.carry(link);
     await this.readNow();

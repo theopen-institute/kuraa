@@ -122,6 +122,26 @@ export const vouchText = (key: string, person: string, name: string, held = fals
   box !== undefined ? signedText('kuraa-device', key, person, name, box) : signedText(held ? 'kuraa-vouch-held' : 'kuraa-vouch', key, person, name);
 
 /**
+ * A device's statement (0713): what a person's identity signs, once a computer, to say a signing key is one of its
+ * person's devices: its box key, its person's name, and what it is among their devices (its key name and the server
+ * device it signs in through, 0550's, '' where none), numbered by the identity (`n`, a positive integer: its time as it
+ * signs, past any it signed before for that key). Of an identity's statements for a key, the one under its latest key
+ * counts, then the higher number, never a clock: one passed on again brings nothing back. The key's own word beside it
+ * stays 0702's `kuraa-device` text (vouchText with a box), which no rename or number changes.
+ */
+export const statementText = (key: string, person: string, name: string, box: string, keyName: string | undefined, seat: string | undefined, n: number) =>
+  signedText('kuraa-device-2', key, person, name, box, keyName ?? '', seat ?? '', String(n));
+
+/**
+ * A device's binding in a workspace (0713): what a computer's signing key signs to say this workspace's device key
+ * signs with it, with the device's log in the base and its name ('' where none), numbered by the device (`n`, one more
+ * than the highest of its own it holds). The higher number counts, never a clock; no proof is reused for another log
+ * or name. Before, `kuraa-signs` named the device key alone.
+ */
+export const bindingText = (device: string, writer: string | undefined, name: string | undefined, n: number) =>
+  signedText('kuraa-signs-2', device, writer ?? '', name ?? '', String(n));
+
+/**
  * What a person's identity signs to say what one of its keys is among their devices, where no device says so itself
  * (a browser's present key, 0174): what to call it, and the seat it signs in through (its key; '': none).
  */

@@ -438,7 +438,7 @@ export interface ServerGiven {
 }
 
 /**
- * One of the hub's workspaces as a server of yours sees it (0717): whether the server holds it, and, where it does not,
+ * One of the hub's workspaces as a server of yours sees it (0718): whether the server holds it, and, where it does not,
  * whether you may add it there, and why not where you may not.
  */
 export interface ServerWorkspace {
@@ -1735,7 +1735,7 @@ export class Hub {
   }
 
   /**
-   * Each of the hub's workspaces as a server of yours sees it (0717), for adding it to several at once: whether it holds
+   * Each of the hub's workspaces as a server of yours sees it (0718), for adding it to several at once: whether it holds
    * each, and whether you may add it (only a workspace's owner adds a server, 0099; one that syncs with no one yet is
    * yours to). One not open here, said so.
    */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A server's workspaces (decision 0717), in its own view in Settings › You › Your servers: each of this device's
+// A server's workspaces (decision 0718), in its own view in Settings › You › Your servers: each of this device's
 // workspaces with a box, to add the server to several at once.
 //
 // - Ticked and greyed: it holds it already (taken out under Workspace settings › People, as before).

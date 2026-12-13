@@ -3,7 +3,7 @@ status: done
 area: servers
 changes: [0442]
 ---
-# 0717 · A server added to several workspaces at once
+# 0718 · A server added to several workspaces at once
 
 > Amends [0442](0442-your-servers-take-your-new-workspaces.md): a server of yours, handed a workspace one at a time from that workspace's
 > People, may be handed several from its own view.

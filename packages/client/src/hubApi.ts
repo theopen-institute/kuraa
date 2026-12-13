@@ -47,7 +47,7 @@ export interface YourServer {
   account?: boolean;
 }
 
-/** One of the hub's workspaces as a server of yours sees it (0717): it holds it, or you may add it, or why not. */
+/** One of the hub's workspaces as a server of yours sees it (0718): it holds it, or you may add it, or why not. */
 export interface ServerWorkspace {
   id: string;
   name: string;
@@ -721,7 +721,7 @@ export class HubApi extends HostApi {
     await this.json(`/hub/api/servers/${key}/invitations/${act}`, { method: 'POST', body: JSON.stringify({ email }) });
   }
 
-  /** Each of the hub's workspaces as a server of yours sees it (0717): which it holds, and which you may add it to. */
+  /** Each of the hub's workspaces as a server of yours sees it (0718): which it holds, and which you may add it to. */
   workspacesForServer(key: string): Promise<ServerWorkspace[]> {
     return this.json<{ workspaces: ServerWorkspace[] }>(`/hub/api/servers/${key}/workspaces`).then((r) => r.workspaces);
   }

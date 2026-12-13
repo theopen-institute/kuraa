@@ -346,7 +346,7 @@ export const identityStrings = {
     none: 'No servers yet.',
     newWorkspaces: 'New workspaces',
     newWorkspacesAbout: (name: string) => `Tick “Add ${name}” when you make a workspace`,
-    /** Its workspaces, in its own view (0717): ticked to add it to several at once. */
+    /** Its workspaces, in its own view (0718): ticked to add it to several at once. */
     workspacesHeading: 'Workspaces',
     workspacesAbout: (name: string) => `Tick the workspaces to add ${name} to. It holds a copy of each, and reads everything in it.`,
     workspacesLoading: 'Looking at your workspaces…',

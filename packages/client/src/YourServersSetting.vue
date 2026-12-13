@@ -351,7 +351,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
 
         <!-- Its owner and admins (0451), asked of it as the view opened. -->
         <template v-if="shown.role">
-          <!-- This device's workspaces, ticked to add it to several at once (0717). -->
+          <!-- This device's workspaces, ticked to add it to several at once (0718). -->
           <h4 class="your-server-heading">{{ S.yourServers.workspacesHeading }}</h4>
           <ServerWorkspaces :key="shown.key" :hub="hub" :server="shown" />
           <h4 class="your-server-heading">{{ S.yourServers.ownerAndAdmins }}</h4>

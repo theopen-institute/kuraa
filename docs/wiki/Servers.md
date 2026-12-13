@@ -115,7 +115,7 @@ Clicking a line opens **the server's own view** in the card's place, with **‹ 
   server. The workspace is handed to it as it is made, and the server joins it by itself, as `server join` would:
   your browsers signed in to that server see it there.
 - **Workspaces**: each of this device's workspaces with a box, to add the server to several at once
-  ([0717](../decisions/0717-a-server-added-to-several-workspaces.md)). Those it holds are ticked and greyed; those you
+  ([0718](../decisions/0718-a-server-added-to-several-workspaces.md)). Those it holds are ticked and greyed; those you
   may not add it to are greyed, saying why (only a workspace's owner adds a server, or it is not open on this device).
   Tick the others and **Add to N workspaces**: each is handed to it in turn, as **Add a server…** does one.
 - **Owner and admins**, asked of the server as the view opens. Where it answered within the last minute (Settings ›

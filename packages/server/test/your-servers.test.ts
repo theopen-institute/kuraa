@@ -157,7 +157,7 @@ describe('your servers (0442)', () => {
     // Made without it, then handed to it from People.
     const notes = await laptop.call<{ workspace: { id: string }; servers?: unknown }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) });
     expect(notes.body.servers).toBeUndefined();
-    // Listed for it (0717), to tick: hers, not held yet, hers to add it to.
+    // Listed for it (0718), to tick: hers, not held yet, hers to add it to.
     type ForServer = { id: string; name: string; holds: boolean; may: boolean };
     const forServer = async () => (await laptop.call<{ workspaces: ForServer[] }>(`/hub/api/servers/${s.key}/workspaces`)).body.workspaces;
     expect((await forServer()).find((w) => w.id === notes.body.workspace.id)).toEqual({ id: notes.body.workspace.id, name: 'Notes', holds: false, may: true });

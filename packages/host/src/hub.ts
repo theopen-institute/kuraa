@@ -759,6 +759,14 @@ export class Hub {
     if (this.closing) throw new HttpError(503, CLOSING);
   }
 
+  /**
+   * Whether work someone started is under way in this hub (0710): a run or a render in any workspace's host, or a join or
+   * copy. A seat (a server made someone's device) runs on while there is, after its last page closed: at most a day.
+   */
+  workUnderWay(): boolean {
+    return this.underWay.size > 0 || [...this.hosts.values()].some((h) => h.host.workUnderWay());
+  }
+
   /** A join or copy, kept among those under way until it is over (0613 M7). */
   private keptUnderWay<T>(p: Promise<T>): Promise<T> {
     this.underWay.add(p);

@@ -966,6 +966,11 @@ export class Host {
    * other devices are let go of (both a while at most), then the rest. `saved` is called once
    * everything is on this computer's disk: what is still to go then goes at the next start (0131).
    */
+  /** Whether a run or a render is under way or waiting here (0710); nothing before the host has opened. */
+  workUnderWay(): boolean {
+    return !!(this.runner as Runner | undefined)?.busy() || !!(this.renders as Renders | undefined)?.busy();
+  }
+
   async close(o: CloseOptions = {}): Promise<void> {
     if (this.closed) return void o.saved?.();
     this.closed = true;

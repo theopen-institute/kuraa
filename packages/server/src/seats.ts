@@ -88,6 +88,8 @@ export const SHARED_SESSION_IDLE_MS = 30 * 60_000;
 export const SHARED_SESSION_MOST_MS = 12 * 3600_000;
 /** How long a seat's hub runs after its last request, with no room open. */
 const IDLE_MS = 15 * 60_000;
+/** How long, at most, a seat runs on after its last request for work its person started there (0710): a run, a render. */
+export const WORK_MOST_MS = 24 * 3600_000;
 /** How often the server's workspaces its person is in are looked for in a running seat. */
 const LOOK_MS = 5 * 60_000;
 
@@ -871,8 +873,12 @@ export class Seats {
     const now = Date.now();
     for (const [id, r] of [...this.running]) {
       if (!r.sockets && now - r.seen > (this.o.idleMs ?? IDLE_MS)) {
+        // Work its person started there runs to its end (0710): a run, a render, a copy, with its keys open as they are
+        // while it runs, for a day at most after the last request. Stopped once it is done, as one unused.
+        const working = r.hub.hub.workUnderWay();
+        if (working && now - r.seen <= WORK_MOST_MS) continue;
         await this.stop(id);
-        this.log(`${this.get(id)?.name ?? id}'s seat stopped, unused`);
+        this.log(`${this.get(id)?.name ?? id}'s seat stopped, ${working ? 'its work not done after a day' : 'unused'}`);
       } else if (r.sockets) {
         // Sessions run out by time too (unused, or at their most), with nothing ending them (0613 M8, 0249): the rooms
         // they opened closed then, as on signing out, or a cookie taken would go on editing as long as its page is open.

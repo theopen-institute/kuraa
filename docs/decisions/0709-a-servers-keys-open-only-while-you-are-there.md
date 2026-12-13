@@ -5,6 +5,10 @@ changes: [0073, 0170, 0174, 0611, 0643, 0702]
 ---
 # 0709 · A server's keys open only while you are there
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0710](0710-work-on-your-server-runs-to-its-end.md).
+<!-- /made -->
+
 > Changes [0073](0073-encrypted-spaces.md), whose item 6 (*a server that is your device reads only while you are there*)
 > was to be built with carriers and is built ahead of them, for both kinds of server-kept key; [0611](0611-server-held-identities.md)
 > and [0643](0643-passkeys-not-passwords.md), whose accounts kept the identity's key where the server alone opens
@@ -135,5 +139,6 @@ while you are away.
 
 ## Later
 
-- An ask from a device of yours opening its seat, and work run to its end (0073's item 7).
+- An ask from a device of yours opening its seat (0073's item 7), with sealing.
+- Work started on a seat run to its end, at most a day (0073's item 7, its other half). *Done in [0710](0710-work-on-your-server-runs-to-its-end.md).*
 - Setting up accounts from the app asking for the server's recovery key, rather than saying it is missing.

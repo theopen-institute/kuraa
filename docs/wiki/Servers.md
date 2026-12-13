@@ -226,7 +226,9 @@ changes in their name **while they are signed in there**; anyone may remove it f
 a lost laptop is. While they are away it cannot ([0709](../decisions/0709-a-servers-keys-open-only-while-you-are-there.md)):
 the seat's keys and credentials are sealed by their passkeys, each passkey's PRF (a secret only it gives) unlocking
 them, and the cookie of each session signed in by one; the seat starts only as they use it, and stopped, nothing of it
-is open on the server. So a passkey must be one that gives a PRF: one kept by a recent Safari, Chrome, Edge or
+is open on the server. It stops a quarter of an hour after its last page closes, unless work they started there is
+under way (a run, a render, a copy): that runs to its end, a day at most, and then it stops
+([0710](../decisions/0710-work-on-your-server-runs-to-its-end.md)). So a passkey must be one that gives a PRF: one kept by a recent Safari, Chrome, Edge or
 Firefox, by a phone, or by a password manager that supports it; another is refused, and a seat from before is sealed
 by the first such passkey that signs in or is added (its other sessions are signed out). There is no way back in by
 mail: someone who has lost every passkey makes the server one of their devices again, from a device of theirs.

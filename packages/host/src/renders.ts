@@ -426,6 +426,11 @@ export class Renders {
     }
   }
 
+  /** Whether any render is under way or waiting its turn here (0710: a seat runs on for it). */
+  busy(): boolean {
+    return this.current.size > 0;
+  }
+
   /**
    * Render a document, or join its render in this format under way. Resolves once it has started; `done` when it has
    * finished. A document's Word render may put in its comments, as Word's (0216). `author`: the name its file gives as

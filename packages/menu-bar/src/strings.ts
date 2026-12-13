@@ -6,4 +6,7 @@ export const S = {
   tools: 'Tools',
   /** Document, greyed, while nothing in it can be done (0488): no document open, or a version of one shown. */
   noDocument: 'No document open',
+  /** Go's two, greyed while there is nowhere to go (0734). */
+  back: 'Back',
+  forward: 'Forward',
 };

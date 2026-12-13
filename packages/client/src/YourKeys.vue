@@ -513,6 +513,12 @@ async function signInAgain() {
 const recoveryLine = ref('');
 const lostDetails = ref<HTMLDetailsElement | null>(null);
 /** Renewing (0702, 3d): the recovery form opened, its key filled in where it is still on this device. */
+/** No recovery key to renew with (0736): asked no more, and what that means said once, with the workspaces you own alone. */
+async function renewDeclined() {
+  if (!person.value) return;
+  const alone = me.value?.identity?.ownedAlone ?? [];
+  await done(await person.value.renewDeclined(), S.account.renewDeclined(alone));
+}
 async function renewStart() {
   if (lostDetails.value) lostDetails.value.open = true;
   if (!recoveryLine.value.trim() && person.value) recoveryLine.value = (await person.value.recoveryLine()) ?? '';
@@ -761,7 +767,10 @@ const vouchedOn = (k: string) => {
             <!-- From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key. -->
             <div v-if="me.identity.renew && !me.identity.movedWithout" class="account-warning" data-testid="renew-identity">
               <p class="menu-facts">{{ S.account.renew }}</p>
-              <div class="menu-actions"><button type="button" data-testid="renew-start" @click="renewStart">{{ S.account.renewStart }}</button></div>
+              <div class="menu-actions">
+                <button type="button" data-testid="renew-start" @click="renewStart">{{ S.account.renewStart }}</button>
+                <button type="button" data-testid="renew-no-key" @click="renewDeclined">{{ S.account.renewNoKey }}</button>
+              </div>
             </div>
             <!-- Moved from this device's key by a move it never made (0702, M6): its key kept, the move to stop. -->
             <div v-if="me.identity.movedWithout" class="account-warning" data-testid="moved-without">

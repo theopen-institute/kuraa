@@ -669,7 +669,13 @@ export const hostPerson = async (host: PersonHere) => {
   if (!host.options.managePerson) throw new HttpError(404, 'Your identity is managed only on the computer running this host, while it is not open to the network');
   const keys = await personKeys(host);
   const p = await keys.readPerson();
-  return keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);
+  const info = await keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);
+  // Said with the ask to renew (0736): where a lost identity's place could not be given back.
+  if (p && info.identity?.renew) {
+    const alone = (await host.person.ownedAlone?.(p.id)) ?? [];
+    if (alone.length) info.identity.ownedAlone = alone;
+  }
+  return info;
 };
 /** What workspaces know of this identity's keys (0433): every workspace on a hub, else this one (PersonScope). */
 const keysSeen = (host: PersonHere, id: string) => host.person.keysSeen(id);
@@ -949,6 +955,12 @@ const personRoutes: Route<PersonHere>[] = [
     const line = await (await personKeys(host)).recoveryLine();
     if (!line) throw new HttpError(404, 'Your recovery key is not on this computer');
     send(res, 200, { line });
+  }),
+  // Not having the recovery key to renew your identity with (0736): Settings › You asks no more, until a recovery.
+  route('POST', '/api/person/renew/declined', async ({ host, res }) => {
+    await hostPerson(host);
+    await keysDo(async () => (await personKeys(host)).renewDeclined());
+    send(res, 200, { person: await hostPerson(host) });
   }),
   route('POST', '/api/person/recovery/saved', async ({ host, res }) => {
     await hostPerson(host);

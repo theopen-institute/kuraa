@@ -124,7 +124,19 @@ export class HubPerson {
     deviceName: async () => (await this.p.deviceName()).name,
     accountServer: () => this.p.accountServer(),
     keptBy: (workspace) => this.p.keptBy(workspace),
+    ownedAlone: (id) => this.ownedAlone(id),
   };
+
+  /** The workspaces here `id` owns with no one else in them (0736); your settings' store is no workspace. */
+  private async ownedAlone(id: string): Promise<string[]> {
+    const alone = await Promise.all([...this.p.hosts.values()].map(async ({ host }) => {
+      const identity = host.peers?.node.identity;
+      if (!identity) return null;
+      const owned = (await identity.policy().catch(() => null))?.owner === id;
+      return owned && (await identity.people().catch(() => [])).every((p) => p.key === id) ? host.name : null;
+    }));
+    return alone.filter((n): n is string => n !== null);
+  }
 
   /**
    * What answers your identity's routes on the hub itself (personRequest): no workspace's host, but whose identity it

@@ -3,9 +3,9 @@
 // changing nothing, acting in nothing, taken out by the owner's drop of its key.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { admittedGrantMessage, makeOp, readOp, type JoinRole, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, readOp, type JoinRole, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { evaluate } from './policyOf.js';
+import { evaluate, joinOp, startAfter } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -24,24 +24,23 @@ const ISSUER = 'ee'.repeat(32);
 
 function history() {
   const entries: PolicyEntry[] = [];
-  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
+  const ctx = () => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf });
   const now = () => evaluate(entries, ctx());
   const add = (op: PolicyOp, by: { key: Key }, parents = op.t === 'genesis' ? [] : now().heads) => {
     const e = makeOp(WS, op, parents, by.key);
     entries.push(e);
     return e;
   };
-  const genesis = add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
-  /** An invite link's grant, by `granter`, as a link let in by (`/3`). */
-  const grantFor = (granter: { key: Key }, link: string, role: JoinRole, once = true, group = 'workspace') =>
-    crypto.sign(admittedGrantMessage(WS, genesis.id, link, group, role, once, 0, ISSUER), granter.key.secretKey).toString('hex');
+  // Its genesis, and its start (0712), which joins name.
+  const genesis = startAfter(WS, add({ t: 'genesis', admins: [ada.id], legacy: false }, ada), ada.key);
+  entries.push(genesis);
   /** `who` joins by a link `granter` made, let in by `admitter`'s device first. */
   const join = (who: { key: Key }, granter: { key: Key }, o: { link?: string; role?: JoinRole; once?: boolean; admitter?: { key: Key } | null; parents?: string[] } = {}) => {
     const link = o.link ?? crypto.randomBytes(8).toString('hex');
     const role = o.role ?? 'server';
     const once = o.once ?? true;
     if (o.admitter !== null) add({ t: 'admit', link, key: hexOf(who) }, o.admitter ?? ada);
-    return add({ t: 'join', group: 'workspace', role, link, once, granter: hexOf(granter), grant: grantFor(granter, link, role, once), expires: 0, issuer: ISSUER }, who, o.parents);
+    return add(joinOp(WS, genesis.id, { signer: hexOf(who), granter: granter.key, link, role, once, issuer: ISSUER }), who, o.parents);
   };
   /** The policy with `order` last, in that order (as a base might put them), and the rest before it, parents first. */
   const inOrder = (order: PolicyEntry[]) => evaluateInOrder([...linearOrder(entries.filter((e) => !order.includes(e))), ...order], ctx());

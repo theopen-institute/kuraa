@@ -4,8 +4,8 @@
 // - The workspace's id and secret, the one it was forked from, its genesis (its pin), and this device's name: git
 //   config (`kuraa.*`), for this computer's user alone (0136).
 // - This device's key pair: .git/kuraa/device.json, readable only by its owner.
-// - The devices git fetches from: remotes whose URL is `kuraa://<device key>`; devices removed before (0072),
-//   `kuraa.removed`; links revoked or used, `kuraa.revokedlinks`. Identity makes these what the records say.
+// - The devices git fetches from: remotes whose URL is `kuraa://<device key>`; links revoked or used,
+//   `kuraa.revokedlinks`. Identity makes these what the records say.
 // - The link this device joined by: .git/kuraa/joined-link.
 import { randomBytes } from '../crypto.js';
 import { chmod, readFile, rm, stat, writeFile } from 'node:fs/promises';

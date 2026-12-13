@@ -101,7 +101,7 @@ describe('finding each other, and what it costs (0050)', () => {
     expect(now).not.toBe(old);
     await until(() => git(dirB, 'config', 'kuraa.secret') === now, 15_000, 'Bo’s device has the new secret');
     // Cee learned it was removed, and nothing of the new secret.
-    await until(() => { try { return git(dirC, 'config', '--get-all', 'kuraa.removed').includes(c.host.peers!.node.myKey) || !existsSync(join(dirC, '.git', 'kuraa', 'peer.json')); } catch { return !existsSync(join(dirC, '.git', 'kuraa', 'peer.json')); } }, 15_000, 'cee told it was removed');
+    await until(() => !existsSync(join(dirC, '.git', 'kuraa', 'peer.json')), 15_000, 'cee told it was removed');
     expect(git(dirC, 'config', 'kuraa.secret')).toBe(old);
     expect(readFileSync(join(dirC, '.git', 'kuraa', 'records.json'), 'utf8')).not.toContain(now);
     // And Bo's device finds Ada's by the new secret's topics.

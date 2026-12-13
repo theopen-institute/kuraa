@@ -2,18 +2,17 @@
 // attribution (docs/decisions/0031-signed-membership.md, 0038-equal-peers.md).
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink } from '../src/peers/invite.js';
-import { heldMessage, judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, witnessMessage, type Standing } from '../src/peers/records.js';
+import { judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Standing } from '../src/peers/records.js';
 import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
 import { eventHash, identityId, incept, move, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { keyFromSecret } from '../src/keys.js';
-import { DEVICE_RULES, REVOCATION_RULES } from '../src/peers/policy.js';
 import { makeOp } from '../src/peers/policyOps.js';
 import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { Git } from '../src/git.js';
@@ -34,13 +33,13 @@ describe('signed records', () => {
   it('are refused with a name or workspace that holds their signed text’s separator, which could be read two ways (0361)', () => {
     const at = Date.now();
     // Signed as a device would have signed it by joining the fields by hand.
-    const text = (name: string, workspace = WS) => ['kuraa-record', 1, 'add', workspace, 'ee'.repeat(32), name, hex(bo), at, '', '', ''].join('\0');
-    const made = (name: string, workspace = WS) => ({ v: 1, kind: 'add', workspace, subject: 'ee'.repeat(32), name, by: hex(bo), at, sig: sign(Buffer.from(text(name, workspace)), bo) });
+    const text = (name: string, workspace = WS) => ['kuraa-record', 1, 'secret', workspace, 'ee'.repeat(32), name, hex(bo), at, '', '', ''].join('\0');
+    const made = (name: string, workspace = WS) => ({ v: 1, kind: 'secret', workspace, subject: 'ee'.repeat(32), name, by: hex(bo), at, sig: sign(Buffer.from(text(name, workspace)), bo) });
     expect(readRecord(made('Desk'))).not.toBeNull();
     expect(readRecord(made(`Desk\0${hex(cy)}`))).toBeNull();
     expect(readRecord(made('Desk', `${WS}\0x`))).toBeNull();
     // Nor made: what is signed is never a text that could be read two ways.
-    expect(() => signRecord({ kind: 'add', workspace: WS, subject: 'ee'.repeat(32), name: 'a\0b' }, bo)).toThrow('NUL');
+    expect(() => signRecord({ kind: 'secret', workspace: WS, subject: 'ee'.repeat(32), name: 'a\0b' }, bo)).toThrow('NUL');
   });
 
   it('are taken only as signed, for this workspace; those not signed in themselves, only from a device in it', () => {
@@ -58,15 +57,14 @@ describe('signed records', () => {
     expect(judge(signs, standing({ members: new Set() }))).toBe('take');
   });
 
-  it('revoking a key are taken from its own person’s device, and from an admin’s from rules 21 on (0708)', () => {
+  it('revoking a key are taken from its own person’s device, and from an admin’s (0708)', () => {
     const r = signRecord({ kind: 'revoke-key', workspace: WS, subject: 'ee'.repeat(32), person: 'p1', personKey: 'ff'.repeat(32), proof: '00'.repeat(64) }, bo);
     // Bo's device is the person's own: taken.
     expect(judge(r, standing({ managers: new Set(), persons: new Map([[hex(bo), 'p1']]) }))).toBe('take');
-    // Someone else's, not an admin's: waits, whatever the rules.
-    expect(judge(r, standing({ managers: new Set(), persons: new Map([[hex(bo), 'p2']]), rules: REVOCATION_RULES }))).toBe('wait');
-    // An admin's: taken only from rules 21 on, where the person may have no device in to say it.
-    expect(judge(r, standing({ managers: new Set([hex(bo)]), persons: new Map([[hex(bo), 'p2']]), rules: REVOCATION_RULES - 1 }))).toBe('wait');
-    expect(judge(r, standing({ managers: new Set([hex(bo)]), persons: new Map([[hex(bo), 'p2']]), rules: REVOCATION_RULES }))).toBe('take');
+    // Someone else's, not an admin's: waits.
+    expect(judge(r, standing({ managers: new Set(), persons: new Map([[hex(bo), 'p2']]) }))).toBe('wait');
+    // An admin's: taken, where the person may have no device in to say it.
+    expect(judge(r, standing({ managers: new Set([hex(bo)]), persons: new Map([[hex(bo), 'p2']]) }))).toBe('take');
   });
 
   it('saying where the workspace went on are taken from someone who left by themselves, not from one taken out (0702, M15)', () => {
@@ -75,25 +73,6 @@ describe('signed records', () => {
     expect(judge(founded, standing({ removed: new Set([hex(bo)]), left: new Set([hex(bo)]) }))).toBe('take');
   });
 
-  it('that removed a device before (0072: none made now) are taken only from an admin’s device, or one of the same person’s (0066, 0068)', () => {
-    const remove = signRecord({ kind: 'remove', workspace: WS, subject: hex(cy) }, bo);
-    const secret = signRecord({ kind: 'secret', workspace: WS, subject: 'ee'.repeat(32) }, bo);
-    // No policy yet: every member's word counts (0038).
-    expect(judge(remove, standing())).toBe('take');
-    // Bo's device is not an admin's: waiting (the policy that makes him one may come); Cy's is.
-    expect(judge(remove, standing({ managers: new Set([hex(cy)]) }))).toBe('wait');
-    expect(judge(remove, standing({ managers: new Set([hex(bo)]) }))).toBe('take');
-    // A person removes their own computer, admin or not (0068): Bo's device removes Cy's only if both are the same person's.
-    expect(judge(remove, standing({ managers: new Set(), persons: new Map([[hex(bo), 'p1'], [hex(cy), 'p1']]) }))).toBe('take');
-    expect(judge(remove, standing({ managers: new Set(), persons: new Map([[hex(bo), 'p1'], [hex(cy), 'p2']]) }))).toBe('wait');
-    // An admin's computer (Cy's): an admin removes it only as the owner (0070).
-    expect(judge(remove, standing({ managers: new Set([hex(bo), hex(cy)]), adminDevices: new Set([hex(bo), hex(cy)]), assigners: new Set() }))).toBe('wait');
-    expect(judge(remove, standing({ managers: new Set([hex(bo), hex(cy)]), adminDevices: new Set([hex(bo), hex(cy)]), assigners: new Set([hex(bo)]) }))).toBe('take');
-    // The new secret that goes with a removal is any member's to make.
-    expect(judge(secret, standing({ managers: new Set([hex(cy)]), persons: new Map([[hex(bo), 'p1']]) }))).toBe('take');
-    // But a person's device's: not a server's, which is no one's (0099).
-    expect(judge(secret, standing({ managers: new Set([hex(cy)]), persons: new Map([[hex(cy), 'p2']]) }))).toBe('refuse');
-  });
 });
 
 describe('records a device makes about itself', () => {
@@ -154,12 +133,12 @@ describe('records a device makes about itself', () => {
     expect(readRecord(named(boIdentity.key, { keyName: undefined, keyNameProof: undefined }))).toBeNull();
     // Said as approved before it was signed: named afterwards by the identity, from the vouch as it was.
     await id.takeRecords([...eventRecords(ws.id, boIdentity), vouchFor(ws.id, browser, boIdentity, 'Bo')]);
-    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, stated: false, said: null, box: null }]);
+    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], stated: false, said: null, box: null }]);
     const proof = sign(keyNameMessage(hex(browser), boIdentity.id, 'Firefox, on example.org', hex(server)), boIdentity.key);
     // A vouch naming no box key: named by the key name's own proof, as before (0713: a statement only where it names one).
     const naming = { statement: () => { throw new Error('no statement for a vouch naming no box key'); }, keyNameProof: () => proof };
     expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(server), naming)).toBe(true);
-    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, stated: false, said: { name: 'Firefox, on example.org', server: hex(server) }, box: null }]);
+    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], stated: false, said: { name: 'Firefox, on example.org', server: hex(server) }, box: null }]);
     expect((await id.personOf(hex(browser)))?.name).toBe('Bo');
     // Said once; and not for a key no vouch here is for.
     expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(server), naming)).toBe(false);
@@ -440,11 +419,6 @@ describe('two recoveries at one place (0453, H2; 0454)', () => {
     const theirs = rotate(ada.events, ada.recovery, crypto.keyPair(), keep, hers.at + 1);
     await id.takeRecords([hers, theirs].map((e) => signRecord({ kind: 'key-event', workspace: ws.id, subject: ada.id, event: e }, bo)));
     expect((await id.identityState(ada.id))?.disputed).toBe(true);
-    // Witnesses from before (0453, H2), all three of her devices for hers: read, and counting for nothing.
-    const witnessed = (e: KeyEvent, key: { publicKey: Buffer; secretKey: Buffer }) =>
-      signRecord({ kind: 'witness', workspace: ws.id, subject: eventHash(e), person: ada.id, signer: hex(key), proof: sign(witnessMessage(ada.id, eventHash(e)), key) }, bo);
-    await id.takeRecords([laptop, phone, tablet].map((k) => witnessed(hers, k)));
-    expect((await id.identityState(ada.id))?.disputed).toBe(true);
   });
 });
 
@@ -701,13 +675,6 @@ describe('a device and its records', () => {
     rmSync(join(dir, '.git', 'config.lock'));
     expect(await id.takeRecords(b.records)).toEqual([]);
     expect((await id.members()).map((m) => m.name)).toEqual(['bo']);
-    // A removal from before, on record but not in the config (stopped in between), is applied when the device starts (reconcile).
-    const remove = signRecord({ kind: 'remove', workspace: ws.id, subject: hex(bo) }, await id.deviceKey());
-    const file = join(dir, '.git', 'kuraa', 'records.json');
-    writeFileSync(file, JSON.stringify([...JSON.parse(readFileSync(file, 'utf8')), remove]));
-    await id.reconcile();
-    expect(await id.removed()).toEqual([hex(bo)]);
-    expect(await id.members()).toEqual([]);
   }, 30_000);
 
   it('keeps what a key revoked signed of the policy before, and nothing after (0072)', async () => {
@@ -727,56 +694,6 @@ describe('a device and its records', () => {
     expect((await id.policy()).applied).not.toContain(thief);
   });
 
-  it('keeps a key a server holds from changing the workspace, under rules 14, but for what it did before its own mark (0174)', async () => {
-    const { id } = repo();
-    const { ws, me, myKey } = await founded(id);
-    const ada = { name: 'Ada', ...me.key, id: me.id, events: me.events };
-    const policyRecord = (key: { publicKey: Buffer; secretKey: Buffer }, who: string) => {
-      const e = makeOp(ws.id, { t: 'grant', group: 'workspace', who, role: 'member' }, [], key);
-      return { e, at: async () => {
-        const now = makeOp(ws.id, e.op, (await id.policy()).heads, key);
-        await id.takeRecords([signRecord({ kind: 'policy', workspace: ws.id, subject: now.id, op: now.op, parents: now.parents, signer: now.signer, proof: now.proof }, bo)]);
-        return now.id;
-      } };
-    };
-    // A server device from before (its key vouched for unmarked) let someone in, under rules 13.
-    const oldServerDevice = crypto.keyPair();
-    await id.vouch(ada, oldServerDevice);
-    const before = identity();
-    await id.makePolicy({ t: 'grant', group: 'workspace', who: before.id, role: 'member' }, oldServerDevice);
-    expect(await id.adoptRules(myKey)).toBe(true);
-    // Up to 16 only: its devices were vouched for the old way, and 17 counts only statements as devices (0702).
-    expect((await id.policy()).rulesVersion).toBe(DEVICE_RULES - 1);
-    // It marks itself (0174, as a server device does when it next runs): what it did before still counts, nothing after.
-    await id.markHeld(oldServerDevice);
-    const held = async (k: { publicKey: Buffer }) => (await id.keysOf(me.id)).keys.find((x) => x.key === hex(k))?.held;
-    expect(await held(oldServerDevice)).toBe(true);
-    expect((await id.policy()).role(before.id)).toBe('member');
-    const after = identity();
-    // Made (no longer refused here, 0709), and made with the policy's heads: on record, counting for nothing.
-    expect((await id.policy()).applied).not.toContain(await id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, oldServerDevice));
-    const forced = await policyRecord(oldServerDevice, after.id).at();
-    expect((await id.policy()).applied).not.toContain(forced);
-    expect((await id.policy()).role(after.id)).toBeNull();
-    // A new server device, approved from the app: marked in the vouch itself, changes nothing at all, and the mark cannot be taken off.
-    const server = crypto.keyPair();
-    await id.vouch(ada, server, { held: true });
-    expect(await held(server)).toBe(true);
-    const marked = (await id.records()).find((r) => r.kind === 'vouch' && r.subject === hex(server))!;
-    expect(marked.held).toBe(true);
-    const { held: _held, sig: _sig, ...unmarked } = marked;
-    expect(readRecord(signRecord(unmarked, bo))).toBeNull();
-    // Only the identity's own signature (which the server does not have, for a server device approved from the app) vouches unmarked.
-    const m = vouchMessage(hex(server), me.id, 'Ada');
-    expect(readRecord(signRecord({ ...unmarked, proof: sign(m, me.key), keyProof: sign(m, server) }, bo))).not.toBeNull();
-    expect((await id.policy()).applied).not.toContain(await id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, server));
-    expect((await id.policy()).applied).not.toContain(await policyRecord(server, after.id).at());
-    // A key's own mark is only its own: another key's signature over it is not one.
-    expect(readRecord(signRecord({ kind: 'held', workspace: ws.id, subject: hex(myKey), keyProof: sign(heldMessage(hex(myKey)), server), policyHeads: [] }, bo))).toBeNull();
-    // The owner's own computer still changes the workspace.
-    await id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, myKey);
-    expect((await id.policy()).role(after.id)).toBe('member');
-  });
 
   it('tells a device joining which devices are in, from the records it is sent, under the genesis it holds (0072)', async () => {
     const { id } = repo();

@@ -94,7 +94,7 @@ describe('records, as devices compare them', () => {
     expect(one.sig).not.toBe(two.sig);
     expect(digestOf([one])).toBe(digestOf([two]));
     // Other records, by their signature.
-    const a = signRecord({ kind: 'remove', workspace: ws, subject: 'cd'.repeat(32) }, crypto.keyPair());
+    const a = signRecord({ kind: 'secret', workspace: ws, subject: 'cd'.repeat(32) }, crypto.keyPair());
     expect(digestOf([one, a])).not.toBe(digestOf([one]));
   });
 
@@ -157,7 +157,7 @@ describe('invites and pairing, under a policy', () => {
     expect(await id.refuseGrant({ ...l, grant: undefined })).toMatch(/older kuraa/);
   });
 
-  it('a device is in once its person came in by an admin’s grant; a member’s pairing record says nothing (0072)', async () => {
+  it('a device is in once its person came in by an admin’s grant; a member passing on someone’s records says nothing (0072)', async () => {
     const { id, ws, adaKey } = await workspace();
     // Bo: a member, not an admin.
     const boId = identity();
@@ -166,10 +166,9 @@ describe('invites and pairing, under a policy', () => {
     await id.takeRecords(bo.records);
     await id.adminOp({ t: 'grant', group: 'workspace', who: boId.id, role: 'member' }, adaKey);
     expect((await id.policy()).role(boId.id)).toBe('member');
-    // Bo's device pairs a device of someone the admins never let in (a record from before 0072): it is not in.
+    // A device of someone the admins never let in, its records passed on by Bo's: it is not in.
     const mallory = deviceOf(ws.id, identity(), 'Mallory');
-    const pairs = (d: typeof mallory) => signRecord({ kind: 'add', workspace: ws.id, subject: hex(d.device), name: 'new' }, bo.device);
-    await id.takeRecords([pairs(mallory), ...mallory.records]);
+    await id.takeRecords(mallory.records);
     expect((await id.members()).map((m) => m.key)).not.toContain(hex(mallory.device));
     // Dee came in by Ada's link (her join, with its grant, signed with her key), a device in having let her in by it: her device is in.
     const deeId = identity();
@@ -181,7 +180,7 @@ describe('invites and pairing, under a policy', () => {
     const record = (e: ReturnType<typeof makeOp>) => signRecord({ kind: 'policy', workspace: ws.id, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, dee.device);
     // Not let in by anyone yet: her join, with the grant alone, does not count.
     const early = makeOp(ws.id, joinOp, (await id.policy()).heads, dee.signing);
-    await id.takeRecords([pairs(dee), ...dee.records, record(early)]);
+    await id.takeRecords([...dee.records, record(early)]);
     expect((await id.policy()).role(deeId.id)).toBeNull();
     await id.admit(l.id, hex(dee.signing), adaKey);
     const join = makeOp(ws.id, joinOp, (await id.policy()).heads, dee.signing);

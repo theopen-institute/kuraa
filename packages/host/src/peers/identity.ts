@@ -829,7 +829,7 @@ export class Identity {
   /**
    * The policy records make under a genesis where there is no base's order (0616): in one order, the one every device
    * places what its base's order lacks in (movingOrder: who is who first, the operations parents first then by ID, each
-   * revocation and mark of a held key after the last operation its maker had seen), each judged by all before it, as
+   * revocation after the last operation its maker had seen), each judged by all before it, as
    * the base's order is (policyInOrder). None pinned, no policy yet.
    */
   private evaluatePolicy(records: MemberRecord[], workspace: string, pin: string | null): Policy {

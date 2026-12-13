@@ -187,8 +187,6 @@ describe('readRecord', () => {
   const genesis = makeOp(WS, { t: 'genesis', admins: [person], legacy: false }, [], signing);
   type Body = Parameters<typeof signRecord>[0];
   const bodies: Record<string, Body> = {
-    add: { kind: 'add', workspace: WS, subject: H('d'), name: 'desk' },
-    remove: { kind: 'remove', workspace: WS, subject: H('d') },
     'revoke-link': { kind: 'revoke-link', workspace: WS, subject: '0123456789abcdef', name: 'used' },
     signs: { kind: 'signs', workspace: WS, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing), name: 'laptop' },
     vouch: { kind: 'vouch', workspace: WS, subject: hex(signing), person, personKey: hex(pk), name: 'Ada', proof: sign(vm, pk), keyProof: sign(vm, signing) },
@@ -229,12 +227,13 @@ describe('readRecord', () => {
   const refused: [string, Record<string, unknown>][] = [
     ['of another version', { ...bodies.secret!, v: 2 }],
     ['of a kind no longer taken (attest)', { ...bodies.secret!, kind: 'attest' }],
+    ['of a kind no longer taken (add, 0712)', { ...bodies.secret!, kind: 'add', name: 'desk' }],
     ['of no kind', { ...bodies.secret!, kind: undefined }],
     ['of a workspace not a string', { ...bodies.secret!, workspace: 5 }],
     ['about a subject not a string', { ...bodies.secret!, subject: 5 }],
     ['about a subject badly written', { ...bodies.secret!, subject: 'x' }],
     ['about a link by a device’s key', { ...bodies.link!, subject: H('d') }],
-    ['about a device by a link', { ...bodies.add!, subject: '0123456789abcdef' }],
+    ['about a device by a link', { ...bodies.signs!, subject: '0123456789abcdef' }],
     ['made at a time in words', { ...bodies.secret!, at: '1000' }],
     ['with a name not a string', { ...bodies.secret!, name: 5 }],
     ['with a proof badly written', { ...bodies.secret!, proof: 'ab' }],

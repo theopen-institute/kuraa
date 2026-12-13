@@ -14,7 +14,8 @@
 // Devices view, given what changes the library (`LibraryWriter`) only for those, and
 // only while the person allows changing the device from Kuraa; and, for a folder
 // linked whole (0465, step 2), items moved and renamed and notebooks made
-// (`moveInto`, `renameItem`, `makeNotebookIn`). Nothing is deleted for good.
+// (`moveInto`, `renameItem`, `makeNotebookIn`); and a PDF or an EPUB the person drops on
+// a folder there (`addFileIn`, 0720). Nothing is deleted for good.
 //
 // Since 0277 the library (rmapi-js 15) keeps a time limit on every request, tries
 // again what may be tried again, and keeps at most so many requests in flight: the
@@ -572,6 +573,25 @@ export class KuraaFolder {
       at = { id: p.id, hash: p.hash };
     }
     const made = await writer.makeNotebook(named, at, Math.min(Math.max(1, Math.floor(pages) || 1), 100));
+    return { id: made.id, name: named, parent, folder: false, modified: null, version: made.hash };
+  }
+
+  /**
+   * A PDF or an EPUB the person drops on a folder in Kuraa (0720), named `name`, in `parent` ('' at the top) anywhere in
+   * the library: it, as listed, with its version. Never replaces: a name already there is another document.
+   */
+  async addFileIn(name: string, bytes: Uint8Array, format: 'pdf' | 'epub', parent: string, writer: LibraryWriter): Promise<LibraryEntry> {
+    const named = name.trim();
+    if (!named) throw new Error('A document needs a name.');
+    if (named.length > MOST_NAME) throw new Error(`A document’s name can be at most ${MOST_NAME} characters.`);
+    let at: At | null = null;
+    if (parent) {
+      const items = await this.list(true);
+      const p = items.find((x) => x.id === parent && x.folder);
+      if (!p || !alive(items)(p)) throw new Error('That folder is no longer in your reMarkable’s library.');
+      at = { id: p.id, hash: p.hash };
+    }
+    const made = await writer.addDocument(named, bytes, format, at);
     return { id: made.id, name: named, parent, folder: false, modified: null, version: made.hash };
   }
 

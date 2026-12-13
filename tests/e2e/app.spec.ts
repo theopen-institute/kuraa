@@ -294,7 +294,7 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
   await dialog.getByTestId('remove-device-keep:Old laptop').locator('input').uncheck();
   await confirm.click();
 
-  // Blocked with new secrets, then recovered keeping only the iPad's key, the one left ticked (0707).
+  // Blocked with new secrets, then recovered keeping only the iPad's key, the one left ticked (0708).
   const done = page.getByTestId('remove-device-recovered');
   await expect(done).toContainText('Ada’s iPhone is blocked, and your identity recovered');
   expect(calls.slice(1)).toEqual([
@@ -345,7 +345,7 @@ test('a device lost or stolen, its recovery key still on this device: used witho
   ]);
 });
 
-test('a device lost or stolen: devices your identity vouched for by a key this device never knew unticked, and said (0707)', async ({ page }) => {
+test('a device lost or stolen: devices your identity vouched for by a key this device never knew unticked, and said (0708)', async ({ page }) => {
   const id = 'a'.repeat(64);
   const IPHONE = '1'.repeat(64), LAPTOP = '3'.repeat(64);
   const identity = { name: 'Ada Lovelace', id, key: 'b'.repeat(64), recovery: 'here' };

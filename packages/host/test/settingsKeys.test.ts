@@ -19,7 +19,7 @@ const temp = () => {
 /** This process as one computer of yours or another: its folder for your identity's files. */
 const as = (dir: string) => (process.env.KURAA_PERSON = join(dir, 'person.json'));
 /**
- * Where your identity's statements say to seal to each computer (0707), here as each computer says in the store: as an
+ * Where your identity's statements say to seal to each computer (0708), here as each computer says in the store: as an
  * honest holder states them. The test that a box no statement names is sealed to by no one says its own.
  */
 const statedIn = (st: Pick<KeyStore, 'keys'>) => async () => {
@@ -147,9 +147,9 @@ describe('the settings key among your computers', () => {
     expect((await readSealKey())!.equals(first)).toBe(true);
   });
 
-  // 0707: a box is sealed to only where your identity's statement for that computer names it. Whoever has a computer's
+  // 0708: a box is sealed to only where your identity's statement for that computer names it. Whoever has a computer's
   // signing key alone (taken from it, or a server's on its disk) cannot name a box of its own and be sealed the key.
-  it('never seals to a box your identity did not name for that computer, though its own key signed it (0707)', async () => {
+  it('never seals to a box your identity did not name for that computer, though its own key signed it (0708)', async () => {
     const s = store();
     const [a, b] = [temp(), temp()];
     const [sa, sb] = [crypto.keyPair(), crypto.keyPair()];

@@ -155,9 +155,9 @@ describe('the policy in one order, who is who as far as it has come (0504)', () 
   });
 });
 
-// 0707: from rules 21 on, a key revoked by a device of its own person counts only where that device had seen what it
+// 0708: from rules 21 on, a key revoked by a device of its own person counts only where that device had seen what it
 // did, wherever it fell in the order: what a stolen device did before its revocation reached the order is cut too.
-describe('a revocation by its own person, reaching back (0707)', () => {
+describe('a revocation by its own person, reaching back (0708)', () => {
   const laptopDevice = crypto.keyPair();
   const signs = signRecord({ kind: 'signs', workspace: WS, subject: hex(laptop), proof: sign(signsMessage(hex(laptopDevice)), laptop) }, laptopDevice);
   const stated = [device(laptop, ada, 'Ada'), device(phone, ada, 'Ada'), device(boKey, bo, 'Bo'), signs];

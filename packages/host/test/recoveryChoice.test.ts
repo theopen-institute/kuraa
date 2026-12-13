@@ -1,4 +1,4 @@
-// Which keys a recovery keeps (0707): only those it is told to, by default those vouched for by an identity key known to
+// Which keys a recovery keeps (0708): only those it is told to, by default those vouched for by an identity key known to
 // be the person's; never every key the workspaces know, which may hold whoever had the identity's key's own.
 import { describe, expect, it } from 'vitest';
 import { chooseKeys, keysToKeep } from '../src/recoveryChoice.js';

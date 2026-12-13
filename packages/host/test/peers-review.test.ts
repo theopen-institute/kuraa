@@ -711,7 +711,7 @@ describe('a device its own person removed comes back (0433)', () => {
     expect(await id.mayComeBackHere(ada.id)).toBe(false);
   });
 
-  it('takes a lost key’s revocation passed on by an admin’s device, where no device of its person is in (0707)', async () => {
+  it('takes a lost key’s revocation passed on by an admin’s device, where no device of its person is in (0708)', async () => {
     const { id, ws, adaKey } = await workspace();
     const bo = identity();
     const laptop = deviceOf(ws.id, bo, 'Laptop');

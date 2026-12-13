@@ -364,7 +364,7 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   if (s.removed.has(r.by) && !(s.back?.has(r.by) && COMING_BACK.has(r.kind)) && !(r.kind === 'founded' && s.left?.has(r.by))) return 'refuse';
   if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no
-  // one else may wrap their signature with commits of their own choosing. From rules 21 on (0707), an admin's device
+  // one else may wrap their signature with commits of their own choosing. From rules 21 on (0708), an admin's device
   // too, which may drop any device with its commits as the cutoff already: so a revocation reaches a workspace where
   // the person has no other device in, and by the order alone for the policy (who.ts, ownWrapped).
   if (r.kind === 'revoke-key') return s.persons?.get(r.by) === r.person || ((s.rules ?? 0) >= REVOCATION_RULES && !!s.managers?.has(r.by)) ? 'take' : 'wait';

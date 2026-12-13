@@ -238,7 +238,7 @@ export class HubPerson {
 
   /**
    * Where to seal to each of your keys now (yourKeysNow): the box keys your identity named for it in its statements as
-   * a device (0707), as the workspaces here have them; never one a device says of itself. Null where your identity is
+   * a device (0708), as the workspaces here have them; never one a device says of itself. Null where your identity is
    * not here.
    */
   async yourBoxesNow(): Promise<Map<string, ReadonlySet<string>> | null> {
@@ -361,7 +361,7 @@ export class HubPerson {
       if (typed.startsWith('kuraa-recovery:')) {
         theirs(readRecoveryLine(typed));
         const gone = new Set(away.revoked.map((r) => r.key));
-        // Kept as theirs: only those suggested (0707, recoveryChoice.ts), no page here to ask about the rest, which
+        // Kept as theirs: only those suggested (0708, recoveryChoice.ts), no page here to ask about the rest, which
         // whoever had the identity's key may have vouched for; the log gathered first (0702, principle 4).
         const choice = await recoveryChoice({ scope: this.personScope, readRecoveryLine, ...this.p.keys }, typed);
         const kept = choice.suggested.filter((k) => !gone.has(k));

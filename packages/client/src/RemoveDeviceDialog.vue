@@ -89,9 +89,9 @@ const dropped = ref<string[]>([]);
 const keep = (key: string, kept: boolean) => {
   dropped.value = kept ? dropped.value.filter((k) => k !== key) : [...dropped.value, key];
 };
-/** The keys the recovery keeps: your other devices ticked, and those alone (0707); the lost one never. */
+/** The keys the recovery keeps: your other devices ticked, and those alone (0708); the lost one never. */
 const kept = () => others.value.map((d) => d.key).filter((k) => !dropped.value.includes(k));
-/** Whether the host's suggestion was looked at (0707): devices it does not suggest unticked, once, and said. */
+/** Whether the host's suggestion was looked at (0708): devices it does not suggest unticked, once, and said. */
 const suggestedSeen = ref(false);
 const unticked = ref<string[]>([]);
 /** Blocked already (the recovery that followed failed): only the recovery is tried again. */
@@ -120,7 +120,7 @@ async function confirm() {
       const who = await props.person!.previewRecovery(line);
       if (typeof who === 'string') return void (error.value = who);
       if (who.id !== me.value!.identity!.id) return void (error.value = S.account.recoverNotYours);
-      // Devices your identity vouched for by a key this device never knew as yours (0707): whoever has the lost device
+      // Devices your identity vouched for by a key this device never knew as yours (0708): whoever has the lost device
       // may have added them. Unticked once, and said, for the person to tick those that are theirs and confirm again.
       if (!suggestedSeen.value && who.suggested) {
         suggestedSeen.value = true;

@@ -161,7 +161,7 @@ export const DEVICE_RULES = 17;
 
 /**
  * The rules from which a revoked key's operations count only where its person's revoker had seen them, wherever they
- * fell in the order, and a revocation is passed on by an admin's device where its person has none in (0707). Numbered
+ * fell in the order, and a revocation is passed on by an admin's device where its person has none in (0708). Numbered
  * after the protocol that brings it (PROTOCOL 21), so that an older device, which would judge otherwise, does not sync.
  */
 export const REVOCATION_RULES = 21;

@@ -314,7 +314,7 @@ export interface PersonShell {
   previewRecovery(line: string): Promise<{ id: string; name: string; keys: string[]; suggested?: string[]; vouched?: { key: string; by: string; at: number }[]; revoked?: { key: string; names: string[] }[] } | string>;
   /**
    * Recover your identity with its recovery key, keeping `keep` as yours (among those previewRecovery offers; none given,
-   * those it suggests: 0707); an error message, or null.
+   * those it suggests: 0708); an error message, or null.
    */
   recover(line: string, keep: string[], undo?: string[]): Promise<string | null>;
   /** The credentials kept here, which travel to your devices (0454: a recovery's list to end with). */

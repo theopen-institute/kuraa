@@ -111,7 +111,7 @@ export interface SettingsKeysOptions {
    */
   mine: () => Promise<Set<string> | null>;
   /**
-   * Where to seal to each of those keys (0707): the box keys your identity named for it in its statement as a device.
+   * Where to seal to each of those keys (0708): the box keys your identity named for it in its statement as a device.
    * A box a computer says in the store is sealed to only where its statement names it, so a signing key alone (taken
    * from a device, or a server's) cannot name a box of its own choosing and be sealed the key. Null: none known.
    */
@@ -332,7 +332,7 @@ export class SettingsKeys {
 
   /**
    * Each box of a computer of yours but this one, as that computer's signing key signed it, and only where your
-   * identity's statement for that computer names it (0707: `stated`).
+   * identity's statement for that computer names it (0708: `stated`).
    */
   private boxesOf(stored: StoredKeys, mine: Set<string>, stated: ReadonlyMap<string, ReadonlySet<string>> | null, me: string, except: ReadonlySet<string> = new Set()): [string, string][] {
     return Object.entries(stored.boxes)

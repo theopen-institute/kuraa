@@ -1,4 +1,4 @@
-// Which of a person's signing keys a recovery keeps as theirs (0702, H3; 0707). Whoever had the identity's key may have
+// Which of a person's signing keys a recovery keeps as theirs (0702, H3; 0708). Whoever had the identity's key may have
 // vouched for keys of their own, so a recovery keeps only the keys it is told to, never every key the workspaces know:
 // by default those that count now and were vouched for by one of the identity's keys this device, or the recovery key's
 // own log, knew as the person's. The same choice for the preview the page shows, the recovery itself, and signing in

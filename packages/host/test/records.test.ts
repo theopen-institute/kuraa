@@ -59,7 +59,7 @@ describe('signed records', () => {
     expect(judge(signs, standing({ members: new Set() }))).toBe('take');
   });
 
-  it('revoking a key are taken from its own person’s device, and from an admin’s from rules 21 on (0707)', () => {
+  it('revoking a key are taken from its own person’s device, and from an admin’s from rules 21 on (0708)', () => {
     const r = signRecord({ kind: 'revoke-key', workspace: WS, subject: 'ee'.repeat(32), person: 'p1', personKey: 'ff'.repeat(32), proof: '00'.repeat(64) }, bo);
     // Bo's device is the person's own: taken.
     expect(judge(r, standing({ managers: new Set(), persons: new Map([[hex(bo), 'p1']]) }))).toBe('take');

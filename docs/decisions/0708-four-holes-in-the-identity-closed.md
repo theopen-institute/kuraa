@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0435, 0454, 0504, 0702]
 ---
-# 0707 · Four holes in the identity closed
+# 0708 · Four holes in the identity closed
 
 > Changes [0702](0702-one-holder-and-devices.md), whose recovery kept every key the workspaces counted but those
 > unticked; [0435](0435-one-add-a-device.md), whose dialog sent the keys to drop; [0504](0504-the-policy-settled.md),

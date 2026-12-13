@@ -30,7 +30,7 @@ export interface Who {
   formerly: Map<string, { key: string; name: string }>;
   /**
    * Keys revoked or left behind, and the policy operations their revokers had: those said by a device of the key's own
-   * person (0707: ownWrapped), together; null where none said (a revocation from before, one passed on by someone
+   * person (0708: ownWrapped), together; null where none said (a revocation from before, one passed on by someone
    * else's device, or none yet).
    */
   cut: Map<string, string[] | null>;
@@ -41,12 +41,12 @@ export interface Who {
    * key: no device signing with it says its name), and the seat it signs in through (its key; null: none said).
    */
   keyNames: Map<string, { name: string; seat: string | null }>;
-  /** The box key a person's identity named for each of their keys (0702: its statement as a device), the latest; where it named one (0707). */
+  /** The box key a person's identity named for each of their keys (0702: its statement as a device), the latest; where it named one (0708). */
   boxes: Map<string, string>;
 }
 
 /**
- * Whether a revocation was said by a device of the revoked key's own person (0707): one that signs with a key their
+ * Whether a revocation was said by a device of the revoked key's own person (0708): one that signs with a key their
  * identity vouched for, now or before. Only such a device's view of the policy and commits (its heads) is the person's
  * word on what the key did; one passed on by someone else's device (an admin's: records.ts, judge) cuts by the order alone.
  */
@@ -147,7 +147,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     const v = latestOf(vs);
     if (revoked.has(`${v.person}\0${key}`)) continue;
     personOf.set(key, { key: v.person!, name: nameOf(v) });
-    // Where to seal to it (0707): the box key its identity's latest statement for it named, never one the device says.
+    // Where to seal to it (0708): the box key its identity's latest statement for it named, never one the device says.
     const stated = vs.filter((x) => x.box !== undefined);
     if (stated.length) boxes.set(key, latestOf(stated).box!);
     // What it is, as the latest of those saying so says (0550).
@@ -164,7 +164,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
   }
   const cut = new Map<string, string[] | null>();
   for (const [key, p] of formerly) {
-    // What its revokers had seen of the policy, together, where a device of its own person said so (0707); none: null.
+    // What its revokers had seen of the policy, together, where a device of its own person said so (0708); none: null.
     let heads: string[] | null = null;
     for (const r of revocations) {
       if (r.subject !== key || r.person !== p.key || !r.policyHeads || !ownWrapped(r, { signsWith, personOf, formerly })) continue;
@@ -250,7 +250,7 @@ const WHO_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'revoke-key', 'held
 
 /**
  * Who is who for the policy, as `list` (the records before an operation in the order) says; `devices`: from rules 17 on
- * (whoOf). `later`: who is who as every record in the order says (from rules 21 on, 0707), for the revocations that
+ * (whoOf). `later`: who is who as every record in the order says (from rules 21 on, 0708), for the revocations that
  * came after the operation.
  */
 function contextOf(list: MemberRecord[], workspace: string, pin: string, devices: boolean, later?: Who): PolicyContext {
@@ -262,7 +262,7 @@ function contextOf(list: MemberRecord[], workspace: string, pin: string, devices
     cutKey: (key) => {
       // A key revoked or left behind before it: nothing it signs from here on counts, as a dropped key's (0504).
       if (!w.personOf.has(key) && w.cut.has(key)) return [];
-      // Revoked after it, by a device of its own person (0707): it counts only where the revoker had seen it, wherever
+      // Revoked after it, by a device of its own person (0708): it counts only where the revoker had seen it, wherever
       // it fell in the order, so what a stolen device did before its revocation reached the order is cut too. Where no
       // device of the person said what it had seen (one passed on by an admin's device), the order alone says.
       const heads = later && !later.personOf.has(key) ? later.cut.get(key) : null;
@@ -320,7 +320,7 @@ export function parentsFirst(order: readonly MemberRecord[], workspace: string):
 /**
  * The policy from records in one order (0504: the workspace's base): each operation judged by everything before it,
  * and with who is who as the records before it say, not as all of them do; so a key revoked, or marked held, cuts
- * only what comes after it. From rules 21 on (0707) a key's revocation by its own person reaches back too: what the key
+ * only what comes after it. From rules 21 on (0708) a key's revocation by its own person reaches back too: what the key
  * did that the revoker had not seen counts for nothing, wherever it fell. Who is who is worked out again only where a
  * record bearing on it came in between.
  */

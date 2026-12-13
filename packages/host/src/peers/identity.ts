@@ -515,7 +515,7 @@ export class Identity {
     const asDevices = this.whoUnder(list, DEVICE_RULES);
     const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; seat: string | null } | null; box: string | null }>();
     // `said`: what the identity said the key is (0550), where it did. `box`: where to seal to it, as its statement as a
-    // device names it (0707), never as the device says.
+    // device names it (0708), never as the device says.
     for (const [key, p] of w.personOf) {
       if (p.key !== person) continue;
       const stated = asDevices.personOf.get(key)?.key === person;
@@ -647,7 +647,7 @@ export class Identity {
     return this.keyRecords.vouchFrom(v, key);
   }
 
-  /** Pass on a person's revocation of one of their signing keys, with its cutoff (0066: keyRecords.ts); `admin`, by an admin's device (0707). */
+  /** Pass on a person's revocation of one of their signing keys, with its cutoff (0066: keyRecords.ts); `admin`, by an admin's device (0708). */
   revokeKey(person: string, personKey: string, key: string, proof: string, heads: string[] = [], o: { lost?: boolean; admin?: boolean } = {}): Promise<void> {
     return this.keyRecords.revokeKey(person, personKey, key, proof, heads, o);
   }
@@ -669,7 +669,7 @@ export class Identity {
       const p = now.get(key) ?? w.formerly.get(key);
       if (p) out.set(key, { person: p.key, heads: [...heads].sort() });
     }
-    // Revoked: the commits its revokers had, together. Where a device of its own person said so, theirs alone (0707): a
+    // Revoked: the commits its revokers had, together. Where a device of its own person said so, theirs alone (0708): a
     // revocation passed on by someone else's device (an admin's, where the person has none in) cuts as an admin's drop
     // does, by that device's commits, only where no device of the person's said otherwise.
     const own = new Map<string, MemberRecord[]>();

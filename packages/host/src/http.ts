@@ -970,7 +970,7 @@ const personRoutes: Route<PersonHere>[] = [
     await keysDo(async () => (await personKeys(host)).recoverySaved());
     send(res, 200, { person: await hostPerson(host) });
   }),
-  // Whose a recovery key is, and the keys to choose from to stay theirs (0702, H3; 0707: recoveryChoice.ts): every key
+  // Whose a recovery key is, and the keys to choose from to stay theirs (0702, H3; 0708: recoveryChoice.ts): every key
   // the identity's keys vouched for along its log, as the workspaces have it, each with the key that vouched and when;
   // suggested only those that count now and were vouched for by a key known to be the identity's (as this device
   // followed it, or as the recovery key's own log has it), as whoever had the key may have vouched for their own.
@@ -986,7 +986,7 @@ const personRoutes: Route<PersonHere>[] = [
   }),
   route('POST', '/api/person/recover', async ({ host, req, res }) => {
     await hostPerson(host);
-    // `keep`: the keys to keep as theirs, among those offered (preview); none given, those suggested (0707: never every
+    // `keep`: the keys to keep as theirs, among those offered (preview); none given, those suggested (0708: never every
     // key offered, which may hold whoever had the identity's key's own). `undo`: keys the identity's replaced key revoked,
     // kept as theirs again (0454: what a thief revoked, undone).
     const { line, keep, undo } = await readChecked(req, body({ line: given('line'), keep: z.array(z.string().regex(/^[0-9a-f]{64}$/)).optional(), undo: passOver(z.string().regex(/^[0-9a-f]{64}$/)) }));

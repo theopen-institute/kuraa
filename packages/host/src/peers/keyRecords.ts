@@ -152,7 +152,7 @@ export class KeyRecords {
    * commits this device has (`heads`): what the key signed among them still
    * counts, and nothing else it signs (its cutoff, 0066).
    *
-   * Once by the person's devices; by an admin's device (`admin`, 0707: where the person has none in) only where none
+   * Once by the person's devices; by an admin's device (`admin`, 0708: where the person has none in) only where none
    * passed it on yet. A device of the person's says it even where an admin's did: its heads are the person's word.
    */
   async revokeKey(person: string, personKey: string, key: string, proof: string, heads: string[] = [], o: { lost?: boolean; admin?: boolean } = {}): Promise<void> {

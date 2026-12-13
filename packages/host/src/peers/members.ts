@@ -591,7 +591,7 @@ export class Members {
     if (me === r.person) {
       await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true });
     } else if (await this.passOnAsAdmin(me, r.subject)) {
-      // Someone else's device, lost, in a workspace where this device is an admin's (0707): said here too, with the
+      // Someone else's device, lost, in a workspace where this device is an admin's (0708): said here too, with the
       // commits this device has, as dropping it would, where none of that person's devices may be in to say it.
       await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true, admin: true });
     }
@@ -606,7 +606,7 @@ export class Members {
   }
 
   /**
-   * Whether this device passes on a revocation of `key`, someone else's, as an admin's (0707): the workspace judged by
+   * Whether this device passes on a revocation of `key`, someone else's, as an admin's (0708): the workspace judged by
    * rules that take it from an admin's device, this device's person an admin, and a device here signing with the key.
    */
   private async passOnAsAdmin(me: string | null, key: string): Promise<boolean> {

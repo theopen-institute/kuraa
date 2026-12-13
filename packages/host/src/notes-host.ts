@@ -41,7 +41,7 @@ export interface NotesHostOptions {
   types: DocumentType[];
   /** Syncing: the device's person and signing key, the DHT to start from (Peers). */
   peers: PeerOptions;
-  /** Whose device this is: their keys (PersonKeys, 0716). Default: those of the one person this app keeps (personFile). */
+  /** Whose device this is: their keys (PersonKeys, 0719). Default: those of the one person this app keeps (personFile). */
   keys?: PersonKeys;
   /** Who its commits are by (git's author): its person. */
   identity?: { name: string; email: string };

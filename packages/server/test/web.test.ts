@@ -80,7 +80,7 @@ async function desktop(name: string, invitation?: string): Promise<{ h: RunningH
     git(dir, '-c', `user.name=${name}`, '-c', 'user.email=x@example.org', 'commit', '-q', '-m', 'Initial');
   }
   // managePerson: its owner's identity, as the desktop app's host has it (read from KURAA_PERSON, set where used); its
-  // peers started with its own keys, its file KURAA_PERSON while they start (0716).
+  // peers started with its own keys, its file KURAA_PERSON while they start (0719).
   const was = process.env.KURAA_PERSON;
   process.env.KURAA_PERSON = file;
   try {

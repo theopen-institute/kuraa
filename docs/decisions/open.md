@@ -1444,9 +1444,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Account calls over the DHT link the app has to that server (Not now, the owner, 2026-12-13): its handshake proves the device, and the time-and-once guard would go; the page and passkeys stay on HTTPS.
 
-### [0716](0716-a-person-made-with-their-file.md) A person made with their file: one class for a person's keys, handed down
+### [0719](0719-a-person-made-with-their-file.md) A person made with their file: one class for a person's keys, handed down
 
-*Later* ([Later](0716-a-person-made-with-their-file.md#later)):
+*Later* ([Later](0719-a-person-made-with-their-file.md#later)):
 
 - The free functions' default (`file = personFile()`, about 55 of them): the command line and some 240 calls in the tests rely on it, and `SettingsKeys`' `person?`, whose tests switch `KURAA_PERSON` between two…
 - The files beside a person's, one list: `signingFile`, `revokedFile`, `vouchedFile`, `recoveryFile`, `boxFile`, `sealKeyFile`, `anewFile`, `signedFile`, `takenFile`, `movesMadeFile`, `movedWithoutFile`,…

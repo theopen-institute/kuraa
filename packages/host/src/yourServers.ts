@@ -153,7 +153,7 @@ export interface YourServersOptions {
   sealKey?: () => Promise<Buffer | null>;
   /** Your identity, as this computer keeps it. */
   person: () => Promise<Person | null>;
-  /** Whose these are: their keys (PersonKeys, 0716; 0479: each hub's own), their settings keys beside them. */
+  /** Whose these are: their keys (PersonKeys, 0719; 0479: each hub's own), their settings keys beside them. */
   keys: PersonKeys;
   /**
    * This device's signing key and your identity's vouch for it, where it is vouched for (0473 W1): what asks your servers

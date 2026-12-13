@@ -71,7 +71,7 @@ describe('credentials on all your computers (0206)', () => {
     features: { loaded: new Map([[voices.id, voices], [tablet.id, tablet]]), backupKinds: () => [], networkRule: () => ({ may: true, hosts: [] }) },
     syncs: new Map(),
     log: () => undefined,
-    // Whose: the computer's KURAA_PERSON says, as it is asked (as a host on its own, 0716).
+    // Whose: the computer's KURAA_PERSON says, as it is asked (as a host on its own, 0719).
     get keys() {
       return new PersonKeys(personFile());
     },

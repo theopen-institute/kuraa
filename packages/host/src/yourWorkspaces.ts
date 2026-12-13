@@ -309,7 +309,7 @@ export interface YourWorkspacesOptions {
   store: () => WorkspaceStore | null;
   /** Your identity, as this computer keeps it. */
   person: () => Promise<Person | null>;
-  /** Whose these are: their keys (PersonKeys, 0716; 0479: each hub's own), their settings keys beside them. */
+  /** Whose these are: their keys (PersonKeys, 0719; 0479: each hub's own), their settings keys beside them. */
   keys: PersonKeys;
   /**
    * The key to seal with now (0660: SettingsKeys.sealKeyNow): null while this computer waits for the one your store

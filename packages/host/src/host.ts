@@ -302,7 +302,7 @@ export interface HostOptions {
    */
   managePerson?: boolean;
   /**
-   * Whose this host is: their keys, kept beside their identity's file (PersonKeys, 0716), its hub's person's (0479), on a
+   * Whose this host is: their keys, kept beside their identity's file (PersonKeys, 0719), its hub's person's (0479), on a
    * device several people use each one's. Default: those of the one person this computer keeps (personFile), a host of
    * one person.
    */
@@ -633,7 +633,7 @@ export class Host {
   }
 
   /**
-   * Whose this host is (HostOptions.keys): their keys, beside their identity's file (0716), its hub's. A host on its own
+   * Whose this host is (HostOptions.keys): their keys, beside their identity's file (0719), its hub's. A host on its own
    * is the one person's this process keeps, as it is when asked (personFile: KURAA_PERSON, or whoever is signed in).
    */
   get keys(): PersonKeys {

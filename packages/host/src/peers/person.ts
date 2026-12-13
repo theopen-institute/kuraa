@@ -1182,7 +1182,7 @@ export async function deleteKeys(file = personFile()): Promise<string[]> {
 }
 
 /**
- * One person's keys on this device (0479, 0716): their identity, its recovery key, this device's signing key, its vouch
+ * One person's keys on this device (0479, 0719): their identity, its recovery key, this device's signing key, its vouch
  * and the keys they revoked, all kept beside their identity's `file`, which it cannot be made without. Made once, where
  * their hub or host starts, and handed down to everything that acts on their keys: nothing falls back on a default,
  * which on a device several people use would be the first person's. Its acts are the functions above and holder.ts's,
@@ -1193,7 +1193,7 @@ export class PersonKeys {
   readonly dir: string;
 
   constructor(readonly file: string) {
-    if (!file) throw new Error('Whose keys are these? A person’s keys are kept beside their identity’s file (0716)');
+    if (!file) throw new Error('Whose keys are these? A person’s keys are kept beside their identity’s file (0719)');
     this.dir = dirname(file);
   }
 
@@ -1256,7 +1256,7 @@ export interface DeviceFor {
   /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
   revokedFile?: string;
   /**
-   * Whose device this is: their keys, beside their identity's file (PersonKeys, 0716), what is read of them where nothing
+   * Whose device this is: their keys, beside their identity's file (PersonKeys, 0719), what is read of them where nothing
    * else is given (their identity, signing and box keys, vouch, revoked keys). Always given: never a default (0479).
    */
   keys: PersonKeys;

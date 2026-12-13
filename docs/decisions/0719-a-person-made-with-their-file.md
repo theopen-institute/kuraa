@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0479]
 ---
-# 0716 · A person made with their file: one class for a person's keys, handed down
+# 0719 · A person made with their file: one class for a person's keys, handed down
 
 > Changes [0479](0479-several-people-signed-in-at-once.md), whose hub acted on its person through `personAt(file)`, its
 > hosts through `personFileOf`, and its peers through `PeerOptions.personFile`, each falling back on the one person

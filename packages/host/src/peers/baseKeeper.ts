@@ -233,14 +233,19 @@ export class BaseKeeper {
   /**
    * Whether settling has stopped for good: most of those it counts on now are devices the order no longer has write
    * (taken out, their keys dropped). Only they could sign their way out, and they never will: the only server taken
-   * out, cut off before it signed its removal. Devices merely away are not so: they may come back.
+   * out, cut off before it signed its removal. Devices merely away are not so: they may come back. Nor is a device
+   * that writes under another log now (0731): it moved on, to a base the owner's other device began again (which this
+   * one follows once it takes its record), and is not out. Counted out, it had this device begin a base of its own
+   * from the one left, and each of the owner's devices began one after the other's, every few seconds, for good.
    */
   private stoppedForGood(base: PolicyBase, records: MemberRecord[], workspace: string): boolean {
     const settlers = base.settlers;
     if (!settlers.length) return false;
-    const ever = new Set(records.flatMap((r) => (r.kind === 'signs' && r.writer ? [r.writer] : [])));
+    // Each log by the device that named it.
+    const deviceOf = new Map(records.flatMap((r) => (r.kind === 'signs' && r.writer ? [[r.writer, r.by] as const] : [])));
     const writing = new Set(membersOf(records, workspace).writers);
-    const out = settlers.filter((k) => ever.has(k) && !writing.has(k));
+    const writingDevices = new Set([...deviceOf].flatMap(([log, device]) => (writing.has(log) ? [device] : [])));
+    const out = settlers.filter((k) => deviceOf.has(k) && !writing.has(k) && !writingDevices.has(deviceOf.get(k)!));
     return (settlers.length - out.length) * 2 <= settlers.length;
   }
 

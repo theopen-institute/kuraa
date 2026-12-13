@@ -21,14 +21,18 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
+import { ApiError } from './hostApi.js';
 import type { FeatureStatus } from '@kuraa-writer/feature-kit';
 import type { ComponentSet, HubApi, HubWorkspace, ServerSettingKey, YourServer, YourServerAbout, YourServerAccounts, YourServerForPeople, YourServerGiven, YourServerInvitation, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
 import { ago, time } from './labels.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ hub: HubApi; server: YourServer }>();
-/** Restarted from here: `name`, with a new name waiting to take effect (0645), for the row to take it once it is back. */
-const emit = defineEmits<{ restarted: [name: boolean] }>();
+/**
+ * Restarted from here: `name`, with a new name waiting to take effect (0645), for the row to take it once it is back.
+ * `unreached`: not reached as its settings were asked, said once by the view's dot and Check again, not here as well.
+ */
+const emit = defineEmits<{ restarted: [name: boolean]; unreached: [why: string] }>();
 
 const T = S.yourServerSettings;
 const settings = shallowRef<YourServerSettings | null>(null);
@@ -89,6 +93,8 @@ function saveForPeople() {
   });
 }
 const error = shallowRef<unknown>(null);
+/** Not reached as its settings were asked: shown once it is (the view asks again). */
+const unreached = ref(false);
 const busy = ref(false);
 /** What was just done, said under the form. */
 const said = ref('');
@@ -153,7 +159,11 @@ onMounted(async () => {
       fillForPeople(f);
     }
   } catch (e) {
-    error.value = e;
+    // Not reached (the hub's 502): the view's dot says so, with Check again, which asks for these again once it is.
+    if (e instanceof ApiError && e.status === 502) {
+      unreached.value = true;
+      emit('unreached', e.message);
+    } else error.value = e;
   } finally {
     busy.value = false;
   }
@@ -372,6 +382,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
   <section class="your-server-settings" :data-testid="`your-server-settings-panel:${server.key}`">
     <p class="muted">{{ owner ? T.aboutOwner : T.aboutAdmin }}</p>
     <p v-if="!settings && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
+    <p v-else-if="!settings && unreached" class="muted" data-testid="your-server-settings-unreached">{{ S.yourServers.shownOnceReached }}</p>
     <template v-if="settings">
       <p v-if="shownFixed.length" class="muted components-note" data-testid="your-server-settings-fixed">{{ T.fixedList(shownFixed.map(keyName)) }}</p>
       <form class="your-server-settings-form" @submit.prevent="save">

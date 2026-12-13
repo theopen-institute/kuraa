@@ -163,6 +163,11 @@ const section = ref<SettingsSection>(props.section === 'device' ? 'host' : props
 // A place asked for while open (0502: a link from another app): there, as it would have opened.
 watch(() => props.asked, () => (section.value = props.section === 'device' ? 'host' : props.section));
 
+// Another section opens at its top (the tester: each kept "memory" of how far down it was): the sections are kept as
+// they are, only hidden, and share one scrolling part, so it was left where the last one was scrolled to.
+const content = useTemplateRef<HTMLElement>('content');
+watch(section, () => content.value?.scrollTo({ top: 0 }), { flush: 'post' });
+
 const you = useTemplateRef<InstanceType<typeof SettingsYou>>('you');
 const documentPart = useTemplateRef<InstanceType<typeof SettingsDocument>>('documentPart');
 const host = useTemplateRef<InstanceType<typeof SettingsHost>>('host');
@@ -335,7 +340,7 @@ function onEscape() {
             </select>
           </label>
         </nav>
-        <div class="settings-content">
+        <div ref="content" class="settings-content">
           <header class="settings-head">
             <div class="settings-head-title">
               <h3 data-testid="settings-title"><span :data-testid="section === 'workspace' && workspace ? 'settings-workspace-name' : undefined">{{ heading.title }}</span></h3>

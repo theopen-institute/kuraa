@@ -190,6 +190,11 @@ export interface PeersStatus {
    */
   mayComeBack: boolean;
   /**
+   * Out only because its person vouched for this device's key before statements (0702, 0727: Identity.addedBefore), not
+   * removed by anyone: signing in again brings it back.
+   */
+  addedBefore?: true;
+  /**
    * Since when (ms since 1970) no other device has been connected here: the last
    * time one was, or when syncing started here if later. Null while one is
    * connected, or if there are no others. A long time may mean they are all
@@ -830,6 +835,7 @@ export class Peers {
       mayStartAfresh: removed && (await this.mayStartAfresh()),
       ...((await this.node.policy()).policy.waiting ? { waiting: { mayBegin: await this.mayStartAfresh() } } : {}),
       mayComeBack: removed && (await this.mayComeBack()),
+      ...(removed && (await id.addedBefore()) ? { addedBefore: true as const } : {}),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),

@@ -1,14 +1,32 @@
 ---
-status: done
+status: withdrawn
 area: servers
-changes: [0103]
 ---
 # 0726 · Workspaces opened in turn, the one asked for first
 
-Changes [0103](0103-workspaces-out-of-cloud-folders.md), whose hub opened every workspace at once as it started, so
+Would have changed [0103](0103-workspaces-out-of-cloud-folders.md), whose hub opens every workspace at once as it starts, so
 that one slow to open kept no one from the others.
 
-**Status: built.** Asked for by the owner (2026-12-13): Kuraa on the iPhone took 3–4 s to start.
+**Status: withdrawn,** built and measured on the owner's iPhone the same day, then taken out: it did not open the
+workspace on screen any sooner, and opened the others later. The step times (`slowSteps.ts`, below) are kept. Asked
+for by the owner (2026-12-13): Kuraa on the iPhone took 3–4 s to start.
+
+## Why it was withdrawn
+
+Three launches of it on the owner's iPhone, from the app starting, against one before it:
+
+| | before | in turn |
+|---|---|---|
+| the host's code running | 0.65 s | 0.7–0.8 s |
+| the workspace on screen open | 2.4 s | 2.5–2.7 s |
+| the page's first answers | 4.15 s | 4.2–4.8 s |
+| every workspace open | 2.4 s | 4.9 s |
+
+A workspace opening alone took about 1.1 s, so the five had not mostly been waiting on each other: opened together they
+took little longer than one. Opened in turn, the others only began syncing later. The hub opens them all at once
+again, as 0103 has it. What a start's time goes to, as the step times now say, is each workspace's own work (starting
+to sync: reading the workspace's policy 0.4–0.95 s, looking it up 0.2–0.6 s, saying whose the device is 0.15–0.4 s),
+and the page's first requests after it.
 
 ## What was slow
 

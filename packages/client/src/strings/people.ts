@@ -16,9 +16,6 @@ export const peopleStrings = {
     whatTheyDo: 'What they can do',
     canChange: 'Read and change',
     onlyRead: 'Only read',
-    /** Asked before the first link for someone who only reads, where everyone could change everything until then (0508). */
-    readingFirst: 'From now on, only the people in this workspace now, and those you choose, can change it. Whoever joins by a link made before this one can only read, until you let them change things in Settings › Workspace › Permissions.',
-    readingFirstOk: 'Make the link',
     /** Where the workspace's Default permission says who changes it in a way of its own (0508). */
     changersSet: 'Who can change this workspace is set by its Default permission, in Settings › Workspace › Permissions.',
     asAdmin: 'Invite as an Administrator',
@@ -122,16 +119,24 @@ export const peopleStrings = {
       unreachable: 'This computer cannot reach others over the internet now. Devices on the same network, and servers, still sync.',
     },
     tooLarge: 'This workspace’s permission history has grown too large to work out, so this device no longer takes changes to who is in it and what they may do. Everything here can still be edited.',
-    removed: 'This device was removed from the workspace, so it no longer syncs. Everything up to then is still here. To rejoin, ask someone there for a new invite link.',
+    removed: 'This device was removed from the workspace, so it no longer syncs. Everything up to then is still here. To rejoin, ask someone there for a new invite link, then choose Join again.',
     /** Removed from another device of yours (0433): it comes back by signing in again. */
     removedComeBack: 'This device was removed from your workspaces on another of your devices. Everything here is still here. Sign in again to sync.',
+    /** Out only as a device added before Kuraa 0.29 (0727): no one removed it. */
+    addedBeforeComeBack: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Everything here is still here. Sign in again to sync.',
     comeBack: 'Sign in again…',
     startAfresh: 'Start afresh…',
     startAfreshAbout: 'Or carry on with this copy as your own workspace, history and all.',
     startAfreshAsk: 'Start afresh with this copy as your own workspace? Everything here stays, and you become its owner. It never syncs with the old workspace again.',
     startAfreshButton: 'Start afresh',
     /** 0712: a workspace made by a Kuraa from before its fresh start, never started. */
-    waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link.',
+    waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link, then choose Join again.',
+    /** Waiting, with no Join again here (no hub, or this device signs in again first): the link alone. */
+    waitingLink: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link.',
+    /** Waiting for you, its owner, on a device that signs in again first (0727). */
+    waitingSignIn: 'This workspace was made by an older Kuraa and needs to begin again. Sign in again first: then you, its owner, can begin it again here.',
+    /** Beside either (0730): Add a workspace… opened to join this one again by the link they are sent. */
+    rejoin: 'Join again…',
     waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',
     beginAgain: 'Begin again…',
     beginAgainAsk: 'Begin this workspace again? Your files and history stay, and you are its owner. No one else is in it until you invite them again.',
@@ -140,6 +145,7 @@ export const peopleStrings = {
     unsettled: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. They still count, but a late change from a device that was offline could still come before them.`,
     unsettledOwner: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. If the devices that settle them are gone for good, begin settling again from here.`,
     unsettledHelp: 'Changes to who is in a workspace and what they may do are put in one order that every device agrees on, and settled once most of the devices that settle them have it (servers, or else the owner’s devices). Once settled, a late change from a device that was offline can no longer come before them. Beginning again makes your devices the ones that settle, and carries everything over.',
+    settlingHeldBack: 'Kuraa began settling again by itself three times in the last hour, so it holds off now in case something is wrong. If the devices that settled changes are gone for good, begin again from here.',
     settleAgain: 'Begin settling again…',
     settleAgainAsk: 'Begin settling again? Every change so far is carried over, and from now on your devices and the workspace’s servers settle them.',
     settleAgainButton: 'Begin again',
@@ -308,9 +314,6 @@ export const peopleStrings = {
     adminAlways: 'Admins can always change things.',
     chosenAbout: 'People who join from now on can only read, unless their invite says they can change things.',
     changersSet: 'Set by the Default permission below.',
-    /** Asked before choosing (0508): no one's say changes yet. */
-    toChosenAsk: 'Choose who can change this workspace? Everyone in it now still can, until you untick them. People who join from now on, by links made before too, can only read until you tick them.',
-    toChosen: 'Choose',
     toEveryoneAsk: 'Let everyone in this workspace change everything in it, including those who only read now?',
     toEveryone: 'Let everyone',
     /** The group of those chosen, wherever it is named (0508), never by its own name. */

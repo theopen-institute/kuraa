@@ -199,6 +199,8 @@ export type PeersInfo =
       waiting?: { mayBegin: boolean };
       /** Removed only because your identity revoked this device's key, from another device of yours (0433): signing in again brings it back. */
       mayComeBack?: boolean;
+      /** Out only as a device added before Kuraa 0.29 (0727), not removed by anyone: signing in again brings it back. */
+      addedBefore?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
       noContactSince?: number | null;
       /** Why the workspace's records are no longer taken on the host's device, if they are not (0136). */
@@ -209,7 +211,7 @@ export type PeersInfo =
        * How far changes to who is in it and what they may do have settled here (0504): how many of how many, since when
        * (ms since 1970) nothing more has (null: all have), and whether it has stopped for good. Null with none yet.
        */
-      settling?: { settled: number; of: number; unmovedSince: number | null; stopped: boolean } | null;
+      settling?: { settled: number; of: number; unmovedSince: number | null; stopped: boolean; heldBack?: boolean } | null;
     };
 
 /** Who may change a file (0066): whether you may, and the rule that says so. */
@@ -282,7 +284,10 @@ export interface PeopleInfo {
    * Absent from a host before it.
    */
   changers?: 'everyone' | 'chosen' | 'set';
-  /** The group of the people chosen, where they are: named in words (S.rules.changersWords), never by its name. */
+  /**
+   * The group of the people who may change it, where they are chosen, or where everyone may and links have put people
+   * in it already (0729): named in words (S.rules.changersWords), never by its name, and not listed among the groups.
+   */
   changersGroup?: string;
   /** The servers in the workspace (0099): each by its key, what its devices call themselves, its devices, and whether this is one. */
   servers?: { key: string; name: string; devices: string[]; you: boolean }[];

@@ -44,11 +44,11 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
 - [Formats and files](#formats-and-files): 38 records
 - [Reading and research](#reading-and-research): 55 records
-- [The window](#the-window): 162 records, 3 replaced
+- [The window](#the-window): 163 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
-- [Sync, history and backups](#sync-history-and-backups): 85 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 88 records, 7 replaced
+- [Sync, history and backups](#sync-history-and-backups): 87 records, 1 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 91 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 47 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44 records
@@ -400,10 +400,11 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0678](0678-a-testers-small-frictions.md) | A tester's small frictions | done |
 | [0681](0681-a-sets-new-document-box-at-the-top.md) | A set's New document box at the top | done |
 | [0685](0685-sections.md) | Sections: folders grouped under headings | done |
-| [0706](0706-the-sidebars-button-beside-the-windows.md) | The sidebar's button beside the window's | done |
+| [0706](0706-the-sidebars-button-beside-the-windows.md) | The sidebar's button beside the window's | replaced by [0728](0728-the-sidebars-button-back-at-its-foot.md) |
 | [0714](0714-a-testers-second-round.md) | A tester's second round | done |
 | [0717](0717-the-phones-bar-keyboard-and-page.md) | The phone's bar, its keyboard, and its page on coming back | done |
 | [0722](0722-settings-in-parts-under-headings.md) | Settings in parts, each under a heading | done |
+| [0728](0728-the-sidebars-button-back-at-its-foot.md) | The sidebar's button back at its foot | done |
 
 ## Rendering, export and publishing
 
@@ -553,6 +554,8 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0701](0701-send-a-copy.md) | Send a copy… | done |
 | [0716](0716-a-history-found-where-the-home-moved.md) | A history found again where the Kuraa home moved | done |
 | [0724](0724-thin-packs.md) | Thin packs: a changed file sent as its change | done |
+| [0731](0731-a-device-on-another-log-is-not-out.md) | A device on another log is not out | done |
+| [0733](0733-begun-again-by-itself-not-on-and-on.md) | Begun again by itself, not on and on | done |
 
 ## Identity, keys and permissions
 
@@ -614,7 +617,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0500](0500-people-out-of-the-workspace-picker.md) | The people signed in: not in the workspace picker, in Settings › You | done; changed by [0690](0690-people-on-a-device-not-in-settings.md) |
 | [0503](0503-people-said-by-their-dots.md) | People said by their dots; each removal its own view; This device | done |
 | [0504](0504-the-policy-settled.md) | The policy settled, on Autobase | done; changed by [0517](0517-the-secret-by-the-order.md), [0616](0616-one-evaluator-where-there-is-no-base.md), [0708](0708-four-holes-in-the-identity-closed.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
-| [0508](0508-people-who-only-read.md) | People who only read, from a group and the Default permission | done |
+| [0508](0508-people-who-only-read.md) | People who only read, from a group and the Default permission | done; changed by [0729](0729-a-change-link-keeps-its-word.md) |
 | [0515](0515-invite-words-at-once.md) | An invite's words at once, each way said | done; changed by [0518](0518-a-join-copied-from-another.md) |
 | [0517](0517-the-secret-by-the-order.md) | The workspace's secret chosen by the base's order | done |
 | [0550](0550-a-browser-named-in-its-vouch.md) | A browser named in its vouch, for every device of yours | done; changed by [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
@@ -658,7 +661,10 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0715](0715-the-computers-login-is-the-boundary-between-people.md) | The computer's login is the boundary between people on it | done |
 | [0719](0719-a-person-made-with-their-file.md) | A person made with their file: one class for a person's keys, handed down | done |
 | [0723](0723-devices-confirmed-one-by-one-never-removed-by-default.md) | Devices confirmed one by one, never removed by default | done; changed by [0727](0727-devices-of-before-removed-and-added-again.md) |
-| [0727](0727-devices-of-before-removed-and-added-again.md) | Devices of before removed and added again | done |
+| [0727](0727-devices-of-before-removed-and-added-again.md) | Devices of before removed and added again | done; changed by [0732](0732-this-device-added-before-signs-in-again.md) |
+| [0729](0729-a-change-link-keeps-its-word.md) | A Read and change link keeps its word | done |
+| [0730](0730-join-again-from-people.md) | Join again from People | done; changed by [0732](0732-this-device-added-before-signs-in-again.md) |
+| [0732](0732-this-device-added-before-signs-in-again.md) | This device, added before, signs in again | done |
 
 ## Hosts, hubs and servers
 
@@ -681,7 +687,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0052](0052-the-server-updates-itself.md) | The server, released on its own, updates itself | done; changed by [0477](0477-a-server-restarts-to-an-update-at-once.md), [0492](0492-smaller-downloads.md) |
 | [0079](0079-host-not-server.md) | Host, not server | done |
 | [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md) |
-| [0103](0103-workspaces-out-of-cloud-folders.md) | Workspaces out of cloud storage folders, and a hub that answers at once | done; changed by [0509](0509-the-hubs-workspaces-in-its-own-process.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md), [0726](0726-workspaces-opened-in-turn.md) |
+| [0103](0103-workspaces-out-of-cloud-folders.md) | Workspaces out of cloud storage folders, and a hub that answers at once | done; changed by [0509](0509-the-hubs-workspaces-in-its-own-process.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md) |
 | [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md) |
 | [0121](0121-server-review.md) | Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one | done; changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
 | [0153](0153-a-hold-counts-workspaces-that-open.md) | A hold counts the workspaces that open | replaced by [0284](0284-a-server-takes-every-release.md) |
@@ -721,7 +727,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0699](0699-what-a-server-sets-for-its-people.md) | What a server sets for the people whose identities it keeps | done |
 | [0710](0710-work-on-your-server-runs-to-its-end.md) | Work on your server runs to its end | done |
 | [0718](0718-a-server-added-to-several-workspaces.md) | A server added to several workspaces at once | done |
-| [0726](0726-workspaces-opened-in-turn.md) | Workspaces opened in turn, the one asked for first | done |
+| [0726](0726-workspaces-opened-in-turn.md) | Workspaces opened in turn, the one asked for first | withdrawn |
 
 ## Components and the core
 

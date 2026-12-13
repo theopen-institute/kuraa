@@ -16,7 +16,6 @@
 // plainly in their place (0518): they have the link and are joining, then who
 // was let in by it, as the link's record says.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
-import { askConfirm } from './ask.js';
 import type { ShareService } from '@kuraa-writer/platform-kit';
 import type { HostApi, InviteLinkInfo, PairingSource } from './api.js';
 import { S } from './strings.js';
@@ -113,7 +112,6 @@ onMounted(() => {
 });
 
 async function create() {
-  if (reading.value && changers.value === 'everyone' && !notSyncing.value && !(await askConfirm(S.invite.readingFirst, S.invite.readingFirstOk))) return;
   busy.value = true;
   error.value = null;
   copied.value = false;

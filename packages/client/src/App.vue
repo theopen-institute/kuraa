@@ -323,7 +323,8 @@ const releaseNotes = ref<ReleaseNotes[] | null>(null);
 const updateWaiting = ref<UpdateWaiting | null>(null);
 /** Goes up when the host says a tool changed (downloaded, removed): Settings › Components and the preview ask again. */
 const toolsKey = ref(0);
-const addingWorkspace = ref(false);
+/** Add a workspace… open; or opened to join one again (0730: from its People, where this device was removed). */
+const addingWorkspace = ref<boolean | { id: string; name: string }>(false);
 /** Inviting people: whether the workspace already syncs with devices. */
 const inviting = shallowRef<{ syncing: boolean } | null>(null);
 
@@ -1712,20 +1713,17 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         @reset="navWidthReset"
         @done="navWidthDone"
       />
-      <!-- The window's row, short (0565): navigation put away, over the panes' top left, the room for the window's buttons
-           where they are over the page (a Mac's) and the button that shows navigation again, where navigation's own was
-           (0706); the page beside it running to the window's top. -->
+      <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
+      <!-- The window's row, short (0565): on a Mac's window, navigation put away, the room for the window's buttons alone,
+           over the panes' top left; the page beside it running to the window's top. -->
       <WindowRow
         v-if="rowShort"
         ref="shortRowEl"
         v-bind="rowProps"
         short
-        @show="setNavHidden(false)"
       />
-      <!-- At a phone's width, the drawer's button (0294), at the lower left: it opens navigation over the page. Elsewhere the
-           row has the button (0706; at the window's lower left before, 0190). -->
       <button
-        v-if="navDrawer && navHidden"
+        v-if="layoutMount && !navAway && navHidden"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
@@ -1749,7 +1747,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
           v-bind="rowProps"
           beside
           @waiting="sayWaiting"
-          @show="setNavHidden(false)"
           @menu="openDocMenu"
           @person="openSettings('you')"
         />
@@ -1991,6 +1988,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       v-if="addingWorkspace"
       :hub="hubApi"
       :can-open-folder="canOpenFolder"
+      :rejoin="typeof addingWorkspace === 'object' ? addingWorkspace : null"
       @added="workspaceAdded"
       @cancel="addingWorkspace = false"
       @open-folder="addingWorkspace = false; openFolder()"
@@ -2050,6 +2048,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @send-copy="sendCopy"
       @switch-workspace="(id: string) => void switchWorkspace(id)"
       @invite="invite"
+      @rejoin="chosen && (addingWorkspace = { id: chosen, name: workspace?.name ?? S.app.thisWorkspace })"
       @open-yours="(w) => void openYours(w)"
       @permissions="openPermissions"
       @open-file="(p: string) => (fileByPath.has(p) ? select(p) : void refreshTree().then(() => select(p)))"

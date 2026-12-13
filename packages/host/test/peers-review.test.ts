@@ -716,6 +716,35 @@ describe('a device its own person removed comes back (0433)', () => {
     expect(await id.mayComeBackHere(ada.id)).toBe(false);
   });
 
+  it('tells a device vouched for before statements from one removed, and a statement brings it back (0727)', async () => {
+    // Made as an older Kuraa made it: this device's key vouched for naming no box key, so a device of no one's now.
+    const dir = tmp('review');
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+    const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
+    await id.found();
+    const ada = identity();
+    const adaKey = crypto.keyPair();
+    const adaPerson = { name: 'Ada', ...ada.key, id: ada.id, events: ada.events };
+    await id.signsWith(adaKey);
+    await id.vouch(adaPerson, adaKey);
+    await id.ensureGenesis(ada.id, adaKey, true);
+    expect(await id.removed()).toContain(hex(await id.deviceKey()));
+    expect((await id.keysOf(ada.id)).cut).toContain(hex(adaKey));
+    expect(await id.addedBefore()).toBe(true);
+    // Stated as a device of hers: in again, nothing to say.
+    await id.vouch(adaPerson, adaKey, { box: 'cd'.repeat(32) });
+    expect(await id.removed()).not.toContain(hex(await id.deviceKey()));
+    expect(await id.addedBefore()).toBe(false);
+  });
+
+  it('never calls a device whose key was revoked one added before statements (0727)', async () => {
+    const { id, ada, adaKey } = await workspace();
+    expect(await id.addedBefore()).toBe(false);
+    await id.revokeKey(ada.id, hex(ada.key), hex(adaKey), revocation(ada, adaKey));
+    expect(await id.removed()).toContain(hex(await id.deviceKey()));
+    expect(await id.addedBefore()).toBe(false);
+  });
+
   it('takes a lost key’s revocation passed on by an admin’s device, where no device of its person is in (0708)', async () => {
     const { id, ws, adaKey } = await workspace();
     const bo = identity();

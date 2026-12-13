@@ -8,6 +8,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa-writer/formats';
 import { createPerson, PersonKeys, personFile, vouchFor, type Person } from '../src/peers/person.js';
+import { newBoxKeys } from '../src/boxKey.js';
 import { forServerDevice, YouKeeper, type YouSource } from '../src/youStore.js';
 import { readEntries, YOU_FILE } from '../src/you.js';
 
@@ -59,11 +60,15 @@ function computer(person: Person, name: string): YouKeeper {
   return k;
 }
 
-/** A server device of Ada's on a server, the server made one of her devices (0702): its key vouched for as a device's. */
+/**
+ * A server device of Ada's on a server, the server made one of her devices (0702): its key stated as a device's, with
+ * its box key, as a server makes it (counted after the fresh start her laptop makes, 0712).
+ */
 function serverDevice(person: Person, o: { source?: YouSource | null }) {
   const signing = crypto.keyPair();
+  const vouched = vouchFor(person, hex(signing), person.name, { box: hex(newBoxKeys()) });
   const peers = () => ({
-    bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(person, hex(signing), person.name), lan: false, computer: 'server-device:test',
+    bootstrap: testnet.bootstrap as never, signing, person: null, vouched, lan: false, computer: 'server-device:test',
   });
   const dir = join(temp('kuraa-you-server-device-'), 'you');
   const keeper = new YouKeeper({

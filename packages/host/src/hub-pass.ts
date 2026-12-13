@@ -52,10 +52,11 @@ export class HubPass {
   /** Hand a request to a workspace's host, in this process (0497): at its own path, as if it had come to its port. */
   pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void {
     const h = this.p.hosts.get(id);
-    const asked = new URL(path, 'http://hub');
-    if (req.method === 'GET' && asked.pathname === '/api/tree' && asked.searchParams.get('shown') === '1') this.p.shown(id);
+    // A path that is no URL's ('//', '//['): handed on as it is, for its host to answer 400 (nothing thrown here).
+    const asked = URL.canParse(path, 'http://hub') ? new URL(path, 'http://hub') : null;
+    if (req.method === 'GET' && asked?.pathname === '/api/tree' && asked.searchParams.get('shown') === '1') this.p.shown(id);
     // Still opening, and already answering what is read from disk (EARLY): handed on now; its host checks the token.
-    const early = !h && req.method === 'GET' && EARLY.has(asked.pathname) ? this.p.early(id) : undefined;
+    const early = !h && req.method === 'GET' && asked && EARLY.has(asked.pathname) ? this.p.early(id) : undefined;
     if (early) {
       req.url = path;
       return early.answer(req, res);
@@ -67,7 +68,7 @@ export class HubPass {
     if (!h && opening) {
       // Held only for whoever may ask (0613 L3): the token checked first, as the workspace's host checks it (its token
       // is the hub's), where it asks one, its API and git; and no more held than a request may send (MAX_BODY).
-      const at = asked.pathname;
+      const at = asked?.pathname ?? path;
       const git = at === '/git' || at.startsWith('/git/');
       if (req.method !== 'OPTIONS' && (git || at.startsWith('/api/')) && !sameToken(tokenOf(req, { git }), this.p.token)) {
         corsHeaders(req, res, this.p.gate);

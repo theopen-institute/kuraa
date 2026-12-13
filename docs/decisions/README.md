@@ -43,7 +43,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 
 - [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
 - [Formats and files](#formats-and-files): 38 records
-- [Reading and research](#reading-and-research): 54 records
+- [Reading and research](#reading-and-research): 55 records
 - [The window](#the-window): 161 records, 3 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
@@ -232,8 +232,8 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0692](0692-the-cursor-and-the-reading-apart.md) | The cursor and the reading apart | done |
 | [0693](0693-books-and-office-documents-read-aloud.md) | Books and Office documents read aloud | done |
 | [0695](0695-reading-on-in-the-background.md) | Reading on in the background | done |
-| [0721](0721-the-voices-in-the-list.md) | The voices in the list | done |
 | [0720](0720-files-dropped-on-a-tablets-folder.md) | PDFs and EPUBs dropped on a tablet's folder in the Devices view | done |
+| [0721](0721-the-voices-in-the-list.md) | The voices in the list | done |
 
 ## The window
 

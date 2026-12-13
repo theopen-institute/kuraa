@@ -639,8 +639,8 @@ export class Web {
     });
     if (!v.verified) throw new Refused(400, 'The passkey was not accepted');
     const c = v.registrationInfo.credential;
-    // One credential, one place (0453, L3): a passkey whose id another server device has would take its sign-ins (findPasskey
-    // finds the first), so it is refused here, before anything it was made for is done.
+    // One credential, one person (0453, L3): a passkey whose id another's store has (a server device's, an account's: 0713)
+    // would take its sign-ins (findPasskey finds the first), so it is refused here, before anything it was made for is done.
     if ((await this.o.serverDevices.findPasskey(c.id)) || (await this.o.accounts?.byCredential(c.id))) throw new Refused(400, 'This passkey is already used to sign in here: make a new one');
     return {
       asked,
@@ -706,7 +706,8 @@ export class Web {
         const r = response as AuthenticationResponseJSON | undefined;
         if (!asked || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
         const found = await this.o.serverDevices.findPasskey(r.id);
-        // An account's passkey (0643) not yet signed in to a place here: by “I have an account here”, which makes it one.
+        // An account's passkey (0643) with no server device here yet: by “I have an account here”, which makes it, as its
+        // identity's word for that device's key needs the passkey with user verification.
         if (!found && (await this.o.accounts?.byCredential(r.id))) return send(res, 409, { error: 'This is your account’s passkey: sign in with it under “I have an account here” the first time', account: true });
         if (!found) return send(res, 403, { error: 'This passkey does not sign in to this server (removed, or made for another)' });
         const v = await verifyAuthenticationResponse({
@@ -722,7 +723,8 @@ export class Web {
           vault = await this.o.serverDevices.unlock(found.serverDevice.id, { passkey: found.passkey.id, prf });
         } catch (e) {
           if (!(e instanceof ServerDeviceLocked)) throw e;
-          // An account's passkey (one with no PRF, 0709): by “I have an account here”, where the account's key opens the server device.
+          // An account's passkey that does not open the server device itself (one with no PRF, 0709, or one that has not signed a
+          // browser in since the server device was made, 0713): by “I have an account here”, where the account's key opens it.
           if (await this.o.accounts?.byCredential(r.id)) return send(res, 409, { error: 'Sign in with this passkey under “I have an account here”', account: true });
           return send(res, 403, { error: e.message, locked: true });
         }
@@ -805,9 +807,8 @@ export class Web {
       if (passkey && method === 'DELETE') {
         this.mayChange(session);
         try {
-          // One of their account's too (0709): removed there first (refused where it is the account's last), then here.
-          const taken = (await this.o.accounts?.removePasskeyOf(serverDevice.person, passkey[1]!)) === true;
-          await this.o.serverDevices.removePasskey(serverDevice.id, passkey[1]!, { keep: cookie, taken });
+          // From wherever their passkeys are kept: their account's, where they have one (0713), which it approved for too.
+          await this.o.serverDevices.removePasskey(serverDevice.id, passkey[1]!, { keep: cookie });
         } catch (e) {
           return send(res, 409, { error: (e as Error).message });
         }
@@ -854,7 +855,8 @@ export class Web {
   /**
    * This browser signed in by an account here (0611), its passkey used or made on the page (0643), with no code (0702):
    * the identity this server keeps vouches for the key of its person's server device, as for any device of theirs, and the
-   * browser is signed in with that passkey, which signs in to the server device from then on too (one passkey for a person here).
+   * browser is signed in with that passkey, which signs in to the server device from then on too: the account's passkeys are
+   * its server device's (0713, one store), each given its wrap of the server device's vault key as it first signs a browser in.
    */
   private async browserByAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, prf: Buffer | null, shared: boolean): Promise<void> {
     try {
@@ -870,9 +872,8 @@ export class Web {
       const got = await accounts.vouchServerDevice(account, unlocked, async () => ({ key, box }), undefined, had ? await this.o.serverDevices.vouched(had.id) : null);
       const serverDevice = await this.o.serverDevices.approve(got.vouched, forServerDevice(got.you));
       // The server device's keys (0709), opened as the account's are: by the passkey's PRF, or the account's vault key, both of
-      // which then wrap the server device's vault key too.
+      // which then wrap the server device's vault key too, the passkey's wrap kept on it, in the account (0713).
       const vault = await this.o.serverDevices.unlock(serverDevice.id, { passkey: passkey.id, prf, account: unlocked.vault });
-      if (!elsewhere) await this.o.serverDevices.addPasskey(serverDevice.id, passkey, { vault, prf });
       if (vault) await this.o.serverDevices.keepWays(serverDevice.id, vault, { passkey: passkey.id, prf, account: unlocked.vault });
       await this.signIn(res, serverDevice, req, shared, { credential: passkey.id, ...(shared ? {} : { made: true }), vault });
       this.log(`${serverDevice.name} signed in to a browser with their account`);

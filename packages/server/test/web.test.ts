@@ -3,7 +3,7 @@
 // that changes something, as a browser sends it.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { request } from 'node:http';
 import { createServer, type Socket } from 'node:net';
@@ -461,5 +461,37 @@ describe('a server keeping accounts (0611, 0643)', () => {
     const again = await browser.call<{ ask: string; options: never }>('/auth/api/signin', {});
     expect((await browser.call('/auth/api/signin/finish', { ask: again.body.ask, response: browser.passkeys.get(again.body.options, s.origin) })).status).toBe(200);
     expect((await browser.call('/')).status).toBe(200);
+
+    // One store (0713): the account's passkey is her server device's, kept once, in the account, with its wrap of the
+    // server device's vault key; the server device keeps no passkeys of its own.
+    const serverDevice = s.web!.serverDevices.byPerson(cy.id)!;
+    expect(existsSync(join(s.data, 'server-devices', serverDevice.id, 'passkeys.json'))).toBe(false);
+    const inAccount = () => (JSON.parse(readFileSync(join(s.data, 'accounts.json'), 'utf8')) as { accounts: Record<string, { passkeys: { id: string; vault?: string }[] }> }).accounts['cy@example.org']!.passkeys;
+    const first = browser.passkeys.credentials[0]!.id.toString('base64url');
+    expect(inAccount().map((p) => p.id)).toEqual([first]);
+    expect(inAccount()[0]!.vault).toMatch(/^wrap1:/);
+    // One added on her server device's page is her account's, said by mail, and signs in to her place here.
+    const c1 = await browser.call<{ ask: string; options: never }>('/auth/api/confirm', {});
+    expect((await browser.call('/auth/api/confirm/finish', { ask: c1.body.ask, response: browser.passkeys.get(c1.body.options, s.origin) })).status).toBe(200);
+    const add = await browser.call<{ ask: string; options: never }>('/auth/api/passkeys', {});
+    // Made on another authenticator: this one's is the account's, which the page asks it not to make again.
+    expect(() => browser.passkeys.create(add.body.options, s.origin)).toThrow(/already registered/);
+    const phone = new SoftAuthenticator();
+    expect((await browser.call('/auth/api/passkeys/finish', { ask: add.body.ask, response: phone.create(add.body.options, s.origin) })).status).toBe(200);
+    browser.passkeys.credentials.push(...phone.credentials);
+    const second = browser.passkeys.credentials[1]!.id.toString('base64url');
+    expect(inAccount().map((p) => p.id).sort()).toEqual([first, second].sort());
+    expect(mails.at(-1)!.subject).toBe('A passkey was made for your account on Test server');
+    expect((await browser.call<{ passkeys: unknown[] }>('/auth/api/me')).body.passkeys).toHaveLength(2);
+    browser.cookie = '';
+    const bySecond = await browser.call<{ ask: string; options: never }>('/auth/api/signin', {});
+    expect((await browser.call('/auth/api/signin/finish', { ask: bySecond.body.ask, response: browser.passkeys.get(bySecond.body.options, s.origin, 1) })).status).toBe(200);
+    // The first removed on the page: from her account, one removal; it neither signs in here nor approves for her any more.
+    expect((await browser.call(`/auth/api/passkeys/${first}`, undefined, { method: 'DELETE' })).status).toBe(200);
+    expect(inAccount().map((p) => p.id)).toEqual([second]);
+    const asked = await browser.call<{ challenge: string; options: never }>('/auth/api/account/passkey/use', {});
+    expect((await browser.call('/auth/api/account/passkey/used', { challenge: asked.body.challenge, response: browser.passkeys.get(asked.body.options, s.origin, 0), browser: true })).status).toBe(403);
+    const byFirst = await browser.call<{ ask: string; options: never }>('/auth/api/signin', {});
+    expect((await browser.call('/auth/api/signin/finish', { ask: byFirst.body.ask, response: browser.passkeys.get(byFirst.body.options, s.origin, 0) })).status).toBe(403);
   }, 90_000);
 });

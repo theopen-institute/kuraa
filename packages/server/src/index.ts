@@ -370,6 +370,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       serverDevices = new ServerDevices({ data, server: hub.hub, staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, backups: w.deviceBackups !== false, credentials: w.deviceCredentials !== false,
         // This server, as each server device's person's Your servers shows it (0539): as its pairing words name it, and their role.
         here: (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person) }),
+        // An account's person's passkeys are their account's (0713: one store), made below where accounts are on.
+        passkeysOf: async (person) => (accounts ? accounts.passkeyStore(person) : null),
         log: o.log });
       await serverDevices.start();
       if (!w.behindProxy) {
@@ -405,16 +407,17 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         const serverDevicesHere = serverDevices;
         accounts = new Accounts({
           sealKey, sealKeyFile, recoveryKey: recovery?.key ?? null,
-          // A passkey removed from an account, from its person's server device too (0709).
-          passkeyRemoved: async (person, id) => {
-            const serverDevice = serverDevicesHere?.byPerson(person);
-            if (serverDevice && (await serverDevicesHere!.passkeys(serverDevice.id)).some((p) => p.id === id)) await serverDevicesHere!.removePasskey(serverDevice.id, id, { taken: true });
-          },
-          // An account deleted, its server device opened by it no more (0709).
-          accountGone: async (person) => serverDevicesHere?.accountGone(person),
+          // A passkey removed from an account, which its server device signs in by too (0713): the sessions it signed in ended.
+          passkeyRemoved: async (person, id) => serverDevicesHere?.passkeyGone(person, id),
+          // An account deleted, its server device opened by it no more (0709), its passkeys kept there (0713).
+          accountGone: async (person, passkeys) => serverDevicesHere?.accountGone(person, passkeys),
+          // An identity moved here whose person has a server device here: its passkeys the account's (0713).
+          accountMade: async (person) => void (await serverDevicesHere?.joinPasskeys(person)),
           file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(a.emailPasskeys ? { emailPasskeys: true } : {}), ...(keepsAt ? { keepsAt } : {}), at, log: o.log,
         });
         const kept = accounts;
+        // Passkeys an account's person's server device kept in its own folder before 0713, joined to the account's, once.
+        await serverDevices.joinPasskeys();
         given = new GivenWorkspaces({
           file: join(data, 'given.json'), log: o.log,
           // Those with an account here a workspace is newly given, told by mail (0698), unless they are in it already.

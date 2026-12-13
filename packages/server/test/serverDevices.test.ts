@@ -6,6 +6,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ServerDevices, type Passkey } from '../src/serverDevices.js';
+import { Accounts } from '../src/accounts.js';
+import type { Mail } from '../src/mail.js';
 
 const ID = '0123456789abcdef';
 const dirs: string[] = [];
@@ -224,5 +226,63 @@ describe('their folder before 0713', () => {
     const { serverDevices: s } = await serverDevices(data);
     expect(s.get(ID)).toBeNull();
     expect(existsSync(join(data, 'seats'))).toBe(true);
+  });
+});
+
+describe('an account’s person’s passkeys (0713: one store)', () => {
+  it('are their account’s, the server device’s own joined to them once, and back in its folder as the account goes', async () => {
+    const data = mkdtempSync(join(tmpdir(), 'kuraa-server-devices-'));
+    dirs.push(data);
+    const person = 'aa'.repeat(32);
+    const dir = join(data, 'server-devices', ID);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(data, 'server-devices', 'index.json'), JSON.stringify([{ id: ID, person, name: 'Cy', kind: 'vouched', created: Date.now() }]));
+    // As before 0713: the account's passkeys in accounts.json, the server device's in its folder, one of them in both.
+    writeFileSync(join(dir, 'passkeys.json'), JSON.stringify([{ ...passkey('both'), counter: 3, lastUsed: 5, vault: 'wrap1:device' }, { ...passkey('page'), vault: 'wrap1:page' }]));
+    const file = join(data, 'accounts.json');
+    const account = { email: 'cy@example.org', person, name: 'Cy', events: [], key: '00', passkeys: [{ ...passkey('both'), counter: 1, lastUsed: 2 }, { ...passkey('app'), byEmail: true }], devices: [], made: 1, changed: 1 };
+    writeFileSync(file, JSON.stringify({ accounts: { [account.email]: account } }));
+    const mails: Mail[] = [];
+    const accounts = new Accounts({ file, mail: async (m) => void mails.push(m), serverKey: 'ee'.repeat(32), name: 'Test server', origin: 'https://test.example.org' });
+    let kept = true;
+    const logged: string[] = [];
+    const s = new ServerDevices({ data, server: {} as never, name: 'Test server', peers: {}, passkeysOf: async (p) => (kept ? accounts.passkeyStore(p) : null), log: (m) => logged.push(m) });
+    await s.start();
+    open.push(s);
+    const inAccount = () => (JSON.parse(readFileSync(file, 'utf8')) as { accounts: Record<string, { passkeys: (Passkey & { byEmail?: true })[] }> }).accounts[account.email]!.passkeys;
+
+    // Joined once, as the server starts: one record for the passkey kept twice, its wrap of the server device's vault and
+    // its later use kept; the server device's own file gone. Again, nothing.
+    expect(await s.joinPasskeys()).toBe(1);
+    expect(existsSync(join(dir, 'passkeys.json'))).toBe(false);
+    expect(inAccount().map((p) => p.id).sort()).toEqual(['app', 'both', 'page']);
+    expect(inAccount().find((p) => p.id === 'both')).toMatchObject({ vault: 'wrap1:device', counter: 3, lastUsed: 5 });
+    expect(logged.some((m) => m.includes('joined to their account'))).toBe(true);
+    expect(await s.joinPasskeys()).toBe(0);
+
+    // The server device's passkeys are the account's: listed, found, used, added and removed there, nowhere else.
+    expect((await s.passkeys(ID)).map((p) => p.id).sort()).toEqual(['app', 'both', 'page']);
+    expect((await s.findPasskey('app'))?.serverDevice.id).toBe(ID);
+    await s.usedPasskey(ID, 'app', 9);
+    expect(inAccount().find((p) => p.id === 'app')!.counter).toBe(9);
+    await s.addPasskey(ID, passkey('new'));
+    expect(inAccount().map((p) => p.id)).toContain('new');
+    expect(mails.at(-1)!.subject).toBe('A passkey was made for your account on Test server');
+    const signedIn = await s.newSession(ID, 'A browser', { credential: 'page' });
+    await s.removePasskey(ID, 'page');
+    expect(inAccount().map((p) => p.id)).not.toContain('page');
+    expect(await s.sessionOf(signedIn)).toBeNull();
+    expect(existsSync(join(dir, 'passkeys.json'))).toBe(false);
+    // One removed by an act of the identity, in the account: the sessions it signed in ended here too.
+    const byApp = await s.newSession(ID, 'A browser', { credential: 'app' });
+    await s.passkeyGone(person, 'app');
+    expect(await s.sessionOf(byApp)).toBeNull();
+
+    // The account going: its passkeys kept in the server device's folder, nothing of the account's with them.
+    await s.accountGone(person, inAccount());
+    kept = false;
+    expect((await s.passkeys(ID)).map((p) => p.id).sort()).toEqual(['app', 'both', 'new']);
+    expect(readFileSync(join(dir, 'passkeys.json'), 'utf8')).not.toContain('byEmail');
+    expect((await s.passkeys(ID)).find((p) => p.id === 'both')!.vault).toBe('wrap1:device');
   });
 });

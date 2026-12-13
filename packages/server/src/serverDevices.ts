@@ -13,7 +13,8 @@
 //   server-devices/index.json              each server device: its id, its person, their name, how it is theirs
 //   server-devices/<id>/signing.json       its signing key
 //   server-devices/<id>/vouch.json         their identity's word for the key; revoked.json beside it
-//   server-devices/<id>/passkeys.json      the passkeys that sign in to it
+//   server-devices/<id>/passkeys.json      the passkeys that sign in to it, where its person has no account here: an
+//                                         account's person's are their account's (0713: one store, `PasskeyStore`)
 //   server-devices/<id>/sessions.json      its sessions, by the hash of each one's token
 //   server-devices/<id>/workspaces/        its hub's folder; devices/ its device keys, by workspace
 //   server-devices/<id>/you/               its person's settings' store (0384), taken from their devices
@@ -59,6 +60,25 @@ export interface Passkey {
   label: string;
   /** The server device's vault key wrapped by this passkey's PRF (0709): signing in with it opens the server device's keys. */
   vault?: string;
+}
+
+/**
+ * A person's passkeys where they are kept elsewhere than their server device's folder (0713): their account's, the account
+ * being their server device that also holds their identity. One list for them here, each passkey one record, whatever it
+ * signs in to or approves; never a second copy to keep in step.
+ */
+export interface PasskeyStore {
+  list(): Promise<Passkey[]>;
+  /** A passkey kept, in place of one of its id. */
+  add(p: Passkey): Promise<void>;
+  /** A passkey removed; refused (thrown) where it is the last. */
+  remove(id: string): Promise<void>;
+  /** A passkey used: its counter, and when. */
+  used(id: string, counter: number): Promise<void>;
+  /** A passkey's wrap of the server device's vault key (0709) set; `id` null: every one's taken away (that vault gone). */
+  wrap(id: string | null, vault?: string): Promise<void>;
+  /** Passkeys kept in the server device's own folder joined in (0713), merged by id: how many were new to it. */
+  join(passkeys: Passkey[]): Promise<number>;
 }
 
 /** A session: the hash of its token (the cookie holds the token), when it began, was last used, and from what browser. */
@@ -119,6 +139,8 @@ export interface ServerDevicesOptions {
    * true`, kept in the server device's folder, which the server can read. Off, a server device has no devices at all.
    */
   credentials?: boolean;
+  /** Where a person's passkeys are kept, where not in their server device's folder (0713: an account's), or null. */
+  passkeysOf?: (person: string) => Promise<PasskeyStore | null>;
   /** Tests: how soon a server device's hub stops, and its hosts' timings. */
   idleMs?: number;
   timings?: Record<string, number>;
@@ -334,7 +356,7 @@ export class ServerDevices {
     const fresh = this.freshVault(id);
     if (isServerDeviceVault(id, file, fresh)) return fresh;
     if (o.passkey) {
-      const p = (await this.kept<Passkey>(id, 'passkeys.json')).find((x) => x.id === o.passkey);
+      const p = (await this.passkeys(id)).find((x) => x.id === o.passkey);
       const v = unwrapServerDevice(id, file, p?.vault, o.prf ?? null, passkeyWrap(o.passkey));
       if (v) return v;
     }
@@ -370,11 +392,13 @@ export class ServerDevices {
       const file = await readServerDeviceVault(dir);
       if (!file || !isServerDeviceVault(id, file, vault)) return;
       if (o.passkey && o.prf) {
-        const list = await this.readList<Passkey>(id, 'passkeys.json');
+        const store = await this.storeOf(id);
+        const list = store ? await store.list() : await this.readList<Passkey>(id, 'passkeys.json');
         const p = list.find((x) => x.id === o.passkey);
         if (p) {
           p.vault = wrapServerDevice(id, vault, o.prf, passkeyWrap(p.id));
-          await this.writeList(id, 'passkeys.json', list);
+          if (store) await store.wrap(p.id, p.vault);
+          else await this.writeList(id, 'passkeys.json', list);
           this.fresh.delete(id);
         }
       }
@@ -386,13 +410,20 @@ export class ServerDevices {
   }
 
   /**
-   * The account that vouched for `person`'s server device deleted (0709: their identity moved off, or recovered from): its wrap of
-   * the server device's vault key taken out, so that only their passkeys and sessions open the server device from now on.
+   * The account that vouched for `person`'s server device going (0709: their identity moved off, or recovered from): its
+   * passkeys, which were the server device's too (0713), kept in the server device's own folder from now on, each with its
+   * wrap of the server device's vault key and nothing of the account's (`passkeys`: as the account had them, before it is
+   * deleted); and the account's wrap of that vault key taken out, so that only their passkeys and sessions open it.
    */
-  async accountGone(person: string): Promise<void> {
+  async accountGone(person: string, passkeys: readonly Passkey[] = []): Promise<void> {
     const e = this.byPerson(person);
     if (!e) return;
     await this.inTurn(e.id, async () => {
+      const theirs = passkeys.map(({ byEmail: _, ...p }: Passkey & { byEmail?: unknown }) => p);
+      if (theirs.length) {
+        const own = await this.readList<Passkey>(e.id, 'passkeys.json');
+        await this.writeList(e.id, 'passkeys.json', [...own.filter((p) => !theirs.some((t) => t.id === p.id)), ...theirs]);
+      }
       const file = await readServerDeviceVault(this.dir(e.id)).catch(() => null);
       if (!file?.account) return;
       const { account: _, ...rest } = file;
@@ -400,10 +431,38 @@ export class ServerDevices {
     });
   }
 
+  /**
+   * Passkeys kept in a server device's own folder joined to its person's account's, where they have one (0713: one store): as
+   * the server starts, for passkeys kept so before 0713; and as an identity moves here, for its person's server device. The
+   * file is read, joined, then removed, so this is done once whatever stops it half way. How many server devices' were.
+   */
+  async joinPasskeys(person?: string): Promise<number> {
+    let joined = 0;
+    for (const e of person ? [this.byPerson(person)].filter((x): x is ServerDeviceEntry => !!x) : [...this.entries]) {
+      const store = await this.storeOf(e.id);
+      if (!store || !existsSync(join(this.dir(e.id), 'passkeys.json'))) continue;
+      await this.inTurn(e.id, async () => {
+        const own = await this.readList<Passkey>(e.id, 'passkeys.json');
+        const added = await store.join(own);
+        await rm(join(this.dir(e.id), 'passkeys.json'), { force: true });
+        this.lists.delete(`${e.id}/passkeys.json`);
+        this.log(`${e.name}'s server device: its ${own.length} passkey${own.length === 1 ? '' : 's'} joined to their account's (${added} new to it), one store for them (0713)`);
+      });
+      joined++;
+    }
+    return joined;
+  }
+
+  /** Where the server device's passkeys are kept, where not in its folder: its person's account's (0713). */
+  private async storeOf(id: string): Promise<PasskeyStore | null> {
+    const e = this.get(id);
+    return e && this.o.passkeysOf ? this.o.passkeysOf(e.person) : null;
+  }
+
   /** Whether the server device's keys are sealed (0709), and which of its passkeys open them. */
   async sealedBy(id: string): Promise<{ sealed: boolean; passkeys: Set<string> }> {
     const sealed = !!(await readServerDeviceVault(this.dir(id)).catch(() => null));
-    return { sealed, passkeys: new Set((await this.kept<Passkey>(id, 'passkeys.json')).filter((p) => typeof p.vault === 'string').map((p) => p.id)) };
+    return { sealed, passkeys: new Set((await this.passkeys(id)).filter((p) => typeof p.vault === 'string').map((p) => p.id)) };
   }
 
   /** The vault key a session's token opens: what starts its server device's hub. null where none (a server device, or a session, from before 0709). */
@@ -425,7 +484,7 @@ export class ServerDevices {
     const e = this.byPerson(person);
     if (!e) return null;
     const file = await readServerDeviceVault(this.dir(e.id)).catch(() => null);
-    if (!file || file.account || this.freshVault(e.id) || (await this.kept<Passkey>(e.id, 'passkeys.json')).some((p) => typeof p.vault === 'string')) return e;
+    if (!file || file.account || this.freshVault(e.id) || (await this.passkeys(e.id)).some((p) => typeof p.vault === 'string')) return e;
     this.log(`${e.name}'s server device could not be opened any more (no passkey of theirs seals its keys): removed, for a new one`);
     await this.remove(e.id);
     return null;
@@ -536,6 +595,8 @@ export class ServerDevices {
   async remove(id: string): Promise<void> {
     await this.stop(id);
     this.fresh.delete(id);
+    // Its passkeys' wraps of its vault key, where they are its person's account's (0713): that vault goes with it.
+    await (await this.storeOf(id).catch(() => null))?.wrap(null).catch((e: Error) => this.log(`a server device's passkeys' wraps not taken away: ${e.message}`));
     await this.inTurn(LIST, async () => {
       this.entries = this.entries.filter((e) => e.id !== id);
       await this.save();
@@ -595,50 +656,71 @@ export class ServerDevices {
     for (const f of LIST_FILES) this.lists.delete(`${id}/${f}`);
   }
 
-  passkeys(id: string): Promise<Passkey[]> {
-    return this.readList<Passkey>(id, 'passkeys.json');
+  /** The passkeys that sign in to a server device: its own, or its person's account's (0713), a copy to read. */
+  async passkeys(id: string): Promise<Passkey[]> {
+    const store = await this.storeOf(id);
+    return store ? store.list() : this.readList<Passkey>(id, 'passkeys.json');
   }
 
   /** A passkey added; `vault`, `prf`: the server device's vault key wrapped by its PRF (0709), so that it opens the server device's keys. */
   addPasskey(id: string, p: Passkey, o: { vault?: Buffer | null; prf?: Buffer | null } = {}): Promise<void> {
     return this.inTurn(id, async () => {
-      const list = (await this.passkeys(id)).filter((x) => x.id !== p.id);
       const { vault: _, ...rest } = p;
-      list.push(o.vault && o.prf ? { ...rest, vault: wrapServerDevice(id, o.vault, o.prf, passkeyWrap(p.id)) } : rest);
-      await this.writeList(id, 'passkeys.json', list);
+      const kept: Passkey = o.vault && o.prf ? { ...rest, vault: wrapServerDevice(id, o.vault, o.prf, passkeyWrap(p.id)) } : rest;
+      const store = await this.storeOf(id);
+      if (store) await store.add(kept);
+      else await this.writeList(id, 'passkeys.json', [...(await this.passkeys(id)).filter((x) => x.id !== p.id), kept]);
       if (o.vault && o.prf) this.fresh.delete(id);
     });
   }
 
   /**
-   * A passkey removed (never the last), with the sessions it signed in, but `keep`'s (the asking one). `taken`: removed
-   * from the account it is also of (0709), so from here whatever is left.
+   * A passkey removed (never the last), from wherever its person's passkeys are kept (0713: their account's, where they
+   * have one, which it approved for too), with the sessions it signed in, but `keep`'s (the asking one).
    */
-  async removePasskey(id: string, credential: string, o: { keep?: string; taken?: boolean } = {}): Promise<void> {
+  async removePasskey(id: string, credential: string, o: { keep?: string } = {}): Promise<void> {
     const ended = await this.inTurn(id, async () => {
+      const store = await this.storeOf(id);
       const list = await this.passkeys(id);
-      if (!o.taken && list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here: add another first');
+      if (list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here: add another first');
       // Nor the last that opens the server device's keys (0709), where no account's key does: nothing would start it again.
       const file = await readServerDeviceVault(this.dir(id)).catch(() => null);
-      if (!o.taken && file && !file.account && list.some((p) => p.id === credential && p.vault) && !list.some((p) => p.id !== credential && p.vault)) {
+      if (file && !file.account && list.some((p) => p.id === credential && p.vault) && !list.some((p) => p.id !== credential && p.vault)) {
         throw new Error('This is your only passkey that opens your keys here: add another first');
       }
-      await this.writeList(id, 'passkeys.json', list.filter((p) => p.id !== credential));
+      if (store) await store.remove(credential);
+      else await this.writeList(id, 'passkeys.json', list.filter((p) => p.id !== credential));
       // And wherever it signed in, but where it is being removed from: whoever had it is signed out.
-      const keep = o.keep ? hashOf(o.keep.replace(/^[0-9a-f]{16}\./, '')) : null;
-      const sessions = await this.readList<Session>(id, 'sessions.json');
-      const left = sessions.filter((s) => s.credential !== credential || s.hash === keep);
-      if (left.length === sessions.length) return false;
-      await this.writeList(id, 'sessions.json', left);
-      return true;
+      return this.endSignedInBy(id, credential, o.keep);
     });
     if (ended) await this.sessionsEnded(id);
+  }
+
+  /**
+   * A passkey removed from `person`'s account by an act of their identity (0713: the account's passkeys are their server
+   * device's): the sessions it signed in to their server device ended, as where it is removed there.
+   */
+  async passkeyGone(person: string, credential: string): Promise<void> {
+    const e = this.byPerson(person);
+    if (!e) return;
+    if (await this.inTurn(e.id, () => this.endSignedInBy(e.id, credential))) await this.sessionsEnded(e.id);
+  }
+
+  /** The sessions a passkey signed in ended, but `keepCookie`'s (the asking one): whether any were. In the server device's turn. */
+  private async endSignedInBy(id: string, credential: string, keepCookie?: string): Promise<boolean> {
+    const keep = keepCookie ? hashOf(keepCookie.replace(/^[0-9a-f]{16}\./, '')) : null;
+    const sessions = await this.readList<Session>(id, 'sessions.json');
+    const left = sessions.filter((s) => s.credential !== credential || s.hash === keep);
+    if (left.length === sessions.length) return false;
+    await this.writeList(id, 'sessions.json', left);
+    return true;
   }
 
   /** The server device and passkey a credential id is for, if any. */
   async findPasskey(credential: string): Promise<{ serverDevice: ServerDeviceEntry; passkey: Passkey } | null> {
     for (const serverDevice of this.entries) {
-      const passkey = (await this.kept<Passkey>(serverDevice.id, 'passkeys.json')).find((p) => p.id === credential);
+      const store = await this.storeOf(serverDevice.id);
+      const passkey = (store ? await store.list() : await this.kept<Passkey>(serverDevice.id, 'passkeys.json')).find((p) => p.id === credential);
       if (passkey) return { serverDevice, passkey: structuredClone(passkey) };
     }
     return null;
@@ -647,6 +729,8 @@ export class ServerDevices {
   /** Note a passkey used (its counter, when). */
   usedPasskey(id: string, credential: string, counter: number): Promise<void> {
     return this.inTurn(id, async () => {
+      const store = await this.storeOf(id);
+      if (store) return store.used(credential, counter);
       const list = await this.passkeys(id);
       const p = list.find((x) => x.id === credential);
       if (!p) return;

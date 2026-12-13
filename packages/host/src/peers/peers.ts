@@ -177,13 +177,13 @@ export interface PeersStatus {
    */
   removed: boolean;
   /**
-   * Removed, with no way back in (0138): this copy may start afresh, a
-   * workspace of its own with this person its owner (startAfresh).
+   * Removed, with no way back in (0138): this copy may be founded again alone, a workspace of its own with this person
+   * its owner (foundAgain, 0740).
    */
-  mayStartAfresh: boolean;
+  mayFoundAlone: boolean;
   /**
    * Never started (0712, step 5): made by a Kuraa from before 0712, it is judged no more and waits for its owner to
-   * begin it again. `mayBegin`: this person is its owner and may (startAfresh), from nothing; else they wait for a link.
+   * begin it again. `mayBegin`: this person is its owner and may (foundAgain, alone), from nothing; else they wait for a link.
    */
   waiting?: { mayBegin: boolean };
   /**
@@ -747,8 +747,8 @@ export class Peers {
     return this.members.redo(op);
   }
 
-  mayStartAfresh(): Promise<boolean> {
-    return this.members.mayStartAfresh();
+  mayFoundAlone(): Promise<boolean> {
+    return this.members.mayFoundAlone();
   }
 
   mayComeBack(): Promise<boolean> {
@@ -771,17 +771,8 @@ export class Peers {
     return this.members.settleAgain();
   }
 
-  startAfresh(): Promise<void> {
-    return this.members.startAfresh();
-  }
-
-  /** Say this person is someone here who lost their identity (0689: continuity.ts). */
-  claim(lost: string): Promise<void> {
-    return this.members.claim(lost);
-  }
-
   /** Founding the workspace again (0688: foundAgain.ts, Host.foundAgain). */
-  founding(): Promise<Founding> {
+  founding(): Promise<Founding | null> {
     return this.members.founding();
   }
 
@@ -790,7 +781,7 @@ export class Peers {
     return this.members.announceFounding(f);
   }
 
-  foundAgain(f: Founding): Promise<void> {
+  foundAgain(f: Founding | null): Promise<void> {
     return this.members.foundAgain(f);
   }
 
@@ -852,8 +843,8 @@ export class Peers {
       workspace: { id: this.node.ws.id, forkedFrom: this.node.ws.forkedFrom },
       devices,
       removed,
-      mayStartAfresh: removed && (await this.mayStartAfresh()),
-      ...((await this.node.policy()).policy.waiting ? { waiting: { mayBegin: await this.mayStartAfresh() } } : {}),
+      mayFoundAlone: removed && (await this.mayFoundAlone()),
+      ...((await this.node.policy()).policy.waiting ? { waiting: { mayBegin: await this.mayFoundAlone() } } : {}),
       mayComeBack: removed && (await this.mayComeBack()),
       ...(removed && (await id.addedBefore()) ? { addedBefore: true as const } : {}),
       people: await this.people(),

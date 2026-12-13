@@ -19,11 +19,11 @@ import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
-import { firstState } from './start.js';
+import { foundedState } from './start.js';
 import { together, type Cut } from './cuts.js';
 import { policyEntry, readRecord, recordKey, signRecord, type MemberRecord, type RecordKind } from './records.js';
 import { WORKSPACE, type Policy } from './policy.js';
-import { boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp, type StartState } from './policyOps.js';
+import { boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import type { KeyPair } from '../keys.js';
@@ -715,12 +715,11 @@ export class Identity {
   }
 
   /**
-   * Whether this copy may start afresh (0138): this device is out of the
-   * workspace (its key dropped, or its person taken out), and its key is still
-   * this person's (not revoked: a computer taken from them starts nothing). Or
-   * (mayBeginAgain) the workspace waits for this person, its owner, to begin it again.
+   * Whether this copy may be founded again alone, in no one's place (0138, 0740): this device is out of the workspace
+   * (its key dropped, or its person taken out), and its key is still this person's (not revoked: a computer taken from
+   * them founds nothing). Or (mayBeginAgain) the workspace waits for this person, its owner, to begin it again.
    */
-  async mayStartAfresh(person: string, key: KeyPair): Promise<boolean> {
+  async mayFoundAlone(person: string, key: KeyPair): Promise<boolean> {
     if (!(await this.workspace()) || !(await this.pin())) return false;
     if (await this.mayBeginAgain(person, key)) return true;
     const self = (await this.deviceKey()).publicKey.toString('hex');
@@ -745,35 +744,24 @@ export class Identity {
   }
 
   /**
-   * Start this copy afresh (0138): a device out of its workspace, with no way
-   * back in (its key blocked for good, or no one left to let it in), goes on
-   * as a workspace of its own, this person its owner. The same workspace id
-   * (what private paths are hashed with, and spaces' ids made from), a new
-   * secret, and a new genesis and its start pinned here, under which the
-   * permissions and spaces go on as they were; no one else is in it, and its
-   * old policy, links and secrets are let go of. Who signs with which key
-   * (signs, vouches, key events) stays on record. The devices of the old
-   * workspace never take it: they hold this device out. Or a workspace waiting
-   * for its owner (0712, step 5: mayBeginAgain) begun again by them, from
-   * nothing: who else was in it and what they might do could only be known by
-   * the old rules, so nothing is carried over; the others come back by a link.
+   * Found the workspace again (0688, 0740), this person its owner: the same workspace id (what private paths are hashed
+   * with, and spaces' ids made from), a new secret, and a new genesis and its start pinned here, under which the
+   * permissions and spaces go on as they were; its old policy, links and secrets let go of, who signs with which key
+   * (signs, vouches, key events) kept. The devices of the old workspace never take it: they hold this device out.
+   *
+   * In the place of `owner`, who lost their identity: given to this person wherever a permission or space named them,
+   * on a device that has just left it, or by someone not in it (0738: the owner's new identity); who else is in it put
+   * back as each comes (Members: the roles kept to give back). Or alone (`owner` null, mayFoundAlone, 0138): a device
+   * out of its workspace with no way back in goes on as a workspace of its own; a workspace waiting for its owner
+   * (0712, step 5) begun again by them, from nothing, as who else was in it could only be known by the old rules.
    * Its genesis.
    */
-  async startAfresh(person: string, key: KeyPair): Promise<string> {
-    if (!(await this.mayStartAfresh(person, key))) throw new Error('Only a device out of its workspace starts it afresh, as the person whose key it still signs with');
-    return this.beginAgain(person, key, null);
-  }
-
-  /**
-   * Found the workspace again (0688): as startAfresh, on a device that has just left it, with the owner's place (`owner`,
-   * who lost their identity) given to this person wherever a permission or space named them. Who else is in it is put
-   * back as each comes (Members: the roles kept to give back). A workspace never started (0712, step 5), from nothing,
-   * as its owner begins it. Its genesis.
-   */
-  async foundAgain(person: string, key: KeyPair, owner: string): Promise<string> {
+  async foundAgain(person: string, key: KeyPair, owner: string | null): Promise<string> {
+    const alone = await this.mayFoundAlone(person, key);
+    if (!owner && !alone) throw new Error('Only a device out of its workspace, or its owner beginning it again, founds it again in no one’s place');
     // Someone in it leaves it first; someone not in it (0738: the owner's new identity) has nothing to leave.
     const policy = await this.policy();
-    if (!(await this.mayStartAfresh(person, key)) && !policy.waiting && policy.role(person)) throw new Error('Only a device that has left its workspace founds it again, as the person whose key it still signs with');
+    if (owner && !alone && !policy.waiting && policy.role(person)) throw new Error('Only a device that has left its workspace founds it again, as the person whose key it still signs with');
     return this.beginAgain(person, key, owner);
   }
 
@@ -789,7 +777,7 @@ export class Identity {
   }
 
   /**
-   * The workspace's policy, links, secrets and base let go of here (startAfresh, foundAgain, leaveFor): who signs with
+   * The workspace's policy, links, secrets and base let go of here (foundAgain, leaveFor): who signs with
    * which key (signs, vouches, key events) stays on record.
    */
   private async letGoOfPolicy(): Promise<void> {
@@ -806,20 +794,13 @@ export class Identity {
   }
 
   /**
-   * The workspace begun again here, this person its owner (startAfresh, foundAgain): a new genesis, and its start
+   * The workspace begun again here, this person its owner (foundAgain): a new genesis, and its start
    * saying the permissions and spaces as they were (`swap`, whose place they take, given to this person), or nothing
    * where the old policy was judged no more (0712, step 5: waiting). Its genesis.
    */
   private async beginAgain(person: string, key: KeyPair, swap: string | null): Promise<string> {
     const old = await this.policy();
-    const named = (list: string[]) => (swap && list.includes(swap) ? [...new Set(list.map((x) => (x === swap ? person : x)))].sort() : list);
-    const state: StartState = firstState(person);
-    if (!old.waiting) {
-      state.perms = [...old.perms].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([path, p]) =>
-        [path, { ...(p.write ? { write: named(p.write) } : {}), ...(p.read ? { read: named(p.read) } : {}), ...(p.space ? { space: p.space } : {}) }]);
-      // Each space made again by this person (its maker the start's owner), its audience as it was.
-      state.spaces = [...old.spaces].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, s]) => [id, { audience: named(s.audience), by: person }]);
-    }
+    const state = foundedState(old, person, swap);
     await this.letGoOfPolicy();
     await this.newSecret();
     await this.secret.applySecret();

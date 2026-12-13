@@ -64,7 +64,15 @@ The owner chose (2026-12-13):
    by a proof of its own.
 2. **The binding.** `kuraa-signs-2` (device key, log, name, `n`), signed by the signing key; `latestBy` for `signs` by
    `n`; the record store keeps the highest. *Built:* one from before is bound anew as the device next says its key.
-3. **Server devices.** The rename, and the server's folder moved.
+3. **Server devices.** The rename, and the server's folder moved. *Built:* `serverDevices.ts`, `ServerDevices`,
+   `ServerDeviceEntry` and the rest; the statement's and key name's `seat` is `server` (a vouch from before read so);
+   the server's `seats/` is `server-devices/`, moved once as it starts, each one's list of workspaces told where they
+   are now; its settings `deviceBackups` and `deviceCredentials` (the names before read from `settings.json`), its
+   flags `--no-device-backups` and `--no-device-credentials` (`--no-seat-devices` gone); a credential's
+   `serverDevice: true`; the page's, `/auth/api/me`'s and `/hub/api/servers`' `serverDevice`. Kept as they were, so
+   what was made still opens: the vault's sealing labels (`kuraa-seat-vault`, `seat\0<id>\0…`) and its keys' names in
+   the sealed store (`seat/<id>/…`); the browser's storage, named by the server device's id alone; and the browser's
+   `browser-seats` list.
 4. **One store.** The account's passkeys and vault folded into its person's server device.
 5. **One of each.** `serverOrigin`, the `/info` fetchers, `AccountAct`, and the two ways a server device is made.
 

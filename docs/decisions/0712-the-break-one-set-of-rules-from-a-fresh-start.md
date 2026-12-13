@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: people
 changes: [0121, 0174, 0504, 0702, 0708, 0711]
 ---
@@ -77,7 +77,7 @@ its own, or a device never confirmed in Settings › You). No one's place change
 5. **The old judging gone**, once the owner's own workspaces have their start: straight after the release carrying 0712,
    not a release later (the owner, 2026-12-13). The module that checks one removed, with the old ways' code (step 2) and
    what step 3 leaves, and a workspace without a start opened only to be begun again by its owner.
-   *Built, to be merged after the release carrying 0712 is published.* The owner chose (2026-12-13) that a workspace not
+   *Built* (in 0.29.1). The owner chose (2026-12-13) that a workspace not
    started by then is **begun again from nothing**: refounding it by carrying its old policy over was turned down, as
    only the old judging could say what that policy was. What went:
    - **The old judging**: versions 12 to 22 and their branches, the `rules` operation (`rulesVersion`, `KNOWN_RULES`,
@@ -111,10 +111,27 @@ its own, or a device never confirmed in Settings › You). No one's place change
    Left as they were: the base's order named by its owner (3.1), what anyone ever made an admin, and links made before a
    start letting no one in. The clock's word on the workspace's secret where the base has no order yet (0517) is still
    read: it is how a workspace with no base orders its secrets, not an old way of judging. The identities' `kuraa-id`
-   lines, an identity on several devices (`only` false) and the server's paths for older keys, sealing and codes are in
-   person.ts, holder.ts and the server, being reworked apart: they go with that work. **Protocol** stays 24, the oldest
+   lines, an identity on several devices (`only` false) and the server's paths for older keys, sealing and codes were in
+   person.ts, holder.ts and the server, being reworked apart (0719), and went after it, below. **Protocol** stays 24, the oldest
    synced with too: the protocol already shut out every device from before starts (23), and nothing said between
    devices changed; a device of 24 that still judges by the old rules reads a policy as this one does, from its start.
+
+   **What step 5 left, gone** once 0719 was merged. *Built:*
+   - **The identity's line** (`kuraa-id:`, kept for tests alone since 0702): `exportPerson`, `importPerson`,
+     `youOfLine`, `readIdentityLine` and the pairing words' kind `identity`. Tests make another device as the app does,
+     vouched for by the holder (`keepVouched`); what a holder hands with its vouch is read by `youOf`. Anything typed
+     where a recovery key is taken that is not one is still refused, saying why.
+   - **An identity on several devices** (`only`): no longer kept, read or said (`PersonInfo`). The holder keeps it
+     alone, and never follows a move from its key it did not make, whatever its file says; *Keep it only here*
+     (`/api/person/keep-here`, `keepOnlyHere`) gone, `stopMove` making its own move.
+   - **The server's paths for older keys**: a device naming no box key, from before statements, is not vouched for
+     (signing in, moving an identity in, an act), told to update, as no such vouch makes a device since this break; a
+     browser's present key (0174) no longer signed for; server devices' folder no longer moved from `seats/` (0713),
+     which every server since 0.29.0 has moved as it started. Kept, as a server updating from 0.29 may still hold
+     their data, each moved only as its person comes back: an account's or server device's keys not yet sealed by a
+     passkey (0709) or kept unsealed from before 0702's M2, an account's recovery key from before 0702 (dropped as
+     read), settings named for seats, server devices of the kinds before 0702 (not taken), and passkeys joined to an
+     account's (also how accounts turned off and on again are joined).
 
 ## Decided as it was planned
 

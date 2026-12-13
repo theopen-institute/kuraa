@@ -159,6 +159,8 @@ export interface PersonInfo {
   keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; stated?: boolean; seen?: number | null; within?: string | null }[];
   /** This device's key was revoked by your identity, from another device of yours (0433): it signs in again to come back. */
   removed?: boolean;
+  /** Under the app with no key store (0576): this device's own keys, and its credentials, kept in files. */
+  keysInFiles?: boolean;
 }
 
 /**

@@ -1062,6 +1062,11 @@ export interface PersonInfo {
    * here or any workspace's records say: signing in again (POST /api/person/again) gives it a new one.
    */
   removed: boolean;
+  /**
+   * This device's own keys (its signing and box keys, the settings keys, its workspaces' device keys) and its credentials
+   * are kept in files: under the app, with no key store to keep them (0576; the identity's own, in memory: keyHere).
+   */
+  keysInFiles?: true;
 }
 
 /**
@@ -1081,6 +1086,7 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
     identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, only: holdsIdentity(p) && p.only === true, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(await movedWithoutSeen(p, file)), ...(holdsIdentity(p) && backupNamed(p.events) === null ? { renew: true as const } : {}) },
     keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, stated: of.get(key)?.stated ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
     removed,
+    ...(identityHome(file) === 'memory' ? { keysInFiles: true as const } : {}),
   };
 }
 

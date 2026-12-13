@@ -750,6 +750,8 @@ const vouchedOn = (k: string) => {
             </p>
             <AccountPasskeys v-if="me.identity.keyHere === null && account && person?.account" :account="person.account" :email="account.email" />
             <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
+            <!-- No key store (0576): this device's own keys in files, said where the line above about the identity's does not. -->
+            <p v-if="me.keysInFiles && me.identity.keyHere !== 'memory'" class="menu-facts" data-testid="keys-in-files">{{ S.account.keysInFiles }}</p>
             <!-- Renamed while its key is in the system's key store (0578): said by it once you confirm it is you. -->
             <div v-if="me.identity.nameToSay" class="account-warning" data-testid="name-to-say">
               <p class="menu-facts">{{ S.account.nameToSay(me.identity.name) }}</p>

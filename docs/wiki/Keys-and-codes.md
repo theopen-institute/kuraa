@@ -15,7 +15,8 @@ this page is the inventory.
   ([0576](../decisions/0576-this-devices-keys-in-the-key-store.md)).
 - **No key store** where there is no app: a server, the command line, `pnpm dev` (which reads the Mac's Keychain items
   the app made, but keeps what it makes in files), and Linux with no Secret Service running. There the files keep the
-  whole key, readable only by the account that runs Kuraa.
+  whole key, readable only by the account that runs Kuraa, and Settings › You says so; your identity's own key is then
+  kept only until Kuraa closes, never in a file.
 - **A workspace's own state** is in its git folder, `.git/kuraa/`, which since
   [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md) is beside the folder, in
   `~/.kuraa/repositories/<name>.git/`, not in it: a copied, zipped or shared workspace folder carries no key. A coder's

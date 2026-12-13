@@ -1,15 +1,18 @@
 ---
-status: proposed
+status: in progress
 area: people
 ---
-# 0073 · Sealed spaces: kept and passed on by devices that cannot read them (proposed)
+# 0073 · Sealed spaces: kept and passed on by devices that cannot read them
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
 > Changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md) and [0710](0710-work-on-your-server-runs-to-its-end.md).
 <!-- /made -->
 
-**Status: proposed; amended 2026-12-13 after [0702](0702-one-holder-and-devices.md), its questions decided by the
-owner the same day (*Decided*): sealing universal, not a workspace's option. Nothing here is built.** It adds to
+**Status: in progress (step 0 built); amended 2026-12-13 after [0702](0702-one-holder-and-devices.md), its questions decided by the
+owner the same day (*Decided*): sealing universal, not a workspace's option. Its keys came with 0702's break (step 0),
+and [0709](0709-a-servers-keys-open-only-while-you-are-there.md) and [0710](0710-work-on-your-server-runs-to-its-end.md)
+built part of a server that is your device reading only while you are there ahead of it; nothing is sealed yet. Its
+plan was made specific, and the questions it left open decided, the same day (*Decided*, 9 to 14; *Order of work*).** It adds to
 [0066](0066-permissions-without-a-centre.md) (spaces) and [0072](0072-ranks-devices-and-changes-not-kept.md). Once
 built, it replaces [0110](0110-the-owner-reads-everything.md) (the owner and the workspace's servers read every space)
 and [0687](0687-new-private-file.md)'s owner reading Only-you files: the owner reads what they are a reader of, unless
@@ -30,7 +33,10 @@ device to be a keeper of spaces they don't access?"*, and *"Could the base repo 
 encrypted in this way to prevent a server from reading anything?"* Then: *"write it up as an amended 0073."* Asked
 the four questions the amended record left open, the owner decided them (*Decided*, below). Then: *"Should encryption be
 introduced as a workspace option, rather than as a universal fact?"*, and, told why not (*Universal, not an option*):
-*"yes, record universal sealing in 0073."* What follows is the record as amended.
+*"yes, record universal sealing in 0073."* Then: *"I want to start building the encryption, sealed spaces, and carrier
+protocols. … investigate what will be needed for that work. Outline a specific plan"*; and, on the recommendations made
+for each question still open: *"yes, record all of these recommendations and start step 0."* What follows is the record
+as amended.
 
 ## What it is for
 
@@ -87,8 +93,10 @@ There is an option of a kind while it comes in: each workspace moves to the rule
 - **Each device has an encryption key.** It is an X25519 key of its own, made on the device and signed by the device's
   signing key, and it is named in the statement that makes the device its person's (0702, *The break*, step 3). The
   first version converted the signing key instead (Ed25519 to X25519). A separate key keeps signing and opening apart,
-  and lets one change without the other.
-  - **It comes with 0702's break, as a convenience.** The break has every holder vouch anew for every device, so
+  and lets one change without the other. *Built:* it is the device's box key (`boxKey.ts`, kept in the key store), which
+  the identity's statement for the device names (`kuraa-device-2`), and from which `who.ts` says where to seal for each
+  device: the box its person's latest statement names, never one a device states itself.
+  - **It came with 0702's break, as a convenience.** The break has every holder vouch anew for every device, so
     the field costs nothing there. Added later it would be a field and a protocol bump, as 0550's `keyName` was, not
     a break: an older device drops what it cannot read and sees less, never more.
 - **Each person has a backup key, derived from their recovery key.** It is an X25519 key derived from the recovery
@@ -100,13 +108,16 @@ There is an option of a kind while it comes in: each workspace moves to the rule
   unrevealed until it is used (pre-rotation, 0066); a derived key reveals nothing of it. Its public half is named in
   the rotation that makes the recovery key, which only the moment that key is in hand can do: at 0702's break, as
   each identity rotates once, and at every recovery after. Later, it would need everyone to give their recovery key
-  again.
+  again. *Built* (`backupKey.ts`; HKDF, `kuraa-backup-key`): named at inception and at each recovery, in the app and in
+  a browser making an account; nothing seals for it, or opens with it, yet.
 - **Each space has a key, by epoch.** The first epoch's key is made with the space. Each later epoch's key seals the
   epoch before it, so whoever holds the current key can open the whole history. A new reader is given one key, not one
   per past epoch. Keybase's per-team keys are chained the same way.
 - **Lockboxes.** Each epoch's key is sealed (libsodium's sealed box) once for the encryption key of every device of
   every reader, and for each reader's backup key. Each sealed copy is a lockbox record (`{space, epoch, for, sealed}`),
   signed by the device that made it. Readers' devices pass lockboxes on among themselves. A carrier (below) needs none.
+  Each says how it is sealed, so that a seal against a quantum computer can come beside it without a break (*Decided*,
+  9).
 - **A new epoch before the next sealing, not at the moment of a removal.** No device seals under an epoch whose
   lockboxes include a key that no longer reads: a reader taken out of the audience or the workspace, or one of a
   reader's devices revoked. Before sealing, it makes the next epoch and its lockboxes. What was sealed before stays
@@ -157,13 +168,15 @@ the role takes no noun: *"Kept sealed on* server*: it knows who is in the worksp
   header and an envelope. It is sealed with the space's key for its epoch, signed by the reader's device that made it,
   and named by its hash and the pack before it. Each reader device's packs for a space form one log, append-only and
   chained. Large packs are carried in blocks of about 1 MiB, each sealed, within the link's largest frame and fetched in
-  part. A pack waits, once opened, until the commits it builds on have come, from its own log or another's.
+  part. A pack waits, once opened, until the commits it builds on have come, from its own log or another's. Packs are
+  not padded (*Decided*, 13); the envelope can carry padding, should a need come.
 - **Syncing with a carrier is by packs, not commits.** A carrier cannot see commits, so devices say which packs of each
   log they have and are given the rest. Readers send packs as they commit, and take packs from a carrier when no reader
   is reachable. Each pack is opened, its bundle fetched into the space's history, and judged by the write gate, as
   anything that comes in is.
-- **Snapshots.** From time to time a reader writes a pack of the whole space at the current epoch, signed, after which
-  carriers may let go of the packs before it.
+- **Snapshots.** From time to time a reader writes a pack of the whole space, its whole history, sealed at the current
+  epoch and signed. A carrier keeps the last two snapshots and the packs after the newer (*Decided*, 11): the latest is
+  the whole space, so a carrier is still a backup, and one bad snapshot loses nothing.
 - **A carrier's checks.** A carrier keeps a pack only if it is signed by a device of a current reader, which it can tell
   from the policy, which servers read (*Decided*). It counts what it keeps against each signer, so a flood
   costs only its maker (0702, principle 6).
@@ -174,6 +187,13 @@ the role takes no noun: *"Kept sealed on* server*: it knows who is in the worksp
   blind peers keep cores they cannot read. That would put a reader device's packs for a space in a Hypercore of its
   own, carried by carriers on the link members already have, on Bare (phones) as on Node. Hand-made frames over the link,
   as the first version had them, are the fallback.
+  - **Kuraa's own carrier, on the link members have**, rather than Holepunch's `blind-peer` service, to be confirmed by
+    the spike: Hypercore already replicates on every link (the policy's base), a carrier must check each pack's signer
+    against the policy, and any member's computer must be able to carry (*Any device a carrier*). `blind-peer` brings a
+    presence on the network, a store and an admission of its own, none of them the policy's.
+  - **A pack log's core has a key of its own**, never the device's signing key: Corestore writes its cores' secret keys
+    into its own storage (0696, *Known limit*). The device binds each of its logs to itself by its own signed word, which
+    carriers check against the policy.
 - **The online copy on a git server** keeps a space's packs as blobs on a ref of its own (`refs/kuraa/packs/<space>`),
   so a git server holds them as it holds anything, unable to read them.
 
@@ -194,16 +214,20 @@ snapshot, a backup) reads it. *Servers read nothing* would hold in name only.
   to do something for you, a run, a publish, an export: the server keeps your key sealed for your devices' encryption
   keys too (each named in its statement, 0702), and the device asking opens it and hands it over the link, for that
   ask. A device merely connected, syncing, is not an ask: the server stays shut for you meanwhile. So someone who
-  keeps their own identity and works in the app runs work on their server without a browser.
+  keeps their own identity and works in the app runs work on their server without a browser. Today an account's vault is
+  sealed for its devices' box keys, but a server device's is not, and a device's signed ask is taken only to add a
+  passkey: the vault sealed for your devices too, and an ask of its own kind, are the carriers' step's.
 - **While you are there**, the server takes in what came while it was shut, and reads, publishes, runs work and serves
   your browsers as a device of yours.
 - **Work you started runs to its end**, at most a day (*Decided*, 7): a run, or a publish, asked for while you were
   there keeps your key while it goes on, after you leave; then the key is forgotten, the work stopped where it is if it
   is not done, and said so. Meanwhile the server reads all you read, not only what the work needs: a key opens what it
-  opens. The day is the step's to tune.
+  opens. The day is the step's to tune. *Built* by 0710, for a server that is your device.
 - **Then it forgets the key**: once your last session has ended, no ask of yours is under way and no work of yours
-  runs, and what it opened goes back to being sealed: nothing of yours stays plain on its disk. How it holds what it
-  opened meanwhile (in memory, or a volume of its own sealed by the same key) is the step's to find, with the spike.
+  runs, and what it opened goes back to being sealed: nothing of yours stays plain on its disk (*Decided*, 10). As it
+  shuts for you, it writes one snapshot of everything of yours, sealed by your key, and deletes the plain copy; as you
+  come back, it opens that snapshot and takes in the packs that came meanwhile. A plain copy it finds as it starts (one a
+  crash left) is deleted first. Between a crash and the next start, your copy is plain on its disk.
 - **A passkey that cannot do PRF** makes no server a device that reads for you: it stays a carrier for you, and you
   work in the app. Nothing falls back to keeping your key where the server could open it alone.
 - **What it does not stop.** Whoever controls the server while you are there, or while work of yours runs, can take
@@ -230,8 +254,11 @@ So carrying is chosen, not owed:
 - **Each device carries within a budget.** Computers carry by default, up to a size; phones do not. With Hypercore, a
   carrier can hold part of a log and fetch only recent packs.
 - **Each space's readers choose how widely it is carried**: by its readers alone (as today, nothing shown to members), by
-  the workspace's carriers, or by servers alone. The defaults are *Not decided*. (A space carried by its readers alone
-  is carried by none of the workspace's servers either, unless it is a reader's device.)
+  the workspace's carriers, or by servers alone. (A space carried by its readers alone is carried by none of the
+  workspace's servers either, unless it is a reader's device.)
+- **By default** (*Decided*, 12): by servers, where the workspace has any; a space read by a group also by members'
+  computers, but only where the workspace has no server; a space of named people, or an Only-you file, by its readers and
+  servers, never by colleagues' computers. Each space's readers widen or narrow it.
 
 ## Rooms through a carrier
 
@@ -309,28 +336,57 @@ usually the owner's own machine: the two go together.
 
 ## Order of work
 
-Each step is a worktree and a merge of its own.
+Each step is a worktree and a merge of its own. Made specific on 2026-12-13, from what the code had then.
 
-0. **With 0702's break (its step 3), as a convenience:** each device's encryption key in the statement that makes it
-   its person's, and each person's backup key, derived from their new recovery key, named in the rotation. Nothing
-   uses them until step 2; everything after this step is additive, a protocol and rules version of its own, with no
-   break.
-1. **A spike:** encrypted Hypercores carried by blind peers on Bare and on an iPhone; the cost of lockboxes and new
-   epochs in a workspace of a few dozen devices.
-2. **Space keys:** epochs chained, lockboxes, a new epoch before sealing, sealing only on a reader's word, the backup
-   key opened on recovery.
-3. **Carriers:** pack logs, snapshots, a carrier's checks, servers as carriers of sealed spaces; packs in the online
-   copy; and with them, a server that is your device reading only while you are there (your key sealed by your passkey
-   and for your devices, opened by a session or an ask from a device of yours, kept by work you started up to a day;
-   shut and carrying while you are away). Not merged without it.
-   With them, **the keys in a process of their own** (*Decided*, 8): the signer that holds them.
-4. **Any device a carrier:** budgets, and each space's readers choosing how widely it is carried.
-5. **Rooms through a carrier.**
-6. **Readers only:** the owner reads what they are a reader of, and servers read only as people's devices (0110 and
-   0687 replaced, a rules version), said where readers and servers are said: *Kept sealed on* server, and the owner no
-   longer named among every file's readers. With it, *the owner reads everything* as a workspace's rule: shown before
-   anyone joins and in every readers line (*You, Cy and the owner*), and put to the readers of each space already there.
-7. **The workspace's own history sealed**, so that a server that is no one's device reads nothing but the policy.
+0. **The keys, and what leaned on everyone reading.**
+   - *Built, with 0702's break:* each device's encryption key (its box key) in the statement that makes it its person's,
+     and each person's backup key, derived from their recovery key, named in the rotation (*Keys*).
+   - *Built:* a run or a render is asked only of a device whose person reads the document (`workElsewhere.ts`,
+     `readersOf`). Before, the asking device left that to the device asked, which refused it, after it had been sent the
+     code, the path and the comments; safe only while the servers asked first read everything.
+   - Device data needs nothing: a shelf holds nothing of a space's documents (0319), runs of a space's documents stay off
+     it, and its frames about a document go to the devices with it open, which read it.
+   - What else leans on servers reading everything changes with step 4: they make the merges, members skip fetching from
+     each other where a server holds their work, they publish from their own copy, and they admit a newcomer by giving
+     them everything at once.
+1. **A spike**, as the policy's base had under Bare (`policy-base-probe.ts`):
+   - pack logs as Hypercores replicated on the link, a carrier on Node, a reader on Bare and on an iPhone;
+   - Hypercore's own block encryption, or each block sealed by Kuraa;
+   - the size of packs of ordinary commits;
+   - the cost of a new epoch and its lockboxes in a workspace of about 40 devices;
+   - how long a server that is your device takes to open its snapshot as you return, for a large workspace (*Decided*,
+     10).
+2. **Space keys.** Epochs chained; lockboxes as signed records passed only among readers' devices, each saying how it is
+   sealed; a new epoch before sealing; sealing only on a reader's word, an audience widened by anyone else a proposal to
+   its readers; the backup key opening lockboxes on recovery. XChaCha20-Poly1305 by sodium, already there (its typings
+   in `vendor.d.ts` widened). Nothing is sealed with them yet.
+3. **Packs between readers.** Bundles made from Kuraa's packfiles (`writePack`, behind a header of the refs and the
+   commits they build on), in an envelope, sealed in blocks of about 1 MiB; a log per space per device; snapshots.
+   Readers exchange them first, so packs are proven before any carrier keeps one.
+4. **Servers as carriers, and a server that is your device sealed while you are away**, not merged without each other.
+   - A server reads no space. It keeps pack logs, checks each pack's signer against the policy and counts it against
+     them; admits a newcomer without giving them content; passes packs on, not commits; merges nothing it cannot read;
+     publishes, runs and renders only as someone's device, while they are there.
+   - On a server that is your device: your copy sealed at rest as you leave, rebuilt as you return (*Decided*, 10); an
+     ask from a device of yours opening it (its vault sealed for your devices' box keys, as an account's is, and an ask
+     of its own kind).
+   - Packs on `refs/kuraa/packs/<space>` in backups to git servers.
+   - **The keys in a process of their own** (*Decided*, 8), built alongside, from a record of its own: how it is asked,
+     and what it shows before signing.
+5. **Readers only:** the owner reads what they are a reader of, and servers read only as people's devices (0110 and
+   0687 replaced), said where readers and servers are said: *Kept sealed on* server, and the owner no longer named among
+   every file's readers. With it, *the owner reads everything* as a workspace's rule: shown before anyone joins and in
+   every readers line (*You, Cy and the owner*), and put to the readers of each space already there.
+6. **Any device a carrier:** budgets, the defaults (*Decided*, 12), and each space's readers choosing how widely it is
+   carried.
+7. **Rooms through a carrier.**
+8. **The workspace's own history sealed**, so that a server that is no one's device reads nothing but the policy, and
+   makes no merges.
+
+**After 0712.** Steps 2's sealing on a reader's word, 4 and 5 change what every device judges. 0712 keeps one set of
+rules, with no version to move to, and its step 5 takes the old judging away straight after the release that carries
+it: these come after that, so that no rule is written for the old judging too. How they come in is *Not decided*.
+Steps 0 and 1, and the keys and packs of steps 2 and 3, can go before.
 
 ## Decided
 
@@ -364,6 +420,35 @@ Of the four questions the amended record left open, the owner, 2026-12-13:
    copy a key. It belongs with step 3: a server's keys opened by a session or an ask, and kept by work you started,
    are the signer's to hold. How it is asked, and what it shows before signing, is for its step.
 
+Of the questions still open, on the recommendations made for each, the owner, 2026-12-13: *"yes, record all of these
+recommendations"*:
+
+9. **Lockboxes against a quantum computer: not now.** Lockboxes go only to readers' devices, over a link whose own
+   exchange (Noise, X25519) a quantum computer could open too, and that link carries readers' plain git: a seal against
+   one would keep nothing the link gives away. Each lockbox says how it is sealed, so that X25519 with ML-KEM can come
+   beside it without a break, sealing only the current epoch's key again, as that opens those before. Looked at again
+   once the link can be sealed so too.
+10. **Your copy on a server that is your device: thrown away as you leave, rebuilt as you return**, from a snapshot
+    sealed by your key and the packs that came meanwhile; a plain copy found as it starts deleted first (*A server that
+    is your device reads only while you are there*). Its known limit: between a crash and the next start, your copy is
+    plain on its disk. Set aside: an encrypted volume (gocryptfs, LUKS), which asks root or FUSE of whoever runs the
+    server and differs by platform, kept as the fallback where returning proves too slow; and sealing git's own store,
+    which asks a storage backend of libgit2's.
+11. **Carriers keep packs until a snapshot**, and a snapshot holds the space's whole history: the last two snapshots and
+    the packs after the newer. A carrier is still a backup; a snapshot sealed at the current epoch opens to no one who
+    stopped reading before it.
+12. **How widely a space is carried, by default:** by servers always, where there are any; a space read by a group by
+    members' computers too, only where the workspace has no server, as many already read it; a space of named people,
+    or an Only-you file, never by colleagues' computers, as *"Ana and Ben's space changes every night"* is what a
+    colleague should not learn. Each space's readers widen or narrow it.
+13. **Packs not padded.** Padding (Padmé) would hide a pack's exact size, at up to 12% more, but not whether a change
+    was small or large; the rhythm of changes, which a carrier sees anyway, says more. An exact size matters to someone
+    holding a file who wants to confirm it was added, which git's compression, and a pack's commits and trees, already
+    blur. The envelope can carry padding, should a need come.
+14. **Audiences not sealed from members.** Every device judges the policy, each space's rules among it, and servers read
+    it: hiding audiences would mean sealing the policy by space and judging what cannot be seen. Colleagues see who reads
+    a space, as now.
+
 ## Elsewhere
 
 None of the parts is new; the whole is.
@@ -384,11 +469,8 @@ A plain `git clone` of a carrier gets sealed blobs. A remote helper that opens p
 
 ## Not decided
 
-- **How widely a space is carried by default:** for spaces read by a group, and for those read by named people or one
-  person alone.
-- **Audiences sealed from members** who do not read a space. Servers read the policy (*Decided*), so this would hide
-  who reads what from colleagues, not from servers.
-- **Lockboxes sealed against a quantum computer too** (X25519 with ML-KEM), for readers' devices, which keep them for
-  good.
-- **Packs padded to sizes in steps**, so their sizes say less.
-- How long a carrier keeps packs every reader has: for good (a backup), or until a snapshot.
+- **How sealing's rules come in after 0712**, which keeps one set of rules with no version to move to (*Order of work*,
+  *After 0712*). Recommended: the owner's device marks the workspace sealed by a policy operation, from which every
+  device judges by them, the old way's code going once the owner's own workspaces carry it, as 0712's step 5 does; the
+  other way, a protocol every device must speak, would stop every workspace at once.
+- **The keys' own process:** how it is asked, and what it shows before signing (step 4, a record of its own).

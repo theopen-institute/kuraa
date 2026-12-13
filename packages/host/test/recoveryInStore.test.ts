@@ -83,8 +83,9 @@ describe('the recovery key in the key store (0577)', () => {
     expect(readRecoveryLine(line).name).toBe('Ada');
     expect(kept.get(f.keyStore as string)).toBe(secretOfLine(line));
     expect(readFileSync(recoveryFile(), 'utf8')).not.toContain(secretOfLine(line));
-    // I have it saved: the file and the store's copy both gone.
+    // I have it saved: asked that it is me first (0702, low), then the file and the store's copy both gone.
     await recoverySaved();
+    expect(asked).toEqual(['use your recovery key', 'remove your recovery key from this device, as you saved it elsewhere']);
     expect(existsSync(recoveryFile())).toBe(false);
     expect(kept.has(f.keyStore as string)).toBe(false);
     expect(await recoveryState()).toBe('saved');

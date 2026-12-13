@@ -138,7 +138,7 @@ export const spaceIdFor = (workspace: string, maker: string, nonce: string) => s
  * reads what, its links, its owner, its computers. Under rules 14, signed by a key a server holds, they count only
  * where its own word allowed them (`heldKey`), as does a join by a link such a key granted.
  */
-export const CHANGES_WORKSPACE: ReadonlySet<PolicyOp['t']> = new Set(['grant', 'revoke', 'unlink', 'owner', 'rule', 'perm', 'space', 'drop', 'publish', 'unpublish']);
+export const CHANGES_WORKSPACE: ReadonlySet<PolicyOp['t']> = new Set(['grant', 'revoke', 'unlink', 'owner', 'rule', 'perm', 'space', 'drop', 'publish', 'unpublish', 'rules']);
 
 /** Make an operation, signed with a person's signing key. */
 export function makeOp(workspace: string, op: PolicyOp, parents: string[], key: KeyPair): PolicyEntry {

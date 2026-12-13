@@ -154,12 +154,13 @@ async function main(): Promise<void> {
   const { initWorkspace, joinWorkspace, startNotesHost } = notesHost;
   const bootstrap = env.KURAA_BOOTSTRAP ? env.KURAA_BOOTSTRAP.split(',') : undefined;
   const file = notesHost.personFile();
+  const keys = new notesHost.PersonKeys(file);
   const person = (await notesHost.readPerson(file)) ?? (await notesHost.createPerson(env.KURAA_PERSON_NAME ?? 'Notes', file));
   const signing = await notesHost.signingKey(notesHost.signingFile(file));
   // Joined where the folder is not there yet; else made a workspace where it is not one yet (the app may have made the
   // folder, and its first notes, before its host first started).
   if (!existsSync(dir) && env.KURAA_INVITE) {
-    await joinWorkspace({ dir, invitation: env.KURAA_INVITE, name: env.KURAA_DEVICE_NAME ?? 'notes', person, signing, bootstrap, log: say });
+    await joinWorkspace({ dir, invitation: env.KURAA_INVITE, name: env.KURAA_DEVICE_NAME ?? 'notes', person, signing, bootstrap, keys, log: say });
   } else if (!existsSync(join(dir, '.git'))) {
     mkdirSync(dir, { recursive: true });
     await initWorkspace(dir, env.KURAA_WORKSPACE_NAME ?? 'Notes', { notes: true });
@@ -168,6 +169,7 @@ async function main(): Promise<void> {
     dir,
     types: [pandocMarkdown],
     peers: { person, signing, bootstrap: bootstrap as never },
+    keys,
     identity: { name: person.name, email: '' },
     ...(env.KURAA_COMMIT_MS ? { commitMs: Number(env.KURAA_COMMIT_MS) } : {}),
     changed: (paths) => tell({ changed: paths }),

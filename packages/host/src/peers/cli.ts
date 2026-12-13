@@ -38,7 +38,7 @@ import { WORKSPACE } from './policy.js';
 import { changersFor } from './changers.js';
 import type { Person } from './person.js';
 import type { KeyPair } from '../keys.js';
-import { createPerson, personFile, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, signingFile, signingKey } from './person.js';
+import { createPerson, PersonKeys, personFile, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, signingFile, signingKey } from './person.js';
 import { revokeKey } from './revoked.js';
 import { boxKeys } from '../boxKey.js';
 import { isHexKey } from './shapes.js';
@@ -166,7 +166,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
     }
     case 'join': {
       if (!arg) throw new Error('Usage: kuraa-host join <invite link> --dir <new folder>');
-      const r = await joinWorkspace({ dir: values.dir === '.' ? 'workspace' : values.dir!, invitation: arg, name: values.name, bootstrap: values.bootstrap, relays: values.relay, log: (m) => say(`[kuraa] ${m}`) });
+      const r = await joinWorkspace({ dir: values.dir === '.' ? 'workspace' : values.dir!, invitation: arg, name: values.name, bootstrap: values.bootstrap, relays: values.relay, keys: new PersonKeys(personFile()), log: (m) => say(`[kuraa] ${m}`) });
       say(`Now run: kuraa-host --dir ${r.dir}`);
       return;
     }

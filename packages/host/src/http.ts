@@ -14,7 +14,7 @@ import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import sirv from 'sirv';
 import type { ChunkRef } from '@kuraa-writer/run-kit';
-import { personFileOf, type Host } from './host.js';
+import type { Host } from './host.js';
 import type { PersonHere } from './person-scope.js';
 import type { RunDescription } from './runner.js';
 import { isoTime } from './repository.js';
@@ -659,11 +659,11 @@ const historyRoutes: Route[] = [
 // You on this computer (peers/person.ts, 0035), where the one running the host uses it
 // (managePerson: a hub on loopback, 0047): this computer's signing key, your identity if it is here, and your keys
 // the workspace knows of.
-/** person.ts and holder.ts, their acts on keys bound to the host's person (personAt, 0479): never a default, which would be the first person's. */
-export const personKeys = async (host: Pick<PersonHere, 'options'>) => {
+/** person.ts and holder.ts, their acts on keys bound to the host’s person (PersonKeys, 0479): never a default, which would be the first person's. */
+export const personKeys = async (host: Pick<PersonHere, 'keys'>) => {
   const m = await import('./peers/person.js');
   const holder = await import('./peers/holder.js');
-  return { ...m, ...holder, ...m.personAt(personFileOf(host)) };
+  return { ...m, ...holder, ...host.keys };
 };
 export const hostPerson = async (host: PersonHere) => {
   if (!host.options.managePerson) throw new HttpError(404, 'Your identity is managed only on the computer running this host, while it is not open to the network');
@@ -707,7 +707,7 @@ export const youSource = async (host: PersonHere) => (await host.person.youSourc
  * this device no longer its. Where the server cannot be told, said in the log (what it kept acts as no one now).
  */
 async function serverLeft(host: PersonHere): Promise<void> {
-  const file = personFileOf(host);
+  const file = host.keys.file;
   const account = await readAccount(file);
   const p = await (await personKeys(host)).readPerson();
   if (!account || !p) return;
@@ -759,7 +759,7 @@ const personRoutes: Route<PersonHere>[] = [
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this device');
     // Where a server keeps your identity (0702): the new device signs in with your passkey there, and is vouched for.
-    if (!keys.holdsIdentity(p) && (await readAccount(personFileOf(host)))) throw new HttpError(409, 'Your identity is kept on your server: sign in on the new device with your account there, and it is added to your devices');
+    if (!keys.holdsIdentity(p) && (await readAccount(host.keys.file))) throw new HttpError(409, 'Your identity is kept on your server: sign in on the new device with your account there, and it is added to your devices');
     // Asked for (pasted, 428) before the words are spent, where this device has not its key.
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
     await askByWords(host, res, typed, 'device', {
@@ -865,16 +865,16 @@ const personRoutes: Route<PersonHere>[] = [
     const held = await keys.readPerson();
     // Where a server keeps your identity (0702: the server as holder, wholly): the removal signed there, after your
     // passkey on its page, which names the device; its key never lent.
-    if (held && !keys.holdsIdentity(held) && (await readAccount(personFileOf(host)))) {
+    if (held && !keys.holdsIdentity(held) && (await readAccount(host.keys.file))) {
       const name = (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0] ?? null;
-      const r = await accountAct(req.headers, personFileOf(host), { kind: 'revoke', key, name, lost: elsewhere === true });
+      const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true });
       if (!r?.revoked || r.revoked.key !== key) throw new HttpError(502, 'Your server did not sign the removal');
       await keysDo(async () => keys.keepRevoked(r.revoked!));
     } else await keys.identityAct('remove a device from yours', () => keysDo(async () => {
       await keys.revokeKey(key, { lost: elsewhere === true });
       // The server keeping your identity told too (0611), by the key in hand for this act.
       const p = await keys.readPerson();
-      if (p) await tellDeviceGone(personFileOf(host), p.id, key, await keys.identityKey(p), (m) => host.log(m));
+      if (p) await tellDeviceGone(host.keys.file, p.id, key, await keys.identityKey(p), (m) => host.log(m));
     }));
     // Said first (the device is out, and so never sent the secret), then, if it may be in someone else's hands
     // (0433), each workspace it is in made a secret anew, so it can no longer find the others.
@@ -884,7 +884,7 @@ const personRoutes: Route<PersonHere>[] = [
       // What your other devices share, sealed with a key it does not have (0454; 0453, M2).
       await settingsKeyAnew(host, [key]);
       // And the server keeping your identity given the new secret, for the devices that sign in after (0702, M11).
-      await handYouAgain({ personFile: personFileOf(host), source: () => youSource(host).then((y) => y ?? null), signing: () => keys.signingKey(), log: (m) => host.log(m) });
+      await handYouAgain({ personFile: host.keys.file, source: () => youSource(host).then((y) => y ?? null), signing: () => keys.signingKey(), log: (m) => host.log(m) });
     }
     send(res, 200, { person: await hostPerson(host) });
   }),
@@ -1049,10 +1049,10 @@ const personRoutes: Route<PersonHere>[] = [
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this computer');
     // Where a server keeps your identity (0702): your name kept there, and this device's vouch signed anew under it.
-    if (!keys.holdsIdentity(p) && (await readAccount(personFileOf(host)))) {
+    if (!keys.holdsIdentity(p) && (await readAccount(host.keys.file))) {
       const signing = await keys.signingKey();
-      const box = (await boxKeys(personFileOf(host))).publicKey.toString('hex');
-      const r = await accountAct(req.headers, personFileOf(host), { kind: 'name', name: p.name, key: signing.publicKey.toString('hex'), box });
+      const box = (await boxKeys(host.keys.file)).publicKey.toString('hex');
+      const r = await accountAct(req.headers, host.keys.file, { kind: 'name', name: p.name, key: signing.publicKey.toString('hex'), box });
       if (!r?.vouched) throw new HttpError(502, 'Your server did not sign your name');
       await keysDo(async () => void (await keys.keepVouched(r.vouched, { key: signing, pending: false, box })));
       await personChanged(host);
@@ -1234,7 +1234,7 @@ const pairingRoutes: Route<PersonHere>[] = [
         }
         // Your settings' workspace, and the key they are sealed with, as the holder has them (0205, 0454).
         const you = keys.youOf(r.you);
-        if (you?.seal) await keepSealKey(you.seal, personFileOf(host));
+        if (you?.seal) await keepSealKey(you.seal, host.keys.file);
         if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
         await personChanged(host);
         host.log('this device was vouched for by your identity’s holder (0454)');

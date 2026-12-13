@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddAnswer } from '../src/peers/serverAdd.js';
-import type { Person } from '../src/peers/person.js';
+import { PersonKeys, type Person } from '../src/peers/person.js';
 
 const answers: AddAnswer[] = [];
 vi.mock('../src/peers/serverAdd.js', async (original) => ({
@@ -51,7 +51,7 @@ async function setUp() {
   };
   kept[KEY] = sealServer(key, { name: 'kuraa.mateo.lol', key: KEY, at: AT, newWorkspaces: true, paired: 1, role: 'owner' });
   const ada = { name: 'Ada', id: 'ee'.repeat(32), publicKey: Buffer.alloc(32), secretKey: Buffer.alloc(64, 1) } as unknown as Person;
-  const servers = new YourServers({ store: () => store, person: async () => ada, personFile, redeem: async () => '', bootstrap: () => undefined, log: () => undefined });
+  const servers = new YourServers({ store: () => store, person: async () => ada, keys: new PersonKeys(personFile), redeem: async () => '', bootstrap: () => undefined, log: () => undefined });
   /** The entry as sealed in the store, opened. */
   const sealed = () => openServer(key, KEY, kept[KEY]!);
   return { servers, sealed, changes };

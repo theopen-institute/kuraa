@@ -31,6 +31,7 @@ import { gate, type GateContext } from '../src/peers/gate.js';
 import { lanTag, saidBy } from '../src/peers/lan.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { roomLeadText } from '@kuraa-writer/kernel/signed';
+import { PersonKeys, personFile } from '../src/peers/person.js';
 
 const WS = 'ab'.repeat(16);
 
@@ -480,7 +481,7 @@ describe('a stream between devices', () => {
     const dir = tmp('serve');
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'commit', '-q', '--allow-empty', '-m', 'Base');
-    const node = new PeerNode({ dir, git: repositoryAt(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', log: () => undefined });
+    const node = new PeerNode({ dir, git: repositoryAt(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', keys: new PersonKeys(personFile()), log: () => undefined });
     const serve = (key: string) => {
       const stream = new PassThrough();
       (node as unknown as { serveGit(l: unknown, s: string, p: string, d: Duplex): void }).serveGit({ key, accepted: true }, 'git-upload-pack', '', stream);
@@ -603,7 +604,7 @@ describe('a device closed while it starts', () => {
     const dir = tmp('closing');
     git(dir, 'init', '-q', '-b', 'main');
     const port = await freePort();
-    const node = new PeerNode({ dir, git: repositoryAt(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', log: () => undefined, peerPort: port, lan });
+    const node = new PeerNode({ dir, git: repositoryAt(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', keys: new PersonKeys(personFile()), log: () => undefined, peerPort: port, lan });
     (node as unknown as { key: Key }).key = crypto.keyPair();
     const inner = node as unknown as { startTcp(): Promise<void>; tcp: unknown; lan: unknown };
     return { node, inner, port };

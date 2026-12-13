@@ -148,6 +148,10 @@ export class GitProgram {
     const gitDir = await this.git.gitDir();
     const child = spawnGit([...uploadPackArgs(o.hidden), 'upload-pack', '--strict', '--timeout=600', gitDir], { env: uploadPackEnv(), detached: false });
     child.stderr.resume();
+    // Git gone (done, killed, or its time up) while the device still sends: what it writes then fails (EPIPE), and is
+    // no error of the host's. Unhandled, it would end the host.
+    child.stdin.on('error', () => undefined);
+    child.stdout.on('error', () => undefined);
     stream.pipe(child.stdin);
     child.stdout.pipe(stream);
     stream.on('error', () => child.kill());

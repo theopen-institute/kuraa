@@ -53,7 +53,7 @@ async function owner(): Promise<RunningHost> {
   // Her file given, so that her device states itself as hers, with the box key kept beside it (0702).
   const personFile = join(tmp('person'), 'person.json');
   const ada = await (await personKeys()).createPerson('Ada', personFile);
-  const h = await startHost({ dir, invites: {}, timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 }, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada, personFile } });
+  const h = await startHost({ dir, keys: new (await personKeys()).PersonKeys(personFile), invites: {}, timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 }, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada } });
   running.push(h);
   await h.host.peersForInvites();
   return h;

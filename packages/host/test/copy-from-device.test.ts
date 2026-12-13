@@ -3,6 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { PersonKeys, personFile } from '../src/peers/person.js';
 
 // The device copied from, as a node here sees it: it lets this one in after `acceptAfter` ms, and serves no git for
 // its first fetch (still weighing the vouch), then does.
@@ -38,6 +39,7 @@ describe('a copy from a device (0445)', () => {
       dir,
       workspace: { id: 'w', secret: 's', forkedFrom: null, genesis: null, branch: 'main', records: [] },
       from: { key: device.key, name: 'Laptop' },
+      keys: new PersonKeys(personFile()),
       // Let in at 150 ms, the first fetch failing at 250 ms: past this wait, but not past the copy's time.
       timeoutMs: 200,
     });

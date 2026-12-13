@@ -17,7 +17,7 @@ import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
 import { serveRenderTool } from './render-page.js';
 import { serveComponentFile } from './component-packages.js';
-import { identityAct, type PersonAt } from './peers/person.js';
+import { identityAct, type PersonKeys } from './peers/person.js';
 import type { YouKeeper } from './youStore.js';
 import type { YourServers } from './yourServers.js';
 import type { ServerSettingsChange } from './peers/serverAdd.js';
@@ -62,7 +62,7 @@ export interface HubOwn {
   you(): YouKeeper | null;
   /** Your servers (0442), where your settings are kept. */
   servers(): YourServers | null;
-  keys(): PersonAt;
+  keys(): PersonKeys;
   readOwnIds(): Promise<void>;
   shown(w: HubWorkspace): ShownWorkspace;
   deviceServers(): Promise<unknown>;
@@ -413,6 +413,10 @@ const serverRoutes: HubRoute[] = [
     if (!servers) return;
     const b = await readChecked(c.req, body({ code: z.string({ error: 'The words the server shows' }).max(200, { error: 'The words the server shows' }) }));
     return send(c.res, 201, { server: await servers.pair(b.code) });
+  }),
+  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/workspaces$/, 'owner', async (c) => {
+    if (!serversOr404(c)) return;
+    return send(c.res, 200, { workspaces: await c.hub.workspacesForServer(c.params[0]!) });
   }),
   route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/add\/([a-z0-9-]+)$/, 'owner', async (c) => {
     if (!serversOr404(c)) return;

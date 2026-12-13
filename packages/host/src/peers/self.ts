@@ -7,12 +7,11 @@ import { stat } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
-import { join } from 'node:path';
 import { boxKeys } from '../boxKey.js';
 import type { Identity } from './identity.js';
 import { adoptLog, movedWithout, newerLog } from './holder.js';
 import { RecoveryKeyUsed } from './keyRecords.js';
-import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedHere, personFile, readPerson, signingFile, signingKey, type Person, type Vouched } from './person.js';
+import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedHere, readPerson, signingFile, signingKey, type Person, type PersonKeys, type Vouched } from './person.js';
 import { revokedFile, revokedKeys } from './revoked.js';
 import type { Policy } from './policy.js';
 import { revokeKeyMessage } from './records.js';
@@ -34,8 +33,8 @@ export interface SelfContext {
   vouched(): Vouched | undefined;
   signing(): KeyPair | undefined;
   revokedFile(): string | undefined;
-  /** Whose device this is, by their identity's file (NodeOptions.personFile); undefined: personFile(). */
-  personFile(): string | undefined;
+  /** Whose device this is: their keys, beside their identity's file (NodeOptions.keys). */
+  keys(): PersonKeys;
   /** The commits this device's branches and spaces are at (tips.ts). */
   branchTips(): Promise<string[]>;
 }
@@ -43,9 +42,9 @@ export interface SelfContext {
 export class Self {
   constructor(private readonly ctx: SelfContext) {}
 
-  /** This device's person's identity file: given (each hub's, 0479), else the one this computer keeps. */
+  /** This device's person's identity file (each hub's, 0479). */
   private file(): string {
-    return this.ctx.personFile() ?? personFile();
+    return this.ctx.keys().file;
   }
 
   /** Said again in the workspace at the next sync (welcomed: nothing could be said before it had the secret). */
@@ -53,14 +52,9 @@ export class Self {
     this.saidFor = '';
   }
 
-  /**
-   * This device's box key (0454), its public half: named in its statement as a device (0702), without which its key is
-   * no device of its person's. Kept beside its person's file; where its person is given in memory with no file of its
-   * own (a test), in the workspace's own folder in git, as this computer's own person's would be another's.
-   */
+  /** This device's box key (0454), its public half: named in its statement as a device (0702). Kept beside its person's file. */
   private async box(): Promise<string> {
-    const file = this.ctx.person() !== undefined && this.ctx.personFile() === undefined ? join(await this.ctx.git().gitDir(), 'kuraa', 'person.json') : this.file();
-    return (await boxKeys(file)).publicKey.toString('hex');
+    return (await boxKeys(this.file())).publicKey.toString('hex');
   }
 
   /** This computer's person's key as last read (from its file, unless given). */

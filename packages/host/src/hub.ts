@@ -90,7 +90,7 @@ import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { identityUnderApp, kuraaHome, personAt, personFile, personHere, type PersonAt } from './peers/person.js';
+import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf } from './peers/person.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
@@ -180,7 +180,7 @@ export interface HubOptions {
    */
   renderPage?: boolean;
   /** For every workspace's host: formats, running code, timings, identity, logging. */
-  hosts?: Omit<HostOptions, 'dir' | 'token' | 'personFile' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'person' | 'run' | 'requests'> & {
+  hosts?: Omit<HostOptions, 'dir' | 'token' | 'keys' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'person' | 'run' | 'requests'> & {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
     run?: Partial<RunOptions>;
   };
@@ -437,6 +437,23 @@ export interface ServerGiven {
   error?: string;
 }
 
+/**
+ * One of the hub's workspaces as a server of yours sees it (0718): whether the server holds it, and, where it does not,
+ * whether you may add it there, and why not where you may not.
+ */
+export interface ServerWorkspace {
+  id: string;
+  name: string;
+  /** The server is in it. */
+  holds: boolean;
+  /** You may add the server to it: its owner, or it syncs with no one yet. */
+  may: boolean;
+  /** Why not, where you may not: it is not open here, or you are not its owner (named where known); or what failed. */
+  why?: 'closed' | 'owner' | 'error';
+  owner?: string;
+  error?: string;
+}
+
 /** What GET /hub/api/workspaces answers. */
 /** A workspace as told to whoever asks (Hub.shown): its folder only to the owner (0047, 0243), as the rest of this computer's folders are. */
 export type ShownWorkspace = Omit<HubWorkspace, 'path'> & { path?: string };
@@ -542,7 +559,7 @@ export class Hub {
   private readonly personDir: string | null;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts), never a default's (0479). */
   readonly personFile: string;
-  private readonly keys: PersonAt;
+  private readonly keys: PersonKeys;
   /** Adding and removing, one at a time. */
   private readonly serial = serialQueue();
   /** Joins under way, by the id the app gave to ask how each is going. */
@@ -568,7 +585,7 @@ export class Hub {
     this.registry = o.registry ?? join(this.rootDir, '.kuraa-workspaces.json');
     this.personFile = o.personFile ?? personFile();
     this.repositories = o.repositories ?? defaultRepositories(this.personFile);
-    this.keys = personAt(this.personFile);
+    this.keys = new PersonKeys(this.personFile);
     // One of the device's own people (0402, 0479): their identity's key and credentials named by their folder in the key store.
     if (o.people) personHere(this.personFile, keyStorePrefix(o.people.folder), (m) => this.log(m));
     this.personDir = o.people ? dirname(this.personFile) : null;
@@ -845,7 +862,7 @@ export class Hub {
       // as you confirm in your browser (0467).
       this.you = new YouKeeper({
         // What a page changes in them signed by this server device's own key, a device of yours (0702).
-        dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? [], serverDevice: { ...serverDeviceYou, signing: async () => this.peerOptions().signing ?? (await this.keys.signingKey()) },
+        dir: this.o.you.dir, keys: this.keys, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? [], serverDevice: { ...serverDeviceYou, signing: async () => this.peerOptions().signing ?? (await this.keys.signingKey()) },
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         changed: () => {
           for (const h of this.hosts.values()) {
@@ -862,7 +879,7 @@ export class Hub {
     } else if (this.o.you && this.owner && !this.o.server) {
       this.you = new YouKeeper({
         // A server device of yours asking for your workspaces (0467): answered by this computer, which can open their list.
-        dir: this.o.you.dir, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerServerDevice(asker, ask) }), types: this.o.hosts?.types ?? [],
+        dir: this.o.you.dir, keys: this.keys, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerServerDevice(asker, ask) }), types: this.o.hosts?.types ?? [],
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         // pnpm dev's (0582): only read, as the desktop app keeps it.
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
@@ -914,11 +931,8 @@ export class Hub {
       this.yours = new YourWorkspaces({
         // Read where another process keeps your settings (0582): offered here, but noted by that one alone.
         store: () => (you.readable ? you : null),
-        person: async () => {
-          const p = this.peerOptions().person;
-          return p === null ? null : (p ?? (await this.keys.readPerson()));
-        },
-        personFile: this.personFile,
+        person: () => personOf(this.peerOptions(), this.keys),
+        keys: this.keys,
         // Sealed with the key your store says, never one of this computer's own while it waits for it (0660).
         sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         held: () => this.yourWorkspaces.heldHere(),
@@ -934,11 +948,8 @@ export class Hub {
       });
       this.servers = new YourServers({
         store: () => (you.host ? you : null),
-        person: async () => {
-          const p = this.peerOptions().person;
-          return p === null ? null : (p ?? (await this.keys.readPerson()));
-        },
-        personFile: this.personFile,
+        person: () => personOf(this.peerOptions(), this.keys),
+        keys: this.keys,
         sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         // Where your identity is kept on another device, this one asks as itself, vouched for (0473 W1).
         device: async () => {
@@ -1132,7 +1143,7 @@ export class Hub {
     const server = this.o.server ? { person: null } : {};
     // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
-    const fromHub = { personFile: this.personFile, wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
+    const fromHub = { wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
@@ -1199,7 +1210,7 @@ export class Hub {
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
     // The git program beside libgit2 or not, as this hub's person set it (0283), for each repository it opens (0479).
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
-    const base = { ...this.o.hosts, personFile: this.personFile, ...program, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
+    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
@@ -1258,7 +1269,7 @@ export class Hub {
    * followed; a folder on another's history, or whose history is not here, not opened, saying why.
    */
   private async repositoryChecked(e: Entry): Promise<void> {
-    const state = await repositoryState(e.dir);
+    const state = await repositoryState(e.dir, this.repositories);
     if (state.kind === 'moved') {
       await followMove(e.dir);
       this.log(`[${e.id}] its folder was moved, from ${state.from}: its history follows`);
@@ -1297,7 +1308,7 @@ export class Hub {
    */
   private async notePlace(e: Entry): Promise<void> {
     try {
-      const state = await repositoryState(e.dir);
+      const state = await repositoryState(e.dir, this.repositories);
       const repository = state.kind === 'here' ? state.gitDir : undefined;
       const bookmarks = this.o.server ? null : this.platform.get('bookmarks');
       const bookmark = e.bookmark ?? (bookmarks ? await bookmarks.make(e.dir).catch(() => undefined) : undefined);
@@ -1317,7 +1328,7 @@ export class Hub {
    * the same workspace where both say which.
    */
   private async isItsFolder(e: Entry, dir: string): Promise<boolean> {
-    const state = await repositoryState(dir);
+    const state = await repositoryState(dir, this.repositories);
     const noted = async (gitDir: string) => !!e.repository && (await realpath(gitDir).catch(() => gitDir)) === (await realpath(e.repository).catch(() => e.repository));
     if (state.kind === 'moved') return resolve(state.from) === resolve(e.dir) || (await noted(state.gitDir));
     if (state.kind === 'here') return noted(state.gitDir);
@@ -1718,6 +1729,31 @@ export class Hub {
   }
 
   /**
+   * Each of the hub's workspaces as a server of yours sees it (0718), for adding it to several at once: whether it holds
+   * each, and whether you may add it (only a workspace's owner adds a server, 0099; one that syncs with no one yet is
+   * yours to). One not open here, said so.
+   */
+  async workspacesForServer(serverKey: string): Promise<ServerWorkspace[]> {
+    if (!this.servers) throw new HttpError(404, 'Your settings are not kept by this host, so it keeps no servers of yours');
+    await this.opened();
+    return Promise.all(this.entries.map(async (e): Promise<ServerWorkspace> => {
+      const at = { id: e.id, name: e.name };
+      const h = this.hosts.get(e.id)?.host;
+      if (!h) return { ...at, holds: false, may: false, why: 'closed' };
+      if (!h.peers) return { ...at, holds: false, may: true };
+      try {
+        const info = await h.peers.people();
+        const holds = info.servers.some((s) => s.key === serverKey);
+        if (holds || !info.founded || info.managesServers) return { ...at, holds, may: !holds };
+        const owner = info.people.find((p) => p.id === info.owner)?.name;
+        return { ...at, holds, may: false, why: 'owner', ...(owner ? { owner } : {}) };
+      } catch (err) {
+        return { ...at, holds: false, may: false, why: 'error', error: (err as Error).message };
+      }
+    }));
+  }
+
+  /**
    * A workspace of the hub's given by a server of yours to its accounts' people (0698): to addresses at its domains, or
    * those listed; kept (they may not leave it) or not. Links for one person each made here, as you are its admin.
    */
@@ -1883,11 +1919,11 @@ export class Hub {
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
-          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, person, vouched, computer, revokedFile, personFile, lan, personMade } = this.peerOptions();
+          const given = this.peerOptions();
+          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, lan } = given;
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
-          // A server device's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
-          const serverDevice = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(lan !== undefined ? { lan } : {}), ...(personMade ? { personMade } : {}) };
-          joined = await joinWorkspace({ signal: this.stopping.signal, dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...serverDevice, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}), apart: this.apartFor() });
+          // Whom it is for (a server device's, 0170: its own person, or their word for its key, never this computer's; and which computer it is).
+          joined = await joinWorkspace({ signal: this.stopping.signal, dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...deviceFor(given, this.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}), apart: this.apartFor() });
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
@@ -2114,12 +2150,12 @@ export class Hub {
 
   /** A copy from a device of it (copyFromDevice), its node kept for the host; `reachMs`: how long to wait for one to answer. */
   private async copyFromDevices(dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void): Promise<PeerNode | undefined> {
-    const { bootstrap, relays, person, vouched, computer, revokedFile, personFile, signing, lan } = this.peerOptions();
+    const given = this.peerOptions();
+    const { bootstrap, relays, lan } = given;
     const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(src.workspace.id) : undefined;
     const copied = await copyFromDevice({
       signal: this.stopping.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}), ...(tell ? { progress: tell } : {}),
-      ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(signing ? { signing } : {}),
-      ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
+      ...deviceFor(given, this.keys), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
       apart: this.apartFor(),
     });
     return copied.node;
@@ -2222,7 +2258,7 @@ export class Hub {
       if (!info.repoRoot) {
         if (!init) throw new HttpError(400, `${dir} is not a git repository`);
         // A pointer to a history that is not here (0700: a copy from elsewhere): its files made a workspace as any.
-        await dropPointer(dir);
+        await dropPointer(dir, this.repositories);
         await initWorkspace(dir, name?.trim() || basename(dir));
         await this.repositoryBeside(dir);
       }
@@ -2282,7 +2318,7 @@ export class Hub {
    * workspace of one's own, then given a history of its own and nothing of the workspace's sync (0696's `own`).
    */
   private async repositoryFollowed(dir: string, as: CopiedAs | undefined): Promise<HubWorkspace | null> {
-    const state = await repositoryState(dir);
+    const state = await repositoryState(dir, this.repositories);
     if (state.kind === 'moved') {
       await followMove(dir);
       const was = this.entries.find((e) => sameFolder(e.dir, state.from) || resolve(e.dir) === resolve(state.from));

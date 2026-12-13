@@ -23,7 +23,7 @@ import type { Settling } from './baseKeeper.js';
 import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
 import type { DataChannel, PeerData } from './data.js';
-import type { KeysKnown, Person, Vouched } from './person.js';
+import { deviceFor, type KeysKnown, type Person, type Vouched } from './person.js';
 import type { Role } from './policy.js';
 import type { JoinRole } from './policyOps.js';
 import type { KeyPair } from '../keys.js';
@@ -72,8 +72,6 @@ export interface PeerOptions {
   signing?: KeyPair;
   /** Where the keys this computer's person revoked are kept (person.ts, revokedFile): a server device's own, beside its identity. */
   revokedFile?: string;
-  /** Whose device this is, by their identity's file (person.ts): each hub's person on a device several people use (0479). Default: personFile(). */
-  personFile?: string;
   /** How long a device is dialled for, and when the workspace is looked up again while one is missing, in ms (PeerNode; tests). */
   dialMs?: number;
   lookupsMs?: number[];
@@ -358,7 +356,6 @@ export class Peers {
       maxPeers: opts.maxPeers,
       deviceName: opts.deviceName,
       ...(opts.wake ? { wake: opts.wake } : {}),
-      ...(opts.personMade ? { personMade: opts.personMade } : {}),
       dialMs: opts.dialMs,
       lookupsMs: opts.lookupsMs,
       savingBattery: () => host.budget.budget().battery === 'save',
@@ -371,11 +368,10 @@ export class Peers {
       serveDht: opts.serveDht,
       webOrigin: opts.webOrigin,
       direct: opts.direct,
-      computer: opts.computer,
       tunnelAfterMs: opts.tunnelAfterMs,
       ...this.memberOptions(),
     }, this.events);
-    this.members = new Members(this.node, opts, stateDir);
+    this.members = new Members(this.node, { person: opts.person, keys: host.keys }, stateDir);
     this.paths = new PathRules(host, this.node, { adminOp: (op) => this.members.adminOp(op) });
     this.rooms = given.rooms?.(this.node) ?? null;
     // A device opening a document: each component told, to send it what it should have of it now (0062: runs under way).
@@ -465,12 +461,7 @@ export class Peers {
       // What it was given of live editing and of components' data: none, none said or read (0601).
       rooms: this.roomsGiven,
       data: this.makeData !== null,
-      person: this.opts.person,
-      personMade: this.opts.personMade,
-      vouched: this.opts.vouched,
-      signing: this.opts.signing,
-      revokedFile: this.opts.revokedFile,
-      personFile: this.opts.personFile,
+      ...deviceFor(this.opts, this.host.keys),
     };
   }
 

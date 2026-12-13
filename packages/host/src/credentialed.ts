@@ -13,7 +13,8 @@ import { dirname, join } from 'node:path';
 import type { CredentialDeclaration } from '@kuraa-writer/host-kit';
 import type { FeatureCredential } from '@kuraa-writer/host-kit';
 import { plainKeeper, type CredentialKeeper, type KeptCredential } from './credentials.js';
-import { personFileOf, type Host, type HostOptions } from './host.js';
+import type { Host, HostOptions } from './host.js';
+import type { PersonKeys } from './peers/person.js';
 import type { HostFeatures } from './features.js';
 import { checkedFetch } from './network.js';
 
@@ -76,7 +77,9 @@ const serverDeviceKept = (a: Asker): boolean => a.kind === 'features' && (a.decl
 /** What the credentials asked for are read from: a workspace's host, or your identity's routes on a hub (PersonHere). */
 export interface AskerHost {
   readonly features?: HostFeatures;
-  readonly options: Pick<HostOptions, 'managePerson' | 'personFile' | 'deviceBackups' | 'deviceCredentials'>;
+  readonly options: Pick<HostOptions, 'managePerson' | 'deviceBackups' | 'deviceCredentials'>;
+  /** Whose: their keys, beside which their credentials are kept. */
+  readonly keys: PersonKeys;
 }
 
 /** Whether this host is a server device, keeping some of its person's credentials in its own folder on its server (0382, 0385). */
@@ -101,7 +104,7 @@ function featureAskers(host: AskerHost, serverDevice?: string): Asker[] {
     for (const c of f.credentials ?? []) {
       if (serverDevice !== undefined && c.serverDevice !== true) continue;
       const folder = featureFolder(f.id);
-      const keeper = serverDevice !== undefined ? serverDeviceKeeper(join(serverDevice, folder)) : plainAt(personFileOf(host), folder);
+      const keeper = serverDevice !== undefined ? serverDeviceKeeper(join(serverDevice, folder)) : plainAt(host.keys.file, folder);
       out.push({ kind: 'features', folder, id: c.name, feature: f.id, label: f.label, description: f.description ?? '', declared: c, keeper, fetch: checkedFetch(features.networkRule(f.id)) });
     }
   }
@@ -122,7 +125,7 @@ export function askers(host: AskerHost): Asker[] {
     const { deviceBackups: kept, deviceCredentials: paired } = host.options;
     return [...(kept ? backups(serverDeviceKeeper(join(kept.credentials, BACKUP_TOKENS))) : []), ...(paired ? featureAskers(host, paired.folder) : [])];
   }
-  const out: Asker[] = [...backups(plainAt(personFileOf(host), BACKUP_TOKENS))];
+  const out: Asker[] = [...backups(plainAt(host.keys.file, BACKUP_TOKENS))];
   out.push(...featureAskers(host));
   return out;
 }

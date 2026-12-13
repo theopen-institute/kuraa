@@ -520,6 +520,16 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
               void keep();
             }
           },
+          // A PDF or an EPUB dropped on a folder in the Devices view (0720), let happen as makeFolder is.
+          async add(name, file, format, parent) {
+            try {
+              return await (await folder()).addFileIn(name, file, format, parent, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, `when adding ${name}`);
+            } finally {
+              void keep();
+            }
+          },
         },
         // A document's pages as the tablet draws them (0252, step 2), to show each mark where it is; and edits made in
         // Kuraa written to them (step 3), which the core lets happen only while the person allows it.

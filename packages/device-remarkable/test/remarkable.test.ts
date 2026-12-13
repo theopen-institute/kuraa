@@ -462,6 +462,33 @@ describe('reMarkable, as a device (0181)', () => {
     for (const id of [inBooks, inOld, kept, books]) expect(written.has(id)).toBe(false);
   });
 
+  it('adds a PDF or an EPUB in any folder as the person drops it there (0720): a new document, never one replaced', async () => {
+    const books = cloud.folder('Books');
+    const same = cloud.pdf('Paper', PDF, books);
+    const epub = new Uint8Array([...new TextEncoder().encode('PK\x03\x04'), ...new Uint8Array(26), ...new TextEncoder().encode('mimetypeapplication/epub+zip')]);
+    const c = await open();
+    const before = cloud.requests().length;
+    const parentOf = (id: string) => cloud.cloud.metadata(id)?.parent ?? '';
+
+    const top = await c.library!.add!('  Loose  ', PDF, 'pdf', '');
+    expect(top).toMatchObject({ name: 'Loose', parent: '', folder: false, modified: null });
+    expect(top.version).toMatch(/^[0-9a-f]{64}$/);
+    const paper = await c.library!.add!('Paper', PDF, 'pdf', books);
+    const book = await c.library!.add!('A book', epub, 'epub', books);
+    expect(parentOf(top.id)).toBe('');
+    expect(parentOf(paper.id)).toBe(books);
+    // A name already there: another document beside it, the one there untouched.
+    expect(paper.id).not.toBe(same);
+    expect(cloud.written(before).has(same)).toBe(false);
+    expect(await c.library!.formats!([top.id, paper.id, book.id])).toEqual({ [top.id]: 'pdf', [paper.id]: 'pdf', [book.id]: 'epub' });
+    expect(cloud.file(book.id, `${book.id}.epub`)).toEqual(epub);
+    const { entries } = await c.library!.list();
+    expect(entries.find((e) => e.id === book.id)).toMatchObject({ name: 'A book', parent: books, folder: false });
+    // No name, or a folder gone: refused in words, nothing added.
+    await expect(c.library!.add!('   ', PDF, 'pdf', '')).rejects.toThrow(/needs a name/);
+    await expect(c.library!.add!('Nowhere', PDF, 'pdf', 'no-such-folder')).rejects.toThrow(/no longer in your reMarkable’s library/);
+  });
+
   it('moves to the trash again where the library changed while it was being written (0390)', async () => {
     const loose = cloud.pdf('Loose', PDF);
     const c = await open();

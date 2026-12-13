@@ -8,11 +8,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-238 not decided and 358 left for later, in 267 records.
+240 not decided and 359 left for later, in 268 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
-- [Reading and research](#reading-and-research): 89
+- [Reading and research](#reading-and-research): 92
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
@@ -540,6 +540,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Windows and Linux: the page's player, as before.
 - Kokoro on an iPhone (0254's step 5): the player takes any voice's passages, so it would read in the background once the phone's host has it.
 - The lock screen's progress bar: no length is given, as a reading's is not known until it is rendered.
+
+### [0720](0720-files-dropped-on-a-tablets-folder.md) PDFs and EPUBs dropped on a tablet's folder in the Devices view
+
+*Not decided* ([Not decided](0720-files-dropped-on-a-tablets-folder.md#not-decided)):
+
+- Kuraa's own folder without the switch: Kuraa adds to its own folder with the switch off when it sends (0181); a drop there could too, through the device's `send`, but a drop anywhere is one rule for now.
+- A ＋ menu item to pick files, for a touch screen with no drag from a file manager (a phone): not asked for yet.
+
+*Later* ([Later](0720-files-dropped-on-a-tablets-folder.md#later)):
+
+- Larger files: sent in parts, as Import sends a large file, were 64 MB too little.
 
 ## The window
 

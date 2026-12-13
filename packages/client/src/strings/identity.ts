@@ -245,7 +245,7 @@ export const identityStrings = {
     passcodePlaceholder: '6 digits',
     confirm: 'Continue',
     /** Where the server keeps it, said as it is chosen (0611). */
-    byServerAbout: 'Whoever runs the server could act as you, and so could anyone who reads your mail: a lost passkey is replaced by a passcode mailed to you.',
+    byServerAbout: 'A lost passkey is replaced by a passcode mailed to you.',
     signedIn: (server: string) => `Signed in. ${server} keeps your identity.`,
     /** Signing in again on this device (0433, 0727), at the server keeping your identity. */
     againExplain: (server: string) => `Sign in with your passkey on ${server}’s page, and this device is yours again, with a new key. Sign in to your own account: another is refused.`,

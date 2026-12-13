@@ -204,10 +204,13 @@ export class ServerPart implements ServerRole {
         const key = await peers.node.signingKeyNow();
         const { policy } = await peers.node.policy();
         const mine = key.publicKey.toString('hex');
+        // The members' devices connected as it is told, counted before the drop: read just after it (its own key out,
+        // its members and links read again), the count was at times none, though the device stayed connected and had
+        // heard it, and the second step then refused ('No member was online to hear').
+        const heardBy = (await peers.status()).devices.filter((d) => d.online && !d.server).length;
         if (!policy.out.keys.has(mine)) await peers.node.identity.dropKey(mine, await peers.node.branchTips(), key);
         await peers.node.membersChanged();
-        const status = await peers.status();
-        out.push({ id: e.id, name: e.name, dropped: true, heardBy: status.devices.filter((d) => d.online && !d.server).length });
+        out.push({ id: e.id, name: e.name, dropped: true, heardBy });
       } catch (err) {
         out.push({ id: e.id, name: e.name, dropped: false, heardBy: 0, error: (err as Error).message });
       }

@@ -75,6 +75,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     stopMove: () => attempt(() => api.stopMove()),
     revoke: (key, elsewhere) => attempt(() => api.revokeKey(key, elsewhere)),
     again: (line) => attempt(() => api.personAgain(line)),
+    againHere: () => attempt(() => api.personAgainHere()),
     account: {
       get: () => api.serverAccount().catch(() => null),
       server: (address) => answered(() => api.accountServer(address)),

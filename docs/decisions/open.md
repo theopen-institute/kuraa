@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-242 not decided and 362 left for later, in 272 records.
+243 not decided and 362 left for later, in 273 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 63
-- [Identity, keys and permissions](#identity-keys-and-permissions): 37
+- [Identity, keys and permissions](#identity-keys-and-permissions): 38
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1479,6 +1479,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0730-join-again-from-people.md#later)):
 
 - Joining again in the same folder, with a new device key there, and what was written after the removal offered back.
+
+### [0732](0732-this-device-added-before-signs-in-again.md) This device, added before, signs in again
+
+*Not decided* ([Not decided](0732-this-device-added-before-signs-in-again.md#not-decided)):
+
+- Whether the server-held sign-in again should ask the server by the identity (an ask naming the person), so that the wrong account is never offered on its page, rather than refused after.
 
 ## Hosts, hubs and servers
 

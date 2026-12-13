@@ -199,6 +199,8 @@ export type PeersInfo =
       waiting?: { mayBegin: boolean };
       /** Removed only because your identity revoked this device's key, from another device of yours (0433): signing in again brings it back. */
       mayComeBack?: boolean;
+      /** Out only as a device added before Kuraa 0.29 (0727), not removed by anyone: signing in again brings it back. */
+      addedBefore?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
       noContactSince?: number | null;
       /** Why the workspace's records are no longer taken on the host's device, if they are not (0136). */

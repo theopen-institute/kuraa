@@ -4,8 +4,8 @@ import sodium from 'sodium-universal';
 import { dirname, join } from 'node:path';
 import { keyJson, writePrivate, type SecretPair } from './keys.js';
 import { personFile } from './peers/person.js';
-import { storedPair, type StoredPair } from './storedKeys.js';
-import { hold, openSealed, type HeldKey, type SigningKey } from './signer.js';
+import { heldPair, type StoredPair } from './storedKeys.js';
+import { openSealed, type HeldKey, type SigningKey } from './signer.js';
 
 /** A key as it is written and carried: 64 hex digits. */
 const KEY_TEXT = /^[0-9a-f]{64}$/;
@@ -44,7 +44,7 @@ function makeBox(): SecretPair {
 
 /** This computer's box key, made the first time it is asked for; asked again meanwhile, the same one. Held by the signer. */
 export async function boxKeys(person = personFile()): Promise<HeldKey> {
-  return hold('box', await storedPair(boxFile(person), BOX, makeBox));
+  return heldPair(boxFile(person), BOX, 'box', makeBox);
 }
 
 /** A box key made now, for a device not yet made (0702: a server device, its key named before it is made); kept by keepBoxKeys. */

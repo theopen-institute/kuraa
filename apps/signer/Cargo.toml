@@ -1,0 +1,39 @@
+[package]
+name = "kuraa-signer"
+version = "0.0.0"
+description = "Kuraa's signer (decision 0743): every secret key held apart from the host, each ask read before it is answered"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+# A library: the desktop app holds its keys with it (apps/tauri, step 2), the iPhone's app too (step 4); built as a
+# program of its own for the servers and the command line (step 3).
+[lib]
+name = "kuraa_signer"
+path = "src/lib.rs"
+
+[dependencies]
+# Ed25519 as libsodium's crypto_sign_detached makes it (deterministic: the same signature for the same key and message).
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "zeroize"] }
+# libsodium's sealed box (crypto_box_seal: X25519, XSalsa20-Poly1305, its nonce from BLAKE2b).
+crypto_box = { version = "0.9", default-features = false, features = ["std", "getrandom", "salsa20", "seal"] }
+# libsodium's crypto_aead_xchacha20poly1305_ietf.
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+sha2 = "0.10"
+getrandom = "0.3"
+zeroize = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The channel to the host (src/channel.rs): its pipes put at fds 3 and 4 as it starts.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Windows': a named pipe of one instance.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Pipes", "Win32_System_IO", "Win32_Security"] }
+
+# The program (src/main.rs, step 3): the host started with its channel, answered until it is gone.
+[[bin]]
+name = "kuraa-signer"
+path = "src/main.rs"

@@ -13,9 +13,22 @@
 // The identity's key (`identity/<public key>`, after a person's folder on a device several people use) is given only
 // with the person's presence (0578: `unlock`, presence.rs), for an act they started, never by `get`: no call of the
 // host's reads it without the system asking that it is them.
+//
+// The app's signer (0743, step 2: apps/signer) holds this device's signing and box keys, and the identity's for an act
+// you start: read into it from the store (`hold`, `unlockHold`) or made there (`make`), never given to the host, which
+// asks the signer by their public halves over the channel it was started with (host.rs). `get` gives none of them.
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
 
+use kuraa_signer::{Kind, Signer};
 use serde_json::{json, Value};
+
+/// The app's signer: the keys the host asks it to use, held for as long as the app runs (the host started again, its
+/// code updated, asks the same one).
+pub fn signer() -> Arc<Mutex<Signer>> {
+    static SIGNER: OnceLock<Arc<Mutex<Signer>>> = OnceLock::new();
+    SIGNER.get_or_init(|| Arc::new(Mutex::new(Signer::new()))).clone()
+}
 
 /// The service each secret is kept under.
 const SERVICE: &str = "Kuraa";
@@ -58,6 +71,29 @@ fn is_recovery(name: &str) -> bool {
     parts.next() == Some("recovery") && key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// Whether a name is one of this device's keys the signer holds (`signing/<public key>`, `box/<public key>`, alone or
+/// after a person's folder): given to the signer alone, never by `get`.
+fn is_held(name: &str) -> Option<Kind> {
+    let mut parts = name.rsplit('/');
+    let key = parts.next().unwrap_or_default();
+    if key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    match parts.next() {
+        Some("signing") => Some(Kind::Sign),
+        Some("box") => Some(Kind::Box),
+        _ => None,
+    }
+}
+
+/// The key kept by this name read into the signer: whether it is `public`'s (held, then), or null where none is kept.
+fn hold(name: &str, kind: Kind, public: &str) -> Result<Value, String> {
+    let Value::String(secret) = read(name)? else { return Ok(Value::Null) };
+    let secret = zeroize::Zeroizing::new(secret);
+    let held = signer().lock().unwrap_or_else(|e| e.into_inner()).hold_kept(kind, &secret);
+    Ok(json!(matches!(held, Ok(ref key) if key == public)))
+}
+
 /// The secret kept by this name, or null.
 fn read(name: &str) -> Result<Value, String> {
     match entry(name)?.get_password() {
@@ -78,7 +114,41 @@ fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presen
     match method {
         "get" if is_identity(name) => Err("Your identity’s key is given only once you confirm it is you (keyStore.unlock).".into()),
         "get" if is_recovery(name) => Err("Your recovery key is given only once you confirm it is you (keyStore.unlock).".into()),
+        "get" if is_held(name).is_some() => Err("This device’s keys are read only into the app’s signer (keyStore.hold).".into()),
         "get" => read(name),
+        "hold" => {
+            let kind = match (is_held(name), args.get(1).and_then(Value::as_str)) {
+                (Some(Kind::Sign), Some("sign")) => Kind::Sign,
+                (Some(Kind::Box), Some("box")) => Kind::Box,
+                _ => return Err("Only this device’s signing and box keys are held so.".into()),
+            };
+            hold(name, kind, args.get(2).and_then(Value::as_str).unwrap_or_default())
+        }
+        "make" => {
+            let kind = match args.get(1).and_then(Value::as_str) {
+                Some("sign") if name.ends_with("signing/") => Kind::Sign,
+                Some("box") if name.ends_with("box/") => Kind::Box,
+                _ => return Err("Only this device’s signing and box keys are made so.".into()),
+            };
+            let (public, kept) = signer().lock().unwrap_or_else(|e| e.into_inner()).make(kind);
+            let named = format!("{name}{public}");
+            if let Err(e) = entry(&named).and_then(|en| en.set_password(&kept).map_err(|e| e.to_string())) {
+                signer().lock().unwrap_or_else(|e| e.into_inner()).forget(kind, &public);
+                return Err(e);
+            }
+            Ok(json!(public))
+        }
+        "unlockHold" => {
+            if !is_identity(name) {
+                return Err("Only your identity’s key is held so.".into());
+            }
+            entry(name)?;
+            let reason = args.get(1).and_then(Value::as_str).unwrap_or_default();
+            match ask(reason) {
+                crate::presence::Presence::Declined => Ok(json!({ "declined": true })),
+                crate::presence::Presence::Confirmed | crate::presence::Presence::Unavailable => hold(name, Kind::Sign, args.get(2).and_then(Value::as_str).unwrap_or_default()),
+            }
+        }
         "unlock" => {
             entry(name)?;
             let reason = args.get(1).and_then(Value::as_str).unwrap_or_default();
@@ -139,6 +209,20 @@ mod tests {
         assert!(!is_recovery(&format!("signing/{key}")));
         assert!(!is_recovery(&format!("recovery/{key}x")));
         assert!(answer("get", &[json!(format!("recovery/{key}"))]).is_err());
+    }
+
+    #[test]
+    fn this_devices_keys_are_given_to_the_signer_alone() {
+        let key = "ab".repeat(32);
+        assert_eq!(is_held(&format!("signing/{key}")), Some(Kind::Sign));
+        assert_eq!(is_held(&format!("people/ada/box/{key}")), Some(Kind::Box));
+        assert_eq!(is_held(&format!("device/{key}")), None);
+        assert_eq!(is_held("settings-key"), None);
+        assert!(answer("get", &[json!(format!("signing/{key}"))]).unwrap_err().contains("signer"));
+        // Held only as what it is, made only where its name says what it is.
+        assert!(answer("hold", &[json!(format!("signing/{key}")), json!("box"), json!(key)]).is_err());
+        assert!(answer("make", &[json!("signing/"), json!("box")]).is_err());
+        assert!(answer("unlockHold", &[json!(format!("signing/{key}")), json!("x"), json!(key)]).is_err());
     }
 
     #[test]

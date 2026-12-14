@@ -11,6 +11,7 @@ import { p256 } from '@noble/curves/nist.js';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
 import { hashing } from './crypto.js';
+import rules from './signerRoles.json' with { type: 'json' };
 
 /**
  * Whose key signs. `identity`: a person's identity (or its recovery key): its key events, its word that a key is one
@@ -19,35 +20,17 @@ import { hashing } from './crypto.js';
  */
 export type Role = 'identity' | 'device';
 
-/** The kinds of signed text each role signs (the first field of each, as the kernel's signed.ts and the host build them). */
-const ROLES: Record<Role, ReadonlySet<string>> = {
-  identity: new Set([
-    'kuraa-identity', // its key events: inception, rotations, moves (kel.ts)
-    'kuraa-vouch', 'kuraa-vouch-held', 'kuraa-device', 'kuraa-device-2', // a key is one of its devices (records.ts)
-    'kuraa-key-name', // what one of its keys is called
-    'kuraa-revoke-key', // one of its keys revoked
-    'kuraa-account-gone', // one of its devices gone, told to a server keeping its account
-    'kuraa-server-add/1', // its word to a server it adds (serverAdd.ts: `as`)
-  ]),
-  device: new Set([
-    'SSHSIG', // a commit, as git's SSH signature signs it (signing.ts)
-    'kuraa-vouch', 'kuraa-vouch-held', 'kuraa-device', // its own key's word beside its person's (only its own: OWN_KEY)
-    'kuraa-record', 'kuraa-signs', 'kuraa-signs-2', 'kuraa-continues', 'kuraa-founded', // the workspace's records
-    'kuraa-policy', 'kuraa-grant/4', 'kuraa-invite', 'kuraa-link-proof', 'kuraa-link-holder', // the policy, invites
-    'kuraa-space-epoch', 'kuraa-space-lockbox', 'kuraa-pack-log', // sealed spaces (0073)
-    'kuraa-box', 'kuraa-sealed-for', 'kuraa-settings-key-now', 'kuraa-settings-key-anew', // your settings' keys
-    'kuraa-setting', 'kuraa-setting-sealed', 'kuraa-settings-signed', 'kuraa-settings-all-signed', 'kuraa-settings-said',
-    'kuraa-account-ask', 'kuraa-account-given', 'kuraa-account-you-2', 'kuraa-server-info', 'kuraa-yours-ask', // servers
-    'kuraa-server-add/1', // a device's word to a server it adds for its identity (serverAdd.ts: `device`)
-    'kuraa-whose', 'kuraa-room-lead', 'kuraa-room-pass', // links and rooms
-  ]),
-};
+/**
+ * The kinds of signed text each role signs (the first field of each, as the kernel's signed.ts and the host build them),
+ * in signerRoles.json, which the app's signer reads too (apps/signer): what each is, by its kind's name.
+ */
+const ROLES: Record<Role, ReadonlySet<string>> = { identity: new Set(rules.roles.identity), device: new Set(rules.roles.device) };
 
 /** Kinds a device's key signs only for itself: their first field after the kind is the key they speak of. */
-const OWN_KEY = new Set(['kuraa-vouch', 'kuraa-vouch-held', 'kuraa-device']);
+const OWN_KEY: ReadonlySet<string> = new Set(rules.ownKey);
 
 /** What a server-add proof is, by its second field: the identity's own word (`as`) or a device's for it (`device`). */
-const SERVER_ADD: Record<Role, string> = { identity: 'as', device: 'device' };
+const SERVER_ADD: Record<Role, string> = rules.serverAdd;
 
 /** An ask the signer will not answer: nothing signed or opened, and said why. */
 export class SignRefused extends Error {}
@@ -127,11 +110,19 @@ export class InHostSigner implements SignerBackend {
     if (kind === 'sign') {
       if (secret.length !== 64) throw new SignRefused('Not held: an Ed25519 secret key is 64 bytes.');
       const key = Buffer.from(secret.subarray(32)).toString('hex');
-      if (!this.signing.has(key)) this.signing.set(key, Buffer.from(secret));
+      const had = this.signing.get(key);
+      if (had?.equals(secret)) return key;
+      // Its halves the same key's (libsodium's: the seed, then the public half), as the app's signer asks too.
+      if (!crypto.keyPair(secret.subarray(0, 32)).publicKey.equals(secret.subarray(32))) throw new SignRefused("Not held: an Ed25519 secret key's halves do not match.");
+      if (!had) this.signing.set(key, Buffer.from(secret));
       return key;
     }
     if (!publicKey || publicKey.length !== 32 || secret.length !== 32) throw new SignRefused('Not held: a box key is 32 bytes, with its public half.');
     const key = publicKey.toString('hex');
+    if (this.boxes.get(key)?.secretKey.equals(secret)) return key;
+    const made = Buffer.alloc(32);
+    sodium.crypto_scalarmult_base(made, secret);
+    if (!made.equals(publicKey)) throw new SignRefused("Not held: a box key's halves do not match.");
     if (!this.boxes.has(key)) this.boxes.set(key, { publicKey: Buffer.from(publicKey), secretKey: Buffer.from(secret) });
     return key;
   }

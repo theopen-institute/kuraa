@@ -52,6 +52,9 @@ reqwest = { version = "0.13", default-features = false }
 keyring = "4"
 # Its entries built with store-specific modifiers (keystore.rs: Windows credentials kept on this machine, not roaming).
 keyring-core = "1"
+# The app's signer (src/keystore.rs, host.rs; decision 0743): this device's keys held apart from the host.
+kuraa-signer = { path = "../../signer" }
+zeroize = "1"
 # The system's Trash (src/trash.rs, decision 0545): the Trash on a Mac, the Recycle Bin on Windows, freedesktop's on Linux.
 trash = "5"
 

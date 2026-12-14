@@ -325,9 +325,9 @@ const acting = new AsyncLocalStorage<Act>();
 /** How many acts in hand hold each key the signer holds for acts: let go of as the last of them ends. */
 const heldForActs = new Map<string, number>();
 
-/** A key the signer holds for `a`, until it ends. */
-function holdForAct(a: Act, key: SecretPair): void {
-  hold('sign', key);
+/** A key the signer holds for `a`, until it ends: given to it here, or read into it by the app's key store (0743). */
+function holdForAct(a: Act, key: SecretPair | HeldKey): void {
+  if (key.secretKey) hold('sign', { publicKey: key.publicKey, secretKey: key.secretKey });
   const pub = key.publicKey.toString('hex');
   if (a.held.has(pub)) return;
   a.held.add(pub);
@@ -410,9 +410,13 @@ export async function identityKey(p: Person): Promise<SigningKey> {
   const ks = systemKeyStore();
   if (!a) throw new IdentityNotAsked();
   if (!ks) throw new IdentityKeyNeeded();
-  let text: string | null;
+  // Read into the app's signer, never given to the host (0743, step 2), where the app's is the signer this host asks.
+  const intoSigner = signer().kind !== 'in-host' && ks.store.unlockHold ? ks.store.unlockHold.bind(ks.store) : null;
+  let text: string | boolean | null;
   try {
-    text = ks.store.unlock ? await ks.store.unlock(p.inStore.name, a.reason) : await ks.store.get(p.inStore.name);
+    text = intoSigner
+      ? await intoSigner(p.inStore.name, a.reason, p.publicKey.toString('hex'))
+      : ks.store.unlock ? await ks.store.unlock(p.inStore.name, a.reason) : await ks.store.get(p.inStore.name);
   } catch (e) {
     if ((e as { presenceDeclined?: unknown }).presenceDeclined === true) throw new IdentityNotConfirmed();
     ks.log(`identity: the key store did not give its key: ${(e as Error).message}`);
@@ -424,7 +428,7 @@ export async function identityKey(p: Person): Promise<SigningKey> {
     await forgetKeyStore(p.inStore.file, p.inStore.name).catch((e: Error) => ks.log(`identity: could not forget a key store item that is gone: ${e.message}`));
     throw new IdentityKeyNeeded('Your identity’s key is no longer in this computer’s key store: recover your identity with your recovery key, or move it here from a device that has it');
   }
-  const k = keyFromSecret(text);
+  const k = text === true ? { publicKey: p.publicKey } : keyFromSecret(text);
   if (!k || !k.publicKey.equals(p.publicKey)) throw new HttpError(500, 'The system’s key store does not have your identity’s key as this device knows it');
   holdForAct(a, k);
   // This device's own vouch made as the identity is now (its key, its name), while the key is held for the act (vouchOwn).

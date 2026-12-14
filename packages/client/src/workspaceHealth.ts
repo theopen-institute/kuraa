@@ -10,7 +10,7 @@ import { shallowRef, type ShallowRef } from 'vue';
 import type { HostApi, PeersInfo, RulesInfo, SyncTargetInfo, WorkspaceHealthInfo } from './api.js';
 import { time } from './labels.js';
 import { NO_CONTACT_MS } from './peopleView.js';
-import { S } from './strings.js';
+import { listOf, S } from './strings.js';
 import { syncStateOf, troubleLinesOf } from './syncTrouble.js';
 
 export interface HealthFacts {
@@ -83,11 +83,8 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   else if (past?.checked?.unanswered) out.push({ level: 'delayed', text: S.health.pastUnanswered(past.checked.unanswered, at(past.checked.at)) });
   if (past?.lacking) out.push({ level: 'failing', text: S.health.pastLacking(past.lacking.versions, at(past.lacking.at)) });
   const whole = f.counted?.wholeCopies;
+  // One whole copy is not warned of (0771): only where they are, in the all-well line.
   if (whole && !whole.known.length) out.push({ level: 'failing', text: S.health.noWholeCopy });
-  else if (whole?.known.length === 1 && whole.devices > 1) {
-    const only = whole.known[0]!;
-    out.push({ level: 'delayed', text: only.here ? S.health.oneWholeCopyHere : S.health.oneWholeCopy(only.name) });
-  }
   // What could not carry it to how this version has it (0754): tried again as it next opens.
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));
@@ -99,7 +96,10 @@ export function carriedLine(f: HealthFacts): string | null {
   return done.length ? S.health.carried(done.map((c) => c.what).join('; ')) : null;
 }
 
-/** The line said when all is well: how many of its devices are connected, its changes settled, its versions. */
+/**
+ * The line said when all is well: how many of its devices are connected, its changes settled, its versions, and where
+ * its whole history is kept, where it has other devices (0771).
+ */
 export function allWell(f: HealthFacts): string {
   const parts: string[] = [];
   const p = f.peers?.enabled ? f.peers : null;
@@ -108,6 +108,8 @@ export function allWell(f: HealthFacts): string {
   if (p?.settling && p.settling.unmovedSince === null) parts.push(S.health.settled);
   const h = f.counted?.history;
   if (h) parts.push(S.health.versions(h.versions));
+  const whole = f.counted?.wholeCopies;
+  if (whole && whole.devices > 1 && whole.known.length) parts.push(S.health.wholeKept(listOf(whole.known.map((k) => (k.here ? S.health.thisDevice : k.name)))));
   return [S.health.allWell, ...parts].join(' · ');
 }
 

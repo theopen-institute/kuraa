@@ -1,0 +1,34 @@
+Kuraa-Release: v0.31.1
+
+## Before you update
+
+**Every workspace is now sealed** (0778). New workspaces are sealed from the start. A workspace made before is sealed the next time its owner opens it on a device with this version. Devices on 0.31 keep syncing there. A device on 0.30 or older stops syncing in a sealed workspace until it is updated, so update every device in a workspace before its owner opens it.
+
+Once sealed, the owner reads only the files whose readers include them, as in any sealed workspace. To read everything again, the owner turns on *the owner reads everything* in Settings › Workspace › Permissions.
+
+Servers update themselves within hours.
+
+## New
+
+- **Add a workspace › Repository** (0788). Copies a git repository from GitHub, GitLab or any git server into a new folder, with its history, and adds it as a new workspace. A private repository uses the token you gave Kuraa for its site. If the address is a backup of one of your own workspaces, that workspace is restored instead of copied.
+- **Past versions of large files can stay on other devices** (0756, 0769). Under Settings › Host, *Past versions of large files*, a device can let go of old versions of files of 1 MiB or more. They are fetched from a device that keeps the whole history when you open them, and kept for 30 days after you last open them. Every device keeps the whole history unless you change this. The workspace's Health shows which devices keep a whole copy, and warns only when a device relies on one.
+- **Fields and settings for every file** (0766). *Document settings…* is in the menu of every file, not only documents. An Office file's fields are its own custom properties. Other files keep theirs beside them.
+- **Show in Finder** (File Explorer on Windows) (0768), in the file list's menu for a file, a folder or the whole workspace, on a computer that keeps the files itself.
+- **A new editor for causal diagrams** (0784). It works like other drawing apps. Double-click to add a variable and name it in place. Drag from a variable's dots to join it to another, or to a new one. A toolbar appears beside what is selected. Cycles are refused, with the reason. A legend, *Fit* and *Tidy layout* are included, and an analysis beside the drawing says what to adjust for, which biasing paths are open and what can be tested.
+- **Office documents look as they do when printed** (0765), without Writer's page boundaries, and in their own fonts: this computer's, or open fonts fetched once from Google Fonts.
+
+## Changed
+
+- **Opened files share the formatting bar's place** (0764). A PDF, Office file, image or EPUB has its bar where the formatting bar is, and its own ⋯ menu, with *Open in…*.
+- **Settings › You is about your identity key** (0767, 0772). It says whose key it is and where it is kept, instead of *Signed in as*. Each of your devices has a view of its own: its key, its browsers, *Remove…* and what it signed. *Add a device…*, *Move your identity key…* and *Sign out…* are buttons beside what they act on. Your other devices' workspaces are listed only when there is one to copy (0763).
+- **Permissions say who** (0775, 0776). *Who can read it* offers *Only you*, as *Who can change it* does. Who can change a document is described in terms of who can read it. The *Default* row is gone.
+- **Backups and copies say how they stand** (0782). A failing backup turns yellow while it is retried, and red only if it keeps failing. While a workspace is copied here, Kuraa says where it is looking, and waits five seconds for computers it hasn't seen yet.
+- **A server keeps one copy of a workspace, and says why it hasn't joined one** (0783): opening, could not open, or waiting to be let in. *Let go…* now deletes the server's copy.
+- **A voice your account can't use** (0785). A voice that fails leaves the player open and says why. ElevenLabs' library voices are listed as needing a paid plan on a free one, and are never chosen.
+- **A set's new-document field** (0787) reads as an action, *＋ New document…*, and becomes a field when you type in it.
+- **The workspace menu no longer has Settings…** (0770). Use the gear beside the workspace's name.
+- **Quitting is quicker** (0774): Kuraa leaves the network at once instead of waiting.
+- Fixes from a tester's third round (0780). Comments work in a new workspace. A row dropped below the last row of the tree goes last. Composition mode is one colour on a Mac. A phone's tree and welcome page have room, and a banner's second line is no longer covered. A copy asked for twice waits for the one under way. A folder view no longer reloads every second while a workspace is copied (0786).
+- Devices are given a quantum-safe key as they are added, so sealed files reach a new device without waiting (0777, 0779, 0781). A key awaited for long is shown by the sync light.
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.31.0...v0.31.1

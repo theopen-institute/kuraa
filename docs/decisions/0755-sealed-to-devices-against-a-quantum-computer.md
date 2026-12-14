@@ -6,7 +6,7 @@ changes: [0073, 0454, 0655]
 # 0755 · Sealed to devices against a quantum computer, so carriers can keep lockboxes
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md) and [0779](0779-an-x-wing-key-named-as-each-device-is-added.md).
+> Changed by [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) and [0781](0781-a-server-devices-own-keys.md).
 <!-- /made -->
 
 [0073](0073-encrypted-spaces.md)'s step 6 made every computer of a sealed workspace a carrier of the spaces it does not

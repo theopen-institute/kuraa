@@ -86,7 +86,7 @@ describe('several people’s hubs in one process (0479)', () => {
     const kept = new Map<string, string>();
     const keyStore: KeyStoreService = { get: async (n) => kept.get(n) ?? null, set: async (n, v) => void kept.set(n, v), remove: async (n) => void kept.delete(n) };
     const services: { [name: string]: unknown } = { keyStore };
-    const platform = { get: (n: string) => services[n] ?? null, has: (n: string) => n in services, offered: () => Object.keys(services) } as unknown as Platform;
+    const platform = { get: (n: string) => services[n] ?? null, has: (n: string) => n in services, offered: () => Object.keys(services), serves: () => false } as unknown as Platform;
     const on = (folder: string): PeopleOnHub => ({ folder, list: async () => [], switchTo: async () => undefined, forget: async () => null });
     const start = async (file: string, folder: string) => {
       const h = await startHub({

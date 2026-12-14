@@ -5,7 +5,7 @@ area: people
 # 0508 · People who only read, from a group and the Default permission
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0729](0729-a-change-link-keeps-its-word.md) and [0775](0775-only-you-to-read-and-no-default-row.md).
+> Changed by [0729](0729-a-change-link-keeps-its-word.md) and [0776](0776-only-you-to-read-and-no-default-row.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-08); built.** Interprets [0066](0066-permissions-without-a-centre.md)

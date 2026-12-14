@@ -6,7 +6,7 @@ changes: [0110]
 # 0687 · New private file, and the owner's list by audience
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0775](0775-only-you-to-read-and-no-default-row.md).
+> Changed by [0776](0776-only-you-to-read-and-no-default-row.md).
 <!-- /made -->
 
 > Changes [0110](0110-the-owner-reads-everything.md)'s *No Only you*: a file may be read by its maker alone (and, as

@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0110, 0508, 0687]
 ---
-# 0775 · Only you, to read as to change; no Default row
+# 0776 · Only you, to read as to change; no Default row
 
 **Status: asked for by the owner (2026-12-14); built.**
 

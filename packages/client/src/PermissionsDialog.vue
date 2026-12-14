@@ -92,7 +92,7 @@ const choices = computed(() => [
 ]);
 
 /** Fewer than everyone read it, as chosen here (or, a folder's, as the folder above says): only they have it to change (0775). */
-const readLimited = computed(() => !everything.value && (read.value.mode === 'chosen' || (folder.value && !!info.value?.fromAbove.read)));
+const readLimited = computed(() => !everything.value && (read.value.mode !== 'all' || (folder.value && !!info.value?.fromAbove.read)));
 const writeFromAbove = computed(() => (info.value?.fromAbove.write ? S.permissions.fromRule(info.value.fromAbove.write.path, info.value.fromAbove.write.by.map(nameOf)) : readLimited.value ? S.permissions.anyoneReading : S.permissions.anyone));
 const readFromAbove = computed(() => (info.value?.fromAbove.read ? S.permissions.readFromRule(info.value.fromAbove.read.path, info.value.fromAbove.read.audience.map(nameOf)) : S.readers.everyone.toLowerCase()));
 const canRead = computed(() => (folder.value ? !!info.value?.admin : !!info.value?.canWrite) && !everything.value && !info.value?.readersLocked);

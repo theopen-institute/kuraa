@@ -70,7 +70,7 @@ In `.git/kuraa/` (see above).
 
 | Code | What it does |
 |---|---|
-| **Pairing words** | A new device of yours made yours, or your identity moved: four words find the other device, two more are the secret, never sent ([0171](../decisions/0171-pairing-words.md), [0430](../decisions/0430-pairing-words-opaque-in-the-render-page.md)) |
+| **Pairing words** | A new device of yours made yours, or your identity moved: of four words, the first two find the other device, the other two are the secret, never sent. Shown once they can be found; the device typing them looks for a minute, and says what failed: wrong words, the other reached but not paired with, found but not reachable (a router between), or not found ([0171](../decisions/0171-pairing-words.md), [0430](../decisions/0430-pairing-words-opaque-in-the-render-page.md), [0748](../decisions/0748-pairing-words-found-when-typed.md)) |
 | **A server's pairing words** (`kuraa-host server pair`, `admin-words`) | Becoming a server's owner, or an admin of it ([0442](../decisions/0442-your-servers-take-your-new-workspaces.md), [0456](../decisions/0456-pairing-makes-a-servers-people.md)) |
 | **A relay's key** | Made anew each time a device starts its relay, kept nowhere; a relay run on its own keeps `~/.kuraa/relay.json`, so the key people named goes on working |
 

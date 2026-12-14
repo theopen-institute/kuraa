@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addedBefore, devicesWithBrowsers, type KeyRow } from '../src/yourDevices.js';
+import { addedBefore, devicesWithBrowsers, identityHolder, type KeyRow } from '../src/yourDevices.js';
 
 const key = (c: string) => c.repeat(64);
 const row = (k: string, name: string, o: Partial<KeyRow> = {}): KeyRow => ({ key: key(k), name, names: [], here: false, serverDevice: false, seen: null, ...o });
@@ -50,5 +50,24 @@ describe('a device added before statements (0727)', () => {
     expect(addedBefore({ thisComputer: false, held: true, stated: false })).toBe(false);
     const old = row('g', 'Old iPad', { before: true });
     expect(devicesWithBrowsers([row('a', 'Mac', { here: true }), old]).map((r) => !!r.before)).toEqual([false, true]);
+  });
+});
+
+describe('the device keeping your identity (0454, 0748)', () => {
+  const mac = key('a');
+  const phone = key('c');
+
+  it('is this device where it has the key, whatever your settings say', () => {
+    expect(identityHolder({ keyHere: true, signing: mac, said: phone })).toEqual({ key: mac, goneHere: false });
+    expect(identityHolder({ keyHere: true, signing: mac, said: null })).toEqual({ key: mac, goneHere: false });
+  });
+
+  it('is the one your settings name where this device has not the key', () => {
+    expect(identityHolder({ keyHere: false, signing: mac, said: phone })).toEqual({ key: phone, goneHere: false });
+    expect(identityHolder({ keyHere: false, signing: mac, said: null })).toEqual({ key: null, goneHere: false });
+  });
+
+  it('is not known where your settings name this device but it has not the key: tagged nowhere, said gone from here', () => {
+    expect(identityHolder({ keyHere: false, signing: mac, said: mac })).toEqual({ key: null, goneHere: true });
   });
 });

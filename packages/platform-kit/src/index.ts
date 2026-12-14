@@ -486,6 +486,15 @@ export class PresenceDeclined extends Error {
 }
 
 /**
+ * A key store's answer: a secret, or none where it said none (null); anything else thrown (0748), never read as none,
+ * since the host forgets a secret its store has none of (0702, M7).
+ */
+function secretOrNone(v: unknown): string | null {
+  if (typeof v === 'string' || v === null) return v;
+  throw new Error('The system’s key store gave an answer that is neither a secret nor none');
+}
+
+/**
  * The system's Trash (0541: the Trash on a Mac, the Recycle Bin on Windows, the freedesktop trash on Linux), the app's
  * own: a file or folder moved there, for the person to take back from it as they take back anything else. The host's
  * side only: where a device offers none, the host keeps what it puts away itself.
@@ -831,14 +840,14 @@ const FROM_CALLS: {
     clear: async (person) => void (await call('clear', ...(typeof person === 'string' ? [person] : []))),
   }),
   keyStore: (call) => ({
-    get: (name) => call('get', String(name)).then((v) => (typeof v === 'string' ? v : null)),
+    get: (name) => call('get', String(name)).then(secretOrNone),
     set: async (name, secret) => void (await call('set', String(name), String(secret))),
     remove: async (name) => void (await call('remove', String(name))),
     // The app answers `{ declined: true }` where the person did not say it was them (0578).
     unlock: (name, reason) =>
       call('unlock', String(name), String(reason)).then((v) => {
         if ((v as { declined?: unknown } | null)?.declined === true) throw new PresenceDeclined();
-        return typeof v === 'string' ? v : null;
+        return secretOrNone(v);
       }),
     hold: (name, kind, publicKey) => call('hold', String(name), String(kind), String(publicKey)).then((v) => (typeof v === 'boolean' ? v : null)),
     make: (prefix, kind) =>

@@ -30,6 +30,8 @@ export const identityStrings = {
     /** A device with no key store that does not hold your identity: its own keys in files (0576). */
     keysInFiles: 'This device has no key store, so its keys are kept in files, readable by your account.',
     identityKeyElsewhere: (holder: string | null) => `Your identity is kept on ${holder ?? 'another device of yours'}. Adding or removing a device is done there.`,
+    /** Your settings say this device keeps your identity, but it has not the key (0748): moved, and not yet said, or gone from its key store. */
+    identityKeyGone: 'This device kept your identity, but no longer has its key: it was moved to another device of yours, or is gone from this device’s key store. If another device of yours keeps it, adding or removing a device is done there. If none does, recover your identity with your recovery key, under Lost a device, or someone has your identity?',
     /** The device keeping your identity, in its row (0454). */
     keeps: 'keeps your identity',
     move: 'Move your identity…',
@@ -74,6 +76,8 @@ export const identityStrings = {
     addKind: 'Where you will use Kuraa',
     addDevice: 'Another computer or phone',
     addDeviceAbout: 'It shows four words; you type them here. Your identity stays here.',
+    /** Add a device… where your server keeps your identity (0702): as the host says when asked. */
+    addDeviceServer: 'Your identity is kept on your server: sign in on the new device with your account there, and it is added to your devices.',
     /** Adding a device (0454): the words it shows, typed on the device holding your identity. */
     addDeviceWords: 'On the new device, choose Sign in from another device, and type the four words it shows here while it stays open. No one from Kuraa will ever ask you for them.',
     addDeviceLabel: 'The words your new device shows',

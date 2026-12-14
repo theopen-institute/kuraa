@@ -26,7 +26,7 @@ import type { DeviceAsking, PersonInfo, PersonShell, ServerAccountInfo, Shell } 
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
-import { addedBefore, devicesWithBrowsers, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
+import { addedBefore, devicesWithBrowsers, identityHolder, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
 import AccountPasskeys from './AccountPasskeys.vue';
 import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
@@ -289,8 +289,11 @@ const serverName = (origin: string) => {
 
 // Where your identity is kept (0454) --------------------------------------------
 
-/** The device keeping your identity, by its signing key: this one where it has the key, else as your settings say. */
-const holderKey = computed(() => (me.value?.identity?.keyHere ? me.value.signing : holder.value));
+/** The device keeping your identity (identityHolder): not this one where your settings say so but it has not the key (0748). */
+const holding = computed(() => (me.value ? identityHolder({ keyHere: !!me.value.identity?.keyHere, signing: me.value.signing, said: holder.value }) : { key: null, goneHere: false }));
+const holderKey = computed(() => holding.value.key);
+/** Your settings name this device as keeping your identity, but it has not the key (0748): said so, with the ways back. */
+const keyGoneHere = computed(() => !!me.value?.identity && !account.value && holding.value.goneHere);
 /** The device keeping it, by name, where it is another of yours known here. */
 const holderName = computed(() => {
   const k = holderKey.value;
@@ -588,7 +591,12 @@ const vouchedOn = (k: string) => {
       </fieldset>
     </section>
     <!-- A computer or phone (0454): it shows four words, typed here, and this device vouches for it. -->
-    <form v-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add" @submit.prevent="addDevice">
+    <!-- Only where your identity's key is (0748): elsewhere the host refuses before the words are spent, so where it is
+         is said instead. -->
+    <section v-if="sub === 'add' && addKind === 'device' && person && me?.identity && !me.identity.keyHere" class="settings-part" data-testid="add-device-elsewhere">
+      <p class="menu-facts">{{ account ? S.account.addDeviceServer : keyGoneHere ? S.account.identityKeyGone : S.account.identityKeyElsewhere(holderName) }}</p>
+    </section>
+    <form v-else-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add" @submit.prevent="addDevice">
       <p class="menu-facts">{{ S.account.addDeviceWords }}</p>
       <div v-if="asking?.kind === 'device'" role="alertdialog" :aria-label="S.account.asks(asking.name)" data-testid="device-asking">
         <p>{{ S.account.asks(asking.name) }}</p>
@@ -756,6 +764,7 @@ const vouchedOn = (k: string) => {
               <button type="button" class="link" data-testid="account-change-email" @click="changing = 'email'; sub = 'account'">{{ S.serverAccount.changeEmail }}</button>
             </p>
             <AccountPasskeys v-if="me.identity.keyHere === null && account && person?.account" :account="person.account" :email="account.email" />
+            <p v-else-if="keyGoneHere" class="menu-facts" data-testid="identity-key-gone">{{ S.account.identityKeyGone }}</p>
             <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
             <!-- No key store (0576): this device's own keys in files, said where the line above about the identity's does not. -->
             <p v-if="me.keysInFiles && me.identity.keyHere !== 'memory'" class="menu-facts" data-testid="keys-in-files">{{ S.account.keysInFiles }}</p>

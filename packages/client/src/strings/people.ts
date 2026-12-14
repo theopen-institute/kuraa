@@ -175,7 +175,7 @@ export const peopleStrings = {
     title: 'Servers',
     about: 'An always-on computer that keeps everyone’s work and passes it on while you are apart. It reads everything in the workspace, and changes nothing.',
     /** In a sealed workspace (0073): a carrier. */
-    aboutSealed: 'An always-on computer that keeps everyone’s work and passes it on while you are apart. The workspace is sealed: the server knows who is in it, never what is in it, and changes nothing.',
+    aboutSealed: 'An always-on computer that keeps everyone’s work and passes it on while you are apart. The workspace is sealed: the server keeps the files only some people read without being able to read them, and changes nothing.',
     add: 'Add a server…',
     /** The Add a server… dialog (0507): your servers first, then a link for any other. */
     addTitle: 'Add a server',
@@ -323,7 +323,7 @@ export const peopleStrings = {
     takeOut: 'Take out',
     /** How the workspace is read (0073, step 5): said first under Permissions. */
     readingOpen: 'The workspace’s owner, and its servers, read everything in it, whoever each file is for.',
-    readingSealed: 'Sealed: each file is read only by those chosen to read it. The servers keep it, but know only who is in the workspace, never what is in it.',
+    readingSealed: 'Sealed: a file only some people read is read by them alone. Servers, and others’ computers, keep it sealed, without being able to read it.',
     ownerReadsLine: (youOwn: boolean) => (youOwn ? 'You also read everything in it, as its owner: said to everyone, and to whoever is invited, before they join.' : 'Its owner also reads everything in it, by the workspace’s rule.'),
     seal: 'Seal…',
     sealAsk: 'Seal this workspace? From then on each file is read only by those chosen to read it: not by you, its owner, unless they choose you, nor by its servers, which keep it but can’t read it. Everyone in it needs Kuraa 0.30 or later to keep syncing. A sealed workspace stays sealed.',

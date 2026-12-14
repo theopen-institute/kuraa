@@ -253,16 +253,17 @@ devices as carriers once the owner no longer reads, and keeps copies across the 
 - **More copies to open later.** Packs are sealed with a symmetric cipher, which holds up. Lockboxes are X25519, which
   a future quantum computer could open. So lockboxes stay with readers' devices and are never given to carriers.
 
-So carrying is chosen, not owed:
+Carrying follows what a device keeps, not a choice made by space (*Decided*, 16, which replaces 12):
 
-- **Each device carries within a budget.** Computers carry by default, up to a size; phones do not. With Hypercore, a
-  carrier can hold part of a log and fetch only recent packs.
-- **Each space's readers choose how widely it is carried**: by its readers alone (as today, nothing shown to members), by
-  the workspace's carriers, or by servers alone. (A space carried by its readers alone is carried by none of the
-  workspace's servers either, unless it is a reader's device.)
-- **By default** (*Decided*, 12): by servers, where the workspace has any; a space read by a group also by members'
-  computers, but only where the workspace has no server; a space of named people, or an Only-you file, by its readers and
-  servers, never by colleagues' computers. Each space's readers widen or narrow it.
+- **A device of full history is a whole copy of the workspace**: in plain, of what it reads; sealed, of what it does
+  not. It carries every space it does not read, whoever reads it, with no budget of its own.
+- **A device of current content keeps only what it needs to work, and carries nothing for others.**
+- **For now, computers keep full history and phones current content.** How a device chooses its mode is
+  for the record of large files to come (tier 2, its past versions), which takes this principle on.
+- The first cost above stays, and is the price of the rule: a colleague's computer learns when each space changes, a
+  space of named people's too. Who reads each space it already knew (*Decided*, 14).
+- A carrier still keeps no more than `CARRY_MOST` (20 GiB) of one signer's logs: a guard against a device filling
+  others' disks, not a budget anyone sets.
 
 ## Rooms through a carrier
 
@@ -654,11 +655,25 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
      - Said before anyone joins: an invite link says how its workspace is read (`s:r`, readers only; `s:o`, the owner
        too), unsigned as its maker's name is, as once in the policy says it; **Add a workspace** says it as a link is
        pasted (`POST /hub/api/invite-about`).
-     - Where servers are said, in a sealed workspace: *it knows who is in the workspace, never what is in it*.
+     - Where servers are said, in a sealed workspace: that a server keeps the files only some people read without
+       being able to read them (at first *it knows who is in the workspace, never what is in it*, which holds only from
+       step 8: corrected with step 6).
      - The owner's **Not in your file list** stays, for what they kept from before the workspace was sealed: said as
        no longer reaching them, as whoever is taken out of a space keeps what they had (0072).
-6. **Any device a carrier:** budgets, the defaults (*Decided*, 12), and each space's readers choosing how widely it is
-   carried.
+6. **Any device a carrier**, by the device's mode (*Decided*, 16). *Built.*
+   - In a sealed workspace a device of full history that is no server (`carriesForOthers`: a computer, as `programsHere`
+     says; `PeerOptions.currentContent` says otherwise) takes the logs it is passed of spaces it does not read, signed
+     by a device of a current reader, and keeps them whole, unopened, as a server does (4a): it carries them on to
+     readers who lack them, and lets go of them as a server does, once their signer no longer reads or the device comes
+     to read the space itself.
+   - Every device of a sealed workspace is told every log a device it meets reads, and takes logs passed on by any
+     device, judged by their signer, not by who passed them: so two readers never online at once sync through any
+     member's computer that meets them both, with no server.
+   - A device of current content (a phone) takes only the logs of spaces its person reads.
+   - A reader reads through a carrier only with the space's key, which reaches it from a reader's device alone
+     (lockboxes are never given to carriers): one who went away before its lockbox came, or after an epoch made while
+     it was away, waits for a reader's device to meet it. The test asks this of its readers first.
+   - Nothing new on screen: what a carrier learns is said where servers are, and the cost is the rule's.
 7. **Rooms through a carrier.**
 8. **The workspace's own history sealed**, so that a server that is no one's device reads nothing but the policy, and
    makes no merges.
@@ -718,7 +733,7 @@ recommendations"*:
 11. **Carriers keep packs until a snapshot**, and a snapshot holds the space's whole history: the last two snapshots and
     the packs after the newer. A carrier is still a backup; a snapshot sealed at the current epoch opens to no one who
     stopped reading before it.
-12. **How widely a space is carried, by default:** by servers always, where there are any; a space read by a group by
+12. *Replaced by 16.* **How widely a space is carried, by default:** by servers always, where there are any; a space read by a group by
     members' computers too, only where the workspace has no server, as many already read it; a space of named people,
     or an Only-you file, never by colleagues' computers, as *"Ana and Ben's space changes every night"* is what a
     colleague should not learn. Each space's readers widen or narrow it.
@@ -738,6 +753,13 @@ recommendations"*:
     sending plain git to a carrier. The way before stays only to judge a workspace not yet marked; its code goes once the
     owner's own workspaces carry the marker, as 0712's step 5 did for the old judging. The other way, a protocol every
     device must speak at once, would stop every workspace together, and leave its owner no moment to choose.
+16. **Carrying follows a device's mode, not each space's choice** (the owner, 2026-12-14: *"This idea of a "budget"
+    feels unnecessarily complicated. I thought the design here was just two modes: full history and current content."*).
+    A device of full history is a whole copy of the workspace: in plain, of what it reads; sealed, of what it does not.
+    A device of current content keeps only what it needs to work, and carries nothing for others. For now computers keep
+    full history and phones current content; the record of large files to come gives the choice of mode, by the same
+    principle. It replaces 12, and the choice by space and the budgets: a colleague's computer now learns when a
+    space of named people changes, which 12 kept from it, while who reads it was already known (14).
 
 ## Elsewhere
 

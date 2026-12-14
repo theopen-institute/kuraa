@@ -48,8 +48,10 @@ on while people are apart; it reads everything in the workspace, as its owner do
 people read too ([decision 0110](../decisions/0110-the-owner-reads-everything.md)), and changes
 nothing. In a workspace its owner has sealed (**Seal…**, under Workspace settings' **Permissions**: *Working
 together*), a server reads none of those files: it lets go of those it held, and keeps and passes on their readers'
-sealed changes without being able to open them ([decision 0073](../decisions/0073-encrypted-spaces.md), steps 4 and 5);
-its page under People says so: it knows who is in the workspace, never what is in it. Only the workspace's owner adds one: **Add a server…**, at the foot of Workspace settings'
+sealed changes without being able to open them, as members' computers do too there
+([decision 0073](../decisions/0073-encrypted-spaces.md), steps 4 to 6);
+its page under People says so. It still reads the files everyone in the workspace reads, until those are sealed too
+(0073's step 8). Only the workspace's owner adds one: **Add a server…**, at the foot of Workspace settings'
 **Servers** (beside **Invite people…** under People, while there is no server yet), offers the servers paired with
 you (below) and makes an invite link for any other server
 ([decision 0507](../decisions/0507-add-a-server-one-dialog.md)).

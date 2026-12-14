@@ -272,7 +272,7 @@ test('a sealed workspace (0073, step 5): the owner seals it, Bo’s private file
     await expect(ada.getByTestId('reading-line')).toContainText('read everything in it, whoever each file is for');
     await ada.getByTestId('seal').click();
     await ada.getByTestId('ask').getByRole('button', { name: 'Seal' }).click();
-    await expect(ada.getByTestId('reading-line')).toContainText('Sealed: each file is read only by those chosen to read it.');
+    await expect(ada.getByTestId('reading-line')).toContainText('Sealed: a file only some people read is read by them alone.');
     await expect.poll(async () => (await b.host.peers!.node.identity.policy()).sealed, { timeout: 30_000 }).toBe(true);
 
     // Bo's new private file: his alone, so nothing is said first, and the owner's device is sent nothing of it.

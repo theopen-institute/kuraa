@@ -156,6 +156,62 @@ describe('snapshots (0073, step 3c)', () => {
   }, 180_000);
 });
 
+describe('the workspace’s own history sealed (0757, step 1)', () => {
+  it('a reader’s first pack of a space builds on the snapshot it took of another’s log, not the whole history again', async () => {
+    const sealedOnly = { net: { spacesSealedOnly: true } };
+    const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    // Ada's plan, given to both: Bo's device has the space from her log alone, so it writes its own only after taking hers.
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nThe surprise party is on Friday.\n' }) })).status).toBe(201);
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada, bo] }) })).status).toBe(200);
+    const spaceRef = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
+    const space = /^refs\/spaces\/([0-9a-f]{32})\/heads\/main$/.exec(spaceRef)![1]!;
+    await until(() => !!refOr(dirA, spaceRef) && refOr(dirB, spaceRef) === refOr(dirA, spaceRef), 45_000, 'the space on Bo’s device from Ada’s log');
+    // Her log's first pack is a snapshot: she had taken nothing of it from anyone.
+    expect(logsOf(dirA).mine[space]!.snapshots).toEqual([expect.objectContaining({ at: 0 })]);
+
+    // Bo changes it: his log's packs build on what he took of hers, and none is a snapshot until they come to as much.
+    writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Bo brings cake.\n');
+    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await until(() => logsOf(dirB).mine[space]?.refs.main === refOr(dirB, spaceRef), 30_000, 'Bo’s pack of his change');
+    const his = logsOf(dirB).mine[space] as Logs['mine'][string] & { base?: number };
+    expect(his.snapshots ?? []).toEqual([]);
+    expect(his.base).toBeGreaterThan(0);
+
+    // Ada takes his change in from his log, read from its start, which built on hers.
+    await until(() => refOr(dirA, spaceRef) === refOr(dirB, spaceRef), 30_000, 'Bo’s change in Ada’s space from his log');
+    const taken = logsOf(dirA).theirs[his.binding.core]!;
+    expect(taken.snapshots ?? []).toEqual([]);
+    expect(taken.taken).toBeGreaterThan(0);
+  }, 150_000);
+
+  it('in a sealed workspace each member’s device seals the workspace’s branches in a log of the everyone-space, which the others take in', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await until(async () => (await policyOf(b)).sealed, 30_000, 'the workspace sealed on Bo’s device');
+    const everyone = (await policyOf(a)).everyone;
+    expect((await policyOf(b)).everyone).toBe(everyone);
+    expect([...(await policyOf(a)).audienceReaders(everyone)].sort()).toEqual([(await a.host.peers!.node.me())!.id, (await b.host.peers!.node.me())!.id].sort());
+    const [adaSigner, boSigner] = await Promise.all([signerOf(a), signerOf(b)]);
+    const sealedMain = (signer: string) => `refs/kuraa/sealed-spaces/${signer}/${everyone}/heads/main`;
+
+    // Ada's branches, in her log of the everyone-space, taken in on Bo's device.
+    await until(() => logsOf(dirA).mine[everyone]?.refs.main === refOr(dirA, 'refs/heads/main'), 30_000, 'Ada’s pack of the workspace’s branches');
+    await until(() => refOr(dirB, sealedMain(adaSigner)) === refOr(dirA, 'refs/heads/main'), 30_000, 'Ada’s pack taken in on Bo’s device');
+
+    // Bo's change, in his, taken in on Ada's.
+    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'bo-notes.md', content: '# Notes\n\nBo’s first notes.\n' }) })).status).toBe(201);
+    await until(() => !!refOr(dirB, 'refs/heads/main') && refOr(dirA, sealedMain(boSigner)) === refOr(dirB, 'refs/heads/main'), 30_000, 'Bo’s pack taken in on Ada’s device');
+    expect(git(dirA, 'show', `${sealedMain(boSigner)}:bo-notes.md`)).toContain('Bo’s first notes');
+
+    // Sealed where it is kept: no commit of the workspace in the logs' store as written.
+    const store = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs');
+    expect(holds(store, Buffer.from(refOr(dirB, 'refs/heads/main')))).toBe(false);
+  }, 150_000);
+});
+
 describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
   it('in a workspace its owner sealed, whom someone who does not read a space adds is sealed for once a reader agrees', async () => {
     const sealedOnly = { net: { spacesSealedOnly: true } };

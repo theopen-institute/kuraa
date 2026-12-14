@@ -14,8 +14,12 @@
 //                               app on a device whose host does not open files (a phone's Open In…)
 //   POST /api/drag-out?path=    a file or folder dragged out of the page into another app (0469): where it is on this
 //                               computer, { path }, its open texts written first; 404 where the host opens no files
+//   POST /api/reveal?path=      a file, a folder or the whole workspace ('') shown in this computer's file manager
+//                               (the Finder, File Explorer), chosen there (0768): its open texts written first; 404
+//                               where the host opens no files
 //
-// A file dragged out is copied by the app it is let go in (the system makes it a copy): nothing is run.
+// A file dragged out is copied by the app it is let go in (the system makes it a copy): nothing is run. A file shown in
+// its folder is only chosen there: nothing is opened or run either.
 import { lstatSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
@@ -129,6 +133,32 @@ export const openFileRoutes: Route[] = [
       await c.host.writeOpen(path);
       c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       c.res.end(JSON.stringify({ path: abs }));
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/reveal',
+    handle: async (c) => {
+      if (!c.host.options.opensFiles) throw new HttpError(404, NOT_HERE);
+      // '' the workspace's folder itself, shown in the folder that holds it.
+      const path = query(z.object({ path: z.string({ error: 'Missing path' }) }), c.q).path.replace(/\/+$/, '');
+      const abs = c.host.resolvePath(path);
+      let st;
+      try {
+        st = lstatSync(abs);
+      } catch {
+        throw new HttpError(404, 'No such file');
+      }
+      if (!st.isFile() && !st.isDirectory()) throw new HttpError(st.isSymbolicLink() ? 403 : 404, 'No such file');
+      // What another app finds there is the file: a text open here written to it first.
+      await c.host.writeOpen(path);
+      const [program, args] = opener(abs, 'folder');
+      await runProgram(program, args, { timeout: 15_000, windowsHide: true }).catch((err: NodeJS.ErrnoException | (Error & { code?: number })) => {
+        // Explorer says 1 when it has done what it was asked; the others 0.
+        if (!(process.platform === 'win32' && err.code === 1)) throw new HttpError(500, `It could not be shown: ${err.message}`);
+      });
+      c.res.writeHead(204, { 'cache-control': 'no-store' });
+      c.res.end();
     },
   },
 ];

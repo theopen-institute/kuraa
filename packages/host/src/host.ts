@@ -1871,11 +1871,12 @@ export class Host {
   /**
    * The open texts at a path (each under it, for a folder) written to their files now, rather than in a moment: for a
    * copy taken from the disk (0469, a file dragged out of the page). One that cannot be written is copied as it was.
+   * '' the whole workspace's (0768: its folder shown in the Finder).
    */
   async writeOpen(path: string): Promise<void> {
     await this.serial(async () => {
       for (const rec of this.records.values()) {
-        if (rec.path !== path && !rec.path.startsWith(`${path}/`)) continue;
+        if (path && rec.path !== path && !rec.path.startsWith(`${path}/`)) continue;
         await this.flushNow(rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));
       }
     });

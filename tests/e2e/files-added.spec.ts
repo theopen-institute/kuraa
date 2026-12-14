@@ -226,6 +226,11 @@ test('a file of a kind Kuraa does not show opens in a pane with one button: a do
   const download = page.waitForEvent('download');
   await button.click();
   expect((await download).suggestedFilename()).toBe('Archive.zip');
+  // Nor is it shown in the Finder from the list's menu (0768): the folder is not on this computer.
+  await zip.click({ button: 'right' });
+  await expect(page.getByTestId('context:rename')).toBeVisible();
+  await expect(page.getByTestId('context:reveal')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   expect(errors).toEqual([]);
 });
 
@@ -252,6 +257,11 @@ test('on a host on this computer, the button opens it in its own app; one that w
     await page.getByTestId('file:setup.command').click();
     await expect(button).toHaveAttribute('data-how', 'folder');
     await expect(button).toHaveText(/^Show in /);
+    // The list's menu shows a file, and the workspace, where it is on this computer (0768). Never clicked here: it would
+    // open the Finder.
+    await page.getByTestId('file:Archive.zip').click({ button: 'right' });
+    await expect(page.getByTestId('context:reveal')).toHaveText(/^Show in /);
+    await page.keyboard.press('Escape');
     expect(errors).toEqual([]);
   } finally {
     await host.close();

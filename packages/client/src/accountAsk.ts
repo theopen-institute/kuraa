@@ -33,10 +33,10 @@ export async function newSecret(): Promise<{ secret: string; hash: string }> {
   return { secret, hash: [...digest].map((b) => b.toString(16).padStart(2, '0')).join('') };
 }
 
-/** The code as typed: its six digits (0694; eight from a server before), where it has them; else null. */
+/** The code as typed: its six digits (0694), where it has them; else null. */
 export function codeOf(typed: string): string | null {
   const digits = typed.replace(/\D/g, '');
-  return digits.length === 6 || digits.length === 8 ? digits : null;
+  return digits.length === 6 ? digits : null;
 }
 
 /** A grant as a header carries it, for an act needing your identity's key (the host's ACCOUNT_GRANT_HEADER). */

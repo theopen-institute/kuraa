@@ -38,7 +38,7 @@ export function checkLine(v: unknown): ServerLine | null {
   return { name: called, key, at, ...(claim !== undefined ? { claim: claim as string } : {}) };
 }
 
-/** A line its words carried, read: null where it is not a server's, or carries no claim (a server before 0456). */
+/** A line its words carried, read: null where it is not a server's, or carries no claim (0451). */
 export function readServerLine(line: string): ServerLine | null {
   const v = readLine(line, PREFIX);
   const read = v?.v === 1 ? checkLine(v) : null;

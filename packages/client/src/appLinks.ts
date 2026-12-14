@@ -84,12 +84,11 @@ export function parseLink(url: string): KuraaLink | null {
       const folder = q('folder')?.replace(/^\/+|\/+$/g, '');
       return at({ action, ...(folder ? { folder } : {}), ...(q('title') ? { title: q('title') } : {}), ...(q('text') ? { text: q('text') } : {}) }) as KuraaLink;
     }
-    // A server's page sending you back (0643): an ask's id and its code, as the server makes them (six digits, 0694;
-    // eight from a server before).
+    // A server's page sending you back (0643): an ask's id and its code, as the server makes them (six digits, 0694).
     case 'account': {
       const ask = q('ask');
       const code = q('code')?.replace(/\D/g, '');
-      return ask && /^[A-Za-z0-9_-]{16,64}$/.test(ask) && (code?.length === 6 || code?.length === 8) ? { action, ask, code } : null;
+      return ask && /^[A-Za-z0-9_-]{16,64}$/.test(ask) && code?.length === 6 ? { action, ask, code } : null;
     }
     case 'add':
       return path && q('text') ? (at({ action, path, text: q('text') }) as KuraaLink) : null;

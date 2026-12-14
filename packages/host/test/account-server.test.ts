@@ -215,7 +215,7 @@ describe('the server keeping your identity, as your app hands it your workspaces
     one.change();
     await vi.waitFor(() => expect(one.joined).toEqual(['kuraa-invite:new', 'kuraa-invite:wait', 'kuraa-invite:now']));
     one.k.stop();
-    // A server before 0698 says nothing: nothing joined, nothing changed.
+    // A server keeping no accounts says nothing: nothing joined, nothing changed.
     const before = keeper({ origin, servers, workspaces: [], given: () => null });
     await before.k.run();
     expect(before.joined).toEqual([]);

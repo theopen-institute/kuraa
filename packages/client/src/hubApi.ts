@@ -147,12 +147,12 @@ export interface YourServerSettings {
   accounts: boolean;
   accountDomains: string[];
   accountsByInvitation: boolean;
-  /** The workspaces of the people with accounts here kept here too (0697); none from a server before it. */
-  accountsKeepWorkspaces?: boolean;
-  /** Not said by a server before 0702. */
-  accountsEmailPasskeys?: boolean;
-  /** Its accounts have a recovery key, outside its data folder (0709): a passcode mailed restores an account. None from a server before it. */
-  accountsRecovery?: boolean;
+  /** The workspaces of the people with accounts here kept here too (0697). */
+  accountsKeepWorkspaces: boolean;
+  /** Passkeys added by a link mailed (0702). */
+  accountsEmailPasskeys: boolean;
+  /** Its accounts have a recovery key, outside its data folder (0709): a passcode mailed restores an account. */
+  accountsRecovery: boolean;
   mailFrom: string | null;
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
   deviceBackups: boolean;
@@ -180,7 +180,6 @@ export interface YourServerSettingsChange {
   accountDomains?: string[];
   accountsByInvitation?: boolean;
   accountsKeepWorkspaces?: boolean;
-  /** Not said by a server before 0702. */
   accountsEmailPasskeys?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;

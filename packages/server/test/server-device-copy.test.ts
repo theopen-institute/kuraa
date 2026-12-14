@@ -68,7 +68,7 @@ async function desktop(name: string, o: { dir?: string; invitation?: string } = 
     dir = join(tmp(name.toLowerCase()), 'w');
     await joinWorkspace({ dir, invitation: o.invitation, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person, signing, keys: own });
   }
-  const h = await startHost({ dir, keys: own, invites: {}, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person } });
+  const h = await startHost({ dir, keys: own, invites: {}, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person, unsealed: true } });
   running.push(h);
   await h.host.peersForInvites();
   return { h, person };
@@ -155,7 +155,7 @@ describe('a server device (0170)', () => {
     await until(() => existsSync(join(w.path, 'notes.md')), 30_000, 'the notes on the server');
 
     // The owner seals the workspace: the server lets go of its copy, and carries the members' sealed packs of it.
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
     await until(() => !existsSync(join(w.path, 'notes.md')) && git(w.path, 'for-each-ref', 'refs/heads/') === '', 30_000, 'the server’s copy let go of');
 
     // Cy's server device, copied from the server: nothing fetched in the clear, its history brought in from the sealed

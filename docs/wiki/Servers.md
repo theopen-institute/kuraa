@@ -51,10 +51,10 @@ host`), a server does not update itself: `git pull`, `pnpm install` and `pnpm we
 
 A server is in a workspace as itself, not as anyone's computer
 ([decision 0099](../decisions/0099-servers.md)): always on, it keeps everyone's work and passes it
-on while people are apart; it reads everything in the workspace, as its owner does, files only some
-people read too ([decision 0110](../decisions/0110-the-owner-reads-everything.md)), and changes
-nothing. In a workspace its owner has sealed (**Seal…**, under Workspace settings' **Permissions**: *Working
-together*), a server knows who is in the workspace, never what is in it: it lets go of what it held, the workspace's
+on while people are apart, and changes nothing. In a workspace made before Kuraa 0.31.1 and not yet sealed, it
+reads everything in it, as its owner does, files only some people read too
+([decision 0110](../decisions/0110-the-owner-reads-everything.md)). In a sealed workspace, which every workspace is now (new ones from the start, others once
+their owner opens them in Kuraa 0.31.1 or later: *Working together*), a server knows who is in the workspace, never what is in it: it lets go of what it held, the workspace's
 own files and history among them, and keeps and passes on members' changes sealed, without being able to open them, as
 members' computers do with the files they do not read ([decision 0073](../decisions/0073-encrypted-spaces.md), steps 4
 to 6; [0757](../decisions/0757-the-workspaces-own-history-sealed.md)). It still knows who the people are, their names and

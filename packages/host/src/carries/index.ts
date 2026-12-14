@@ -3,9 +3,11 @@
 // `node scripts/transitions.mjs --check` (pnpm lint) holds this list to the folder.
 import type { AnyCarry } from './carry.js';
 import settingsStartedLate from './settings-started-late.js';
+import workspaceSealed from './workspace-sealed.js';
 
 export const CARRIES: readonly AnyCarry[] = [
   settingsStartedLate,
+  workspaceSealed,
 ];
 
 export type { AnyCarry, Carry, Contexts, Scope } from './carry.js';

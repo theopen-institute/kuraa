@@ -91,7 +91,7 @@ async function desktop(name: string, invitation?: string, features?: { features:
   const was = process.env.KURAA_PERSON;
   process.env.KURAA_PERSON = file;
   try {
-    const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person }, ...(features ? { features: features.features as never, manifests: features.manifests as never } : {}) });
+    const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person, unsealed: true }, ...(features ? { features: features.features as never, manifests: features.manifests as never } : {}) });
     running.push(h);
     await h.host.peersForInvites();
     return { h, person, file, signing };

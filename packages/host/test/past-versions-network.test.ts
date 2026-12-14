@@ -66,7 +66,7 @@ const here = (dir: string, oid: string) => {
   }
 };
 
-async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }, net: { spacesSealedOnly?: boolean } = {}): Promise<RunningHost> {
+async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }, net: { spacesSealedOnly?: boolean; unsealed?: boolean } = {}): Promise<RunningHost> {
   const h = await startHost({ dir, timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing, person: who, ...net } });
   hosts.push(h);
   return h;
@@ -82,7 +82,8 @@ describe('past versions let go of, with a server as the whole copy (0756)', () =
     writeFileSync(join(dirA, 'notes.md'), '# Notes\n');
     git(dirA, 'add', '-A');
     git(dirA, 'commit', '-q', '-m', 'Initial');
-    const a = await start(dirA, ada, crypto.keyPair());
+    // Founded unsealed (0778): a server that reads, as the unsealed way has it.
+    const a = await start(dirA, ada, crypto.keyPair(), { unsealed: true });
     const serverKey = crypto.keyPair();
     const dirS = join(tmp('srv'), 'notes');
     await joinWorkspace({ dir: dirS, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), name: 'srv', person: null, signing: serverKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
@@ -141,7 +142,7 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     const s = await start(dirS, null, serverKey);
     const sk = serverKey.publicKey.toString('hex');
     await until(async () => (await a.host.peers!.people()).servers.some((x) => x.key === sk), 20_000, 'the server in Ada’s policy');
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
 
     // A photo for Ada alone: a space of its own, which her device seals in a log of its own and the server carries.
     const me = (await a.host.peers!.node.me())!.id;
@@ -254,7 +255,7 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
 
   it('in a sealed workspace with no server, lets a version of Ada’s own space go once Bo’s computer, which carries her log, proves its blocks', async () => {
     const { a, b, dirA } = await adaAndBo();
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
     await until(async () => !!(await b.host.peers!.people()).sealed, 20_000, 'the workspace sealed, on Bo’s device');
     const me = (await a.host.peers!.node.me())!.id;
     writeFileSync(join(dirA, 'photo.bin'), 'to come');
@@ -314,7 +315,7 @@ describe('past versions held only in another reader’s log (0756)', () => {
     const s = await start(dirS, null, serverKey, sealedOnly);
     const sk = serverKey.publicKey.toString('hex');
     await until(async () => (await a.host.peers!.people()).servers.some((x) => x.key === sk), 20_000, 'the server in Ada’s policy');
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
     // Bo in, then away while Ada works.
     const bo = await createPerson('Bo', join(tmp('person'), 'person.json'));
     const boKey = crypto.keyPair();

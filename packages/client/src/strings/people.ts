@@ -330,12 +330,9 @@ export const peopleStrings = {
     admin: 'admin',
     takeOut: 'Take out',
     /** How the workspace is read (0073, step 5): said first under Permissions. */
-    readingOpen: 'The workspace’s owner, and its servers, read everything in it, whoever each file is for.',
+    readingOpen: 'The workspace’s owner, and its servers, read everything in it, whoever each file is for, until it is sealed: as soon as its owner opens it in Kuraa 0.31.1 or later.',
     readingSealed: 'Sealed: its servers know who is in it, never what is in it. A file only some people read is read by them alone: others’ computers keep it sealed, without being able to read it.',
     ownerReadsLine: (youOwn: boolean) => (youOwn ? 'You also read everything in it, as its owner: said to everyone, and to whoever is invited, before they join.' : 'Its owner also reads everything in it, by the workspace’s rule.'),
-    seal: 'Seal…',
-    sealAsk: 'Seal this workspace? From then on each file is read only by those chosen to read it: not by you, its owner, unless they choose you, nor by its servers, which keep it but can’t read it: they know who is in the workspace, never what is in it. Everyone in it needs Kuraa 0.31 or later to keep syncing. A sealed workspace stays sealed.',
-    sealButton: 'Seal',
     ownerReads: 'I read everything in it, as its owner',
     ownerReadsAbout: 'Files made from now on are yours to read at once. For each file there already, its readers are asked first. Said to everyone, and to whoever is invited before they join.',
     ownerReadsOffAsk: 'Stop reading everything? You keep what you have, but from now on read only what names you.',

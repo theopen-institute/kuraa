@@ -58,7 +58,7 @@ import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { FeatureStatus } from '@kuraa-writer/feature-kit';
 import type { Notices } from './notices.js';
 import { DeviceServices } from './hub-device-services.js';
-import { DeviceSettings } from './hub-device-settings.js';
+import { DeviceSettings, type PastVersions } from './hub-device-settings.js';
 import { DiskUseReader, type DiskUse } from './diskUse.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
@@ -1192,6 +1192,15 @@ export class Hub {
   /** Change what this device saves (0389). */
   setSaveChoices(given: unknown): Promise<SaveChoices> {
     return this.device.setSaveChoices(given);
+  }
+
+  /** Past versions of large files on this device (0756), and how each workspace open stands. */
+  pastVersions(): Promise<PastVersions> {
+    return this.device.pastVersions();
+  }
+
+  setPastVersions(given: unknown): Promise<PastVersions> {
+    return this.device.setPastVersions(given);
   }
 
   /** What the workspaces here take on the disk (0742), for Settings › Host. */
@@ -2574,8 +2583,8 @@ export class Hub {
       // This device's name is PUT /hub/api/device's alone (0332), what it saves PUT /hub/api/saving's (0389), and its
       // features and slots PUT /hub/api/device-features' and device-slots' (0417 §10, §7): a page's settings, loaded before
       // a change of one, never undo it.
-      const { deviceName, saveBattery, saveData, deviceFeatures, deviceSlots } = store.saved;
-      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData, deviceFeatures, deviceSlots })) {
+      const { deviceName, saveBattery, saveData, deviceFeatures, deviceSlots, pastVersions } = store.saved;
+      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData, deviceFeatures, deviceSlots, pastVersions })) {
         // The workspaces opened again: each one's repository made anew, with the program or without (hostOptions).
         await this.reconfigure();
       }

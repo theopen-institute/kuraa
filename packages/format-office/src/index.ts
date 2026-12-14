@@ -45,4 +45,10 @@ export const officeFile: ShownType = {
   icon: (path) => officeIconOf(path),
   // Its system colours fixed as it is added (0683): read where a file is added, not where one is only shown.
   kept: async (bytes) => (await import('./kept.js')).keptOffice(bytes),
+  // Its fields kept in the file, as its custom properties (0766): read and written where the host asks.
+  properties: {
+    where: 'in the file, as its custom properties',
+    read: async (bytes) => (await import('./properties.js')).readProperties(bytes),
+    write: async (bytes, fields) => (await import('./properties.js')).writeProperties(bytes, fields),
+  },
 };

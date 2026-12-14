@@ -30,7 +30,7 @@ who makes and unmakes admins; they hand the role to someone else with **Make own
 admin.
 Unless a permission says otherwise, everyone reads everything; only admins invite people, remove devices, make others admins or
 members or take them out, and say who may change a file or folder (Workspace settings' **Permissions**, below its **Groups**; a
-file's or folder's **Permissions…**, or `pnpm host rule chapters/ Ada group:editors`; `rules` lists
+file's **Document settings** or a folder's **Permissions…**, or `pnpm host rule chapters/ Ada group:editors`; `rules` lists
 them, `group` manages groups). Where nothing is said, anyone may change it. A document you may not
 change opens read only, marked **Read only** at its top right, its tooltip saying who may; you can still select its words and comment on them, as yours. A change by anyone else (made outside the app) is kept out
 where it comes in: every device's merge keeps its own version of the file, and the change stays in
@@ -72,7 +72,7 @@ comes back by signing in again on it. Workspace settings list recent removals; e
 it so far and who not yet ([0503](../decisions/0503-people-said-by-their-dots.md)).
 
 **Permissions** are on files and folders ([0069](../decisions/0069-permissions-on-files-and-folders.md)):
-a file's or folder's **Permissions…** (its right-click menu, or a document's **Document settings**) say who can
+a file's **Document settings** (its right-click menu) or a folder's **Permissions…** (its right-click menu) say who can
 read it and who can change it, each its own or as the folder above says (the nearest up the tree
 counts). Who can change anything is the admins' to say; who reads a file, whoever may change it;
 who reads a folder (and so what is made in it, which goes straight to its readers), the admins'.

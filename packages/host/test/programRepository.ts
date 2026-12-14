@@ -4,6 +4,7 @@
 //
 // Not the host's since 0346 (its git is libgit2, the program beside it for what it does better: gitProgram.ts): the
 // tests' measure of libgit2, which answers as git does (repository-libgit.test.ts).
+import { execFileSync } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -17,6 +18,7 @@ import {
   type Quarantine, type RefUpdate, type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from '../src/repository.js';
 import { quarantineOf } from '../src/quarantine.js';
+import { dropObjects } from '../src/housekeeping.js';
 import { commitFiles } from '../src/commit-files.js';
 import { existsExactly, nestedRepos } from '../src/worktree-paths.js';
 import { GitProgram } from '../src/gitProgram.js';
@@ -741,10 +743,10 @@ export class ProgramRepository implements Repository {
     return this.program.push(remote, refspecs, o);
   }
 
-  async writePack(want: string[], have: string[], file: string): Promise<number> {
+  async writePack(want: string[], have: string[], file: string, o: { thin?: boolean } = {}): Promise<number> {
     // --revs: what the wants reach, less what the haves do; thin where there are haves (a file changed sent as a delta
     // of the version they have), as libgit2's writes one (0073's spike). Into the file as git writes it.
-    const child = this.git.start(['pack-objects', '--revs', '--stdout', '--delta-base-offset', ...(have.length ? ['--thin'] : []), '-q']);
+    const child = this.git.start(['pack-objects', '--revs', '--stdout', '--delta-base-offset', ...(have.length && o.thin !== false ? ['--thin'] : []), '-q']);
     let said = '';
     child.stderr.on('data', (d: Buffer) => (said += d.toString()));
     const out = createWriteStream(file);
@@ -799,6 +801,18 @@ export class ProgramRepository implements Repository {
 
   tidy(): Promise<boolean> {
     return this.program.tidy();
+  }
+
+  async dropVersions(ids: string[]): Promise<number> {
+    // As Kuraa's own housekeeping does it (0756), with git's pack-objects and index-pack.
+    const objects = join(await this.gitDir(), 'objects');
+    const dir = this.dir;
+    return dropObjects({
+      objects,
+      drop: new Set(ids),
+      build: (some) => execFileSync('git', ['pack-objects', '--stdout', '-q'], { cwd: dir, input: `${some.join('\n')}\n`, maxBuffer: 1 << 30 }),
+      take: (pack) => void execFileSync('git', ['index-pack', '--stdin'], { cwd: dir, input: pack }),
+    }).dropped;
   }
 
   serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {

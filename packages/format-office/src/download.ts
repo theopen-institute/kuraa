@@ -36,6 +36,9 @@ function cacheDir(): string {
 
 const folder = () => join(cacheDir(), `libreoffice-${LO.version}`);
 
+/** Where the fonts fetched for LibreOffice are kept (fonts.ts), beside it, whichever version it is. */
+export const fontsDir = () => join(cacheDir(), 'fonts');
+
 /** Where LibreOffice is on this computer, or null. */
 export function libreofficeDir(): string | null {
   const own = process.env.KURAA_LIBREOFFICE;

@@ -194,6 +194,10 @@
       "page": true
     },
     {
+      "name": "@kuraa-writer/feature-ui/header-form",
+      "page": true
+    },
+    {
       "name": "@kuraa-writer/feature-ui/queries",
       "page": true,
       "published": false,

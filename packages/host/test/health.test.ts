@@ -123,6 +123,8 @@ describe('files', () => {
     const dir = temp();
     git(dir, 'init', '-q', '-b', 'main');
     const h = await workspaceHealth({ dir: join(dir, 'gone'), repo: repositoryAt(dir), peers: null, now: NOW });
-    expect(h).toEqual({ records: null, history: null, files: null, carries: [] });
+    expect(h).toMatchObject({ records: null, history: null, files: null, carries: [] });
+    // Nothing let go of here (0756): said as nothing, not as unknown.
+    expect(h.pastVersions).toMatchObject({ letGo: { versions: 0, bytes: 0 }, checked: null, lacking: null });
   });
 });

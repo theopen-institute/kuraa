@@ -284,6 +284,9 @@ const deviceRoutes: HubRoute[] = [
   // What the workspaces here take on the disk (0742): the owner's, as their folders are (0047).
   route('GET', '/hub/api/disk', 'owner', async ({ hub, res }) => send(res, 200, await hub.diskUse())),
   route('PUT', '/hub/api/saving', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setSaveChoices(await readChecked(req, z.unknown())))),
+  // Past versions of large files (0756): kept here or fetched when opened, the owner's, as the folders are.
+  route('GET', '/hub/api/past-versions', 'owner', async ({ hub, res }) => send(res, 200, await hub.pastVersions())),
+  route('PUT', '/hub/api/past-versions', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setPastVersions(await readChecked(req, z.unknown())))),
   // The features for you and for this device, with no workspace open (0417 §10); this device's choices of its own.
   route('GET', '/hub/api/features', 'token', ({ hub, res }) => send(res, 200, { features: hub.scopedFeatures() })),
   route('GET', '/hub/api/device-features', 'token', ({ hub, res }) => {

@@ -329,14 +329,19 @@ function takeOver(port) {
 })();
 `;
 
-/** The engine's worker, eval'd: workerData { dir, threadFile }. */
+/** The engine's worker, eval'd: workerData { dir, threadFile, fonts }. */
 export const WORKER = String.raw`
 (function () {
 'use strict';
 const { workerData, parentPort, MessageChannel } = require('node:worker_threads');
+const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
-const { dir, threadFile } = workerData;
+const { dir, threadFile, fonts = [] } = workerData;
+const USER_SETTINGS = '<?xml version="1.0" encoding="UTF-8"?>\n<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n'
+  + ['ShowBoundaries', 'TextBoundaries', 'SectionBoundaries', 'TableBoundaries']
+    .map((k) => '<item oor:path="/org.openoffice.Office.Writer/Content/Display"><prop oor:name="' + k + '" oor:op="fuse"><value>false</value></prop></item>\n').join('')
+  + '</oor:items>\n';
 const log = (m) => parentPort.postMessage({ log: String(m) });
 globalThis.__kuraaLog = log;
 
@@ -392,6 +397,19 @@ const ops = {
   async init() {
     await up;
     M.FS.mkdirTree('/tmp/kuraa');
+    // A text document's page as it prints, as Word shows it: none of Writer's boundaries, which it draws by default as
+    // aids to editing (grey lines around a table without borders, marks at the text's corners). Set before it starts,
+    // in its user profile (bootstraprc: UserInstallation is /instdir), so every view has them so from the first.
+    M.FS.mkdirTree('/instdir/user');
+    M.FS.writeFile('/instdir/user/registrymodifications.xcu', USER_SETTINGS);
+    // Fonts beside those LibreOffice brings (fonts.ts), where its fontconfig looks (/usr/share/fonts, empty in the
+    // build), before it starts: it reads which fonts there are once, when it first lays out text.
+    M.FS.mkdirTree('/usr/share/fonts/kuraa');
+    let n = 0;
+    for (const f of fonts) {
+      try { M.FS.writeFile('/usr/share/fonts/kuraa/' + n++ + '-' + String(f).replace(/^.*[\\/]/, ''), readFileSync(f)); }
+      catch (e) { log('kuraa: could not give LibreOffice the font ' + f + ': ' + ((e && e.message) || e)); }
+    }
     await startKit();
     return ask('init');
   },

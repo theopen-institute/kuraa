@@ -1,0 +1,54 @@
+<script setup lang="ts">
+// Settings › Host, beside Disk use (0756): past versions of large files kept on this device, or fetched when opened,
+// one choice for the device, kept at once by its hub (nothing opened again). Under it, each workspace where it says
+// something: what this device let go of, or what is being fetched back. No warning here: whole copies are the
+// workspace owner's to keep, and said in its Health alone (0756, *Whole copies* 9). The owner's alone, as the folders
+// are (0047).
+import { shallowRef, watch } from 'vue';
+import type { HubApi, PastVersions } from './hubApi.js';
+import { S } from './strings.js';
+import HelpTip from './HelpTip.vue';
+
+const props = defineProps<{ hub: HubApi }>();
+
+const past = shallowRef<PastVersions | null>(null);
+const failed = shallowRef('');
+watch(() => props.hub, (hub) => {
+  past.value = null;
+  hub.pastVersions().then((p) => {
+    if (hub === props.hub) past.value = p;
+  }, () => undefined);
+}, { immediate: true });
+
+async function choose(fetched: boolean): Promise<void> {
+  failed.value = '';
+  try {
+    past.value = await props.hub.setPastVersions(fetched);
+  } catch (e) {
+    failed.value = S.pastVersions.failed((e as Error).message);
+  }
+}
+
+/** What is said of a workspace, or nothing where there is nothing to say. */
+function line(w: PastVersions['workspaces'][number], fetched: boolean): string {
+  if (!w.versions) return '';
+  const size = S.images.bytes(w.bytes);
+  return fetched ? S.pastVersions.letGo(w.name, w.versions, size) : S.pastVersions.comingBack(w.name, w.versions, size);
+}
+</script>
+
+<template>
+  <fieldset v-if="past" class="settings-part pref-group" data-testid="past-versions">
+    <legend>{{ S.pastVersions.legend }}<HelpTip :text="S.pastVersions.hint" :about="S.pastVersions.legend" /></legend>
+    <div class="pref-run-for">
+      <select :value="past.fetched ? 'fetched' : 'kept'" :aria-label="S.pastVersions.legend" data-testid="past-versions-choice" @change="choose(($event.target as HTMLSelectElement).value === 'fetched')">
+        <option value="kept">{{ S.pastVersions.kept }}</option>
+        <option value="fetched">{{ S.pastVersions.fetched }}</option>
+      </select>
+    </div>
+    <template v-for="w in past.workspaces" :key="w.id">
+      <span v-if="line(w, past.fetched)" class="pref-hint" :data-testid="`past-versions-${w.id}`">{{ line(w, past.fetched) }}</span>
+    </template>
+    <span v-if="failed" class="pref-hint warn">{{ failed }}</span>
+  </fieldset>
+</template>

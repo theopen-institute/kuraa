@@ -4,6 +4,10 @@ area: sync
 ---
 # 0724 · Thin packs: a changed file sent as its change
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md).
+<!-- /made -->
+
 Interprets [0227](0227-libgit2-in-the-host.md)'s packs between devices and
 [0281](0281-libgit2-carried-by-the-app-and-the-server.md)'s carried es-git: an addition to es-git.patch, and the host
 using it. Step 3 of [0073](0073-encrypted-spaces.md) asked for it.

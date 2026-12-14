@@ -41,7 +41,7 @@
       "shell.surfaces": "2.4",
       "editor.footer": "1.0",
       "shown.places": "1.0",
-      "shown.view": "1.2",
+      "shown.view": "1.3",
       "kuraa.file-marks": "1.1",
       "shell.menus": "2.2",
       "shell.settings": "1.1",
@@ -134,7 +134,7 @@
   },
   "format-kit": {
     "points": {
-      "kuraa.format": "4.8",
+      "kuraa.format": "4.9",
       "kuraa.block": "1.2"
     },
     "served": {}

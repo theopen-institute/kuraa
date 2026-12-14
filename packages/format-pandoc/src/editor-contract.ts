@@ -16,7 +16,7 @@ export const PANDOC_PAGE = serviceToken<PandocPage>('format-pandoc.page', 1);
 /**
  * format-pandoc's page service (`format-pandoc.page` 1.0): what its page half draws for a type built on Pandoc's
  * Markdown, so that the type's own page half gives them without a copy of format-pandoc's code. What it draws is
- * format-pandoc's, under its own classes (`format-pandoc-header-…`) and styled by its `styles`.
+ * format-pandoc's, under its own classes and styled by its `styles`; the header's form is feature-ui's, in Pandoc's words (0766).
  * @since format-pandoc.page 1.0
  */
 export interface PandocPage {

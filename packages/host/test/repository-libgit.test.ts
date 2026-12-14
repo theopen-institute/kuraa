@@ -626,6 +626,31 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(await n.branch()).toBe(was);
   });
 
+  it('pairs renames by likeness only among versions on this device, and by the same content where one is not (0745)', async () => {
+    const dir = history();
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(n);
+    const text = Array.from({ length: 40 }, (_, i) => `Line ${i} of a long note.`).join('\n');
+    writeFileSync(join(dir, 'old.md'), `${text}\n`);
+    writeFileSync(join(dir, 'same.md'), 'Moved as it is.\n');
+    execFileSync('git', ['add', '-A'], { cwd: dir });
+    execFileSync('git', ['commit', '-q', '-m', 'Before'], { cwd: dir });
+    rmSync(join(dir, 'old.md'));
+    rmSync(join(dir, 'same.md'));
+    writeFileSync(join(dir, 'new.md'), `${text}\nOne line more.\n`);
+    writeFileSync(join(dir, 'moved.md'), 'Moved as it is.\n');
+    execFileSync('git', ['add', '-A'], { cwd: dir });
+    execFileSync('git', ['commit', '-q', '-m', 'After'], { cwd: dir });
+    const [from, to] = [(await n.commitAt('HEAD~1'))!, (await n.commitAt('HEAD'))!];
+    const said = (cs: Change[]) => cs.map((c) => `${c.from ? `${c.from} → ` : ''}${c.path}${c.new ? '' : ' (gone)'}`).sort();
+    expect(said(await n.changes(from, to, { renames: true }))).toEqual(['old.md → new.md', 'same.md → moved.md']);
+    const gone = git(dir, 'rev-parse', 'HEAD~1:old.md');
+    rmSync(join(dir, '.git', 'objects', gone.slice(0, 2), gone.slice(2)));
+    const fresh = new LibgitRepository(lg!, dir);
+    opened.push(fresh);
+    expect(said(await fresh.changes(from, to, { renames: true }))).toEqual(['new.md', 'old.md (gone)', 'same.md → moved.md']);
+  });
+
   it('makes a first commit of the working tree as git commit does, and keeps files as they are stored', async () => {
     const make = () => {
       const d = mkdtempSync(join(tmpdir(), 'kuraa-libgit-'));

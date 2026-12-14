@@ -1042,15 +1042,19 @@ export class LibgitRepository implements Repository {
   /**
    * Changes with the files taken away and those added that are one file renamed made one change each (`from`, as
    * `diff-tree -M` says it): paired by libgit2's likeness (half the same or more, as git's default), its own measure
-   * of it, not git's; the entries each side has, as they are.
+   * of it, not git's; the entries each side has, as they are. Likeness reads both versions: where one is not on this
+   * device, the commit's renames are by the same content only, rather than a version fetched (or a list that fails)
+   * to say what a list of changes says (0745).
    */
   private async withRenames(a: string | null, b: string, changes: Change[]): Promise<Change[]> {
     const gone = new Map(changes.filter((c) => c.old && !c.new).map((c) => [c.path, c]));
     const come = new Map(changes.filter((c) => !c.old && c.new).map((c) => [c.path, c]));
     if (!gone.size || !come.size) return changes;
     const repo = await this.repo();
+    const odb = await this.odb();
+    const here = [...gone.values()].every((c) => odb.exists(c.old!.oid)) && [...come.values()].every((c) => odb.exists(c.new!.oid));
     const diff = repo.diffTreeToTree(a ? repo.getTree(a) : null, repo.getTree(b));
-    diff.findSimilar({ renames: true });
+    diff.findSimilar({ renames: true, ...(here ? {} : { exactMatchOnly: true }) });
     const pairs = new Map<string, string>();
     for (const d of diff.deltas()) {
       if (d.status() !== 'Renamed') continue;

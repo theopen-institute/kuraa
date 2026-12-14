@@ -632,21 +632,21 @@ describe('this computer’s person’s key, through the host', () => {
       // Not made twice: the first would be lost.
       expect((await call(own, '/api/person', { method: 'POST', body: JSON.stringify({ name: 'Ada again' }) })).status).toBe(400);
 
-      // Signing in again (0433): only on a device removed, only as the identity here, with its recovery key (0702).
+      // Signing in again on a device removed (0433), with its recovery key: a recovery as at every door (0753), only as
+      // the identity here (0702).
       const info = async () => ((await (await call(own, '/api/person')).json()) as { person: { signing: string; removed: boolean; identity: { key: string }; keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; seen: number | null }[] } }).person;
       expect(await info()).toMatchObject({ removed: false, keys: [{ key: before.signing, thisComputer: true, names: [], held: false, seen: null }] });
-      const again = (line: string) => call(own, '/api/person/again', { method: 'POST', body: JSON.stringify({ line }) });
+      const again = (line: string) => call(own, '/api/person/recover', { method: 'POST', body: JSON.stringify({ line }) });
+      // The route signing in again had is gone: one door recovers.
+      expect((await call(own, '/api/person/again', { method: 'POST', body: JSON.stringify({ line: 'x' }) })).status).toBe(404);
       const recovery = ((await (await call(own, '/api/person/recovery')).json()) as { line: string }).line;
-      expect((await again(recovery)).status).toBe(409);
       // Removed from another device: its key revoked by the identity, as revoked.json says once that is synced here.
       const { ownRevocation, createPerson, recoveryLine } = await import('../src/peers/person.js');
       const { keepRevoked, revokedKeys } = await import('../src/peers/revoked.js');
       await keepRevoked((await ownRevocation())!);
       expect(await info()).toMatchObject({ removed: true, keys: [{ key: before.signing, thisComputer: true }] });
       // Anything but a recovery key is not taken: no line of the identity's (0702: its key is never copied).
-      const pasted = await again(`kuraa-id:${Buffer.from('{"name":"Ada Lovelace"}').toString('base64url')}`);
-      expect(pasted.status).toBe(400);
-      expect(((await pasted.json()) as { error: string }).error).toContain('no longer taken');
+      expect((await again(`kuraa-id:${Buffer.from('{"name":"Ada Lovelace"}').toString('base64url')}`)).status).toBe(400);
       const boFile = join(mkdtempSync(join(tmpdir(), 'kuraa-person-bo-')), 'person.json');
       await createPerson('Bo', boFile);
       const theirs = await again((await recoveryLine(boFile))!);

@@ -40,3 +40,23 @@ export async function openComponentPage(page: Page, id: string): Promise<void> {
   await page.getByTestId(`open-component-${id}`).click();
   await page.getByTestId(`component-page:${id}`).waitFor();
 }
+
+/**
+ * Claim ownership (0753), its dialog open: through its steps, reclaiming or contesting where it asks who you are, the
+ * workspace's name typed (as the dialog names it), until the claim is made; the dialog closed after.
+ */
+export async function claimOwnership(page: Page, as?: 'reclaim' | 'contest'): Promise<void> {
+  await page.getByTestId('claim-step-what').waitFor();
+  await page.getByTestId('claim-next').click();
+  if (as) {
+    await page.getByTestId(as === 'reclaim' ? 'claim-reclaim' : 'claim-contest').check();
+    await page.getByTestId('claim-next').click();
+  }
+  await page.getByTestId('claim-step-comes').waitFor();
+  await page.getByTestId('claim-next').click();
+  const name = page.getByTestId('claim-name');
+  await name.fill((await name.getAttribute('data-name'))!);
+  await page.getByTestId('claim-confirm').click();
+  await page.getByTestId('claim-done').waitFor({ timeout: 30_000 });
+  await page.getByTestId('claim-close').click();
+}

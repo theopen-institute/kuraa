@@ -927,25 +927,6 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   return p;
 }
 
-/**
- * Recover an identity kept here with its recovery key (0170: a server device's, for
- * someone who only uses a browser), the next recovery key made somewhere else,
- * of which only the public half is given: the key used becomes the identity's,
- * kept here as before; the next is theirs alone. Only the identity kept at
- * `file`: another's recovery key is refused, and nothing here changes.
- */
-export async function recoverPersonFor(line: string, keep: string[], nextRecoveryPublic: string, file: string, backup?: string): Promise<Person> {
-  const { name, key } = decodeLine(line, 'kuraa-recovery', 'a recovery key');
-  const now = await readPerson(file);
-  if (!now) throw new Error('No identity is kept here to recover');
-  const state = resolve(now.events);
-  if (!state || nextDigest(key.publicKey.toString('hex')) !== state.events[state.events.length - 1]!.next) throw new Error('This recovery key is not the one this identity is waiting for (another identity’s, or one used already)');
-  const log = [...state.events, rotate(state.events, key, publicKeyOf(nextRecoveryPublic), keep, Date.now(), backup)];
-  const p: Person = { name: now.name || name, ...key, ...logOf(log, key) };
-  await write(file, p);
-  return p;
-}
-
 // A computer approved from another (0170) ---------------------------------------
 //
 // A computer whose person's identity is on another computer, which vouched for
@@ -1154,21 +1135,6 @@ async function movedWithoutSeen(p: Person, file: string): Promise<{ movedWithout
 /** Said where an identity's line is pasted (0702): retired, as its key is never copied. */
 export const LINE_RETIRED = 'Your identity’s line is no longer taken (0702: its key is never copied): use the words this device shows, typed on the device holding your identity, or your recovery key';
 
-/**
- * Sign in again on a device whose signing key its identity revoked (0433: removed from another device of yours): only
- * as the identity kept here (another's is refused, saying whose), with its recovery key (recoveryLine), which recovers
- * it, keeping `known` (the keys workspaces know to be yours) but this device's old one. Or by the words this device
- * shows, typed on the device holding your identity, elsewhere (pairing). Never its line any more (0702).
- */
-export async function signInAgain(line: string, known: string[], file = personFile()): Promise<Person> {
-  const now = await readPerson(file);
-  if (!now) throw new Error('No identity is kept on this device: sign in as on a new one');
-  const typed = line.trim();
-  if (!typed.startsWith('kuraa-recovery:')) throw new Error(LINE_RETIRED);
-  const who = readRecoveryLine(typed);
-  if (who.id !== now.id) throw new Error(`These are ${who.name || 'someone else'}’s keys, not ${now.name}’s: sign in again with ${now.name}’s`);
-  return recoverPerson(typed, known, file);
-}
 
 // A person's keys deleted from a device (0402, step 3) -------------------------
 //
@@ -1227,7 +1193,6 @@ export class PersonKeys {
   readonly renewDeclined = () => renewDeclined(this.file);
   readonly recoverPerson = (line: string, keep: string[], undo: readonly string[] = [], heard: readonly KeyEvent[] = []) => recoverPerson(line, keep, this.file, undo, heard);
   readonly recoveryJudged = (line: string, heard: readonly KeyEvent[] = []) => recoveryJudged(line, heard, this.file);
-  readonly signInAgain = (line: string, known: string[]) => signInAgain(line, known, this.file);
   readonly signingKey = () => signingKey(signingFile(this.file));
   readonly revokedKeys = () => revokedKeys(revokedFile(this.file));
   readonly forgetRevoked = (keys: string[]) => forgetRevoked(keys, revokedFile(this.file));

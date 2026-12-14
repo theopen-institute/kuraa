@@ -15,7 +15,7 @@ import { joinWorkspace, startHost } from '../../packages/host/test/kuraa-host.js
 import { createPerson, identityKeyOf } from '../../packages/host/src/peers/person.js';
 import { keptKey } from '../../packages/host/src/keys.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../../packages/host/src/peers/records.js';
-import { openSettings } from './settings.js';
+import { claimOwnership, openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.
@@ -171,10 +171,10 @@ test('people on two devices edit one document; a member made owner renames their
     await ada.getByTestId('settings-tab-workspace').click();
     await expect(ada.getByTestId('device-removed')).toContainText('removed from the workspace', { timeout: 10_000 });
     await expect(ada.getByTestId('invite-button')).toHaveCount(0);
-    // Blocked for good, she may found it again from her copy alone (0138, 0740): asked first, then a workspace of her own, hers.
+    // Blocked for good, she may claim ownership from her copy (0138, 0740, 0753), contesting Bo's, its owner now: its
+    // dialog's steps, then a workspace of her own, hers.
     await ada.getByTestId('found-alone').click();
-    await expect(ada.getByTestId('ask')).toContainText('you become its owner');
-    await ada.getByTestId('ask').getByRole('button', { name: 'Found again' }).click();
+    await claimOwnership(ada, 'contest');
     await expect(ada.getByTestId('device-removed')).toHaveCount(0, { timeout: 20_000 });
     await expect(ada.getByTestId('role:Ada')).toHaveText('owner', { timeout: 10_000 });
     await expect(ada.getByTestId('invite-button')).toBeVisible();

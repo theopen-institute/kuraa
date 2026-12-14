@@ -30,6 +30,8 @@ export const S = {
     cancel: 'Cancel',
     close: 'Close',
     ok: 'OK',
+    yes: 'Yes',
+    no: 'No',
     save: 'Save',
     remove: 'Remove',
     removeEllipsis: 'Remove…',

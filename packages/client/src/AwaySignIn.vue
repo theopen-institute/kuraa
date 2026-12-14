@@ -1,33 +1,39 @@
 <script setup lang="ts">
 // Signing in again as someone who deleted their keys from this device as they signed out (0402, step 3): chosen under
-// Use an identity already on this computer, their folder is theirs again but holds no keys. Only their own identity signs in to it: by their
-// recovery key (0702: never the identity's line, as its key is never copied). Their settings and
-// the workspaces kept for them are used again, with a new key for this device; the page loads again as theirs.
+// Use an identity already on this computer, their folder is theirs again but holds no keys. Only their own identity signs
+// in to it: by their recovery key (0702: never the identity's line, as its key is never copied), a recovery as at every
+// door (0753: RecoveryPanel, the keys to keep shown first). Their settings and the workspaces kept for them are used
+// again, with a new key for this device; the page loads again as theirs.
 import { ref } from 'vue';
 import type { HubApi } from './hubApi.js';
 import { switchPerson } from './people.js';
 import { S } from './strings.js';
-import { vFocus } from './vue.js';
 import ModalDialog from './ModalDialog.vue';
+import RecoveryPanel, { type RecoveryChoiceShown } from './RecoveryPanel.vue';
 
 const props = defineProps<{ hub: HubApi; name: string }>();
 
-const line = ref('');
 const busy = ref(false);
 const error = ref<string | null>(null);
+const said = (e: unknown) => (e as Error).message;
 
-async function signIn() {
-  const typed = line.value.trim();
-  if (!typed || busy.value) return;
+async function preview(line: string): Promise<RecoveryChoiceShown | string> {
+  return props.hub.signInPreview(line).catch(said);
+}
+async function signIn(line: string, keep: string[], undo: string[]): Promise<string | null> {
   busy.value = true;
-  error.value = null;
   try {
-    await props.hub.signInAgain(typed);
-    location.reload();
+    await props.hub.signInAgain(line, keep, undo);
+    return null;
   } catch (e) {
-    error.value = (e as Error).message;
     busy.value = false;
+    return said(e);
   }
+}
+
+/** Signed in: the page loads again as theirs. */
+function reload() {
+  location.reload();
 }
 
 /** Not them: signed out, for the welcome to ask who it is. */
@@ -46,28 +52,14 @@ async function notThem() {
 
 <template>
   <ModalDialog labelledby="away-title">
-    <form class="modal settings-form" data-testid="away-sign-in" @submit.prevent="signIn">
+    <div class="modal settings-form" data-testid="away-sign-in">
       <h2 id="away-title">{{ S.onDevice.signInAs(name) }}</h2>
       <p class="menu-facts">{{ S.onDevice.signInAsAbout(name) }}</p>
-      <div class="person-row">
-        <input
-          v-model="line"
-          v-focus="true"
-          :aria-label="S.onDevice.signInAsLabel"
-          :placeholder="S.onDevice.signInAsLabel"
-          :disabled="busy"
-          spellcheck="false"
-          autocapitalize="off"
-          autocorrect="off"
-          autocomplete="off"
-          data-testid="away-line"
-        >
-        <button type="submit" class="primary" :disabled="!line.trim() || busy" data-testid="away-sign-in-button">{{ busy ? S.onDevice.signingInAs : S.onDevice.signInAsButton }}</button>
-      </div>
-      <p v-if="error" class="menu-facts person-error" role="status" data-testid="away-error">{{ error }}</p>
+      <RecoveryPanel :preview="preview" :recover="signIn" :action="S.onDevice.signInAsButton" tid="away" @recovered="reload" />
+      <p v-if="error" class="menu-facts person-error" role="status" data-testid="away-not-them-error">{{ error }}</p>
       <div class="modal-actions">
         <button type="button" :disabled="busy" data-testid="away-not-them" @click="notThem">{{ S.onDevice.notThem(name) }}</button>
       </div>
-    </form>
+    </div>
   </ModalDialog>
 </template>

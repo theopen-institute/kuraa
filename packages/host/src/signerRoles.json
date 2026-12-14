@@ -12,7 +12,7 @@
     "device": [
       "SSHSIG",
       "kuraa-vouch", "kuraa-vouch-held", "kuraa-device",
-      "kuraa-record", "kuraa-signs", "kuraa-signs-2", "kuraa-continues", "kuraa-founded",
+      "kuraa-record", "kuraa-signs", "kuraa-signs-2", "kuraa-continues", "kuraa-founded", "kuraa-joined",
       "kuraa-policy", "kuraa-grant/4", "kuraa-invite", "kuraa-link-proof", "kuraa-link-holder",
       "kuraa-space-epoch", "kuraa-space-lockbox", "kuraa-pack-log",
       "kuraa-box", "kuraa-sealed-for", "kuraa-settings-key-now", "kuraa-settings-key-anew",

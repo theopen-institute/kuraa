@@ -10,7 +10,8 @@
 // Invite while there is no server yet to make that section. With no
 // policy yet, everyone has the same say (0038), there are no people to list,
 // and the computers are listed instead.
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { browserStorage } from '@kuraa-writer/page-kit';
 import type { HostApi, HubApi, YourServer } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { time } from './labels.js';
@@ -18,6 +19,8 @@ import { usePeers } from './polling.js';
 import { useAction } from './actions.js';
 import { S } from './strings.js';
 import AddServerDialog from './AddServerDialog.vue';
+import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
+import { claimWords, joinedWords } from './claims.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FormerServers from './FormerServers.vue';
 import HelpTip from './HelpTip.vue';
@@ -29,6 +32,8 @@ const props = defineProps<{
   /** The hub, and this workspace's id on it: a server of yours is handed it from here (0442). */
   hub?: HubApi;
   hubWorkspace?: string | null;
+  /** The workspace's name: typed to confirm a claim of ownership (0753). */
+  workspaceName?: string;
 }>();
 /**
  * `you`: Settings › You, to sign in again on a device removed from another of yours (0433). `rejoin`: Add a workspace…
@@ -54,20 +59,37 @@ async function blockFormer(f: { key: string; name: string }) {
   if (await askConfirm(S.keys.blockServerAsk(f.name), S.servers.blockButton, true)) await act(() => props.api.removeServer(f.key, true));
 }
 
-/** Out of the workspace with no way back in (0138): this copy founded again alone (0740), a workspace of its own, asked first. */
-async function foundAlone() {
-  if (await askConfirm(S.devices.foundAloneAsk, S.devices.foundAloneButton, true)) await act(() => props.api.foundAgain());
+/**
+ * Claim ownership… (0753), suggested where this copy can take part no more: out with no way back (0138), or waiting for
+ * its owner, you (0712, 0747). The dialog says what it does; People read again once it is done.
+ */
+const claiming = ref(false);
+async function claimed() {
+  claiming.value = false;
+  await load();
 }
 
-/** Waiting, its last fresh start this person's and not followed (0747): founded again by them, from nothing, asked first. */
-async function foundAgainYours() {
-  if (await askConfirm(S.devices.foundAgainYoursAsk, S.devices.foundAgainYoursButton, true)) await act(() => props.api.foundAgain());
+/**
+ * The claims of ownership made here (0753), each shown until you join one or dismiss it, then folded under Claims of
+ * ownership. Dismissed in this browser, for you (0173), by the claim's genesis: what you have read, not what the workspace keeps.
+ */
+const DISMISSED = 'kuraa.claimsDismissed';
+const dismissed = ref<string[]>((() => {
+  try {
+    return JSON.parse(browserStorage().local.get(DISMISSED) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+})());
+function dismiss(genesis: string) {
+  dismissed.value = [...new Set([...dismissed.value, genesis])];
+  browserStorage().local.set(DISMISSED, JSON.stringify(dismissed.value));
 }
-
-/** Never started (0712): begun again by its owner, from nothing, asked first. */
-async function beginAgain() {
-  if (await askConfirm(S.devices.beginAgainAsk, S.devices.beginAgainButton, true)) await act(() => props.api.foundAgain());
-}
+const peopleHere = computed(() => (info.value?.enabled ? info.value.people : undefined));
+const you = computed(() => peopleHere.value?.people.find((p) => p.you)?.id ?? null);
+const claims = computed(() => peopleHere.value?.claims ?? []);
+const shownClaims = computed(() => claims.value.filter((c) => !dismissed.value.includes(c.genesis)));
+const foldedClaims = computed(() => claims.value.filter((c) => dismissed.value.includes(c.genesis)));
 
 /** How long the policy's changes may go unsettled before it is said (0504): an hour. */
 const UNSETTLED_MS = 60 * 60_000;
@@ -135,16 +157,16 @@ const noContact = (i: Info) =>
     <p v-else-if="info.removed" class="menu-facts warn" role="status" data-testid="device-removed">{{ S.devices.removed }}</p>
     <template v-if="info.removed && info.mayFoundAlone">
       <p class="menu-facts" data-testid="found-alone-about">{{ S.devices.foundAloneAbout }}</p>
-      <div class="menu-actions"><button type="button" :disabled="busy" data-testid="found-alone" @click="foundAlone">{{ S.devices.foundAlone }}</button></div>
+      <div class="menu-actions"><button type="button" :disabled="busy" data-testid="found-alone" @click="claiming = true">{{ S.claim.open }}</button></div>
     </template>
     <template v-if="info.waiting?.mayBegin">
       <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingOwner }}</p>
-      <div class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="begin-again" @click="beginAgain">{{ S.devices.beginAgain }}</button></div>
+      <div class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="begin-again" @click="claiming = true">{{ S.claim.open }}</button></div>
     </template>
     <!-- Its last fresh start yours, not followed (0747): founded again here, not waited for from anyone. -->
     <template v-else-if="info.waiting?.startedBy?.you">
       <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingYours }}</p>
-      <div class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="found-again-yours" @click="foundAgainYours">{{ S.devices.foundAgainYours }}</button></div>
+      <div class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="found-again-yours" @click="claiming = true">{{ S.claim.open }}</button></div>
     </template>
     <!-- Someone else's, by name (0747): their new link waited for. -->
     <p v-else-if="info.waiting?.startedBy" class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingStartedBy(info.waiting.startedBy.name) }}</p>
@@ -164,8 +186,17 @@ const noContact = (i: Info) =>
     </template>
     <p v-if="!info.removed && info.network && S.devices.network[info.network.kind]" class="menu-facts warn" data-testid="this-network">{{ S.devices.network[info.network.kind] }}</p>
 
-    <!-- Founded again elsewhere (0689): its owner lost their identity, so someone took their place in a new beginning. -->
-    <p v-if="info.people?.foundedAgain" class="menu-facts warn" role="status" data-testid="founded-elsewhere">{{ S.people.foundedElsewhere(info.people.foundedAgain.by.name, info.people.foundedAgain.owner.name) }}</p>
+    <!-- Claims of ownership (0753): each a new beginning someone made, which you join by their link or not. -->
+    <div v-if="shownClaims.length" class="claims" role="status" data-testid="claims">
+      <p v-if="shownClaims.length > 1" class="menu-facts warn">{{ S.claim.several(shownClaims.length) }}</p>
+      <div v-for="c in shownClaims" :key="c.genesis" class="claim-notice" :data-testid="`claim:${c.claimant.name ?? c.claimant.id}`">
+        <p class="menu-facts warn">{{ claimWords(c) }} {{ joinedWords(c, you) }}</p>
+        <button type="button" class="link" :data-testid="`claim-dismiss:${c.claimant.name ?? c.claimant.id}`" @click="dismiss(c.genesis)">{{ S.common.dismiss }}</button>
+      </div>
+      <p class="menu-facts">{{ S.claim.join }}</p>
+    </div>
+    <!-- In a claim (0753): who has not joined yet, to send links to. -->
+    <p v-if="peopleHere?.stillBefore?.length" class="menu-facts" data-testid="still-before">{{ S.claim.stillBefore(peopleHere.stillBefore.map((p) => p.name ?? S.claim.someone)) }}</p>
     <!-- Yours to decide (0702, H5): spaces to carry over to a new identity, places to give back. -->
     <template v-if="info.people?.proposed">
       <p class="menu-facts" role="status" data-testid="proposed">{{ S.people.proposed(info.people.proposed.spaces, info.people.proposed.places) }}</p>
@@ -224,6 +255,13 @@ const noContact = (i: Info) =>
         </li>
       </ul>
     </details>
+    <!-- Claims of ownership dismissed (0753): folded, beneath. -->
+    <details v-if="foldedClaims.length" class="menu-details removals-details" data-testid="claims-folded">
+      <summary>{{ S.claim.folded(foldedClaims.length) }}</summary>
+      <ul class="removals-list">
+        <li v-for="c in foldedClaims" :key="c.genesis" class="menu-facts">{{ claimWords(c) }} {{ joinedWords(c, you) }}</li>
+      </ul>
+    </details>
     <!-- What went wrong, at the foot of the last section shown. -->
     <ErrorBanner v-if="error && !hasServers(info)" :error="error" inline />
   </section>
@@ -252,10 +290,14 @@ const noContact = (i: Info) =>
     @handed="handOver"
     @close="addingServer = false"
   />
+  <!-- Outside the sections, which go while syncing starts again after a claim: the dialog stays to say it is made. -->
+  <ClaimOwnershipDialog v-if="claiming" :api="api" :workspace="workspaceName ?? ''" @cancel="claiming = false" @claimed="claimed" />
 </template>
 
 <style scoped>
 .member-list { list-style: none; margin: 0; padding: 0; display: grid; font-size: var(--fs-13); }
 .removals-details summary { font-size: var(--fs-13); }
 .removals-list { margin: 4px 0 0 14px; }
+.claim-notice { display: flex; gap: var(--sp-8); align-items: baseline; }
+.claim-notice p { margin: 0; }
 </style>

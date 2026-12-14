@@ -24,9 +24,12 @@ settings.
 
 - **Only where it becomes an indexer while the base is open here**, or opens as one having written nothing to it yet,
   does the device write: a device already one has written before, and Autobase lets it settle as it was.
-- **An empty node**, as Autobase's own acknowledgement is (PolicyBase.nudge), not a record: it counts as the device
-  writing, which is all the step needed (Autobase leaves an indexer named beside a former one idle until it writes), and
-  goes in no order, so nothing is kept of it but the node in the device's own log.
+- **Its own `signs` again, once**, as before, not an empty node: the first version wrote an empty node (as Autobase's
+  own acknowledgement is, PolicyBase.nudge), which counts as the device writing but did not make a server named the
+  only indexer beside the owner's device the one (servers-network.test's *settled by the server alone*, found on
+  0.29.3's candidate); the record does. The order read carries it once
+  ([0747](0747-left-behind-by-the-break-said-and-mended.md)), so the copy written there costs nothing. An empty node
+  only where the device has no `signs` of its own to write.
 
 ## Later
 

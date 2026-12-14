@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-247 not decided and 371 left for later, in 280 records.
+248 not decided and 372 left for later, in 281 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 68
-- [Identity, keys and permissions](#identity-keys-and-permissions): 44
+- [Identity, keys and permissions](#identity-keys-and-permissions): 46
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1529,6 +1529,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The settings keys and credentials in the signer, the host asking it to open each as it needs it.
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
+
+### [0748](0748-pairing-words-found-when-typed.md) Pairing words found when typed, and where your identity is said once
+
+*Not decided* ([Not decided](0748-pairing-words-found-when-typed.md#not-decided)):
+
+- Whether a device that no longer has the identity's key should rewrite `identityHolder` itself (to none) where your settings still name it, so that your other devices stop naming it too.
+
+*Later* ([Later](0748-pairing-words-found-when-typed.md#later)):
+
+- A relay for pairing words, where two computers cannot reach each other directly (a phone on mobile data and a strict router): the error now says so, and the same network works.
 
 ## Hosts, hubs and servers
 

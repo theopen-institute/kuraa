@@ -12,7 +12,8 @@ declare module 'hyperswarm' {
     /** Never connect to it again (true), from this swarm. */
     ban(banned: boolean): void;
   }
-  export interface Discovery { flushed(): Promise<void>; destroy(): Promise<void>; /** Look the topic up (and announce it) again now. */ refresh(): Promise<void> }
+  /** `flushed` and `refresh`: false where its last look (or announce) failed. */
+  export interface Discovery { flushed(): Promise<boolean>; destroy(): Promise<void>; /** Look the topic up (and announce it) again now, or wait for the look going. */ refresh(): Promise<boolean | undefined> }
   export default class Hyperswarm extends EventEmitter {
     constructor(opts?: {
       keyPair?: KeyPair;
@@ -29,6 +30,8 @@ declare module 'hyperswarm' {
     });
     keyPair: KeyPair;
     connections: Set<SwarmConnection>;
+    /** Connections it dialled: tried, and opened. */
+    stats: { connects: { client: { attempted: number; opened: number } } };
     /** Its DHT node: `randomized` once it has learned this computer's router changes ports per connection. */
     dht: { randomized: boolean; firewalled: boolean; on(event: 'network-change' | 'network-update', fn: () => void): unknown };
     join(topic: Buffer, opts?: { server?: boolean; client?: boolean }): Discovery;

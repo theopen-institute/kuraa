@@ -70,6 +70,13 @@ const EXCHANGE_MS = 20_000;
 export const ASK_MS = 2 * 60_000;
 /** After wrong words, how long a redeemer waits for another offer on the nameplate before saying so. */
 const WRONG_GRACE_MS = 5_000;
+/**
+ * How often a redeemer looks for the offer again (0748): Hyperswarm looks once as it joins, then every ten minutes, so
+ * an offer announced a moment after that one look would not be found in the minute a redeemer waits.
+ */
+const LOOK_MS = 3_000;
+/** How many times an offer tries to be announced before it says it could not be (0748): a try that fails is not retried by Hyperswarm for ten minutes. */
+const ANNOUNCE_TRIES = 3;
 /** Offers on the same nameplate a redeemer tries before it stops (another's offer on the same word, or a decoy). */
 const PEERS_TRIED = 4;
 /** OPAQUE's key stretching: the record never leaves memory, so stretching guards little; the light setting. */
@@ -258,23 +265,32 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
       });
     });
     const discovery = swarm.join(topicOf(code.nameplate), { server: true, client: false });
-    await discovery.flushed();
+    // Findable before the words are shown (0748): an announce that failed tried again, else said.
+    let announced = await discovery.flushed();
+    for (let i = 1; !announced && i < ANNOUNCE_TRIES && !ended; i++) {
+      await new Promise((r) => setTimeout(r, 1_000));
+      if (!ended) announced = await discovery.refresh().then((ok) => ok !== false, () => false);
+    }
+    if (!announced && !ended) throw new Error('This computer could not reach the network to offer the code: check that it is online, and try again');
   })();
   ready.catch(() => void end('cancelled'));
   return { code: formatCode(code), ready, done, cancel: () => end('cancelled') };
 }
 
-/** Why a redemption failed, said to whoever typed the code. */
+/**
+ * Why a redemption failed, said to whoever typed the code: not a code; no offer found; wrong words; an offer found but
+ * not paired with (0748: not reached, or its exchange did not finish).
+ */
 export class PairError extends Error {
-  constructor(message: string, readonly reason: 'code' | 'nobody' | 'words') {
+  constructor(message: string, readonly reason: 'code' | 'nobody' | 'words' | 'failed') {
     super(message);
   }
 }
 
 /**
  * The line offered under the code typed, fetched from the computer offering it,
- * with its kind. Refused if the code is not one, no one offers it in `ms`, or
- * the words are wrong. A kind answered (0454): `respond` makes the reply to the
+ * with its kind. Refused if the code is not one, no one offers it in `ms`,
+ * the words are wrong, or the offer found could not be paired with. A kind answered (0454): `respond` makes the reply to the
  * line, and the offerer's last word comes back with it (`last`); without
  * `respond`, the line comes back unanswered (to say it was typed in the wrong place).
  */
@@ -292,16 +308,28 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
       let tried = 0;
       let wrong = 0;
       let busy = false;
+      /** Why the last exchange with an offer ended without its line, where it was not wrong words. */
+      let broke: string | null = null;
       const waiting: SwarmConnection[] = [];
       let grace: NodeJS.Timeout | undefined;
-      const fail = (e: Error) => {
+      const stop = () => {
         clearTimeout(timer);
         clearTimeout(grace);
+        clearInterval(looking);
+      };
+      const fail = (e: Error) => {
+        stop();
         reject(e);
       };
-      const timer = setTimeout(() => fail(wrong
-        ? new PairError('The words do not match the code (or it was used, or has expired): check them, or ask for a new code', 'words')
-        : new PairError('No computer is offering this code: check the first two words, and that the other computer still shows the code', 'nobody')), o.ms ?? REDEEM_MS);
+      // What failed, said as it was (0748): wrong words; an offer reached whose exchange did not finish; one found but
+      // never reached (a router between the two); none found.
+      const failure = () => {
+        if (wrong) return new PairError('The words do not match the code (or it was used, or has expired): check them, or ask for a new code', 'words');
+        if (tried) return new PairError(`The other computer was reached, but pairing with it did not finish${broke ? ` (${broke})` : ''}: try again, or show a new code there`, 'failed');
+        if (swarm.stats.connects.client.attempted) return new PairError('The computer offering this code was found, but could not be reached: a router or firewall between the two may be in the way. Try again with both on the same network', 'failed');
+        return new PairError('No computer is offering this code: check the first two words, and that the other computer still shows the code', 'nobody');
+      };
+      const timer = setTimeout(() => fail(failure()), o.ms ?? REDEEM_MS);
       timer.unref?.();
 
       // One offer at a time, so a decoy or another's offer on the same first words costs the right one nothing.
@@ -313,28 +341,30 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
         busy = true;
         tried++;
         let settled = false;
-        const done = (ok: boolean) => {
+        const done = (ok: boolean, why?: string) => {
           if (settled) return;
           settled = true;
           clearTimeout(giveUp);
           busy = false;
           if (!ok) {
             conn.destroy();
+            if (why) broke = why;
             // Gone while its request was shown here (0473 W4): the search is over, so said now.
             if (shown) return fail(new PairError(asked ? 'The other device did not finish: show its words again there, and type them here' : 'The other device stopped waiting before you answered: show its words again there, and type them here', 'nobody'));
             if (tried >= PEERS_TRIED && wrong) fail(new PairError('The words do not match the code: check them, or ask for a new code', 'words'));
             else next();
-            // Wrong words, and no other offer on the first words waiting: said soon, not when the search would end.
-            if (wrong && !busy) {
+            // No other offer on the first words waiting: said soon, not when the search would end (0748: what failed,
+            // wrong words or an exchange that did not finish).
+            if (!busy) {
               clearTimeout(grace);
               grace = setTimeout(() => {
-                if (!busy && !waiting.length) fail(new PairError('The words do not match the code: check them, or ask for a new code', 'words'));
+                if (!busy && !waiting.length) fail(failure());
               }, WRONG_GRACE_MS);
               grace.unref?.();
             }
           }
         };
-        let giveUp = setTimeout(() => done(false), EXCHANGE_MS);
+        let giveUp = setTimeout(() => done(false, 'it did not answer in time'), EXCHANGE_MS);
         giveUp.unref?.();
         /** An answered kind's line shown to `respond` (0473 W4): its person deciding, with no limit here but theirs. */
         let shown = false;
@@ -345,8 +375,7 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
         const settle = (got: { kind: PairKind; line: string; last?: string }) => {
           settled = true;
           clearTimeout(giveUp);
-          clearTimeout(timer);
-          clearTimeout(grace);
+          stop();
           resolve(got);
         };
         const ch = channelOn(conn, (m) => void (async () => {
@@ -362,7 +391,7 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
               ch.send({ t: 'finish', request: r.finishLoginRequest });
             } else if (m?.t === 'line' && keys && !asked && KINDS.has(m.kind) && typeof m.nonce === 'string' && typeof m.box === 'string') {
               const line = open(keys.box, m.kind, m.nonce, m.box);
-              if (line === null || !line.startsWith(PREFIX[m.kind])) return done(false);
+              if (line === null || !line.startsWith(PREFIX[m.kind])) return done(false, 'what it sent could not be read');
               if (isAnswered(m.kind)) {
                 // Not to be answered here (typed where another kind was asked for): given back, to say so.
                 if (!o.respond) return settle({ kind: m.kind, line });
@@ -370,8 +399,7 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
                 // on the other side); refused, or thrown, the redemption ends with its reason.
                 shown = true;
                 clearTimeout(giveUp);
-                clearTimeout(timer);
-                clearTimeout(grace);
+                stop();
                 let reply: string;
                 try {
                   reply = await o.respond(m.kind, line);
@@ -384,7 +412,7 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
                 if (settled) return;
                 asked = { kind: m.kind, line };
                 ch.send({ t: 'reply', ...seal(keys.box, `${m.kind}/reply`, reply) });
-                giveUp = setTimeout(() => done(false), EXCHANGE_MS);
+                giveUp = setTimeout(() => done(false, 'it did not answer in time'), EXCHANGE_MS);
                 giveUp.unref?.();
                 return;
               }
@@ -394,21 +422,21 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
               settle({ kind: m.kind, line });
             } else if (m?.t === 'last' && keys && asked && typeof m.nonce === 'string' && typeof m.box === 'string') {
               const last = open(keys.box, `${asked.kind}/last`, m.nonce, m.box);
-              if (last === null) return done(false);
+              if (last === null) return done(false, 'what it sent could not be read');
               ch.send({ t: 'got', mac: gotMac(keys.got).toString('base64url') });
               settle({ ...asked, last });
-            } else done(false);
-          } catch {
-            done(false);
+            } else done(false, 'it sent something unexpected');
+          } catch (e) {
+            done(false, (e as Error).message);
           }
-        })(), () => done(false));
+        })(), () => done(false, 'the connection closed'));
         const begun = first ? Promise.resolve(first) : opaque.clientStartLogin({ password });
         first = null;
         void begun.then((s) => {
           if (settled) return;
           start = s;
           ch.send({ t: 'start', request: s.startLoginRequest });
-        }, () => done(false));
+        }, (e: Error) => done(false, e.message));
       };
 
       // Each offer tried once: Hyperswarm dials a device again when its connection closes, and each login an offer
@@ -423,7 +451,11 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
         waiting.push(conn);
         next();
       });
-      swarm.join(topicOf(code.nameplate), { server: false, client: true });
+      const discovery = swarm.join(topicOf(code.nameplate), { server: false, client: true });
+      // Looked for again until found or the time is up (0748), not only once as it joins: the offer may be announced a
+      // moment later (a computer that has only just joined the network), or the first look may miss it.
+      const looking = setInterval(() => void discovery.refresh().catch(() => undefined), LOOK_MS);
+      looking.unref?.();
     });
   } finally {
     // The 'got' given time to leave before the connection goes.

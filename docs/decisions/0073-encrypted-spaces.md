@@ -271,6 +271,13 @@ Readers in a live room ([0077](0077-one-leader-per-room.md)) exchange Yjs update
 updates pass through a device that does not read the space, each update is sealed with the space's key for its epoch
 and passed on unread. The room's lead, which writes and commits the file, is always a reader.
 
+*Corrected with step 7:* no update needs sealing with the epoch's key, as none reaches a device that does not read
+the space. A device says, sends and takes a room's messages only with devices whose person reads its document
+(`Rooms.reads`, 0066), and the devices an edit passes through are those in its session, readers all. Where two readers'
+devices reach each other only through a device that does not read it (a carrier: a server, or a member's computer),
+their link is a tunnel through it ([0099](0099-servers.md), `tunnels.ts`), Noise end to end: it passes on
+bytes it cannot read, and is told nothing of the room.
+
 ## The workspace's own history, sealed
 
 The workspace's own branches are sealed the same way, as servers are carriers of everything (*Decided*). They become
@@ -676,7 +683,15 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
      Lifted by [0755](0755-sealed-to-devices-against-a-quantum-computer.md), built: carriers keep the epochs and the
      lockboxes sealed with X-Wing, and pass them on.
    - Nothing new on screen: what a carrier learns is said where servers are, and the cost is the rule's.
-7. **Rooms through a carrier.**
+7. **Rooms through a carrier.** *Built by what was there* (see *Rooms through a carrier*, corrected): rooms go only
+   between readers' devices, and through a carrier only in a tunnel it cannot read. Nothing sealed by the epoch's key.
+   `servers-network.test.ts` (step 7): in a sealed workspace, Bo's and Cy's devices, which reach each other only
+   through Ada's computer (the owner, reading neither), are in one session of their plan and see each other's words as
+   they are written; Ada's computer is sent no message about the plan's room and can open none. The tunnel's Noise is
+   X25519, as every link is ([0755](0755-sealed-to-devices-against-a-quantum-computer.md), *What it does not do*).
+   What step 8 changes: a document of the workspace's own history is read by everyone in it, its servers too, so its
+   rooms reach a server; once a server that is no one's device no longer reads that history, the same rule keeps them
+   from it.
 8. **The workspace's own history sealed**, so that a server that is no one's device reads nothing but the policy, and
    makes no merges.
 

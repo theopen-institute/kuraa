@@ -176,10 +176,10 @@ connected and, for one of your own, **Remove…** (the same dialog as Settings �
 an admin, **Block…** beside someone else's (blocking its key, for good), and
 **Remove from workspace…** (they can be invited back). Someone who lost their identity, and its recovery key, makes a
 new one and is recognised as its successor ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Their place as a
-member: on the lost identity's view, an admin sure it is them chooses **Lost their identity?** › **Invite back in their
+member: on the lost identity's view, an admin sure it is them chooses **Lost their identity key?** › **Invite back in their
 place…**, a link for one person whose holder takes the old one's place as they join: its groups, roles and what it
 could read and change, the old identity taken out, and the new one shown as *continues …*. Where the new identity is
-in the workspace already, the same section gives it the place there and then (*Already here with their new identity?*,
+in the workspace already, the same section gives it the place there and then (*Already here with their new identity key?*,
 **Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). The owner gives an admin's place; the owner's own is never given
 ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): ownership passes only by someone **claiming**
 it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts a new beginning of it, with the
@@ -278,7 +278,10 @@ once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
-stable ID whose key can change (its key's first digits in the (?) beside *Signed in as…*, [0767](../decisions/0767-your-devices-each-a-view.md)): You says under Your
+stable ID whose key can change. Under **Your identity key**, its first line says whose it is and where it is kept: on
+this device (in its key store, a file, or only until Kuraa closes), on another device of yours, or by a server, for your
+account's address ([0772](../decisions/0772-your-identity-says-where-it-is-kept.md)); its key's first digits are in the
+(?) beside that line ([0767](../decisions/0767-your-devices-each-a-view.md)). You says under Your
 identity, as a warning, that its **recovery key** is on this device only
 and that losing the device loses it too, with **Save it…** (the welcome says so as well), until you say it is saved
 somewhere safe (then it is removed from the computer, the key store's copy too, and the (?) says you keep it: while it waits it is kept in the
@@ -315,11 +318,11 @@ workspace made before 0.29 that waits for you, its owner, to begin it again offe
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
-and you go on as a new identity: you claim the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Settings › You's **Recovery options…** leads there when you have neither a device keeping your identity nor its recovery key (*My identity is lost for good*, saying first, where your identity works on this device, to make a new one only if someone else may have it): on a device that still has the lost identity, **Sign out and make a new one** signs out of it, keeping it there, and the new identity made then takes your settings, themes and credentials from it; You lists its workspaces, with **Claim ownership…** for each it owned (reclaiming it) and, for the others, which admins to ask to invite you back ([0753](../decisions/0753-recovery-made-simple.md)). Servers are paired again, and devices added again ([0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)); if your identity was moved twice from one place (its key in two hands), the move
+and you go on as a new identity: you claim the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Settings › You's **Recovery options…** leads there when you have neither a device keeping your identity nor its recovery key (*My identity key is lost for good*, saying first, where your identity works on this device, to make a new one only if someone else may have it): on a device that still has the lost identity, **Sign out and make a new one** signs out of it, keeping it there, and the new identity made then takes your settings, themes and credentials from it; You lists its workspaces, with **Claim ownership…** for each it owned (reclaiming it) and, for the others, which admins to ask to invite you back ([0753](../decisions/0753-recovery-made-simple.md)). Servers are paired again, and devices added again ([0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)); if your identity was moved twice from one place (its key in two hands), the move
 your recovery key was used after counts, and otherwise neither does, until you recover it
 ([0702](../decisions/0702-one-holder-and-devices.md)). One device keeps your identity
-([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
-and the others say where it is. **Move your identity…**, under Your identity, is the one way it moves ([0767](../decisions/0767-your-devices-each-a-view.md)): there,
+([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity key*,
+and the others say where it is. **Move your identity key…**, under Your identity, is the one way it moves ([0767](../decisions/0767-your-devices-each-a-view.md)): there,
 choosing *Another computer or phone of yours*, it takes the four words that **Keep your identity on this
 device…** (the same link, on a device not keeping it) shows on another of yours, says what that device is called, and once you say so moves it to a key made
 there; the device it leaves goes on as one vouched
@@ -338,8 +341,8 @@ identity's key (removing a device, adding one, a new name), Kuraa asks you to co
 server's page, which names the act: the server signs that one act, and never gives the key out. Your passkeys are listed there too: **Add a passkey…** adds one from this device, and a passcode to your address adds one only if you chose that (whoever reads your mail could then act as you).
 **Change its address…**, beside the server's name, moves the account to another address of yours, proved by a
 passcode, and confirmed with your passkey.
-**Move your identity…**, choosing *An account on a server*, takes one held on this device there (your recovery key stays yours), and
-**Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted; so
+**Move your identity key…**, choosing *An account on a server*, takes one held on this device there (your recovery key stays yours), and
+**Keep your identity key on this device instead…** takes it back, to keys only this device has, the account deleted; so
 does recovering your identity with your recovery key, where the account kept it. From the command line, `pnpm host
 person [create | recovery [saved] | recover <recovery key> [--keep <key>]... | revoke <key>]` (a recovery keeps the keys it suggests, or those given with `--keep`, as Settings › You does, [0753](../decisions/0753-recovery-made-simple.md));
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.

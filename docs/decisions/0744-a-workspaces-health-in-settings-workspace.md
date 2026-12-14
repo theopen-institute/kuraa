@@ -5,6 +5,10 @@ changes: []
 ---
 # 0744 · A workspace's health in Settings › Workspace
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0771](0771-one-whole-copy-not-warned-of.md).
+<!-- /made -->
+
 **Status: built.** Asked by the owner (2026-12-14): *"I'd like to give workspace owners more view into the health and
 well being of their workspaces, too. Perhaps, for example, the workspace records indicator that we recently added to the
 device panel should go here? Are there other diagnostics that would be useful?"*

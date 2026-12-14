@@ -242,7 +242,7 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   await expect(page.getByTestId('search-input')).toHaveCount(0);
 
   // The header's menu: the workspaces, the open one checked; yours apart below them (the Library, 0177; Devices,
-  // 0181), not the files; Settings at its foot.
+  // 0181), not the files; no Settings at its foot, the gear beside it being that (0770).
   await page.getByTestId('workspace-switcher').click();
   const library = menu.getByTestId('sidebar-view:library:library');
   const devices = menu.getByTestId('sidebar-view:devices:devices');
@@ -253,7 +253,7 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   const lastWorkspace = ids.map((t) => t.startsWith('workspace:')).lastIndexOf(true);
   expect(lastWorkspace).toBeGreaterThanOrEqual(0);
   expect(ids.indexOf('sidebar-view:library:library')).toBeGreaterThan(lastWorkspace);
-  expect(ids.at(-1)).toBe('workspace-settings');
+  expect(ids).not.toContain('workspace-settings');
   await expect(openWorkspace).toContainText('✓');
   await expect(menu.getByText('✓')).toHaveCount(1);
   await library.click();
@@ -324,7 +324,7 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Files');
 });
 
-test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'s foot before, 0186), not in ＋\'s menu: opened at You (0304); the sidebar put away from its foot (0565), a gear beside the workspace\'s name (0590)', async ({ page }) => {
+test('Settings from a gear beside the workspace\'s name (0590), not in its menu (0770; at its foot since 0429, at the sidebar\'s foot before, 0186) nor ＋\'s: opened at You (0304); the sidebar put away from its foot (0565)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
   await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
   await page.reload();
@@ -338,11 +338,14 @@ test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'
   await expect(page.getByTestId('context:settings')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // At You (0304), with a workspace open.
+  // Not in the name's menu (0770): the gear beside it is that.
   await page.getByTestId('workspace-switcher').click();
-  const settings = page.getByTestId('context-menu').getByTestId('workspace-settings');
-  await expect(settings).toHaveText('Settings…');
-  await settings.click();
+  await expect(page.getByTestId('context-menu').getByTestId(/^workspace:/).first()).toBeVisible();
+  await expect(page.getByTestId('context-menu').getByTestId('workspace-settings')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // The gear: at You (0304), as the menu's Settings… opened it.
+  await page.getByTestId('sidebar-settings').click();
   await expect(page.getByTestId('settings-window')).toBeVisible();
   await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Escape');

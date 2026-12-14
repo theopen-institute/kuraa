@@ -528,7 +528,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(after.publicKey.toString('hex')).toBe(start.key);
     const kept = JSON.parse(readFileSync(x.file, 'utf8')).accounts['ada@example.org'];
     expect(kept).toMatchObject({ person: mine.id, devices: [{ key: own.publicKey, name: 'Laptop' }], passkeys: [{ id: key.id }] });
-    expect(x.mails.at(-1)!.subject).toBe('Your identity is kept on Field server');
+    expect(x.mails.at(-1)!.subject).toBe('Your identity key is kept on Field server');
     // Another device signs in: vouched for by the key the identity moved to.
     const account = (await x.a.byCredential(key.id))!.account;
     const phone = await device();
@@ -586,7 +586,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     await expect(x.a.moveOutFinish({ id: out.id, events: [] })).rejects.toEqual(refusal(400));
     await x.a.moveOutFinish({ id: out.id, events: taken.events });
     expect(await x.a.list()).toEqual([]);
-    expect(x.mails.at(-1)!.subject).toBe('Your identity left Field server');
+    expect(x.mails.at(-1)!.subject).toBe('Your identity key left Field server');
     expect(await x.a.byCredential(laptop.key.id)).toBeNull();
   });
 

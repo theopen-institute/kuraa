@@ -172,6 +172,8 @@ export class HostApi {
   async writeOpen(path: string) { await this.req(`/api/write-open?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
   /** A file or folder dragged out of the page into another app (0469): where it is on this computer, its open texts written first. */
   dragOut(path: string) { return this.json<{ path: string }>(`/api/drag-out?path=${encodeURIComponent(path)}`, { method: 'POST' }).then((r) => r.path); }
+  /** A file, a folder or the whole workspace ('') shown in this computer's file manager, chosen there (0768); its open texts written first. */
+  async reveal(path: string) { await this.req(`/api/reveal?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
   /** How much the workspace's history takes on the host's computer, in bytes (0108). */
   storage() { return this.json<{ history: number }>('/api/storage'); }
   /** Who made a commit, and when (ISO). */

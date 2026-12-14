@@ -84,7 +84,7 @@ export interface Unlocked {
  * Said where a passkey of an account's cannot open its identity here (0709): one added by mail, which nothing sealed for,
  * on a server with no recovery key of its own (else the server's copy opens it).
  */
-export const PASSKEY_LOCKED = 'This passkey cannot unlock your identity on this server: it was added by a passcode mailed to you, or made before another of your passkeys sealed your identity here, and this server keeps no copy to open it by mail. Use that passkey, or add this one again from a device of yours (in Kuraa, Settings › You › Add a passkey…). Lost them all? Your recovery key takes your identity back';
+export const PASSKEY_LOCKED = 'This passkey cannot unlock your identity key on this server: it was added by a passcode mailed to you, or made before another of your passkeys sealed your identity key here, and this server keeps no copy to open it by mail. Use that passkey, or add this one again from a device of yours (in Kuraa, Settings › You › Add a passkey…). Lost them all? Your recovery key takes your identity key back';
 
 /** Why a request was refused: an HTTP status, and what to say. */
 export class AccountRefused extends Error {
@@ -673,7 +673,7 @@ export class Accounts {
     for (const a of Object.values(await this.load())) {
       if (!g.takes(a.email) || (await inAlready(a.person).catch(() => false)) || !this.mayMail(a.email)) continue;
       await this.tell(a.email, `${g.name}, on ${this.o.name}`,
-        `${g.by} gave you ${g.name}, a workspace on ${this.o.name}.${g.kept ? ` You stay in it while ${this.o.name} keeps your identity.` : ''}\n\nOpen Kuraa: it joins ${g.name} for you as soon as it is signed in to ${this.o.name}. Not signed in yet? In Kuraa: Settings › You › Sign in with a server account…, with ${this.o.origin}.`);
+        `${g.by} gave you ${g.name}, a workspace on ${this.o.name}.${g.kept ? ` You stay in it while ${this.o.name} keeps your identity key.` : ''}\n\nOpen Kuraa: it joins ${g.name} for you as soon as it is signed in to ${this.o.name}. Not signed in yet? In Kuraa: Settings › You › Sign in with a server account…, with ${this.o.origin}.`);
       told++;
     }
     if (told) this.o.log?.(`accounts: ${told} told of a workspace given them`);
@@ -732,7 +732,7 @@ export class Accounts {
     } else if (notByMail) {
       keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
       await this.send(email, `Your account on ${this.o.name}`,
-        `Someone, perhaps you, asked for a passcode to add a passkey to your account on ${this.o.name}. Your account adds passkeys only from a device of yours: in Kuraa, Settings › You › Add a passkey…, on a device signed in to it. No passcode was sent.\n\nLost every device and passkey? Your recovery key takes your identity back.\n\nIf it was not you, you need do nothing: nothing has changed.`);
+        `Someone, perhaps you, asked for a passcode to add a passkey to your account on ${this.o.name}. Your account adds passkeys only from a device of yours: in Kuraa, Settings › You › Add a passkey…, on a device signed in to it. No passcode was sent.\n\nLost every device and passkey? Your recovery key takes your identity key back.\n\nIf it was not you, you need do nothing: nothing has changed.`);
     } else if (purpose === 'address' && account) {
       keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
       await this.send(email, `You have an account on ${this.o.name}`,
@@ -866,7 +866,7 @@ export class Accounts {
       }
     }
     const opened = openFromVault(vault, account.key, keyAbout(account.person));
-    if (!opened) throw new AccountRefused(500, 'Your identity’s key here does not open with your passkey: tell whoever runs this server');
+    if (!opened) throw new AccountRefused(500, 'Your identity key here does not open with your passkey: tell whoever runs this server');
     if (this.withServerCopy(account, vault)) changed = true;
     if (this.sealForDevices(account, vault)) changed = true;
     if (changed) await this.save();
@@ -990,7 +990,7 @@ export class Accounts {
     // The vault key, as the device opened it from what was sealed to it (`passkeysFor`, 0709): kept with the link, for the
     // passkey it makes to unlock the identity too; refused where it does not open it.
     const given = typeof body.vault === 'string' && HEX64.test(body.vault) ? Buffer.from(body.vault, 'hex') : null;
-    if (given && isVaulted(account.key) && !openFromVault(given, account.key, keyAbout(account.person))) throw new AccountRefused(403, 'That does not unlock your identity here');
+    if (given && isVaulted(account.key) && !openFromVault(given, account.key, keyAbout(account.person))) throw new AccountRefused(403, 'That does not unlock your identity key here');
     const proof = token();
     const made = this.now();
     keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: account.email, made, purpose: 'passkey', ...(given && isVaulted(account.key) ? { vault: given } : {}) });
@@ -1024,7 +1024,7 @@ export class Accounts {
     await this.save();
     this.o.log?.('accounts: an account made, with an identity made here');
     await this.tell(email, `Your account on ${this.o.name}`,
-      `An account on ${this.o.name} was made with this address, and your Kuraa identity with it. ${this.o.name} keeps your identity: sign in with your passkey on any device (in Kuraa, Settings › You › Sign in with a server account…).\n\nYou can move your identity to a device of your own at any time (Settings › You).\n\nIf it was not you, tell whoever runs ${this.o.name}.`);
+      `An account on ${this.o.name} was made with this address, and your Kuraa identity key with it. ${this.o.name} keeps your identity key: sign in with your passkey on any device (in Kuraa, Settings › You › Sign in with a server account…).\n\nYou can move your identity key to a device of your own at any time (Settings › You).\n\nIf it was not you, tell whoever runs ${this.o.name}.`);
     return account;
   }
 
@@ -1038,7 +1038,7 @@ export class Accounts {
     const kind = ASK_FOR.find((f) => f === body.for);
     if (!kind) throw new AccountRefused(400, 'Not something to ask for');
     const act = kind === 'act' ? actOf(body.act) : null;
-    if (kind === 'act' && !act) throw new AccountRefused(400, 'Not an act this server signs for your identity: removing a device, adding one, or a new name');
+    if (kind === 'act' && !act) throw new AccountRefused(400, 'Not an act this server signs for your identity key: removing a device, adding one, or a new name');
     if (typeof body.hash !== 'string' || !HEX64.test(body.hash)) throw new AccountRefused(400, 'No secret to keep the approval to this device');
     const person = typeof body.person === 'string' && HEX64.test(body.person) ? body.person : null;
     if (FOR_SOMEONE.includes(kind) && !person) throw new AccountRefused(400, 'Whose identity this is for');
@@ -1260,7 +1260,7 @@ export class Accounts {
     const before = kept && typeof mv?.sig === 'string' && kept.events.find((e) => e.t === 'mov' && e.sig === mv.sig);
     if (before) return { event: before };
     // One account for an identity, wherever its address.
-    if (kept) throw new AccountRefused(409, 'Your identity is kept here already');
+    if (kept) throw new AccountRefused(409, 'Your identity key is kept here already');
     const m = typeof body.id === 'string' ? this.movesIn.get(body.id) : undefined;
     if (!m || this.now() - m.made > MOVE_MS) throw new AccountRefused(404, 'This move took too long: start again');
     const device = deviceSaid(body.device);
@@ -1290,8 +1290,8 @@ export class Accounts {
     this.o.log?.('accounts: an account made, with an identity moved here');
     // Its person's server device here, made before as one of their devices: its passkeys the account's from now on (0713).
     await this.o.accountMade?.(state.id).catch((e: Error) => this.o.log?.(`accounts: its server device’s passkeys not joined to the account: ${e.message}`));
-    await this.tell(m.email, `Your identity is kept on ${this.o.name}`,
-      `Your Kuraa identity was moved to ${this.o.name}, from ${device.name}. Sign in with your passkey on any device.\n\nYour recovery key, which stays yours, takes your identity back. You can move it back to a device of your own at any time (Settings › You).`);
+    await this.tell(m.email, `Your identity key is kept on ${this.o.name}`,
+      `Your Kuraa identity key was moved to ${this.o.name}, from ${device.name}. Sign in with your passkey on any device.\n\nYour recovery key, which stays yours, takes your identity key back. You can move it back to a device of your own at any time (Settings › You).`);
     return { event };
   }
 
@@ -1401,12 +1401,12 @@ export class Accounts {
     // Judged as one log with the account's, never by its length (0702, M4): it goes on from it, to a key not kept here.
     const kept = new Set(account.events.map((e) => e.sig));
     const goesOn = !!after && account.events.every((e) => after.events.some((f) => f.sig === e.sig)) && after.events.some((e) => !kept.has(e.sig));
-    if (!after || after.disputed || !goesOn || held.includes(after.current)) throw new AccountRefused(400, 'That does not move your identity from the keys kept here');
+    if (!after || after.disputed || !goesOn || held.includes(after.current)) throw new AccountRefused(400, 'That does not move your identity key from the keys kept here');
     this.movesOut.delete(key);
     await this.forgetAccount(account);
     this.o.log?.('accounts: an identity moved to its person’s device, its account deleted');
-    await this.tell(account.email, `Your identity left ${this.o.name}`,
-      `Your Kuraa identity was moved from ${this.o.name} to a device of yours, and your account there deleted. Nothing ${this.o.name} kept can act as you now.`);
+    await this.tell(account.email, `Your identity key left ${this.o.name}`,
+      `Your Kuraa identity key was moved from ${this.o.name} to a device of yours, and your account there deleted. Nothing ${this.o.name} kept can act as you now.`);
   }
 
   /**
@@ -1431,9 +1431,9 @@ export class Accounts {
     // Not recovered from it: answered as where no account is kept, so this says nothing of which are (0702, low).
     if (!after || after.disputed || !rotated || held.includes(after.current)) return { removed: false };
     await this.forgetAccount(account);
-    this.o.log?.('accounts: an account deleted, its identity recovered from it');
+    this.o.log?.('accounts: an account deleted, its identity key recovered from it');
     await this.tell(account.email, `Your account on ${this.o.name} was deleted`,
-      `Your Kuraa identity was recovered on a device of yours, with your recovery key, so nothing ${this.o.name} kept can act as you now. Your account there was deleted.\n\nIf it was not you, someone has your recovery key: recover your identity again with it, and keep it safer.`);
+      `Your Kuraa identity key was recovered on a device of yours, with your recovery key, so nothing ${this.o.name} kept can act as you now. Your account there was deleted.\n\nIf it was not you, someone has your recovery key: recover your identity key again with it, and keep it safer.`);
     return { removed: true };
   }
 

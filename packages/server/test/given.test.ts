@@ -246,6 +246,6 @@ describe('workspaces a server gives its accounts’ people (0698)', () => {
     const a = new Accounts({ file: accountsFile, mail: async (m) => void mailed.push(m as never), serverKey: 'k'.repeat(64), name: 'Ours', origin: 'https://ours.example.org', at: 'a'.repeat(64) });
     const takes = (e: string) => e.endsWith('@example.org');
     expect(await a.tellGiven({ name: 'Notes', by: 'Ada', kept: true, takes }, async (person) => person === 'c'.repeat(64))).toBe(1);
-    expect(mailed).toEqual([{ to: 'bo@example.org', subject: 'Notes, on Ours', text: expect.stringMatching(/Ada gave you Notes.*stay in it while Ours keeps your identity.*Open Kuraa/s) }]);
+    expect(mailed).toEqual([{ to: 'bo@example.org', subject: 'Notes, on Ours', text: expect.stringMatching(/Ada gave you Notes.*stay in it while Ours keeps your identity key.*Open Kuraa/s) }]);
   });
 });

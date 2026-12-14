@@ -16,6 +16,7 @@ import { FileUndo, type FileStep } from './fileUndo.js';
 import { fileTypeChoices } from './tree.js';
 import { createdStamp, pathForTitle, slugify } from './filenames.js';
 import { S } from './strings.js';
+import { showInLabel } from './openIn.js';
 import NewFileDialog from './NewFileDialog.vue';
 import RenameDialog from './RenameDialog.vue';
 import MoveDialog from './MoveDialog.vue';
@@ -43,6 +44,11 @@ const props = defineProps<{
   orders?: Record<string, string[]>;
   /** One pane seen at a time (0343): a file is not offered beside, where it could not be seen. */
   narrow?: boolean;
+  /**
+   * The host is on this computer and opens its files (`opensFiles`, 0301): a file, a folder or the workspace may be shown
+   * in the Finder (File Explorer) (0768). Not on a server's, nor a phone's.
+   */
+  reveals?: boolean;
   /** Whether you may make a file in a folder (0508, mayMake.ts): New file and New folder say so where you may not. */
   mayMakeIn?: (folder: string) => Promise<boolean>;
   /** This workspace's name: Move to… calls its top level by it. */
@@ -780,6 +786,11 @@ async function move(from: string, folder: string): Promise<boolean> {
   return true;
 }
 
+/** A file, a folder or the workspace ('') shown in this computer's file manager (0768). */
+function reveal(path: string) {
+  props.api.reveal(path).catch((e: unknown) => emit('error', e));
+}
+
 // The menus: a file has what is done to that file (opening it is a click); a
 // folder or the top level, what goes in it. ＋ is the top level's, with what the
 // views add.
@@ -804,6 +815,8 @@ function menuItems(path: string, plus = false, may = true): ContextItem[] {
           { label: S.peek.inCenter, run: () => emit('peek', path, 'center-peek'), testid: 'context:open-center-peek' },
         ]
         : [],
+      // Where it is on this computer (0768): a file there already, not a new document with nothing in it yet (0097).
+      props.reveals && file ? [{ label: showInLabel(), run: () => reveal(path), testid: 'context:reveal' }] : [],
       (props.featureItems?.(path) ?? []).map((item) => ({ ...item })),
       [
         { label: S.common.renameEllipsis, run: () => void renameFile(path), testid: 'context:rename' },
@@ -840,6 +853,8 @@ function menuItems(path: string, plus = false, may = true): ContextItem[] {
     ] : []),
     // Arranged by hand (0093): back to by name. Not in ＋, which is for making.
     ...(!plus && props.orders?.[folder] ? [{ label: S.tree.sortByName, run: () => void sortByName(folder), testid: 'context:sort-by-name' }] : []),
+    // Where it is on this computer (0768): the folder, or the workspace's own. Not in ＋, which is for making.
+    ...(props.reveals && !plus ? [{ label: showInLabel(), run: () => reveal(folder), testid: kind === 'folder' ? 'context:reveal-folder' : 'context:reveal-workspace' }] : []),
     ...(kind === 'folder' ? [
       ...(props.shared ? [{ label: S.permissions.menu, run: () => emit('permissions', `${folder}/`), testid: 'context:folder-permissions' }] : []),
       { label: S.common.renameEllipsis, run: () => void renameFolder(folder), testid: 'context:rename-folder' },

@@ -171,7 +171,7 @@ export const peopleStrings = {
     blockButton: 'Block it',
     blockAsk: (who: string) => `Block ${who}? It stops syncing here for good, and can never rejoin, even by a new invite link. Whoever has it keeps their copy up to now. To take a person out and be able to invite them back, remove them instead.`,
     blockServerAsk: (name: string) => `Block the server ${name}’s access? Use this only if someone else may have its key: that key can never join this workspace again. Whoever has it may keep a copy of the workspace. Its other workspaces are not told.`,
-    blockedNotRevoked: (name: string) => `${name} is blocked here, but not in your other workspaces, as your identity is not on this computer. Remove it from a computer that has it (Settings › You › Your devices).`,
+    blockedNotRevoked: (name: string) => `${name} is blocked here, but not in your other workspaces, as your identity key is not on this computer. Remove it from a computer that has it (Settings › You › Your devices).`,
   }, 'keys'),
 
   // Servers (0099): always-on computers in the workspace as themselves, with no person.
@@ -404,35 +404,35 @@ export const peopleStrings = {
     removeCloseLinks: 'Also close every invite link still open, in case they have one. Anyone sent one who has not joined yet will need a new one.',
     /** A new identity in someone's place, who lost theirs (0686): beside its name. */
     continues: (name: string) => `continues ${name}`,
-    continuesTitle: 'They lost their identity and made a new one; an admin gave this one the place the old one had.',
+    continuesTitle: 'They lost their identity key and made a new one; an admin gave this one the place the old one had.',
     continuesSomeone: 'someone who left',
     /** A lost identity's name where what it made is shown (0689): comments, annotations, coding. */
     continuedAs: (was: string, now: string) => (was === now ? `${was} (before)` : `${was} (now ${now})`),
     /** Giving the place of someone who lost their identity to their new one, already here (0686), on the lost one's page (0752). */
-    givePlaceAbout: (name: string) => `Already here with their new identity? Give it ${name}’s place now instead.`,
-    givePlaceTo: 'Their new identity',
-    givePlaceChoose: 'Choose their new identity…',
+    givePlaceAbout: (name: string) => `Already here with their new identity key? Give it ${name}’s place now instead.`,
+    givePlaceTo: 'Their new identity key',
+    givePlaceChoose: 'Choose their new identity key…',
     givePlaceButton: 'Give them the place…',
     takesPlaceAsk: (next: string, lost: string) =>
-      `Give ${next} the place of ${lost}? Do this only once you are sure ${next} is ${lost} — ask them something only they would know, or check with them in person. ${lost}’s old identity is taken out of the workspace with every computer of theirs, and what they made here stays theirs.`,
+      `Give ${next} the place of ${lost}? Do this only once you are sure ${next} is ${lost} — ask them something only they would know, or check with them in person. ${lost}’s old identity key is taken out of the workspace with every computer of theirs, and what they made here stays theirs.`,
     /** Someone here who lost their identity, invited back in their place by a link (0738), on their page. */
-    inviteBack: 'Lost their identity?',
+    inviteBack: 'Lost their identity key?',
     /** The owner's page (0753): their place is never given; a claim is how ownership passes. */
     ownerLost: (name: string) => `${name}’s place as owner can’t be given to anyone. The workspace goes on without them, but no one can make admins or do what only the owner may. If that is needed, anyone may claim ownership: a new beginning of the workspace, which the others choose whether to join.`,
-    inviteBackAbout: (name: string) => `If ${name} lost their identity and made a new one, invite it back in their place: whoever joins by this link takes ${name}’s groups, roles, and what they could read and change, and ${name}’s old identity is taken out.`,
+    inviteBackAbout: (name: string) => `If ${name} lost their identity key and made a new one, invite it back in their place: whoever joins by this link takes ${name}’s groups, roles, and what they could read and change, and ${name}’s old identity key is taken out.`,
     inviteBackButton: 'Invite back in their place…',
     inviteBackAsk: (name: string) => `Make a link that gives ${name}’s place to whoever joins by it? Send it only to ${name}, once you are sure it is them: ask them something only they would know, or check with them in person. It lets one person in, within a week.`,
     /** A link already made to invite them back (0740), on the lost person's page, until it is used. */
     invitedBack: (when: string) => `A link to invite them back was made ${when} and hasn’t been used yet. Make another only if that one was lost.`,
-    takesPlaceLeft: (n: number) => `Done. ${n === 1 ? 'One space' : `${n} spaces`} they read can only be changed by ${n === 1 ? 'its' : 'their'} maker or the owner, who ${n === 1 ? 'is' : 'are'} asked to add the new identity.`,
+    takesPlaceLeft: (n: number) => `Done. ${n === 1 ? 'One space' : `${n} spaces`} they read can only be changed by ${n === 1 ? 'its' : 'their'} maker or the owner, who ${n === 1 ? 'is' : 'are'} asked to add the new identity key.`,
     /** Yours to decide (0702, H5): spaces to carry over to someone's new identity (0689), places to give back (0688). */
     proposed: (spaces: number, places: number) => [
-      spaces ? `${spaces === 1 ? 'A space of yours still names' : `${spaces} spaces of yours still name`} someone who lost their identity and goes on as a new one.` : '',
+      spaces ? `${spaces === 1 ? 'A space of yours still names' : `${spaces} spaces of yours still name`} someone who lost their identity key and goes on as a new one.` : '',
       places ? `${places === 1 ? 'One place' : `${places} places`} people had before the workspace was founded again ${places === 1 ? 'is' : 'are'} yours to give back.` : '',
     ].filter(Boolean).join(' '),
     proposedButton: 'Accept…',
     proposedAsk: (spaces: number, places: number) => [
-      spaces ? `Add the new identity as a reader of ${spaces === 1 ? 'that space' : `those ${spaces} spaces`}, in the lost one’s place?` : '',
+      spaces ? `Add the new identity key as a reader of ${spaces === 1 ? 'that space' : `those ${spaces} spaces`}, in the lost one’s place?` : '',
       places ? `Give back ${places === 1 ? 'that place' : `those ${places} places`}, as the founder said they were?` : '',
     ].filter(Boolean).join(' '),
     /** The workspace founded again by someone who has left it, in the place of its owner who lost their identity (0689). */
@@ -469,7 +469,7 @@ export const peopleStrings = {
     alsoIn: (names: string[]) => `Also in it: ${list(names)}.`,
     claimsBefore: 'Claims already made:',
     whoTitle: 'Who you are',
-    whoAsk: (owner: string) => `Are you ${owner}, its owner, under a new identity?`,
+    whoAsk: (owner: string) => `Are you ${owner}, its owner, under a new identity key?`,
     yesOwner: (owner: string) => `Yes, I’m ${owner}`,
     yesOwnerAbout: 'You reclaim it: wherever a permission or space named them, it names you.',
     notOwner: 'No',
@@ -491,7 +491,7 @@ export const peopleStrings = {
     claiming: 'Claiming…',
     done: 'Your claim is made. Invite people to join it: each invite link from People offers the person their place back.',
     // The notices of claims (0753): every claim, by its claimant, with who joined it.
-    reclaims: (claimant: string, owner: string) => `${claimant} says they are ${owner}, its owner, under a new identity, and reclaims this workspace.`,
+    reclaims: (claimant: string, owner: string) => `${claimant} says they are ${owner}, its owner, under a new identity key, and reclaims this workspace.`,
     anew: (owner: string) => `${owner}, its owner, started this workspace anew.`,
     contests: (claimant: string, owner: string) => `${claimant} claims ownership of this workspace, in place of ${owner}.`,
     joined: (names: string[]) => `Joined so far: ${list(names)}.`,

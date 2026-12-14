@@ -379,7 +379,7 @@ asked for it.
 **Their workspaces kept there too** ([0697](../decisions/0697-a-server-keeps-its-accounts-workspaces.md)): with **Keep
 the workspaces of people with accounts** set in Accounts (or `--accounts-keep-workspaces`), each person with an account
 there has every workspace they own kept on the server, as its owner's are, without being its owner or an admin. Their
-app lists the server under Your servers as *keeps your identity* and hands it each workspace they own that syncs, once:
+app lists the server under Your servers as *keeps your identity key* and hands it each workspace they own that syncs, once:
 a workspace they take it out of is not handed again (Add a server… adds it back by hand), and unticking *New workspaces*
 there hands it no more. The server takes only workspaces the person owns, by a link one of their devices made.
 
@@ -427,8 +427,8 @@ on either, is gone from both, and signs out where it signed in. A session's cook
 never their identity.
 
 A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
-an account (*Move your identity…*, then *An account on a server*), their recovery key staying theirs; or back to a device of
-theirs (*Keep your identity on this device instead…*): the device makes the key to keep it, and the server signs its
+an account (*Move your identity key…*, then *An account on a server*), their recovery key staying theirs; or back to a device of
+theirs (*Keep your identity key on this device instead…*): the device makes the key to keep it, and the server signs its
 half of the move to it, so no key ever leaves it and nothing it kept is any use after; the account is deleted then. The keys kept as theirs are those
 the device knows to be theirs, never a list the server gives ([0702](../decisions/0702-one-holder-and-devices.md)).
 Moving your identity off the server ends the server's hold on it from then on: the server deletes what it kept (the

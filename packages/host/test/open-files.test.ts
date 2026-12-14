@@ -151,6 +151,25 @@ describe('a file dragged out of the page into another app (0469)', () => {
     expect((await call('/api/drag-out?path=Chapters/one.md')).status).toBe(404);
   });
 
+  // Shown in the Finder (0768): refused before anything is run. One shown would open a window of the file manager on the
+  // computer running the test, so none is.
+  it('shows in the Finder only where the host opens files, and never a link or what is outside the workspace', async () => {
+    const reveal = (p: string) => call(`/api/reveal?path=${encodeURIComponent(p)}`, { method: 'POST' });
+    await start(false);
+    expect((await reveal('Chapters/one.md')).status).toBe(404);
+    expect((await reveal('')).status).toBe(404);
+    await running.close();
+    rmSync(dir, { recursive: true, force: true });
+    await start(true);
+    expect((await reveal('hosts')).status).toBe(403);
+    expect((await reveal('../x')).status).toBe(400);
+    expect((await reveal('..')).status).toBe(400);
+    expect((await reveal('.git')).status).toBe(400);
+    expect((await reveal('Chapters/.git/config')).status).toBe(400);
+    expect((await reveal('missing.md')).status).toBe(404);
+    expect((await call('/api/reveal', { method: 'POST' })).status).toBe(400);
+  });
+
   it('writes an open text to its file first, so the copy is as it is now', async () => {
     await start(true);
     const { room } = (await (await call('/api/rooms?path=Chapters%2Fone.md')).json()) as { room: string };

@@ -5,6 +5,10 @@ changes: [0401, 0108, 0073, 0222, 0227, 0248, 0256, 0724]
 ---
 # 0756 · Past versions of large files fetched when opened
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0769](0769-packs-that-leave-past-versions-out.md) and [0771](0771-one-whole-copy-not-warned-of.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-14); steps 1–8 built on a branch (5b dropped), not merged: it waits for
 0073's steps 6 and 8, onto which it is to be taken and looked at again.** Lifts the hold of
 [0401](0401-memory-let-go-large-files-wait-for-libgit2.md) on large files on demand, for past versions only. Tried
@@ -90,7 +94,8 @@ anything go.
    the owner and admins see it). Beside how whole copies answered (5) and what could not come back (6): the whole
    copies the device knows of, servers by their kind and other devices by their `keep`, this one by its setting.
    None, it is failing; one, while the workspace has other devices, which rely on it, it is a warning. Nothing of it in
-   Settings › Host, nor anywhere else.
+   Settings › Host, nor anywhere else. *One is no longer a warning, only said in the all-well line
+   ([0771](0771-one-whole-copy-not-warned-of.md)).*
 
 ## How a device lets go and fetches (as the spike found)
 
@@ -278,7 +283,8 @@ snapshot, nothing served whole).
 ## Later
 
 - **Clearing the fetched versions kept**, an option to let them go at once, and how long they are kept as a setting
-  (the owner: *"we can later add an option to clear these caches"*).
+  (the owner: *"we can later add an option to clear these caches"*). *Done in
+  [0769](0769-packs-that-leave-past-versions-out.md)* (letting them go at once; how long, still 30 days).
 
 - **With 0073's steps 6 and 8**, before this merges (the owner: *"We won't merge any of this … until that is fully
   in"*; this branch is taken onto them and looked at again):
@@ -290,12 +296,14 @@ snapshot, nothing served whole).
   - *Places in others' logs*: *Done in 8d and 8f*: listed where another's log holds them, and followed into its
     next snapshot as it rolls.
   - *The let-go device's own log*, which grows without snapshots: carriers keep all of it from its older snapshot on.
+    *Done in [0769](0769-packs-that-leave-past-versions-out.md)*: its snapshots leave out what is held for good.
   - *Personal backups without the logs* (0757 step 4): *Done at the merge*: a let-go device's own blocks it
     cleared (8e) are kept by the carriers alone, which the audits ask after; an envelope carries 0757's `data`
     beside `large`, and `pack()` its `shelves` beside this record's rules for a device that let go.
 
 - **Packs that leave let-go versions out**, for an asker that lets them go too: the pack names each it leaves out and
-  where a whole copy has it, and the asker lists them as its own let-go versions without having had them.
+  where a whole copy has it, and the asker lists them as its own let-go versions without having had them. *Done in
+  [0769](0769-packs-that-leave-past-versions-out.md)*.
 
 - **Fetching ahead**: past versions likely to be opened (a document's history being read back) fetched before they are
   asked for.

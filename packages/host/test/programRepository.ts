@@ -15,7 +15,7 @@ import { Git, killGroup, LITERAL_PATHS } from '../src/git.js';
 import type { Program } from '../src/programs.js';
 import {
   parseCommit, type Change, type Commit, type CommitFiles, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Ref,
-  type Quarantine, type RefUpdate, type Repository, type Served, type Signature, type Status, type TreeEntry,
+  type PackLeaving, type Quarantine, type RefUpdate, type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from '../src/repository.js';
 import { quarantineOf } from '../src/quarantine.js';
 import { dropObjects } from '../src/housekeeping.js';
@@ -741,6 +741,10 @@ export class ProgramRepository implements Repository {
 
   push(remote: string, refspecs: string[], o: NetworkOptions = {}): Promise<NetworkResult> {
     return this.program.push(remote, refspecs, o);
+  }
+
+  writePackLeaving(): Promise<PackLeaving> {
+    return Promise.reject(new Error('git pack-objects names no file it leaves out (0769): the libgit2 repository alone writes such a pack'));
   }
 
   async writePack(want: string[], have: string[], file: string, o: { thin?: boolean } = {}): Promise<number> {

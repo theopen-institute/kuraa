@@ -13,8 +13,16 @@
 // what is on the page.
 import type { Platform } from '@kuraa-writer/platform-kit';
 import type { HostApi } from './api.js';
+import { isMac, isWindows } from './keys.js';
+import { S } from './strings.js';
 
 export type OpenInWay = 'apps' | 'device' | 'share';
+
+/**
+ * Show in Finder (File Explorer, else in its folder): a file chosen in this computer's file manager, as a file that would
+ * run is shown rather than opened (0301), and as the file list's menu offers (0768).
+ */
+export const showInLabel = (): string => S.openElsewhere.showIn(isMac() ? 'Finder' : isWindows() ? 'File Explorer' : null);
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 

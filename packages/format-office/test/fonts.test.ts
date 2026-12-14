@@ -1,4 +1,4 @@
-// The fonts an office document is drawn with beyond LibreOffice's own (0763): those it names, found on this computer
+// The fonts an office document is drawn with beyond LibreOffice's own (0765): those it names, found on this computer
 // or fetched from Google Fonts' open fonts (once), and carried to a running LibreOffice by a document of their own.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -3,7 +3,7 @@
 // documents are open in it, each by an id the engine gives. If LibreOffice stops (it ran out of memory, say), every
 // request waiting is refused with why, and the next open starts it again.
 //
-// The fonts documents need beyond LibreOffice's own (0763, fonts.ts) are given to it as it starts, where its fontconfig
+// The fonts documents need beyond LibreOffice's own (0765, fonts.ts) are given to it as it starts, where its fontconfig
 // looks; one asked for while it runs is carried in by a document of its own that embeds it (LibreOffice takes a
 // document's embedded fonts as it opens it, and lets them go when it closes it, so that one is never closed).
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

@@ -2,7 +2,7 @@
 status: done
 area: formats
 ---
-# 0763 · Office documents drawn as printed, in their own fonts
+# 0765 · Office documents drawn as printed, in their own fonts
 
 > Adds to [0219](0219-office-documents.md) (office documents drawn and edited by LibreOffice) and
 > [0683](0683-word-files-in-fixed-colours-and-drawn-as-typed.md) (Word files drawn as typed).

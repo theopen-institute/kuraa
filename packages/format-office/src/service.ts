@@ -83,7 +83,7 @@ function sharedEngine(log: (m: string) => void): HostOfficeEngine {
 }
 
 let fonts: OfficeFonts | null = null;
-/** The fonts documents name beyond LibreOffice's own (0763), found and fetched for the whole host process. */
+/** The fonts documents name beyond LibreOffice's own (0765), found and fetched for the whole host process. */
 function sharedFonts(log: (m: string) => void): OfficeFonts {
   fonts ??= new OfficeFonts({ libreoffice: libreofficeDir, cache: fontsDir(), log: (m) => log(m) });
   return fonts;

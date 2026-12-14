@@ -171,7 +171,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0634](0634-the-host-without-kuraas-own-formats.md) | The host without Kuraa's own formats | done |
 | [0664](0664-the-pdf-viewer-loaded-when-a-pdf-is-shown.md) | The PDF viewer loaded when a PDF is shown | done |
 | [0683](0683-word-files-in-fixed-colours-and-drawn-as-typed.md) | Word files in fixed colours, drawn as typed, their layout tables read | done |
-| [0763](0763-office-documents-drawn-as-printed-in-their-own-fonts.md) | Office documents drawn as printed, in their own fonts | done |
+| [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) | Office documents drawn as printed, in their own fonts | done |
 
 ## Reading and research
 

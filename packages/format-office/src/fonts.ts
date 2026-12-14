@@ -1,4 +1,4 @@
-// Fonts for LibreOffice beyond those it brings (decision 0763). A document names its fonts; each that LibreOffice
+// Fonts for LibreOffice beyond those it brings (decision 0765). A document names its fonts; each that LibreOffice
 // lacks is looked for on this computer (its own fonts and those programs installed), then among Google Fonts' open
 // fonts (fetched once per computer and kept in the cache beside LibreOffice, 0219), and handed to the engine, which
 // gives them to LibreOffice (host-engine.ts: before it starts, or carried in while it runs). A font found nowhere is

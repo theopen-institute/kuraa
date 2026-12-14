@@ -54,6 +54,7 @@ export const identityStrings = {
     nameToSay: (name: string) => `Your workspaces still show your old name. Your identity says ${quote(name)} to them once you confirm it is you.`,
     sayName: 'Confirm…',
     nameSaid: 'Your workspaces show your new name as they sync.',
+    // TRANSITION(0702, until 0.31): the renew prompt's words
     // 0702 (3d, third part): an identity from before its log named a backup key, renewed once by recovering it.
     renew: 'Your identity was made before this version of Kuraa. Renew it once with your recovery key: your devices stay signed in, you get a new recovery key to save, and any old copy of your identity’s key stops working.',
     renewStart: 'Renew…',

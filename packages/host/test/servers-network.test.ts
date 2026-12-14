@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { MIN_PROTOCOL, PROTOCOL } from '../src/peers/link.js';
@@ -22,6 +24,7 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 let testnet: Testnet;
 const dirs: string[] = [];
 const hosts: RunningHost[] = [];
+const roomClients: HeadlessClient[] = [];
 
 beforeAll(async () => {
   testnet = await createTestnet(3);
@@ -30,6 +33,7 @@ afterAll(async () => {
   await testnet.destroy();
 });
 afterEach(async () => {
+  for (const c of roomClients.splice(0)) c.destroy();
   for (const h of hosts.splice(0)) await h.close().catch(() => undefined);
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
@@ -346,6 +350,68 @@ describe('a server in a workspace (0099)', () => {
     await until(() => !!read(dirC, 'plan.md')?.includes('cake'), 45_000, 'Bo’s change on Cy’s device, from Ada’s computer');
     expect(await d.host.peers!.node.sealedPacks.carriedHeld(core)).toBeNull();
     expect(read(dirD, 'plan.md')).toBeNull();
+  }, 150_000);
+
+  it('in a sealed workspace, readers who reach each other only through a member’s computer that reads no space edit live together through it, and it is told nothing of their room (0073, step 7)', async () => {
+    const ada = await person('Ada');
+    const adaKey = crypto.keyPair();
+    const dirA = repo();
+    const a = await start(dirA, ada, adaKey, undefined, { computer: 'a' });
+    const bo = await person('Bo');
+    const boKey = crypto.keyPair();
+    const boDevice = crypto.keyPair();
+    const cy = await person('Cy');
+    const cyKey = crypto.keyPair();
+    const cyDevice = crypto.keyPair();
+    const [bk, ck] = [boDevice.publicKey.toString('hex'), cyDevice.publicKey.toString('hex')];
+    const dirB = await join_(await a.host.peers!.inviteLink({ hours: 24, once: true }), bo, boKey, 'bee', boDevice);
+    const dirC = await join_(await a.host.peers!.inviteLink({ hours: 24, once: true }), cy, cyKey, 'cee', cyDevice);
+    // Bo's and Cy's devices never reach each other directly; each reaches Ada's computer.
+    const b = await start(dirB, bo, boKey, undefined, { computer: 'b', direct: (k) => k !== ck, tunnelAfterMs: 300 });
+    const c = await start(dirC, cy, cyKey, undefined, { computer: 'c', direct: (k) => k !== bk, tunnelAfterMs: 300 });
+    await until(async () => (await b.host.peers!.people()).people.length === 3, 20_000, 'all three in, on Bo’s device');
+    // Sealed, the owner reading only what names her; Bo's plan, private, then for himself and Cy.
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await until(async () => !!(await b.host.peers!.people()).sealed && !!(await c.host.peers!.people()).sealed, 20_000, 'the workspace sealed, on Bo’s and Cy’s devices');
+    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nOn Friday.\n', private: true }) })).status).toBe(201);
+    expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [bo.id, cy.id] }) })).status).toBe(200);
+    await until(async () => (await b.host.peers!.status()).devices.some((d) => d.name === 'cee' && d.via === 'tunnel'), 30_000, 'Cy reached through Ada’s computer');
+    await until(() => !!read(dirC, 'plan.md')?.includes('Friday'), 30_000, 'the plan on Cy’s device');
+
+    // Every room message Ada's computer is sent, about any document.
+    const toAda: string[] = [];
+    const rooms = (a.host.peers as unknown as { rooms: { message(link: unknown, m: { key?: unknown }): void } }).rooms;
+    const real = rooms.message.bind(rooms);
+    rooms.message = (link, m) => {
+      toAda.push(String(m.key));
+      real(link, m);
+    };
+
+    // Both in the plan: one session, through the tunnel, each seeing the other's words as they are written.
+    const user = (name: string) => ({ name, email: `${name.toLowerCase()}@example.org`, color: '#d33' });
+    const inRoom = async (h: RunningHost, name: string) => {
+      const res = await api(h, `/api/rooms?path=${encodeURIComponent('plan.md')}`);
+      expect(res.status).toBe(200);
+      const { room } = (await res.json()) as { room: string };
+      const client = connectHeadless({ url: h.url.replace(/^http/, 'ws') + '/collab', room, token: h.token, user: user(name), schema: pandocMarkdown.schema });
+      roomClients.push(client);
+      await client.ready;
+      return client;
+    };
+    const onBo = await inRoom(b, 'Bo');
+    const onCy = await inRoom(c, 'Cy');
+    const sessionOf = (h: RunningHost) => h.host.liveRooms().find((r) => r.path === 'plan.md')?.session ?? null;
+    await until(() => !!sessionOf(b) && sessionOf(b) === sessionOf(c), 20_000, 'Bo’s and Cy’s devices in one session of the plan');
+    onBo.write(pandocMarkdown.parse('# Plan\n\nOn Friday. Bo brings cake.\n').doc);
+    await until(() => onCy.read().textContent.includes('cake'), 15_000, 'Bo’s words in Cy’s room');
+    onCy.write(pandocMarkdown.parse('# Plan\n\nOn Friday. Bo brings cake. Cy brings balloons.\n').doc);
+    await until(() => onBo.read().textContent.includes('balloons'), 15_000, 'Cy’s words in Bo’s room');
+
+    // Ada's computer passed it all on, and was told nothing of the plan's room: no message about it, no room of it.
+    expect(toAda.filter((k) => k.includes('plan.md'))).toEqual([]);
+    expect(a.host.liveRooms().some((r) => r.path === 'plan.md')).toBe(false);
+    expect((await api(a, `/api/rooms?path=${encodeURIComponent('plan.md')}`)).status).not.toBe(200);
+    expect(read(dirA, 'plan.md')).toBeNull();
   }, 150_000);
 
   it('with two servers, makes one history: between them only the lower key merges, so they never merge each other’s merges for ever (0112)', async () => {

@@ -511,6 +511,7 @@ export class DeviceHub {
       this.running = await this.o.start({ folder: FIRST, file: personFile(), data: this.o.data, first: true, label: () => '' });
       return this.running;
     }
+    // TRANSITION(0705, until 0.31): with DevicePeople.settle's move
     // The first person given a folder of their own where they were still the device's folder (0705), before anything of
     // theirs is read; a move cut short gone on with. Not moved, they are started where they are.
     const settled = await people.settle().catch((e: Error) => (this.o.log(`could not give the first person a folder of their own: ${e.message}`), null));

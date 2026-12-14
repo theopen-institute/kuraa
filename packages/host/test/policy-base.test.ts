@@ -391,3 +391,54 @@ describe('settling stopped for good where the base’s records do not count this
     expect(begun).toBe(0);
   });
 });
+
+// 0744: its own `signs` was appended again each time the base opened on a device that settles (a hub closed while
+// memory was short, a phone sent to the background): byte for byte the same, kept in the order for good on every
+// device, most of some workspaces' bases. Now an empty node, only where it became an indexer while open here.
+describe('a device that settles, as the base opens and as it becomes an indexer (BaseKeeper)', () => {
+  function keeper() {
+    const keeper = new BaseKeeper({
+      self: () => 'ab'.repeat(32),
+      log: () => {},
+      changed: async () => {},
+      identity: {
+        workspace: async () => ({ id: 'w1' }),
+        members: async () => [],
+        records: async () => [],
+        takeFromBase: async () => ({ order: { base: 'b', settled: 0, records: [] }, kept: [] }),
+      },
+    } as never);
+    const k = keeper as unknown as Record<string, unknown> & { readNow(): Promise<void>; closeNow(away: boolean): Promise<void> };
+    const writes = { nudged: 0, appended: 0 };
+    const base = { isIndexer: true, wrote: 5, settlers: [], nudge: async () => void writes.nudged++, append: async () => void writes.appended++, close: async () => {} };
+    k.base = base;
+    k.stoppedForGood = () => false;
+    k.relay = async () => {};
+    return { k, base, writes };
+  }
+
+  it('writes nothing where it opens as one, having written before, however often it opens', async () => {
+    const { k, base, writes } = keeper();
+    for (let i = 0; i < 3; i++) {
+      k.base = base;
+      await k.readNow();
+      await k.readNow();
+      await k.closeNow(false);
+    }
+    expect(writes).toEqual({ nudged: 0, appended: 0 });
+  });
+
+  it('writes an empty node once where it becomes one while open, or opens as one having written nothing', async () => {
+    const { k, base, writes } = keeper();
+    base.isIndexer = false;
+    await k.readNow();
+    base.isIndexer = true;
+    await k.readNow();
+    await k.readNow();
+    expect(writes).toEqual({ nudged: 1, appended: 0 });
+    await k.closeNow(false);
+    k.base = { ...base, wrote: 0 };
+    await k.readNow();
+    expect(writes).toEqual({ nudged: 2, appended: 0 });
+  });
+});

@@ -9,7 +9,7 @@ const OK = 0;
 const REFUSED = 1;
 const NO = 2;
 
-const OP = { adopt: 1, forget: 2, sign: 3, open: 4, epochMake: 5, epochSealBack: 6, epochOpenBack: 7, lockboxSeal: 8, lockboxOpen: 9, blockSeal: 10, blockOpen: 11, hello: 12 } as const;
+const OP = { adopt: 1, forget: 2, sign: 3, open: 4, epochMake: 5, epochSealBack: 6, epochOpenBack: 7, lockboxSeal: 8, lockboxOpen: 9, blockSeal: 10, blockOpen: 11, hello: 12, holdFile: 13, makeFile: 14 } as const;
 
 /** Said where the signer cannot be reached, or has gone: nothing the host signs or opens can be done without it. */
 export class SignerGone extends Error {}
@@ -141,6 +141,16 @@ export class PipeSigner implements SignerBackend {
     if (!out || out.length !== 3 || out[0]!.length !== body.length) throw new SignerGone('The signer gave no sealed block.');
     out[0]!.copy(body);
     return { nonce: Buffer.from(out[1]!), tag: Buffer.from(out[2]!) };
+  }
+
+  holdFile(path: string, kind: 'sign' | 'box', publicKey: string): boolean | null {
+    const out = this.ask(OP.holdFile, [path, kind, publicKey]);
+    return out ? out[0]?.toString() === '1' : null;
+  }
+
+  makeFile(path: string, kind: 'sign' | 'box', format: number, replace: boolean): string | null {
+    const out = this.ask(OP.makeFile, [path, kind, String(format), replace ? '1' : '0']);
+    return out?.[0] ? out[0].toString() : null;
   }
 
   blockOpen(epoch: string, place: Buffer, body: Buffer, seal: BlockSeal): boolean {

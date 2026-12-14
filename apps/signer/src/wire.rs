@@ -30,6 +30,10 @@ pub mod op {
     pub const BLOCK_OPEN: u8 = 11;
     /// The first ask on a channel others could reach (Windows' named pipe): the token the host was given as it started.
     pub const HELLO: u8 = 12;
+    /// A key kept in a file read into the signer (step 3, files.rs): held ("1"), another's ("0"); NO where none is kept.
+    pub const HOLD_FILE: u8 = 13;
+    /// A new key made and written to a file: its public half; NO where a file is there already and is not to be replaced.
+    pub const MAKE_FILE: u8 = 14;
 }
 
 /// The longest frame taken: a pack block (at most a few MiB) and its fields, with room.
@@ -164,6 +168,24 @@ fn answered(signer: &Mutex<Signer>, op: u8, f: &[&[u8]]) -> Result<Vec<u8>, Refu
             }
         }
         op::HELLO => answer_of(OK, &[]),
+        op::HOLD_FILE => {
+            want(f, 3)?;
+            let path = std::path::Path::new(text(f[0])?);
+            match crate::files::hold_file(&mut s, path, kind_of(f[1])?, text(f[2])?).map_err(|e| Refused(format!("Not read: {e}")))? {
+                crate::files::Held::Held => answer_of(OK, &[b"1"]),
+                crate::files::Held::Other => answer_of(OK, &[b"0"]),
+                crate::files::Held::None => yes_no(false),
+            }
+        }
+        op::MAKE_FILE => {
+            want(f, 4)?;
+            let path = std::path::Path::new(text(f[0])?);
+            let format = text(f[2])?.parse::<u32>().map_err(|_| Refused("Not made: no such form.".into()))?;
+            match crate::files::make_file(&mut s, path, kind_of(f[1])?, format, f[3] == b"1").map_err(|e| Refused(format!("Not made: {e}")))? {
+                Some(public) => answer_of(OK, &[public.as_bytes()]),
+                None => yes_no(false),
+            }
+        }
         _ => return Err(Refused(format!("Not answered: no ask {op}."))),
     })
 }

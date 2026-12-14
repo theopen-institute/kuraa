@@ -8,7 +8,9 @@
 // on (Hypercore seals a block without waiting, so each ask is answered at once); `channel`, that channel, given to the
 // host as it starts.
 pub mod channel;
+pub mod files;
 pub mod roles;
+pub mod serve;
 pub mod signer;
 pub mod wire;
 

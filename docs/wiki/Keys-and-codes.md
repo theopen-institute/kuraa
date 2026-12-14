@@ -20,8 +20,10 @@ this page is the inventory.
 - **The signer** ([0743](../decisions/0743-the-keys-in-a-signer-of-their-own.md)): in the desktop app, this device's
   signing and box keys, a sealed space's keys, and your identity's key for something you do yourself, are read from
   the key store into the app's own signer, or made there, and never given to Kuraa's host: the host asks it to sign or
-  open by a key's public half, and it refuses to sign anything a key's role does not sign. Elsewhere (a server, the
-  command line, `pnpm dev`, the iPhone, until each has its own) the host holds them itself.
+  open by a key's public half, and it refuses to sign anything a key's role does not sign. A server and the command line
+  start the same signer as a program of their own (`kuraa-signer`, in their archive), which reads and makes this
+  device's keys in their files itself. Elsewhere (`pnpm dev`, the iPhone, until it has its own) the host holds them
+  itself.
 - **No key store** where there is no app: a server, the command line, `pnpm dev` (which reads the Mac's Keychain items
   the app made, but keeps what it makes in files), and Linux with no Secret Service running. There the files keep the
   whole key, readable only by the account that runs Kuraa, and Settings › You says so; your identity's own key is then

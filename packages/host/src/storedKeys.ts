@@ -14,7 +14,7 @@
 // A store that fails to answer (a phone's, locked until it is first unlocked; a prompt declined) is never taken to have
 // no key: that would make a new signing or box key in place of the device's own. It is said, and asked again next time.
 import { hashing } from './crypto.js';
-import { readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
@@ -22,7 +22,7 @@ import { systemKeyStore } from './credentials.js';
 import { createOnly, damagedKey, keyFromSecret, keyJson, writePrivate, type SecretPair } from './keys.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
 import { deviceKeysInStore, IdentityNotConfirmed, keyStorePlace } from './peers/person.js';
-import { hold, signer, type HeldKey } from './signer.js';
+import { hold, signer, type HeldKey, type SignerBackend } from './signer.js';
 
 /** The name in the key store of a key kept in `file` (beside its person's): `<prefix><kind>/<id>`, or `<prefix><kind>`. */
 export const storeName = (file: string, kind: string, id?: string): string => `${keyStorePlace(file)?.prefix ?? ''}${kind}${id ? `/${id}` : ''}`;
@@ -288,11 +288,14 @@ const holding = new Map<string, Promise<HeldKey>>();
  */
 export function heldPair(file: string, k: StoredPair, kind: 'sign' | 'box', make: () => SecretPair): Promise<HeldKey> {
   const ks = heldBy(k.place ?? file);
-  if (!ks) return storedPair(file, k, make).then((pair) => hold(kind, pair));
+  // The signer as a program of its own (step 3): reads and makes the keys kept in files, where they go in no store.
+  const s = signer();
+  const files = !ks && s.holdFile && s.makeFile && !goesInStore(k.place ?? file, false) ? s : null;
+  if (!ks && !files) return storedPair(file, k, make).then((pair) => hold(kind, pair));
   const path = resolve(file);
   let p = holding.get(path);
   if (!p) {
-    p = heldIn(ks, path, k, kind, make);
+    p = ks ? heldIn(ks, path, k, kind, make) : heldInFile(files!, path, k, kind, make);
     holding.set(path, p);
     void p.catch(() => undefined).finally(() => holding.delete(path));
   }
@@ -350,6 +353,30 @@ async function heldIn(ks: NonNullable<ReturnType<typeof heldBy>>, path: string, 
   signer().forget(kind, pub);
   if (!again) throw new Error(`The key in ${path} could not be read as it was made`);
   return heldIn(ks, path, k, kind, make, false);
+}
+
+/**
+ * A key pair kept in `file` read into the signer by the signer itself, or made by it and written there (0743, step 3):
+ * the host reads only its public half. A file naming the key store is read as storedPair reads it.
+ */
+async function heldInFile(s: SignerBackend, path: string, k: StoredPair, kind: 'sign' | 'box', make: () => SecretPair, again = true): Promise<HeldKey> {
+  const v = await keyFileAt(path);
+  if (v) {
+    const usable = typeof v.keyStore === 'string' || typeof v.secretKey === 'string';
+    if (writtenByNewer(v, { fields: ['publicKey', 'secretKey', 'keyStore'], usable })) throw new NewerData(path);
+    const pub = typeof v.publicKey === 'string' && /^[0-9a-f]{64}$/.test(v.publicKey) ? v.publicKey : null;
+    // Named in a key store, or written before files said their public half: read as before, and given.
+    if (typeof v.keyStore === 'string' || !pub) return hold(kind, await storedPair(path, k, make));
+    const held = s.holdFile!(path, kind, pub);
+    if (held === true) return { publicKey: Buffer.from(pub, 'hex') };
+    if (held === false && k.damaged === 'refuse') throw damagedKey(path);
+  }
+  if (k.parents !== false) await mkdir(dirname(path), { recursive: true });
+  const made = s.makeFile!(path, kind, KEY_FORMAT, !!v && k.damaged === 'replace');
+  if (made) return { publicKey: Buffer.from(made, 'hex') };
+  // Another host made it first: theirs.
+  if (!again) throw new Error(`The key in ${path} could not be read as it was made`);
+  return heldInFile(s, path, k, kind, make, false);
 }
 
 /** An Ed25519 signing key, kept so (0576): refused where damaged, as a key lost that way is a device no one recognises. */

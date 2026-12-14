@@ -17,9 +17,9 @@ use crate::signer::Signer;
 use crate::wire::serve;
 
 /// The two halves of a channel as one.
-struct Duplex<R, W> {
-    r: R,
-    w: W,
+pub(crate) struct Duplex<R, W> {
+    pub(crate) r: R,
+    pub(crate) w: W,
 }
 
 impl<R: Read, W> Read for Duplex<R, W> {
@@ -129,7 +129,7 @@ impl Channel {
 }
 
 #[cfg(windows)]
-mod windows {
+pub(crate) mod windows {
     use std::fs::File;
     use std::io;
     use std::os::windows::io::{FromRawHandle, OwnedHandle};

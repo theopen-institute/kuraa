@@ -93,6 +93,14 @@ export interface SignerBackend {
   blockSeal(epoch: string, place: Buffer, body: Buffer): BlockSeal;
   /** A pack block's body opened in place: false where it does not open. */
   blockOpen(epoch: string, place: Buffer, body: Buffer, seal: BlockSeal): boolean;
+  /**
+   * A key kept in a file read into the signer by the signer itself (step 3: a server's, the command line's, where its
+   * files are the keys' only place): whether it is `publicKey`'s (held, then); null where the file keeps none. Only a
+   * signer apart from the host reads files.
+   */
+  holdFile?(path: string, kind: 'sign' | 'box', publicKey: string): boolean | null;
+  /** A new key made by the signer and written to `path` as the host writes a key file: its public half; null where a file is there already and not `replace`d. */
+  makeFile?(path: string, kind: 'sign' | 'box', format: number, replace: boolean): string | null;
 }
 
 const NONCE = () => sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES;

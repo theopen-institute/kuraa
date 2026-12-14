@@ -3,20 +3,11 @@
 // on one closes on another that has the workspace open. Kept by workspace id, each workspace a key of the file tree's
 // settings for you, so that two devices folding in two workspaces at once lose neither (0379, the host merging a
 // feature's settings key by key). Where the host does not keep your settings, `ctx.you` keeps them in this browser.
-import { browserStorage, type PageContext } from '@kuraa-writer/page-kit';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import type { Folder } from './tree.js';
 
 /** Where they are kept: the file tree's settings for you, or a stand-in in tests. */
 export type FoldSettings = Pick<PageContext['you'], 'get' | 'set'>;
-
-/** Where they were kept before 0379, in this browser alone: a stand-in in tests. */
-export type FoldStorage = Pick<Storage, 'getItem' | 'removeItem'>;
-const browser = (): FoldStorage => {
-  const s = browserStorage().local;
-  return { getItem: (k) => s.get(k), removeItem: (k) => s.remove(k) };
-};
-/** Before 0379: `kuraa:files-collapsed:<workspace name>`. */
-const oldKey = (workspaceName: string) => `kuraa:files-collapsed:${workspaceName}`;
 
 let shownBefore = false;
 /**
@@ -34,31 +25,9 @@ const MOST = 60_000;
 
 const paths = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((p): p is string => typeof p === 'string') : null);
 
-/** What was kept in this browser before 0379, if anything. */
-function before(workspaceName: string, store: FoldStorage | null): string[] | null {
-  try {
-    const v = paths(JSON.parse(store?.getItem(oldKey(workspaceName)) ?? 'null'));
-    return v?.length ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The folders last left closed in a workspace, on any device of yours (none where nothing is kept). Where your
- * settings have none for it yet, what this browser kept before (0379) is taken into them, once they have it.
- */
-export function readFolds(you: FoldSettings, workspaceId: string | undefined, workspaceName: string, store: FoldStorage | null = browser()): Set<string> {
-  if (workspaceId === undefined) return new Set();
-  const settings = you.get();
-  const kept = paths(settings[workspaceId]);
-  if (kept) return new Set(kept);
-  const old = before(workspaceName, store);
-  if (!old) return new Set();
-  // Taken in: kept by id from now on (an empty list where all are open, so it is never taken in again). The browser's
-  // key is left: where your settings are not kept by the host yet (it has not answered), it is taken in again there.
-  you.set({ ...settings, [workspaceId]: old });
-  return new Set(old);
+/** The folders last left closed in a workspace, on any device of yours (none where nothing is kept). */
+export function readFolds(you: FoldSettings, workspaceId: string | undefined): Set<string> {
+  return foldsIn(you.get(), workspaceId) ?? new Set();
 }
 
 /** The folders closed in a workspace as your settings have them now, or null where they have none for it. */

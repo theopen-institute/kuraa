@@ -905,10 +905,13 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         </div>
         <!-- Recovery options… (0753, 0759): a dialog, asking what happened, then doing it: a lost
              device removed, your identity recovered with its key, or a new identity made in its place. -->
-        <!-- Move your identity… (0767): one link for each way it moves (moveTo), or, where a server keeps it, taking it back. -->
-        <SubpanelLink v-if="moveTo.device || moveTo.server" :title="me.identity?.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
-        <SubpanelLink v-else-if="accountMode === 'move-out'" :title="S.serverAccount.moveOut" :about="S.serverAccount.moveOutAbout" testid="open-account-move-out" @open="sub = 'account'" />
-        <div class="menu-actions account-trouble"><button type="button" data-testid="account-lost" @click="trouble = 'what'">{{ S.account.lost }}</button></div>
+        <!-- Move your identity key… (0767): one button for each way it moves (moveTo), or, where a server keeps it, taking
+             it back; a button beside Recovery options…, not a row (0769). -->
+        <div class="menu-actions account-trouble">
+          <button v-if="moveTo.device || moveTo.server" type="button" data-testid="open-move" @click="sub = 'move'">{{ me.identity?.keyHere ? S.account.move : S.account.keepHereInstead }}</button>
+          <button v-else-if="accountMode === 'move-out'" type="button" :title="S.serverAccount.moveOutAbout" data-testid="open-account-move-out" @click="sub = 'account'">{{ S.serverAccount.moveOut }}</button>
+          <button type="button" data-testid="account-lost" @click="trouble = 'what'">{{ S.account.lost }}</button>
+        </div>
         <!-- Being you from another device: the usual way is the welcome's (0386); here only where this device has no
              identity yet (0484): one that has is Add a device…'s other end, and moves its identity by Move your identity…. -->
         <details v-if="!me.identity" :open="signInOpen" data-testid="account-sign-in-here" @toggle="signInOpen = ($event.target as HTMLDetailsElement).open">

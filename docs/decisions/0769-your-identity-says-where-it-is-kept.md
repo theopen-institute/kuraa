@@ -31,7 +31,8 @@ are things to open; it is an act, and the owner asked for it as a button.
    said these apart are gone; *This device has no key store, so its keys are kept in files* is said wherever it is so.
    The (?) beside the line keeps what 0767 put there. Built.
 2. **"Signed in" is said only where signing in happens**: Sign out…, the People menu, a server's sign-in. Built.
-3. **Add a device… is a button** under the list of your devices. Built.
+3. **Add a device… and Move your identity key… are buttons**, not rows with ›: Add a device… under the list of your devices,
+   Move your identity key… (or Keep your identity key on this device instead…) beside Recovery options…. Built.
 4. **Sign out… is beside You's name**, at the head of the section, as Rename… is beside the workspace's (the owner's
    ask), not under Your devices (0484): signing out is the person's, not one of their devices'. Shown, as before, where
    the device keeps people (0402). Built.

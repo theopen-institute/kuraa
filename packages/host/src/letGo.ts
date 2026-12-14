@@ -137,10 +137,20 @@ export const letGoFile = (gitDir: string) => join(gitDir, 'kuraa', 'let-go.json'
 
 const lists = new Map<string, LetGoList>();
 
+/**
+ * A history's folder as the system names it, however it was given: on a Mac /var is /private/var; on Windows a short
+ * name (RUNNER~1, as the temporary folder's often is) is its long one, and the slashes and letters' case are the
+ * system's (the native realpath; where there is none, as under Bare, the JavaScript one).
+ */
+function folderItself(gitDir: string): string {
+  if (!existsSync(gitDir)) return gitDir;
+  return (realpathSync.native ?? realpathSync)(gitDir);
+}
+
 /** The one list of a history, shared by everything that opens it (housekeeping adds to the list readers use). */
 export function letGoListFor(gitDir: string): LetGoList {
   // By the folder itself, however it was named (on a Mac, /var is /private/var).
-  const dir = existsSync(gitDir) ? realpathSync(gitDir) : gitDir;
+  const dir = folderItself(gitDir);
   let list = lists.get(dir);
   if (!list) lists.set(dir, (list = new LetGoList(letGoFile(dir))));
   return list;
@@ -277,7 +287,7 @@ const openedLists = new Map<string, OpenedList>();
 /** The one list of versions fetched when opened for a history, shared by every repository of it in this process. */
 export function openedListFor(gitDir: string): OpenedList {
   // By the folder itself, however it was named, as letGoListFor: one list, whoever asks.
-  const dir = existsSync(gitDir) ? realpathSync(gitDir) : gitDir;
+  const dir = folderItself(gitDir);
   let l = openedLists.get(dir);
   if (!l) openedLists.set(dir, (l = new OpenedList(openedFile(dir))));
   return l;

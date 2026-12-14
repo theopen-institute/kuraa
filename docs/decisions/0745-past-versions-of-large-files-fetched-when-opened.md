@@ -1,11 +1,11 @@
 ---
-status: decided
+status: in progress
 area: sync
 changes: [0401, 0108, 0073, 0222, 0227, 0248, 0256, 0724]
 ---
 # 0745 · Past versions of large files fetched when opened
 
-**Status: decided by the owner (2026-12-14); nothing built.** Lifts the hold of
+**Status: decided by the owner (2026-12-14); steps 1–3 built.** Lifts the hold of
 [0401](0401-memory-let-go-large-files-wait-for-libgit2.md) on large files on demand, for past versions only. Tried
 first in a spike ([spikes/large-files](../../spikes/large-files/README.md)).
 
@@ -74,23 +74,27 @@ are built before any device lets go of anything.
 
 ## How a device lets go and fetches (as the spike found)
 
-- **An object store plugged into libgit2** (`git_odb_backend`, after the packs and loose objects), added by es-git's
-  patch. It keeps the device's list of what it let go of: each version's id, type and size, where to ask for it
-  (space, commit, path), and its challenges. The list is kept beside the history (~/.kuraa/repositories,
-  [0700](0700-a-workspaces-history-beside-its-folder.md)).
-  - libgit2's questions of size and whether a version exists are answered from the list, without fetching.
-  - A read fetches, through the host, over the peer network. libgit2 checks the bytes against the id, so a whole copy
-    cannot send something else.
-  - libgit2 asks the store synchronously, on the host's git thread ([0266](0266-libgit2-on-threads-of-its-own.md)). A
-    fetch waits there until it returns: the spike could not try that part.
+- **The host fetches first; libgit2 is not changed.** The host knows what each thing it does will read: a past version
+  opened, the versions a merge reads, a file restored, a whole-tree checkout, *Send a copy…*. Before it asks libgit2,
+  it fetches what is not on the device, over the peer network, and writes it into the repository as any object.
+  libgit2 never fetches. So nothing waits on the network on the host's git thread
+  ([0266](0266-libgit2-on-threads-of-its-own.md)), and es-git needs no change and no new builds. A read nobody
+  foresaw fails cleanly, as the spike found (`NotFound`, naming the version), and is made a fetch first where it shows.
+  *The spike tried an object store plugged into libgit2 that fetched as libgit2 read; it worked, but its fetch would
+  have waited on the git thread, the one part it could not try. Fetching first needs neither.*
+- **The device's list of what it let go of**: each version's id, type and size, where to ask for it (space, commit,
+  path), and its challenges, kept beside the history (~/.kuraa/repositories,
+  [0700](0700-a-workspaces-history-beside-its-folder.md)). The host answers a version's size, and whether it is in the
+  history, from it (the file list's sizes, `has`), as the spike's store did.
 - **Letting go is housekeeping's** ([0256](0256-housekeeping-without-git.md)): a new pack without those versions, once
   each is confirmed, and the old packs taken away as 0256 takes away packs it gathered. This is the first housekeeping
   that removes something, and it removes only what a whole copy has confirmed.
-- **The repository marked as git's own partial clone** (`core.repositoryformatversion` 1, `extensions.partialClone`,
-  a `.promisor` file beside each pack). Without it the git program's `fsck` and `repack` fail on a missing version, so
-  its `gc --auto` would fail on computers that have it ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md)).
-  Marked, they pass without fetching. libgit2 refuses to open a repository marked so unless told once per process
-  (`GIT_OPT_SET_EXTENSIONS`, `partialclone`), which es-git's patch adds.
+- **On such a device, Kuraa's own housekeeping and packs, not the git program's.** The git program's `fsck` and
+  `repack` fail on a missing version, so its `gc --auto` (`tidy`) would never get through, and its `upload-pack`
+  (`serveFetch`) would stop at one. A device that let go turns git's off (`gc.auto` 0), tidies by 0256, and serves by
+  its own packs (`writePack`). *Marking the repository as git's own partial clone* (`extensions.partialClone`, a
+  `.promisor` file beside each pack) would let git's run without fetching, as the spike found, but libgit2 then refuses
+  to open it unless told (`GIT_OPT_SET_EXTENSIONS`), a change to es-git: not needed (*Not decided*).
 - **A version fetched is kept** until housekeeping lets it go again.
 
 ## What else changes
@@ -100,17 +104,19 @@ The spike found these. Each is built as a step of its own (*Order of work*).
 1. **A whole-tree checkout fetches first.** libgit2's checkout is not all-or-nothing: offline, one stopped partway,
    with files already changed while HEAD and the index stayed. The host would take the folder's difference as edits
    to commit, undoing others' work. `fastForward` and `checkoutBranch` first make sure every version the checkout
-   will write is on the device, fetching it if not. If that fails, nothing in the folder changes.
+   will write is on the device, fetching it if not. If that fails, nothing in the folder changes. *Built (step 2):
+   refused where one is not; the fetch comes with step 4.*
 2. **Renames by likeness only among versions on the device** (`withRenames`, the history's list). Likeness read a
    deleted 3 MB file to compare it, and failed with an empty error when it could not. A version not on the device is
-   paired only by the same content.
+   paired only by the same content. *Built (step 3).*
 3. **A merge reads what both sides started from only where both sides are text** (`merging.ts`). Today it reads it to
-   learn whether the file is binary, which the two sides already say. The merge's results do not change.
+   learn whether the file is binary, which the two sides already say. The merge's results do not change. *Built
+   (step 1).*
 4. **Packs from a device that let go leave those versions out**, and never take one as a delta's base: neither
    libgit2's pack builder nor `writeThinPack` ([0724](0724-thin-packs.md)). Otherwise packing history for another
    device fetches all of it through this one. The asker gets them from a whole copy, or goes without them where it
-   lets them go too. A thin pack taken in whose base was let go of fetches that base, and libgit2 then keeps it in the
-   pack.
+   lets them go too. A thin pack taken in whose base was let go of is refused by libgit2's indexer, with nothing left
+   behind: the host asks for it again whole, as it is written for a device that takes no thin packs.
 5. **Where no whole copy can be reached**, opening a past version says so. History, sizes, the current files and sync
    go on. *Send a copy…* ([0701](0701-send-a-copy.md)) and anything else that reads every version say what they lack instead of failing
    partway.
@@ -124,15 +130,17 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
 
 ## Order of work
 
-1. **A merge reads the base only where both sides are text.** Stands alone.
+1. **A merge reads the base only where both sides are text.** Stands alone. *Built.*
 2. **Whole-tree checkouts all or nothing**: what a checkout will write checked to be on the device before it starts,
-   refused if not. Stands alone, and becomes "fetched first" in step 5.
-3. **Renames by likeness only among versions on the device.** Stands alone.
-4. **es-git: a store attached to a repository, and the partial-clone extension.** New builds released by the
-   *Dependency: libgit2* workflow, which runs from a branch pushed to GitHub (the owner's to push), and pinned.
+   refused if not. Stands alone, and fetches first from step 4. *Built.*
+3. **Renames by likeness only among versions on the device.** Stands alone. *Built.*
+4. **The list, and fetching first**: sizes and presence answered from the list, and a fetch before each read the host
+   makes of a version not on the device (past versions, merges, restores, checkouts, *Send a copy…*), through a fetch
+   the peer network gives in step 5.
 5. **Whole copies**: in the policy, confirming, challenges, the last one kept. A fetch over the peer network by space,
    commit and path, checked.
-6. **Letting go**: the list, housekeeping, the repository marked, and packs that leave those versions out.
+6. **Letting go**: housekeeping, git's own turned off, packs that leave those versions out, a thin pack asked for
+   again whole.
 7. **The setting.**
 8. **Sealed spaces**: carriers as whole copies, a fetch through a snapshot's blocks (*Not decided*), and snapshots only
    from whole histories. Built with 0073's steps.
@@ -147,6 +155,10 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
 - **The online copy as a whole copy.** A git server cannot confirm a version or answer a challenge, and whether
   libgit2 can fetch one blob by id from it was not tried. Recommended: not a whole copy. Whole copies are Kuraa devices
   (servers and computers).
+- **Marking the repository as git's own partial clone**, so the git program's housekeeping and serving work on a
+  device that let go. Needs es-git to tell libgit2 of the extension, and new builds. Recommended: only if such a device
+  must run the git program's housekeeping or serve `/git` ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md));
+  whole copies, which keep everything, are where `/git` is served.
 - **A fetch from a carrier in a sealed workspace.** A carrier cannot read, so it cannot find a version by id.
   Recommended: whoever writes a snapshot adds a sealed index of where each large version is (large files kept whole in
   snapshots, not as deltas). A device that let go reads that index, then fetches only those blocks, as 0073 already

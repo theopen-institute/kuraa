@@ -77,3 +77,9 @@ layout, which holds for the exact git2 version pinned. The build would give es-g
 store (in Rust, beside `thinpack.rs`), and one to set the extension. The fetch itself would be a callback into the
 host, which reaches holders over the peer network. That callback is the part the spike could not try: libgit2 calls
 the store synchronously, on the host's git thread (0266), so a fetch blocks that thread until it returns.
+
+## Since
+
+[0745](../../docs/decisions/0745-past-versions-of-large-files-fetched-when-opened.md) takes the spike's findings but
+not its store. The host fetches what an operation will read before it calls libgit2, so nothing fetches on the git
+thread and es-git is not changed. Kuraa's own housekeeping and packs replace the git program's on a device that let go.

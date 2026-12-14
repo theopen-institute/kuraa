@@ -560,7 +560,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0739](0739-libgit2-on-a-few-workers.md) | libgit2 on a few workers, each folder on one | done |
 | [0741](0741-the-workspace-shown-opened-first.md) | The workspace shown opened first, and read from disk as it opens | done |
 | [0744](0744-a-workspaces-health-in-settings-workspace.md) | A workspace's health in Settings › Workspace | done |
-| [0745](0745-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | decided |
+| [0745](0745-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress |
 
 ## Identity, keys and permissions
 
@@ -970,4 +970,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
 | [0635](0635-the-windows-shared-state-shellstate.md) | The window's shared state, `ShellState`, taken by composables one at a time | in progress |
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided |
-| [0745](0745-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | decided |
+| [0745](0745-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress |

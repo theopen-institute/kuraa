@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-254 not decided and 378 left for later, in 282 records.
+255 not decided and 378 left for later, in 282 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 82
+- [Sync, history and backups](#sync-history-and-backups): 83
 - [Identity, keys and permissions](#identity-keys-and-permissions): 44
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
@@ -1384,6 +1384,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - How many whole copies: Recommended: one is needed before any device lets go, and Health says so when a workspace has fewer than two.
 - How long a fetched version is kept: Recommended: until housekeeping after 30 days without its being opened.
 - The online copy as a whole copy: A git server cannot confirm a version or answer a challenge, and whether libgit2 can fetch one blob by id from it was not tried.
+- Marking the repository as git's own partial clone, so the git program's housekeeping and serving work on a device that let go.
 - A fetch from a carrier in a sealed workspace: A carrier cannot read, so it cannot find a version by id.
 - Current files fetched when opened too: Not now (What is decided).
 

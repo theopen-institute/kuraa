@@ -1,9 +1,6 @@
 // The device's own services as a hub uses them (hub.ts; 0391, 0400, 0629): what its person may want to hear of while
 // Kuraa is not in front (the notices, and the sync trouble looked for on the hub's own clock), the system's search as a
-// feature's person part is given it (and the record the hub kept of it before a component did, taken away), and being
-// woken by push. Each its person's alone (0479), and never a server's.
-import { readFile, rm } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+// feature's person part is given it, and being woken by push. Each its person's alone (0479), and never a server's.
 import type { Notice } from '@kuraa-writer/feature-kit';
 import type { Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
 import { paced, type DeviceBudget, type Paced } from './budget.js';
@@ -111,40 +108,6 @@ export class DeviceServices {
   }
 
   /**
-   * Where the hub kept what it gave the system's search, before that was a component's (0629: the System search
-   * component keeps its own): taken away as the hub starts, and as its person leaves.
-   */
-  private get searchFile(): string {
-    return this.p.o.systemSearch?.file ?? join(dirname(this.p.registry), '.kuraa-system-search.json');
-  }
-
-  /**
-   * What the hub gave the system's search before a component did (0629): its record taken away, the System search
-   * component giving this person's anew. What the record says was given otherwise than as theirs is taken out first:
-   * from before each person's were their own (its version 1: each workspace's by its id alone), or someone else's (a
-   * folder that was theirs).
-   */
-  async forgetOldSearch(): Promise<void> {
-    const text = await readFile(this.searchFile, 'utf8').catch(() => null);
-    if (text === null) return;
-    const index = this.p.platform.get('searchIndex');
-    const old = ((): { version?: unknown; owner?: unknown; workspaces?: unknown } | null => {
-      try {
-        return JSON.parse(text) as { version?: unknown };
-      } catch {
-        // Not read: nothing to take out by it.
-        return null;
-      }
-    })();
-    if (index && old && typeof old === 'object') {
-      const owner = typeof old.owner === 'string' ? old.owner : FIRST;
-      if (old.version === 1 && old.workspaces && typeof old.workspaces === 'object') for (const id of Object.keys(old.workspaces)) await index.forget(id);
-      else if (old.version === 2 && owner !== this.searchOwner) await index.clear(personTag(owner));
-    }
-    await rm(this.searchFile, { force: true });
-  }
-
-  /**
    * Whose the documents given to the system's search are: this hub's person's folder (0402, 0479); FIRST for the
    * device's first person, as before they had a folder of their own (0705).
    */
@@ -235,10 +198,7 @@ export class DeviceServices {
   /** Its person leaving the device (0402): the system's search cleared of theirs, last, so that nothing given since is left. */
   async clearSearch(): Promise<void> {
     const index = this.p.o.server ? null : this.p.platform.get('searchIndex');
-    if (index) {
-      await index.clear(this.personWord).catch((e: Error) => this.p.log(`the system's search could not be cleared: ${e.message}`));
-      await rm(this.searchFile, { force: true }).catch(() => undefined);
-    }
+    if (index) await index.clear(this.personWord).catch((e: Error) => this.p.log(`the system's search could not be cleared: ${e.message}`));
   }
 
   /** The hub closing: its clocks stopped. */

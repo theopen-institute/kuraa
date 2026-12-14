@@ -234,10 +234,10 @@ export interface HubOptions {
    */
   personFile?: string;
   /**
-   * Where the system's search keeps its record, and whose documents it holds (0402; 0479: each person's own, in their
-   * data, their documents given as theirs). Default: beside the list; whose, the hub's person's (`people`).
+   * Whose documents the system's search holds (0402; 0479: each person's own, their documents given as theirs).
+   * Default: the hub's person's (`people`).
    */
-  systemSearch?: { file: string; owner: string };
+  systemSearch?: { owner: string };
   /** false: no new workspace is made here (0170: a server device holds what its person is in, or joins by a link). */
   create?: boolean;
   /** What this hub's devices are called in workspaces they join or copy (0170: a server device, not the computer's own name, which its server has). */
@@ -869,7 +869,6 @@ export class Hub {
       if (this.o.server) await this.o.server.start();
       else this.openShownFirst(await this.readShown());
     }
-    if (!this.o.server) void this.services.forgetOldSearch().catch((e: Error) => this.log(`the system's search, as the hub kept it: ${e.message}`));
     this.services.startWake();
     // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
     const serverDeviceYou = this.o.you?.serverDevice;

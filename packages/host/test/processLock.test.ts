@@ -23,10 +23,8 @@ describe('a lock held by one process', () => {
     // This process's parent: alive, and started since the computer did.
     writeFileSync(file, `${process.ppid} ${bootedAt()}\n`);
     expect(await lockForProcess(file)).toEqual({ heldBy: process.ppid });
-    // One written with no start in it (before 0121, or by your settings' store before 0497): held as it was.
-    writeFileSync(file, String(process.ppid));
-    expect(await lockForProcess(file)).toEqual({ heldBy: process.ppid });
-    expect(readFileSync(file, 'utf8')).toBe(String(process.ppid));
+    // One written with no start in it (before 0121, or by your settings' store before 0497): by a Kuraa long gone.
+    expect(lockHolder(String(process.ppid))).toBe(0);
   });
 
   it('is taken over from a process before the computer last started, whose number a running one has now', async () => {

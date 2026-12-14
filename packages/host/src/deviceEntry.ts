@@ -7,7 +7,7 @@
 // caught borne (lastresort.ts). Node's and Bare's alike: only Node's modules Bare's runtime maps.
 import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync, type WriteStream } from 'node:fs';
 import { createServer } from 'node:net';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import { format } from 'node:util';
 import { appPlatform, type AppCall, type AppPlatform } from './appPlatform.js';
 import { DeviceBudget } from './budget.js';
@@ -186,7 +186,7 @@ export async function startDeviceHub(person: PersonStart, shared: DeviceShared, 
   const started = await startHub({
     ...own.hub,
     // Who is signed in, and their system's search record, in their own data: each person's documents theirs (0479).
-    ...(person.people ? { people: person.people, systemSearch: { file: join(person.data, '.kuraa-system-search.json'), owner: person.first ? FIRST : person.folder } } : {}),
+    ...(person.people ? { people: person.people, systemSearch: { owner: person.first ? FIRST : person.folder } } : {}),
     // Loopback: the person using the device is its owner (Preferences, Open a folder…, identity, online copy).
     host: '127.0.0.1',
     port: address.port,

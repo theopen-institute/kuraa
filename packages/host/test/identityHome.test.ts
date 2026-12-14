@@ -1,7 +1,7 @@
 // Where the identity's secret half is kept (0454, step 4): in the system's key store under an app, never in its file;
 // in memory alone under an app with no key store; in its file for development and a host with no app; and pasted for
 // one act where the device has it nowhere.
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -117,5 +117,14 @@ describe('the identity’s key, where it is kept (0454)', () => {
     expect(identityHome()).toBe('file');
     const made = await createPerson('Eve');
     expect(onFile(file).secretKey).toBe(made.secretKey!.toString('hex'));
+  });
+
+  it('is refused, never read as none, in a file from before identities had logs (0066, 0754): nothing made in its place', async () => {
+    const made = await createPerson('Ada');
+    const old = JSON.stringify({ name: 'Ada', secretKey: made.secretKey!.toString('hex') });
+    writeFileSync(file, old);
+    await expect(readPerson()).rejects.toThrow(/much older Kuraa/);
+    await expect(createPerson('Ada')).rejects.toThrow(/much older Kuraa/);
+    expect(readFileSync(file, 'utf8')).toBe(old);
   });
 });

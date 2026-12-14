@@ -642,6 +642,7 @@ export class PeerNode {
       // A server is a whole copy where it reads (the policy's `wholeCopy`); a person's device may be, by its mode, which
       // it alone knows: asked, it answers or refuses.
       mayBeWholeCopy: (device) => this.can(device, 'wholeCopy') || !this.access.isServerDevice(device),
+      letGoBy: (device) => !!this.saying.offersOf(device)?.offers.some((x) => x.work === 'letGo'),
       branchesWithheld: () => !!this.o.branchesSealedOnly || this.access.withholdsBranches(this.myKey),
       readsNoSpace: () => this.readsNoSpace(),
       letGoOfSpaces: () => this.events.carrying?.(),

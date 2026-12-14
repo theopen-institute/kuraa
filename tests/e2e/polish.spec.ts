@@ -552,7 +552,8 @@ test('a (?) in Settings shows its text on pointing, keeps it on a click, and Esc
   await openApp(page);
   await openComponents(page);
   const settings = page.getByTestId('settings-window');
-  const tip = settings.getByTestId('help-tip').first();
+  // The (?) beside Components' tabs (the section's own beside its name went with 0772; those of other sections, hidden).
+  const tip = settings.getByTestId('components').getByTestId('help-tip').first();
   const text = page.getByTestId('help-tip-text');
   // Pointing shows it, beside the (?), within the window; pointing away hides it.
   await tip.hover();

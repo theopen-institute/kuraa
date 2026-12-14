@@ -345,9 +345,11 @@ describe('equal members, and forks', () => {
     // Bo adds a chapter anyway, and a note where anyone may.
     expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'chapters/two.md', content: '# Two\n\nBo’s.\n' }) })).status).toBe(201);
     expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'bo.md', content: '# Bo’s note\n' }) })).status).toBe(201);
-    // His note comes in; his chapter does not: Ada's copy keeps chapters/ as it was, and the merge says why.
+    // His note comes in; his chapter does not: Ada's copy keeps chapters/ as it was, and the merge says why. Each of
+    // his commits may come on its own (a sealed workspace's, as every new one is: 0778), each merged: the merge that
+    // took his chapter says so, not the last.
     await until(() => existsSync(join(dirA, 'bo.md')), 20_000, 'Bo’s note on Ada’s device');
-    await until(() => /Kept chapters\/two\.md as it was: not Bo to change/.test(git(dirA, 'log', '-1', '--merges', '--format=%B')), 20_000, 'Bo’s chapter kept out');
+    await until(() => /Kept chapters\/two\.md as it was: not Bo to change/.test(git(dirA, 'log', '--merges', '--format=%B')), 20_000, 'Bo’s chapter kept out');
     expect(existsSync(join(dirA, 'chapters', 'two.md'))).toBe(false);
     // Ada's merge reaches Bo's device: his copy has the chapter no longer either.
     await until(() => !existsSync(join(dirB, 'chapters', 'two.md')), 20_000, 'Bo’s copy in step');

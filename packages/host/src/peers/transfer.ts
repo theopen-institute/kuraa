@@ -64,6 +64,8 @@ export interface TransferContext {
   fullHistory?(): boolean;
   /** Whether another device may be a whole copy: a server that reads, or a person's device, whose mode it alone knows. */
   mayBeWholeCopy?(device: string): boolean;
+  /** Whether another device said it let past versions go (0771, its offer `letGo`): it serves git's fetch no more. */
+  letGoBy?(device: string): boolean;
   /** Whether this device is withheld the workspace's branches (0757: a server of a sealed workspace), and fetches none. */
   branchesWithheld(): boolean;
   /** Whether this device reads no space (0073, step 4: a server of a sealed workspace), and fetches none. */
@@ -116,10 +118,11 @@ export class GitTransfer {
     if (!ours && !hasGitProgram(this.ctx.git())) return void stream.destroy();
     // Past versions only from a whole copy (0756): a server that reads, or a device of full history (0073 step 6) for
     // what it reads, with nothing let go of (it would fetch them for another). A carrier answers for the blocks of the
-    // logs it keeps (step 8), and nothing else.
-    const whole = this.ctx.can(this.ctx.myKey(), 'wholeCopy') || !!this.ctx.fullHistory?.();
-    const carried = this.ctx.sealed?.();
-    if (service === VERSIONS_SERVICE && !whole && !carried?.carries()) return void stream.destroy();
+    // logs it keeps (step 8), and nothing else. Asked only of a stream for versions: a fetch needs none of it.
+    const versions = service === VERSIONS_SERVICE;
+    const whole = versions && (this.ctx.can(this.ctx.myKey(), 'wholeCopy') || !!this.ctx.fullHistory?.());
+    const carried = versions ? this.ctx.sealed?.() : undefined;
+    if (versions && !whole && !carried?.carries()) return void stream.destroy();
     // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
     const running = this.uploads.get(link.key) ?? 0;
     if (running >= MAX_UPLOADS) return void stream.destroy();
@@ -415,6 +418,8 @@ export class GitTransfer {
     if (!hasGitProgram(this.ctx.git())) return link;
     // Nor a device that let go of past versions (0756): git's fetch checks all a ref reaches, and stops at one.
     if (existsSync(letGoFile(await this.ctx.git().gitDir()))) return link;
+    // Nor of one that let them go, which refuses git's fetch for that reason (serveByGit) and serves its packs alone.
+    if (this.ctx.letGoBy?.(link.key)) return link;
     // And of one that serves no git (it has no git program: a phone), whatever this one fetches by (0263).
     if (link.hello?.servesGit === false) return link;
     return process.env.KURAA_PEER_PACKS !== '0' && link.hello?.packs === 1 ? link : null;

@@ -1568,8 +1568,11 @@ export class LibgitRepository implements Repository {
   async dropVersions(ids: string[]): Promise<number> {
     if (!ids.length) return 0;
     await this.boundPacks();
-    const done = dropObjects({ objects: join(await this.gitDir(), 'objects'), drop: new Set(ids), ...(await this.packing()) });
-    if (done.packsRewritten) this.reopen();
+    const objects = join(await this.gitDir(), 'objects');
+    const done = dropObjects({ objects, drop: new Set(ids), ...(await this.packing()) });
+    // Opened again where packs were written again: libgit2 keeps the packs it found open. On Windows the old ones it
+    // read to write the new are held open till collected, and left: taken away by a later round (dropObjects).
+    if (done.packsRewritten || done.held.length) this.reopen();
     return done.dropped;
   }
 

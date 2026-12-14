@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
@@ -187,6 +187,41 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect(await repo.dropVersions([first, second])).toBe(0);
   });
 
+  it('takes away a pack written again by an earlier round without writing it once more (0756)', async () => {
+    const { dir, objects, repo } = repository();
+    writeFileSync(join(dir, 'paper.pdf'), randomBytes(20_000));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Paper');
+    const paper = git(dir, 'rev-parse', 'HEAD:paper.pdf');
+    git(dir, 'repack', '-q', '-a', '-d');
+    const [old] = packsIn(objects);
+    // The earlier round's pack, of all but the version let go of; the old one left, as Windows leaves one held open.
+    const rest = git(dir, 'rev-list', '--objects', '--all').split('\n').map((l) => l.split(' ')[0]!).filter((id) => id !== paper);
+    execFileSync('git', ['pack-objects', '-q', join(objects, 'pack', 'pack')], { cwd: dir, input: `${rest.join('\n')}\n` });
+    expect(packsIn(objects)).toHaveLength(2);
+    const before = everything(dir);
+    expect(dropObjects({ objects, drop: new Set([paper]), build: () => { throw new Error('written again'); }, take: () => undefined })).toEqual({ dropped: 1, packsRewritten: 1, held: [] });
+    expect(packsIn(objects).map((p) => p.name)).not.toContain(old!.name);
+    expect(everything(dir)).toEqual(before.filter((l) => !l.startsWith(paper)));
+    void repo;
+  });
+
+  it('takes away the file of a pack whose index went, once left an hour (0756: held open on Windows)', () => {
+    const { objects } = repository();
+    const packDir = join(objects, 'pack');
+    mkdirSync(packDir, { recursive: true });
+    const left = join(packDir, 'pack-0123456789abcdef0123456789abcdef01234567.pack');
+    const fresh = join(packDir, 'pack-89abcdef0123456789abcdef0123456789abcdef.pack');
+    writeFileSync(left, 'PACK');
+    writeFileSync(fresh, 'PACK');
+    const hourAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(left, hourAgo, hourAgo);
+    expect(dropObjects({ objects, drop: new Set(['0'.repeat(40)]), build: () => Buffer.alloc(0), take: () => undefined }).dropped).toBe(0);
+    expect(existsSync(left)).toBe(false);
+    // One being written now (its index comes after it) left as it is.
+    expect(existsSync(fresh)).toBe(true);
+  });
+
   it('leaves a kept pack as it is, and says that what it holds is still here (0756)', async () => {
     const { dir, objects, repo } = repository();
     writeFileSync(join(dir, 'paper.pdf'), randomBytes(20_000));
@@ -197,7 +232,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     const [pack] = packsIn(objects);
     writeFileSync(join(objects, 'pack', `${pack!.name}.keep`), '');
     const before = everything(dir);
-    expect(dropObjects({ objects, drop: new Set([paper]), build: () => { throw new Error('nothing to build'); }, take: () => undefined })).toEqual({ dropped: 0, packsRewritten: 0 });
+    expect(dropObjects({ objects, drop: new Set([paper]), build: () => { throw new Error('nothing to build'); }, take: () => undefined })).toEqual({ dropped: 0, packsRewritten: 0, held: [] });
     expect(everything(dir)).toEqual(before);
     void repo;
   });

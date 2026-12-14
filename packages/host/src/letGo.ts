@@ -137,10 +137,20 @@ export const letGoFile = (gitDir: string) => join(gitDir, 'kuraa', 'let-go.json'
 
 const lists = new Map<string, LetGoList>();
 
+/**
+ * A history's folder as the system names it, however it was given: on a Mac /var is /private/var; on Windows a short
+ * name (RUNNER~1, as the temporary folder's often is) is its long one, and the slashes and letters' case are the
+ * system's (the native realpath; where there is none, as under Bare, the JavaScript one).
+ */
+function folderItself(gitDir: string): string {
+  if (!existsSync(gitDir)) return gitDir;
+  return (realpathSync.native ?? realpathSync)(gitDir);
+}
+
 /** The one list of a history, shared by everything that opens it (housekeeping adds to the list readers use). */
 export function letGoListFor(gitDir: string): LetGoList {
   // By the folder itself, however it was named (on a Mac, /var is /private/var).
-  const dir = existsSync(gitDir) ? realpathSync(gitDir) : gitDir;
+  const dir = folderItself(gitDir);
   let list = lists.get(dir);
   if (!list) lists.set(dir, (list = new LetGoList(letGoFile(dir))));
   return list;
@@ -245,17 +255,27 @@ export class LetGoList {
     let changed = false;
     for (const o of oids) changed = all.delete(o) || changed;
     if (!changed) return;
-    if (all.size) await this.save();
-    else await rm(this.file, { force: true });
+    await this.save();
     this.tellIf(before);
   }
 
-  private async save(): Promise<void> {
-    const all = await this.all();
-    await mkdir(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, `${JSON.stringify({ version: 1, items: Object.fromEntries(all) })}\n`);
-    await rename(tmp, this.file);
+  private saving: Promise<void> = Promise.resolve();
+
+  /**
+   * The list written as it is now, one write at a time: two at once wrote the same temporary file, and the second's
+   * rename found it gone (a round's challenges taken as an audit took others). Emptied, its file goes.
+   */
+  private save(): Promise<void> {
+    const run = this.saving.then(async () => {
+      const all = await this.all();
+      if (!all.size) return rm(this.file, { force: true });
+      await mkdir(dirname(this.file), { recursive: true });
+      const tmp = `${this.file}.tmp`;
+      await writeFile(tmp, `${JSON.stringify({ version: 1, items: Object.fromEntries(all) })}\n`);
+      await rename(tmp, this.file);
+    });
+    this.saving = run.catch(() => undefined);
+    return run;
   }
 }
 
@@ -277,7 +297,7 @@ const openedLists = new Map<string, OpenedList>();
 /** The one list of versions fetched when opened for a history, shared by every repository of it in this process. */
 export function openedListFor(gitDir: string): OpenedList {
   // By the folder itself, however it was named, as letGoListFor: one list, whoever asks.
-  const dir = existsSync(gitDir) ? realpathSync(gitDir) : gitDir;
+  const dir = folderItself(gitDir);
   let l = openedLists.get(dir);
   if (!l) openedLists.set(dir, (l = new OpenedList(openedFile(dir))));
   return l;
@@ -359,13 +379,20 @@ export class OpenedList {
     await this.save();
   }
 
-  private async save(): Promise<void> {
-    const all = await this.all();
-    if (!all.size) return rm(this.file, { force: true });
-    await mkdir(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, `${JSON.stringify({ version: 1, opened: Object.fromEntries(all) })}\n`);
-    await rename(tmp, this.file);
+  private saving: Promise<void> = Promise.resolve();
+
+  /** Written as it is now, one write at a time, as the list of what was let go of is (LetGoList.save). */
+  private save(): Promise<void> {
+    const run = this.saving.then(async () => {
+      const all = await this.all();
+      if (!all.size) return rm(this.file, { force: true });
+      await mkdir(dirname(this.file), { recursive: true });
+      const tmp = `${this.file}.tmp`;
+      await writeFile(tmp, `${JSON.stringify({ version: 1, opened: Object.fromEntries(all) })}\n`);
+      await rename(tmp, this.file);
+    });
+    this.saving = run.catch(() => undefined);
+    return run;
   }
 }
 

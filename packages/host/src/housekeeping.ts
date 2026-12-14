@@ -164,9 +164,10 @@ export interface Dropping {
  * Objects taken away (0756: past versions let go of), the only housekeeping that removes what nothing else holds. A
  * loose one's file removed; a pack that holds one written again without it, and taken away only once the new pack
  * holds every other object it held (as `gather` takes packs away). Packs kept (`.keep`) are left as they are. How many
- * of `drop` are no longer here, and how many packs were written again.
+ * of `drop` are no longer here, how many packs were written again, and those written again whose old files are still
+ * held open, index and all, with what of `drop` they hold, to be taken away by a later round.
  */
-export function dropObjects(o: Dropping): { dropped: number; packsRewritten: number } {
+export function dropObjects(o: Dropping): { dropped: number; packsRewritten: number; held: { name: string; ids: string[] }[] } {
   const gone = new Set<string>();
   const emptied = new Set<string>();
   for (const id of looseIds(o.objects)) {
@@ -181,8 +182,20 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
     } catch { /* not empty */ }
   }
   const packDir = join(o.objects, 'pack');
+  leftWithoutIndex(packDir);
   let packsRewritten = 0;
   const stillIn = new Set<string>();
+  const held: { name: string; ids: string[] }[] = [];
+  /** What the other packs, those holding none of `drop`, hold. */
+  const elsewhere = (name: string): Set<string> => {
+    const out = new Set<string>();
+    for (const x of packsIn(o.objects)) {
+      if (x.name === name) continue;
+      const xs = indexIds(join(packDir, `${x.name}.idx`));
+      if (!xs.some((id) => o.drop.has(id))) for (const id of xs) out.add(id);
+    }
+    return out;
+  };
   for (const p of packsIn(o.objects)) {
     const ids = indexIds(join(packDir, `${p.name}.idx`));
     const dropping = ids.filter((id) => o.drop.has(id));
@@ -192,6 +205,9 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
       continue;
     }
     const keep = ids.filter((id) => !o.drop.has(id));
+    // Already written again by an earlier round whose old pack was held open (Windows): not written once more, so
+    // packs do not pile up round by round; only taken away.
+    if (keep.length && keep.every((id) => elsewhere(p.name).has(id))) keep.length = 0;
     if (keep.length) {
       const named = new Set(packsIn(o.objects).map((x) => x.name));
       o.take(o.build(keep));
@@ -205,19 +221,49 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
       for (const ext of ['pack', 'idx']) durable(join(packDir, `${made.name}.${ext}`));
       durable(packDir);
     }
-    for (const ext of ['idx', 'pack', 'rev', 'bitmap', 'mtimes']) {
-      try {
-        rmSync(join(packDir, `${p.name}.${ext}`), { force: true });
-      } catch { /* in use (Windows): left, and written again later */ }
-    }
-    if (existsSync(join(packDir, `${p.name}.pack`))) for (const id of dropping) stillIn.add(id);
-    else {
+    if (takePackAway(packDir, p.name)) {
       packsRewritten++;
       for (const id of dropping) gone.add(id);
+    } else {
+      for (const id of dropping) stillIn.add(id);
+      held.push({ name: p.name, ids: dropping });
     }
   }
   for (const id of stillIn) gone.delete(id);
-  return { dropped: gone.size, packsRewritten };
+  return { dropped: gone.size, packsRewritten, held };
+}
+
+/**
+ * A pack's files removed, the index first, so no reader takes a pack without one. Whether it is gone: its index is,
+ * so neither git nor libgit2 reads it again (both find packs by their indexes). On Windows the pack's own file, held
+ * open by a repository that read it, is left: taken away by a later round (`leftWithoutIndex`).
+ */
+export function takePackAway(packDir: string, name: string): boolean {
+  for (const ext of ['idx', 'pack', 'rev', 'bitmap', 'mtimes']) {
+    try {
+      rmSync(join(packDir, `${name}.${ext}`), { force: true });
+    } catch { /* in use (Windows) */ }
+  }
+  return !existsSync(join(packDir, `${name}.idx`));
+}
+
+/** How long a pack's file is left without its index before it is taken as one whose index went: one being written
+ * has its index written after it, within moments. */
+const LEFT_MS = 60 * 60 * 1000;
+
+/** A pack's files whose index went (`takePackAway`, its file held open then) taken away, once an hour old. */
+function leftWithoutIndex(packDir: string): void {
+  const files = new Set(safeList(packDir));
+  for (const f of files) {
+    const m = /^(pack-[0-9a-f]+)\.pack$/.exec(f);
+    if (!m || files.has(`${m[1]}.idx`)) continue;
+    try {
+      if (Date.now() - statSync(join(packDir, f)).mtimeMs < LEFT_MS) continue;
+    } catch {
+      continue;
+    }
+    takePackAway(packDir, m[1]!);
+  }
 }
 
 /** A file or folder written to the disk itself, not only to the system's cache. */

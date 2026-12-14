@@ -1,5 +1,5 @@
 ---
-status: decided
+status: done
 area: people
 changes: [0073, 0454, 0655]
 ---
@@ -44,9 +44,10 @@ seal to devices against a quantum computer, and then let carriers keep lockboxes
   first one confirmation was chosen (Settings › You, and its own dialog); then, as it is a transition only, for code not
   yet public, nothing asked of its own: "go ahead and just do it", 0708 standing.* Until a device is named, it is
   sealed for the current way, and its lockboxes stay off carriers.
-- **A backup key against a quantum computer too.** An identity's backup key (0702) is made from its recovery key; an
-  X-Wing one is made from it the same way (its own label), and named in the next event that commits to a recovery key
-  (a new identity, or a recovery). An identity from before has none until its recovery key is next in hand.
+- **A backup key against a quantum computer too, later.** An identity's backup key (0702) is made from its recovery
+  key; an X-Wing one is to be made from it the same way (its own label), and named as the recovery key is in hand (a
+  new identity, or a recovery). Not in 0.30: see *Later*. Until then a space's key is sealed to the backup key with
+  X25519, and those lockboxes stay off carriers.
 
 ## Where it seals
 
@@ -56,11 +57,16 @@ seal to devices against a quantum computer, and then let carriers keep lockboxes
    *Decided* 16) keep each space's epochs and its `xwing-1` lockboxes, and pass them on to its readers, who judge them as
    from a reader. X25519 lockboxes still go only among readers' devices. So a reader back after its epoch changed takes
    its new key from any carrier.
-3. **Your settings key** (0454, 0655): sealed `xwing-1` to each computer of yours that names an X-Wing key.
+3. **Your settings key** (0454, 0655): sealed `xwing-1` to each computer of yours, to the X-Wing key your identity named
+   for it, once every computer of yours says one in your settings. Until then a Kuraa from before is among them, which
+   reads no key sealed so and would seal it again to the box key, so all are sealed to box keys. Then a computer whose
+   key is not named yet waits for your identity's next act (a new one is named as it is added), and the key is made
+   anew once, so that the one in use was never sealed with X25519.
 4. **A server device's vault key** (0073, step 4b): sealed `xwing-1` to each of your devices that names one.
 
-What was sealed with X25519 before is not sealed again: an epoch made after opens all before it, and a settings key or
-vault sealed anew is sealed the new way.
+What was sealed with X25519 before is not sealed again: an epoch made after opens all before it, and a vault sealed
+anew (each time its server device stops) is sealed the new way. The settings key is made anew once (3), as it is not
+otherwise.
 
 ## What it does not do
 
@@ -82,7 +88,7 @@ In 0.30, with 0073's steps 5 and 6: PROTOCOL 26 is not released yet, so the new 
    randomness; the vectors hold an X-Wing key, what was sealed to it and a lockbox, opened by both.
 2. **Named:** each device's X-Wing key made and kept as its box key is (the app's key stores too); named by your
    identity in a statement of its own (`xwing`), read where box keys are (who.ts); a device's request carrying it; the
-   holder's own and the others' named in its next act; the backup key's X-Wing half, named at inception and recovery.
+   holder's own and the others' named in its next act. (The backup key's X-Wing half: *Later*.)
    - **2a, the key made and kept.** *Built.* `xwingKeys()` (boxKey.ts), in `xwing.json` beside `box.json`: in the
      app's key store, made and held by its signer, where the store holds X-Wing keys (`platform.keyStore` 1.3, the
      desktop app), named `xwing/` and the key's first 64 hex digits, as the whole (2,432) is longer than some stores
@@ -100,9 +106,28 @@ In 0.30, with 0073's steps 5 and 6: PROTOCOL 26 is not released yet, so the new 
      any act (whileIdentityHeld, HubPerson.nameXwings), signed in the act and said after it in every workspace there.
      A new device asks with its X-Wing key and its word (deviceRequest), named in the act that adds it, and keeps the
      statement it is answered with (keepXwingAnswered).
-3. **Lockboxes:** `xwing-1` where named; carriers keep and pass on epochs and `xwing-1` lockboxes.
-4. **Your settings key and a server device's vault:** `xwing-1` where named.
-5. **Said:** the wiki's Keys and codes, and 0073's limit marked as lifted.
+3. **Lockboxes:** `xwing-1` where named; carriers keep and pass on epochs and `xwing-1` lockboxes. *Built:* a reader's
+   device seals each space's key `xwing-1` to each reader's device whose X-Wing key its identity named (the lockbox
+   naming it by a hash of it, as long as a box key: `lockboxFor`), X25519 to one with none; opened by this device's box
+   key or X-Wing key, whichever it names; a device named later gets a new epoch at the next sealing (spaceKeyring.ts).
+   In a sealed workspace, epochs and `xwing-1` lockboxes go to and from every device (`carriable`): a carrier keeps those
+   of spaces its person does not read, made by a reader's key, and passes them on; a reader takes them from it, judged
+   by who made them. X25519 lockboxes still go among readers alone.
+4. **Your settings key and a server device's vault:** `xwing-1` where named. *Built:* a server device seals its vault
+   key, as it stops, to the X-Wing key your identity named for each device of yours, kept by its box key as before
+   (the hub's `sealsOf`, `sealToKey`); a device opens it with its X-Wing key, else its box key. The settings key as in
+   *Where it seals*, 3 (settingsKeys.ts: `seals`, `toQuantum`): what is sealed to an X-Wing key your identity named, or
+   that the computer says, is taken as sealed to it, so a computer whose view is behind seals nothing again; the key made
+   anew once is code of a transition, marked to go after 0.31 ([0754](0754-transitions-marked-to-go.md)).
+5. **Said:** the wiki's Keys and codes, and 0073's limit marked as lifted. *Built.*
+
+## Later
+
+- **The backup key's X-Wing half.** Its naming cannot go in the identity's log, where the backup key is named, without a
+  change to its events that a Kuraa from before refuses; it needs a statement of its own, signed as the recovery key is
+  in hand (an inception, a recovery), and a rule in both signers for it. Only new identities and recoveries would have
+  one, and a Kuraa that does not know the statement ignores it, so it can come after 0.30 with no break. Until then
+  lockboxes for backup keys are X25519, kept with readers as before.
 
 ## Not decided
 

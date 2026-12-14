@@ -54,8 +54,9 @@ Beside them, records rather than keys: the keys you revoked (`revoked.json`), wh
 | Key | Where it is kept | What it does |
 |---|---|---|
 | **Signing key** (Ed25519) | `signing.json`, the secret in the key store | This device as yours: vouched for by your identity, it signs the device's commits and records, its changes to your settings (each signed, so a server device cannot put back what your computers took out: [0661](../decisions/0661-what-a-seat-writes-said-by-your-computers.md)), and what it asks of your servers |
-| **Box key** (X25519) | `box.json`, the secret in the key store | Sealing *to* this device: your settings key reaches it sealed to this key ([0454](../decisions/0454-one-place-holds-your-identity.md)); sealed spaces will use it too |
-| **Device statement** (a signature) | `vouched.json`, and said in each workspace | Your identity's word naming this device's signing key and its box key, and, for a browser, what it is and the server device it signs in through. A key counts as a person's only by such a statement ([0702](../decisions/0702-one-holder-and-devices.md)). Numbered by your identity as it signs, and the higher number counts, so an older one passed on again brings nothing back ([0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md)) |
+| **Box key** (X25519) | `box.json`, the secret in the key store | Sealing *to* this device: your settings key, a space's key and your server device's key reach it sealed to this key ([0454](../decisions/0454-one-place-holds-your-identity.md)), where it has no X-Wing key named |
+| **X-Wing key** (ML-KEM-768 with X25519) | `xwing.json`, the secret in the key store (on an iPhone for now, in the file, read by the app) | Sealing to this device safe from a quantum computer ([0753](../decisions/0753-sealed-to-devices-against-a-quantum-computer.md)): once your identity names it, a space's key and your server device's key are sealed to it rather than the box key, and your settings key too once every computer of yours has one. Named in your identity's next act, with nothing asked of you, as the device's own word for it is checked by the signer |
+| **Device statement** (a signature) | `vouched.json`, and said in each workspace | Your identity's word naming this device's signing key and its box key (its X-Wing key in a statement of its own beside it), and, for a browser, what it is and the server device it signs in through. A key counts as a person's only by such a statement ([0702](../decisions/0702-one-holder-and-devices.md)). Numbered by your identity as it signs, and the higher number counts, so an older one passed on again brings nothing back ([0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md)) |
 | **Credentials** (a Zotero key, a reMarkable pairing, a backup site's token) | The key store, by name (`features.device-remarkable/pairing`); shared with your other computers through your settings, sealed by the settings key | Reaching the outside services they are for |
 | **The app's access code** | Kept with where the app's hub listens, from one start to the next ([0244](../decisions/0244-kept-in-the-menu-bar.md)) | The app's window talking to the host it runs on this computer, and nothing else |
 
@@ -105,9 +106,11 @@ Not in the app: the **updater key** (`~/.tauri`), which signs each release the d
 signing** certificates in the Keychain of whoever builds; and the store profiles kept as CI secrets. See
 [Releasing](Releasing.md) and [The desktop app](Desktop-app.md).
 
-## Coming with sealed spaces
+## Sealed spaces
 
-[0073](../decisions/0073-encrypted-spaces.md), proposed, not built: a **key for each space**, made anew whenever
-someone stops reading it, each sealing the one before; **lockboxes** holding it for every reader's devices (their box
-keys) and backup keys; and, on a server that is your device, **your key there** sealed by your passkey and for your
-devices, opened while you are there.
+[0073](../decisions/0073-encrypted-spaces.md): a **key for each space**, made anew whenever someone stops reading it,
+each sealing the one before; **lockboxes** holding it for every reader's devices (to their X-Wing keys where named,
+else their box keys) and backup keys; and, on a server that is your device, **your key there** sealed by your passkey
+and for your devices, opened while you are there. In a sealed workspace, carriers (servers, and computers that keep
+full history) keep the lockboxes sealed with X-Wing and pass them on, so a reader away when its key changed takes the
+new one from any of them ([0753](../decisions/0753-sealed-to-devices-against-a-quantum-computer.md)).

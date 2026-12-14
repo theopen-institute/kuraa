@@ -714,6 +714,12 @@ export interface BoxSaid {
 }
 
 const XWING_KEY = /^[0-9a-f]{2432}$/;
+
+/** What the settings key may be sealed to (SealedFor's box): a box key, or an X-Wing key (0753). */
+const sealedToKey = (v: unknown): v is string => isHexKey(v) || (typeof v === 'string' && XWING_KEY.test(v));
+
+/** What the settings key sealed to a computer may be, as text: to an X-Wing key, about 1.6 KB. */
+const MOST_SEALED_KEY = 2048;
 /** A box entry as kept: its X-Wing key only with its word, both of their form. */
 const boxSaid = (v: { box: string; proof: string; xwing?: unknown; xwingProof?: unknown }): BoxSaid => ({
   box: v.box,
@@ -731,7 +737,8 @@ export interface AnewEntry {
 
 /**
  * The settings key sealed to one computer: its id and what was sealed; since 0655 the box it was sealed to, and the
- * signing key that sealed it with its signature (sealedForText). One from before has none of these three.
+ * signing key that sealed it with its signature (sealedForText). One from before has none of these three. Since 0753 the
+ * "box" may be the computer's X-Wing key (2432 hex), what is sealed `xwing-1`: a Kuraa from before reads none such.
  */
 export interface SealedFor {
   id: string;
@@ -753,8 +760,8 @@ export function readKeys(textOf: string): StoredKeys {
       if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && isHexKey(v.by)) out.current = { id: v.id, by: v.by, at: x.at, ...(isSignature(v.sig) ? { sig: v.sig } : {}) };
     } else if (k.startsWith(KEY_FOR_PREFIX)) {
       const sig = k.slice(KEY_FOR_PREFIX.length);
-      if (isHexKey(sig) && isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= 512) {
-        out.sealedFor[sig] = { id: v.id, sealed: v.sealed, ...(isHexKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { box: v.box, by: v.by, sig: v.sig } : {}) };
+      if (isHexKey(sig) && isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= MOST_SEALED_KEY) {
+        out.sealedFor[sig] = { id: v.id, sealed: v.sealed, ...(sealedToKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { box: v.box, by: v.by, sig: v.sig } : {}) };
       }
     } else if (k.startsWith(BOX_PREFIX)) {
       const sig = k.slice(BOX_PREFIX.length);
@@ -790,7 +797,7 @@ export function changeKeys(textOf: string, change: KeysChange, at: number): stri
   // Dated as signed, never again: a later one meanwhile (another computer's) is the one, and this one is not said.
   if (c && KEY_ID.test(c.id) && isHexKey(c.by) && isSignature(c.sig) && Number.isSafeInteger(c.at) && c.at > (e[KEY_NOW]?.at ?? 0)) e[KEY_NOW] = { value: { id: c.id, by: c.by, sig: c.sig }, at: c.at };
   for (const [sig, v] of Object.entries(change.sealedFor ?? {})) {
-    if (isHexKey(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) && isHexKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { id: v.id, sealed: v.sealed, box: v.box, by: v.by, sig: v.sig } : null);
+    if (isHexKey(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) && sealedToKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { id: v.id, sealed: v.sealed, box: v.box, by: v.by, sig: v.sig } : null);
   }
   for (const [sig, v] of Object.entries(change.boxes ?? {})) if (isHexKey(sig)) set(`${BOX_PREFIX}${sig}`, v && isHexKey(v.box) ? boxSaid(v) : null);
   const a = change.anew;

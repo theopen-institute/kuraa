@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-250 not decided and 377 left for later, in 283 records.
+250 not decided and 378 left for later, in 283 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 73
-- [Identity, keys and permissions](#identity-keys-and-permissions): 48
+- [Identity, keys and permissions](#identity-keys-and-permissions): 49
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1552,6 +1552,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Found again is open to anyone with a copy but its owner (0738), so whether its owner is really lost rests on the person's word, as the button's question says.
 
 ### [0753](0753-sealed-to-devices-against-a-quantum-computer.md) Sealed to devices against a quantum computer, so carriers can keep lockboxes
+
+*Later* ([Later](0753-sealed-to-devices-against-a-quantum-computer.md#later)):
+
+- The backup key's X-Wing half: Its naming cannot go in the identity's log, where the backup key is named, without a change to its events that a Kuraa from before refuses; it needs a statement of its own, signed as the…
 
 *Not decided* ([Not decided](0753-sealed-to-devices-against-a-quantum-computer.md#not-decided)):
 

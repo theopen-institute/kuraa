@@ -673,8 +673,8 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    - A reader reads through a carrier only with the space's key, which reaches it from a reader's device alone
      (lockboxes are never given to carriers): one who went away before its lockbox came, or after an epoch made while
      it was away, waits for a reader's device to meet it. The test asks this of its readers first.
-     Lifted by [0753](0753-sealed-to-devices-against-a-quantum-computer.md), once built: carriers keep lockboxes sealed
-     with X-Wing.
+     Lifted by [0753](0753-sealed-to-devices-against-a-quantum-computer.md), built: carriers keep the epochs and the
+     lockboxes sealed with X-Wing, and pass them on.
    - Nothing new on screen: what a carrier learns is said where servers are, and the cost is the rule's.
 7. **Rooms through a carrier.**
 8. **The workspace's own history sealed**, so that a server that is no one's device reads nothing but the policy, and

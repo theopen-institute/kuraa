@@ -15,7 +15,7 @@ import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } f
 import { keepVouched } from '../../host/src/peers/holder.js';
 import { vouchFor } from '../../host/src/peers/person.js';
 import { askServer, type AddRequest } from '../../host/src/peers/serverAdd.js';
-import { boxKeys, openSealedTo } from '../../host/src/boxKey.js';
+import { boxKeys, openSealedTo, xwingKeys } from '../../host/src/boxKey.js';
 import { serverAt } from '../../host/src/serverDevice.js';
 import { joinServer, startServer, type RunCode, type RunningServer } from '../src/index.js';
 import { hashText } from '../../kernel/src/index.js';
@@ -303,8 +303,9 @@ describe('a server’s web side (0170)', () => {
     expect(sealedCopy.includes('Friday')).toBe(false);
     expect(sealedCopy.includes('only in her copy')).toBe(false);
     await expect(s.web!.serverDevices.open(serverDevice)).rejects.toThrow(/sealed/);
-    // Opened by a computer of hers, no browser (0073, step 4b): its key, sealed to her computer's box key as it stopped,
-    // asked for as that computer, opened there, and given back for it to start with.
+    // Opened by a computer of hers, no browser (0073, step 4b): its key, sealed for her computer's box key as it stopped
+    // (to the X-Wing key her identity named for it: 0753), asked for as that computer, opened there, and given back for
+    // it to start with.
     const cyBox = await boxKeys(cyFile);
     const sealedFor = (JSON.parse(readFileSync(join(serverDeviceDir, 'vault.json'), 'utf8')) as { devices?: Record<string, string> }).devices ?? {};
     expect(Object.keys(sealedFor)).toContain(cyBox.publicKey.toString('hex'));
@@ -313,7 +314,9 @@ describe('a server’s web side (0170)', () => {
     const ask = (request: AddRequest) => askServer(line.at, request, { bootstrap: testnet.bootstrap as never, name: line.name, as: asCyComputer });
     const sealedVault = await ask({ t: 'device-vault' });
     expect(sealedVault.t).toBe('device-vault');
-    const opened = openSealedTo(cyBox, (sealedVault as { vault: string }).vault);
+    const vault = (sealedVault as { vault: string }).vault;
+    expect(openSealedTo(cyBox, vault)).toBeNull();
+    const opened = openSealedTo(await xwingKeys(cyFile), vault);
     expect(opened).toBeTruthy();
     // Another key opens nothing; hers starts it, her copy opened.
     await expect(ask({ t: 'device-open', vault: randomBytes(32).toString('hex') })).rejects.toThrow(/does not open/);

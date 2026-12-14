@@ -268,6 +268,25 @@ export class HubPerson {
   }
 
   /**
+   * The X-Wing key your identity named for each of your signing keys now (yourKeysNow; 0753: who.ts's xwings), as the
+   * workspaces here have it; never one a device says of itself. Null without your identity.
+   */
+  async yourXwingsNow(): Promise<Map<string, string> | null> {
+    const mine = await this.yourKeysNow();
+    if (!mine) return null;
+    const given = this.p.peerOptions().person;
+    const p = given === null ? null : (given ?? (await this.p.keys.readPerson()));
+    if (!p) return null;
+    const out = new Map<string, string>();
+    const seen = await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.sealing().catch(() => null) ?? null));
+    for (const s of seen) {
+      if (!s) continue;
+      for (const [key, seal] of s.sealOfKey) if (mine.has(key) && s.personOfKey.get(key) === p.id && seal.length === 2432) out.set(key, seal);
+    }
+    return out;
+  }
+
+  /**
    * Your other devices' X-Wing keys named by your identity (0753), its key held for the act in hand: each your settings
    * say with its device's word for it, for a device of yours whose box key your identity states as said there, and not
    * yet named by your identity's key now. Signed in the act, and said after it in every workspace here, your settings

@@ -924,6 +924,7 @@ export class Hub {
         signing: () => this.keys.signingKey(),
         mine: () => this.person.yourKeysNow(),
         stated: () => this.person.yourBoxesNow(),
+        xwings: () => this.person.yourXwingsNow(),
         cut: () => this.person.yourKeysCut(),
         since: () => you.signedSince(),
         person: this.personFile,
@@ -2066,19 +2067,27 @@ export class Hub {
   }
 
   /**
-   * The box keys of a person's devices, as their identity named them in its statements (0702), in the workspaces here:
-   * those a server device seals its vault key to, for an ask from a device of theirs (0073, step 4b).
+   * The box keys of a person's devices, as their identity named them in its statements (0702), in the workspaces here,
+   * each with the key to seal to for it: the X-Wing key their identity named for that device (0753), else the box key.
+   * Those a server device seals its vault key for, for an ask from a device of theirs (0073, step 4b).
    */
-  async boxesOf(person: string): Promise<string[]> {
+  async sealsOf(person: string): Promise<Map<string, string>> {
     await this.opened();
-    const out = new Set<string>();
+    const out = new Map<string, string>();
     for (const e of this.entries) {
       const node = this.hosts.get(e.id)?.host.peers?.node;
       if (!node || e.removedAt) continue;
-      const boxes = (await node.identity.sealing().catch(() => null))?.people.get(person)?.boxes ?? [];
-      for (const b of boxes) out.add(b);
+      const s = await node.identity.sealing().catch(() => null);
+      if (!s) continue;
+      for (const [key, p] of s.personOfKey) {
+        const box = s.boxOfKey.get(key);
+        if (p !== person || !box) continue;
+        const seal = s.sealOfKey.get(key) ?? box;
+        // An X-Wing key named in any workspace here is taken over a box key alone (one that knows the naming, one not yet).
+        if (!out.has(box) || seal.length > out.get(box)!.length) out.set(box, seal);
+      }
     }
-    return [...out];
+    return out;
   }
 
   /**

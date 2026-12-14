@@ -6,7 +6,7 @@ import { keyJson, writePrivate, type SecretPair } from './keys.js';
 import { personFile } from './peers/person.js';
 import { heldPair, type StoredPair } from './storedKeys.js';
 import { openSealed, type HeldKey, type SigningKey } from './signer.js';
-import { xwingMake, xwingPublicOf } from './signerCore.js';
+import { xwingMake, xwingPublicOf, xwingSeal } from './signerCore.js';
 
 /** A key as it is written and carried: 64 hex digits. */
 const KEY_TEXT = /^[0-9a-f]{64}$/;
@@ -86,6 +86,14 @@ export function sealTo(boxPublic: Buffer, plain: Buffer): string {
   const out = Buffer.alloc(plain.length + sodium.crypto_box_SEALBYTES);
   sodium.crypto_box_seal(out, plain, boxPublic);
   return out.toString('base64url');
+}
+
+/**
+ * `plain` sealed to a key (hex): a box key, as sealTo; an X-Wing key (0753), `xwing-1` (signerCore.ts, xwingSeal); as
+ * text either way. Opened by openSealedTo with the key's own pair, whichever it is.
+ */
+export function sealToKey(key: string, plain: Buffer): string {
+  return key.length === 2432 ? xwingSeal(Buffer.from(key, 'hex'), plain).toString('base64url') : sealTo(Buffer.from(key, 'hex'), plain);
 }
 
 /** What was sealed to this box key, or null where it does not open with it. */

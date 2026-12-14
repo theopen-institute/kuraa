@@ -109,6 +109,21 @@ impl Channel {
         })
     }
 
+    /// A channel for a host that runs in this process (an iPhone's, in a thread of the app's: 0743, step 4), answered by
+    /// `signer` on a thread of its own until the host's ends are closed: the host's two fds, its answers' and its asks',
+    /// to give it as KURAA_SIGNER_FDS says them, and to close once it is gone.
+    #[cfg(unix)]
+    pub fn within(signer: Arc<Mutex<Signer>>) -> io::Result<(std::os::fd::OwnedFd, std::os::fd::OwnedFd)> {
+        let (asks, asked) = io::pipe()?;
+        let (answers, answered) = io::pipe()?;
+        std::thread::Builder::new().name("kuraa-signer".into()).spawn(move || {
+            if let Err(e) = serve(Duplex { r: asks, w: answered }, &signer, None) {
+                eprintln!("[signer] the host's channel failed: {e}");
+            }
+        })?;
+        Ok((answers.into(), asked.into()))
+    }
+
     #[cfg(windows)]
     fn answer_imp(self, signer: Arc<Mutex<Signer>>) -> io::Result<JoinHandle<()>> {
         let Channel { pipe, token } = self;
@@ -170,6 +185,31 @@ pub(crate) mod windows {
                 return Err(io::Error::last_os_error());
             }
             Ok(File::from(self.0))
+        }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::wire::{ask_of, op, read_frame, write_frame, OK};
+    use std::fs::File;
+
+    #[test]
+    fn a_host_in_this_process_asks_over_its_two_fds_and_its_going_ends_the_thread() {
+        let signer = Arc::new(Mutex::new(Signer::new()));
+        let (answers, asks) = Channel::within(signer.clone()).unwrap();
+        let (mut answers, mut asks) = (File::from(answers), File::from(asks));
+        write_frame(&mut asks, &ask_of(op::EPOCH_MAKE, &[b"w", b"notes"])).unwrap();
+        let said = read_frame(&mut answers).unwrap().unwrap();
+        assert_eq!(said[0], OK);
+        // The host gone: its asks end, and the signer's thread with them (nothing held by it any more).
+        drop(asks);
+        drop(answers);
+        let started = std::time::Instant::now();
+        while Arc::strong_count(&signer) > 1 {
+            assert!(started.elapsed().as_secs() < 5, "the thread answering a host that is gone did not end");
+            std::thread::sleep(std::time::Duration::from_millis(5));
         }
     }
 }

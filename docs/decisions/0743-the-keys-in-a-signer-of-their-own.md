@@ -140,7 +140,13 @@ signer refuses. So what it is asked, and what it shows before signing, are what 
    `makeFile`). Still in the host: a server device's keys sealed in its vault (0709), opened there as its person signs
    in; your identity's key, which a server keeps only until it stops, given to the signer as it is used; and where the
    program is not carried (`pnpm dev`, the tests), the host's own signer.
-4. **The iPhone's**, in the app's native code.
+4. **The iPhone's**, in the app's native code. *Built:* the desktop app's signer, linked into the iPhone's app
+   (`apps/tauri/src-tauri/src/signer_ios.rs`), answering the host, which runs in a Bare worklet, a thread of the app's,
+   over two pipes the app makes as it starts it (`KURAA_SIGNER_FDS`), as a computer's host asks the desktop app's; the
+   host keeps the two as it is given them (nothing it could start would have them), and the app closes them once it is
+   gone. The Swift reads this device's keys and your identity's for an act from the Keychain into it, or has it make
+   them and keeps them there (`keyStore` 1.2, by the C functions the crate exports), and its `get` gives none of them.
+   Untried on a phone when built.
 5. **The identity's words** made by the signer, and the log of what the device signed in Settings › You.
 
 With 0073's release, as its *Decided* 8 says.

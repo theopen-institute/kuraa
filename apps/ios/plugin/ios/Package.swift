@@ -20,7 +20,10 @@ let package = Package(
       dependencies: [
         .byName(name: "Tauri"),
         .product(name: "BareKit", package: "bare-kit-swift"),
+        "KuraaSignerC",
       ],
-      path: "Sources")
+      path: "Sources"),
+    // The app's signer (0743, step 4), as the Swift asks it: the kuraa crate's C functions (src/signer_ios.rs), declared.
+    .target(name: "KuraaSignerC", path: "KuraaSignerC"),
   ]
 )

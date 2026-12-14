@@ -155,6 +155,42 @@ describe('snapshots (0073, step 3c)', () => {
   }, 180_000);
 });
 
+describe('large files in snapshots (0745, step 8)', () => {
+  it('a snapshot says where each large file is held whole in its pack, and one is read from those blocks alone, on its device and a reader’s', async () => {
+    const sealedOnly = { net: { spacesSealedOnly: true } };
+    const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    // A photo of 1.5 MiB that does not pack smaller: its entry spans two of a log's blocks.
+    const photo = Buffer.from(Array.from({ length: 1536 * 1024 }, (_, i) => ((i * 2654435761) >>> 24) ^ (i & 0xff)));
+    writeFileSync(join(dirA, 'photo.bin'), photo);
+    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'Photo'));
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'photo.bin', audience: [ada, bo] }) })).status).toBe(200);
+    const spaceRef = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
+    const space = /^refs\/spaces\/([0-9a-f]{32})\/heads\/main$/.exec(spaceRef)![1]!;
+    const oid = git(dirA, 'rev-parse', `${spaceRef}:photo.bin`);
+    type Large = { large?: Record<string, [number, number]> }[];
+    const mine = () => logsOf(dirA).mine[space] as { snapshots?: Large; binding: { core: string } } | undefined;
+    await until(() => !!mine()?.snapshots?.some((s) => s.large?.[oid]), 30_000, 'Ada’s snapshot listing the photo');
+    const [offset, length] = mine()!.snapshots!.find((s) => s.large?.[oid])!.large![oid]!;
+    expect(length).toBeGreaterThan(1024 * 1024);
+    expect(offset).toBeGreaterThan(0);
+
+    // On her device: where it is, and the photo read from those blocks.
+    const place = (await a.host.peers!.node.sealedPacks.whereIs(space, oid))!;
+    expect(place).toMatchObject({ log: mine()!.binding.core, entry: [offset, length] });
+    expect((await a.host.peers!.node.sealedPacks.versionFrom(place, oid))?.equals(photo)).toBe(true);
+    // Asked for another version there, it is refused, not given wrong.
+    expect(await a.host.peers!.node.sealedPacks.versionFrom(place, '0'.repeat(40))).toBeNull();
+
+    // On Bo's, from her log's snapshot as his device took it.
+    await until(() => refOr(dirB, spaceRef) === refOr(dirA, spaceRef), 45_000, 'the space on Bo’s device');
+    const his = (await b.host.peers!.node.sealedPacks.whereIs(space, oid))!;
+    expect(his.entry).toEqual([offset, length]);
+    expect((await b.host.peers!.node.sealedPacks.versionFrom(his, oid))?.equals(photo)).toBe(true);
+  }, 150_000);
+});
+
 describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
   it('in a workspace its owner sealed, whom someone who does not read a space adds is sealed for once a reader agrees', async () => {
     const sealedOnly = { net: { spacesSealedOnly: true } };

@@ -27,8 +27,9 @@
 // (16); the log's key and the block's index its associated data, so a block opens only where it was written. A carrier
 // (step 4) keeps the blocks as they are, padding and all, and opens none.
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm } from 'node:fs/promises';
-import { letGoFile } from '../letGo.js';
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { LARGE_FILE_BYTES, letGoFile } from '../letGo.js';
+import { fileFromEntry, largeEntries } from './packEntries.js';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
@@ -157,6 +158,11 @@ export interface Envelope {
   builds: string[];
   blocks: number;
   bytes: number;
+  /**
+   * A snapshot's large files held whole in its pack (0745, step 8), by id: where each entry starts in the pack and how
+   * long it is, so one is fetched as the blocks that hold it. None where it has none (or was written before).
+   */
+  large?: Record<string, [number, number]>;
 }
 
 export function readEnvelope(block: Buffer): Envelope | null {
@@ -172,7 +178,21 @@ export function readEnvelope(block: Buffer): Envelope | null {
   if (e.builds.length > 10_000 || !e.builds.every((o) => typeof o === 'string' && OID.test(o)) || (e.kind === 'snapshot' && e.builds.length)) return null;
   if (!Number.isSafeInteger(e.blocks) || !Number.isSafeInteger(e.bytes) || (e.bytes as number) < 0 || (e.bytes as number) > MOST_BYTES) return null;
   if ((e.blocks as number) !== Math.ceil((e.bytes as number) / BLOCK)) return null;
-  return { v: 1, kind: e.kind, refs: Object.fromEntries(refs) as Record<string, string>, builds: e.builds as string[], blocks: e.blocks as number, bytes: e.bytes as number };
+  const large = e.large === undefined ? undefined : largeOf(e.large, e.bytes as number);
+  if (large === null || (large && e.kind !== 'snapshot')) return null;
+  return { v: 1, kind: e.kind, refs: Object.fromEntries(refs) as Record<string, string>, builds: e.builds as string[], blocks: e.blocks as number, bytes: e.bytes as number, ...(large ? { large } : {}) };
+}
+
+/** A snapshot's list of its large files, each an id and its entry's place within `bytes`; null where it is not one. */
+function largeOf(v: unknown, bytes: number): Record<string, [number, number]> | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const all = Object.entries(v as Record<string, unknown>);
+  if (all.length > 100_000) return null;
+  for (const [oid, at] of all) {
+    if (!OID.test(oid) || !Array.isArray(at) || at.length !== 2 || !at.every((n) => Number.isSafeInteger(n) && (n as number) > 0)) return null;
+    if ((at[0] as number) + (at[1] as number) > bytes) return null;
+  }
+  return Object.fromEntries(all) as Record<string, [number, number]>;
 }
 
 /** What the sealed packs reach of the node they are part of (node.ts builds it): each read as it is when asked. */
@@ -209,6 +229,8 @@ export interface Snapshot {
   at: number;
   blocks: number;
   bytes?: number;
+  /** Its large files held whole, as its envelope says (0745). */
+  large?: Record<string, [number, number]>;
 }
 
 /**
@@ -225,6 +247,13 @@ interface State {
 
 /** The last two snapshots, with one more. */
 const lastTwo = (list: Snapshot[] | undefined, s: Snapshot) => [...(list ?? []).filter((x) => x.at !== s.at), s].sort((x, y) => x.at - y.at).slice(-2);
+
+/** Where a version is held whole in a sealed snapshot (0745): the log, its snapshot's envelope's index, the entry's place in its pack. */
+export interface SealedPlace {
+  log: string;
+  at: number;
+  entry: [number, number];
+}
 
 /** A log's binding as it is said: with its latest snapshot, where there is one. */
 type Said = PackLogBinding & { snapshot?: number };
@@ -397,11 +426,12 @@ export class SealedPacks {
     }
     const blocks: Buffer[] = [];
     for (let at = 0; at < data.length; at += BLOCK) blocks.push(data.subarray(at, at + BLOCK));
-    const envelope: Envelope = { v: 1, kind: snapshot ? 'snapshot' : 'pack', refs, builds, blocks: blocks.length, bytes: data.length };
+    const large = snapshot ? await this.largeIn(data) : undefined;
+    const envelope: Envelope = { v: 1, kind: snapshot ? 'snapshot' : 'pack', refs, builds, blocks: blocks.length, bytes: data.length, ...(large ? { large } : {}) };
     sealing.current = ready;
     const at = core.length;
     await core.append([Buffer.from(JSON.stringify(envelope)), ...blocks]);
-    const snapshots = snapshot ? lastTwo(before?.snapshots, { at, blocks: blocks.length, bytes: data.length }) : (before?.snapshots ?? []);
+    const snapshots = snapshot ? lastTwo(before?.snapshots, { at, blocks: blocks.length, bytes: data.length, ...(large ? { large } : {}) }) : (before?.snapshots ?? []);
     state.mine[space] = { binding, refs, snapshots, since: snapshot ? 0 : (before?.since ?? 0) + data.length };
     await this.save();
     if (snapshot) {
@@ -411,6 +441,32 @@ export class SealedPacks {
   }
 
   /** A log kept from its older snapshot on, without the packs between the two (kept: the last two snapshots, the packs after the newer). */
+  /**
+   * Where a snapshot's pack holds its large files whole (0745, step 8), from its index, made as a pack taken in makes it
+   * (in a quarantine, dropped after). None where it holds none, or the index could not be made (said).
+   */
+  private async largeIn(data: Buffer): Promise<Record<string, [number, number]> | undefined> {
+    if (!data.length) return undefined;
+    const git = this.ctx.git();
+    let held: Awaited<ReturnType<Repository['quarantine']>> | null = null;
+    try {
+      held = await git.quarantine();
+      await held.repo.takePack((async function* () {
+        yield data;
+      })());
+      const dir = join(await held.repo.gitDir(), 'objects', 'pack');
+      const idx = (await readdir(dir)).find((f) => f.endsWith('.idx'));
+      if (!idx) return undefined;
+      const large = largeEntries(data, await readFile(join(dir, idx)), LARGE_FILE_BYTES);
+      return Object.keys(large).length ? large : undefined;
+    } catch (e) {
+      this.ctx.log(`peers: a snapshot's large files not listed: ${(e as Error).message}`);
+      return undefined;
+    } finally {
+      await held?.drop();
+    }
+  }
+
   private async clear(core: Core, snapshots: Snapshot[]): Promise<void> {
     const [older, newer] = snapshots.length > 1 ? snapshots : [undefined, snapshots[0]];
     if (!newer) return;
@@ -689,7 +745,7 @@ export class SealedPacks {
       const data = Buffer.concat(parts);
       if (data.length !== envelope.bytes) throw new Error('a pack is not the size its envelope says');
       await this.takePack(entry.binding, envelope, data);
-      if (envelope.kind === 'snapshot') entry.snapshots = lastTwo(entry.snapshots, { at: entry.taken, blocks: envelope.blocks });
+      if (envelope.kind === 'snapshot') entry.snapshots = lastTwo(entry.snapshots, { at: entry.taken, blocks: envelope.blocks, ...(envelope.large ? { large: envelope.large } : {}) });
       entry.taken += 1 + envelope.blocks;
       await this.save();
       if (envelope.kind === 'snapshot') {
@@ -813,6 +869,52 @@ export class SealedPacks {
         return block.subarray(sealing.padding());
       },
     };
+  }
+
+  /**
+   * Where a version is held whole in a snapshot of a space's logs (0745, step 8), as their envelopes said: the log, the
+   * snapshot's envelope, its entry's place; the newest snapshot first. None where no snapshot kept lists it.
+   */
+  async whereIs(space: string, oid: string): Promise<SealedPlace | null> {
+    const state = await this.load();
+    const logs = [...Object.values(state.mine).map((m) => ({ binding: m.binding, snapshots: m.snapshots })), ...Object.values(state.theirs)];
+    for (const { binding, snapshots } of logs) {
+      if (binding.space !== space || !binding.core) continue;
+      for (const s of [...(snapshots ?? [])].reverse()) {
+        const entry = s.large?.[oid];
+        if (entry) return { log: binding.core, at: s.at, entry };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * A version read out of a snapshot (0745, step 8): only the blocks its entry spans, fetched from whoever has them (a
+   * carrier) where they are not here, opened by the space's keys, and checked against its id. Null where it cannot be.
+   */
+  async versionFrom(place: SealedPlace, oid: string): Promise<Buffer | null> {
+    const state = await this.load();
+    const own = Object.values(state.mine).find((m) => m.binding.core === place.log);
+    const binding = own?.binding ?? state.theirs[place.log]?.binding;
+    if (!binding) return null;
+    // Another's log not read here yet is opened for this alone (a session of its own, closed after).
+    const cached = own ? (await this.core(binding, true)).core : this.cores.get(place.log);
+    const core = cached ?? (await this.core(binding, false)).core;
+    try {
+      const [offset, length] = place.entry;
+      const first = Math.floor(offset / BLOCK);
+      const last = Math.floor((offset + length - 1) / BLOCK);
+      const parts: Buffer[] = [];
+      for (let i = first; i <= last; i++) {
+        const b = await core.get(place.at + 1 + i, { timeout: 60_000 }).catch(() => null);
+        if (!b) return null;
+        parts.push(Buffer.from(b));
+      }
+      const from = offset - first * BLOCK;
+      return fileFromEntry(Buffer.concat(parts).subarray(from, from + length), oid);
+    } finally {
+      if (!cached) await core.close().catch(() => {});
+    }
   }
 
   /** A pack taken in as a fetched one is (packs.ts, fetchPack): apart, checked, kept; then its branches set on the log's refs. */

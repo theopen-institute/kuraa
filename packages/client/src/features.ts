@@ -3,7 +3,7 @@
 // workspace; a person's or a device's feature where it is on for you or this device (0417 §10, 0592). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
-import { POINTS, browserStorage, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
+import { POINTS, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
 import { PAGE_SERVED, unservedOnPage } from './pointsServed.js';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa-writer/platform-kit';
 import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
@@ -28,8 +28,6 @@ export type ShellWindow = Omit<FeatureWindow, 'open' | 'close'> & {
   /** Every popover and dialog it has open closed (`replaced`): a surface opened in the dialog layer. */
   closeTransients?(): void;
 };
-
-const HIDDEN_KEY = 'kuraa:features-hidden';
 
 /**
  * Whether a feature's manifest names a point (0403): one it requires, uses or provides; or one an older major it names
@@ -71,23 +69,6 @@ export function featureNotServed(points: FeaturePoints | undefined): string | nu
 
 /** What the device must offer for a feature to be any use (0369): the platform's points its manifest requires (0403). */
 const platformNeeds = (points: FeaturePoints | undefined): { [point: string]: string } => Object.fromEntries(Object.entries(points?.requires ?? {}).filter(([p]) => p.startsWith('platform.')));
-
-/**
- * The features this person hid, in this browser, before 0592: read only to carry them over (hiddenAsChoices), as a
- * workspace's feature is no longer hidden for one person, and one that was hidden is now a person's, switched off.
- */
-export function loadHiddenFeatures(): string[] {
-  try {
-    const v = JSON.parse(browserStorage().local.get(HIDDEN_KEY) ?? '[]') as unknown;
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveHiddenFeatures(ids: string[]): void {
-  browserStorage().local.set(HIDDEN_KEY, JSON.stringify(ids));
-}
 
 /** What the app gives features. */
 export interface FeatureApp {
@@ -380,17 +361,6 @@ export function withoutExceptions(all: PersonExceptions, id: string): PersonExce
   let next = all;
   for (const ws of Object.keys(all)) if (id in all[ws]!) next = withException(next, ws, id, null);
   return next;
-}
-
-/**
- * The features someone hid before 0592, carried over to their switches for themselves: each hidden one that is now a
- * person's, switched off for them where they had not switched it already; a workspace's no longer hidden (it is how
- * the workspace is organised, there for everyone in it), and one this host does not have let go. The switches as they
- * were where nothing changes.
- */
-export function hiddenAsChoices(hidden: readonly string[], status: readonly Pick<FeatureStatus, 'id' | 'scope'>[], chosen: Readonly<Record<string, boolean>>): Readonly<Record<string, boolean>> {
-  const off = hidden.filter((id) => status.find((s) => s.id === id)?.scope === 'person' && chosen[id] === undefined);
-  return off.length ? { ...chosen, ...Object.fromEntries(off.map((id) => [id, false])) } : chosen;
 }
 
 /** Page parts passed over for their version, said once each in the console (0189). */

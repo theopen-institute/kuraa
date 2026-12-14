@@ -1,14 +1,14 @@
 // How the features stand (0082, 0189; 0417 §7, §10; 0592), out of featureHost.ts: for the open workspace as its host
 // says, asked when it opens and again when told something changed, and asked again a little later each time the host
 // does not answer; until it has, and with none open, those for you and for this device as the hub says; what the
-// workspace chose for its slots; and the switches for you and this device, and the features hidden before 0592.
+// workspace chose for its slots; and the switches for you and this device.
 // Browser specs: features.spec.ts, feature-hooks.spec.ts, feature-contexts.spec.ts
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { FeatureStatus, Person } from '@kuraa-writer/page-kit';
 import type { SlotChoices } from '@kuraa-writer/feature-kit';
 import type { HostApi } from './api.js';
 import type { HubApi } from './hubApi.js';
-import { loadHiddenFeatures, saveHiddenFeatures, type FeatureChoices, type PersonExceptions } from './features.js';
+import type { FeatureChoices, PersonExceptions } from './features.js';
 import { loadPersonExceptions, loadPersonFeatures, loadPersonHere, savePersonExceptions, savePersonFeatures, savePersonHere, type DeviceFeatures } from './featureScopes.js';
 import { S } from './strings.js';
 
@@ -36,8 +36,6 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
   const status = shallowRef<FeatureStatus[]>([]);
   /** The host has said how features stand for this workspace. */
   const known = ref(false);
-  /** The features this person hid before 0592, until they are carried over to their switches (hiddenAsChoices, in App). */
-  const hidden = ref(loadHiddenFeatures());
   /** The features for you switched on or off (0417 §10), as this page has them: yours, kept as your settings are. */
   const personChosen = shallowRef<Record<string, boolean>>(loadPersonFeatures());
   /** A person's features set otherwise for a workspace (0657), yours as the default is; and on this device, its own. */
@@ -117,10 +115,6 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
     o.notify(on ? S.features.turnedOn(s.label) : S.features.turnedOff(s.label));
     await load();
   }
-  function setHidden(ids: string[]) {
-    hidden.value = ids;
-    saveHiddenFeatures(ids);
-  }
   /** The features for you switched on or off, whole (yours from another computer, or changed here): kept in this browser too. */
   function setPersonChoices(switches: Record<string, boolean>) {
     personChosen.value = switches;
@@ -140,5 +134,5 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
   function stop() {
     clearTimeout(retry);
   }
-  return { status, known, hidden, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setHidden, setPersonChoices, setPersonExceptions, setPersonHere, stop };
+  return { status, known, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setPersonChoices, setPersonExceptions, setPersonHere, stop };
 }

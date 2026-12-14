@@ -171,11 +171,11 @@ describe('your settings in the page (0205)', () => {
     asked.shift()!.answer({ name: 'Ada' });
     await settle();
     expect(page).toEqual({ name: 'Ada' });
-    // Asked again (another computer's change told), then feature A hidden, then B, the page showing each as made.
+    // Asked again (another computer's change told), then formatting as you type off for A, then B, the page showing each as made.
     const first = you.load();
-    const made = (featuresHidden: string[]) => {
-      page = { ...page, featuresHidden };
-      you.change({ featuresHidden });
+    const made = (editorsOff: string[]) => {
+      page = { ...page, editorsOff };
+      you.change({ editorsOff });
     };
     made(['a']);
     made(['a', 'b']);
@@ -183,22 +183,22 @@ describe('your settings in the page (0205)', () => {
     // The answer to asking, sent before both changes: older than them, not shown.
     ask!.answer({ name: 'Ada' });
     await first;
-    expect(page.featuresHidden).toEqual(['a', 'b']);
+    expect(page.editorsOff).toEqual(['a', 'b']);
     // Asked again, answered before the hub had B: B, not answered yet, laid over it.
     const second = you.load();
-    asked.shift()!.answer({ name: 'Ada', featuresHidden: ['a'] });
+    asked.shift()!.answer({ name: 'Ada', editorsOff: ['a'] });
     await second;
-    expect(page.featuresHidden).toEqual(['a', 'b']);
+    expect(page.editorsOff).toEqual(['a', 'b']);
     // The changes answered, the older last: the newest one's answer stands.
-    changeB!.answer({ name: 'Ada', featuresHidden: ['a', 'b'] });
-    changeA!.answer({ name: 'Ada', featuresHidden: ['a'] });
+    changeB!.answer({ name: 'Ada', editorsOff: ['a', 'b'] });
+    changeA!.answer({ name: 'Ada', editorsOff: ['a'] });
     await settle();
-    expect(page.featuresHidden).toEqual(['a', 'b']);
+    expect(page.editorsOff).toEqual(['a', 'b']);
     // And another computer's change, in a newest change's answer, is shown.
     made(['a', 'b', 'c']);
-    asked.shift()!.answer({ name: 'Ada L.', featuresHidden: ['a', 'b', 'c'] });
+    asked.shift()!.answer({ name: 'Ada L.', editorsOff: ['a', 'b', 'c'] });
     await settle();
-    expect(page).toEqual({ name: 'Ada L.', featuresHidden: ['a', 'b', 'c'] });
+    expect(page).toEqual({ name: 'Ada L.', editorsOff: ['a', 'b', 'c'] });
   });
 
   it('shows your settings where the hub only reads them, keeping changes made here in this browser (0582)', async () => {

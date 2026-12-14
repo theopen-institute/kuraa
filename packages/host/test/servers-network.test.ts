@@ -469,10 +469,21 @@ describe('a server in a workspace (0099)', () => {
       await client.ready;
       return client;
     };
-    const onBo = await inRoom(b, 'Bo');
-    const onCy = await inRoom(c, 'Cy');
+    let onBo = await inRoom(b, 'Bo');
+    let onCy = await inRoom(c, 'Cy');
+    // A device that opens the plan before it hears of the other's session starts one of its own; when the two meet,
+    // one gives way (0077), its room renamed, and its clients are told to follow (reseeded), as the app does.
+    const follow = async (client: typeof onBo, h: RunningHost, name: string) => {
+      if (!client.messages.some((m) => m.type === 'reseeded')) return client;
+      client.destroy();
+      return inRoom(h, name);
+    };
     const sessionOf = (h: RunningHost) => h.host.liveRooms().find((r) => r.path === 'plan.md')?.session ?? null;
-    await until(() => !!sessionOf(b) && sessionOf(b) === sessionOf(c), 20_000, 'Bo’s and Cy’s devices in one session of the plan');
+    await until(async () => {
+      onBo = await follow(onBo, b, 'Bo');
+      onCy = await follow(onCy, c, 'Cy');
+      return !!sessionOf(b) && sessionOf(b) === sessionOf(c);
+    }, 20_000, 'Bo’s and Cy’s devices in one session of the plan');
     onBo.write(pandocMarkdown.parse('# Plan\n\nOn Friday. Bo brings cake.\n').doc);
     await until(() => onCy.read().textContent.includes('cake'), 15_000, 'Bo’s words in Cy’s room');
     onCy.write(pandocMarkdown.parse('# Plan\n\nOn Friday. Bo brings cake. Cy brings balloons.\n').doc);

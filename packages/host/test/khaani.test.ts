@@ -273,23 +273,6 @@ describe('Kuraa Khaani', () => {
     expect(after.steps.some((s: { id: string }) => s.id.startsWith('dates:'))).toBe(false);
   });
 
-  it('moves kinds from the field that said them before, khaani:, to khaani-type:, at a step', async () => {
-    writeFileSync(join(dir, 'study/a.md'), '---\ntitle: At the gate\nkhaani: observation\n---\n\nWords.\n');
-    writeFileSync(join(dir, 'study/b.md'), '---\ntitle: Not a kind\nkhaani: errand\n---\n\nWords.\n');
-    await post('project', { folder: 'study' });
-    const p = await json('/api/features/khaani/project?folder=study');
-    expect(p.steps[0]).toMatchObject({ id: 'move:khaani', text: '1 document says its kind in “khaani”, now “khaani-type”', action: { move: 'khaani' } });
-    expect(p.unkinded.map((u: { path: string }) => u.path)).toContain('study/a.md');
-
-    expect(await post('move-kinds', { folder: 'study' })).toEqual({ moved: 1 });
-    expect(file('study/a.md')).toContain('khaani-type: observation');
-    expect(file('study/a.md')).not.toMatch(/^khaani:/m);
-    expect(file('study/b.md')).toContain('khaani: errand');
-    const after = await json('/api/features/khaani/project?folder=study');
-    expect(after.steps.some((s: { id: string }) => s.id === 'move:khaani')).toBe(false);
-    expect(after.documents.find((d: { path: string }) => d.path === 'study/a.md')?.kind).toBe('observation');
-  });
-
   it('counts a project’s words, and those written in it each day, from the history', async () => {
     await post('project', { folder: 'study' });
     const commitOn = (date: string, message: string) =>

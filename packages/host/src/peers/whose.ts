@@ -9,6 +9,7 @@ import Protomux from 'protomux';
 import type { SwarmConnection } from 'hyperswarm';
 import type { KeyPair } from '../keys.js';
 import { isHexKey, isSignature } from './shapes.js';
+import { signHex } from '../signer.js';
 
 /** The channel it is said on. */
 export const WHOSE = 'kuraa-whose';
@@ -51,7 +52,7 @@ export function whose(conn: SwarmConnection, device: KeyPair, wait = WHOSE_MS): 
     channel.open();
     const mine = device.publicKey.toString('hex');
     const under = conn.publicKey.toString('hex');
-    message.send(mine === under || !hash ? { key: mine } : { key: mine, sig: crypto.sign(claim(hash), device.secretKey).toString('hex') });
+    message.send(mine === under || !hash ? { key: mine } : { key: mine, sig: signHex('device', device, claim(hash)) });
     conn.once('close', () => end(null));
   });
 }

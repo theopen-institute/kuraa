@@ -99,8 +99,8 @@ test('people on two devices edit one document; a member made owner renames their
     const box = 'cd'.repeat(32);
     const vouch = vouchMessage(hexOf(phoneKey), boPerson.id, 'Bo', false, box);
     await a.host.peers!.node.identity.takeRecords([
-      signRecord({ kind: 'signs', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), proof: sign(signsMessage(phone), phoneKey), name: 'phone' }, phoneDevice),
-      signRecord({ kind: 'vouch', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), person: boPerson.id, personKey: hexOf(boPerson), name: 'Bo', proof: sign(vouch, identityKeyOf(boPerson)), keyProof: sign(vouch, phoneKey), box }, phoneDevice),
+      signRecord({ kind: 'signs', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), proof: sign(signsMessage(phone), phoneKey, 'device'), name: 'phone' }, phoneDevice),
+      signRecord({ kind: 'vouch', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), person: boPerson.id, personKey: hexOf(boPerson), name: 'Bo', proof: sign(vouch, identityKeyOf(boPerson), 'identity'), keyProof: sign(vouch, phoneKey, 'device'), box }, phoneDevice),
     ]);
     b.host.peers!.node.links.get(a.host.peers!.node.myKey)!.send({ type: 'present', keys: [phone] });
     // Bo's own view: his computers, each with how it is connected.

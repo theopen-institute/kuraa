@@ -85,7 +85,7 @@ export class KeyRecords {
    */
   private async bind(self: string, key: KeyPair, name: string | undefined, latest: MemberRecord | undefined, writer = latest?.writer): Promise<void> {
     const n = Math.max((latest?.n ?? 0) + 1, Date.now());
-    await this.ctx.decide('signs', key.publicKey.toString('hex'), { proof: sign(bindingMessage(self, writer, name, n), key), n, ...(name !== undefined ? { name } : {}), ...(writer ? { writer } : {}) });
+    await this.ctx.decide('signs', key.publicKey.toString('hex'), { proof: sign(bindingMessage(self, writer, name, n), key, 'device'), n, ...(name !== undefined ? { name } : {}), ...(writer ? { writer } : {}) });
   }
 
   /**
@@ -126,15 +126,15 @@ export class KeyRecords {
     // A key held by a server (0174: a server device keeping its person's identity), so marked in what the identity signs.
     const m = vouchMessage(k, person.id, person.name, held, box);
     if (box === undefined) {
-      await this.ctx.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof: sign(m, identityKeyOf(person)), keyProof: sign(m, key), ...(held ? { held: true as const } : {}) });
+      await this.ctx.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof: sign(m, identityKeyOf(person), 'identity'), keyProof: sign(m, key, 'device'), ...(held ? { held: true as const } : {}) });
       return;
     }
     const latest = theirs.reduce<MemberRecord | undefined>((a, b) => (!a || saidLater(b, a) ? b : a), undefined);
     const n = statementNumber(Math.max(0, ...theirs.map((r) => r.n ?? 0)));
     const keyName = latest?.keyName;
     const server = keyName !== undefined ? latest?.server : undefined;
-    const proof = sign(statementMessage(k, person.id, person.name, box, keyName, server, n), identityKeyOf(person));
-    await this.ctx.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof, keyProof: sign(m, key), box, n, ...(keyName !== undefined ? { keyName } : {}), ...(server !== undefined ? { server } : {}) });
+    const proof = sign(statementMessage(k, person.id, person.name, box, keyName, server, n), identityKeyOf(person), 'identity');
+    await this.ctx.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof, keyProof: sign(m, key, 'device'), box, n, ...(keyName !== undefined ? { keyName } : {}), ...(server !== undefined ? { server } : {}) });
   }
 
   /**
@@ -168,7 +168,7 @@ export class KeyRecords {
     if (theirs.some((r) => (r.n ?? 0) > (v.n ?? 0))) return;
     // Marked held where the identity said so (0174: a server device approved from the app): the mark is in what it signed. As a
     // device, naming its box key, where it said so (0702), numbered where it is a statement (0713).
-    await this.ctx.decide('vouch', k, { person: v.id, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: sign(vouchMessage(k, v.id, v.name, held, v.box), key), ...(held ? { held: true as const } : {}), ...(v.box !== undefined ? { box: v.box } : {}), ...stated });
+    await this.ctx.decide('vouch', k, { person: v.id, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: sign(vouchMessage(k, v.id, v.name, held, v.box), key, 'device'), ...(held ? { held: true as const } : {}), ...(v.box !== undefined ? { box: v.box } : {}), ...stated });
   }
 
   /**

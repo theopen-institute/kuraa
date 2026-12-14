@@ -166,8 +166,8 @@ function deviceOf(ws: string, person: TestIdentity, name: string) {
     signing,
     records: [
       ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
-      signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing) }, device),
-      signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing), box: BOX }, device),
+      signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing, 'device') }, device),
+      signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key, 'identity'), keyProof: sign(m, signing, 'device'), box: BOX }, device),
     ],
   };
 }
@@ -424,14 +424,14 @@ describe('the lead of a room handed on', () => {
     const { r, me, holder, writer, through, logs, granted } = rooms();
     // Unsigned, and signed by the writer passing it on, not by the holder it names.
     said(r, through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'forged-1', from: hex(holder), to: hex(me) });
-    said(r, through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'forged-2', from: hex(holder), to: hex(me), sig: sign(leadText('forged-2', hex(holder), hex(me)), writer) });
+    said(r, through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'forged-2', from: hex(holder), to: hex(me), sig: sign(leadText('forged-2', hex(holder), hex(me)), writer, 'device') });
     expect(granted()).toBe(false);
     expect(logs.filter((m) => /not signed by it/.test(m))).toHaveLength(2);
   });
 
   it('is taken as the holder signed it, passed on by another device of the session', () => {
     const { r, me, holder, through, logs, granted } = rooms();
-    said(r, through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'real', from: hex(holder), to: hex(me), sig: sign(leadText('real', hex(holder), hex(me)), holder) });
+    said(r, through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'real', from: hex(holder), to: hex(me), sig: sign(leadText('real', hex(holder), hex(me)), holder, 'device') });
     expect(granted()).toBe(true);
     expect(logs.some((m) => /handed to this device/.test(m))).toBe(true);
   });
@@ -650,12 +650,12 @@ describe('a device its own person removed comes back (0433)', () => {
       signing,
       records: [
         ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
-        signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing), name, at: Date.now() + 10 }, device),
-        signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing), box: BOX }, device),
+        signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing, 'device'), name, at: Date.now() + 10 }, device),
+        signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key, 'identity'), keyProof: sign(m, signing, 'device'), box: BOX }, device),
       ],
     };
   }
-  const revocation = (person: TestIdentity, key: Key) => sign(revokeKeyMessage(hex(key)), person.key);
+  const revocation = (person: TestIdentity, key: Key) => sign(revokeKeyMessage(hex(key)), person.key, 'identity');
 
   it('lets back, by a new key its person vouched for, a device out only for its key revoked; not one dropped, nor one whose person is out', async () => {
     const { id, ws, ada, adaKey } = await workspace();

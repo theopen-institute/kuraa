@@ -11,6 +11,10 @@ import { p256 } from '@noble/curves/nist.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { isSignature } from './shapes.js';
+import { sign } from '../signer.js';
+
+/** A P-256 key kept in software (signer.ts, which signs with it as with any identity's key). */
+export { p256Signer } from '../signer.js';
 
 /** An Ed25519 key, hex. */
 export const ED25519_KEY = /^[0-9a-f]{64}$/;
@@ -48,20 +52,8 @@ export interface Signer {
 /** An Ed25519 key pair as a signer. */
 export const edSigner = (pair: { publicKey: Buffer; secretKey: Buffer }): Signer => ({
   publicKey: pair.publicKey.toString('hex'),
-  sign: (m) => crypto.sign(Buffer.from(m), pair.secretKey),
+  sign: (m) => sign('identity', pair, Buffer.from(m)),
 });
-
-/**
- * A P-256 key pair kept in software, as a signer: for tests, and for a device whose chip a test stands in for. A chip's
- * own key signs through the platform, its signature made low (`lowS`) before it is kept.
- */
-export function p256Signer(secret = p256.utils.randomSecretKey()): Signer & { secretKey: Uint8Array } {
-  return {
-    secretKey: secret,
-    publicKey: Buffer.from(p256.getPublicKey(secret, true)).toString('hex'),
-    sign: (m) => Buffer.from(p256.sign(m, secret, { lowS: true, prehash: true, format: 'compact' })),
-  };
-}
 
 /** A P-256 signature (compact, r and s) with s made low, as one is kept: the one form of it. */
 export function lowS(sig: Uint8Array): Buffer {

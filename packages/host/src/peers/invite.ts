@@ -10,6 +10,7 @@ import { linkHolderMessage, linkProofMessage, type JoinRole } from './policyOps.
 import type { KeyPair } from '../keys.js';
 import type { Member } from './config.js';
 import { isHexKey, isSignature } from './shapes.js';
+import { signHex } from '../signer.js';
 
 const hex = /^[0-9a-f]+$/;
 
@@ -137,7 +138,7 @@ export function linkProofFor(l: InviteLink, signer: string): string | null {
   if (!l.linkSecret || !l.grant?.linkKey) return null;
   const secret = Buffer.from(l.linkSecret, 'hex');
   if (secret.length !== 64 || secret.subarray(32).toString('hex') !== l.grant.linkKey) return null;
-  return crypto.sign(linkProofMessage(l.workspace.id, l.id, signer), secret).toString('hex');
+  return signHex('device', { secretKey: secret }, linkProofMessage(l.workspace.id, l.id, signer));
 }
 
 /** Whether a device showing a link holds it (0121): its key signed the device's signing key. Links without a key: yes. */
@@ -150,7 +151,7 @@ export function linkProven(l: InviteLink, signer: unknown, proof: unknown): bool
 /** The signing key's word (0654) that the link is shown from `device` (this device's key), for a hello: null where the link has no key. */
 export function holderProofFor(l: InviteLink, signing: KeyPair, device: string): string | null {
   if (!l.grant?.linkKey) return null;
-  return crypto.sign(linkHolderMessage(l.workspace.id, l.id, signing.publicKey.toString('hex'), device), signing.secretKey).toString('hex');
+  return signHex('device', signing, linkHolderMessage(l.workspace.id, l.id, signing.publicKey.toString('hex'), device));
 }
 
 /**

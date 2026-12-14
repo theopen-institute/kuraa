@@ -41,6 +41,7 @@ import type { KeyPair } from './keys.js';
 import { boxKeys, openSealedTo, sealTo } from './boxKey.js';
 import { ensureSealKey, forgetAnew, keepAnew, keepSealKey, keyId, newSealKey, readAnew, readSealKey, sealKeys } from './settingsRing.js';
 import type { AnewEntry, KeysChange, SealedFor, StoredKeys } from './you.js';
+import { signHex } from './signer.js';
 
 /** What a computer's signing key signs to say its box key is where to seal to it. */
 export const boxMessage = (box: string) => Buffer.from(boxText(box));
@@ -223,7 +224,7 @@ export class SettingsKeys {
         const there = anewToMake(stored, me, mine, new Set());
         const except = [...new Set([...here.except, ...(there?.except ?? [])])].sort();
         const at = Math.max(Date.now(), here.at, stored.anewAt + 1);
-        await store.changeKeys({ anew: { except, at, by: me, sig: crypto.sign(anewMessage(except, me, at), signing.secretKey).toString('hex') } });
+        await store.changeKeys({ anew: { except, at, by: me, sig: signHex('device', signing, anewMessage(except, me, at)) } });
         // Kept here as the store has it, to be seen answered.
         await keepAnew(except, this.o.person, at);
         stored = (await store.keys()) ?? stored;
@@ -239,7 +240,7 @@ export class SettingsKeys {
     const boxHex = box.publicKey.toString('hex');
     const change: KeysChange = {};
     // Where to seal to this computer.
-    if (stored.boxes[me]?.box !== boxHex) change.boxes = { [me]: { box: boxHex, proof: crypto.sign(boxMessage(boxHex), signing.secretKey).toString('hex') } };
+    if (stored.boxes[me]?.box !== boxHex) change.boxes = { [me]: { box: boxHex, proof: signHex('device', signing, boxMessage(boxHex)) } };
     const ring = await sealKeys(this.o.person);
     let key = (await readSealKey(this.o.person)) ?? null;
     const replaced = new Set(ring.slice(key ? 1 : 0).map((k) => keyId(k)));
@@ -292,14 +293,14 @@ export class SettingsKeys {
     const by = signing.publicKey.toString('hex');
     // After a request for a new key too (0660), so that the key made for it is seen to answer it.
     const at = Math.max(Date.now(), stored.currentAt + 1, (stored.anew?.at ?? 0) + 1);
-    return { id, by, at, sig: crypto.sign(keyNowMessage(id, by, at), signing.secretKey).toString('hex') };
+    return { id, by, at, sig: signHex('device', signing, keyNowMessage(id, by, at)) };
   }
 
   /** The key `seal` sealed to `to`'s box, signed by this computer (0655). */
   private sealedEntry(to: string, box: string, key: Buffer, signing: KeyPair): Required<SealedFor> {
     const id = keyId(key);
     const sealed = sealTo(Buffer.from(box, 'hex'), key);
-    return { id, sealed, box, by: signing.publicKey.toString('hex'), sig: crypto.sign(sealedForMessage(to, box, id, sealed), signing.secretKey).toString('hex') };
+    return { id, sealed, box, by: signing.publicKey.toString('hex'), sig: signHex('device', signing, sealedForMessage(to, box, id, sealed)) };
   }
 
   /** The key the store says is sealed with now, taken here, where a computer of yours sealed it to this one; else null. */
@@ -366,7 +367,7 @@ export class SettingsKeys {
     sealedFor[me] = this.sealedEntry(me, box, key, signing);
     for (const [sig, b] of this.boxesOf(stored, mine, await this.o.stated(), me, new Set(except))) sealedFor[sig] = this.sealedEntry(sig, b, key, signing);
     // And the boxes of the devices removed (0660): no computer seals to them again, whatever its list of yours says.
-    const boxes: Record<string, { box: string; proof: string } | null> = { [me]: { box, proof: crypto.sign(boxMessage(box), signing.secretKey).toString('hex') } };
+    const boxes: Record<string, { box: string; proof: string } | null> = { [me]: { box, proof: signHex('device', signing, boxMessage(box)) } };
     for (const sig of except) if (sig !== me && stored.boxes[sig]) boxes[sig] = null;
     await store.changeKeys({ current: this.keyNow(key, signing, stored), sealedFor, boxes });
     this.o.log(`your settings' key: made anew (${id}), sealed to ${Object.values(sealedFor).filter(Boolean).length} computer${Object.values(sealedFor).filter(Boolean).length === 1 ? '' : 's'} of yours`);

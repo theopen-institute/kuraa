@@ -8,6 +8,7 @@ import type { KeyPair } from '../keys.js';
 import { commit, hexKey, parsed, signature, sortedUnique } from './shapes.js';
 import { signedList, signedText } from '@kuraa-writer/kernel/signed';
 import { WORKSPACE, type Perm, type Publication, type Role } from './policy.js';
+import { signHex } from '../signer.js';
 
 const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 
@@ -172,7 +173,7 @@ export const spaceIdFor = (workspace: string, maker: string, nonce: string) => s
 export function makeOp(workspace: string, op: PolicyOp, parents: string[], key: KeyPair): PolicyEntry {
   const signer = key.publicKey.toString('hex');
   const sorted = [...new Set(parents)].sort();
-  return { id: opHash(workspace, op, sorted, signer), op, parents: sorted, signer, proof: crypto.sign(policyMessage(workspace, op, sorted, signer), key.secretKey).toString('hex') };
+  return { id: opHash(workspace, op, sorted, signer), op, parents: sorted, signer, proof: signHex('device', key, policyMessage(workspace, op, sorted, signer)) };
 }
 
 const whoTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39})$/;

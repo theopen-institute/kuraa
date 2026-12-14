@@ -23,12 +23,12 @@ import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import { deviceFor, personOf, type PersonKeys } from './peers/person.js';
 import { readSealKey } from './sealing.js';
-import crypto from 'hypercore-crypto';
 import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, unsignedSealed, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, unsignedSaid, type Judge, type Since } from './settingsTaken.js';
 import { isHexKey } from './peers/shapes.js';
+import { signHex } from './signer.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -502,7 +502,7 @@ export class YouKeeper {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
       const now = Date.now();
-      const sign = (m: Buffer) => crypto.sign(m, s.signing.secretKey).toString('hex');
+      const sign = (m: Buffer) => signHex('device', s.signing, m);
       const [keptSince, keptAll] = [await readSignedSince(person), await readSignedSince(person, 'all')];
       const [there, thereAll] = [storeSince(before, s.said), storeAllSince(before, s.said)];
       // The first pass to say each time (none known here, none said by a computer of yours there): every unsigned entry

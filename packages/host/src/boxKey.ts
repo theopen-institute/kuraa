@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { keyJson, writePrivate, type KeyPair } from './keys.js';
 import { personFile } from './peers/person.js';
 import { storedPair, type StoredPair } from './storedKeys.js';
+import { openSealed } from './signer.js';
 
 /** A key as it is written and carried: 64 hex digits. */
 const KEY_TEXT = /^[0-9a-f]{64}$/;
@@ -66,8 +67,5 @@ export function sealTo(boxPublic: Buffer, plain: Buffer): string {
 
 /** What was sealed to this box key, or null where it does not open with it. */
 export function openSealedTo(box: BoxKeys, text: string): Buffer | null {
-  const sealed = Buffer.from(text, 'base64url');
-  if (sealed.length < sodium.crypto_box_SEALBYTES) return null;
-  const out = Buffer.alloc(sealed.length - sodium.crypto_box_SEALBYTES);
-  return sodium.crypto_box_seal_open(out, sealed, box.publicKey, box.secretKey) ? out : null;
+  return openSealed(box, Buffer.from(text, 'base64url'));
 }

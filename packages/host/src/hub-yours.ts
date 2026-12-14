@@ -21,6 +21,7 @@ import type { PeerNode } from './peers/node.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { PersonKeys } from './peers/person.js';
 import type { YouKeeper } from './youStore.js';
+import { signHex } from './signer.js';
 
 /** How long a copy of one of your workspaces waits for a computer of yours to answer, where a backup is there to fall back on (0445). */
 const YOURS_REACH_MS = 15_000;
@@ -206,7 +207,7 @@ export class HubYours {
     const nonce = yoursNonce();
     const message = yoursAskMessage(peers.node.myKey, { op, workspace, at, nonce });
     const key = await peers.node.signingKeyNow();
-    const signed = { key: key.publicKey.toString('hex'), signature: hcrypto.sign(message, key.secretKey).toString('hex') };
+    const signed = { key: key.publicKey.toString('hex'), signature: signHex('device', key, message) };
     const ask: YoursAsk = { op, workspace, held, at, nonce, ...signed };
     const settled = await Promise.allSettled(links.map((l) => peers.yours.ask(l, ask)));
     const answered = settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));

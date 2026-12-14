@@ -11,6 +11,7 @@ import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
 import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, serverInfoMessage } from './peers/records.js';
 import { setsOf, type SetForYou } from './serverSets.js';
+import { signHex } from './signer.js';
 
 /** The server keeping this device's person's identity, and the address its account is by. */
 export interface ServerAccount {
@@ -88,7 +89,7 @@ export async function givenFrom(
   o: { wait?: number; since?: string; signal?: AbortSignal; failed?: string[] } = {},
 ): Promise<{ given: unknown[]; sets: SetForYou | null; digest: string } | null> {
   const at = Date.now();
-  const sig = crypto.sign(accountGivenMessage(serverKey, email, at), signing.secretKey).toString('hex');
+  const sig = signHex('device', signing, accountGivenMessage(serverKey, email, at));
   try {
     const held = o.wait ? { wait: o.wait, ...(o.since ? { since: o.since } : {}) } : {};
     // The workspaces whose link the workspace refused (0702, low): the server drops each and hands another.
@@ -162,7 +163,7 @@ export function offerYou(o: { origin: string; email: string; source: () => Promi
           const { key: server } = await serverInfo(o.origin);
           const signing = await o.signing();
           const at = Date.now();
-          const sig = crypto.sign(accountYouMessage(server, o.email, JSON.stringify(you), at), signing.secretKey).toString('hex');
+          const sig = signHex('device', signing, accountYouMessage(server, o.email, JSON.stringify(you), at));
           const key = signing.publicKey.toString('hex');
           await callAccount(o.origin, '/you', { email: o.email, you, key, at, sig });
           return true;
@@ -225,7 +226,7 @@ async function askAccount<T>(personFile: string, signing: { publicKey: Buffer; s
   if (!account) throw new HttpError(404, 'No server keeps your identity');
   const { key: server } = await accountServerInfo(personFile, account);
   const at = Date.now();
-  const sig = crypto.sign(accountAskMessage(server, account.email, what, at), signing.secretKey).toString('hex');
+  const sig = signHex('device', signing, accountAskMessage(server, account.email, what, at));
   return callAccount<T>(account.server, what === 'passkeys' ? '/passkeys/list' : '/passkeys/link', { email: account.email, key: signing.publicKey.toString('hex'), at, sig, ...more });
 }
 
@@ -273,7 +274,7 @@ export async function tellDeviceGone(personFile: string, person: string, key: st
   if (!account) return;
   try {
     const { key: server } = await accountServerInfo(personFile, account);
-    const sig = crypto.sign(accountGoneMessage(server, person, key), identity.secretKey).toString('hex');
+    const sig = signHex('identity', identity, accountGoneMessage(server, person, key));
     await callAccount(account.server, '/devices/forget', { email: account.email, person, key, sig });
   } catch (e) {
     log(`your account: ${account.server} was not told of a device removed: ${(e as Error).message}`);

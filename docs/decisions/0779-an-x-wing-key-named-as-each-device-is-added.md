@@ -6,7 +6,7 @@ changes: [0755, 0777, 0702]
 # 0779 · An X-Wing key named as each device is added
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0780](0780-a-server-devices-own-keys.md).
+> Changed by [0781](0781-a-server-devices-own-keys.md).
 <!-- /made -->
 
 **Status: built.**
@@ -45,4 +45,4 @@ to its box key, a lockbox no carrier keeps:
 - **A server device's hub reads its keys from its own folder?** Its statement names the box key kept in its folder,
   and now the X-Wing key there too, but its hub is started with no person file of its own, so its node reads the box
   and X-Wing keys of the server process's default (the sealed copy's test names that box key for this reason). Found
-  while building this; to be looked at on its own. *Done in [0780](0780-a-server-devices-own-keys.md).*
+  while building this; to be looked at on its own. *Done in [0781](0781-a-server-devices-own-keys.md).*

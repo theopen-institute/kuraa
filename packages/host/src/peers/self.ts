@@ -87,7 +87,7 @@ export class Self {
   /**
    * A device its identity's holder vouched for, with no person file of its own (0170: a server device): its X-Wing key
    * as the holder named it in the act that made it (0779), the statement kept beside its keys, or a later one this
-   * workspace has by the identity's key then (0780). Null where none is: it is never named here, without the identity.
+   * workspace has by the identity's key then (0781). Null where none is: it is never named here, without the identity.
    */
   private async xwingVouched(v: Vouched, key: KeyPair): Promise<XwingStatement | null> {
     const file = this.file();
@@ -246,7 +246,7 @@ export class Self {
     // as their identity's holder made it from your settings), it is said again.
     const kept = person && !identityInHand(person) ? await vouchedHere(this.file()) : null;
     // Its X-Wing key as its identity named it (0755): said again where that changes. A device vouched for (a server
-    // device, 0780) says the statement it was made with.
+    // device, 0781) says the statement it was made with.
     const unnamed = (e: Error) => (this.ctx.log(`peers: this device’s X-Wing key not named: ${e.message}`), null);
     const xwing = person ? await this.xwingNamed(person, key).catch(unnamed) : vouched ? await this.xwingVouched(vouched, key).catch(unnamed) : null;
     // Its name too (0332): renamed, it is said again, so the others call it by the new one.

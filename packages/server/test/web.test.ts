@@ -447,7 +447,7 @@ describe('a server’s web side (0170)', () => {
     await until(() => !otherFeed.open(), 20_000, 'the removed server device’s WebSocket closed');
   }, 240_000);
 
-  it('opens a sealed workspace on the server device someone made one of their devices, by the keys its statement names (0780)', async () => {
+  it('opens a sealed workspace on the server device someone made one of their devices, by the keys its statement names (0781)', async () => {
     // Ada's workspace sealed, as every new one is (0778): the server carries it and reads nothing of it.
     const { h: a, person: ada } = await desktop('Ada', undefined, undefined, { sealed: true });
     const s = await server();

@@ -1628,9 +1628,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - 0670 under load: Whether anything else of a device held back's work reaches it in a sealed workspace when devices are slow: the test that failed once, above, to be run under load with the peers' log before 0.33.
 - Your settings' store: It is founded unsealed still (`YouStore`, `unsealed`), as before: it has one reader, you, and no Permissions to seal it from, and servers that keep it for a browser may read it.
 
-### [0780](0780-a-server-devices-own-keys.md) A server device's own keys
+### [0781](0781-a-server-devices-own-keys.md) A server device's own keys
 
-*Not decided* ([Not decided](0780-a-server-devices-own-keys.md#not-decided)):
+*Not decided* ([Not decided](0781-a-server-devices-own-keys.md#not-decided)):
 
 - The server's own hub: reads the server process's default person file too: a server is no one's device, and holds no key a reader seals to, so nothing is known to depend on it.
 

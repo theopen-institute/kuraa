@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0170, 0702, 0755, 0779]
 ---
-# 0780 · A server device's own keys
+# 0781 · A server device's own keys
 
 **Status: built.**
 

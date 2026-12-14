@@ -1017,7 +1017,7 @@ export class ServerDevices {
     const who: Pick<PeerOptions, 'person' | 'vouched' | 'revokedFile'> = { vouched, person: null, revokedFile: join(dir, 'revoked.json') };
     const hub = await startHub({
       root: join(dir, 'workspaces'),
-      // Its own folder its person's (0780): the box and X-Wing keys its statement names (box.json, xwing.json, beside its
+      // Its own folder its person's (0781): the box and X-Wing keys its statement names (box.json, xwing.json, beside its
       // signing key), never those of the server process's own person, which every server device would share.
       personFile: join(dir, 'person.json'),
       host: '127.0.0.1',

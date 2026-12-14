@@ -332,7 +332,8 @@ export class PeerNode {
       void this.retopic();
     },
     close: async () => {
-      await this.swarm?.destroy();
+      // Quitting, the notices on the DHT are left to expire (0773); `force` leaves the shared DHT node alone (dht.ts).
+      await this.swarm?.destroy(this.quitting ? { force: true } : undefined);
     },
   };
   /** The ways devices reach this one (0249, 0360): the local network first, as it comes back at once. */
@@ -1786,16 +1787,30 @@ export class PeerNode {
    * Close: once, a second call waiting for the first to be done (a join stopped by its signal closes its node, and
    * the join's own end closes it again, then takes its folder away: until then, the first close still writes there).
    */
-  close(): Promise<void> {
-    this.closed ??= this.closeNow();
+  close(o: { quitting?: boolean; took?: (step: string, ms: number) => void } = {}): Promise<void> {
+    this.closed ??= this.closeNow(o);
     return this.closed;
   }
 
   /** The close under way, or done (close). */
   private closed: Promise<void> | null = null;
 
-  private async closeNow(): Promise<void> {
+  /**
+   * The app is quitting (0773): the swarm destroyed without taking back this device's notices on the DHT one topic at
+   * a time (a round trip to the nodes nearest each, a second or two for every workspace). Nothing rests on them: they
+   * expire by themselves within the DHT's twenty minutes or so, as they do when a computer sleeps or loses its network,
+   * and a device that finds one meanwhile tries this one, fails and goes on with the others.
+   */
+  private quitting = false;
+
+  private async closeNow(o: { quitting?: boolean; took?: (step: string, ms: number) => void }): Promise<void> {
     this.closing = true;
+    this.quitting = !!o.quitting;
+    const timed = async (step: string, under: Promise<unknown>): Promise<void> => {
+      const since = Date.now();
+      await under;
+      o.took?.(step, Date.now() - since);
+    };
     if (this.recordsAwaited) clearTimeout(this.recordsAwaited.timer);
     this.unsetVersionSource();
     this.pastVersions.close();
@@ -1804,18 +1819,18 @@ export class PeerNode {
     this.announcing.close();
     this.transfer.close();
     this.connections.close();
-    await this.keeping.close().catch((e: Error) => this.o.log(`peers: the workspace's base: ${e.message}`));
-    await this.sealedPacks.close().catch((e: Error) => this.o.log(`peers: pack logs: ${e.message}`));
+    await timed("the workspace's base", this.keeping.close().catch((e: Error) => this.o.log(`peers: the workspace's base: ${e.message}`)));
+    await timed('pack logs', this.sealedPacks.close().catch((e: Error) => this.o.log(`peers: pack logs: ${e.message}`)));
     if (this.key) this.tunnels.unregister();
-    await this.local?.close();
+    await timed('the local network', this.local?.close() ?? Promise.resolve());
     await this.hintsStore.flush();
     for (const t of this.dialling.values()) clearTimeout(t);
     for (const link of this.links.values()) link.close();
     // Fetches under way end with their links: waited for, so none goes on writing (a pack taken in, its quarantine
     // taken away) once this device is closed.
-    await this.transfer.settled();
-    await this.net.release();
-    await this.swarmTransport.close();
-    await this.bridge.close();
+    await timed('transfers ending', this.transfer.settled());
+    await timed('the relay', this.net.release());
+    await timed(this.quitting ? 'the DHT' : 'the DHT, its notices taken back', this.swarmTransport.close());
+    await timed('the bridge', this.bridge.close());
   }
 }

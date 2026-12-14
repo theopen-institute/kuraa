@@ -47,7 +47,7 @@ import { forgetDeviceKey } from './storedKeys.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
-import { stepTimer } from './slowSteps.js';
+import { StopParts, stepTimer } from './slowSteps.js';
 import { localUrl, redeemed, sameToken, send } from './http.js';
 import { isPairCode } from './peers/words.js';
 import { otherStylesOver } from './other-styles.js';
@@ -2935,6 +2935,9 @@ export class Hub {
 
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
+    const began = Date.now();
+    // What it waited for before its workspaces began stopping, and on them, said once it has stopped (0773).
+    const parts = new StopParts();
     this.holderCarries?.();
     this.holderCarries = null;
     // Each open workspace's row on the closing page at once (0412): its host says `saving` only once what is under way
@@ -2957,21 +2960,21 @@ export class Hub {
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
     this.passing.closeSockets();
-    await closed;
+    await parts.time('its server', closed);
     // Joins and copies under way waited for (0613 M7), then what was asked of the list before it closed: none opens a
     // host from now on (openNow), so none is left open once the others are closed.
-    await Promise.allSettled([...this.underWay]);
-    await this.serial(async () => undefined);
+    await parts.time('joins and copies under way', Promise.allSettled([...this.underWay]));
+    await parts.time('what was asked of its list', this.serial(async () => undefined));
     // A workspace still opening is let finish, and closed with the others; your identity being named, too.
-    await this.opened();
-    await this.person.naming;
+    await parts.time('workspaces still opening', this.opened());
+    await parts.time('your identity being named', this.person.naming);
     const saves: Promise<void>[] = [];
     const stops = [...this.hosts.entries()].map(([id, h]) => {
       let saved!: () => void;
       saves.push(new Promise<void>((r) => (saved = r)));
       const step = o.step && ((s: CloseStep) => o.step!({ ...s, workspace: id, name: h.host.name }));
       return h
-        .close({ saved, step })
+        .close({ saved, step, quitting: o.quitting })
         .catch((e: Error) => {
           this.log(`[${id}] stopping failed: ${e.message}`);
           step?.({ phase: 'done' });
@@ -2979,7 +2982,11 @@ export class Hub {
         .finally(saved);
     });
     void Promise.all(saves).then(() => o.saved?.());
-    await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`)), this.servers?.close()]);
+    await parts.time(
+      'its workspaces',
+      Promise.all([...stops, this.you?.close({ quitting: o.quitting }).catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`)), this.servers?.close()]),
+    );
+    this.log(`stopped in ${Date.now() - began} ms${o.quitting ? ', quitting' : ''}${parts.said()}`);
     this.hosts.clear();
     // Its folders no longer held by it (0613 L22): the module's list keeps no closed hub reachable.
     for (const [k, h] of heldFolders) if (h === this) heldFolders.delete(k);

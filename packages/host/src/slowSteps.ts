@@ -68,3 +68,33 @@ export function stepTimer(what: string, log: (m: string) => void, o: { slowMs?: 
     },
   };
 }
+
+/**
+ * The parts of a stop, timed (0773): a workspace's stopping took two to seven seconds after everything was saved, and
+ * its log said only the whole. Its parts may overlap (pushing to the online copies while the devices are let go of),
+ * so each is said with its own time, not as a share of the whole; those under PART_MS are left out.
+ */
+export class StopParts {
+  private readonly took: [string, number][] = [];
+  private readonly now: () => number;
+  constructor(now: () => number = Date.now) {
+    this.now = now;
+  }
+
+  /** `part`, under way: its time kept once it ends, however it ends. */
+  time<T>(part: string, under: Promise<T>): Promise<T> {
+    const since = this.now();
+    return under.finally(() => this.add(part, this.now() - since));
+  }
+
+  /** A part timed elsewhere (a step of the devices' letting go). */
+  add(part: string, ms: number): void {
+    this.took.push([part, ms]);
+  }
+
+  /** `; <part> 1234 ms, …` for the stop's line, in the order they ended; nothing if none took long enough. */
+  said(): string {
+    const parts = this.took.filter(([, ms]) => ms >= PART_MS).map(([p, ms]) => `${p} ${ms} ms`);
+    return parts.length ? `; ${parts.join(', ')}` : '';
+  }
+}

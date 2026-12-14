@@ -1,50 +1,31 @@
-// DAGitty's causal diagrams (```dagitty), drawn and changed in the page (0475). A block's text is DAGitty's own language
-// (`dag { smoking [exposure] cancer [outcome] smoking -> tar -> cancer }`); it is drawn by DAGitty's library, coloured
-// as DAGitty colours it (exposure, outcome, the paths that bias), and the person changes it from the drawing: drags a
-// variable, adds one, joins two, says which is the exposure, the outcome, adjusted for or unobserved. Each change writes
-// the block's text anew, as DAGitty writes a model (its positions among it, `pos="…"`).
+// DAGitty's causal diagrams (```dagitty), drawn and changed in the page (0475, 0784). A block's text is DAGitty's own
+// language (`dag { smoking [exposure] cancer [outcome] smoking -> tar -> cancer }`). DAGitty's library reads it, writes
+// it again, lays it out and works out what it implies (what to adjust for, the paths that bias); Kuraa draws it, in the
+// document as in its editor, where the person changes it as in other drawing apps (editor.ts). Each change writes the
+// block's text anew, as DAGitty writes a model (its positions among it, `pos="…"`).
 //
 // The library is GPL, so Kuraa does not carry it: it is a download (host.ts), fetched at the person's asking, which the
 // host serves beside the page; the renderer loads it from there as a script (`needs`, `downloads`: kuraa.block 1.2).
-// Nothing of DAGitty's is changed: what Kuraa needs of it (where the pointer is, a layout the same each time it is
-// drawn, no listener left behind) is done around it.
 import { defineBlockRenderer, type BlockDrawing, type BlockEditing, type BlockEditOptions, type BlockRenderOptions } from '@kuraa-writer/format-kit';
+import { openEditor } from './editor.js';
+import { analyse, ANALYSIS_MAX, type DagittyLibrary, type Graph } from './model.js';
+import { bendOf, crowdedLinks, drawLink, drawNode, fit, FONT_PX, linkColour, nodeShapes, nodeWidth, palette, roughMeasure, svgEl, type Measure } from './scene.js';
+import { roleOf } from './model.js';
+import { W } from './words.js';
 import sources from './sources.json' with { type: 'json' };
+
+export type { DagittyLibrary } from './model.js';
 
 /** DAGitty's version, and the commit it is taken at: this renderer's (what it draws is kept by it). */
 export const DAGITTY_VERSION = `${sources.dagitty.version}+${sources.dagitty.commit.slice(0, 8)}`;
 
 // --- DAGitty's library, as its script gives it (globals) ---------------------------------------------------------
 
-/** A variable of a model, as DAGitty has it. */
-interface Vertex {
-  id: string;
-  layout_pos_x?: number;
-  layout_pos_y?: number;
-}
-/** A model, as DAGitty has it. */
-interface Graph {
-  getVertices(): Vertex[];
-  hasCompleteLayout(): boolean;
-  toString(): string;
-}
-interface Controller {
-  on(event: 'graphchange' | 'graphlayoutchange', fn: (g: Graph) => void): void;
-  getGraph(): Graph;
-  setGraph(g: Graph): void;
-}
-/** What the script defines, as the page's globals. */
-export interface DagittyLibrary {
-  GraphParser: { parseDot(text: string): Graph };
-  GraphLayouter: { Spring: new (g: Graph) => { layout(): void } };
-  DAGittyController: new (o: { canvas: HTMLElement; graph: Graph; interactive: boolean; mutable: boolean; autofocus?: boolean }) => Controller;
-}
-
 let loading: Promise<DagittyLibrary> | null = null;
 
 const loaded = (): DagittyLibrary | null => {
   const w = globalThis as unknown as Partial<DagittyLibrary>;
-  return w.GraphParser && w.GraphLayouter && w.DAGittyController ? (w as DagittyLibrary) : null;
+  return w.Graph && w.GraphParser && w.GraphLayouter && w.GraphAnalyzer && w.GraphTransformer ? (w as DagittyLibrary) : null;
 };
 
 /**
@@ -103,11 +84,18 @@ function seeded<T>(seed: number, fn: () => T): T {
   }
 }
 
-/** A block's text read as a model, laid out where it says no positions; throws, in DAGitty's words, where it cannot be. */
-function modelOf(lib: DagittyLibrary, text: string): Graph {
+/** A model laid out by DAGitty's spring layout, the same for the same model. */
+export function layOut(lib: DagittyLibrary, g: Graph): void {
+  seeded(seedOf(g.toString()), () => new lib.GraphLayouter.Spring(g).layout());
+}
+
+/**
+ * A block's text read as a model, laid out where it says no positions; throws, in DAGitty's words, where it cannot be.
+ * An empty block is an empty model: a diagram to be drawn.
+ */
+export function modelOf(lib: DagittyLibrary, text: string): Graph {
   const g = lib.GraphParser.parseDot(text);
-  if (!g.getVertices().length) throw new Error('Nothing to draw: write a model as DAGitty does, such as dag { exposure -> outcome }.');
-  if (!g.hasCompleteLayout()) seeded(seedOf(text), () => new lib.GraphLayouter.Spring(g).layout());
+  if (g.getVertices().length && !g.hasCompleteLayout()) seeded(seedOf(text), () => new lib.GraphLayouter.Spring(g).layout());
   return g;
 }
 
@@ -117,80 +105,25 @@ function said(e: unknown): string {
   return String(m).split('\n').filter((l) => l.trim()).slice(0, 4).join('\n') || 'DAGitty could not draw this.';
 }
 
-/** How tall a model is drawn at a width: as its variables lie, within bounds. */
-function heightFor(g: Graph, width: number): number {
-  const xs = g.getVertices().map((v) => v.layout_pos_x ?? 0);
-  const ys = g.getVertices().map((v) => v.layout_pos_y ?? 0);
-  const w = Math.max(...xs) - Math.min(...xs);
-  const h = Math.max(...ys) - Math.min(...ys);
-  const ratio = w > 0 ? (h + 0.6) / (w + 0.6) : 0.6;
-  return Math.round(Math.min(480, Math.max(180, width * Math.min(ratio, 1))));
-}
-
-/**
- * A controller made with the window's `resize` listener it adds taken away again when it is done (DAGitty adds one for
- * each, never removed): drawings are made again and again as a block is typed.
- */
-function controller(lib: DagittyLibrary, o: ConstructorParameters<DagittyLibrary['DAGittyController']>[0]): { c: Controller; stop(): void } {
-  const added: [string, EventListenerOrEventListenerObject][] = [];
-  const add = window.addEventListener;
-  window.addEventListener = function (this: Window, type: string, fn: EventListenerOrEventListenerObject, opts?: boolean | AddEventListenerOptions) {
-    if (type === 'resize') added.push([type, fn]);
-    return add.call(this, type, fn, opts);
-  } as typeof window.addEventListener;
-  try {
-    const c = new lib.DAGittyController(o);
-    return { c, stop: () => added.forEach(([type, fn]) => window.removeEventListener(type, fn)) };
-  } finally {
-    window.addEventListener = add;
-  }
-}
-
-/**
- * Where the pointer is, as DAGitty reckons it (the page's coordinates less the element's `offsetLeft`, right only for an
- * element placed in the page itself): the element's place in the page, wherever it is placed.
- */
-function placedInPage(el: HTMLElement): void {
-  Object.defineProperty(el, 'offsetLeft', { configurable: true, get: () => el.getBoundingClientRect().left + window.scrollX });
-  Object.defineProperty(el, 'offsetTop', { configurable: true, get: () => el.getBoundingClientRect().top + window.scrollY });
-}
-
-const BLACK = new Set(['#000', '#000000', 'black']);
-const WHITE = new Set(['#fff', '#ffffff', 'white']);
-
-/**
- * DAGitty's drawing in the theme: its lines and labels in the theme's text colour, the labels' grounds in its
- * background, its font the theme's. DAGitty's own colours, which say what a variable or a path is, stay.
- */
-function themed(root: Element, t: BlockRenderOptions['tokens']): void {
-  const text = t.text ?? '#000000';
-  const bg = t.bg ?? '#ffffff';
-  for (const el of [root, ...root.querySelectorAll('*')]) {
-    const stroke = el.getAttribute('stroke');
-    if (stroke && BLACK.has(stroke.toLowerCase())) el.setAttribute('stroke', text);
-    const fill = el.getAttribute('fill');
-    if (fill && BLACK.has(fill.toLowerCase())) el.setAttribute('fill', text);
-    if (el.tagName === 'rect' && el.getAttribute('class') === 'textbg' && fill && WHITE.has(fill.toLowerCase())) el.setAttribute('fill', bg);
-    if (el.tagName === 'text' && !fill) el.setAttribute('fill', text);
-  }
-  (root as SVGElement).style.fontFamily = t.font ?? 'sans-serif';
-}
-
-/** A theme's value as it may go in a style rule: nothing that would end the rule. */
-const cssValue = (v: string | undefined, or: string) => (v && !/[;{}<>]/.test(v) ? v : or);
-
-/** `themed`'s colours and font as rules for the editor, which DAGitty draws anew with each change. */
-function editorStyles(t: BlockRenderOptions['tokens']): string {
-  const text = cssValue(t.text, '#000000');
-  const bg = cssValue(t.bg, '#ffffff');
-  const e = '.kuraa-dagitty-editor';
-  return [
-    `${e} svg { font-family: ${cssValue(t.font, 'sans-serif')}; }`,
-    `${e} [stroke="#000000"], ${e} [stroke="black"] { stroke: ${text}; }`,
-    `${e} [fill="#000000"], ${e} [fill="black"], ${e} text { fill: ${text}; }`,
-    `${e} rect.textbg { fill: ${bg}; }`,
-    `${e}:focus { outline: none; }`,
-  ].join('\n');
+/** Labels measured in the page, in its font, as they are drawn. */
+const measurers = new Map<string, Measure>();
+export function measurer(font: string): Measure {
+  let m = measurers.get(font);
+  if (m) return m;
+  const ctx = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  if (!ctx) return roughMeasure;
+  const cache = new Map<string, number>();
+  m = (label) => {
+    let w = cache.get(label);
+    if (w === undefined) {
+      ctx.font = `600 ${FONT_PX}px ${font}`;
+      w = ctx.measureText(label).width;
+      cache.set(label, w);
+    }
+    return w;
+  };
+  measurers.set(font, m);
+  return m;
 }
 
 // --- Drawn ---------------------------------------------------------------------------------------------------------
@@ -205,114 +138,79 @@ async function draw(text: string, o: BlockRenderOptions): Promise<BlockDrawing> 
   } catch (e) {
     return { error: said(e) };
   }
+  return { svg: drawing(lib, g, o) };
+}
+
+/** A model drawn as the document shows it: its variables, its links coloured by the paths they are on. */
+export function drawing(lib: DagittyLibrary, g: Graph, o: BlockRenderOptions): string {
+  const p = palette(o.tokens, o.scheme);
+  const measure = measurer(p.font);
   const width = Math.max(240, Math.min(o.width, 900));
-  const height = heightFor(g, width);
-  // Laid out in the page (DAGitty measures its labels), unseen.
-  const box = document.createElement('div');
-  box.style.cssText = `position:fixed;left:-100000px;top:0;width:${width + 4}px;height:${height + 4}px;visibility:hidden;pointer-events:none`;
-  document.body.append(box);
-  let made: { stop(): void } | null = null;
-  try {
-    made = controller(lib, { canvas: box, graph: g, interactive: false, mutable: false });
-    const svg = box.querySelector('svg');
-    if (!svg) return { error: 'DAGitty drew nothing.' };
-    themed(svg, o.tokens);
-    svg.setAttribute('viewBox', `0 0 ${svg.getAttribute('width') ?? width} ${svg.getAttribute('height') ?? height}`);
-    svg.setAttribute('id', o.id);
-    // As XML, with its namespace: what the check reads.
-    return { svg: new XMLSerializer().serializeToString(svg) };
-  } catch (e) {
-    return { error: said(e) };
-  } finally {
-    made?.stop();
-    box.remove();
+  const root = svgEl('svg', { id: o.id, 'font-family': p.font, role: 'img' });
+  if (!g.getVertices().length) {
+    const h = 72;
+    root.setAttribute('width', String(width));
+    root.setAttribute('height', String(h));
+    root.setAttribute('viewBox', `0 0 ${width} ${h}`);
+    root.append(svgEl('text', { x: width / 2, y: h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': FONT_PX, fill: p.muted }, W.empty));
+    return new XMLSerializer().serializeToString(root);
   }
+  const pts = g.getVertices().map((v) => ({ x: v.layout_pos_x ?? 0, y: v.layout_pos_y ?? 0, w: nodeWidth(v.id, roleOf(g, v), measure) }));
+  const { view, height } = fit(pts, width, { minH: 96, maxH: 480, spread: 200 });
+  const shapes = nodeShapes(g, view, measure);
+  const a = g.getVertices().length <= ANALYSIS_MAX ? analyse(lib, g) : null;
+  const crowded = crowdedLinks(g);
+  root.append(svgEl('title', {}, `Causal diagram: ${g.getVertices().map((v) => v.id).join(', ')}`));
+  for (const e of g.getEdges()) {
+    const s = shapes.get(e.v1.id);
+    const t = shapes.get(e.v2.id);
+    if (s && t) root.append(drawLink(e, s, t, bendOf(view, e, s, t, crowded.has(e)), linkColour(e, a, p)).el);
+  }
+  for (const n of shapes.values()) root.append(drawNode(n, p));
+  // As wide as it is drawn, not as the page: a small model is not set in a wide frame.
+  const xs = [...shapes.values()].flatMap((n) => [n.x - n.w / 2, n.x + n.w / 2]);
+  const x0 = Math.max(0, Math.floor(Math.min(...xs) - 16));
+  const x1 = Math.min(width, Math.ceil(Math.max(...xs) + 16));
+  root.setAttribute('width', String(x1 - x0));
+  root.setAttribute('height', String(height));
+  root.setAttribute('viewBox', `${x0} 0 ${x1 - x0} ${height}`);
+  return new XMLSerializer().serializeToString(root);
 }
 
 // --- Changed from the drawing ------------------------------------------------------------------------------------------
 
-/** What the person can do in the drawing, said under it. */
-export const EDIT_HINT =
-  'Drag a variable to move it. Click empty space to add one. Click one variable, then another, to draw an arrow between them (again to take it away). ' +
-  'With the pointer on a variable, or after clicking it: E exposure, O outcome, A adjusted, U unobserved, R rename, D delete. Esc when done.';
-
-/** A model as DAGitty writes it, as a block's text: without the line it ends with. */
-const written = (g: Graph) => g.toString().replace(/\s+$/, '');
-
 function edit(el: HTMLElement, text: string, o: BlockEditOptions): BlockEditing {
-  let last = text;
+  let editing: BlockEditing | null = null;
   let gone = false;
-  let made: { c: Controller; stop(): void } | null = null;
-  /** While the model is shown anew from the block's text (`update`): not written back. */
-  let quiet = false;
-  const box = document.createElement('div');
-  box.className = 'kuraa-dagitty-editor';
-  const hint = document.createElement('p');
-  hint.className = 'kuraa-dagitty-hint';
-  hint.textContent = EDIT_HINT;
-  hint.style.cssText = 'margin:0;padding:6px 8px;font-size:0.8em;opacity:0.75;text-align:left;white-space:normal';
-  // In the theme as the drawing is (`themed`), while DAGitty draws it anew with each change: a rule wins over the
-  // colours it writes on each shape.
-  const look = document.createElement('style');
-  look.textContent = editorStyles(o.tokens);
-  el.replaceChildren(look, box, hint);
-  placedInPage(box);
-
+  let pending = text;
   const open = (lib: DagittyLibrary) => {
     if (gone) return;
-    let g: Graph;
-    try {
-      g = modelOf(lib, last);
-    } catch (e) {
-      hint.textContent = said(e);
-      return;
-    }
-    const width = Math.max(240, Math.min(o.width, 900));
-    box.style.cssText = `width:${width + 4}px;max-width:100%;height:${heightFor(g, width) + 4}px;margin:0 auto`;
-    made = controller(lib, { canvas: box, graph: g, interactive: true, mutable: true, autofocus: true });
-    const changed = () => {
-      if (quiet || gone || !made) return;
-      const t = written(made.c.getGraph());
-      if (t === last) return;
-      last = t;
-      o.change(t);
-    };
-    // A model changed (a variable added, joined, named, marked), or laid out anew (one dragged).
-    made.c.on('graphchange', changed);
-    made.c.on('graphlayoutchange', changed);
-    box.focus({ preventScroll: true });
+    editing = openEditor(el, pending, o, {
+      lib,
+      read: (t) => modelOf(lib, t),
+      layout: (g) => layOut(lib, g),
+      measure: measurer,
+    });
   };
-
+  const fail = (why: string) => {
+    const p = document.createElement('p');
+    p.textContent = why;
+    p.style.cssText = 'margin:0;padding:8px';
+    el.replaceChildren(p);
+  };
   const base = o.downloads?.dagitty;
   const have = loaded();
   if (have) open(have);
-  else if (base) loadDagitty(base).then(open, (e: Error) => (hint.textContent = e.message));
-  else hint.textContent = 'DAGitty’s library is not on this computer.';
-
+  else if (base) loadDagitty(base).then(open, (e: Error) => fail(e.message));
+  else fail('DAGitty’s library is not on this computer.');
   return {
     update(t) {
-      if (t === last) return;
-      last = t;
-      const lib = loaded();
-      if (!made || !lib) return;
-      let g: Graph;
-      try {
-        g = modelOf(lib, t);
-      } catch {
-        // What cannot be read yet (typed elsewhere, half written) leaves the model as it was.
-        return;
-      }
-      quiet = true;
-      try {
-        made.c.setGraph(g);
-      } finally {
-        quiet = false;
-      }
+      pending = t;
+      editing?.update(t);
     },
     destroy() {
       gone = true;
-      made?.stop();
-      made = null;
+      editing?.destroy();
       el.replaceChildren();
     },
   };

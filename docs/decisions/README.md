@@ -41,10 +41,12 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 
 ## Areas
 
-- [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
+- [Writing in the editor](#writing-in-the-editor): 61 records, 1 replaced
 - [Formats and files](#formats-and-files): 40 records
 - [Reading and research](#reading-and-research): 55 records
 - [The window](#the-window): 168 records, 4 replaced
+- [Reading and research](#reading-and-research): 56 records
+- [The window](#the-window): 167 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 99 records, 1 replaced
@@ -103,7 +105,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0436](0436-others-quietly-in-the-margin.md) | Others in a document, quietly: a monogram in the margin, a caret only while they type | done |
 | [0439](0439-text-colour-and-alignment-by-named-classes.md) | Text colour, background and alignment: named classes on Pandoc's spans and divs | done |
 | [0450](0450-no-hyphenation-on-screen.md) | No hyphenation on screen | done |
-| [0475](0475-a-dagitty-block-edited-from-its-drawing.md) | A DAGitty block, changed in its drawing | done |
+| [0475](0475-a-dagitty-block-edited-from-its-drawing.md) | A DAGitty block, changed in its drawing | done; changed by [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) |
 | [0490](0490-peeks-over-the-page.md) | Peeks over the page: a side peek and a centre peek | done; changed by [0596](0596-a-links-one-peek.md) |
 | [0495](0495-math-typeset-in-the-editor.md) | Math typeset in the editor | done; changed by [0523](0523-katex-scoped-as-the-page-is-built.md) |
 | [0498](0498-callouts-theorems-proofs-and-epigraphs.md) | Callouts, theorems, proofs and epigraphs | done |
@@ -124,6 +126,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) | Formatting as you type set otherwise on its format's page | done |
 | [0671](0671-no-cover-by-chance-from-the-workspace.md) | No cover by chance from the workspace's pictures | done |
 | [0682](0682-a-new-document-left-empty-leaves-nothing.md) | A new document left empty leaves nothing | done |
+| [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) | A causal diagram drawn as other drawing apps draw | done |
 
 ## Formats and files
 
@@ -198,7 +201,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0239](0239-an-items-notes-as-rows.md) | An item's notes as rows, and a new note started from its page | done; changed by [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md) |
 | [0251](0251-a-tablets-marks-written-to-zotero.md) | A tablet's marks on a Zotero PDF, written to Zotero as its own annotations | done |
 | [0252](0252-a-tablets-pages-written-from-kuraa.md) | A reMarkable's pages written from Kuraa: ink, highlights and a notebook's text | done; changed by [0277](0277-rmapi-js-15-on-its-rust-core.md), [0390](0390-folders-and-trash-on-a-tablet.md), [0392](0392-typing-on-a-notebooks-page.md), [0519](0519-a-notebooks-document-read-by-a-markdown-reader.md) |
-| [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md) |
+| [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md), [0785](0785-a-voice-its-account-cannot-use.md) |
 | [0271](0271-onnx-runtime-fetched-with-kokoro.md) | ONNX Runtime fetched with Kokoro; tests not the shell | done |
 | [0277](0277-rmapi-js-15-on-its-rust-core.md) | rmapi-js 15: the reMarkable component on the library's new core | done |
 | [0287](0287-easing-off-when-remarkable-asks.md) | Easing off when reMarkable asks | done |
@@ -236,6 +239,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0695](0695-reading-on-in-the-background.md) | Reading on in the background | done |
 | [0720](0720-files-dropped-on-a-tablets-folder.md) | PDFs and EPUBs dropped on a tablet's folder in the Devices view | done |
 | [0721](0721-the-voices-in-the-list.md) | The voices in the list | done |
+| [0785](0785-a-voice-its-account-cannot-use.md) | A voice its account cannot use | done |
 
 ## The window
 
@@ -986,7 +990,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0225](0225-what-an-audit-of-the-core-found.md) | What an audit of the core found, and what changed first | in progress |
 | [0248](0248-libgit2-the-core-git-beside-it-on-servers.md) | libgit2 the host's git everywhere; the git program beside it on servers | decided; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) |
 | [0249](0249-what-the-audit-leaves-open.md) | What the audit of the core leaves open | in progress |
-| [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md) |
+| [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md), [0785](0785-a-voice-its-account-cannot-use.md) |
 | [0268](0268-pages-published-from-a-server.md) | Pages published from a server, for anyone with the link | in progress |
 | [0269](0269-languages-as-components.md) | Languages as components | in progress |
 | [0274](0274-typography-for-writing.md) | Typography for writing | in progress; changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md) |

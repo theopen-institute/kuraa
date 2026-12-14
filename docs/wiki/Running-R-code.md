@@ -28,12 +28,29 @@ carry Mermaid ([0492](../decisions/0492-smaller-downloads.md)): the first `merma
 on its page in Settings › Components). The iPhone app, which may download no code, carries
 it, and draws Mermaid diagrams without asking.
 
-A `dagitty` block is drawn as its causal diagram by DAGitty ([0475](../decisions/0475-a-dagitty-block-edited-from-its-drawing.md)),
-and is changed in the drawing itself: a click on it opens it to be changed there, and each change is written into the
-block's text (DAGitty's own form of it, with each variable's place). Drag a variable to move it, click empty space to
-add one, click one variable and then another to draw an arrow (again to take it away); with the pointer on a variable,
-E, O, A and U make it the exposure, the outcome, adjusted or unobserved, R renames it and D deletes it. ⌘Z undoes there
-as in the text; **Code** at the block's header changes it as text instead, **Drawing** goes back, and Esc leaves it.
+A `dagitty` block is drawn as its causal diagram ([0475](../decisions/0475-a-dagitty-block-edited-from-its-drawing.md),
+[0784](../decisions/0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md)): the exposure green, the outcome blue,
+an unobserved variable dashed, and the arrows on a causal path green, those on a biasing path left open red. A click on
+it opens it to be changed there, and each change is written into the block's text (DAGitty's own form of it, with each
+variable's place):
+
+- **Add a variable**: double-click empty space (or **＋ Variable**, or N) and type its name; Enter keeps it, Esc gives
+  it up. A new, empty diagram offers **Start with an exposure and an outcome**.
+- **Join two**: point at a variable to see its dots, and drag from a dot onto another variable. Dropped on empty space,
+  it makes a new variable there, already joined, its name typed in place. Tab on a selected variable makes a new one it
+  points to, Shift-Tab one pointing to it.
+- **Change one**: click a variable, and its toolbar marks it as the exposure, the outcome, adjusted for, unobserved or
+  selected on (E, O, A, U, S), renames it (Enter, or double-click) or deletes it (Delete). Click an arrow, and its toolbar
+  makes it one way, both ways (a common cause left out, `<->`) or of no direction (`--`), flips it or deletes it. An
+  arrow that would make a cycle in a DAG is refused, saying which.
+- **Move about**: drag a variable to move it (the arrow keys nudge it), drag empty space to move the whole drawing,
+  pinch to zoom; **Fit** shows it all again, **Tidy layout** lays it out anew.
+- **Analysis**, beside or below the drawing, says what DAGitty works out as you draw: what to adjust for to estimate the
+  exposure's effect on the outcome (**Mark as adjusted** marks it so), whether a biasing path is still open, and what
+  the diagram says should hold in data.
+
+⌘Z undoes there as in the text; **Code** at the block's header changes it as text instead, **Drawing** goes back, and Esc
+leaves it (the first Esc lets go of what is selected).
 DAGitty is GPL, so Kuraa does not carry it: the first `dagitty` block offers to **Download** it (200 KB, from
 DAGitty's own repository, checked, kept once per computer and listed on its page in Settings › Components). Where nothing can be downloaded (a phone), the block shows its text and says why.
 

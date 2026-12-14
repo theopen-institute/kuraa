@@ -45,7 +45,7 @@ function keep(next: VoiceListing) {
 }
 const setRule = (rule: 'yourLanguages' | 'better', value: boolean) => keep({ ...listing.value, [rule]: value });
 const setVoices = (vs: Voice[], listed: boolean) => keep(choose(listing.value, vs.map((v) => v.id), listed));
-const facts = (v: Voice) => [S.quality[v.quality], v.language].filter(Boolean).join(' · ');
+const facts = (v: Voice) => [S.quality[v.quality], v.language, v.needs ? S.needs(v.needs) : ''].filter(Boolean).join(' · ');
 </script>
 
 <template>

@@ -141,6 +141,12 @@ describe('pickVoice', () => {
   it('keeps the voice chosen for the language before', () => {
     expect(pickVoice(voices, 'en-US', { en: 'a' })?.id).toBe('a');
   });
+
+  it('never chooses a voice its account cannot use now, even one chosen before', () => {
+    const paid = { ...v('p', 'en-US', 'premium'), needs: 'a paid plan' };
+    expect(pickVoice([...voices, paid], 'en-US', {})?.id).toBe('b');
+    expect(pickVoice([...voices, paid], 'en-US', { en: 'p' })?.id).toBe('b');
+  });
 });
 
 describe('voiceGroups', () => {

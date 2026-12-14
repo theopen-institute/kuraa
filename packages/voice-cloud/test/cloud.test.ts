@@ -183,6 +183,22 @@ describe('ElevenLabs, as its documentation answers', () => {
     expect(p.sampleRate).toBe(24000);
     expect(said(text, p.marks)).toEqual([['Hello', 0], ['there', 0.3], ['world', 0.65]]);
   });
+
+  it('lists the library voices of a free plan as needing a paid plan, and marks none where the plan is not told', async () => {
+    const voices = [
+      { voice_id: 'rachel', name: 'Rachel', category: 'premade', is_owner: false },
+      { voice_id: 'lib', name: 'Narrator', category: 'professional', is_owner: false, sharing: { status: 'copied' } },
+      { voice_id: 'mine', name: 'Mine', category: 'generated', is_owner: true },
+    ];
+    const needs = async (plan: (url: string) => Response) => {
+      const { f } = fakeFetch((url) => (url.endsWith('/v1/user/subscription') ? plan(url) : url.includes('/v2/voices') ? json({ voices, has_more: false, next_page_token: null }) : json({}, 404)));
+      return Object.fromEntries((await cloudVoices(elevenlabs, { ...keyed('sk_1'), fetchImpl: f }).voices()).map((v) => [v.id, v.needs ?? null]));
+    };
+    expect(await needs(() => json({ tier: 'free', character_count: 0, character_limit: 10000 }))).toEqual({ rachel: null, lib: 'a paid plan', mine: null });
+    expect(await needs(() => json({ tier: 'starter', character_count: 0, character_limit: 30000 }))).toEqual({ rachel: null, lib: null, mine: null });
+    // A key without the User permission: its plan not known, nothing marked.
+    expect(await needs(() => json({ detail: { status: 'missing_permissions' } }, 401))).toEqual({ rachel: null, lib: null, mine: null });
+  });
 });
 
 describe('Speechify, as its documentation answers', () => {

@@ -58,6 +58,7 @@ import { SealedPacks } from './sealedPacks.js';
 import { boxKeys } from '../boxKey.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
+import { setVersionSource } from '../letGo.js';
 
 export interface NodeOptions extends DeviceFor {
   /** The repository's working tree. */
@@ -233,6 +234,7 @@ export class PeerNode {
   private readonly access: Access;
   /** Git between this device and the others: serving, fetching, and the room on the disk (transfer.ts). */
   private readonly transfer: GitTransfer;
+  private readonly unsetVersionSource: () => void;
   /** The app going to the background and coming back, and a round in the background (away.ts). */
   private readonly away: Away;
   /** What the workspace's servers say of themselves: health, web sides, and which a release would leave behind (serverWord.ts). */
@@ -565,6 +567,8 @@ export class PeerNode {
       },
       spacesSealedOnly: () => !!this.o.spacesSealedOnly,
     }, o.maxFetchBytes);
+    // Past versions this device let go of fetched from the whole copies it is linked to (0745).
+    this.unsetVersionSource = setVersionSource(this.o.dir, () => this.transfer.versionSource());
     // Going away and coming back, and a round in the background, and what they reach of this node.
     this.away = new Away({
       closing: () => this.closing,
@@ -1626,6 +1630,7 @@ export class PeerNode {
 
   private async closeNow(): Promise<void> {
     this.closing = true;
+    this.unsetVersionSource();
     this.reaching.close();
     this.announcing.close();
     this.transfer.close();

@@ -32,7 +32,7 @@ const MAX_HAVES = 128;
 /** The most ref prefixes it asks for. */
 const MAX_WANTS = 16;
 
-function frame(value: unknown): Buffer {
+export function frame(value: unknown): Buffer {
   const json = Buffer.from(JSON.stringify(value), 'utf8');
   const head = Buffer.alloc(4);
   head.writeUInt32BE(json.length);
@@ -49,7 +49,7 @@ const READ_AHEAD = 1 << 20;
  * stream ended before it was taken (a pack come whole, read slowly: libgit2 on its thread, 0266). Paused while much is
  * waiting, so a fast sender never fills memory.
  */
-class Reader {
+export class Reader {
   private buffered: Buffer = Buffer.alloc(0);
   private readonly queue: Buffer[] = [];
   private queued = 0;

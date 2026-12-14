@@ -5,7 +5,7 @@ changes: [0401, 0108, 0073, 0222, 0227, 0248, 0256, 0724]
 ---
 # 0745 · Past versions of large files fetched when opened
 
-**Status: decided by the owner (2026-12-14); steps 1–4 built (4 not yet wired in).** Lifts the hold of
+**Status: decided by the owner (2026-12-14); steps 1–4 and 5a built (4 not yet wired in).** Lifts the hold of
 [0401](0401-memory-let-go-large-files-wait-for-libgit2.md) on large files on demand, for past versions only. Tried
 first in a spike ([spikes/large-files](../../spikes/large-files/README.md)).
 
@@ -143,6 +143,14 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
    nothing lets a version go before step 6, and the fetch comes with step 5.
 5. **Whole copies**: in the policy, confirming, challenges, the last one kept. A fetch over the peer network by space,
    commit and path, checked.
+   - **5a.** *Built.* Servers are whole copies where they read the workspace: the policy's `wholeCopy`, beside what a
+     server does (`can`), so in a sealed workspace none is until step 8. Past versions asked of them on a stream of the
+     link's own (`kuraa-past-versions`, `peers/pastVersions.ts`): `get` sends them, `have` says whether it has them,
+     `prove` answers a challenge without sending; each given only where a branch of the space the asker may read
+     reaches the commit and its tree has that version at that path. Served only by a whole copy. The node says where
+     its workspace's versions come from (`setVersionSource`), its linked whole copies in turn.
+   - **5b.** A computer named a whole copy by its person, and the last whole copy kept (rules 1 and 4): an operation of
+     the policy's own.
 6. **Letting go**: housekeeping, git's own turned off, packs that leave those versions out, a thin pack asked for
    again whole.
 7. **The setting.**

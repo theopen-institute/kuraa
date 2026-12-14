@@ -109,6 +109,24 @@ export class LetGoList {
   }
 }
 
+const sources = new Map<string, () => FetchVersions | null>();
+
+/**
+ * Where a workspace's versions let go of are fetched from: its node's whole copies (peers/transfer.ts), said as the
+ * node starts. The returned function takes it back (as the node closes), where no other has been said since.
+ */
+export function setVersionSource(dir: string, source: () => FetchVersions | null): () => void {
+  sources.set(dir, source);
+  return () => {
+    if (sources.get(dir) === source) sources.delete(dir);
+  };
+}
+
+/** The fetch a workspace's node gives now; null where it has no node, or no whole copy is linked. */
+export function versionSourceFor(dir: string): FetchVersions | null {
+  return sources.get(dir)?.() ?? null;
+}
+
 /**
  * `repo`, with the versions in `list` fetched (by `fetch`) before anything reads them, and their sizes and kinds said
  * from the list. Fetched versions are written into the repository as any object is, checked against their ids, and

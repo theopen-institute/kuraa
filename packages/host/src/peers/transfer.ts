@@ -13,6 +13,8 @@ import { SPACES } from '../spaces.js';
 import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { dataRefspec } from './data.js';
+import { askVersions, MAX_ASKED, serveVersions, VERSIONS_SERVICE, VERSIONS_VERSION, type VersionAnswer, type VersionAsked, type VersionsKind } from './pastVersions.js';
+import type { FetchVersions } from '../letGo.js';
 
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
 export const PEER_SPACES = 'refs/kuraa/peer-spaces/';
@@ -75,10 +77,13 @@ export class GitTransfer {
    */
   serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
     // Not for a device out since it was let in (isOut), while it is let go of.
-    if (!link.accepted || this.ctx.isOut(link.key) || (service !== 'git-upload-pack' && service !== PACK_SERVICE)) return void stream.destroy();
+    const ours = service === PACK_SERVICE || service === VERSIONS_SERVICE;
+    if (!link.accepted || this.ctx.isOut(link.key) || (service !== 'git-upload-pack' && !ours)) return void stream.destroy();
     // Git's protocol where there is no git program to serve it (a phone, 0263): refused at once, so the asking git ends
     // (and its device, told by this one's hello that it serves no git, asks for packs).
-    if (service !== PACK_SERVICE && !hasGitProgram(this.ctx.git())) return void stream.destroy();
+    if (!ours && !hasGitProgram(this.ctx.git())) return void stream.destroy();
+    // Past versions only from a whole copy (0745): a device that let go of some would fetch them for another.
+    if (service === VERSIONS_SERVICE && !this.ctx.can(this.ctx.myKey(), 'wholeCopy')) return void stream.destroy();
     // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
     const running = this.uploads.get(link.key) ?? 0;
     if (running >= MAX_UPLOADS) return void stream.destroy();
@@ -87,9 +92,12 @@ export class GitTransfer {
     this.uploads.set(link.key, running + 1);
     // A pack of Kuraa's own (packs.ts): the refs it may not fetch hidden as git hides them, nothing they alone reach
     // sent. Else git's: protocol v0, the refs hidden, fetching by id refused (gitProgram.ts, uploadPackArgs).
+    const hidden = this.ctx.hiddenRefs(link.key);
     const serving = service === PACK_SERVICE
-      ? servePack(this.ctx.git(), stream, { hidden: this.ctx.hiddenRefs(link.key) })
-      : this.ctx.git().serveFetch(stream, { hidden: this.ctx.hiddenRefs(link.key) });
+      ? servePack(this.ctx.git(), stream, { hidden })
+      : service === VERSIONS_SERVICE
+        ? serveVersions(this.ctx.git(), stream, { hidden })
+        : this.ctx.git().serveFetch(stream, { hidden });
     void serving.catch((e: Error) => {
       if (!this.ctx.closing()) this.ctx.log(`peers: ${e.message}`);
       // Whatever went wrong, the asking end is told by the stream's end, never left waiting for what will not come.
@@ -99,6 +107,42 @@ export class GitTransfer {
       if (left > 0) this.uploads.set(link.key, left);
       else this.uploads.delete(link.key);
     });
+  }
+
+  /**
+   * Ask the whole copies this device is linked to about versions (0745), each in turn, until every one is answered
+   * `has`: the answer for each, and for `get` its bytes. A whole copy that cannot be reached, or refuses, is passed
+   * over. Empty where none is linked now.
+   */
+  async askWholeCopies(kind: VersionsKind, items: VersionAsked[]): Promise<{ answers: Map<string, VersionAnswer & { from: string }>; bytes: Map<string, Buffer> }> {
+    const answers = new Map<string, VersionAnswer & { from: string }>();
+    const bytes = new Map<string, Buffer>();
+    const copies = [...this.ctx.links().values()].filter((l) => l.accepted && !l.closed && !this.ctx.isOut(l.key) && this.ctx.can(l.key, 'wholeCopy'));
+    for (const link of copies) {
+      const left = items.filter((i) => !answers.get(i.oid)?.has);
+      for (let at = 0; at < left.length; at += MAX_ASKED) {
+        const some = left.slice(at, at + MAX_ASKED);
+        try {
+          const got = await askVersions(link.openGit(VERSIONS_SERVICE, VERSIONS_VERSION), kind, some, { maxBytes: this.maxBytes(), timeoutMs: 10 * 60_000 });
+          for (const a of got.answers) if (a.has || !answers.has(a.oid)) answers.set(a.oid, { ...a, from: link.key });
+          for (const [o, b] of got.bytes) bytes.set(o, b);
+        } catch (e) {
+          if (!this.ctx.closing()) this.ctx.log(`peers: versions from ${link.key.slice(0, 8)}: ${(e as Error).message}`);
+          break;
+        }
+      }
+    }
+    return { answers, bytes };
+  }
+
+  /** Where this device's past versions let go of are fetched from: the whole copies it is linked to; none, null. */
+  versionSource(): FetchVersions | null {
+    const any = [...this.ctx.links().values()].some((l) => l.accepted && !l.closed && this.ctx.can(l.key, 'wholeCopy'));
+    if (!any) return null;
+    return async (wanted) => {
+      const { bytes } = await this.askWholeCopies('get', wanted.map(({ oid, item }) => ({ space: item.space, commit: item.commit, path: item.path, oid })));
+      return bytes;
+    };
   }
 
   private readonly fetches = new Map<string, Promise<boolean>>();

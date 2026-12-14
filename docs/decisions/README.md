@@ -52,7 +52,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 48 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
-- [How Kuraa is made](#how-kuraa-is-made): 48 records
+- [How Kuraa is made](#how-kuraa-is-made): 49 records
 - [Open](#open): 40 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
@@ -911,7 +911,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0265](0265-the-host-under-bare-in-the-tests.md) | The host under Bare, in the tests | done |
 | [0272](0272-every-release-from-its-candidate.md) | Every release from its candidate branch | done; changed by [0341](0341-a-release-commit-checked-for-its-version.md), [0416](0416-a-release-starts-by-pushing-main.md) |
 | [0295](0295-ci-for-libgit2-before-its-pin.md) | CI for libgit2, before its pin and on every platform | done; changed by [0337](0337-libgit2-checks-by-the-pin-and-what-they-reach.md) |
-| [0308](0308-testflight-from-the-release.md) | TestFlight from the release | done |
+| [0308](0308-testflight-from-the-release.md) | TestFlight from the release | done; changed by [0758](0758-testflight-after-the-release.md) |
 | [0335](0335-the-reviews-small-fixes.md) | The review's small fixes | done |
 | [0337](0337-libgit2-checks-by-the-pin-and-what-they-reach.md) | libgit2 in Check: the pinned build, and only where a push reaches its tests | done |
 | [0341](0341-a-release-commit-checked-for-its-version.md) | A release commit checked for its version; flaky tests said, and fixed by the release | done |
@@ -929,13 +929,14 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0580](0580-tests-leave-the-keychain-alone.md) | The tests leave your Keychain alone | done |
 | [0582](0582-pnpm-dev-reads-your-settings.md) | `pnpm dev` reads your settings | done |
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
-| [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done |
+| [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done; changed by [0758](0758-testflight-after-the-release.md) |
 | [0684](0684-ci-s-longest-jobs-in-parts.md) | CI's longest jobs in parts | done |
 | [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md) |
 | [0704](0704-what-the-records-leave-open.md) | What the records leave open, in one list | done |
 | [0707](0707-kuraa-under-the-agpl.md) | Kuraa under the GNU AGPL, with a permission for app stores | done |
 | [0725](0725-a-release-on-main-not-tested-again.md) | A release on main not tested again | done |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
+| [0758](0758-testflight-after-the-release.md) | TestFlight after the release | done |
 
 ## Open
 

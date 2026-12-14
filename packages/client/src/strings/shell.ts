@@ -297,7 +297,7 @@ export const shellStrings = {
     leaveAlone: (name: string) => `No one else is in ${quote(name)}, so there is no one to leave it to. To be rid of it, use Delete this workspace…`,
     /** Founding the workspace again in the place of an owner who lost their identity (0688). */
     /** 0753: beside Claim ownership…, what it is. */
-    claimAbout: 'For when the owner lost their identity, or the workspace needs a new owner. Claiming ownership starts a new beginning of this workspace with you its owner: your copy goes its own way, with its files and history. Everyone else stays where they are unless they choose to join your claim, by an invite link from you; their places are offered back as they join. The dialog takes you through it step by step.',
+    claimAbout: 'For when the owner lost their identity key, or the workspace needs a new owner. Claiming ownership starts a new beginning of this workspace with you its owner: your copy goes its own way, with its files and history. Everyone else stays where they are unless they choose to join your claim, by an invite link from you; their places are offered back as they join. The dialog takes you through it step by step.',
     leaveWorkspace: 'Leave this workspace…',
     leaveTitle: 'Take yourself out of this workspace; everyone in it is told',
     leaveAbout: 'You are taken out, on all your computers, and everyone is told. You keep your copy; someone can invite you back.',

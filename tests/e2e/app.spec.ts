@@ -291,9 +291,9 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
   await expect(confirm).toHaveText('Block Ada’s iPhone only');
   // Another identity's recovery key: refused before anything is done.
   await dialog.getByTestId('remove-device-key').fill('kuraa-recovery:someone');
-  await expect(confirm).toHaveText('Block Ada’s iPhone and recover my identity');
+  await expect(confirm).toHaveText('Block Ada’s iPhone and recover my identity key');
   await confirm.click();
-  await expect(dialog.getByTestId('remove-device-error')).toHaveText('That recovery key is another identity’s.');
+  await expect(dialog.getByTestId('remove-device-error')).toHaveText('That recovery key is someone else’s.');
   expect(calls.map((c) => c.path)).toEqual(['/recover/preview']);
 
   // Hers: the other devices listed, kept; the old laptop unticked, doubted too.
@@ -304,7 +304,7 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
 
   // Blocked with new secrets, then recovered keeping only the iPad's key, the one left ticked (0708).
   const done = page.getByTestId('remove-device-recovered');
-  await expect(done).toContainText('Ada’s iPhone is blocked, and your identity recovered');
+  await expect(done).toContainText('Ada’s iPhone is blocked, and your identity key recovered');
   expect(calls.slice(1)).toEqual([
     { path: '/recover/preview', body: { line: 'kuraa-recovery:ada' } },
     { path: '/revoke', body: { key: IPHONE, elsewhere: true } },
@@ -316,7 +316,7 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
   await expect(done.getByTestId('remove-device-recovery-removed')).toBeVisible();
   await done.getByTestId('remove-device-done').click();
   await expect(done).toHaveCount(0);
-  await expect(page.getByTestId('person-status')).toHaveText('Ada’s iPhone is blocked, and your identity recovered.');
+  await expect(page.getByTestId('person-status')).toHaveText('Ada’s iPhone is blocked, and your identity key recovered.');
 });
 
 test('a device lost or stolen, its recovery key still on this device: used without asking (0435)', async ({ page }) => {
@@ -420,7 +420,7 @@ test('a device lost or stolen that never held your identity: removed, with no re
   await page.getByTestId('remove-device:Ada’s iPhone').click();
   const dialog = page.getByTestId('remove-device-dialog');
   await dialog.getByTestId('remove-device-elsewhere').check();
-  await expect(dialog.getByTestId('remove-device-key-only')).toContainText('Ada’s iPhone never held your identity');
+  await expect(dialog.getByTestId('remove-device-key-only')).toContainText('Ada’s iPhone never held your identity key');
   await expect(dialog.getByTestId('remove-device-recover')).toHaveCount(0);
   await expect(dialog.getByTestId('remove-device-confirm')).toHaveText('Remove Ada’s iPhone');
   await dialog.getByTestId('remove-device-confirm').click();

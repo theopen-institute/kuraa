@@ -14,7 +14,7 @@ export const settingsStrings = {
      * The welcome where this device keeps your work (0640): what Kuraa is, in place of a question asked by no one.
      * Your identity is made here as the welcome is saved (0637).
      */
-    welcomeAbout: 'Your writing is kept on this device. Kuraa syncs it directly with your other devices and with the people you share a workspace with. No account is needed: your identity is made here.',
+    welcomeAbout: 'Your writing is kept on this device. Kuraa syncs it directly with your other devices and with the people you share a workspace with. No account is needed: your identity key is made here.',
     /** Above your name, email and colour in the welcome (0640). */
     welcomeYou: 'How others see you',
     /** Your recovery key, made with your identity and on this device only (0577). */
@@ -51,9 +51,9 @@ export const settingsStrings = {
     haveKuraaAbout: 'With four words from it.',
     signInQuestion: 'Sign in from another device',
     useServer: 'Use a server account',
-    useServerAbout: 'With a passkey, on a server that keeps your identity.',
-    useServerHow: 'A server that offers accounts keeps your identity for you. Type its address: its page opens in your browser, where you sign in, or make an account, with a passkey.',
-    signInAbout: 'On the device holding your identity, open Settings › You › Add a device…, and type the four words shown here.',
+    useServerAbout: 'With a passkey, on a server that keeps your identity key.',
+    useServerHow: 'A server that offers accounts keeps your identity key for you. Type its address: its page opens in your browser, where you sign in, or make an account, with a passkey.',
+    signInAbout: 'On the device holding your identity key, open Settings › You › Add a device…, and type the four words shown here.',
     signingIn: 'Signing in…',
     signInNone: 'Nothing arrived that signs you in. Try again with new words.',
     newHere: 'I am new to Kuraa',
@@ -100,19 +100,6 @@ export const settingsStrings = {
     workspace: 'Workspace',
     /** This device's features (0417 §10) and the host's settings, one section (0485). */
     host: 'Host',
-    /** Each section's first line: who its settings apply to, and where they are kept (0169). */
-    youScope: 'Applies to you alone. Kept on this device, not shared or synced.',
-    /** Where your settings follow you (0205); a setting can still be set differently on one device (0241). */
-    youScopeKept: 'Applies to you, on every device of yours.',
-    youHelpKept: 'Changes here reach your other devices; to set one differently on this device, point at it.',
-    /** Where your settings are only read, as the Kuraa app on that computer keeps them (0582: pnpm dev). */
-    youScopeRead: 'Applies to you. Read as the Kuraa app on this computer keeps it; changes here stay in this browser.',
-    youHelpRead: 'Your settings are read as the Kuraa app on this computer keeps them, and never changed from here: change one in the app for it to reach your other devices.',
-    documentScope: (name: string) => `Applies to everyone who opens ${quote(name)}. Saved in the file.`,
-    workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Settings kept in the workspace.`,
-    hostScope: 'Applies to this computer, whoever uses it, in every workspace on it.',
-    hostElsewhere: 'This device’s features are changed here. The host’s settings apply to everyone using it; only whoever runs it can change them.',
-    hostHelp: 'This device’s features (its menu bar, pop-up menus, taps and notifications) are on or off for this device only. The host is what keeps your workspaces, syncs them and runs code: in the Kuraa app, Kuraa on this computer; in a browser, the server it is signed in to.',
     /** Beneath Host in the list: whose it is. */
     thisComputer: 'This computer',
     elsewhere: 'Shown only',
@@ -131,8 +118,6 @@ export const settingsStrings = {
     /** Settings › Acknowledgments (0267): the open-source projects Kuraa is built on; nothing to set there. */
     acknowledgments: 'Acknowledgments',
     acknowledgmentsAbout: 'Open source',
-    acknowledgmentsScope: 'Kuraa is built on the work of these open-source projects, with thanks to everyone who makes them.',
-    acknowledgmentsHelp: 'The larger projects only, each used under the licence named beside it.',
     engines: 'Languages',
   }, 'sections'),
 
@@ -346,7 +331,7 @@ export const settingsStrings = {
       vouch: 'Devices said to be someone’s',
       signs: 'Keys the devices sign with',
       'revoke-key': 'Devices taken out',
-      'key-event': 'Changes to people’s identities',
+      'key-event': 'Changes to people’s identity keys',
       policy: 'Changes to people and permissions',
       base: 'Orders begun',
       link: 'Invite links',
@@ -354,7 +339,7 @@ export const settingsStrings = {
       secret: 'Keys made anew after a removal',
       rekey: 'Which of those keys counts',
       ack: 'Devices saying what they hold',
-      continues: 'Lost identities carried on',
+      continues: 'Lost identity keys carried on',
       founded: 'The workspace founded again',
     } as Record<string, string>,
     people: 'People and permissions',
@@ -419,7 +404,7 @@ export const settingsStrings = {
     workspaceMayNot: 'Only someone who may change the workspace’s settings turns its features on and off.',
     onlyEditor: 'The only editor in use: documents would have nothing to open them. Turn another on first.',
     /** A component the server keeping your identity set always on or off (0699). */
-    setByServer: (server: string) => `Set by ${server || 'the server keeping your identity'}, while it keeps your identity`,
+    setByServer: (server: string) => `Set by ${server || 'the server keeping your identity key'}, while it keeps your identity key`,
     /** A feature the workspace has on that this host lacks (0201). */
     featureMissing: 'On for this workspace, but this host doesn’t have it: it does nothing here.',
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */
@@ -578,10 +563,6 @@ export const settingsStrings = {
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',
-    /** Shown to whoever may not change the host's settings. */
-    setBy: 'Whoever runs the host decides which components it has, and what it lets code do.',
-    /** Shown to its owner. */
-    ownerSets: 'Which components the host has is decided as it starts (--engine, --env and --component). Each workspace turns features on for itself.',
     notSandboxed: ' · not sandboxed',
     unavailable: (why: string) => `Not available: ${why}`,
     noEnvironment: 'No environment is loaded, so no code runs here.',

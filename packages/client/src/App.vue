@@ -2008,7 +2008,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :theme-editors="themeEditors"
       :slot-offers="fh.slotOffers.value"
       :set-slot="fh.setSlot"
-      :you-read-only="you.readOnly.value"
       :you-here="you.kept.value && !you.readOnly.value ? { on: Object.keys(you.here.value) as YouKey[], yours: you.everywhere.value, toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
       @save-settings="(s: Partial<Settings>) => useSettings({ ...settings, ...s })"

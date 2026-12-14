@@ -262,9 +262,9 @@ function nameFor(o: { heading: string; about: string; name?: string; label: stri
 
 const ASKED_FOR: Record<AskShown['for'], string> = {
   'sign-in': 'sign in to your account here',
-  act: 'make a change with your identity, which this server keeps',
-  'move-in': 'move its identity here, to an account of its own',
-  'move-out': 'take your identity off this server, into the app',
+  act: 'make a change with your identity key, which this server keeps',
+  'move-in': 'move its identity key here, to an account of its own',
+  'move-out': 'take your identity key off this server, into the app',
   email: 'give your account a new email address',
 };
 
@@ -290,7 +290,7 @@ function passkeyByLink(proof: string): void {
       el('h1', { textContent: 'Passkey added' }),
       el('p', { className: 'muted', textContent: `It signs in to your account on ${server.name} (${r.email}) from now on. You can close this page.` }),
       // Added by mail on a server that keeps no copy to open your identity by (0709): it signs in, and opens nothing.
-      r.locked ? el('p', { className: 'muted', textContent: 'It cannot unlock your identity here, as it was added by mail: to approve what Kuraa does as you, use a passkey you had, or add one from a device of yours.' }) : null,
+      r.locked ? el('p', { className: 'muted', textContent: 'It cannot unlock your identity key here, as it was added by mail: to approve what Kuraa does as you, use a passkey you had, or add one from a device of yours.' }) : null,
     );
   });
   show(
@@ -470,7 +470,7 @@ const appLink = (): string => `kuraa://settings?section=you&open=add-browser&ser
 function fromApp(): void {
   show(
     el('h1', { textContent: `Use ${server.name} from this browser` }),
-    el('p', {}, 'In the Kuraa app, on the device keeping your identity, open ', el('strong', { textContent: 'Settings › You › Add a device… › A browser, on a server' }), ' and give it this server’s address:'),
+    el('p', {}, 'In the Kuraa app, on the device keeping your identity key, open ', el('strong', { textContent: 'Settings › You › Add a device… › A browser, on a server' }), ' and give it this server’s address:'),
     el('p', { className: 'key', textContent: location.origin }),
     el('p', {}, el('a', { href: appLink(), textContent: 'Open it in the Kuraa app', dataset: { testid: 'auth-open-app' } }), ' (on this computer).'),
     el('p', { className: 'muted', textContent: 'It makes this server one of your devices, and gives you a link: open it in this browser to make a passkey here. If you run the server, or are one of its admins, it is under Settings › You › Your servers there.' }),
@@ -500,7 +500,7 @@ function byAccount(): void {
   }), { link: true, testid: 'auth-account-email' });
   show(
     el('h1', { textContent: `Sign in to ${server.name}` }),
-    el('p', { className: 'muted', textContent: `With the passkey of your account on ${server.name}, which keeps your identity.` }),
+    el('p', { className: 'muted', textContent: `With the passkey of your account on ${server.name}, which keeps your identity key.` }),
     el('div', { className: 'stack' }, use, err),
     // A passkey made on a shared computer would stay there for the next person.
     shared ? el('p', { className: 'muted', textContent: 'On a shared computer, use a passkey on your phone or a security key.' }) : byAddress,
@@ -535,10 +535,10 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
   });
   show(
     el('h1', { textContent: `${heading}, ${name}` }),
-    el('p', {}, el('strong', { textContent: 'Save your recovery key.' }), ' If you lose your account, it gets your identity back, in the Kuraa app. It is shown only now: this server never had it.'),
+    el('p', {}, el('strong', { textContent: 'Save your recovery key.' }), ' If you lose your account, it gets your identity key back, in the Kuraa app. It is shown only now: this server never had it.'),
     el('p', { className: 'key', textContent: line, dataset: { testid: 'auth-recovery-key' } }),
     el('div', { className: 'row' }, copy, download),
-    el('p', { className: 'muted', textContent: 'Keep it somewhere safe, such as a password manager or a printout. Anyone who has it can take over your identity.' }),
+    el('p', { className: 'muted', textContent: 'Keep it somewhere safe, such as a password manager or a printout. Anyone who has it can take over your identity key.' }),
     el('label', { className: 'check' }, saved, 'I’ve saved it somewhere safe'),
     el('div', { className: 'stack' }, open, err),
   );

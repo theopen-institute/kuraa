@@ -41,7 +41,7 @@ async function openSettingsAt(page: Page, section: 'you' | 'host' | 'components'
   await openSettings(page);
   await page.getByTestId('settings-tab-you').click();
   await page.getByTestId(`settings-tab-${section}`).click();
-  await expect(page.getByTestId('settings-scope')).toBeVisible();
+  await expect(page.getByTestId('settings-title')).toHaveText({ you: 'You', host: 'Host', components: 'Components' }[section]);
 }
 
 const box = (page: Page, name: string) => page.getByTestId('settings-window').getByRole('checkbox', { name, exact: true });
@@ -65,10 +65,6 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(page.getByTestId('components')).toBeHidden();
     await page.getByTestId('settings-tab-components').click();
     await expect(page.getByTestId('settings-title')).toHaveText('Components');
-    // What more there is to say, behind its (?) (0152), shown on pointing (0160).
-    await page.getByTestId('settings-scope').getByTestId('help-tip').hover();
-    await expect(page.getByTestId('settings-scope')).toContainText('Whoever runs the host decides which components it has');
-    await expect(page.getByTestId('settings-scope')).not.toContainText('--format');
     // A tab for each level a feature is switched at (0614, after 0592's parts), the filter gone: You, where it opens;
     // Workspace, how the workspace is organised; Device, this device's. Only the tab shown is in the page.
     const tabs = await page.getByTestId('component-tabs').locator('[data-testid^="components-tab:"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));

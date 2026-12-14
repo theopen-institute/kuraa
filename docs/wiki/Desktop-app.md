@@ -37,7 +37,9 @@ builds it only.
 (the host's log, which it also keeps in `~/Library/Logs/kuraa/kuraa.log`, and the app's own messages), and so is each
 page's console (`console.log`, warnings, errors and uncaught errors, each line starting `[page main]`), which otherwise
 only the Web Inspector shows (⌥⌘J). Ctrl-C quits the app as Quit does, saving and committing first; a second Ctrl-C
-leaves it running without its output. The pages' consoles reach the terminal because the app is started with
+leaves it running without its output. **r** rebuilds: it quits the app the same way, builds local `main` again (as it
+is by then, so what was merged meanwhile is in it; a build after the first is quicker) and runs the new build in the
+same terminal. A build that fails leaves the app closed and waits: r tries again, Ctrl-C leaves. The pages' consoles reach the terminal because the app is started with
 `KURAA_PAGE_CONSOLE=1`, which works for any build run from a terminal (`KURAA_PAGE_CONSOLE=1 Kuraa.app/Contents/MacOS/Kuraa`).
 
 **`pnpm edge:ios`** does the same for the iPhone (`scripts/edge-ios.mjs`): it builds local `main` in a worktree of its

@@ -1,7 +1,7 @@
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
 import { describe, expect, it } from 'vitest';
-import { openSealed, p256Signer, refusal, sign, SignRefused } from '../src/signer.js';
+import { epochId, makeEpochKey, openBack, openBlock, openLockboxWith, openSealed, p256Signer, refusal, sealBack, sealBlock, sealLockbox, sign, signer, SignRefused, type EpochKey } from '../src/signer.js';
 import { signedText } from '@kuraa-writer/kernel/signed';
 
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
@@ -58,5 +58,69 @@ describe('the signer (0742, step 1): a key signs only what its role says', () =>
     sealed.writeUInt8(sealed.readUInt8(sealed.length - 1) ^ 1, sealed.length - 1);
     expect(openSealed({ publicKey: pk, secretKey: sk }, sealed)).toBeNull();
     expect(openSealed({ publicKey: pk, secretKey: sk }, Buffer.alloc(3))).toBeNull();
+  });
+
+  it('names a key by its public half: one it does not hold, it signs with for no one', () => {
+    const k = crypto.keyPair();
+    expect(() => sign('device', { publicKey: k.publicKey, held: true }, signedText('kuraa-policy', 'w'))).toThrow(/no key/);
+    sign('device', k, signedText('kuraa-policy', 'w'));
+    expect(crypto.verify(Buffer.from(signedText('kuraa-policy', 'w')), sign('device', { publicKey: k.publicKey, held: true }, signedText('kuraa-policy', 'w')), k.publicKey)).toBe(true);
+  });
+});
+
+describe('a space’s epoch keys in the signer (0743, step 1b)', () => {
+  const WS = 'ab'.repeat(16);
+  const SPACE = 'cd'.repeat(16);
+  const boxPair = () => {
+    const publicKey = Buffer.alloc(sodium.crypto_box_PUBLICKEYBYTES);
+    const secretKey = Buffer.alloc(sodium.crypto_box_SECRETKEYBYTES);
+    sodium.crypto_box_keypair(publicKey, secretKey);
+    return { publicKey, secretKey };
+  };
+
+  it('are made inside it, named by their epoch, and never given back', () => {
+    const key = makeEpochKey(WS, SPACE);
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(signer().kind).toBe('in-host');
+    expect(makeEpochKey(WS, SPACE)).not.toBe(key);
+  });
+
+  it('open from a lockbox only with its box key, and only as the epoch they are said to be', () => {
+    const key = makeEpochKey(WS, SPACE);
+    const b = boxPair();
+    const sealed = sealLockbox(key, b.publicKey.toString('hex'));
+    expect(openLockboxWith(b, sealed, WS, SPACE, key)).toBe(key);
+    expect(openLockboxWith(boxPair(), sealed, WS, SPACE, key)).toBeNull();
+    // The same key said to be another epoch's (another space's): refused.
+    expect(openLockboxWith(b, sealed, WS, 'ef'.repeat(16), key)).toBeNull();
+    expect(openLockboxWith(b, sealed, WS, SPACE, makeEpochKey(WS, SPACE))).toBeNull();
+  });
+
+  it('seal an earlier one, opened only by the later and only bound as it was', () => {
+    const earlier = makeEpochKey(WS, SPACE);
+    const later = makeEpochKey(WS, SPACE);
+    const ad = Buffer.from('bound');
+    const back = sealBack(later, earlier, ad);
+    expect(openBack(later, back, ad, WS, SPACE, earlier)).toBe(earlier);
+    expect(openBack(later, back, Buffer.from('other'), WS, SPACE, earlier)).toBeNull();
+    expect(openBack(makeEpochKey(WS, SPACE), back, ad, WS, SPACE, earlier)).toBeNull();
+    expect(openBack('00'.repeat(32) as EpochKey, back, ad, WS, SPACE, earlier)).toBeNull();
+  });
+
+  it('seal a pack block in place, opened only by its epoch at its place', () => {
+    const key = makeEpochKey(WS, SPACE);
+    const plain = Buffer.from('a pack block');
+    const body = Buffer.from(plain);
+    const seal = sealBlock(key, Buffer.from('place 1'), body);
+    expect(body.equals(plain)).toBe(false);
+    expect(openBlock(key, Buffer.from('place 2'), Buffer.from(body), seal)).toBe(false);
+    expect(openBlock(makeEpochKey(WS, SPACE), Buffer.from('place 1'), Buffer.from(body), seal)).toBe(false);
+    expect(openBlock(key, Buffer.from('place 1'), body, seal)).toBe(true);
+    expect(body.equals(plain)).toBe(true);
+    expect(() => sealBlock('00'.repeat(32) as EpochKey, Buffer.from('p'), Buffer.from('x'))).toThrow(SignRefused);
+  });
+
+  it('name each epoch as the host’s records do', () => {
+    expect(epochId(WS, SPACE, Buffer.alloc(32))).toMatch(/^[0-9a-f]{64}$/);
   });
 });

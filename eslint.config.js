@@ -20,8 +20,8 @@ const BROWSER_STORAGE = ['globalThis', 'window', 'self'].flatMap((object) => ['l
 // A secret key used to sign or to open a sealed box, by the names the host and the server give those libraries (0742).
 const SECRET_KEY_USE = [
   ...['crypto', 'hcrypto', 'hypercoreCrypto', 'p256', 'ed25519'].map((object) => ({ object, property: 'sign' })),
-  ...['crypto_sign', 'crypto_sign_detached', 'crypto_box_seal_open', 'crypto_box_open', 'crypto_box_open_easy'].map((property) => ({ object: 'sodium', property })),
-].map((r) => ({ ...r, message: 'A secret key signs, or opens what was sealed to it, only in signer.ts (sign, signHex, openSealed: decision 0742), which reads what it signs.' }));
+  ...['crypto_sign', 'crypto_sign_detached', 'crypto_box_seal_open', 'crypto_box_open', 'crypto_box_open_easy', ...['', '_detached'].flatMap((d) => [`crypto_aead_xchacha20poly1305_ietf_encrypt${d}`, `crypto_aead_xchacha20poly1305_ietf_decrypt${d}`])].map((property) => ({ object: 'sodium', property })),
+].map((r) => ({ ...r, message: 'A secret key signs, or opens what was sealed to it, only in the signer (signer.ts asks it: sign, openSealed, sealBlock …; decision 0743), which reads what it signs.' }));
 // A format's package (0428: format-kit, the format contract, is no format: `@kuraa-writer/format-*` but format-kit).
 const restrictRegex = (regex, message) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex, message }] }] });
 const FORMAT_PACKAGE = '^@kuraa-writer/format-(?!kit(/|$))';
@@ -489,10 +489,11 @@ export default tseslint.config(
     },
   },
   {
-    // The one place a secret key signs or opens what was sealed to it (0742, step 1): signer.ts, which reads each
-    // message before it signs it, and which the later steps move out of the host's process. With the rule above.
+    // The one place a secret key signs, opens what was sealed to it or seals with a space's key (0743, step 1): the
+    // signer (signerCore.ts in the host; signer.ts asks it), which reads each ask before it answers, and which the
+    // later steps move out of the host's process. With the rule above.
     files: ['packages/host/src/**', 'packages/server/src/**'],
-    ignores: ['packages/host/src/signer.ts'],
+    ignores: ['packages/host/src/signerCore.ts'],
     rules: { 'no-restricted-properties': ['error', ...BROWSER_STORAGE, ...SECRET_KEY_USE] },
   },
   {

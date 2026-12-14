@@ -42,7 +42,7 @@ export interface Shown {
   listing: VoiceListing;
   /** Every voice listed, for now (the player's More voices…, until it closes). */
   everyVoice: boolean;
-  /** Why the voice could not read, the player left open to choose another (0783): until it reads again, or closes. */
+  /** Why the voice could not read, the player left open to choose another (0785): until it reads again, or closes. */
   failed: string | null;
 }
 
@@ -523,7 +523,7 @@ export class Reader {
 
   /**
    * The voice could not say what it was given: the reading stopped, but the player left open, saying why, so that
-   * another voice can be chosen there (0783). Closed, it would offer nothing but ▶ again, the same voice refusing again
+   * another voice can be chosen there (0785). Closed, it would offer nothing but ▶ again, the same voice refusing again
    * (a library voice on a free plan); and said in a notice, the notice would lie over the player's voices.
    */
   private failed(e: unknown): void {

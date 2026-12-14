@@ -3,7 +3,7 @@ status: done
 area: research
 changes: [0254]
 ---
-# 0783 · A voice its account cannot use
+# 0785 · A voice its account cannot use
 
 > Changes [0254](0254-read-aloud-and-voices.md)'s player: a voice that fails no longer closes it; and a voice its
 > account cannot use now is listed as such, and never chosen for the person.

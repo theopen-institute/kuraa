@@ -32,7 +32,7 @@ export const S = {
   askYes: 'Send it',
   askNo: 'Not here',
   failed: (why: string) => `The voice could not read this: ${why}`,
-  /** Said in the player under why its voice could not read (0783). */
+  /** Said in the player under why its voice could not read (0785). */
   chooseAnother: 'Choose another voice to read on.',
   /** The player's list, where the setting leaves voices out (0721): all of them for now, and back. */
   moreVoices: (n: number) => `More voices… (${n})`,

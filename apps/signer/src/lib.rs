@@ -11,6 +11,7 @@ pub mod channel;
 pub mod files;
 pub mod roles;
 pub mod serve;
+pub mod signed;
 pub mod signer;
 pub mod wire;
 

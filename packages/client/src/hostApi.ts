@@ -8,7 +8,7 @@ import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState } from './hubApi.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -292,6 +292,8 @@ export class HostApi {
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
   /** You on this computer, through the host; null where it is not the host's to manage (one open to the network). */
   person() { return this.json<{ person: PersonInfo | null }>('/api/person').then((r) => r.person); }
+  /** What this device signed (0743, step 5); null where its signer keeps no list. */
+  personSigned() { return this.json<{ signed: SignedLogInfo | null }>('/api/person/signed').then((r) => r.signed); }
   revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
   personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
   personAgainHere() { return this.json('/api/person/again/here', { method: 'POST', body: '{}' }); }

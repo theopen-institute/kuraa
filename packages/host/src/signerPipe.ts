@@ -4,13 +4,13 @@
 // microseconds away. The asks and their frames are apps/signer/src/wire.rs's.
 import { closeSync, openSync, readSync, writeSync } from 'node:fs';
 import { programsHere } from './programs.js';
-import { SignRefused, type BlockSeal, type Role, type SignerBackend } from './signerCore.js';
+import { SignRefused, type BlockSeal, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
 
 const OK = 0;
 const REFUSED = 1;
 const NO = 2;
 
-const OP = { adopt: 1, forget: 2, sign: 3, open: 4, epochMake: 5, epochSealBack: 6, epochOpenBack: 7, lockboxSeal: 8, lockboxOpen: 9, blockSeal: 10, blockOpen: 11, hello: 12, holdFile: 13, makeFile: 14 } as const;
+const OP = { adopt: 1, forget: 2, sign: 3, open: 4, epochMake: 5, epochSealBack: 6, epochOpenBack: 7, lockboxSeal: 8, lockboxOpen: 9, blockSeal: 10, blockOpen: 11, hello: 12, holdFile: 13, makeFile: 14, signed: 15 } as const;
 
 /** Said where the signer cannot be reached, or has gone: nothing the host signs or opens can be done without it. */
 export class SignerGone extends Error {}
@@ -146,6 +146,17 @@ export class PipeSigner implements SignerBackend {
   holdFile(path: string, kind: 'sign' | 'box', publicKey: string): boolean | null {
     const out = this.ask(OP.holdFile, [path, kind, publicKey]);
     return out ? out[0]?.toString() === '1' : null;
+  }
+
+  signed(): SignedLog | null {
+    try {
+      const out = this.ask(OP.signed, []);
+      return out?.[0] ? (JSON.parse(out[0].toString()) as SignedLog) : null;
+    } catch (e) {
+      // An app from before step 5 keeps no log: it refuses the ask.
+      if (e instanceof SignRefused) return null;
+      throw e;
+    }
   }
 
   makeFile(path: string, kind: 'sign' | 'box', format: number, replace: boolean): string | null {

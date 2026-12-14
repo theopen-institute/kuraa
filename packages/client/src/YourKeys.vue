@@ -37,6 +37,7 @@ import ServerAccount from './ServerAccount.vue';
 import SignInOnServer from './SignInOnServer.vue';
 import SignOutDialog from './SignOutDialog.vue';
 import SubpanelLink from './SubpanelLink.vue';
+import SignedByDevice from './SignedByDevice.vue';
 import type { YouPlace } from './settingsWindow.js';
 
 const props = defineProps<{
@@ -155,10 +156,11 @@ async function loadPeople() {
 }
 
 /** A subpanel of your keys, if one is open: Add a device…, moving your identity (0454), or an account on a server (0611). */
-const sub = ref<'add' | 'move' | 'account' | null>(null);
+const sub = ref<'add' | 'move' | 'account' | 'signed' | null>(null);
 const subTitle = computed(() => {
   if (sub.value === 'add') return S.account.add.replace(/…$/, '');
   if (sub.value === 'move') return S.account.moveTitle;
+  if (sub.value === 'signed') return S.account.signedTitle;
   if (sub.value === 'account') {
     const m = accountAct.value;
     return m === 'email' ? S.serverAccount.changeEmailTitle : m === 'move-in' ? S.serverAccount.moveInTitle : m === 'move-out' ? S.serverAccount.moveOutTitle : S.serverAccount.title;
@@ -636,6 +638,7 @@ const vouchedOn = (k: string) => {
     </section>
 
     <!-- An account on a server (0611): signing in or making one, or Move… either way between it and this device. -->
+    <SignedByDevice v-if="sub === 'signed'" :api="api" />
     <section v-if="sub === 'account' && person?.account && accountAct" class="settings-part" data-testid="subpanel-account">
       <ServerAccount :account="person.account" :mode="accountAct!" :kept="account" :at="accountAt" :again="againAccount" @done="accountDone" />
     </section>
@@ -723,6 +726,7 @@ const vouchedOn = (k: string) => {
           </ul>
           <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
           <SubpanelLink v-if="me.identity.keyHere !== 'memory' && !account" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
+          <SubpanelLink :title="S.account.signed" :about="S.account.signedAbout" testid="open-signed" @open="sub = 'signed'" />
           <!-- The bridge between your control and a server's (0611): either way, as Move… is between your devices. -->
           <SubpanelLink v-if="accountMode === 'move-in'" :title="S.serverAccount.moveIn" :about="S.serverAccount.moveInAbout" testid="open-account-move-in" @open="sub = 'account'" />
           <SubpanelLink v-else-if="accountMode === 'move-out'" :title="S.serverAccount.moveOut" :about="S.serverAccount.moveOutAbout" testid="open-account-move-out" @open="sub = 'account'" />

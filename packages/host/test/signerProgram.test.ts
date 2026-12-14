@@ -37,6 +37,11 @@ describe.skipIf(!existsSync(bin))('the signer as a program the host starts (0743
       if (ask.signature === null) expect(() => s.sign(ask.role, name, b(ask.message))).toThrow(SignRefused);
       else expect(s.sign(ask.role, name, b(ask.message)).toString('hex')).toBe(ask.signature);
     }
+    // What it signed, kept there (step 5): each ask, refused or not.
+    const log = s.signed()!;
+    const asked = v.signs as { signature: string | null }[];
+    expect(log.recent).toHaveLength(asked.length);
+    expect(log.recent.map((e) => !!e.refused)).toEqual(asked.map((a) => a.signature === null));
   });
 
   it('makes a key in its file, which the host never reads, and holds it again from there', async () => {

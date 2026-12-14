@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
 use crate::roles::refusal;
+use crate::signed::Signings;
 
 /// Whose key signs (signerCore.ts, Role): an identity's, or a device's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +20,13 @@ pub enum Role {
 }
 
 impl Role {
+    pub fn name(self) -> &'static str {
+        match self {
+            Role::Identity => "identity",
+            Role::Device => "device",
+        }
+    }
+
     pub fn named(name: &str) -> Option<Role> {
         match name {
             "identity" => Some(Role::Identity),
@@ -101,6 +109,8 @@ pub struct Signer {
     signing: HashMap<String, SigningKey>,
     boxes: HashMap<String, crypto_box::SecretKey>,
     epochs: HashMap<String, Zeroizing<[u8; KEY]>>,
+    /// What it was asked to sign (step 5).
+    signed: Signings,
 }
 
 impl Signer {
@@ -193,14 +203,21 @@ impl Signer {
     }
 
     /// `message` signed by a key in a role, once read.
-    pub fn sign(&self, role: Role, key: &str, message: &[u8]) -> Result<[u8; 64], Refused> {
-        let Some(secret) = self.signing.get(key) else {
-            return Err(Refused(format!("Not signed: no key {}… is held here.", key.get(..8).unwrap_or(key))));
+    pub fn sign(&mut self, role: Role, key: &str, message: &[u8]) -> Result<[u8; 64], Refused> {
+        let refused = match self.signing.get(key) {
+            None => Some(format!("no key {}… is held here", key.get(..8).unwrap_or(key))),
+            Some(_) => refusal(role, message, key),
         };
-        if let Some(refused) = refusal(role, message, key) {
+        self.signed.add(role, message, key, refused.as_deref());
+        if let Some(refused) = refused {
             return Err(Refused(format!("Not signed: {refused}.")));
         }
-        Ok(secret.sign(message).to_bytes())
+        Ok(self.signing[key].sign(message).to_bytes())
+    }
+
+    /// What it was asked to sign since it started (signed.rs).
+    pub fn signed(&self) -> serde_json::Value {
+        self.signed.json()
     }
 
     /// What was sealed to a box key, opened: None where it does not open.

@@ -50,6 +50,18 @@ fn fields(message: &[u8]) -> (String, Option<String>) {
     (kind, parts.next().map(str::to_string))
 }
 
+/// A message's kind as the log of what was signed says it (signed.rs): its first field's printable characters, at most
+/// 40, or "unnamed" (signerCore.ts, kindSaid).
+pub fn kind_said(message: &[u8]) -> String {
+    let (kind, _) = fields(message);
+    let shown: String = kind.chars().filter(|c| ('\x21'..='\x7e').contains(c)).take(40).collect();
+    if shown.is_empty() {
+        "unnamed".into()
+    } else {
+        shown
+    }
+}
+
 fn key_of(role: Role) -> &'static str {
     match role {
         Role::Identity => "an identity's key",

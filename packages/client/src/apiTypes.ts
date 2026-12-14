@@ -228,6 +228,16 @@ export type PeersInfo =
  * What a workspace is made of, counted (0744), for its owner and admins: its records by kind, its history's versions,
  * its folder's files. Facts alone, as the host's health.ts reads them; what is wrong among them, workspaceHealth.ts says.
  */
+/**
+ * What this device signed (0743, step 5: GET /api/person/signed): its signer's log since it started, of this device's
+ * key and your identity's: counted by role, kind and key, and the last few hundred asks.
+ */
+export interface SignedLogInfo {
+  since: number;
+  counts: { role: 'identity' | 'device'; kind: string; key: string; signed: number; refused: number }[];
+  recent: { at: number; role: 'identity' | 'device'; kind: string; key: string; refused?: string }[];
+}
+
 export interface WorkspaceHealthInfo {
   records: {
     held: number;

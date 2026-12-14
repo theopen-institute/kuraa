@@ -148,6 +148,11 @@ signer refuses. So what it is asked, and what it shows before signing, are what 
    them and keeps them there (`keyStore` 1.2, by the C functions the crate exports), and its `get` gives none of them.
    Untried on a phone when built.
 5. **The identity's words** made by the signer, and the log of what the device signed in Settings › You.
+   *Built, the log:* each signer (the app's, the program, the host's own) counts every signature asked of it by role,
+   kind and key since it started, and keeps the last 300, refused or not, and why (`signed.rs`, `Signings` in
+   `signerCore.ts`; the ask `signed`). Settings › You › What this device signed… shows it, of this device's key and your
+   identity's alone, in words by what each kind is, with what was refused lately (`GET /api/person/signed`). An app from
+   before keeps none, and the page says so. *Not built:* the dialog's words made from the act.
 
 With 0073's release, as its *Decided* 8 says.
 

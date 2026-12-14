@@ -1,4 +1,4 @@
-// The causal diagram as Kuraa draws and changes it (0781): its numbers, and its changes to DAGitty's model. The model
+// The causal diagram as Kuraa draws and changes it (0784): its numbers, and its changes to DAGitty's model. The model
 // is DAGitty's library, which Kuraa does not carry (GPL): its tests run where this computer has it (downloaded, or
 // KURAA_DAGITTY), and are skipped elsewhere.
 import { readFileSync } from 'node:fs';

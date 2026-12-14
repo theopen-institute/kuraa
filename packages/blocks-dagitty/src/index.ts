@@ -1,4 +1,4 @@
-// DAGitty's causal diagrams (```dagitty), drawn and changed in the page (0475, 0781). A block's text is DAGitty's own
+// DAGitty's causal diagrams (```dagitty), drawn and changed in the page (0475, 0784). A block's text is DAGitty's own
 // language (`dag { smoking [exposure] cancer [outcome] smoking -> tar -> cancer }`). DAGitty's library reads it, writes
 // it again, lays it out and works out what it implies (what to adjust for, the paths that bias); Kuraa draws it, in the
 // document as in its editor, where the person changes it as in other drawing apps (editor.ts). Each change writes the

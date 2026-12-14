@@ -103,7 +103,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0436](0436-others-quietly-in-the-margin.md) | Others in a document, quietly: a monogram in the margin, a caret only while they type | done |
 | [0439](0439-text-colour-and-alignment-by-named-classes.md) | Text colour, background and alignment: named classes on Pandoc's spans and divs | done |
 | [0450](0450-no-hyphenation-on-screen.md) | No hyphenation on screen | done |
-| [0475](0475-a-dagitty-block-edited-from-its-drawing.md) | A DAGitty block, changed in its drawing | done; changed by [0781](0781-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) |
+| [0475](0475-a-dagitty-block-edited-from-its-drawing.md) | A DAGitty block, changed in its drawing | done; changed by [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) |
 | [0490](0490-peeks-over-the-page.md) | Peeks over the page: a side peek and a centre peek | done; changed by [0596](0596-a-links-one-peek.md) |
 | [0495](0495-math-typeset-in-the-editor.md) | Math typeset in the editor | done; changed by [0523](0523-katex-scoped-as-the-page-is-built.md) |
 | [0498](0498-callouts-theorems-proofs-and-epigraphs.md) | Callouts, theorems, proofs and epigraphs | done |
@@ -124,7 +124,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) | Formatting as you type set otherwise on its format's page | done |
 | [0671](0671-no-cover-by-chance-from-the-workspace.md) | No cover by chance from the workspace's pictures | done |
 | [0682](0682-a-new-document-left-empty-leaves-nothing.md) | A new document left empty leaves nothing | done |
-| [0781](0781-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) | A causal diagram drawn as other drawing apps draw | done |
+| [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) | A causal diagram drawn as other drawing apps draw | done |
 
 ## Formats and files
 

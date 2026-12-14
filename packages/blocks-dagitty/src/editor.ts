@@ -1,4 +1,4 @@
-// A causal diagram changed from its drawing (0781), as other drawing apps change theirs: double-click to add a
+// A causal diagram changed from its drawing (0784), as other drawing apps change theirs: double-click to add a
 // variable, named in place; drag from a dot on a variable to join it to another, or to empty space for a new one,
 // already joined; a toolbar beside what is selected says what it is and changes it; Delete removes, Enter renames, Esc
 // leaves. Beside it, what DAGitty works out of the model: what to adjust for, which paths bias, what can be tested.

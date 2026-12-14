@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-262 not decided and 389 left for later, in 292 records.
-263 not decided and 386 left for later, in 293 records.
+264 not decided and 389 left for later, in 294 records.
 
 - [Writing in the editor](#writing-in-the-editor): 32
 - [Formats and files](#formats-and-files): 67
@@ -119,13 +118,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A document opened again under the person (its room replaced, 0307) has no preview: the keys typed meanwhile are still held and typed in as it opens.
 - The test host lets go of a room one second after it is asked for if no one has joined (`dropMs` 1000, for the tests' speed): through a delay of 300 ms each way it never opens, asked again forever.
 
-### [0781](0781-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) A causal diagram drawn as other drawing apps draw
+### [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) A causal diagram drawn as other drawing apps draw
 
-*Not decided* ([Not decided](0781-a-causal-diagram-drawn-as-other-drawing-apps-draw.md#not-decided)):
+*Not decided* ([Not decided](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md#not-decided)):
 
 - Code and drawing side by side (Both, in the proposal): the block's header switches between them (0475 §3); showing both at once is the core's to do, for every renderer that edits.
 
-*Later* ([Later](0781-a-causal-diagram-drawn-as-other-drawing-apps-draw.md#later)):
+*Later* ([Later](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md#later)):
 
 - An arrow's bend dragged: a bend the text gives (`a -> b [pos="…"]`) is drawn, but cannot yet be changed in the drawing.
 - Several variables selected at once (a box dragged round them, Shift-click), to move or mark together.

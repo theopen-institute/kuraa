@@ -3,7 +3,7 @@ status: done
 area: editor
 changes: [0475]
 ---
-# 0781 · A causal diagram drawn as other drawing apps draw
+# 0784 · A causal diagram drawn as other drawing apps draw
 
 **Status: asked for by the owner (2026-12-14); built.** The owner: *"the interface for dagitty isn't very good. Look at
 how other diagram drawing apps work, and propose a better interface. It should be easy to build new diagrams in an

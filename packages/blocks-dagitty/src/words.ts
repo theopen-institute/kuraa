@@ -1,4 +1,4 @@
-// What the causal diagram's drawing and its editor say (0781).
+// What the causal diagram's drawing and its editor say (0784).
 import type { LinkKind, Role } from './model.js';
 
 export const W = {

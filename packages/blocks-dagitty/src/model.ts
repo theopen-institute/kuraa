@@ -1,4 +1,4 @@
-// A causal diagram's model, as DAGitty's library has it (0475, 0781): what Kuraa reads and changes of it. DAGitty
+// A causal diagram's model, as DAGitty's library has it (0475, 0784): what Kuraa reads and changes of it. DAGitty
 // parses the block's text, writes it again, lays it out and works out what it implies; Kuraa draws it and changes it.
 // Nothing here touches the page: it is the model alone, so that it can be tried without one.
 

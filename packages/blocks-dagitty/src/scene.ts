@@ -1,4 +1,4 @@
-// A causal diagram drawn (0781): the same drawing shown in the document and changed in its editor, so that it does not
+// A causal diagram drawn (0784): the same drawing shown in the document and changed in its editor, so that it does not
 // change its look as it is clicked. Its numbers (where each variable sits, how wide it is, where a link leaves it) are
 // worked out apart from the page, so they can be tried without one; `drawScene` makes them SVG.
 import { kindOf, LINK, linkKey, roleOf, type Analysis, type Edge, type Graph, type Role } from './model.js';

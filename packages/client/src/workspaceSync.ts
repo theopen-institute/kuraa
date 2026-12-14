@@ -102,7 +102,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   let layoutChosen: ((id: string) => void) | undefined;
   /** The menu as last opened lists the workspaces alone (0429: *Into ▾*): nothing to add, no Settings. */
   let workspacesOnly = false;
-  /** The menu as last opened has no Settings at its foot (0769): navigation draws its own button for it beside the menu's. */
+  /** The menu as last opened has no Settings at its foot (0770): navigation draws its own button for it beside the menu's. */
   let noSettings = false;
   const workspaceItems = (): MenuItem[] => {
     if (workspacesOnly) return hubItems({ chosen: layoutChosen, add: false });
@@ -111,7 +111,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     const more = layoutMenuItems.map((m, i): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}), divided: i === 0 && hubs.length > 0 }));
     // At its foot, Settings (0429: in place of the sidebar's ⚙), opened at You (0304), whatever is open: with the
     // layout's items, apart from the workspaces only where there are none; none where navigation has its own button
-    // for it (0769). Not the people signed in on this device (0479): the app's People menu and Settings › You have them.
+    // for it (0770). Not the people signed in on this device (0479): the app's People menu and Settings › You have them.
     if (noSettings) return [...hubs, ...more];
     const settings: MenuItem = { label: S.workspaceSwitcher.allSettings, run: () => ctx.openSettings({ section: 'you' }), testid: 'workspace-settings', divided: !more.length && hubs.length > 0 };
     return [...hubs, ...more, settings];

@@ -242,7 +242,7 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   await expect(page.getByTestId('search-input')).toHaveCount(0);
 
   // The header's menu: the workspaces, the open one checked; yours apart below them (the Library, 0177; Devices,
-  // 0181), not the files; no Settings at its foot, the gear beside it being that (0769).
+  // 0181), not the files; no Settings at its foot, the gear beside it being that (0770).
   await page.getByTestId('workspace-switcher').click();
   const library = menu.getByTestId('sidebar-view:library:library');
   const devices = menu.getByTestId('sidebar-view:devices:devices');
@@ -324,7 +324,7 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Files');
 });
 
-test('Settings from a gear beside the workspace\'s name (0590), not in its menu (0769; at its foot since 0429, at the sidebar\'s foot before, 0186) nor ＋\'s: opened at You (0304); the sidebar put away from its foot (0565)', async ({ page }) => {
+test('Settings from a gear beside the workspace\'s name (0590), not in its menu (0770; at its foot since 0429, at the sidebar\'s foot before, 0186) nor ＋\'s: opened at You (0304); the sidebar put away from its foot (0565)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
   await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
   await page.reload();
@@ -338,7 +338,7 @@ test('Settings from a gear beside the workspace\'s name (0590), not in its menu 
   await expect(page.getByTestId('context:settings')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  // Not in the name's menu (0769): the gear beside it is that.
+  // Not in the name's menu (0770): the gear beside it is that.
   await page.getByTestId('workspace-switcher').click();
   await expect(page.getByTestId('context-menu').getByTestId(/^workspace:/).first()).toBeVisible();
   await expect(page.getByTestId('context-menu').getByTestId('workspace-settings')).toHaveCount(0);

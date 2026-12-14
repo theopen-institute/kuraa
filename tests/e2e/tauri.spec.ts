@@ -91,7 +91,7 @@ async function openNotes(app: Launched): Promise<void> {
   await app.waitFor(inPage(`return shown($t('editor')) && ($t('status')?.textContent ?? '').includes('Connected');`), { timeout: 40_000 });
 }
 
-/** Settings, at You: the gear beside the workspace's name (0590; the name's menu's Settings… before, 0769), You clicked to be sure it is open. */
+/** Settings, at You: the gear beside the workspace's name (0590; the name's menu's Settings… before, 0770), You clicked to be sure it is open. */
 async function openSettings(app: Launched): Promise<void> {
   // The gear pressed again while Settings has not opened: on a busy Windows runner a first click can come before the
   // header listens.

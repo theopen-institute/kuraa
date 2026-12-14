@@ -366,7 +366,7 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   await page.keyboard.press('Escape');
 
   await page.getByTestId('show-navigation').tap();
-  // The gear beside the workspace's name (0590; its menu's Settings… before, 0769), then You.
+  // The gear beside the workspace's name (0590; its menu's Settings… before, 0770), then You.
   await page.getByTestId('sidebar-settings').tap();
   await page.getByTestId('settings-tab-you').tap();
   await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');

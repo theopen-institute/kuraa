@@ -40,7 +40,7 @@ export async function showView(page: Page, key: string): Promise<void> {
   else await page.keyboard.press('Escape');
 }
 
-/** Settings, at You (0304): the gear beside the workspace's name (0590; the name's menu's Settings… before, 0769), then You. */
+/** Settings, at You (0304): the gear beside the workspace's name (0590; the name's menu's Settings… before, 0770), then You. */
 export async function openYourSettings(page: Page): Promise<void> {
   // The gear pressed again until Settings is open: a header drawn again as the page settles can lose the first click.
   const you = page.getByTestId('settings-tab-you');

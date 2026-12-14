@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0429, 0590]
 ---
-# 0769 · No Settings in the workspace's menu
+# 0770 · No Settings in the workspace's menu
 
 **Status: built.**
 

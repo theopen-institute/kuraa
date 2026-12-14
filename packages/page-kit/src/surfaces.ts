@@ -185,7 +185,7 @@ export interface NavigationRegion {
        */
       workspacesOnly?: boolean;
       /**
-       * `false`: no Settings at the menu's foot, navigation drawing its own button for it beside the menu's (0769).
+       * `false`: no Settings at the menu's foot, navigation drawing its own button for it beside the menu's (0770).
        * @since shell.surfaces 2.5 (a core before it keeps its Settings there)
        */
       settings?: boolean;

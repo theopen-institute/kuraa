@@ -6,7 +6,7 @@ changes: [0186, 0190, 0232, 0276]
 # 0429 · Yours beside the workspaces: the Library and Devices are the person's places
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0605](0605-into-keeps-what-you-read.md) and [0769](0769-no-settings-in-the-workspace-menu.md).
+> Changed by [0605](0605-into-keeps-what-you-read.md) and [0770](0770-no-settings-in-the-workspace-menu.md).
 <!-- /made -->
 
 **Status: decided (2026-12-06); steps 1–3 built** (see *Step 1, as built* and *Steps 2 and 3, as built*); step 4

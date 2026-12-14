@@ -765,7 +765,7 @@ folder and what the views add (as **＋** right-clicked) ([decision 0156](../dec
 The name opens the menu of places: the workspaces; apart below them yours, the **Library** and **Devices** (and what other
 components add), the same whichever workspace is open. The quiet gear at the top line's right, beside it, opens Settings
 at You ([decision 0590](../decisions/0590-settings-beside-the-workspace-name.md); the menu has no
-**Settings…** of its own, [0769](../decisions/0769-no-settings-in-the-workspace-menu.md)). At one of yours, the bar
+**Settings…** of its own, [0770](../decisions/0770-no-settings-in-the-workspace-menu.md)). At one of yours, the bar
 above it says where what you do there goes, **Into** and the workspace, with its light: choose another there and it opens,
 and you stay where you are: what you were reading from there (a notebook, a library's item or its PDF) comes along into
 its tabs, beside its draft, and stays in the workspace you left too

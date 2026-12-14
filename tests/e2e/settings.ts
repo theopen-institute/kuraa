@@ -1,5 +1,5 @@
 // Opening Settings in the browser tests: the gear beside the workspace's name (0590; Settings… at the foot of its menu
-// before, 0769), then You (0304); then at the workspace, which these tests are mostly about.
+// before, 0770), then You (0304); then at the workspace, which these tests are mostly about.
 // Components (0095): Settings, at Components, where every component is listed under a tab for the level it is switched
 // at (0614): You (yours, the document formats, the blocks, the app's own), Workspace (how the open workspace is
 // organised), Device (this device's, the host's other downloads). Only the tab shown is in the page; it opens at You.

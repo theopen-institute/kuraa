@@ -120,7 +120,17 @@ say less (corrected with step 6).
    no branch throughout. Until step 3 a server of a sealed workspace serves browsers nothing of its own history, and a
    server device's copy cannot be made from it.
 3. **What a server served**, only as a person's device: a server device's copy made from the logs; browsers,
-   publishing, work, `/git` and rooms refused to a server that is no one's device in a sealed workspace.
+   publishing, work, `/git` and rooms refused to a server that is no one's device in a sealed workspace. *Built:* a
+   server device's copy from the server (`copyFromDevice`) starts empty on its branch where the server fetched it none
+   in a sealed workspace, its node bringing the history in from the everyone-space's sealed packs once a member's
+   device has sealed its key for it (a fast-forward into the empty branch); a copy with no history yet makes no commit
+   of its own (`ensureFormat`), which would be a root apart, merged with what comes. A page published from a sealed
+   workspace is made by a running server device of someone who reads it (`ServerDevices.publishedPage`), the server's
+   hub saying it waits for one while none runs. `/git` refused (403) by the server's own copy. Browsers already reach
+   only server devices (0170), and work and rooms were refused with step 2 (`mayReadSpace`). Test: `server-device-copy`
+   (0757, step 3), a server device taking the workspace's whole history from sealed packs alone (`branchesSealedOnly`,
+   a test's, as `spacesSealedOnly`), one history with Ada's, and its change reaching her. Publishing and `/git` not
+   tried by a test.
 4. **Backups and shelves** (*What it decides*, 6 and 7): shelves in the everyone-space's packs; a backup given the
    branches of spaces its person reads in plain, and the carried logs sealed from a full-history device; the key in
    the link (4).

@@ -508,7 +508,8 @@ export class Web {
       return this.pushed(req, res, this.o.push, path.slice('/push/'.length), method);
     }
 
-    // Pages published (0268), for anyone with the link: made from the server's own copy, never passed to a server device.
+    // Pages published (0268), for anyone with the link: made from the server's own copy, never passed to a server device;
+    // in a sealed workspace, which it holds nothing of, made by a reader's server device while one runs (0757).
     const published = /^\/p\/([0-9a-f]{32})\/?$/.exec(path);
     if (published && (method === 'GET' || method === 'HEAD')) return this.published(res, published[1]!, method);
     if (path === '/robots.txt' && method === 'GET') {
@@ -559,10 +560,16 @@ export class Web {
    * that never was, or is unpublished, is not found, alike.
    */
   private async published(res: ServerResponse, id: string, method: string): Promise<void> {
-    const page = await this.o.server.publishedPage(id).catch((e: Error) => {
+    const failed = (e: Error) => {
       this.o.log?.(`publication ${id}: ${e.message}`);
       return null;
-    });
+    };
+    let page = await this.o.server.publishedPage(id).catch(failed);
+    // A sealed workspace's (0757): the server says it waits for a reader; one whose server device runs now makes it.
+    if (page && 'waiting' in page) {
+      const theirs = await this.o.serverDevices.publishedPage(id).catch(failed);
+      if (theirs && !('waiting' in theirs)) page = theirs;
+    }
     res.setHeader('x-robots-tag', 'noindex, nofollow');
     res.setHeader('cache-control', 'no-cache');
     if (!page) return notice(res, 404, 'This page is not published', 'There is no page at this link: it may have been unpublished.', method);

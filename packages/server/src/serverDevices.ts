@@ -32,7 +32,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@kuraa-writer/run-components';
-import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, logGoesOn, moveCredentialsToStore, newBoxKeys, readVouched, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type KeyPair, type SecretPair, type PeerOptions, type RunningHub, type DeviceServer, type Vouched, type YouSource } from '@kuraa-writer/host';
+import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, logGoesOn, moveCredentialsToStore, newBoxKeys, readVouched, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type KeyPair, type SecretPair, type PeerOptions, type RunningHub, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
@@ -1052,8 +1052,24 @@ export class ServerDevices {
   }
 
   /**
+   * A page published from a sealed workspace (0757), which the server holds nothing of: made by a server device running
+   * now whose person reads it, as the server made it from its own copy before (0268). The first made; else the first
+   * waiting; null where no running server device has it published.
+   */
+  async publishedPage(id: string): Promise<PublishedPage | null> {
+    let waiting: PublishedPage | null = null;
+    for (const r of [...this.running.values()]) {
+      const page = await r.hub.hub.publishedPage(id).catch(() => null);
+      if (page && !('waiting' in page)) return page;
+      waiting ??= page;
+    }
+    return waiting;
+  }
+
+  /**
    * The server's workspaces its person is in, copied into a running server device where it
-   * has none (0170): from the server's own copy, on this computer.
+   * has none (0170): from the server's own copy, on this computer; in a sealed workspace, from the sealed packs the
+   * server carries (0757: copyFromDevice).
    */
   async copyIn(id: string): Promise<void> {
     const r = this.running.get(id);

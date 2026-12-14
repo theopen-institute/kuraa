@@ -24,6 +24,7 @@ export function startStateOf(p: Policy, base?: string | null): StartState {
     unpublished: [...p.unpublished].sort(),
     ...(base ? { base } : {}),
     ...(p.sealed ? { sealed: true as const } : {}),
+    ...(p.sealed && p.ownerReads ? { ownerReads: true as const } : {}),
   };
 }
 
@@ -45,12 +46,15 @@ export function foundedState(old: Policy, person: string, swap: string | null): 
   const named = (list: string[]) => (swap && list.includes(swap) ? [...new Set(list.map((x) => (x === swap ? person : x)))].sort() : list);
   state.perms = [...old.perms].sort(byFirst).map(([path, p]) =>
     [path, { ...(p.write ? { write: named(p.write) } : {}), ...(p.read ? { read: named(p.read) } : {}), ...(p.space ? { space: p.space } : {}) }]);
+  // The owner as an audience (`owner`, 0073 step 5) names whoever founds it now: someone else, it waits for a reader's yes too.
+  const newOwner = person !== old.owner;
   state.spaces = [...old.spaces].sort(byFirst).map(([id, s]) => {
     const audience = named(s.audience);
-    const agreed = old.sealed ? (s.agreed ?? s.audience).filter((x) => x !== swap).sort() : audience;
+    const agreed = old.sealed ? (s.agreed ?? s.audience).filter((x) => x !== swap && !(newOwner && x === 'owner')).sort() : audience;
     return [id, { audience, by: person, ...(agreed.join() !== audience.join() ? { agreed } : {}) }];
   });
   if (old.sealed) state.sealed = true;
+  if (old.sealed && old.ownerReads) state.ownerReads = true;
   return state;
 }
 

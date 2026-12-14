@@ -620,6 +620,29 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    0687 replaced), said where readers and servers are said: *Kept sealed on* server, and the owner no longer named among
    every file's readers. With it, *the owner reads everything* as a workspace's rule: shown before anyone joins and in
    every readers line (*You, Cy and the owner*), and put to the readers of each space already there.
+   - **5a, the rules.** *Built.* In a sealed workspace the owner reads a space only where its audience holds them, as
+     its readers agreed to it (`Policy.mayRead`, `spaceHolds`); `readAll` is no one's there. Unsealed, as 0110 has it.
+     - The owner as an audience: `owner`, which holds whoever has the role, so that a handed-on role hands on the
+       reading, as 0110 had it. Only in a sealed workspace: refused in any other, which no older device judges.
+     - *The owner reads everything* is the owner's operation `owner-reads` (`on`, or off), in a sealed workspace only,
+       said in a fresh start (`ownerReads`). On, a space made after it names `owner` at once, its maker's device
+       sealing for the owner's as for any reader; each space there already has `owner` proposed, as an audience
+       widened by someone who does not read it is (step 2b): the owner reads it once one of its readers says yes.
+       Off, `owner` taken from every space at once, from what was agreed to as well, so the next epoch is sealed
+       without the owner; a space read by the owner alone by the rule names them by name instead.
+     - A reader says no to what a space proposes by saying the audience agreed to again (`decline`, as `agree` says
+       the latest again): whom it proposed is taken out, and nothing was sealed for them. One reader's yes is enough,
+       as in step 2b; a no taken back only by whoever may change the space proposing again.
+     - Founded again in a lost owner's place (0740), `owner` then names the founder: it waits for a reader's yes, as
+       their own name does.
+     - Routes: `POST /api/workspace/owner-reads` (`on`), the owner's; `POST /api/audience/decline` (`path`), a reader's.
+     - Readers lines say, in a sealed workspace, who reads by the audience agreed to alone, the owner among them only
+       where it names them (*You, Cy and the owner*, for `owner`); unsealed, as 0110.
+     - PROTOCOL 26, SEALED_PROTOCOL 26: a device of 0.29 would send the owner every space of a sealed workspace, and
+       drop the rule as unreadable, so it is not synced with there; elsewhere nothing changes. The first release with
+       it is a minor one (0.30), with 5b.
+   - **5b, the app.** The owner's Seal and its rule, said before anyone joins; readers asked about what is proposed,
+     each file or all at once; *Kept sealed on* server where servers are said.
 6. **Any device a carrier:** budgets, the defaults (*Decided*, 12), and each space's readers choosing how widely it is
    carried.
 7. **Rooms through a carrier.**

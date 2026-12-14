@@ -38,28 +38,38 @@ export interface FileAccess {
   onlyReading?: string[];
 }
 
-/** An audience in words: "Only you", "Ada and Bo", "editors", "admins". */
-export function audienceWords(audience: string[], me: string | null, names: Map<string, string>): string {
-  if (audience.length === 1 && audience[0] === me) return 'Only you';
-  return listWords(audienceList(audience, me, names));
+/** An audience in words: "Only you", "Ada and Bo", "editors", "admins", "the owner". */
+export function audienceWords(audience: string[], me: string | null, names: Map<string, string>, owner: string | null = null): string {
+  const words = audienceList(audience, me, names, owner);
+  return words.length === 1 && words[0] === 'You' ? 'Only you' : listWords(words);
 }
 
 /**
  * Who reads a space in words (0110): its audience, and the owner, who reads
  * every space: "You, Bo and the owner". The workspace's servers read every
- * space too, but work for the owner: not named.
+ * space too, but work for the owner: not named. Sealed (0073, step 5: readers
+ * only), the audience its readers agreed to alone (readAudience), the owner
+ * among it only where it names them, by name or as the owner.
  */
 export function readersWords(audience: string[], me: string | null, names: Map<string, string>, policy: Policy): string {
-  const words = audienceList(audience, me, names);
   const owner = policy.owner;
-  if (owner && !policy.audienceHolds(audience, owner)) words.push(owner === me ? (words.length ? 'you' : 'You') : 'the owner');
+  const words = audienceList(audience, me, names, owner);
+  if (!policy.sealed && owner && !policy.audienceHolds(audience, owner)) words.push(owner === me ? (words.length ? 'you' : 'You') : 'the owner');
   return words.length === 1 && words[0] === 'You' ? 'Only you' : listWords(words);
 }
 
-/** An audience's entries in words, you first: "You", "Bo", "editors", "admins". */
-function audienceList(audience: string[], me: string | null, names: Map<string, string>): string[] {
-  const ordered = [...audience].sort((x, y) => Number(y === me) - Number(x === me));
-  return ordered.map((w, i) => (w === me ? (i === 0 ? 'You' : 'you') : w === 'admins' ? 'admins' : w.startsWith('group:') ? names.get(w) ?? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`));
+/** The audience of a space that its readers read by (0073, step 2b): sealed, the one they agreed to; whom it proposes not yet. */
+export function readAudience(policy: Policy, space: string): string[] {
+  const s = policy.spaces.get(space);
+  return !s ? [] : policy.sealed ? s.agreed ?? s.audience : s.audience;
+}
+
+/** An audience's entries in words, you first: "You", "Bo", "editors", "admins", "the owner" (`owner`, 0073 step 5). */
+function audienceList(audience: string[], me: string | null, names: Map<string, string>, owner: string | null = null): string[] {
+  // The owner as the owner, said once: where they are named too, by their name.
+  const entries = audience.flatMap((w) => (w !== 'owner' ? [w] : owner && audience.includes(owner) ? [] : [owner === me && me ? me : w]));
+  const ordered = [...entries].sort((x, y) => Number(y === me) - Number(x === me));
+  return ordered.map((w, i) => (w === me ? (i === 0 ? 'You' : 'you') : w === 'admins' ? 'admins' : w === 'owner' ? 'the owner' : w.startsWith('group:') ? names.get(w) ?? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`));
 }
 
 /** What the people chosen to change the workspace are called, wherever their group is named in words (0508), rather than its name. */
@@ -138,7 +148,7 @@ export class PathRules {
     const space = this.host.spaceOf(path);
     const rule = policy.founded ? policy.ruleFor(path) : null;
     const names = namesWithChangers(new Map((await this.node.identity.people()).map((p) => [p.key, p.name])), policy);
-    const words = (w: string) => (w === 'admins' ? 'admins' : w.startsWith('group:') ? names.get(w) ?? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`);
+    const words = (w: string) => (w === 'admins' ? 'admins' : w === 'owner' ? 'the owner' : w.startsWith('group:') ? names.get(w) ?? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`);
     const canWrite = !policy.founded || policy.mayWrite(me, path);
     // Read only by the whole workspace's permission, where it names the people chosen (0508): whom to ask.
     const onlyReading = !canWrite && rule?.path === '' && changersOf(policy).state === 'chosen'
@@ -154,7 +164,7 @@ export class PathRules {
       you: me,
       // Who reads it: everyone in the workspace (null), or a space's audience (0066).
       // Of them, in a sealed workspace, whom someone who did not read it added, not agreed to by a reader yet (0073, 2b).
-      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(policy.spaces.get(space)?.audience ?? [], me, names, policy), ...(policy.proposed(space).size ? { proposed: [...policy.proposed(space)] } : {}) } : null,
+      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(readAudience(policy, space), me, names, policy), ...(policy.proposed(space).size ? { proposed: [...policy.proposed(space)] } : {}) } : null,
       notKept: await this.notKeptOf(path, me),
     };
   }
@@ -191,7 +201,7 @@ export class PathRules {
   async marks(paths: string[]): Promise<{ files: Map<string, { readers?: string; writers?: string }>; folders: { path: string; readers?: string; writers?: string }[] }> {
     const { policy, me } = await this.node.policy();
     const names = namesWithChangers(new Map((await this.node.identity.people()).map((p) => [p.key, p.name])), policy);
-    const words = (who: string[]) => audienceWords(who, me, names);
+    const words = (who: string[]) => audienceWords(who, me, names, policy.owner);
     const readers = await this.readersInWords();
     const files = new Map<string, { readers?: string; writers?: string }>();
     const folders = new Set<string>();
@@ -219,7 +229,7 @@ export class PathRules {
     const { policy, me } = await this.node.policy();
     const names = new Map((await this.node.identity.people()).map((p) => [p.key, p.name]));
     const out = new Map<string, string>();
-    for (const [id, s] of policy.spaces) out.set(id, readersWords(s.audience, me, names, policy));
+    for (const id of policy.spaces.keys()) out.set(id, readersWords(readAudience(policy, id), me, names, policy));
     return out;
   }
 
@@ -255,7 +265,8 @@ export class PathRules {
   /**
    * A space for a new file read by its maker alone (0687: New private file): a space of its own, as a file's own
    * audience makes one (0072), so people added to it later are added to it alone. The owner and the workspace's
-   * servers read it, as they read every space (0110); it is only kept out of the owner's file list.
+   * servers read it, as they read every space (0110); it is only kept out of the owner's file list. Sealed (0073, step
+   * 5), only you, and the owner only where they read everything by the workspace's rule.
    */
   async privateSpace(): Promise<string> {
     const { policy, me } = await this.node.policy();
@@ -282,7 +293,7 @@ export class PathRules {
   /** An audience as the policy names one: sorted, each entry someone it can name. */
   private cleanAudience(audience: string[]): string[] {
     const wanted = [...new Set(audience)].sort();
-    if (!wanted.length || !wanted.every(isWriter)) throw new NotAllowed('An audience names people, groups or admins');
+    if (!wanted.length || !wanted.every(isWriter)) throw new NotAllowed('An audience names people, groups, admins or the owner');
     return wanted;
   }
 
@@ -306,6 +317,15 @@ export class PathRules {
     const space = this.host.spaceOf(path);
     if (!space || !me || !policy.spaceHolds(space, me)) throw new NotAllowed('Only someone who reads this file agrees to who else reads it');
     await this.node.identity.agree(space, await this.node.signingKeyNow());
+    await this.node.membersChanged();
+  }
+
+  /** Say no, as a reader of a file's space, to whom its audience proposes (0073, step 5). */
+  async decline(path: string): Promise<void> {
+    const { policy, me } = await this.node.policy();
+    const space = this.host.spaceOf(path);
+    if (!space || !me || !policy.spaceHolds(space, me)) throw new NotAllowed('Only someone who reads this file says no to who else would read it');
+    await this.node.identity.decline(space, await this.node.signingKeyNow());
     await this.node.membersChanged();
   }
 
@@ -612,6 +632,6 @@ export class PathRules {
   /** The files left out of this person's list (notListed), sorted, each with who reads it in words. */
   private async notListedInWords(files: string[], names: Map<string, string>, policy: Policy, me: string): Promise<{ path: string; readers: string }[]> {
     const left = [...(await this.notListed(files))].filter((p) => !p.endsWith('/.gitkeep')).sort();
-    return left.map((path) => ({ path, readers: readersWords(policy.spaces.get(this.host.spaceOf(path)!)?.audience ?? [], me, names, policy) }));
+    return left.map((path) => ({ path, readers: readersWords(readAudience(policy, this.host.spaceOf(path)!), me, names, policy) }));
   }
 }

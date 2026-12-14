@@ -119,9 +119,12 @@ export const CONTROL = 'kuraa/control/1';
  * and would keep an older one passed on again over them: MIN_PROTOCOL);
  * 25: 0073's sealed marker (`sealed`, which an older device drops as unreadable,
  * and judges a sealed workspace without sealing's rules: SEALED_PROTOCOL, there
- * alone).
+ * alone); 26: 0073's step 5 (readers only: in a sealed workspace the owner reads
+ * only what names them, by name or as `owner`, and `owner-reads`, the rule that
+ * they read everything; an older device would send them every space, and drop
+ * the rule as unreadable: SEALED_PROTOCOL, there alone).
  */
-export const PROTOCOL = 25;
+export const PROTOCOL = 26;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -147,7 +150,7 @@ export const MIN_PROTOCOL = 24;
  * The oldest protocol synced in within a sealed workspace (0073, *Decided* 15): one that knows the marker, and judges by
  * sealing's rules. Elsewhere MIN_PROTOCOL still holds, so no workspace stops for one sealed.
  */
-export const SEALED_PROTOCOL = 25;
+export const SEALED_PROTOCOL = 26;
 
 /** The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed. */
 export const minProtocolFor = (sealed: boolean | undefined): number => (sealed ? SEALED_PROTOCOL : MIN_PROTOCOL);

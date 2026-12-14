@@ -242,6 +242,8 @@ export interface PolicyParts {
   servers?: Set<string>;
   /** Sealed by its owner's word (0073, *Decided* 15): judged by sealing's rules. */
   sealed?: boolean;
+  /** The owner reads everything, as the sealed workspace's rule (0073, step 5). */
+  ownerReads?: boolean;
   /** Pinned to a genesis with no start (0712, step 5): judged no more, it waits for its owner to begin it again. */
   waiting?: boolean;
   /** Pages published (0268), by ID. */
@@ -271,6 +273,12 @@ export class Policy {
   /** Sealed by its owner's word (0073, *Decided* 15): judged by sealing's rules. */
   readonly sealed: boolean;
   /**
+   * The owner reads everything, as the sealed workspace's rule (0073, step 5): said to everyone, and to whoever joins
+   * first; by the audience entry `owner` in each space whose readers agreed, or made after it. Unsealed: the owner reads
+   * everything anyway (0110).
+   */
+  readonly ownerReads: boolean;
+  /**
    * Pinned to a genesis with no start (0712, step 5): a workspace from before 0712, judged no more. Its owner, as its
    * genesis names them, alone is in it, so their devices still pass a start on; it waits for them to begin it again.
    */
@@ -298,6 +306,7 @@ export class Policy {
     this.servers = p.servers ?? new Set();
     this.waiting = p.waiting === true;
     this.sealed = p.sealed === true;
+    this.ownerReads = this.sealed && p.ownerReads === true;
     this.publications = p.publications ?? new Map();
     this.unpublished = p.unpublished ?? new Set();
   }
@@ -313,7 +322,7 @@ export class Policy {
     const server = this.isServer(id);
     switch (cap) {
       case 'change': return !server;
-      case 'readAll': return (server && !this.sealed) || this.isOwner(id);
+      case 'readAll': return !this.sealed && (server || this.isOwner(id));
       case 'merge': case 'relay': case 'exposed': return server;
     }
   }
@@ -338,9 +347,9 @@ export class Policy {
     return audience.some((e) => this.holds(e, id));
   }
 
-  /** Whether an audience entry (a person, `group:<name>`, `admins`) holds a person. */
+  /** Whether an audience entry (a person, `group:<name>`, `admins`, `owner`) holds a person. */
   private holds(entry: string, id: string): boolean {
-    return entry === id || (entry === 'admins' && this.isAdmin(id)) || (entry.startsWith('group:') && this.role(id, entry.slice(6)) !== null);
+    return entry === id || (entry === 'admins' && this.isAdmin(id)) || (entry === 'owner' && this.isOwner(id)) || (entry.startsWith('group:') && this.role(id, entry.slice(6)) !== null);
   }
 
   /**
@@ -352,11 +361,12 @@ export class Policy {
     if (!this.founded) return space === null;
     // The owner, and the workspace's servers, read every space (0110): the owner is in control of the workspace, and
     // its servers are the owner's computers that are always on.
-    // In a sealed workspace a server reads no space (0073, step 4): it carries their readers' sealed packs.
+    // In a sealed workspace a server reads no space (0073, step 4): it carries their readers' sealed packs. And the owner
+    // reads only where an audience holds them (0073, step 5: readers only), by name or, as its rule, as the owner.
     if (this.isServer(id)) return space === null || (!this.sealed && this.spaces.has(space));
     if (!id || !this.role(id)) return false;
     if (space === null) return true;
-    return this.spaces.has(space) && (this.isOwner(id) || this.spaceHolds(space, id));
+    return this.spaces.has(space) && ((!this.sealed && this.isOwner(id)) || this.spaceHolds(space, id));
   }
 
   /**

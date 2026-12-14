@@ -50,6 +50,21 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what =
   throw new Error(`Timed out waiting for ${what}`);
 }
 
+/**
+ * The writer of a space and its reader agree on the epoch the writer seals the space's next pack under, each holding
+ * its key (0073). Two devices that make a space's first epoch at once leave two heads, which the next sealing joins in a
+ * new epoch; made while the reader is away, its key reaches the reader only from another reader (lockboxes not sealed
+ * `xwing-1` go among readers alone), which is not what these tests ask: settled before the reader goes, the writer's
+ * next sealing keeps to the epoch the reader holds.
+ */
+async function keysSettled(space: string, writer: RunningHost, reader: RunningHost): Promise<void> {
+  await until(async () => {
+    const w = await writer.host.peers!.node.spaceKeys.prepare(space);
+    if (!w || !(await reader.host.peers!.node.spaceKeys.open(space, w.epoch))) return false;
+    return (await reader.host.peers!.node.spaceKeys.prepare(space))?.epoch === w.epoch;
+  }, 20_000, 'one epoch of the space, held by its writer and its reader');
+}
+
 const tmp = (name: string) => {
   const d = mkdtempSync(join(tmpdir(), `kuraa-srv-${name}-`));
   dirs.push(d);
@@ -256,8 +271,8 @@ describe('a server in a workspace (0099)', () => {
 
     // The owner seals the workspace: the server lets go of the space, its refs and its file.
     expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
-    await until(() => spacesIn(dirS) === '' && read(dirS, 'plan.md') === null, 30_000, 'the space let go of on the server');
-    expect(git(dirS, 'for-each-ref', 'refs/kuraa/peer-spaces/')).toBe('');
+    // What a fetch under way as it was sealed brought of the space let go of too, once it lands.
+    await until(() => spacesIn(dirS) === '' && read(dirS, 'plan.md') === null && git(dirS, 'for-each-ref', 'refs/kuraa/peer-spaces/') === '', 30_000, 'the space let go of on the server');
     const packLogs = (dir: string) => {
       try {
         return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
@@ -272,6 +287,7 @@ describe('a server in a workspace (0099)', () => {
     // Cy has read Bo's log, and so holds the space's key as sealing made it anew: what this test asks is the server
     // carrying the packs, not a lockbox given back to a reader away when the key changed (space-keys.test, 0755).
     await until(() => (packLogs(dirC).theirs[core]?.taken ?? 0) > 0, 20_000, 'Bo’s pack log read on Cy’s device');
+    await keysSettled(space, b, c);
 
     // Cy and the owner go away; Bo changes it: his sealed pack log of the space, kept whole on the server, unread.
     await stop(c);
@@ -330,6 +346,8 @@ describe('a server in a workspace (0099)', () => {
       return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
     };
 
+    await keysSettled(everyone, a, b);
+
     // Bo goes away; Ada writes: her pack, kept whole on the server, which holds no branch.
     await stop(b);
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'a.md', content: '# A\n\nThe heron came back at dusk.\n' }) })).status).toBe(201);
@@ -348,8 +366,8 @@ describe('a server in a workspace (0099)', () => {
     const onBo: string[] = [];
     b = await start(dirB, bo, boKey, onBo);
     await until(() => read(dirB, 'a.md') !== null, 45_000, 'Ada’s work on Bo’s device, from the server’s sealed packs');
-    await until(() => git(dirB, 'log', '-1', '--merges', '--format=%H') !== '', 20_000, 'Bo’s merge of the two');
-    expect(onBo.some((m) => /^merged /.test(m))).toBe(true);
+    // The merge said once made: waited for, as it is said just after the commit.
+    await until(() => git(dirB, 'log', '-1', '--merges', '--format=%H') !== '' && onBo.some((m) => /^merged /.test(m)), 20_000, 'Bo’s merge of the two, said');
     await until(() => packLogs(dirB).mine[everyone]?.refs.main === git(dirB, 'rev-parse', 'refs/heads/main'), 20_000, 'Bo’s merge in his pack log');
     await until(() => carriedWhole(b, boCore), 30_000, 'Bo’s pack log carried whole by the server');
 
@@ -397,6 +415,7 @@ describe('a server in a workspace (0099)', () => {
     const core = bosLog().binding.core;
     // Cy has read Bo's log, and so holds the space's key: lockboxes pass among readers' devices alone, never by a carrier.
     await until(() => (packLogs(dirC).theirs[core]?.taken ?? 0) > 0, 20_000, 'Bo’s pack log read on Cy’s device');
+    await keysSettled(space, b, c);
 
     // Cy goes away; Bo changes it: his sealed pack log of the space, carried whole by Ada's computer, unread there.
     await stop(c);

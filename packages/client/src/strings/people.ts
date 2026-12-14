@@ -238,6 +238,10 @@ export const peopleStrings = {
     readOnlyRead: 'Only someone who can change this document says who reads it.',
     inherit: 'As its folder or the workspace says',
     anyone: 'anyone in the workspace',
+    /** Where fewer than everyone read it (0775): only someone who reads it has it to change. */
+    anyoneReading: 'anyone who can read it',
+    /** Where none of those who may change it can read it (0775). */
+    noOne: 'No one: whoever may change it can’t read it',
     fromRule: (path: string, who: string[]) => `${list(who)}, by the rule for ${path === '' ? 'everything' : path}`,
     writeAbout: 'Everyone else sees it read only. Folders have permissions too (right-click one).',
     adminsSay: 'Only the workspace’s admins say who can change what.',

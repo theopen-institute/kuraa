@@ -5,6 +5,10 @@ changes: [0756, 0744]
 ---
 # 0771 · One whole copy not warned of
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md).
+<!-- /made -->
+
 **Status: built.**
 
 > The owner (2026-12-14), of Health's *"Only this device keeps the whole history of this workspace. If it is lost, the
@@ -29,4 +33,5 @@ So it was a standing amber line where nothing had gone wrong.
 
 - **No whole copy, only where a device let something go.** The failing line shows too where every device is set to
   fetch when opened and none has let anything go (a device with no whole copy in reach keeps its versions). It would
-  say something only once a device has let a version go, which each device would then have to say of itself.
+  say something only once a device has let a version go, which each device would then have to say of itself. *Done in
+  [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md).*

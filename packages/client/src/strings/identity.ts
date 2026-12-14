@@ -19,7 +19,7 @@ export const identityStrings = {
   account: messages('core', {
     signedIn: (name: string, device: string | null) => (device ? `Signed in as ${name} on ${device}.` : `Signed in as ${name}.`),
     noIdentity: 'Set your name in Settings › You, and what you save here is marked as yours.',
-    /** Under Your identity in Settings › You while it is so (0577, 0759), and in the welcome. */
+    /** Under Your identity in Settings › You while it is so (0577, 0760), and in the welcome. */
     recoveryHere: 'Your recovery key is on this device only. If this device is lost, your recovery key is lost with it, and with it the way to get your identity back.',
     /** Once you said you saved it (0066, 0577): Kuraa has removed its copy, so it is wherever you put it. */
     recoverySaved: 'You keep your recovery key: Kuraa no longer has it.',

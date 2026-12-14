@@ -5,7 +5,7 @@ area: people
 # 0577 · The recovery key in the key store, and said first until it is saved
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0759](0759-the-recovery-key-said-under-your-identity.md).
+> Changed by [0760](0760-the-recovery-key-said-under-your-identity.md).
 <!-- /made -->
 
 Adds to [0576](0576-this-devices-keys-in-the-key-store.md) (this device's keys in the key store) and to 0453's M4 (the

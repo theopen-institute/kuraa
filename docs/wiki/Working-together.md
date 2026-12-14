@@ -277,7 +277,7 @@ stable ID whose key can change: You says under Your identity, as a warning, that
 and that losing the device loses it too, with **Save it…** (the welcome says so as well), until you say it is saved
 somewhere safe (then it is removed from the computer, the key store's copy too: while it waits it is kept in the
 system's key store where the app has one, [0577](../decisions/0577-the-recovery-key-in-the-key-store.md),
-[0759](../decisions/0759-the-recovery-key-said-under-your-identity.md)); where it
+[0760](../decisions/0760-the-recovery-key-said-under-your-identity.md)); where it
 was made here but is neither here nor said to be saved (lost in a crash), You says so, with **I have it
 saved**; and with it
 **Recovery options…** recovers your identity on any computer. It opens a dialog asking what happened

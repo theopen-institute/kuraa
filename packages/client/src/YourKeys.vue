@@ -763,7 +763,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <template v-else>{{ S.account.noIdentity }}</template>
           </p>
           <template v-if="me.identity">
-            <!-- Your recovery key on this device only (0577, 0759): a warning here, with your identity, until you save it
+            <!-- Your recovery key on this device only (0577, 0760): a warning here, with your identity, until you save it
                  elsewhere; Save it… opens Copy recovery key and I've saved it in place, their answers said there. -->
             <div v-if="me.identity.recovery === 'here'" class="person-recovery account-warning" data-testid="person-recovery">
               <p class="menu-facts" data-testid="recovery-only-here">

@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0577]
 ---
-# 0759 · The recovery key said under Your identity
+# 0760 · The recovery key said under Your identity
 
 Changes [0577](0577-the-recovery-key-in-the-key-store.md), which said a recovery key on this device only at the top of
 Settings › You, above your devices.

@@ -9,8 +9,8 @@
 //   which stays. You out of a workspace (left, or taken out): its entry marked out.
 // - Sealed with your settings key (0454, sealing.ts), which each computer of yours holds and no server device or server does: a
 //   copy of the store anywhere else (your personal backup, a server holding it) cannot read which workspaces you are
-//   in, nor find their devices. The key made anew: what opens only with a key before it (or, from before 0454, the key
-//   made from your identity's) is sealed again with it by each computer that holds the workspace.
+//   in, nor find their devices. The key made anew: what opens only with a key before it is sealed again with it by each
+//   computer that holds the workspace.
 // - Nothing is copied on its own: the workspace menu offers each workspace this computer does not hold, and copies
 //   one when asked (Hub.copyFrom), from the computers of yours that hold it: one connected now first, else the one
 //   heard from latest.
@@ -20,7 +20,6 @@
 //   that was this computer, before the workspace was taken off it some other way, is not offered here.
 // - A server device of yours on a server (0467) cannot open them: asked from your browser, signed by your present key there,
 //   a computer of yours answers it with the names (forServerDevice), or one workspace's entry (entryForServerDevice), and nothing else.
-import { hkdf } from './crypto.js';
 import type { DeviceSource } from './hub.js';
 import type { Person, PersonKeys } from './peers/person.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
@@ -30,11 +29,6 @@ import { isHexKey } from './peers/shapes.js';
 /** The keys an entry may open with: the one sealed with now first, then those before it. One key: that alone. */
 type Keys = Buffer | readonly Buffer[];
 const ring = (k: Keys): readonly Buffer[] => (Buffer.isBuffer(k) ? [k] : k);
-
-/** The key the entries were sealed with before 0454: made from your identity's secret key. Read, never sealed with. */
-export function workspacesKey(person: { secretKey: Buffer }): Buffer {
-  return hkdf('sha256', person.secretKey, 'kuraa-your-workspaces', 'seal/1', 32);
-}
 
 /** A workspace's entry, as sealed: what a copy is made by, and its name. */
 export interface YourWorkspace {
@@ -346,8 +340,8 @@ export class YourWorkspaces {
   constructor(private readonly o: YourWorkspacesOptions) {}
 
   /**
-   * The keys entries open with: the key sealed with now first, where this computer has it, then the others it has, then
-   * the one made from your identity's key before 0454. Null without your identity.
+   * The keys entries open with: the key sealed with now first, where this computer has it, then the others it has.
+   * Null without your identity.
    */
   private async key(): Promise<Buffer[] | null> {
     return (await this.keys())?.keys ?? null;
@@ -367,7 +361,7 @@ export class YourWorkspaces {
     if (!person) return null;
     const now = this.o.store()?.readOnly ? null : this.o.sealKey ? await this.o.sealKey() : await readSealKey(this.o.keys.file);
     const kept = (await sealKeys(this.o.keys.file)).filter((k) => !now || !k.equals(now));
-    return { keys: [...(now ? [now] : []), ...kept, ...(person.secretKey ? [workspacesKey({ secretKey: person.secretKey })] : [])], now };
+    return { keys: [...(now ? [now] : []), ...kept], now };
   }
 
   /** The store made to say what this computer holds: once at a time, one more after if asked meanwhile. */

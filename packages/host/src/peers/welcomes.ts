@@ -143,7 +143,7 @@ export class Welcomes {
         if (raw?.kind !== 'link' || raw.subject !== l.id) return false;
         return readRecord(r)?.workspace === this.ctx.ws().id;
       };
-      if (l.topic && !records.some(linkRecord)) {
+      if (!records.some(linkRecord)) {
         this.ctx.log(`peers: ${saidByPeer(m.name ?? link.hello.name ?? 'a device')} (${link.key.slice(0, 8)}…) offered to let this device in, but the records it sent do not hold the invite link; not joining through it`);
         link.close();
         return;

@@ -38,13 +38,13 @@ export interface IssuedLink {
 /**
  * What an invite link carries: the workspace (its id; not its secret, which the
  * device that lets the holder in gives it), the topic to find the members by,
- * the device that made it, and its signature. Links made before 0050 carry the
- * secret instead of a topic.
+ * the device that made it, and its signature. A link made before 0050, the
+ * secret in place of a topic, is refused as too old (0754).
  */
 export interface InviteLink {
-  workspace: { id: string; secret: string | null; forkedFrom: string | null };
-  /** The topic the members announce while the link lets people in, hex; null in a link made before 0050. */
-  topic: string | null;
+  workspace: { id: string; forkedFrom: string | null };
+  /** The topic the members announce while the link lets people in, hex. */
+  topic: string;
   /**
    * Ways in besides the DHT (0053): relays named, and servers that take TCP
    * (`key@host:port`). Not signed: a link changed to name others gets its holder
@@ -186,9 +186,9 @@ function decodeHints(s: string | undefined): LinkHints | undefined {
   return { relays: m[1]!.split(',').filter((k) => isHexKey(k)).slice(0, 8), tcp: m[2]!.split(',').filter((a) => HINT_TCP.test(a)).slice(0, 8) };
 }
 
-/** What a link's maker signs: all it says but the secret (a link before 0050 has one, and no topic). */
-export const linkMessage = (workspace: string, id: string, expires: number, once: boolean, issuer: string, through: string[], topic: string | null, tip?: string, linkKey?: string, secretHash?: string, forkedFrom?: string | null) =>
-  Buffer.from(signedText('kuraa-invite', workspace, id, expires, once ? 'once' : 'anyone', issuer, signedList(through), ...(topic ? [topic] : []), ...(tip ? [`tip:${tip}`] : []), ...(linkKey ? [`key:${linkKey}`] : []), ...(secretHash ? [`secret:${secretHash}`] : []),
+/** What a link's maker signs: all it says. */
+export const linkMessage = (workspace: string, id: string, expires: number, once: boolean, issuer: string, through: string[], topic: string, tip?: string, linkKey?: string, secretHash?: string, forkedFrom?: string | null) =>
+  Buffer.from(signedText('kuraa-invite', workspace, id, expires, once ? 'once' : 'anyone', issuer, signedList(through), topic, ...(tip ? [`tip:${tip}`] : []), ...(linkKey ? [`key:${linkKey}`] : []), ...(secretHash ? [`secret:${secretHash}`] : []),
     // The workspace it was forked from (0665): the device joining takes it as its own, and fetches from that one's devices.
     ...(forkedFrom ? [`fork:${forkedFrom}`] : [])));
 
@@ -200,8 +200,8 @@ const nameField = (name: string) => name.replace(/%/g, '%25').replace(/\|/g, '%7
 const nameOfField = (field: string) => field.replace(/%7C/gi, '|').replace(/%25/g, '%');
 
 export function encodeLink(l: InviteLink): string {
-  // The second field: the topic, as `t:<topic>`; in a link before 0050, the workspace's secret.
-  const where = l.topic ? `t:${l.topic}` : l.workspace.secret ?? '';
+  // The second field: the topic, as `t:<topic>`.
+  const where = `t:${l.topic}`;
   const hints = encodeHints(l.hints);
   const grant = encodeGrant(l.grant);
   // Hints, then the grant, then the tip (0099), the link's key's secret half and the secret's hash (0121), each where
@@ -212,14 +212,18 @@ export function encodeLink(l: InviteLink): string {
   return `kuraa-invite:${Buffer.from(payload, 'utf8').toString('base64url')}`;
 }
 
+/** Said of a link from before 0050, which a Kuraa of now joins by no more. */
+export const TOO_OLD = 'This invite link was made by a much older Kuraa: ask for a new one';
+
 export function decodeLink(code: string): InviteLink {
   const m = /^kuraa-invite:([A-Za-z0-9_-]+)$/.exec(code.trim());
   if (!m) throw new Error('Not an invite link (it starts with kuraa-invite:)');
   const [id, where, forkedFrom, key, name, linkId, expires, once, signature, throughField, hintsField, grantField, tipField, keyField, hashField, boundField, readingField] = Buffer.from(m[1]!, 'base64url').toString('utf8').split('|');
   const through = throughField ? throughField.split(',') : [];
-  const topic = where?.startsWith('t:') ? where.slice(2) : null;
-  const secret = topic === null ? where : null;
-  if (!id || !where || !key || !name || !linkId || !signature || throughField === undefined || !hex.test(id) || (topic !== null ? !isHexKey(topic) : !hex.test(secret!)) || !hex.test(key) || !/^[0-9a-f]{16}$/.test(linkId) || !/^\d+$/.test(expires ?? '') || (once !== '0' && once !== '1') || !hex.test(signature)
+  // One made before 0050 carries the workspace's secret in place of a topic (0754: no longer read).
+  if (where && /^[0-9a-f]{64}$/.test(where)) throw new Error(TOO_OLD);
+  const topic = where?.slice(2) ?? '';
+  if (!id || !where || !key || !name || !linkId || !signature || throughField === undefined || !hex.test(id) || !isHexKey(topic) || !hex.test(key) || !/^[0-9a-f]{16}$/.test(linkId) || !/^\d+$/.test(expires ?? '') || (once !== '0' && once !== '1') || !hex.test(signature)
     || through.some((k) => !isHexKey(k))) {
     throw new Error('This invite link is damaged');
   }
@@ -235,7 +239,7 @@ export function decodeLink(code: string): InviteLink {
   const b = boundField ? /^b:([0-9a-f]{64})\.([0-9a-f]{128})$/.exec(boundField) : null;
   if (boundField && !b) throw new Error('This invite link is damaged');
   return {
-    workspace: { id, secret: secret ?? null, forkedFrom: forkedFrom || null }, topic, issuer: { key, name: nameOfField(name) }, through, id: linkId, expires: Number(expires), once: once === '1', signature,
+    workspace: { id, forkedFrom: forkedFrom || null }, topic, issuer: { key, name: nameOfField(name) }, through, id: linkId, expires: Number(expires), once: once === '1', signature,
     ...(hints ? { hints } : {}), ...(grant ? { grant } : {}), ...(tip ? { tip } : {}), ...(linkSecret ? { linkSecret } : {}), ...(secretHash ? { secretHash } : {}),
     ...(b ? { bound: { signer: b[1]!, proof: b[2]! } } : {}),
     // Said, not checked: one it does not know is left unsaid.

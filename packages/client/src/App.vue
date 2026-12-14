@@ -999,6 +999,7 @@ function setPersonFeatureHere(id: string, on: boolean | null) {
   else next[id] = on;
   fh.setPersonHere(next);
 }
+// TRANSITION(0657, until 0.30): whole-device feature overrides from before 0657 turned into this device's exceptions
 /**
  * Which features are on for you, set differently on this device as a whole before 0657: each that differs from your
  * default now an exception on this device, and the list as a whole yours again. Once your settings have come.

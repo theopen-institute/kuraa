@@ -91,13 +91,17 @@ the release once it passes.
    the fast-forward as it skipped the commit on the candidate, and tests a merge
    ([0725](../decisions/0725-a-release-on-main-not-tested-again.md)). If a build fails,
    the release stays a draft, and `main` is not moved: fix, and release the next version (or publish the draft by hand).
+5. **ios**: once the release is published, the iPhone app is sent to TestFlight
+   ([0308](../decisions/0308-testflight-from-the-release.md)), never before: TestFlight gives it to testers as soon as
+   Apple has processed it, and servers update only to a published release
+   ([0758](../decisions/0758-testflight-after-the-release.md)). A release that stays a draft sends nothing there.
 
 **Kuraa Notes** goes out with it, at the same version, as a release of its own on GitHub, *Kuraa Notes 0.2.0*
 (`notes-v0.2.0`), where it changed since its last release
 ([0636](../decisions/0636-kuraa-notes-released-with-kuraa.md)); else Kuraa is released alone. The workflow's **notes**
 job says which, and why (`node scripts/notes-changed.mjs` says the same here: its apps, what builds them, and what its
 host is made of). Then **notes-draft** makes its draft, never the latest release (installed apps and servers read the
-latest); **notes-mac** adds the Mac app to it, signed and notarized; **notes-ios** sends the iPhone app to TestFlight;
+latest); **notes-mac** adds the Mac app to it, signed and notarized; **notes-ios** sends the iPhone app to TestFlight once Kuraa's release is published;
 **notes-publish** publishes it once Kuraa's is published. Kuraa's release waits for none of these: if one fails, Kuraa
 is released all the same, and Kuraa Notes goes out with the next release. Its notes are the `## Kuraa Notes` section
 of the release's notes, which the draft has where its apps changed (the merges that changed them): write it, or delete

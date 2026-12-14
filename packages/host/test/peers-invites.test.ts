@@ -184,11 +184,11 @@ describe('invite links', () => {
     expect(thief.said.map((m) => m.type)).not.toContain('welcome');
     expect(thief.said.map((m) => m.type)).toContain('bye');
     expect(thief.link.accepted).toBe(false);
-    // Without the signing key's word, as an older Kuraa joins: turned away, told to update.
+    // Without the signing key's word (none since 0654 lacks it, 0754): turned away, as one shown the link.
     const { holderProof: _, ...older } = hello as Extract<ControlMessage, { type: 'hello' }>;
     const old = connection(crypto.keyPair().publicKey.toString('hex'));
     await old.message(older as ControlMessage);
-    expect(old.said.find((m) => m.type === 'bye')).toMatchObject({ reason: expect.stringContaining('update it') });
+    expect(old.said.find((m) => m.type === 'bye')).toMatchObject({ reason: expect.stringContaining('did not show it holds the link') });
     expect(old.link.accepted).toBe(false);
     // The device it was made for: welcomed, the link still there for it.
     const own = connection(joiner);

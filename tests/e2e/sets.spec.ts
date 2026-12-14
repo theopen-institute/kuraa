@@ -9,7 +9,7 @@
 // a set left without columns opened again, its columns not opened then (0437: only a set just made);
 // a set's columns under its documents' titles, Done checked there (0375); a set whose columns do not fit drawn as a
 // list, its values pressed for a sheet of its fields (0546).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,6 +37,21 @@ const lastBy = (p: string) => {
 };
 const doc = (path: string, content: string) => api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) });
 /** The rows shown, top to bottom, by file name. */
+/**
+ * The item `testid` chosen from `target`'s menu, the menu opened again until it has it: a menu takes components' items as
+ * it opens, so one opened on a page just loaded, before the sets component has given its own, never has them.
+ */
+const fromMenu = async (page: Page, target: Locator, testid: string) => {
+  let tried = false;
+  await expect(async () => {
+    if (tried) await page.keyboard.press('Escape');
+    tried = true;
+    await target.click({ button: 'right' });
+    await expect(page.getByTestId(testid)).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await page.getByTestId(testid).click();
+};
+
 const rowsIn = (page: Page) => async () =>
   (await page.locator('[data-testid^="set-row:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
 
@@ -46,8 +61,7 @@ test('Create document set… on ＋’s menu: a new folder by name, a set, shown
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   const plus = page.getByRole('button', { name: 'New document', exact: true });
   const create = async (name: string) => {
-    await plus.click({ button: 'right' });
-    await page.getByTestId('context:create-set').click();
+    await fromMenu(page, plus, 'context:create-set');
     await page.getByTestId('ask').locator('input').fill(name);
     await page.getByTestId('ask').getByRole('button', { name: 'Create' }).click();
   };
@@ -67,8 +81,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   expect((await doc(`${folder}/report.md`, '---\ntitle: Write the report\ndone: true\ndue: 2026-12-01\n---\n\nThe quarterly one.\n')).status).toBe(201);
 
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
-  await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
-  await page.getByTestId('context:make-set').click();
+  await fromMenu(page, page.getByTestId(`folder:${folder}`), 'context:make-set');
 
   // Shown at once as a list, marked in the tree, each document's title and text; no columns yet, so its columns
   // are open to choose them.
@@ -301,8 +314,7 @@ test('a box checked while a list asked for before it is on its way: the list, an
   const folder = `race-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n\nSemi-skimmed.\n')).status).toBe(201);
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
-  await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
-  await page.getByTestId('context:make-set').click();
+  await fromMenu(page, page.getByTestId(`folder:${folder}`), 'context:make-set');
   await page.getByTestId('set-column-new-name').fill('Done');
   await page.getByTestId('set-column-new-type').selectOption('checkbox');
   await page.getByTestId('set-column-add').click();
@@ -356,8 +368,7 @@ test('a set left without columns opens again as its list, its columns not opened
   const folder = `bare-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n\nSemi-skimmed.\n')).status).toBe(201);
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
-  await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
-  await page.getByTestId('context:make-set').click();
+  await fromMenu(page, page.getByTestId(`folder:${folder}`), 'context:make-set');
   // Just made: its columns open, to choose them; closed with none chosen.
   await expect(page.getByTestId('set-columns')).toBeVisible();
   await page.keyboard.press('Escape');

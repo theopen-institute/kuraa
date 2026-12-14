@@ -21,9 +21,8 @@ import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
 // Each function takes the person whose keys these are, by their identity's file (`person`, person.ts's personFile): on a
 // device several people use, each hub's own (0479).
 
-/** Where the settings keys are kept, beside your identity's (`you-seal.key` before 0454, read once and taken in). */
+/** Where the settings keys are kept, beside your identity's. */
 export const sealKeyFile = (person = personFile()) => join(dirname(person), 'settings-key.json');
-const oldSealKeyFile = (person: string) => join(dirname(person), 'you-seal.key');
 
 /** A key as it is written and carried: 64 hex digits. */
 const KEY_TEXT = /^[0-9a-f]{64}$/;
@@ -73,11 +72,11 @@ async function textAt(file: string): Promise<string | null> {
 
 /**
  * The ring as kept, and where: in the key store, as `settings-key.json` names it (0576: `store`, by `name`); in that
- * file (`file`); in `you-seal.key` from before 0454 (`old`). Thrown where the file names the store and it cannot give
+ * file (`file`). (`you-seal.key`, where they were before 0454, is read no more: 0754.) Thrown where the file names the store and it cannot give
  * it now (storedKeys.ts), and where the file or the store's text cannot be read as a ring (0660): never taken as no
  * keys, which would make a new one in their place.
  */
-async function ringAt(person: string): Promise<{ ring: Ring; at: 'store' | 'file' | 'old' | 'none'; name: string | null }> {
+async function ringAt(person: string): Promise<{ ring: Ring; at: 'store' | 'file' | 'none'; name: string | null }> {
   const file = sealKeyFile(person);
   const text = await textAt(file);
   if (text !== null) {
@@ -110,15 +109,13 @@ async function ringAt(person: string): Promise<{ ring: Ring; at: 'store' | 'file
     if (!ring) throw damaged(`the key store (${kept.keyStore})`, 'are damaged');
     return { ring, at: 'store', name: kept.keyStore };
   }
-  // Before 0454: one key, in a file of its own; taken in as the settings key.
-  const old = (await textAt(oldSealKeyFile(person)))?.trim() ?? '';
-  return KEY_TEXT.test(old) ? { ring: { current: old, before: [] }, at: 'old', name: null } : { ring: NO_RING, at: 'none', name: null };
+  return { ring: NO_RING, at: 'none', name: null };
 }
 
 /** The ring kept here, moved into the key store where it goes there (0576) as it is first read. */
 async function readRing(person: string): Promise<Ring> {
   const now = await ringAt(person);
-  if ((now.at === 'file' || now.at === 'old') && goesInStore(sealKeyFile(person), false)) {
+  if (now.at === 'file' && goesInStore(sealKeyFile(person), false)) {
     return changeRing(person, (r) => r).catch((e: Error) => (systemKeyStore(sealKeyFile(person))?.log(`your settings' keys stay in their file: ${e.message}`), now.ring));
   }
   return now.ring;
@@ -143,7 +140,7 @@ async function writeRing(person: string, ring: Ring, was: string | null): Promis
   if (was) await outOfStore(was, file);
 }
 
-/** The ring changed, in turn: written, and the file from before 0454 let go once it is. Null from `change`: as it is. */
+/** The ring changed, in turn, and written. Null from `change`: as it is. */
 function changeRing(person: string, change: (r: Ring) => Ring | null): Promise<Ring> {
   const run = (ringWrites.get(person) ?? Promise.resolve()).then(async () => {
     const now = await ringAt(person);
@@ -151,7 +148,6 @@ function changeRing(person: string, change: (r: Ring) => Ring | null): Promise<R
     if (!next) return now.ring;
     const kept: Ring = { current: next.current, before: [...new Set(next.before)].filter((k) => k !== next.current).slice(0, KEPT_BEFORE) };
     await writeRing(person, kept, now.name);
-    await rm(oldSealKeyFile(person), { force: true });
     return kept;
   });
   ringWrites.set(person, run.catch(() => undefined));

@@ -16,7 +16,6 @@
 // - The server keeping your identity (0611), where it keeps its accounts' workspaces too (0697): kept here as yours with
 //   no role, marked `account`, without words; your workspaces handed to it (hub-accountServer.ts), each once (`handed`),
 //   so one whose owner took it out is not handed again.
-import { hkdf } from './crypto.js';
 import type { ActSaid } from './signerActs.js';
 import { HttpError } from './errors.js';
 import type { Person, PersonKeys, Vouched } from './peers/person.js';
@@ -35,11 +34,6 @@ const talk = () => import('./peers/serverAdd.js');
 const asYou = async <T>(reason: string, act: () => Promise<T>, said?: ActSaid): Promise<T> => (await import('./peers/person.js')).identityAct(reason, act, said);
 /** A request to one of your servers, as you (0743, step 5): the dialog names the server. */
 const toServer = (server: string, what: string): ActSaid => ({ t: 'server', server, what });
-
-/** The key the entries were sealed with before 0454: made from your identity's secret key. Read, never sealed with. */
-export function serversKey(person: { secretKey: Buffer }): Buffer {
-  return hkdf('sha256', person.secretKey, 'kuraa-your-servers', 'seal/1', 32);
-}
 
 /** A server kept only as one of your devices (0073, step 4b): no role there, keeping nothing of yours. Not shown among your servers. */
 const deviceOnly = (s: YourServer): boolean => !!s.device && !s.role && !s.account;
@@ -248,11 +242,10 @@ export class YourServers {
     const person = await this.o.person();
     const stored = await store?.servers();
     if (!store || !person || !stored) return null;
-    // The key to seal with now (0660: the one your store says, null while this computer waits for it), the others this
-    // computer has, and the key made from your identity's before 0454: what opens only with one but the first is
-    // sealed again with it, where there is one to seal with.
+    // The key to seal with now (0660: the one your store says, null while this computer waits for it), and the others
+    // this computer has: what opens only with one but the first is sealed again with it, where there is one to seal with.
     const key = this.o.sealKey ? await this.o.sealKey() : await readSealKey(this.o.keys.file);
-    const keys = [...(key ? [key] : []), ...(await sealKeys(this.o.keys.file)).filter((k) => !key || !k.equals(key)), ...(person.secretKey ? [serversKey({ secretKey: person.secretKey })] : [])];
+    const keys = [...(key ? [key] : []), ...(await sealKeys(this.o.keys.file)).filter((k) => !key || !k.equals(key))];
     const opened = Object.entries(stored).map(([k, v]) => openServer(keys, k, v)).filter((s): s is YourServer & { stale?: true } => !!s);
     const stale = opened.filter((s) => s.stale);
     const servers: YourServer[] = opened.map(({ stale: _, ...s }) => s);
@@ -263,7 +256,7 @@ export class YourServers {
     return { store, key, person, servers: servers.sort((a, b) => a.name.localeCompare(b.name) || (a.key < b.key ? -1 : 1)) };
   }
 
-  /** What opens only with a settings key before the one now (or from before 0454) sealed again with it (0454). */
+  /** What opens only with a settings key before the one now sealed again with it (0454). */
   async reseal(): Promise<void> {
     await this.open();
   }

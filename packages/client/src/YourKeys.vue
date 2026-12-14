@@ -798,6 +798,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <p class="menu-facts">{{ S.account.nameToSay(me.identity.name) }}</p>
               <div class="menu-actions"><button type="button" :disabled="sayingName" data-testid="say-name" @click="sayName">{{ S.account.sayName }}</button></div>
             </div>
+            <!-- TRANSITION(0702, until 0.31): renewing an identity whose log names no backup key -->
             <!-- From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key. -->
             <div v-if="me.identity.renew && !me.identity.movedWithout" class="account-warning" data-testid="renew-identity">
               <p class="menu-facts">{{ S.account.renew }}</p>

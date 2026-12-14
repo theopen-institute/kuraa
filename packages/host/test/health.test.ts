@@ -123,6 +123,6 @@ describe('files', () => {
     const dir = temp();
     git(dir, 'init', '-q', '-b', 'main');
     const h = await workspaceHealth({ dir: join(dir, 'gone'), repo: repositoryAt(dir), peers: null, now: NOW });
-    expect(h).toEqual({ records: null, history: null, files: null });
+    expect(h).toEqual({ records: null, history: null, files: null, carries: [] });
   });
 });

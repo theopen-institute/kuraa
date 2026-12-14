@@ -126,6 +126,7 @@ enum PlatformServices {
             // The identity's key read into the app's signer for an act you start, once you say it is you (0578).
             guard KeyStore.isIdentity(name) else { return done(nil, "Only your identity’s key is held so.") }
             let publicKey = args.dropFirst(2).first as? String ?? ""
+            // TRANSITION(0743, until 0.31): a host from before step 5 declares no act: the dialog says its words
             // The act it is read for (0743, step 5): the dialog worded by the signer from it, and the key held for it
             // alone. A host from before declares none: its words, as before.
             let act = args.dropFirst(3).first as? String

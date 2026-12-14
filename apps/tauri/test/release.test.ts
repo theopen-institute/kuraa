@@ -20,6 +20,7 @@ const VERSION_ONLY = resolve(import.meta.dirname, '../../../scripts/version-only
 const NOTES_SCRIPT = resolve(import.meta.dirname, '../../../scripts/release-notes.mjs');
 const CI_MAIN_SCRIPT = resolve(import.meta.dirname, '../../../scripts/ci-main.mjs');
 const KITS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/kit-versions.mjs');
+const TRANSITIONS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/transitions.mjs');
 const PINS_SCRIPT = resolve(import.meta.dirname, '../../../packages/git-native/build/pins.mjs');
 const PATCH = 'diff --git a/src/lib.rs b/src/lib.rs\n';
 const PLATFORMS = ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64', 'linux-arm64'];
@@ -54,6 +55,8 @@ function repository(): { dir: string; origin: string; other: string } {
   cpSync(NOTES_SCRIPT, join(dir, 'scripts/release-notes.mjs'));
   cpSync(CI_MAIN_SCRIPT, join(dir, 'scripts/ci-main.mjs'));
   cpSync(KITS_SCRIPT, join(dir, 'scripts/kit-versions.mjs'));
+  // The transitions due once the release is out, said with the notes' draft (0754).
+  cpSync(TRANSITIONS_SCRIPT, join(dir, 'scripts/transitions.mjs'));
   // libgit2 pinned for its es-git.patch, every platform (0408).
   mkdirSync(join(dir, 'packages/git-native/build'), { recursive: true });
   cpSync(PINS_SCRIPT, join(dir, 'packages/git-native/build/pins.mjs'));

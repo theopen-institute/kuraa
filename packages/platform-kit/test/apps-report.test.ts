@@ -14,6 +14,15 @@ function said(text: string, pattern: RegExp): [string, string][] {
 
 const points = POINTS as Readonly<Record<string, string>>;
 
+/**
+ * A service an app serves at an older minor on purpose, and why: its own version, not POINTS'. Each is a gap to close,
+ * and goes once the app does what the minor adds.
+ */
+const BEHIND: { ios: Readonly<Record<string, string>> } = {
+  // 0755: the iPhone keeps its X-Wing key in its file for now, read by the app, not in the Keychain's signer (1.3).
+  ios: { keyStore: '1.2' },
+};
+
 describe('the versions the apps report (0613 L11)', () => {
   it('are POINTS’ for every service the desktop app reports (bridge.rs)', () => {
     const report = said(source('apps/tauri/src-tauri/src/bridge.rs'), /report\.insert\("(\w+)"\.into\(\), json!\("(\d+\.\d+)"\)\)/g);
@@ -26,6 +35,8 @@ describe('the versions the apps report (0613 L11)', () => {
     const table = /static let report: \[String: String\] = \[([\s\S]*?)\n {2}\]/.exec(text)?.[1] ?? '';
     const report = [...said(table, /^\s*"(\w+)": "(\d+\.\d+)",/gm), ...said(text, /all\["(\w+)"\] = "(\d+\.\d+)"/g)];
     expect(report.length).toBeGreaterThan(6);
-    for (const [service, version] of report) expect([service, version]).toEqual([service, points[`platform.${service}`]]);
+    for (const [service, version] of report) expect([service, version]).toEqual([service, BEHIND.ios[service] ?? points[`platform.${service}`]]);
+    // Each gap named is still one: a point at the app's version is no longer behind.
+    for (const [service, version] of Object.entries(BEHIND.ios)) expect(points[`platform.${service}`], service).not.toBe(version);
   });
 });

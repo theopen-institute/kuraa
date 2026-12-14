@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 61 records, 1 replaced
 - [Formats and files](#formats-and-files): 40 records
 - [Reading and research](#reading-and-research): 56 records
-- [The window](#the-window): 168 records, 4 replaced
+- [The window](#the-window): 169 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 99 records, 1 replaced
@@ -402,7 +402,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0650](0650-changed-rows-settle-once-you-are-done.md) | Changed rows take their places once you are done in the list | done |
 | [0673](0673-every-setting-said-by-you.md) | Every setting said by you | done |
 | [0678](0678-a-testers-small-frictions.md) | A tester's small frictions | done |
-| [0681](0681-a-sets-new-document-box-at-the-top.md) | A set's New document box at the top | done |
+| [0681](0681-a-sets-new-document-box-at-the-top.md) | A set's New document box at the top | done; changed by [0787](0787-a-sets-new-document-field-reads-as-an-action.md) |
 | [0685](0685-sections.md) | Sections: folders grouped under headings | done |
 | [0706](0706-the-sidebars-button-beside-the-windows.md) | The sidebar's button beside the window's | replaced by [0728](0728-the-sidebars-button-back-at-its-foot.md) |
 | [0714](0714-a-testers-second-round.md) | A tester's second round | done |
@@ -414,6 +414,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0770](0770-no-settings-in-the-workspace-menu.md) | No Settings in the workspace's menu | done |
 | [0780](0780-a-testers-third-round-small-faults.md) | A tester's third round: the small faults | done |
 | [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md) | A folder view kept as the workspaces' list is read again | done |
+| [0787](0787-a-sets-new-document-field-reads-as-an-action.md) | A set's new-document field reads as an action | done |
 
 ## Rendering, export and publishing
 

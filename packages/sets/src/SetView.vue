@@ -965,7 +965,11 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         </div>
 
         <form class="sets-row sets-new" @submit.prevent="addItem()">
-          <input ref="newField" v-model="newTitle" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" data-testid="set-new" @keydown.down="toRowBelow" @blur="addOnLeave" @paste="pastePicture" />
+          <!-- An action, not a document (0787): ＋ and its words, drawn as a field only as it is pointed at or typed in. -->
+          <label class="sets-new-field" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }">
+            <span class="sets-new-plus" aria-hidden="true">＋</span>
+            <input ref="newField" v-model="newTitle" :placeholder="S.newItem" :aria-label="S.newItemLabel" data-testid="set-new" @keydown.down="toRowBelow" @blur="addOnLeave" @paste="pastePicture" />
+          </label>
         </form>
 
         <!-- Those typed and not yet made (0388): shown at once, as being added, where they will be: under the field, newest first (0681). -->

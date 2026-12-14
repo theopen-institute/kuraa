@@ -5,6 +5,10 @@ changes: [0142, 0388]
 ---
 # 0681 · A set's New document box at the top
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0787](0787-a-sets-new-document-field-reads-as-an-action.md).
+<!-- /made -->
+
 > Changes [0388](0388-new-documents-at-a-sets-foot.md) (new documents kept at the foot, above the field) and the place
 > [0142](0142-document-sets.md) gave the field: the field and what is added there move to the top. What 0388 keeps
 > (shown at once, marked, kept out of the list's order until it is sorted, filtered or arranged again, the field kept

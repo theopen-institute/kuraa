@@ -1,7 +1,7 @@
 // The fields form (Settings › Document): a format's header (Pandoc's YAML: format-pandoc's `headerForm`, 0428 §1), or
-// any file's fields kept in it or beside it (the core's, 0763), as fields to fill in or as YAML. Drawn with the page's
+// any file's fields kept in it or beside it (the core's, 0766), as fields to fill in or as YAML. Drawn with the page's
 // Vue, into the element its user gives, reading and writing the fields as YAML through `ctx.header()`. format-pandoc's
-// until 0763 (the client's until 0298).
+// until 0766 (the client's until 0298).
 import { createApp } from 'vue';
 import type { HeaderForm } from '@kuraa-writer/format-kit';
 import type { FieldsFormContext } from './context.js';

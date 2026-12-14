@@ -842,7 +842,7 @@ In a workspace shared with others, a **Permissions** tile below them says who ca
 
 Any other file has **Document settings** too (its right-click menu, or ⌘, with it open): its **fields**, in the same
 form as a header's (fields to fill in, or YAML), and its permissions as a document's are said
-([decision 0763](../decisions/0763-fields-and-settings-for-every-file.md)). A Word, Excel, PowerPoint or OpenDocument
+([decision 0766](../decisions/0766-fields-and-settings-for-every-file.md)). A Word, Excel, PowerPoint or OpenDocument
 file keeps them in itself, as its custom properties, where Word and LibreOffice show them (File › Properties): one
 value each, text, a number, or yes or no. Any other file (a PDF, an image, a text file) keeps them beside it, in its own
 files' folder, `report.pdf.files/fields.yml`, which moves, is copied and is deleted with it. They are saved as Settings

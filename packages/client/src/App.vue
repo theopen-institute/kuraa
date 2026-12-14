@@ -1281,7 +1281,7 @@ const { shownAt, shownMountOf, revealMatch, shownView } = useShownFiles({
 });
 /** The open document's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
 const type = computed(() => typeAt(path.value));
-/** The file Settings › Document is of: the open document, or a file shown as it is (0763: its fields, its permissions). */
+/** The file Settings › Document is of: the open document, or a file shown as it is (0766: its fields, its permissions). */
 const settingsPath = computed(() => (path.value && !viewing.value && !drafts.value.has(path.value) && (type.value || shownAt(path.value)) ? path.value : null));
 // The open document's own note beside the app's, one shown at a time; the document's going with it (notices.ts).
 const { shownNotice, dismissNotice } = useDocumentNotices({ notice, status: () => status.value, path: () => path.value });

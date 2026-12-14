@@ -284,7 +284,7 @@ export interface FileAccess {
   onlyReading?: string[];
 }
 
-/** A file's fields wherever it keeps them (0763), for Document settings (the host's file-fields.ts). */
+/** A file's fields wherever it keeps them (0766), for Document settings (the host's file-fields.ts). */
 export interface FileFieldsInfo {
   /** In its header (its format's form shows them), in the file (an Office file's properties), or beside it. */
   place: 'header' | 'properties' | 'beside';

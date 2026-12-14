@@ -1,4 +1,4 @@
-// An Office file's fields (0763): its custom properties, read and written in the file, the rest of it as it was.
+// An Office file's fields (0766): its custom properties, read and written in the file, the rest of it as it was.
 import { describe, expect, it } from 'vitest';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { contentParts, readProperties, withPropertiesOf, writeProperties } from '../src/properties.js';
@@ -15,7 +15,7 @@ const odt = (meta: string | null = META) => zipSync({
   'META-INF/manifest.xml': strToU8('<manifest:manifest><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/></manifest:manifest>'),
 });
 
-describe('an Office file’s custom properties (0763)', () => {
+describe('an Office file’s custom properties (0766)', () => {
   it('reads none from a file that has none, and nothing from what is not an Office file', () => {
     expect(readProperties(docx())).toEqual({});
     expect(readProperties(odt())).toEqual({});

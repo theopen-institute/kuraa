@@ -1,4 +1,4 @@
-// What the fields form says of Pandoc's header (0763: the form is feature-ui's, its words for a header Pandoc's own).
+// What the fields form says of Pandoc's header (0766: the form is feature-ui's, its words for a header Pandoc's own).
 import type { HeaderFormWords } from '@kuraa-writer/feature-ui/header-form';
 
 export const HEADER_WORDS: HeaderFormWords = {

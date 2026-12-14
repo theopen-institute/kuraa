@@ -1,4 +1,4 @@
-// A file's fields wherever it keeps them (0763, after 0207): in its header, where its type has one (a document: read
+// A file's fields wherever it keeps them (0766, after 0207): in its header, where its type has one (a document: read
 // and written there by its format's own form); in the file, where its shown type keeps them (`ShownType.properties`: a
 // Word or OpenDocument file's custom properties); else beside it, in its own files' folder (`report.pdf.files/
 // fields.yml`, `fieldsFileOf`), YAML, which moves, is copied, deleted and shared with it as its other own files are
@@ -28,7 +28,7 @@ export interface FileFields {
   text: string | null;
 }
 
-/** Where a workspace file keeps its fields (0763). */
+/** Where a workspace file keeps its fields (0766). */
 export function fieldsPlaceOf(host: Pick<Host, 'typeFor' | 'shown'>, path: string): FieldsPlace {
   const type = host.typeFor(path);
   if (type?.header) return { place: 'header' };

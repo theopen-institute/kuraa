@@ -8,14 +8,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-249 not decided and 383 left for later, in 284 records.
+258 not decided and 386 left for later, in 287 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
-- [Formats and files](#formats-and-files): 65
-258 not decided and 383 left for later, in 287 records.
-
-- [Writing in the editor](#writing-in-the-editor): 28
-- [Formats and files](#formats-and-files): 64
+- [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 92
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
@@ -270,23 +266,24 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A table with joined cells kept as a table: the editor's tables have no spans (0159).
 
-### [0763](0763-fields-and-settings-for-every-file.md) Fields and settings for every file
-
-*Not decided* ([Not decided](0763-fields-and-settings-for-every-file.md#not-decided)):
-
-- An Office file's built-in properties (its title, author, subject, keywords: `docProps/core.xml`, `meta.xml`'s Dublin Core) as the fields that mean the same everywhere: shown and set with its custom ones, or left to Word.
-
-*Later* ([Later](0763-fields-and-settings-for-every-file.md#later)):
-
-- Fields of a file without a header read by what reads a document's: the workspace's index (sets' columns, a status in the outline, a link to a PDF by its id) reads a document's header alone; a PDF's fields are kept…
-- A PDF's or an image's title from its fields, shown in the file list in place of its file's name, as a document's is.
-- Undo for a file's fields: set from Document settings, as a header's change is undone in its document (0063).
 ### [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) Office documents drawn as printed, in their own fonts
 
 *Not decided* ([Not decided](0765-office-documents-drawn-as-printed-in-their-own-fonts.md#not-decided)):
 
 - Whether a person may turn the fetching from Google Fonts off.
 - Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here.
+
+### [0766](0766-fields-and-settings-for-every-file.md) Fields and settings for every file
+
+*Not decided* ([Not decided](0766-fields-and-settings-for-every-file.md#not-decided)):
+
+- An Office file's built-in properties (its title, author, subject, keywords: `docProps/core.xml`, `meta.xml`'s Dublin Core) as the fields that mean the same everywhere: shown and set with its custom ones, or left to Word.
+
+*Later* ([Later](0766-fields-and-settings-for-every-file.md#later)):
+
+- Fields of a file without a header read by what reads a document's: the workspace's index (sets' columns, a status in the outline, a link to a PDF by its id) reads a document's header alone; a PDF's fields are kept…
+- A PDF's or an image's title from its fields, shown in the file list in place of its file's name, as a document's is.
+- Undo for a file's fields: set from Document settings, as a header's change is undone in its document (0063).
 
 ## Reading and research
 

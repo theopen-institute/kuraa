@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A file's fields, in Document settings (the menu's panel for the open document):
 // a document's YAML header (a title, authors, a bibliography, …), or any file's
-// fields kept in it or beside it (0763), as fields to fill in, or as YAML. Fields
+// fields kept in it or beside it (0766), as fields to fill in, or as YAML. Fields
 // the form is told of (Pandoc's own) are offered when adding one; any other can be
 // added by name. What it says of them is its user's (`words`). It has no Save button: what was changed
 // here is written as the panel closes, however it closes (commit, from the
@@ -212,7 +212,7 @@ async function commit(): Promise<boolean> {
   if (!header) return false;
   if (p.whole && live() !== opened && !(await askConfirm(W.overwriteAsk, S.saveMine))) return true;
   if (p.text === live()) return true;
-  // Written where they are kept (a header in the editor at once; a file's elsewhere, by the host: 0763). Refused (not
+  // Written where they are kept (a header in the editor at once; a file's elsewhere, by the host: 0766). Refused (not
   // yours to change, a value it cannot keep): said, and asked whether to let them go, or stay and change them.
   try {
     await header.write(p.text);
@@ -375,8 +375,8 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
 
 <style>
 /* The fields form (Document settings): its fields, its YAML, the fields to add; drawn in the dialog the core opens, for
-   a format's header (Pandoc's, R Markdown's) and any file's fields (0763). Moved from the client's stylesheet with the
-   seal (0426 step 6), then from format-pandoc's (0763). */
+   a format's header (Pandoc's, R Markdown's) and any file's fields (0766). Moved from the client's stylesheet with the
+   seal (0426 step 6), then from format-pandoc's (0766). */
 .header-form-spacer { flex: 1; }
 .header-form-form { display: grid; gap: var(--sp-10); }
 .header-form-form > * { min-width: 0; }

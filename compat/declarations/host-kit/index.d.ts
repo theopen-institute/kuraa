@@ -415,14 +415,14 @@ interface ShownType {
      */
     kept?(bytes: Uint8Array): Promise<Uint8Array | null>;
     /**
-     * Where its files keep fields of their own (0207, 0763: a Word or OpenDocument file's custom properties), read and
+     * Where its files keep fields of their own (0207, 0766: a Word or OpenDocument file's custom properties), read and
      * written in the file. Without it, a file of this type keeps its fields beside it (`fieldsFileOf`). The host runs it;
      * the client never does. @since kuraa.format 4.9
      */
     properties?: ShownProperties;
 }
 /**
- * A shown type's fields kept in its files (`ShownType.properties`, 0763): each field one value (text, a number, true or
+ * A shown type's fields kept in its files (`ShownType.properties`, 0766): each field one value (text, a number, true or
  * false), by name.
  */
 interface ShownProperties {

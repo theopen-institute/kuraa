@@ -5,6 +5,10 @@ changes: [0527]
 ---
 # 0764 · A shown file's bar where the formatting bar is
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0766](0766-fields-and-settings-for-every-file.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-14), of a PDF open in its pane: *"PDF top bars are interfering with the standard display,
 > and we lose the ... menu. Is this necessary? Is there a way to keep pdf-specific viewer functionality while
 > harmonizing better with the markdown editor?"*; then *"Can we make it appear/behave more like the formatting bar? Same

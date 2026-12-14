@@ -111,7 +111,7 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   // Shown, not edited: no editor; its ⋯ menu a file's (0764).
   await expect(page.getByTestId('editor')).toHaveCount(0);
   await expect(page.getByTestId('document-menu-button')).toBeVisible();
-  // Its settings, from its menu (0763): its fields, kept beside it in its own files' folder, saved as Settings closes.
+  // Its settings, from its menu (0766): its fields, kept beside it in its own files' folder, saved as Settings closes.
   await row.click({ button: 'right' });
   await expect(page.getByTestId('context:rename')).toBeVisible();
   await expect(page.getByTestId('context:permissions')).toHaveCount(0);

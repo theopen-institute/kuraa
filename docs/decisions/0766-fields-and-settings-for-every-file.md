@@ -3,7 +3,7 @@ status: done
 area: formats
 changes: [0207, 0646, 0764]
 ---
-# 0763 · Fields and settings for every file
+# 0766 · Fields and settings for every file
 
 **Status: built.** Every file has Document settings: its fields, wherever it keeps them, and in a shared workspace its
 permissions. A file's right-click menu offers **Document settings…** for any file, and no longer **Permissions…**,

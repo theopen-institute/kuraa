@@ -1,4 +1,4 @@
-// The fields form's words (0763: format-pandoc's header form until then, the client's `S.header` until 0298). Those that
+// The fields form's words (0766: format-pandoc's header form until then, the client's `S.header` until 0298). Those that
 // say what the fields are and where they are kept are the form's user's (`HeaderFormWords`): a format's header (Pandoc's
 // says "header" and what Pandoc reads), or a file's fields kept in it or beside it (the core's, for any file).
 export const S = {

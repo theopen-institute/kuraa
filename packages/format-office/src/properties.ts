@@ -1,4 +1,4 @@
-// An Office file's fields (0763, after 0207): its custom properties, kept in the file, where Word, Excel and PowerPoint
+// An Office file's fields (0766, after 0207): its custom properties, kept in the file, where Word, Excel and PowerPoint
 // show them (File › Properties › Custom) and LibreOffice too (File › Properties › Custom Properties). A Word, Excel or
 // PowerPoint file keeps them in `docProps/custom.xml`, named in `[Content_Types].xml` and `_rels/.rels`; an OpenDocument
 // file as `<meta:user-defined>` in `meta.xml`. Each holds one value: text, a number, or yes or no. A date is kept as

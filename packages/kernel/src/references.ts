@@ -43,7 +43,7 @@ export function filesFolderOf(doc: string): string {
 }
 
 /**
- * Where a file keeps its fields when its format has no place for them (0763: a PDF, an image, a text file): YAML, in
+ * Where a file keeps its fields when its format has no place for them (0766: a PDF, an image, a text file): YAML, in
  * its own files' folder, `report.pdf` → `report.pdf.files/fields.yml`, so that they move, are copied, deleted and
  * shared with it as its other own files are (0109).
  */

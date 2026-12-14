@@ -5,7 +5,7 @@ area: formats
 # 0207 · Metadata across formats, and Kuraa's own fields named `kuraa-`
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0763](0763-fields-and-settings-for-every-file.md).
+> Changed by [0766](0766-fields-and-settings-for-every-file.md).
 <!-- /made -->
 
 **Status: step 1 built.** Kuraa's own header fields are named with `kuraa-`. The old names are still read,
@@ -139,7 +139,7 @@ What an older Kuraa wrote, a newer one reads.
 ## Not decided
 
 - **Formats other than Pandoc's**, and **the file beside a document**: built with the first format that needs
-  them, and with them the value kinds and where a type says its fields are kept. *Done in [0763](0763-fields-and-settings-for-every-file.md): an Office file's custom properties (`ShownType.properties`), and every other file's fields in its own files' folder (`report.pdf.files/fields.yml`), not a file of its own beside it.*
+  them, and with them the value kinds and where a type says its fields are kept. *Done in [0766](0766-fields-and-settings-for-every-file.md): an Office file's custom properties (`ShownType.properties`), and every other file's fields in its own files' folder (`report.pdf.files/fields.yml`), not a file of its own beside it.*
 - **Renaming the old names across a workspace at once** (one commit, or a command in Settings): not offered.
   The old names are read indefinitely, and replaced as documents are written. *Decided against: the old names are read indefinitely and replaced as documents are written.*
 - **Whether `target-words`, which only Kuraa reads, is Kuraa's own.** It is left the writer's: they set it in

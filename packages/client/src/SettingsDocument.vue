@@ -3,7 +3,7 @@
 // with it, for everyone who opens it: a document's header (a title, authors, a
 // bibliography, …), in the form its format draws (its page half's `headerForm`,
 // 0428 §1; Pandoc's: the client's own until 0298), written as the window closes
-// (commit), as one edit that can be undone (0063). Any other file's fields (0763:
+// (commit), as one edit that can be undone (0063). Any other file's fields (0766:
 // a PDF's, an image's, a text file's beside it, in its own files' folder; an Office
 // file's in it, as its custom properties), in the same form (feature-ui's), written
 // by the host as the window closes. With no file open, it says so. The document opened
@@ -37,9 +37,9 @@ const props = defineProps<{
   openHeader: () => OpenDocumentHeader | null;
   /** The workspace is shared with other people's devices: the document's Permissions… is offered (0646, 0656). */
   shared: boolean;
-  /** The host, for the document's permissions (0691) and a file's fields (0763). */
+  /** The host, for the document's permissions (0691) and a file's fields (0766). */
   api: HostApi;
-  /** Who changes a file's fields, for the commit (0763). */
+  /** Who changes a file's fields, for the commit (0766). */
   person?: { name: string; email: string; color: string } | null;
 }>();
 const emit = defineEmits<{ permissions: [path: string] }>();
@@ -110,7 +110,7 @@ watch([mount, () => props.path, () => held.value?.form] as const, ([el, path, dr
 }, { flush: 'post' });
 onBeforeUnmount(() => form?.destroy());
 
-// A file's fields kept elsewhere than a header (0763): in it (an Office file's custom properties), or beside it (its own
+// A file's fields kept elsewhere than a header (0766): in it (an Office file's custom properties), or beside it (its own
 // files' folder's fields.yml), as the host says; shown and changed in the same form as a header's, as YAML.
 const fields = shallowRef<FileFieldsInfo | null>(null);
 /** The fields' YAML as last read or written here, for the form's `header().text()`. */
@@ -179,7 +179,7 @@ defineExpose({ commit, escape });
   <div data-testid="settings-document">
     <section v-if="path && held" :key="path" ref="mount" class="settings-part" />
     <p v-else-if="path && opening" class="muted">{{ S.common.loading }}</p>
-    <!-- Any other file's fields (0763): in it, or beside it. -->
+    <!-- Any other file's fields (0766): in it, or beside it. -->
     <section v-else-if="path && fields && fields.place !== 'header'" :key="`fields:${path}`" ref="fieldsMount" class="settings-part" data-testid="settings-document-fields" />
     <p v-else-if="path && !fields" class="muted">{{ S.common.loading }}</p>
     <p v-else class="pref-note settings-none" data-testid="settings-document-none">{{ path ? S.sections.documentNone : S.sections.noDocument }}</p>

@@ -1,4 +1,4 @@
-// A file's fields wherever it keeps them (0763): beside it in its own files' folder (a PDF's, a text file's), in it (an
+// A file's fields wherever it keeps them (0766): beside it in its own files' folder (a PDF's, a text file's), in it (an
 // Office file's custom properties), or in its header (a document's: its format's form, not these routes).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { standardManifests } from '@kuraa-writer/features';
@@ -17,7 +17,7 @@ const DOCX = zipSync({
   'word/document.xml': strToU8('<w:document/>'),
 });
 
-describe('a file’s fields (0763)', () => {
+describe('a file’s fields (0766)', () => {
   let dir: string;
   let running: RunningHost;
   const api = (path: string, init: RequestInit = {}) =>

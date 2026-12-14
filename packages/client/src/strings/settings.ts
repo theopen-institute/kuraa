@@ -136,7 +136,7 @@ export const settingsStrings = {
     engines: 'Languages',
   }, 'sections'),
 
-  /** A file's fields in Settings › Document (0763): any file's, kept in it or beside it, in the fields form. */
+  /** A file's fields in Settings › Document (0766): any file's, kept in it or beside it, in the fields form. */
   fields: messages('core', {
     /** Under the heading: the file, and where its fields are kept (`in report.pdf.files/fields.yml`). */
     about: (name: string, where: string) => `${name} · kept ${where}`,

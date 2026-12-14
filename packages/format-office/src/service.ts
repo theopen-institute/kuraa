@@ -64,7 +64,7 @@ interface OpenDocument {
   viewers: Map<string, Viewer>;
   /**
    * What the file held when it was read, or last saved here, but for its custom properties (`contentHash`): a file that
-   * is not this was changed elsewhere. Its properties alone changed (set from Document settings, 0763) is not.
+   * is not this was changed elsewhere. Its properties alone changed (set from Document settings, 0766) is not.
    */
   hash: string;
   modified: boolean;
@@ -76,7 +76,7 @@ interface OpenDocument {
   by: { name: string; email: string } | null;
 }
 
-/** What a file holds besides its custom properties (0763), as a hash: the same for two files whose properties alone differ. */
+/** What a file holds besides its custom properties (0766), as a hash: the same for two files whose properties alone differ. */
 const contentHash = (b: Uint8Array) => {
   const h = createHash('sha256');
   for (const part of contentParts(b)) h.update(part);
@@ -369,7 +369,7 @@ class OfficeSession implements FormatServiceSession {
         d.lastSaved = Date.now();
         const disk = await this.ctx.read(d.path).catch(() => null);
         const now = disk && contentHash(disk);
-        // Its custom properties as the disk has them (0763): set from Document settings while it was open, which
+        // Its custom properties as the disk has them (0766): set from Document settings while it was open, which
         // LibreOffice, holding those it read, would otherwise write over.
         const bytes = disk ? withPropertiesOf(saved, disk) : saved;
         const name = d.path.slice(d.path.lastIndexOf('/') + 1);

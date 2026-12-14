@@ -8,7 +8,7 @@
 // settings (Settings › Document, where its permissions are too: 0646), Open in… another app (0527) and the Markdown
 // and shortcuts sheet; Delete… last, apart (0374: also in the file tree's menu, and not offered
 // to someone who may not change it); below them, its words and when it was last saved. A file shown as it is (0764: a
-// PDF, an office document) has the same menu with what is a file's: Open in…, its settings (0763), the shortcuts, Delete…. What is done at a
+// PDF, an office document) has the same menu with what is a file's: Open in…, its settings (0766), the shortcuts, Delete…. What is done at a
 // place in its text (Find, a table, the next conflict, a split) is not here but
 // at its keys, and the structure of documents in the file tree's menus (0192). Each item says its
 // keys, if it has any. Reka UI's dropdown menu (0160), under the ⋯ button: arrow
@@ -134,7 +134,7 @@ const groups = computed<Item[][]>(() => {
 
 const own = computed<Item[]>(() => [
   ...(props.openIn ? [{ label: S.openIn.menu, title: S.openIn.menuTip, testid: 'menu-open-in', run: () => then(() => emit('openIn')) }] : []),
-  // Every file's settings (0763): a shown file's fields and permissions too.
+  // Every file's settings (0766): a shown file's fields and permissions too.
   { label: S.menu.documentSettings, testid: 'menu-document', run: () => then(() => emit('settings')) },
   { label: S.menu.help, keys: APP_KEYS.help, ...(APP_KEYS.help ? { title: S.menu.helpTitle(keyLabel(APP_KEYS.help)) } : {}), testid: 'menu-help', run: () => then(() => emit('help')) },
 ]);

@@ -457,7 +457,7 @@ const fileRoutes: Route[] = [
     send(res, 200, { path, commit });
   }),
 
-  // A file's fields wherever it keeps them (0763): its header's, its own properties (an Office file's), or beside it
+  // A file's fields wherever it keeps them (0766): its header's, its own properties (an Office file's), or beside it
   // (`report.pdf.files/fields.yml`); as YAML, for Document settings to show and change.
   route('GET', '/api/fields', async ({ host, res, q }) => {
     send(res, 200, await readFileFields(host, host.relPath(query(PathIn, q).path)));

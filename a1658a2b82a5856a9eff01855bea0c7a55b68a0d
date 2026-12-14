@@ -1,0 +1,33 @@
+Kuraa-Release: v0.29.3
+
+## Before you update
+
+**Devices on 0.29 still sync with this version.** Update every device when you can: until then, an older device in a workspace with two bases begun at once may write into the other one for a while. Nothing is lost, as what it wrote is carried over once it updates.
+
+## New
+
+- **Your keys kept apart from the rest of Kuraa** (0743). On a computer, the app holds your keys itself and signs for Kuraa only what it is asked, so a fault elsewhere in Kuraa can't copy them. A server and the command line hold theirs in a small program of their own, and an iPhone holds them in the app's native code. Sealed spaces' keys stay inside too.
+- **The dialog before your identity signs** now says what it's for, in words the app writes from the act you started (for example: add “Bo’s iPhone” to your devices), and the key it reads signs only that.
+- **What this device signed…** in Settings › You: what this device's key and your identity's signed lately, and anything refused, and why.
+- **Health, in Settings › This workspace** (0744): quiet when all is well, a line for each thing wrong; and **How it is kept**: its files, history, records, people and sync, each said in a sentence.
+- **Disk use, in Settings › Host** (0742): what each workspace's folder, history and Kuraa's records take on the disk, and the disk's free space.
+- **Lost your identity for good?** is now a section of its own in Settings › You, apart from recovering one (0752). On a device that still has the lost identity, **Make a new identity in its place…** carries over your settings, themes and credentials, and lists the lost one's workspaces with **Found again** beside those you owned.
+- **Giving someone back their place** is all on the lost identity's page: **Invite back in their place…**, or, if their new identity is in already, **Give them the place…**.
+- **Sealed workspaces, groundwork** (0073): servers carry sealed workspaces without reading them, a server device's copy is sealed while its person is away, and sealed spaces are kept on your personal backup. Nothing in the app turns sealing on yet.
+
+## Changed
+
+- **Pairing words found when typed** (0748): the other computer is looked for again every three seconds, the words show only once they can be found, and a failure says what went wrong: wrong words, a computer reached that didn't finish pairing, or one found but blocked by a router or firewall.
+- **Settings › You names a device as keeping your identity only if it has the key.** Add a device… shows its form only where the key is.
+- **A workspace left behind by 0.29's change of rules** now says whose fresh start it is waiting for (0747). If it's yours, **Found again…** is at the top of its settings, not at the foot among what's dangerous.
+
+## Fixed
+
+- **Kuraa no longer writes the same thing over and over by itself** (0745): a record identical to its last isn't written again, and past a limit an hour none is written, with Settings › This workspace saying so. This stops the kinds of loop 0.29.1 and 0.29.2 mended one by one.
+- **Your settings, left waiting since 0.29's change of rules**, are started by the first of your computers that opens them (0750). Nothing to do.
+- **A device that settles a workspace's rules** no longer adds a copy of its own record each time the workspace opens: some 40 of every 60 records were such copies (0751). Copies already there are read once.
+- **Two devices that each began a workspace's rules again at the same moment** now agree which one to keep (0746, 0749).
+- **The Keychain refusing to answer** is no longer taken as having no key, so Kuraa never forgets your identity's key because of it.
+- Several people on one computer: the log now says whose settings a line is about.
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.29.2...v0.29.3

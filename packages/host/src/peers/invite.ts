@@ -77,6 +77,12 @@ export interface InviteLink {
    * gives it to a device of someone it lets in by it. Only that key can join by it; the link's secret stays where it is.
    */
   bound?: { signer: string; proof: string };
+  /**
+   * How the workspace is read (0073, step 5), said before anyone joins by it: sealed, by each space's readers only, or
+   * with the owner reading everything by its rule; none, not sealed (the owner, and its servers, read everything: 0110).
+   * Not signed, as the issuer's name is not: once in, the workspace's own policy says how it is read.
+   */
+  reading?: 'readers' | 'owner';
 }
 
 /** What an invite link lets its holder be (0066): signed (boundGrantMessage) by an admin's signing key. */
@@ -200,7 +206,7 @@ export function encodeLink(l: InviteLink): string {
   const grant = encodeGrant(l.grant);
   // Hints, then the grant, then the tip (0099), the link's key's secret half and the secret's hash (0121), each where
   // there is one (empty fields before one that is).
-  const tail = [hints, grant, l.tip ? `p:${l.tip}` : '', l.linkSecret ? `k:${l.linkSecret}` : '', l.secretHash ? `h:${l.secretHash}` : '', l.bound ? `b:${l.bound.signer}.${l.bound.proof}` : ''];
+  const tail = [hints, grant, l.tip ? `p:${l.tip}` : '', l.linkSecret ? `k:${l.linkSecret}` : '', l.secretHash ? `h:${l.secretHash}` : '', l.bound ? `b:${l.bound.signer}.${l.bound.proof}` : '', l.reading ? `s:${l.reading === 'owner' ? 'o' : 'r'}` : ''];
   while (tail.length && !tail.at(-1)) tail.pop();
   const payload = [l.workspace.id, where, l.workspace.forkedFrom ?? '', l.issuer.key, nameField(l.issuer.name), l.id, String(l.expires), l.once ? '1' : '0', l.signature, l.through.join(','), ...tail].join('|');
   return `kuraa-invite:${Buffer.from(payload, 'utf8').toString('base64url')}`;
@@ -209,7 +215,7 @@ export function encodeLink(l: InviteLink): string {
 export function decodeLink(code: string): InviteLink {
   const m = /^kuraa-invite:([A-Za-z0-9_-]+)$/.exec(code.trim());
   if (!m) throw new Error('Not an invite link (it starts with kuraa-invite:)');
-  const [id, where, forkedFrom, key, name, linkId, expires, once, signature, throughField, hintsField, grantField, tipField, keyField, hashField, boundField] = Buffer.from(m[1]!, 'base64url').toString('utf8').split('|');
+  const [id, where, forkedFrom, key, name, linkId, expires, once, signature, throughField, hintsField, grantField, tipField, keyField, hashField, boundField, readingField] = Buffer.from(m[1]!, 'base64url').toString('utf8').split('|');
   const through = throughField ? throughField.split(',') : [];
   const topic = where?.startsWith('t:') ? where.slice(2) : null;
   const secret = topic === null ? where : null;
@@ -232,6 +238,8 @@ export function decodeLink(code: string): InviteLink {
     workspace: { id, secret: secret ?? null, forkedFrom: forkedFrom || null }, topic, issuer: { key, name: nameOfField(name) }, through, id: linkId, expires: Number(expires), once: once === '1', signature,
     ...(hints ? { hints } : {}), ...(grant ? { grant } : {}), ...(tip ? { tip } : {}), ...(linkSecret ? { linkSecret } : {}), ...(secretHash ? { secretHash } : {}),
     ...(b ? { bound: { signer: b[1]!, proof: b[2]! } } : {}),
+    // Said, not checked: one it does not know is left unsaid.
+    ...(readingField === 's:o' ? { reading: 'owner' as const } : readingField === 's:r' ? { reading: 'readers' as const } : {}),
   };
 }
 

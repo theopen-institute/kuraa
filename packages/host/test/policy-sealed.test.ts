@@ -164,3 +164,108 @@ describe('sealing on a reader’s word (0073, step 2b)', () => {
     expect(foundedState(h.now(), h.O.id, null).spaces.find(([id]) => id === s)?.[1]).toEqual({ audience: [h.O.id, B.id, C.id].sort(), by: h.O.id });
   });
 });
+
+describe('readers only (0073, step 5)', () => {
+  it('the owner reads, in a sealed workspace, only what names them; unsealed, everything, as ever (0110)', () => {
+    const { h, B } = workspace();
+    const s = h.space(B, [B.id]);
+    expect(h.now().mayRead(h.O.id, s)).toBe(true);
+    expect(h.now().can(h.O.id, 'readAll')).toBe(true);
+    h.add({ t: 'sealed' }, h.O.key);
+    expect(h.now().mayRead(h.O.id, s)).toBe(false);
+    expect(h.now().can(h.O.id, 'readAll')).toBe(false);
+    expect(h.now().mayRead(B.id, s)).toBe(true);
+    const named = h.space(B, [B.id, h.O.id]);
+    expect(h.now().mayRead(h.O.id, named)).toBe(true);
+  });
+
+  it('the owner as an audience (`owner`) is refused before the marker, and holds whoever is the owner after it', () => {
+    const { h, A, B } = workspace();
+    h.space(B, [B.id, 'owner']);
+    expect(h.now().clashes.at(-1)).toMatchObject({ why: 'refused', refused: 'other' });
+    h.add({ t: 'sealed' }, h.O.key);
+    const s = h.space(B, [B.id, 'owner']);
+    expect([...h.now().audienceReaders(s)].sort()).toEqual([B.id, h.O.id].sort());
+    // The role handed on: the new owner reads it, the one before no longer.
+    h.add({ t: 'owner', who: A.id }, h.O.key);
+    expect([...h.now().audienceReaders(s)].sort()).toEqual([A.id, B.id].sort());
+  });
+
+  it('the rule is the owner’s word, in a sealed workspace alone, and only where it changes', () => {
+    const unsealed = workspace().h;
+    unsealed.add({ t: 'owner-reads', on: true }, unsealed.O.key);
+    expect(unsealed.now().clashes.at(-1)).toMatchObject({ refused: 'other' });
+    const { h, A } = workspace();
+    h.add({ t: 'sealed' }, h.O.key);
+    h.add({ t: 'owner-reads', on: true }, A.key);
+    expect(h.now().clashes.at(-1)).toMatchObject({ refused: 'ownersOnly' });
+    expect(h.now().ownerReads).toBe(false);
+    h.add({ t: 'owner-reads', on: true }, h.O.key);
+    expect(h.now().ownerReads).toBe(true);
+    h.add({ t: 'owner-reads', on: true }, h.O.key);
+    expect(h.now().clashes.at(-1)).toMatchObject({ refused: 'alreadyDone' });
+  });
+
+  it('on, a space made after it is the owner’s to read at once; one there already is asked of its readers', () => {
+    const { h, B, C } = workspace();
+    const before = h.space(B, [B.id, C.id]);
+    h.add({ t: 'sealed' }, h.O.key);
+    h.add({ t: 'owner-reads', on: true }, h.O.key);
+    const after = h.space(C, [C.id]);
+    expect(h.now().spaces.get(after)?.audience).toEqual([C.id, 'owner'].sort());
+    expect(h.now().mayRead(h.O.id, after)).toBe(true);
+    // The one before: proposed, until one of its readers says yes.
+    expect(h.now().mayRead(h.O.id, before)).toBe(false);
+    expect([...h.now().proposed(before)]).toEqual([h.O.id]);
+    h.say(before, [B.id, C.id, 'owner'], C);
+    expect(h.now().mayRead(h.O.id, before)).toBe(true);
+    expect(h.now().proposed(before).size).toBe(0);
+  });
+
+  it('a reader says no to what is proposed, saying what was agreed again: no one else may', () => {
+    const { h, A, B, C } = workspace();
+    const s = h.space(B, [B.id, C.id]);
+    h.add({ t: 'sealed' }, h.O.key);
+    h.add({ t: 'owner-reads', on: true }, h.O.key);
+    // Ann does not read it: her no is not hers to say.
+    h.say(s, [B.id, C.id], A);
+    expect(h.now().clashes.at(-1)).toMatchObject({ refused: 'notTheirs' });
+    h.say(s, [B.id, C.id], C);
+    expect(h.now().spaces.get(s)).toEqual({ audience: [B.id, C.id].sort(), by: B.id });
+    expect(h.now().proposed(s).size).toBe(0);
+    expect(h.now().mayRead(h.O.id, s)).toBe(false);
+  });
+
+  it('off, the owner is taken from every space at once, but where they are named, or read it alone', () => {
+    const { h, B } = workspace();
+    h.add({ t: 'sealed' }, h.O.key);
+    h.add({ t: 'owner-reads', on: true }, h.O.key);
+    const ours = h.space(B, [B.id]);
+    const named = h.space(B, [B.id, h.O.id]);
+    const theirs = h.space(h.O, ['owner']);
+    h.add({ t: 'owner-reads', on: false }, h.O.key);
+    const p = h.now();
+    expect(p.ownerReads).toBe(false);
+    expect(p.spaces.get(ours)?.audience).toEqual([B.id]);
+    expect(p.mayRead(h.O.id, ours)).toBe(false);
+    expect(p.mayRead(h.O.id, named)).toBe(true);
+    expect(p.spaces.get(theirs)?.audience).toEqual([h.O.id]);
+    expect(p.mayRead(h.O.id, theirs)).toBe(true);
+  });
+
+  it('a fresh start says the rule; founded again by someone else, the owner as an audience waits for a reader’s yes', () => {
+    const { h, A, B } = workspace();
+    h.add({ t: 'sealed' }, h.O.key);
+    h.add({ t: 'owner-reads', on: true }, h.O.key);
+    const s = h.space(B, [B.id]);
+    const state = startStateOf(h.now());
+    expect(state.ownerReads).toBe(true);
+    const start = makeOp(WS, { t: 'start', from: h.entries[0]!.id, state }, [h.entries[0]!.id], h.O.key);
+    const p = evaluateInOrder(linearOrder([h.entries[0]!, start]), { workspace: WS, pin: start.id, personOf: h.personOf });
+    expect(p.ownerReads).toBe(true);
+    expect(p.mayRead(h.O.id, s)).toBe(true);
+    const again = foundedState(h.now(), A.id, h.O.id);
+    expect(again.ownerReads).toBe(true);
+    expect(again.spaces.find(([id]) => id === s)?.[1]).toEqual({ audience: [B.id, 'owner'].sort(), by: A.id, agreed: [B.id] });
+  });
+});

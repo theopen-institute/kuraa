@@ -1151,6 +1151,16 @@ export class Identity {
     return this.making.seal(key);
   }
 
+  /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): PolicyMaking.ownerReads. */
+  ownerReads(on: boolean, key: KeyPair): Promise<void> {
+    return this.making.ownerReads(on, key);
+  }
+
+  /** Say no, as a space's reader, to whom its audience proposes (0073, step 5): PolicyMaking.decline. */
+  decline(space: string, key: KeyPair): Promise<void> {
+    return this.making.decline(space, key);
+  }
+
   /** Agree, as a space's reader, to whom its audience now names (0073, step 2b): PolicyMaking.agree. */
   agree(space: string, key: KeyPair): Promise<void> {
     return this.making.agree(space, key);

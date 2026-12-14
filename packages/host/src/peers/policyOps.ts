@@ -53,6 +53,12 @@ export type PolicyOp =
    */
   | { t: 'sealed' }
   /**
+   * The owner reads everything, as a sealed workspace's rule (0073, step 5): on, every space made after it names the
+   * owner (the audience entry `owner`) at once, and each space already there has the owner proposed to its readers, who
+   * say yes or no; off, `owner` taken from every space, which seals each anew without them.
+   */
+  | { t: 'owner-reads'; on: boolean }
+  /**
    * The fresh start (0712): the owner's word for the workspace's policy as it stands, from which it is judged from now
    * on, by one set of rules; `from`, the genesis (or start) it goes on from. A device that has checked it pins it as it
    * pins a genesis: nothing before it is judged again.
@@ -85,6 +91,8 @@ export interface StartState {
   base?: string;
   /** Sealed (0073, *Decided* 15). */
   sealed?: true;
+  /** The owner reads everything, as the sealed workspace's rule (0073, step 5). */
+  ownerReads?: true;
 }
 
 /** A start's state as it is signed: its fields in one order, so that every device reads the same text. */
@@ -96,6 +104,7 @@ export function startStateText(s: StartState): string {
     servers: s.servers, dropped: s.dropped, cutoffs: s.cutoffs, takenOut: s.takenOut, publications: s.publications.map(publication), unpublished: s.unpublished,
     ...(s.base ? { base: s.base } : {}),
     ...(s.sealed ? { sealed: true } : {}),
+    ...(s.ownerReads ? { ownerReads: true } : {}),
   });
 }
 
@@ -130,6 +139,7 @@ function encodeOp(op: PolicyOp): string {
     case 'publish': return signedText('publish', op.id, op.path, op.space ?? '-', op.version, op.kind);
     case 'unpublish': return signedText('unpublish', op.id);
     case 'sealed': return signedText('sealed');
+    case 'owner-reads': return signedText('owner-reads', op.on ? 'on' : 'off');
     case 'start': return signedText('start', op.from, startStateText(op.state));
   }
 }
@@ -177,9 +187,12 @@ export function makeOp(workspace: string, op: PolicyOp, parents: string[], key: 
 }
 
 const whoTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39})$/;
-const writerTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39}|admins)$/;
+const writerTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39}|admins|owner)$/;
 
-/** Whether a string names someone in a group, rule or audience: an identity, a group, or the admins. */
+/**
+ * Whether a string names someone in a group, rule or audience: an identity, a group, the admins, or the owner (`owner`,
+ * whoever has the role: only in a sealed workspace, 0073 step 5).
+ */
 export const isWriter = (w: string) => writerTest.test(w);
 
 /** Whether a path is one a rule can name: `''` (everything), `dir/` (a folder), or a file; relative, with no `.` or `..` parts. */
@@ -219,7 +232,9 @@ const startState = z.object({
   unpublished: sortedUnique(publicationId),
   base: hexKey.optional(),
   sealed: z.literal(true).optional(),
-});
+  ownerReads: z.literal(true).optional(),
+})
+  .refine((s) => !s.ownerReads || s.sealed === true);
 
 /** A policy operation as it travels (0163), checked for shape (not for who may make it). */
 export const policyOp = z.discriminatedUnion('t', [
@@ -251,6 +266,7 @@ export const policyOp = z.discriminatedUnion('t', [
     .refine((o) => (o.space !== undefined) === o.path.startsWith('h:')),
   z.object({ t: z.literal('unpublish'), id: publicationId }),
   z.object({ t: z.literal('sealed') }),
+  z.object({ t: z.literal('owner-reads'), on: z.boolean() }),
   z.object({ t: z.literal('start'), from: hexKey, state: z.lazy(() => startState) }),
 ]);
 

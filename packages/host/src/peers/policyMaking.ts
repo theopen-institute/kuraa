@@ -135,6 +135,34 @@ export class PolicyMaking {
   }
 
   /**
+   * Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): the owner's word. On, spaces made
+   * after name the owner at once, and each space there already has the owner proposed to its readers; off, the owner
+   * reads only what names them by name.
+   */
+  async ownerReads(on: boolean, key: KeyPair): Promise<void> {
+    const policy = await this.ctx.policy();
+    if (!policy.founded) throw new Error(NO_POLICY);
+    if (!policy.sealed) throw new Error('Only a sealed workspace has this rule: elsewhere the owner reads everything');
+    if (policy.ownerReads === on) return;
+    const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
+    if (!policy.isOwner(me)) throw new Error('Only the owner says whether the owner reads everything');
+    const id = await this.makePolicy({ t: 'owner-reads', on }, key);
+    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The rule could not be changed');
+  }
+
+  /**
+   * Say no, as a reader of a space, to whom its audience proposes (0073, step 5): the audience agreed to said again.
+   * Whom someone who did not read it added is taken out again, and nothing is sealed for them.
+   */
+  async decline(space: string, key: KeyPair): Promise<void> {
+    const policy = await this.ctx.policy();
+    const s = policy.spaces.get(space);
+    if (!s) throw new Error('There is no such space');
+    if (!policy.proposed(space).size || !s.agreed) return;
+    await this.makeSpace(space, s.agreed, key);
+  }
+
+  /**
    * Agree, as a reader of a space, to who its audience now names (0073, step 2b): its audience said again. Whom someone
    * who did not read it added then reads, and is sealed for.
    */

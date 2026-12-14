@@ -262,7 +262,7 @@ export interface FileAccess {
   notKept?: { commit: string; date: string }[];
   /** Who reads it: null for everyone in the workspace; else its audience, and that in words (0066). */
   /** `proposed`, in a sealed workspace: people its audience names whom no reader has agreed to yet (0073, step 2b). */
-  readers?: { audience: string[]; words: string; proposed?: string[] } | null;
+  readers?: { audience: string[]; words: string; proposed?: string[]; asked?: true } | null;
   /** Where you only read the workspace (0508: not among those chosen to change it): the admins' names, to ask. */
   onlyReading?: string[];
 }
@@ -294,6 +294,11 @@ export interface RulesInfo {
   notListed?: { path: string; readers: string }[];
   /** Changes that did not count, the latest first: refused where they fell in the one order (0504), or of two made at the same time the one giving more (0078); in words, with why, and whether you may make it again (not where that would change nothing). */
   clashes?: { lost: string; won: string | null; why: string; words: string; redo: boolean }[];
+  /**
+   * Sealed (0073, step 5): spaces you read whose audience proposes someone you have not agreed to (the owner, by the
+   * workspace's rule), each by one of its files, with how many it holds, who reads it now and who is proposed, in words.
+   */
+  asked?: { path: string; files: number; readers: string; proposed: string }[];
 }
 
 /** The workspace's people, by its policy (0066). */
@@ -320,6 +325,11 @@ export interface PeopleInfo {
   foundedAgain?: { by: { id: string; name: string | null }; owner: { id: string; name: string | null } };
   /** Yours to decide (0702, H5): spaces to carry over to someone's new identity (0689), places to give back (0688). */
   proposed?: { spaces: number; places: number };
+  /**
+   * Sealed (0073): each file read by its readers alone, servers keeping it unread; `ownerReads`, the owner reads
+   * everything too, by the workspace's rule (step 5). Absent: the owner and the servers read everything (0110).
+   */
+  sealed?: { ownerReads: boolean };
   /**
    * `formerly`: the name they went by before, for a while after they changed it (0292), never of you; `tag`: the start of their
    * identity ID, where someone else here goes by the same name; `continues` (0686): someone who lost their identity,

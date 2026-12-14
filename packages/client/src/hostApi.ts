@@ -210,6 +210,14 @@ export class HostApi {
   /** Who reads a file: everyone in the workspace (null), or an audience (people's IDs, `group:<name>`, `admins`) (0066). */
   setAudience(path: string, audience: string[] | null) { return this.json<FileAccess>('/api/audience', { method: 'POST', body: JSON.stringify({ path, audience }) }); }
   /** Say who may change a path (people's IDs, `group:<name>`, `admins`); none takes the rule away. */
+  /** Yes, as a reader of a file in a sealed workspace, to whom its audience proposes (0073, step 2b). */
+  agreeToReaders(path: string) { return this.json<FileAccess>('/api/audience/agree', { method: 'POST', body: JSON.stringify({ path }) }); }
+  /** No, as a reader of a file in a sealed workspace, to whom its audience proposes (0073, step 5). */
+  declineReaders(path: string) { return this.json<FileAccess>('/api/audience/decline', { method: 'POST', body: JSON.stringify({ path }) }); }
+  /** Seal the workspace (0073, *Decided* 15): the owner's, for good. */
+  sealWorkspace() { return this.json<{ sealed: true }>('/api/workspace/seal', { method: 'POST' }); }
+  /** Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's. */
+  setOwnerReads(on: boolean) { return this.json<{ ownerReads: boolean }>('/api/workspace/owner-reads', { method: 'POST', body: JSON.stringify({ on }) }); }
   setRule(path: string, by: string[]) { return this.json<RulesInfo>('/api/rules', { method: 'POST', body: JSON.stringify({ path, by }) }); }
   /** Put someone in a group as admin or member, or take them out (null). */
   setGroupRole(group: string, who: string, role: 'admin' | 'member' | null) { return this.json<RulesInfo>(`/api/groups/${encodeURIComponent(group)}`, { method: 'POST', body: JSON.stringify({ who, role }) }); }

@@ -183,6 +183,8 @@ export const peopleStrings = {
   servers: messages('core', {
     title: 'Servers',
     about: 'An always-on computer that keeps everyone’s work and passes it on while you are apart. It reads everything in the workspace, and changes nothing.',
+    /** In a sealed workspace (0073): a carrier. */
+    aboutSealed: 'An always-on computer that keeps everyone’s work and passes it on while you are apart. The workspace is sealed: the server knows who is in it, never what is in it, and changes nothing.',
     add: 'Add a server…',
     /** The Add a server… dialog (0507): your servers first, then a link for any other. */
     addTitle: 'Add a server',
@@ -245,12 +247,16 @@ export const peopleStrings = {
     writeAbout: 'Everyone else sees it read only. Folders have permissions too (right-click one).',
     adminsSay: 'Only the workspace’s admins say who can change what.',
     admins: 'The workspace’s admins',
+    /** The owner as such (0073, step 5): whoever has the role. */
+    theOwner: 'The workspace’s owner',
     you: ' (you)',
     chooseSomeone: 'Choose who can change it.',
     unchanged: 'Nothing changed.',
     titleFolder: (name: string) => `Permissions for the folder ${name}`,
     titleEverything: 'Permissions for everything in the workspace',
     folderReadAbout: 'Only those chosen, and the workspace’s owner, get this folder’s files on their devices. Whoever is added later gets them with their history; whoever is taken out keeps what they had.',
+    /** In a sealed workspace (0073, step 5): readers only. */
+    folderReadAboutSealed: 'Only those chosen get this folder’s files on their devices, sealed for them: the workspace’s servers keep them but can’t read them. Whoever is added later gets them with their history; whoever is taken out keeps what they had.',
     asAbove: 'As the folder above says',
     readFromRule: (path: string, who: string[]) => `${list(who)}, as ${path} says`,
     anyoneChoice: 'Anyone in the workspace',
@@ -263,14 +269,26 @@ export const peopleStrings = {
     title: (words: string) => `Who can read it: ${words}`,
     line: (words: string) => (words === 'Only you' ? 'Only you can read this document.' : `Only ${words.replace(/^You/, 'you')} can read this document.`),
     about: 'Only those chosen, and the workspace’s owner, get this file on their devices. Whoever is added later gets its history too; whoever is taken out keeps what they had.',
+    /** In a sealed workspace (0073, step 5): readers only. */
+    aboutSealed: 'Only those chosen get this file on their devices, sealed for them: the workspace’s servers keep it but can’t read it. Whoever is added later gets its history too; whoever is taken out keeps what they had.',
     everyone: 'Everyone in the workspace',
     onlyMe: 'Only you',
     /** Who reads everything in the workspace besides each file's readers (0110). */
     readsEverything: (youOwn: boolean) => (youOwn ? 'As the workspace’s owner, you read everything in it.' : 'The workspace’s owner reads everything in it.'),
+    /** Sealed (0073, step 5): the owner reads only what names them, unless they read everything by the workspace's rule. */
+    readsSealed: (youOwn: boolean, ownerReads: boolean) => (ownerReads
+      ? (youOwn ? 'You also read everything in it, as the workspace’s owner, by its rule.' : 'The workspace’s owner also reads everything in it, by its rule.')
+      : (youOwn ? 'The workspace is sealed: as its owner, you read only what names you.' : 'The workspace is sealed: no one else reads it, not its owner, nor its servers.')),
+    /** Whom a file's audience proposes, waiting for a reader's yes (0073, steps 2b and 5). */
+    proposed: (words: string) => `Waiting for a reader’s yes: ${words} would read it too.`,
+    proposedYes: 'Let them read it',
+    proposedNo: 'No',
     /** Where groups are among those who may be chosen (0110): a group's readers are its admins' to say. */
     groupsAbout: 'A group’s readers are whoever its admins put in it.',
     /** New private file (0687), the first time, for anyone but the owner: what it hides and what it does not. */
     privateNotice: 'Only you will see this file in your list. The workspace’s owner can still open it, as they can open everything in the workspace.',
+    /** Sealed, where the owner reads everything by the workspace's rule (0073, step 5). */
+    privateNoticeOwnerReads: 'Only you will see this file in your list. The workspace’s owner can still open it: they read everything in it, by its rule.',
     privateCreate: 'Create',
     privateDontShow: 'Don’t show this again on this device',
     locked: 'Who reads it is for whoever chose that, or the workspace’s owner, to change.',
@@ -288,6 +306,8 @@ export const peopleStrings = {
     /** The owner's (0687): files they hold that their file list leaves out, as those who read them do not include them. */
     notListed: 'Not in your file list',
     notListedAbout: 'Files whose readers don’t include you. As the workspace’s owner you can still open them; they are left out of your file list to keep it tidy.',
+    /** Sealed (0073, step 5): what the owner kept from before, which no longer changes for them. */
+    notListedAboutSealed: 'Files whose readers don’t include you, as you had them when you last read them. You can still open them, but changes to them no longer reach you.',
     open: 'Open',
     says: (read: string[] | null, write: string[] | null) => [read ? `read by ${list(read)}` : '', write ? `changed by ${list(write)}` : ''].filter(Boolean).join('; '),
     setFor: 'Set permissions…',
@@ -310,6 +330,25 @@ export const peopleStrings = {
     member: 'member',
     admin: 'admin',
     takeOut: 'Take out',
+    /** How the workspace is read (0073, step 5): said first under Permissions. */
+    readingOpen: 'The workspace’s owner, and its servers, read everything in it, whoever each file is for.',
+    readingSealed: 'Sealed: each file is read only by those chosen to read it. The servers keep it, but know only who is in the workspace, never what is in it.',
+    ownerReadsLine: (youOwn: boolean) => (youOwn ? 'You also read everything in it, as its owner: said to everyone, and to whoever is invited, before they join.' : 'Its owner also reads everything in it, by the workspace’s rule.'),
+    seal: 'Seal…',
+    sealAsk: 'Seal this workspace? From then on each file is read only by those chosen to read it: not by you, its owner, unless they choose you, nor by its servers, which keep it but can’t read it. Everyone in it needs Kuraa 0.30 or later to keep syncing. A sealed workspace stays sealed.',
+    sealButton: 'Seal',
+    ownerReads: 'I read everything in it, as its owner',
+    ownerReadsAbout: 'Files made from now on are yours to read at once. For each file there already, its readers are asked first. Said to everyone, and to whoever is invited before they join.',
+    ownerReadsOffAsk: 'Stop reading everything? You keep what you have, but from now on read only what names you.',
+    ownerReadsOffButton: 'Stop',
+    /** Readers asked about whom their files' audiences propose (0073, step 5). */
+    asked: (n: number) => (n === 1 ? 'A file you read asks whether someone else may read it too.' : `${n} files you read ask whether someone else may read them too.`),
+    askedRow: (proposed: string, readers: string) => `${proposed.charAt(0).toUpperCase()}${proposed.slice(1)} would read it too. Now: ${readers}.`,
+    askedMore: (n: number) => (n === 1 ? 'and one more file' : `and ${n} more files`),
+    askedYes: 'Yes',
+    askedNo: 'No',
+    askedYesAll: 'Yes to all',
+    askedNoAll: 'No to all',
     clashes: 'Changes that did not count',
     clashesAbout: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why.',
     clashesAboutAdmin: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why. Make it again to have it count now.',

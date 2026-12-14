@@ -49,6 +49,8 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   const sharedKnown = ref(false);
   /** Whether this person owns the open workspace (0110): their New private file is theirs alone, and says nothing (0687). */
   const youOwn = ref(false);
+  /** Sealed (0073): each file read by its readers alone; `ownerReads`, the owner too, by the workspace's rule (step 5). */
+  const sealed = ref<{ ownerReads: boolean } | null>(null);
   async function checkShared() {
     const asked = api.value;
     try {
@@ -57,11 +59,13 @@ export function usePaneAccess(ctx: PaneAccessContext) {
       sharedWithDevices.value = peers.enabled;
       const people = peers.enabled ? peers.people : null;
       youOwn.value = !!people?.owner && people.owner === people.people.find((p) => p.you)?.id;
+      sealed.value = people?.sealed ?? null;
       sharedKnown.value = true;
     } catch {
       if (asked !== api.value) return;
       sharedWithDevices.value = false;
       youOwn.value = false;
+      sealed.value = null;
       sharedKnown.value = true;
     }
   }
@@ -177,9 +181,10 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   watch([api, ctx.ready], () => {
     sharedWithDevices.value = false;
     youOwn.value = false;
+    sealed.value = null;
     sharedKnown.value = false;
     if (ctx.ready.value) void checkShared();
   }, { immediate: true });
 
-  return { sharedWithDevices, sharedKnown, youOwn, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly };
+  return { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly };
 }

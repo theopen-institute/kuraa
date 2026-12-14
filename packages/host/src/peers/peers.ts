@@ -691,7 +691,6 @@ export class Peers {
     return this.paths.agree(path);
   }
 
-  /** Seal the workspace (0073, *Decided* 15): the owner's word. */
   /** Let go of every space held, as a carrier (0073, step 4): their refs, what was fetched of them, and their files. */
   private async dropSpaces(): Promise<void> {
     try {
@@ -702,9 +701,21 @@ export class Peers {
     }
   }
 
+  /** Seal the workspace (0073, *Decided* 15): the owner's word. */
   async seal(): Promise<void> {
     await this.node.identity.seal(await this.node.signingKeyNow());
     await this.node.membersChanged();
+  }
+
+  /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): the owner's word. */
+  async ownerReads(on: boolean): Promise<void> {
+    await this.node.identity.ownerReads(on, await this.node.signingKeyNow());
+    await this.node.membersChanged();
+  }
+
+  /** Say no, as a reader of a file's space, to whom its audience proposes (0073, step 5): pathRules.ts. */
+  declineReaders(path: string): Promise<void> {
+    return this.paths.decline(path);
   }
 
   publications(path: string): Promise<PublicationsInfo> {

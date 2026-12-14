@@ -273,9 +273,13 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
   await openYourSettings(page);
   await page.getByTestId('settings-tab-you').click();
-  // A device added before 0.29 said so, with what to do; the others not (0727).
+  // A device added before 0.29 said so, in its row and in its view with what to do; the others not (0727, 0767).
+  await expect(page.getByTestId('device-before-tag:Old laptop')).toBeVisible();
+  await expect(page.getByTestId('device-before-tag:Ada’s iPhone')).toHaveCount(0);
+  await page.getByTestId('device:Old laptop').click();
   await expect(page.getByTestId('device-before:Old laptop')).toHaveText('Added before Kuraa 0.29: remove it, then add it again.');
-  await expect(page.getByTestId('device-before:Ada’s iPhone')).toHaveCount(0);
+  await page.getByTestId('subpanel-back').click();
+  await page.getByTestId('device:Ada’s iPhone').click();
   await page.getByTestId('remove-device:Ada’s iPhone').click();
   const dialog = page.getByTestId('remove-device-dialog');
   const confirm = dialog.getByTestId('remove-device-confirm');
@@ -334,6 +338,7 @@ test('a device lost or stolen, its recovery key still on this device: used witho
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
   await openYourSettings(page);
   await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('device:Ada’s iPhone').click();
   await page.getByTestId('remove-device:Ada’s iPhone').click();
   const dialog = page.getByTestId('remove-device-dialog');
   await dialog.getByTestId('remove-device-elsewhere').check();
@@ -371,6 +376,7 @@ test('a device lost or stolen: devices your identity vouched for by a key this d
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
   await openYourSettings(page);
   await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('device:Ada’s iPhone').click();
   await page.getByTestId('remove-device:Ada’s iPhone').click();
   const dialog = page.getByTestId('remove-device-dialog');
   await dialog.getByTestId('remove-device-elsewhere').check();
@@ -410,6 +416,7 @@ test('a device lost or stolen that never held your identity: removed, with no re
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
   await openYourSettings(page);
   await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('device:Ada’s iPhone').click();
   await page.getByTestId('remove-device:Ada’s iPhone').click();
   const dialog = page.getByTestId('remove-device-dialog');
   await dialog.getByTestId('remove-device-elsewhere').check();

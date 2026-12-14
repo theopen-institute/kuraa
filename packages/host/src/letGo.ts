@@ -64,6 +64,47 @@ export interface WholeCopies {
    * device lets go of past versions; fetched back where it keeps them again. How many.
    */
   lend?(): Promise<number>;
+  /** The blocks lent asked again, a few by a challenge kept (step 8): how many asked, answered wrongly, unanswered. */
+  auditLent?(): Promise<{ asked: number; wrong: number; unanswered: number }>;
+}
+
+/** How whole copies last answered for what this device let go of (0756), for Health: when, how many asked, how they answered. */
+export interface PastVersionsChecked {
+  at: number;
+  asked: number;
+  wrong: number;
+  unanswered: number;
+}
+
+/**
+ * A workspace's past versions, for its Health (0744, 0756): the device's mode, what is let go of, how whole copies last
+ * answered for it, and what could not be fetched back (when, how many). Facts alone.
+ */
+export interface PastVersionsHealth {
+  fetched: boolean;
+  letGo: { versions: number; bytes: number };
+  checked: PastVersionsChecked | null;
+  lacking: { at: number; versions: number } | null;
+}
+
+/** Each history's last answers and what it lacked, by its git folder, since Kuraa started here. */
+const checks = new Map<string, PastVersionsChecked>();
+const lacks = new Map<string, { at: number; versions: number }>();
+
+function noteChecked(gitDir: string, c: Omit<PastVersionsChecked, 'at'>): void {
+  if (c.asked) checks.set(gitDir, { at: Date.now(), ...c });
+}
+
+/** A history's past versions, for its workspace's Health. */
+export async function pastVersionsHealth(repo: Repository): Promise<PastVersionsHealth> {
+  const gitDir = await repo.gitDir();
+  const all = await letGoListFor(gitDir).entries().catch(() => [] as [string, LetGoItem][]);
+  return {
+    fetched: fetchedWhenOpened,
+    letGo: { versions: all.length, bytes: all.reduce((n, [, item]) => n + item.size, 0) },
+    checked: checks.get(gitDir) ?? null,
+    lacking: lacks.get(gitDir) ?? null,
+  };
 }
 
 /** The answer to a challenge about `bytes`: what a device keeps before it lets them go, and a whole copy gives. */
@@ -452,9 +493,10 @@ const BACK_BYTES = 64 << 20;
  * Every version in the device's list fetched back from the whole copies, a batch at a time, each checked against its
  * id; the list emptied as they come (its file gone with the last). How many came back, and how many did not.
  */
-export async function fetchBack(repo: Repository, copies: WholeCopies): Promise<{ back: number; lacking: number }> {
-  const list = letGoListFor(await repo.gitDir());
-  const all = await list.entries();
+export async function fetchBack(repo: Repository, copies: WholeCopies, o: { only?: (item: LetGoItem) => boolean } = {}): Promise<{ back: number; lacking: number }> {
+  const gitDir = await repo.gitDir();
+  const list = letGoListFor(gitDir);
+  const all = (await list.entries()).filter(([, item]) => !o.only || o.only(item));
   let back = 0;
   for (let at = 0; at < all.length;) {
     const batch: { oid: string; item: LetGoItem }[] = [];
@@ -472,7 +514,10 @@ export async function fetchBack(repo: Repository, copies: WholeCopies): Promise<
     await list.remove(kept);
     back += kept.length;
   }
-  return { back, lacking: all.length - back };
+  const lacking = all.length - back;
+  if (lacking) lacks.set(gitDir, { at: Date.now(), versions: lacking });
+  else if (!(await list.size())) lacks.delete(gitDir);
+  return { back, lacking };
 }
 
 /**
@@ -488,6 +533,9 @@ export async function audit(repo: Repository, copies: WholeCopies, o: { count?: 
   const challenges = await list.takeChallenges(picked.map(([oid]) => oid));
   const asked = picked.flatMap(([oid, item]) => (challenges.has(oid) ? [{ oid, item, word: challenges.get(oid)!.word }] : []));
   const proofs = await copies.prove(asked);
+  const wrong = asked.filter((a) => proofs.has(a.oid) && proofs.get(a.oid) !== challenges.get(a.oid)!.proof).length;
+  const unanswered = asked.filter((a) => !proofs.has(a.oid)).length;
+  noteChecked(await repo.gitDir(), { asked: asked.length, wrong, unanswered });
   return asked.every((a) => proofs.get(a.oid) === challenges.get(a.oid)!.proof);
 }
 
@@ -523,7 +571,15 @@ export class PastVersionsKeeping {
     if (!copies) return;
     const repo = this.o.repo();
     const list = letGoListFor(await repo.gitDir());
-    if (fetchedWhenOpened && (await audit(repo, copies))) {
+    // The versions let go of, and the blocks lent (step 8), asked again; how they were answered kept for Health.
+    const versionsRight = fetchedWhenOpened ? await audit(repo, copies) : false;
+    const lent = fetchedWhenOpened && copies.auditLent ? await copies.auditLent() : null;
+    if (lent?.asked) {
+      const before = checks.get(await repo.gitDir());
+      const fresh = before && Date.now() - before.at < 60_000 ? before : { asked: 0, wrong: 0, unanswered: 0 };
+      noteChecked(await repo.gitDir(), { asked: fresh.asked + lent.asked, wrong: fresh.wrong + lent.wrong, unanswered: fresh.unanswered + lent.unanswered });
+    }
+    if (fetchedWhenOpened && versionsRight && !lent?.wrong && !lent?.unanswered) {
       const r = await letGoRound(repo, copies);
       if (r.versions) this.o.log(`past versions: let go of ${r.versions} (${Math.round(r.bytes / 1048576)} MB), a whole copy has them`);
       const lent = (await copies.lend?.()) ?? 0;
@@ -538,6 +594,22 @@ export class PastVersionsKeeping {
     if (fetchedWhenOpened) this.o.log('past versions: a whole copy did not answer for what it holds rightly: fetching back what was let go of');
     const r = await fetchBack(repo, copies);
     this.o.log(`past versions: ${r.back} fetched back${r.lacking ? `, ${r.lacking} not to be had now` : ''}`);
+  }
+
+  /**
+   * Who reads what changed (0756): what was let go of in a space this device's person reads no more fetched back now,
+   * while whole copies and carriers still hold it for them (a carrier keeps such a log UNREAD_GRACE_MS). `reads`: whether
+   * they read a space now. How many came, and how many could not.
+   */
+  async unread(reads: (space: string) => boolean): Promise<{ back: number; lacking: number } | null> {
+    const copies = this.o.copies();
+    if (!copies) return null;
+    const repo = this.o.repo();
+    const list = letGoListFor(await repo.gitDir());
+    if (!(await list.entries()).some(([, item]) => item.space && !reads(item.space))) return null;
+    const r = await fetchBack(repo, copies, { only: (item) => !!item.space && !reads(item.space) });
+    this.o.log(`past versions: ${r.back} of spaces no longer read fetched back${r.lacking ? `, ${r.lacking} not to be had now` : ''}`);
+    return r;
   }
 
   close(): void {

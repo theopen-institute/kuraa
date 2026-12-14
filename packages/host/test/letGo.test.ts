@@ -6,7 +6,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { audit, fetchBack, fetchingFirst, letGoFile, letGoListFor, letGoRound, NotOnDevice, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/letGo.js';
+import { audit, fetchBack, fetchingFirst, letGoFile, letGoListFor, letGoRound, NotOnDevice, pastVersionsHealth, PastVersionsKeeping, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/letGo.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import type { Repository } from '../src/repository.js';
 import { whenLetGo } from '../src/heldFiles.js';
@@ -254,6 +254,37 @@ describe('a round of letting go', () => {
     h.lie();
     expect(await audit(h.inner, h.copies)).toBe(false);
     expect(await left()).toBe(2);
+  });
+
+  it('says to Health how the whole copies last answered, and what could not come back (0744)', async () => {
+    const h = history();
+    await letGoRound(h.inner, h.copies, { minBytes: 1000 });
+    expect(await pastVersionsHealth(h.inner)).toMatchObject({ letGo: { versions: 2, bytes: 5011 * 2 }, checked: null, lacking: null });
+    h.lie();
+    await audit(h.inner, h.copies);
+    expect((await pastVersionsHealth(h.inner)).checked).toMatchObject({ asked: 2, wrong: 2, unanswered: 0 });
+    // None to be had: said, with how many.
+    await fetchBack(h.inner, { ...h.copies, get: async () => new Map() });
+    expect((await pastVersionsHealth(h.inner)).lacking).toMatchObject({ versions: 2 });
+    // All back: no longer said.
+    await fetchBack(h.inner, h.copies);
+    expect(await pastVersionsHealth(h.inner)).toMatchObject({ letGo: { versions: 0 }, lacking: null });
+  });
+
+  it('fetches back at once what it let go of in a space its person reads no more, and keeps the rest let go of', async () => {
+    const h = history();
+    await letGoRound(h.inner, h.copies, { minBytes: 1000 });
+    const keeping = new PastVersionsKeeping({ repo: () => h.inner, copies: () => h.copies, log: () => undefined });
+    try {
+      // Still reading every space: nothing to do.
+      expect(await keeping.unread(() => true)).toBeNull();
+      expect(await keeping.unread((space) => space !== 'abc')).toEqual({ back: 1, lacking: 0 });
+      expect(here(h.dir, h.id(`${h.f1}:figure.png`))).toBe(true);
+      expect(here(h.dir, h.id(`${h.c1}:paper.pdf`))).toBe(false);
+      expect(await letGoListFor(join(h.dir, '.git')).size()).toBe(1);
+    } finally {
+      keeping.close();
+    }
   });
 
   it('lets nothing go where the whole copy answers a challenge wrongly', async () => {

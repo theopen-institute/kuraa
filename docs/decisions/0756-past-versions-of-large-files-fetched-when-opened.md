@@ -76,6 +76,9 @@ anything go.
    can.
 6. **When a device finds no whole copy any more** (the workspace has no server), it fetches back what it let go of
    from any device that still has it. Where there is no room, it says so.
+   - **And when its person stops reading a space**, what it let go of there comes back at once: a whole copy gives a
+     version only to one who may read its space, and a carrier clears the log of a signer who reads no more. A carrier
+     keeps such a log a week first (`UNREAD_GRACE_MS`), for what was let go of to come back.
 7. **Sealed spaces: a snapshot only from a whole history.** A device that let go of versions never writes a snapshot,
    and a log clears its older packs only after a snapshot that is whole (0073, 3c).
 8. **A fetch is checked as a pack is** ([0227](0227-libgit2-in-the-host.md), [0071](0071-network-review.md): nothing
@@ -183,14 +186,19 @@ workspace has no whole copy, the setting says so for that workspace.
      listed taken away. Versions only a merge brought are kept. Every repository the host opens fetches first
      (`repositoryAt`, its repositories for merging too); a device whose list is there tidies, fetches and serves by
      Kuraa's own.
-   - **6b.** *Built*, but for Health. Each workspace's node keeps its past versions as the setting says
-     (`PastVersionsKeeping`): ten minutes after it starts, every six hours, and a minute after the setting changes.
-     Fetched when opened: two versions let go of asked of the whole copies by their next challenge, then a round. A
-     wrong answer, or none from a whole copy that is reached, is said in the log (*not yet to Health*) and everything
-     let go of fetched back. Kept: everything let go of fetched back, a batch of about 64 MB at a time, each checked
-     against its id; the list's file goes with its last version, and the device is as one that never let go.
-     Nothing where no whole copy is reached: *fetched back from any device that still has it* (*Whole copies* 6) is
-     not built, as only whole copies serve past versions.
+   - **6b.** *Built.* Each workspace's node keeps its past versions as the setting says (`PastVersionsKeeping`): ten
+     minutes after it starts, every six hours, and a minute after the setting changes. Fetched when opened: two
+     versions let go of asked of the whole copies by their next challenge (and two runs of the blocks lent, 8e), then a
+     round. A wrong answer, or none from a whole copy that is reached, is said in the log and to the workspace's Health
+     (0744: `pastVersions` among its facts, since Kuraa started; *a device that keeps the whole history answered
+     wrongly…*, failing; *…no device … answered…*, delayed), and everything let go of fetched back. Kept: everything
+     let go of fetched back, a batch of about 64 MB at a time, each checked against its id; the list's file goes with
+     its last version, and the device is as one that never let go. What could not be fetched back is said to Health
+     too, failing, until it comes. *Fetched back from any device that still has it* (*Whole copies* 6): any device of
+     full history that reads it.
+   - **6c.** *Built.* When who reads what changes, what this device let go of in a space its person reads no more is
+     fetched back at once (`PastVersionsKeeping.unread`), and a carrier keeps the log of a signer who reads its space no
+     more for `UNREAD_GRACE_MS` (a week) before it clears it (*Whole copies* 6).
 7. **The setting.** *Built.* Settings › Host, above *Disk use*: *Past versions of large files*, kept on this device
    or fetched when opened (`pastVersions` in the hub's settings, kept at once by `PUT /hub/api/past-versions`, nothing
    opened again), and under it each workspace where there is something to say: what was let go of, a workspace with
@@ -205,7 +213,8 @@ workspace has no whole copy, the setting says so for that workspace.
      the last, and leaves a log's first pack to another.
    - **8a.** Each pack says where it holds its large files whole: its envelope's `large`, each id with its entry's
      offset and length in the pack, read from the pack's index as libgit2 makes it in a quarantine (on a phone too;
-     `packEntries.ts`). A device keeps the places in its own log while the pack is kept.
+     `packEntries.ts`). A device keeps the places in its own log while the pack is kept. Read out under Bare, whose
+     zlib is bare-zlib, as under Node (`bare.test.ts`, `pack-entries-probe.ts`); on a phone itself, not yet tried.
    - **8b.** A version read from the few blocks its entry spans (`versionFrom`): fetched where they are not here,
      opened by the space's keys, inflated and checked against its id.
    - **8c.** A carrier proves blocks of a log it keeps: the versions stream's `blocks`, SHA-256 of a word and the
@@ -216,7 +225,9 @@ workspace has no whole copy, the setting says so for that workspace.
    - **8e.** A device that let go keeps none of its own logs' blocks a carrier proves it holds (runs of up to 4,096
      blocks, each by a challenge; how far, `lent`). Its personal backup keeps them as they were. Kept again, it fetches
      them back. *Departs from 0073 Decided 11* for such a device: it keeps not even the last two snapshots, which the
-     carriers keep.
+     carriers keep. Three more challenges kept for each run as it is cleared, and two asked each round (`auditLent`): a
+     log a carrier answers for wrongly, or none does, has its blocks fetched back, and is lent again only to a carrier
+     that proves them.
 
 ## Not decided
 
@@ -250,10 +261,7 @@ workspace has no whole copy, the setting says so for that workspace.
   - *Places in others' logs*: a version only another reader's log holds, as this device writes no snapshot; their
     places move as their snapshots roll, and a carrier keeps only the last two. Re-pointed when a challenge is next
     asked, or listed only from logs that do not roll.
-  - *Blocks lent, audited*: 8e's blocks are proved once, as they are cleared; a carrier that later drops them is found
-    only through the versions let go of. Asked now and then, as those are.
   - *The let-go device's own log*, which grows without snapshots: carriers keep all of it from its older snapshot on.
-  - *Health* for a carrier that answers wrongly or not at all (6b's log line now).
 
 - **Packs that leave let-go versions out**, for an asker that lets them go too: the pack names each it leaves out and
   where a whole copy has it, and the asker lists them as its own let-go versions without having had them.

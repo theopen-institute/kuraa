@@ -35,10 +35,13 @@ At its foot, **Disk use**, for the host's owner: what each workspace takes on th
 many files), its history (with how many versions) and Kuraa's records for it (with how many records), the whole, and how
 much is free on the disk; added up from the disk each time Settings opens
 ([0742](../decisions/0742-disk-use-in-settings-host.md)). Above it, **Past versions of large files**: *kept on this
-device* (the default), or *fetched when opened*. Fetched when opened, the device lets go of earlier versions of files of
-1 MB or more once a server that keeps the workspace's whole history has shown it holds them, and fetches one back when
-it is opened; the files as they are now, and the history itself, always stay. Changed back to *kept*, it fetches them
-all back. A workspace with no such server reached keeps its past versions, and says so
+device* (the full history: a computer's default), or *fetched when opened* (the current content: a phone's). Kept, the
+device is a whole copy of what it reads, and in a sealed workspace carries, sealed, what others read. Fetched when
+opened, it lets go of earlier versions of files of 1 MB or more once a device that keeps the whole history (a server, or
+someone's computer) has shown it holds them, fetches one back when it is opened, and carries nothing for others; the
+files as they are now, and the history itself, always stay. Changed back to *kept*, it fetches them all back, as it does
+at once for a space it no longer reads. A workspace with no such device reached keeps its past versions, and says so;
+one that answered wrongly for them, or what could not be fetched back, is said in the workspace's Health
 ([0756](../decisions/0756-past-versions-of-large-files-fetched-when-opened.md)).
 
 ## Writing

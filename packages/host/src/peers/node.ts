@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
 import { SPACES } from '../spaces.js';
+import { isHidden } from './packs.js';
 import type { DeviceFor, Person } from './person.js';
 import type { SecretPair } from '../keys.js';
 import type { Duplex } from 'node:stream';
@@ -441,6 +442,11 @@ export class PeerNode {
         this.sealedPacks.sayAll();
         // A reader new to a space given its lockbox now, to start at the log's latest snapshot (0073, step 3c).
         void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.logUnlessClosing(e));
+        // What this device let go of in a space its person reads no more, fetched back while it can be (0756).
+        if (this.access.policy) {
+          const hidden = this.access.hiddenRefs(this.myKey);
+          void this.pastVersions.unread((space) => !isHidden(`${SPACES}${space}/heads/main`, hidden)).catch((e: Error) => this.logUnlessClosing(e));
+        }
       },
       keyEvents: async () => {
         if (await this.self.followLog()) void this.membersChanged().catch(() => undefined);

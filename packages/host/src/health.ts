@@ -10,6 +10,7 @@ import { recordKey, type MemberRecord, type RecordKind } from './peers/records.j
 import type { BaseOrder } from './peers/recordStore.js';
 import type { Repository } from './repository.js';
 import { carriedIn, type Carried } from './carries/index.js';
+import { pastVersionsHealth, type PastVersionsHealth } from './letGo.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -69,6 +70,8 @@ export interface WorkspaceHealth {
   files: FilesHealth | null;
   /** What carried it to how this version has it (0754) since Kuraa started here, and what could not be. */
   carries: Carried[];
+  /** Its past versions of large files (0756): what this device let go of, and how whole copies last answered for it. */
+  pastVersions: PastVersionsHealth | null;
 }
 
 /** The records of a workspace counted, as this device holds them and as its base's order does. */
@@ -212,10 +215,11 @@ export async function workspaceHealth(o: {
 }): Promise<WorkspaceHealth> {
   const now = o.now ?? Date.now();
   const p = o.peers;
-  const [records, history, files] = await Promise.all([
+  const [records, history, files, pastVersions] = await Promise.all([
     p ? Promise.all([p.records(), p.order()]).then(([all, order]) => recordsHealth(all, order, p.workspace, now)) : null,
     historyHealth(o.repo, now),
     filesHealth(o.dir),
+    pastVersionsHealth(o.repo).catch(() => null),
   ]);
-  return { records, history, files, carries: carriedIn(o.dir) };
+  return { records, history, files, carries: carriedIn(o.dir), pastVersions };
 }

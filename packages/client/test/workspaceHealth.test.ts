@@ -78,6 +78,22 @@ describe('a workspace’s health', () => {
     expect(carriedLine(facts({ counted: { ...counted(), carries: [] } }))).toBeNull();
   });
 
+  it('says a device keeping the whole history that answered wrongly or not at all for past versions let go of, and what could not come back (0756)', () => {
+    const past = (p: Partial<NonNullable<WorkspaceHealthInfo['pastVersions']>>) => facts({ counted: { ...counted(), pastVersions: { fetched: true, letGo: { versions: 4, bytes: 9e6 }, checked: null, lacking: null, ...p } } });
+    expect(healthLines(past({ checked: { at: NOW, asked: 2, wrong: 0, unanswered: 0 } }), NOW)).toEqual([]);
+    const wrong = healthLines(past({ checked: { at: NOW, asked: 2, wrong: 1, unanswered: 1 } }), NOW);
+    expect(wrong).toHaveLength(1);
+    expect(wrong[0]!.level).toBe('failing');
+    const unanswered = healthLines(past({ checked: { at: NOW, asked: 2, wrong: 0, unanswered: 2 } }), NOW);
+    expect(unanswered).toHaveLength(1);
+    expect(unanswered[0]!.level).toBe('delayed');
+    const lacking = healthLines(past({ lacking: { at: NOW, versions: 3 } }), NOW);
+    expect(lacking).toHaveLength(1);
+    expect(lacking[0]!.level).toBe('failing');
+    // A host from before 0756 says nothing of them.
+    expect(healthLines(facts(), NOW)).toEqual([]);
+  });
+
   it('is seen by the owner and admins, and by anyone where there is no policy or no syncing', () => {
     expect(seesHealth(peers())).toBe(true);
     expect(seesHealth(peers({ people: { founded: true, admin: false, people: [] } }))).toBe(false);

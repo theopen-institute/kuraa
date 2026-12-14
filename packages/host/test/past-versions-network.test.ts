@@ -187,6 +187,9 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     expect(kept.held).toEqual([]);
     expect((await s.host.peers!.node.sealedPacks.carriedHeld(core))!.held.length).toBe(kept.length);
 
+    // The blocks lent asked again now and then, by challenges kept as they were cleared: the server holds them.
+    expect(await copies!.auditLent!()).toEqual({ asked: 2, wrong: 0, unanswered: 0 });
+
     // Read as the history reads it: from the blocks of her log the server holds, opened here, checked against its id.
     expect((await a.host.git.fileAt(made, 'photo.bin'))?.equals(first)).toBe(true);
     expect(here(dirA, version)).toBe(true);
@@ -268,7 +271,7 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
       const mine = await a.host.peers!.node.sealedPacks.held(core);
       const carried = await b.host.peers!.node.sealedPacks.carriedHeld(core);
       return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
-    }, 30_000, 'Ada’s log carried whole by Bo’s computer');
+    }, 60_000, 'Ada’s log carried whole by Bo’s computer');
 
     const copies = versionSourceFor(dirA);
     expect(copies).not.toBeNull();

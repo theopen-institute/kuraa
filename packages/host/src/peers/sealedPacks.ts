@@ -244,11 +244,25 @@ export interface Snapshot {
  * where a device said the latest is, not yet read).
  */
 interface State {
-  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; large?: Record<string, OwnPlace>; lent?: number }>;
+  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; large?: Record<string, OwnPlace>; lent?: number; lentChecks?: LentCheck[] }>;
   theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number }>;
   /** A carrier's (step 4): the logs it keeps, unopened, and where their own devices said their last two snapshots are. */
-  carried?: Record<string, { binding: PackLogBinding; snapshots?: number[] }>;
+  carried?: Record<string, { binding: PackLogBinding; snapshots?: number[]; unread?: number }>;
 }
+
+/** A challenge about a run of blocks this device cleared once a carrier held them (0756, step 8), kept to ask again. */
+interface LentCheck {
+  first: number;
+  last: number;
+  word: string;
+  proof: string;
+}
+
+/** Challenges kept for each run cleared, beside the one asked as it was. */
+const LENT_CHECKS = 3;
+
+/** How long a carrier keeps the log of a signer who reads its space no more (0756): time for what it let go of to come back. */
+export const UNREAD_GRACE_MS = 7 * 24 * 3600_000;
 
 /** Where this device's own log holds a large file whole (0756, step 8): the pack's envelope's index, the entry's place in it. */
 interface OwnPlace {
@@ -696,8 +710,19 @@ export class SealedPacks {
     const carries = this.ctx.carriesForOthers();
     const mine = server ? undefined : r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
     let gone = false;
+    const now = Date.now();
     for (const [key, x] of Object.entries(state.carried ?? {})) {
-      const keep = r.reads(r.personOfKey.get(x.binding.by), x.binding.space) && (server || (carries && !r.reads(mine, x.binding.space)));
+      const reads = r.reads(r.personOfKey.get(x.binding.by), x.binding.space);
+      // Its signer reads it no more: kept a while (UNREAD_GRACE_MS), so that what their device let go of, and lent to
+      // carriers, comes back to it first (0756).
+      if (!reads && x.unread === undefined) {
+        x.unread = now;
+        gone = true;
+      } else if (reads && x.unread !== undefined) {
+        delete x.unread;
+        gone = true;
+      }
+      const keep = (reads || now - x.unread! < UNREAD_GRACE_MS) && (server || (carries && !r.reads(mine, x.binding.space)));
       if (keep) continue;
       const open = this.carriedOpen.get(key);
       open?.range?.destroy();
@@ -988,18 +1013,7 @@ export class SealedPacks {
       if (!mine.binding.core) continue;
       const { core } = await this.core(mine.binding, true);
       if (!letGo) {
-        if (!mine.lent) continue;
-        let back = 0;
-        for (let i = 0; i < mine.lent; i++) {
-          if (!keptBy(mine.snapshots, i) || (await core.has(i))) continue;
-          if (!(await core.get(i, { timeout: 60_000 }).catch(() => null))) break;
-          back++;
-        }
-        n += back;
-        if (await this.allHeld(core, mine.snapshots, mine.lent)) {
-          delete mine.lent;
-          await this.save();
-        }
+        n += await this.fetchLentBack(mine, core);
         continue;
       }
       // Runs of blocks held here, from where it was cleared to before the last (a pack's own blocks appended at once).
@@ -1014,19 +1028,23 @@ export class SealedPacks {
       if (!runs.length) continue;
       const asked: BlocksAsked[] = [];
       const answers = new Map<string, string>();
+      const later = new Map<string, LentCheck[]>();
       for (const [first, last] of runs) {
-        const word = randomBytes(32).toString('hex');
-        const h = hashing('sha256').update(Buffer.from(word, 'hex'));
+        // One challenge asked now, and LENT_CHECKS more kept to ask later (auditLent): worked out in one reading.
+        const words = Array.from({ length: 1 + LENT_CHECKS }, () => randomBytes(32).toString('hex'));
+        const hs = words.map((w) => hashing('sha256').update(Buffer.from(w, 'hex')));
         let whole = true;
         for (let i = first; i <= last && whole; i++) {
           const b = await core.get(i, { raw: true, wait: false }).catch(() => null);
-          if (b) h.update(b);
+          if (b) for (const h of hs) h.update(b);
           else whole = false;
         }
         if (!whole) break;
+        const proofs = hs.map((h) => h.digest('hex'));
         const oid = randomBytes(20).toString('hex');
-        asked.push({ oid, log: mine.binding.core, first, last, word });
-        answers.set(oid, h.digest('hex'));
+        asked.push({ oid, log: mine.binding.core, first, last, word: words[0]! });
+        answers.set(oid, proofs[0]!);
+        later.set(oid, words.slice(1).map((word, i) => ({ first, last, word, proof: proofs[i + 1]! })));
       }
       const proofs = await prove(asked);
       // Cleared in order, up to the first run no carrier answered for rightly.
@@ -1036,6 +1054,7 @@ export class SealedPacks {
         await core.clear(a.first, a.last + 1);
         n += a.last + 1 - a.first;
         to = a.last + 1;
+        mine.lentChecks = [...(mine.lentChecks ?? []), ...later.get(a.oid)!];
       }
       if (to > (mine.lent ?? 0)) {
         mine.lent = to;
@@ -1043,6 +1062,60 @@ export class SealedPacks {
       }
     }
     return n;
+  }
+
+  /**
+   * A log's blocks this device cleared once a carrier held them (lendOwn), fetched back from whoever holds them; once
+   * all are here, no longer lent. How many came.
+   */
+  private async fetchLentBack(mine: State['mine'][string], core: Core): Promise<number> {
+    if (!mine.lent) return 0;
+    let back = 0;
+    for (let i = 0; i < mine.lent; i++) {
+      if (!keptBy(mine.snapshots, i) || (await core.has(i))) continue;
+      if (!(await core.get(i, { timeout: 60_000 }).catch(() => null))) break;
+      back++;
+    }
+    if (await this.allHeld(core, mine.snapshots, mine.lent)) {
+      delete mine.lent;
+      delete mine.lentChecks;
+      await this.save();
+    }
+    return back;
+  }
+
+  /**
+   * The blocks this device cleared once a carrier held them, asked again (0756): a few runs, each by a challenge kept as
+   * it was cleared (asked once). A log any of whose runs a carrier answers for wrongly, or none answers for, has its
+   * blocks fetched back from whoever still holds them, and is no longer lent (lendOwn lends them again to a carrier
+   * that proves them). How many were asked, answered wrongly, and not answered.
+   */
+  async auditLent(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>, o: { count?: number } = {}): Promise<{ asked: number; wrong: number; unanswered: number }> {
+    const state = await this.load();
+    const open = Object.values(state.mine).flatMap((mine) => (mine.binding.core ? (mine.lentChecks ?? []).map((c) => ({ mine, c })) : []));
+    const picked: typeof open = [];
+    for (let n = o.count ?? 2; n > 0 && open.length; n--) picked.push(...open.splice(randomBytes(4).readUInt32BE(0) % open.length, 1));
+    if (!picked.length) return { asked: 0, wrong: 0, unanswered: 0 };
+    for (const { mine, c } of picked) mine.lentChecks = mine.lentChecks!.filter((x) => x !== c);
+    await this.save();
+    const asked = picked.map(({ mine, c }) => ({ oid: randomBytes(20).toString('hex'), mine, c }));
+    const proofs = await prove(asked.map(({ oid, mine, c }) => ({ oid, log: mine.binding.core, first: c.first, last: c.last, word: c.word })));
+    let wrong = 0;
+    let unanswered = 0;
+    const failed = new Set<State['mine'][string]>();
+    for (const { oid, mine, c } of asked) {
+      const p = proofs.get(oid);
+      if (p === c.proof) continue;
+      if (p === undefined) unanswered++;
+      else wrong++;
+      failed.add(mine);
+    }
+    for (const mine of failed) {
+      const { core } = await this.core(mine.binding, true);
+      const back = await this.fetchLentBack(mine, core);
+      this.ctx.log(`peers: a carrier did not answer for the blocks of this device's own pack log it holds: ${back} fetched back${mine.lent ? ', not all to be had now' : ''}`);
+    }
+    return { asked: asked.length, wrong, unanswered };
   }
 
   /** Whether a log holds here every block below `to` its snapshots keep. */

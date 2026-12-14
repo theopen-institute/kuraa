@@ -260,11 +260,11 @@ export const settingsStrings = {
   /** Settings › Host, beside Disk use (0756): past versions of large files kept on this device, or fetched when opened. */
   pastVersions: messages('core', {
     legend: 'Past versions of large files',
-    hint: 'Earlier versions of files of 1 MB or more, such as PDFs and pictures. Fetched when opened, this device keeps only those a server that keeps the whole history has shown it holds, and fetches one back when you open it. Your files as they are now, and the history itself, always stay here.',
+    hint: 'Earlier versions of files of 1 MB or more, such as PDFs and pictures. Kept on this device, it keeps the whole history, and in a sealed workspace carries, sealed, what others read. Fetched when opened, it lets go of those a device that keeps the whole history (a server, or someone’s computer) has shown it holds, fetches one back when you open it, and carries nothing for others. Your files as they are now, and the history itself, always stay here.',
     kept: 'Kept on this device',
     fetched: 'Fetched when opened',
     letGo: message('{name}: {count, plural, one {# past version} other {# past versions}} ({size}) fetched when opened', 'name', 'count', 'size'),
-    noWholeCopy: message('{name}: no server that keeps its whole history is reached, so its past versions stay here', 'name'),
+    noWholeCopy: message('{name}: no device that keeps its whole history is reached, so its past versions stay here', 'name'),
     comingBack: message('{name}: {count, plural, one {# past version} other {# past versions}} ({size}) being fetched back', 'name', 'count', 'size'),
     failed: message('Could not change it: {why}', 'why'),
   }, 'pastVersions'),
@@ -289,6 +289,9 @@ export const settingsStrings = {
     see: 'See People',
     notCarried: message('Not brought up to this version of Kuraa: {what} ({why}). It is tried again each time the workspace opens.', 'what', 'why'),
     carried: message('Brought up to this version of Kuraa since it started: {what}.', 'what'),
+    pastWrong: message('A device that keeps the whole history answered wrongly, at {at}, for past versions of large files this device let go of. They are being fetched back.', 'at'),
+    pastUnanswered: message('No device that keeps the whole history answered, at {at}, for {count, plural, one {# past version} other {# past versions}} of large files this device let go of. They are fetched back while one can be.', 'count', 'at'),
+    pastLacking: message('{count, plural, one {# past version} other {# past versions}} of large files this device let go of could not be fetched back, at {at}: no device reached has {count, plural, one {it} other {them}} now.', 'count', 'at'),
   }, 'health'),
 
   /** Settings › Workspace, How it is kept (0744): what the workspace is made of, layer by layer, counted. */

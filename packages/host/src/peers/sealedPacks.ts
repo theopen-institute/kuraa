@@ -1051,13 +1051,19 @@ export class SealedPacks {
     return true;
   }
 
-  /** Whether this device carries the workspace's logs (a server of a sealed workspace), and whether another does. */
-  carrier(): boolean {
-    return this.ctx.carrier();
+  /** Whether this device carries others' logs (0073, steps 4 and 6): a server of a sealed workspace, or a person's device of full history. */
+  carries(): boolean {
+    return this.ctx.carrier() || this.ctx.carriesForOthers();
   }
 
+  /** Whether another device is a server that carries (step 4). */
   isCarrier(device: string): boolean {
     return this.ctx.isCarrier(device);
+  }
+
+  /** Whether another device may carry: a server, or in a sealed workspace any person's device, by its mode (step 6). */
+  mayCarry(device: string): boolean {
+    return this.ctx.isCarrier(device) || this.ctx.sealed();
   }
 
   /**
@@ -1083,7 +1089,7 @@ export class SealedPacks {
    * as sealed, one after another. Only from blocks held here: null where one is not, or it keeps no such log.
    */
   async proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null> {
-    if (!this.ctx.carrier()) return null;
+    if (!this.carries()) return null;
     const open = this.carriedOpen.get(log);
     if (!open) return null;
     const h = hashing('sha256').update(Buffer.from(word, 'hex'));

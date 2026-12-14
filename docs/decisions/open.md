@@ -1380,7 +1380,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0756-past-versions-of-large-files-fetched-when-opened.md#later)):
 
-- With 0073's steps 6 and 8, before this merges (the owner: "We won't merge any of this … until that is fully in"; this branch is taken onto them and looked at again): - Full-history members' computers as whole copies:…
+- With 0073's steps 6 and 8, before this merges (the owner: "We won't merge any of this … until that is fully in"; this branch is taken onto them and looked at again): - The workspace's own history sealed (0757,…
 - Packs that leave let-go versions out, for an asker that lets them go too: the pack names each it leaves out and where a whole copy has it, and the asker lists them as its own let-go versions without having had them.
 - Fetching ahead: past versions likely to be opened (a document's history being read back) fetched before they are asked for.
 

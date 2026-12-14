@@ -14,6 +14,7 @@ import type { HubOptions } from './hub.js';
 import type { KeptHost } from './index.js';
 import type { YouKeeper } from './youStore.js';
 import { letGoListFor, setPastVersionsFetched, versionSourceFor } from './letGo.js';
+import { programsHere } from './programs.js';
 
 /** Past versions of large files on this device (0756), as Settings › Host shows them. */
 export interface PastVersions {
@@ -41,7 +42,13 @@ export interface DeviceSettingsPort {
 
 export class DeviceSettings {
   constructor(private readonly p: DeviceSettingsPort) {
-    setPastVersionsFetched(p.o.settings?.current.pastVersions === 'fetched');
+    setPastVersionsFetched(this.fetched());
+  }
+
+  /** The device's mode (0073, step 6): as it is set, or, unset, current content where it runs no programs (a phone). */
+  private fetched(): boolean {
+    const set = this.p.o.settings?.current.pastVersions;
+    return set ? set === 'fetched' : !programsHere();
   }
 
   /** Past versions of large files (0756): the device's choice, and how each workspace open stands. */
@@ -51,7 +58,7 @@ export class DeviceSettings {
       const all = await letGoListFor(await host.git.gitDir()).entries().catch(() => []);
       workspaces.push({ id, name: host.name, wholeCopy: versionSourceFor(host.dir) !== null, versions: all.length, bytes: all.reduce((n, [, item]) => n + item.size, 0) });
     }
-    return { fetched: this.p.o.settings?.current.pastVersions === 'fetched', workspaces };
+    return { fetched: this.fetched(), workspaces };
   }
 
   /** Change it (0756): kept at once, nothing opened again; each workspace's keeping told, to let go or fetch back. */

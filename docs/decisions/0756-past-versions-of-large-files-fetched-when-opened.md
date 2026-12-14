@@ -54,11 +54,12 @@ device's choice or stops the last whole copy leaving. What each device can check
 anything go.
 
 1. **A whole copy is a full-history device** (*The setting*; 0073 step 6): of what it reads, in plain; of what it does
-   not, sealed, as a carrier. Built so far: a server that reads the workspace, as the policy says which keys are
-   servers (step 5a); in a sealed workspace ([0073](0073-encrypted-spaces.md)), a carrier, which proves and gives the
-   blocks of a device's own log that hold a version (step 8). A full-history member's computer answering for what it
-   reads is to come (*Later*): a reader missing a past version fetches it from another reader's full-history device,
-   and failing that reads it back from a carried log.
+   not, sealed, as a carrier. *Built*: a server that reads the workspace, as the policy says which keys are servers
+   (step 5a), and a person's device of full history, for what it reads; in a sealed workspace
+   ([0073](0073-encrypted-spaces.md)), a carrier, a server or a full-history person's device (0073 step 6), which
+   proves and gives the blocks of a device's own log that hold a version (step 8). A device's mode is its own to know,
+   not said to others: an asker asks the servers first, then the other devices it is linked to, and one of current
+   content, or one that let go of some itself, refuses (passed over, not said in the log).
 2. **No whole copy in reach, no letting go.** A device lets go of a space's past versions only when a whole copy has
    just confirmed it holds them (3). Where the workspace has no server, the setting says that past versions are kept
    on this device, and why.
@@ -148,8 +149,9 @@ know what a device carries. There is no other setting for it: no choice by file,
 
 In **Settings › Host**, beside *Disk use* ([0742](0742-disk-use-in-settings-host.md)): *Past versions of large files:
 kept on this device / fetched when opened*, with how much it frees. One setting for the device, for all its
-workspaces. It is the same on every kind of device, phones included (no phone special cases, 0221), and the same
-default everywhere. Where a workspace has no whole copy, the setting says so for that workspace.
+workspaces. It is the same on every kind of device, phones included (no phone special cases, 0221). Unset, it is
+0073 step 6's: a computer keeps the full history, a phone (a device that runs no programs) the current content. Where a
+workspace has no whole copy, the setting says so for that workspace.
 
 ## Order of work
 
@@ -192,8 +194,9 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
 7. **The setting.** *Built.* Settings › Host, above *Disk use*: *Past versions of large files*, kept on this device
    or fetched when opened (`pastVersions` in the hub's settings, kept at once by `PUT /hub/api/past-versions`, nothing
    opened again), and under it each workspace where there is something to say: what was let go of, a workspace with
-   no whole copy reached, or what is being fetched back. *Kept on this device* is the default until the default is
-   decided (*Not decided*).
+   no whole copy reached, or what is being fetched back. Unset, as 0073 step 6 has it (*The setting*), until the
+   default is decided (*Not decided*). The node's mode, which carrying (0073 step 6) and whole copies follow, is this
+   setting (`fullHistory`).
 8. **Sealed spaces**: carriers as the sealed form of a whole copy. Which devices carry, and what, is 0073 step 6's (a
    full-history device carries every sealed space whole; a current-content device none); this step is how a device
    that let go relies on them. *Built*, tried end to end with a server as the carrier
@@ -241,11 +244,9 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
 
 - **With 0073's steps 6 and 8**, before this merges (the owner: *"We won't merge any of this … until that is fully
   in"*; this branch is taken onto them and looked at again):
-  - *Full-history members' computers as whole copies*: the versions stream served by a device on full history for
-    what it reads, and asked of them before carriers; how a device says it is on full history (its hello, as servers'
-    health is said), as the policy names no device's choice.
-  - *The workspace's own history sealed* (0073 step 8): its branches a space read by everyone, so its past versions
-    are let go of by step 8's way too, and servers are whole copies of nothing in plain.
+  - *The workspace's own history sealed* (0757, proposed on its own branch, 0073's step
+    8): its branches the everyone-space, whose id is made from the workspace's; the round and `whereIs` take `''` as
+    it. Its first packs that build on another log's snapshot replace step 8's *a log's first pack left to another*.
   - *Places in others' logs*: a version only another reader's log holds, as this device writes no snapshot; their
     places move as their snapshots roll, and a carrier keeps only the last two. Re-pointed when a challenge is next
     asked, or listed only from logs that do not roll.

@@ -95,11 +95,13 @@ export interface Settings {
    */
   deviceSlots: Record<string, string>;
   /**
-   * Past versions of large files (0756): kept on this device (the default), or fetched when opened, let go of where a
-   * whole copy proves it holds them. One for all the device's workspaces. Kept as `saveBattery` is (PUT
-   * /hub/api/past-versions): changed at once, nothing opened again.
+   * Past versions of large files (0756), the device's mode (0073, step 6): kept on this device (full history: a whole
+   * copy of what it reads, a carrier of what it does not), or fetched when opened (current content: let go of where a
+   * whole copy proves it holds them, nothing carried for others). Unset, as step 6 has it: a computer keeps them, a
+   * phone fetches them. One for all the device's workspaces. Kept as `saveBattery` is (PUT /hub/api/past-versions):
+   * changed at once, nothing opened again.
    */
-  pastVersions: 'kept' | 'fetched';
+  pastVersions?: 'kept' | 'fetched';
 }
 
 /** What GET /hub/api/settings answers: what the Preferences dialog shows. */
@@ -137,7 +139,7 @@ export const DEFAULT_SETTINGS: Settings = {
   runCode: true, environment: null, rImages: [], memory: null, cpus: null, disk: null,
   allowWrite: false, allowNetwork: false, allowInstalls: true, renderWhereCodeRuns: false, runFor: 'nobody', renderFor: 'own', dataDir: null,
   saveSeconds: null, versionSeconds: null, workspaces: null, gitProgram: true, deviceName: null,
-  saveBattery: 'system', saveData: 'system', deviceFeatures: {}, deviceSlots: {}, pastVersions: 'kept',
+  saveBattery: 'system', saveData: 'system', deviceFeatures: {}, deviceSlots: {},
 };
 
 /** What packages and tools put in the data folder (runner.ts, tools.ts): a folder holding only these is one. */
@@ -217,7 +219,7 @@ function settingsSchema(strict: boolean) {
     ),
     // Each a device's slot and what is chosen for it; anything else passed over.
     deviceSlots: z.preprocess((v) => slotChoicesOf(v, isDeviceSlot), z.record(z.string(), z.string())),
-    pastVersions: field(z.enum(['kept', 'fetched']), DEFAULT_SETTINGS.pastVersions).optional().transform((v) => v ?? DEFAULT_SETTINGS.pastVersions),
+    pastVersions: field(z.enum(['kept', 'fetched']).optional(), undefined),
   }));
 }
 const STRICT = settingsSchema(true);

@@ -13,7 +13,6 @@ import { join } from 'node:path';
 import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
 import { SPACES } from '../spaces.js';
-import { programsHere } from '../programs.js';
 import type { DeviceFor, Person } from './person.js';
 import type { SecretPair } from '../keys.js';
 import type { Duplex } from 'node:stream';
@@ -59,7 +58,7 @@ import { SealedPacks } from './sealedPacks.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
-import { PastVersionsKeeping, setVersionSource } from '../letGo.js';
+import { pastVersionsFetched, PastVersionsKeeping, setVersionSource } from '../letGo.js';
 import type { SigningKey } from '../signer.js';
 
 export interface NodeOptions extends DeviceFor {
@@ -110,7 +109,8 @@ export interface NodeOptions extends DeviceFor {
   spacesSealedOnly?: boolean;
   /**
    * Whether this device keeps the current content alone, not the full history (0073, step 6): it carries nothing for
-   * others in a sealed workspace. Default: a phone does (programsHere), a computer keeps the full history.
+   * others in a sealed workspace, and lets go of past versions of large files (0756). Default: as the device's setting
+   * says (Settings › Host, `pastVersions`; unset, a phone keeps the current content, a computer the full history).
    */
   currentContent?: boolean;
   /** Whether it keeps components' device data (Peers given data): false, it reads and announces none (0601). Not said: it does. */
@@ -577,6 +577,10 @@ export class PeerNode {
       },
       spacesSealedOnly: () => !!this.o.spacesSealedOnly,
       sealed: () => this.sealedPacks,
+      fullHistory: () => this.fullHistory(),
+      // A server is a whole copy where it reads (the policy's `wholeCopy`); a person's device may be, by its mode, which
+      // it alone knows: asked, it answers or refuses.
+      mayBeWholeCopy: (device) => this.can(device, 'wholeCopy') || !this.access.isServerDevice(device),
     }, o.maxFetchBytes);
     // Past versions this device let go of fetched from the whole copies it is linked to (0756).
     this.unsetVersionSource = setVersionSource(this.o.dir, () => this.transfer.versionSource());
@@ -682,7 +686,7 @@ export class PeerNode {
       xwing: () => xwingKeys(this.o.keys.file),
       // Carriers keep epochs and lockboxes sealed against a quantum computer (0755), as they keep packs (step 4, 6).
       sealed: () => !!this.access.policy?.sealed,
-      carries: () => !!this.access.policy?.sealed && (this.access.isServerDevice(this.myKey) || !(this.o.currentContent ?? !programsHere())),
+      carries: () => !!this.access.policy?.sealed && (this.access.isServerDevice(this.myKey) || this.fullHistory()),
       changed: () => this.sealedPacks.retry(),
       log: (m) => this.o.log(m),
     });
@@ -703,7 +707,7 @@ export class PeerNode {
       isCarrier: (device) => !!this.access.policy?.sealed && this.access.isServerDevice(device),
       sealed: () => !!this.access.policy?.sealed,
       // And any person's device that keeps the full history, of the spaces its person does not read (step 6).
-      carriesForOthers: () => !!this.access.policy?.sealed && !this.access.isServerDevice(this.myKey) && !(this.o.currentContent ?? !programsHere()),
+      carriesForOthers: () => !!this.access.policy?.sealed && !this.access.isServerDevice(this.myKey) && this.fullHistory(),
       signingKeyOf: (device) => this.identity.signingKeyOf(device),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
@@ -1255,6 +1259,11 @@ export class PeerNode {
   }
 
   /** What a device does by its kind (0121: Policy.can), as the records said when the members last changed. */
+  /** Whether this device keeps the full history (0073 step 6, 0756): its option, else the device's setting. */
+  private fullHistory(): boolean {
+    return !(this.o.currentContent ?? pastVersionsFetched());
+  }
+
   can(device: string, cap: Capability): boolean {
     return this.access.can(device, cap);
   }

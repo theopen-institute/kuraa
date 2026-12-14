@@ -198,3 +198,84 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     expect((await a.host.peers!.node.sealedPacks.held(core))!.held.length).toBe(kept.length);
   }, 150_000);
 });
+
+/** Ada's workspace, begun on her computer, and Bo's computer in it (no server): each of full history (0073 step 6). */
+async function adaAndBo() {
+  const ada = await createPerson('Ada', join(tmp('person'), 'person.json'));
+  const dirA = tmp('ada');
+  git(dirA, 'init', '-q', '-b', 'main');
+  git(dirA, 'config', 'user.name', 'Ada');
+  git(dirA, 'config', 'user.email', 'ada@example.org');
+  writeFileSync(join(dirA, 'notes.md'), '# Notes\n');
+  git(dirA, 'add', '-A');
+  git(dirA, 'commit', '-q', '-m', 'Initial');
+  const a = await start(dirA, ada, crypto.keyPair());
+  const bo = await createPerson('Bo', join(tmp('person'), 'person.json'));
+  const boKey = crypto.keyPair();
+  const dirB = join(tmp('bo'), 'notes');
+  await joinWorkspace({ dir: dirB, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }), name: 'bee', person: bo, signing: boKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+  const b = await start(dirB, bo, boKey);
+  await until(async () => (await a.host.peers!.people()).people.length === 2, 20_000, 'Bo in, on Ada’s device');
+  return { a, b, dirA, dirB };
+}
+
+describe('a member’s computer of full history as the whole copy (0756, 0073 step 6)', () => {
+  it('with no server, lets a version go once Bo’s computer proves it holds it, and fetches it back from his', async () => {
+    const { a, dirA, dirB } = await adaAndBo();
+    const chapter = `# Chapter\n\n${'The tide was out, and the boats lay on their sides. '.repeat(60)}\n`;
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'chapter.md', content: chapter }) })).status).toBe(201);
+    const made = git(dirA, 'log', '-1', '--format=%H', '--', 'chapter.md');
+    const version = git(dirA, 'rev-parse', `${made}:chapter.md`);
+    expect((await api(a, '/api/files?path=chapter.md', { method: 'DELETE' })).ok).toBe(true);
+    await until(() => !existsSync(join(dirA, 'chapter.md')) && git(dirA, 'status', '--porcelain') === '', 20_000, 'the chapter gone, committed');
+    await until(() => here(dirB, version) && git(dirB, 'rev-parse', 'HEAD') === git(dirA, 'rev-parse', 'HEAD'), 30_000, 'Bo’s computer holding Ada’s history');
+
+    const copies = versionSourceFor(dirA);
+    expect(copies).not.toBeNull();
+    expect(await letGoRound(a.host.git, copies!, { minBytes: 1000 })).toEqual({ versions: 1, bytes: chapter.length });
+    expect(here(dirA, version)).toBe(false);
+    expect((await a.host.git.fileAt(made, 'chapter.md'))?.toString()).toBe(chapter);
+    expect(here(dirA, version)).toBe(true);
+  }, 120_000);
+
+  it('in a sealed workspace with no server, lets a version of Ada’s own space go once Bo’s computer, which carries her log, proves its blocks', async () => {
+    const { a, b, dirA } = await adaAndBo();
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await until(async () => !!(await b.host.peers!.people()).sealed, 20_000, 'the workspace sealed, on Bo’s device');
+    const me = (await a.host.peers!.node.me())!.id;
+    writeFileSync(join(dirA, 'photo.bin'), 'to come');
+    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'Photo to come'));
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'photo.bin', audience: [me] }) })).status).toBe(200);
+    const spaceRef = () => git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
+    await until(() => /^refs\/spaces\/[0-9a-f]{32}\/heads\/main$/.test(spaceRef()), 20_000, 'the photo’s space');
+    const space = /^refs\/spaces\/([0-9a-f]{32})\//.exec(spaceRef())![1]!;
+    const take = (n: number) => Buffer.from(Array.from({ length: 1536 * 1024 }, (_, i) => ((i * 2654435761 + n * 40503) >>> 24) ^ ((i >> 3) & 0xff) ^ n));
+    const first = take(1);
+    writeFileSync(join(dirA, 'photo.bin'), first);
+    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'First take'));
+    const made = git(dirA, 'rev-parse', `refs/spaces/${space}/heads/main`);
+    const version = git(dirA, 'rev-parse', `${made}:photo.bin`);
+    writeFileSync(join(dirA, 'photo.bin'), take(2));
+    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'Second take'));
+    type Logs = { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> };
+    const logs = (): Logs => {
+      const file = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
+      return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Logs) : { mine: {} };
+    };
+    await until(() => logs().mine[space]?.refs.main === git(dirA, 'rev-parse', `refs/spaces/${space}/heads/main`), 30_000, 'both takes in Ada’s log');
+    const core = logs().mine[space]!.binding.core;
+    await until(async () => {
+      const mine = await a.host.peers!.node.sealedPacks.held(core);
+      const carried = await b.host.peers!.node.sealedPacks.carriedHeld(core);
+      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
+    }, 30_000, 'Ada’s log carried whole by Bo’s computer');
+
+    const copies = versionSourceFor(dirA);
+    expect(copies).not.toBeNull();
+    expect(await letGoRound(a.host.git, copies!)).toEqual({ versions: 1, bytes: first.length });
+    expect(await letGoListFor(await a.host.git.gitDir()).get(version)).toMatchObject({ space, sealed: { log: core } });
+    expect(await copies!.lend!()).toBeGreaterThan(2);
+    expect((await a.host.peers!.node.sealedPacks.held(core))!.held).toEqual([]);
+    expect((await a.host.git.fileAt(made, 'photo.bin'))?.equals(first)).toBe(true);
+  }, 150_000);
+});

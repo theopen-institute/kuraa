@@ -173,6 +173,21 @@ export interface Envelope {
    */
   large?: Record<string, [number, number]>;
   data?: Record<string, string>;
+  /**
+   * A snapshot from a device that let past versions go (0768): each it leaves out, by id, where it is held whole (a
+   * place in another log's newest snapshot that leaves nothing out), its size, and a commit and path that have it.
+   */
+  away?: Record<string, Away>;
+}
+
+/** A past version a snapshot left out (0768), and where it is held whole. */
+export interface Away {
+  log: string;
+  at: number;
+  entry: [number, number];
+  size: number;
+  commit: string;
+  path: string;
 }
 
 /** A shelf's name in an envelope's `data`: as `refs/kuraa/data/` has it. */
@@ -195,11 +210,30 @@ export function readEnvelope(block: Buffer): Envelope | null {
   if (large === null) return null;
   const data = e.data === undefined ? [] : e.data && typeof e.data === 'object' ? Object.entries(e.data as Record<string, unknown>) : null;
   if (!data || data.length > 1000 || !data.every(([n, o]) => SHELF_REF.test(n) && typeof o === 'string' && OID.test(o))) return null;
+  const away = e.away === undefined ? undefined : e.kind === 'snapshot' ? awayOf(e.away) : null;
+  if (away === null) return null;
   return {
     v: 1, kind: e.kind, refs: Object.fromEntries(refs) as Record<string, string>, builds: e.builds as string[], blocks: e.blocks as number, bytes: e.bytes as number,
     ...(large ? { large } : {}),
     ...(data.length ? { data: Object.fromEntries(data) as Record<string, string> } : {}),
+    ...(away ? { away } : {}),
   };
+}
+
+/** A snapshot's versions left out (0768), each where it is held; null where it is not one. */
+function awayOf(v: unknown): Record<string, Away> | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const all = Object.entries(v as Record<string, Record<string, unknown>>);
+  if (all.length > 100_000) return null;
+  const out: Record<string, Away> = {};
+  for (const [oid, a] of all) {
+    const { log, at, entry, size, commit, path } = a ?? {};
+    if (!OID.test(oid) || typeof log !== 'string' || !/^[0-9a-f]{64}$/.test(log) || !Number.isSafeInteger(at) || (at as number) < 0) return null;
+    if (!Array.isArray(entry) || entry.length !== 2 || !entry.every((n) => Number.isSafeInteger(n) && (n as number) > 0)) return null;
+    if (!Number.isSafeInteger(size) || (size as number) < 0 || typeof commit !== 'string' || !OID.test(commit) || typeof path !== 'string' || !path || path.length > 4096) return null;
+    out[oid] = { log, at: at as number, entry: entry as [number, number], size: size as number, commit, path };
+  }
+  return out;
 }
 
 /** A pack's list of its large files, each an id and its entry's place within `bytes`; null where it is not one. */
@@ -242,6 +276,8 @@ export interface SealedPacksContext {
   signingKeyOf(device: string): Promise<string | null>;
   /** This device's key: its own shelves are `<shelf>/<its key>` (0757: packed in the everyone-space's). */
   myKey(): string;
+  /** Past versions were listed as let go of as a snapshot named them (0768): a round of keeping them, soon. */
+  versionsListed?(): void;
 }
 
 type LogsMessage = Extract<ControlMessage, { type: 'pack-logs' }>;
@@ -259,6 +295,8 @@ export interface Snapshot {
   bytes?: number;
   /** Its large files held whole, as its envelope says (0756). */
   large?: Record<string, [number, number]>;
+  /** It left past versions out (0768: a device that let them go wrote it): never where another leaves one out on its word. */
+  leaves?: true;
 }
 
 /**
@@ -280,6 +318,14 @@ interface State {
   theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number; large?: Record<string, OwnPlace>; lent?: number; lentChecks?: LentCheck[] }>;
   /** A carrier's (step 4): the logs it keeps, unopened, and where their own devices said their last two snapshots are. */
   carried?: Record<string, { binding: PackLogBinding; snapshots?: number[]; unread?: number }>;
+}
+
+/** A snapshot leaving past versions out (0768, snapshotLeaving): what it left out and where, what it carried, its pack. */
+interface Leaving {
+  away: Record<string, Away>;
+  carried: string[];
+  data: Buffer;
+  large: Record<string, [number, number]> | undefined;
 }
 
 /** A challenge about a run of blocks this device cleared once a carrier held them (0756, step 8), kept to ask again. */
@@ -504,33 +550,53 @@ export class SealedPacks {
     const newest = before?.snapshots?.at(-1);
     const since = before?.since ?? 0;
     const letGo = existsSync(letGoFile(await git.gitDir()));
-    if (letGo && !before && !others?.builds.length) {
-      this.ctx.log(`peers: a space's first pack not sealed here: this device let go of past versions, and no other reader's log of it is taken here to build on`);
+    const wanted = newest ? since >= (newest.bytes ?? 0) : others ? !others.builds.length : since >= (before?.base ?? 0);
+    const want = [...new Set([...Object.values(refs), ...Object.values(shelves)])];
+    const tmp = join(this.ctx.stateDir(), `pack-${randomBytes(6).toString('hex')}.pack`);
+    // A device that let past versions go (0756) writes its snapshot leaving them out where each is held for good, the
+    // rest carried (0768); where it cannot, none, its packs building on the last, and its first on others'.
+    let leaving: Leaving | null = null;
+    if (letGo && wanted) {
+      try {
+        leaving = await this.snapshotLeaving(space, want, tmp, state);
+      } catch (e) {
+        this.ctx.log(`peers: a snapshot leaving past versions out not written: ${(e as Error).message}`);
+      } finally {
+        await rm(tmp, { force: true });
+      }
+    }
+    if (letGo && !leaving && !before && !others?.builds.length) {
+      this.ctx.log(`peers: a space's first pack not sealed here: this device let go of past versions, none it could leave out is held for good, and no other reader's log of it is taken here to build on`);
       return;
     }
-    const snapshot = !letGo && (newest ? since >= (newest.bytes ?? 0) : others ? !others.builds.length : since >= (before?.base ?? 0));
+    const snapshot = wanted && (!letGo || !!leaving);
     // Built on what the last pack carried, of it what is still here (a branch taken away and its commits gone: not).
     // Where a commit built on is gone from every log a reader reads (a branch forced back), the reader waits for this
     // log's next snapshot, read from as soon as it is said (takeFrom).
-    const builds: string[] = others?.builds ?? [];
+    const builds: string[] = snapshot ? [] : (others?.builds ?? []);
     if (!snapshot && before) for (const oid of new Set([...Object.values(before.refs), ...Object.values(before.data ?? {})])) if (await git.has(oid)) builds.push(oid);
-    const want = [...new Set([...Object.values(refs), ...Object.values(shelves)])];
-    const tmp = join(this.ctx.stateDir(), `pack-${randomBytes(6).toString('hex')}.pack`);
     let data: Buffer;
-    try {
-      await git.writePack(want, builds, tmp);
-      data = await readFile(tmp);
-    } finally {
-      await rm(tmp, { force: true });
+    if (leaving) data = leaving.data;
+    else {
+      try {
+        await git.writePack(want, builds, tmp);
+        data = await readFile(tmp);
+      } finally {
+        await rm(tmp, { force: true });
+      }
     }
     const blocks: Buffer[] = [];
     for (let at = 0; at < data.length; at += BLOCK) blocks.push(data.subarray(at, at + BLOCK));
-    const large = await this.largeIn(data);
-    const envelope: Envelope = { v: 1, kind: snapshot ? 'snapshot' : 'pack', refs, builds, blocks: blocks.length, bytes: data.length, ...(large ? { large } : {}), ...(Object.keys(shelves).length ? { data: shelves } : {}) };
+    const large = leaving ? leaving.large : await this.largeIn(data);
+    const away = leaving && Object.keys(leaving.away).length ? leaving.away : undefined;
+    const envelope: Envelope = {
+      v: 1, kind: snapshot ? 'snapshot' : 'pack', refs, builds, blocks: blocks.length, bytes: data.length,
+      ...(large ? { large } : {}), ...(Object.keys(shelves).length ? { data: shelves } : {}), ...(away ? { away } : {}),
+    };
     sealing.current = ready;
     const at = core.length;
     await core.append([Buffer.from(JSON.stringify(envelope)), ...blocks]);
-    const snapshots = snapshot ? lastTwo(before?.snapshots, { at, blocks: blocks.length, bytes: data.length, ...(large ? { large } : {}) }) : (before?.snapshots ?? []);
+    const snapshots = snapshot ? lastTwo(before?.snapshots, { at, blocks: blocks.length, bytes: data.length, ...(large ? { large } : {}), ...(away ? { leaves: true as const } : {}) }) : (before?.snapshots ?? []);
     const base = before?.base ?? (others?.builds.length ? others.base : undefined);
     // Where each large file is, in this log (0756): kept while the pack is, the newest place of each.
     const floor = snapshots.length > 1 ? snapshots[0]!.at : (snapshots[0]?.at ?? 0);
@@ -549,9 +615,111 @@ export class SealedPacks {
       ...(before?.lentChecks?.length ? { lentChecks: before.lentChecks } : {}),
     };
     await this.save();
+    // What it let go of followed to where the snapshot says it is, before the packs before it are cleared (0768).
+    if (leaving) await this.followOwn(binding.core, at, leaving);
     if (snapshot) await this.clear(core, snapshots);
     // Said where its latest snapshot is now, or, a new log that built on others', that it is.
     if (snapshot || !before) this.sayAll();
+  }
+
+  /**
+   * A snapshot of `want` from a device that let past versions go (0768), written to `tmp`: each version it let go of
+   * that the snapshot reaches left out where another log's newest snapshot that leaves nothing out holds it whole
+   * (`away`: that place), else carried (read from where its list says, put in for the pack, let go of again), and
+   * held whole in it. Null where one cannot be had now, or a version carried is held in it only as a change of another.
+   */
+  private async snapshotLeaving(space: string, want: string[], tmp: string, state: State): Promise<Leaving | null> {
+    const git = this.ctx.git();
+    const list = letGoListFor(await git.gitDir());
+    let p = await git.writePackLeaving(want, [], tmp);
+    const away: Record<string, Away> = {};
+    const carry = new Map<string, Buffer>();
+    for (const [oid] of p.left) {
+      const item = await list.get(oid);
+      if (!item) return null;
+      const held = this.heldForGood(space, oid, state);
+      if (held) {
+        away[oid] = { ...held, size: item.size, commit: item.commit, path: item.path };
+        continue;
+      }
+      const place = item.sealed ?? (await this.whereIs(space, oid));
+      const bytes = place ? await this.versionFrom(place, oid) : null;
+      if (!bytes) return null;
+      carry.set(oid, bytes);
+    }
+    if (carry.size) {
+      try {
+        for (const [oid, bytes] of carry) if ((await git.writeBlob(bytes)) !== oid) return null;
+        p = await git.writePackLeaving(want, [], tmp);
+      } finally {
+        await git.dropVersions([...carry.keys()]);
+      }
+      if (p.left.some(([oid]) => !away[oid])) return null;
+    }
+    const data = await readFile(tmp);
+    const large = await this.largeIn(data);
+    if ([...carry.keys()].some((oid) => !large?.[oid])) return null;
+    return { away, carried: [...carry.keys()], data, large };
+  }
+
+  /**
+   * Where a version is held for good in a space (0768): whole in the newest snapshot of another device's log, that
+   * snapshot leaving nothing out (its device keeps the full history, and its next snapshot holds it again). Never one
+   * that left versions out itself: two devices that let go would each rely on the other, and lose it as both roll.
+   */
+  private heldForGood(space: string, oid: string, state: State): SealedPlace | null {
+    for (const t of Object.values(state.theirs)) {
+      if (t.binding.space !== space || !t.binding.core) continue;
+      const s = t.snapshots?.at(-1);
+      const entry = s && !s.leaves ? s.large?.[oid] : undefined;
+      if (entry) return { log: t.binding.core, at: s!.at, entry };
+    }
+    return null;
+  }
+
+  /**
+   * After this device's snapshot that left versions out (0768): what it let go of moved in its list to where the
+   * snapshot says, its challenges worked out afresh over those blocks as sealed (none where they are not here):
+   * those carried, to the snapshot itself; those left out, to the snapshot that holds them.
+   */
+  private async followOwn(log: string, at: number, leaving: Leaving): Promise<void> {
+    const list = letGoListFor(await this.ctx.git().gitDir());
+    const moved = new Map<string, LetGoItem>();
+    const places: [string, SealedPlace][] = [
+      ...leaving.carried.map((oid): [string, SealedPlace] => [oid, { log, at, entry: leaving.large![oid]! }]),
+      ...Object.entries(leaving.away).map(([oid, a]): [string, SealedPlace] => [oid, { log: a.log, at: a.at, entry: a.entry }]),
+    ];
+    for (const [oid, place] of places) {
+      const item = await list.get(oid);
+      if (!item) continue;
+      const [first, last] = blocksOf(place);
+      const raw = last - first < MAX_PROVED_BLOCKS ? await this.rawBlocks(place) : null;
+      moved.set(oid, { ...item, sealed: place, challenges: raw ? challengesFor(raw) : [] });
+    }
+    if (moved.size) await list.add(moved);
+  }
+
+  /**
+   * The versions a snapshot of another's left out (0768) that are not here: listed as let go of, at the place it
+   * names, their challenges worked out over those blocks as sealed where they are here. A device of full history
+   * fetches them back at its next round, told now; one that lets them go keeps them listed.
+   */
+  private async listAway(space: string, away: Record<string, Away>): Promise<void> {
+    const git = this.ctx.git();
+    const list = letGoListFor(await git.gitDir());
+    const named = space === everyoneSpace(this.ctx.workspace()) ? '' : space;
+    const items = new Map<string, LetGoItem>();
+    for (const [oid, a] of Object.entries(away)) {
+      if ((await list.get(oid)) || (await git.has(oid))) continue;
+      const sealed = { log: a.log, at: a.at, entry: a.entry };
+      const [first, last] = blocksOf(sealed);
+      const raw = last - first < MAX_PROVED_BLOCKS ? await this.rawBlocks(sealed) : null;
+      items.set(oid, { type: 'blob', size: a.size, space: named, commit: a.commit, path: a.path, sealed, ...(raw ? { challenges: challengesFor(raw) } : {}) });
+    }
+    if (!items.size) return;
+    await list.add(items);
+    this.ctx.log(`peers: ${items.size} past ${items.size === 1 ? 'version' : 'versions'} a snapshot left out listed as let go of, held whole in another log`);
+    this.ctx.versionsListed?.();
   }
 
   /**
@@ -909,14 +1077,17 @@ export class SealedPacks {
       }
       const data = Buffer.concat(parts);
       if (data.length !== envelope.bytes) throw new Error('a pack is not the size its envelope says');
+      // What a snapshot left out listed first (0768): never a commit here whose version is neither here nor listed.
+      if (envelope.away) await this.listAway(entry.binding.space, envelope.away);
       await this.takePack(entry.binding, envelope, data);
       const at = entry.taken;
       // Where its large files are (0756): kept while the log keeps the pack, so a version another added is found too.
       for (const [oid, place] of Object.entries(envelope.large ?? {})) (entry.large ??= {})[oid] = { at, entry: place };
       if (envelope.kind === 'snapshot') {
-        entry.snapshots = lastTwo(entry.snapshots, { at, blocks: envelope.blocks, ...(envelope.large ? { large: envelope.large } : {}) });
+        const leaves = envelope.away && Object.keys(envelope.away).length ? { leaves: true as const } : {};
+        entry.snapshots = lastTwo(entry.snapshots, { at, blocks: envelope.blocks, ...(envelope.large ? { large: envelope.large } : {}), ...leaves });
         for (const [oid, p] of Object.entries(entry.large ?? {})) if (!keptBy(entry.snapshots, p.at)) delete entry.large![oid];
-        if (envelope.large) await this.repoint(entry.binding.core, at, envelope.large);
+        if (envelope.large || envelope.away) await this.repoint(entry.binding.core, at, envelope.large ?? {}, envelope.away ?? {});
       }
       entry.taken += 1 + envelope.blocks;
       await this.save();
@@ -1030,18 +1201,22 @@ export class SealedPacks {
    * between its two snapshots, which carriers no longer keep either. Never one in this device's own logs, which roll no
    * more once it let go.
    */
-  private async repoint(log: string, at: number, large: Record<string, [number, number]>): Promise<void> {
+  private async repoint(log: string, at: number, large: Record<string, [number, number]>, away: Record<string, Away> = {}): Promise<void> {
     const gitDir = await this.ctx.git().gitDir();
     if (!existsSync(letGoFile(gitDir))) return;
     const list = letGoListFor(gitDir);
     const state = await this.load();
     const moved = new Map<string, LetGoItem>();
-    for (const [oid, entry] of Object.entries(large)) {
+    // Where the snapshot holds each, or, one it left out (0768), where it says that is held.
+    const places: [string, SealedPlace][] = [
+      ...Object.entries(large).map(([oid, entry]): [string, SealedPlace] => [oid, { log, at, entry }]),
+      ...Object.entries(away).map(([oid, a]): [string, SealedPlace] => [oid, { log: a.log, at: a.at, entry: a.entry }]),
+    ];
+    for (const [oid, place] of places) {
       const item = await list.get(oid);
       if (!item?.sealed || Object.values(state.mine).some((m) => m.binding.core === item.sealed!.log)) continue;
       const was = state.theirs[item.sealed.log];
       if (item.sealed.log !== log && was && keptBy(was.snapshots, item.sealed.at)) continue;
-      const place = { log, at, entry };
       const [first, last] = blocksOf(place);
       if (last - first >= MAX_PROVED_BLOCKS) continue;
       const raw = await this.rawBlocks(place);

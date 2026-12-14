@@ -579,6 +579,10 @@ export async function letGoRound(repo: Repository, copies: WholeCopies, o: { min
   }
   // Fetched when opened within KEPT_OPENED_MS: kept, as in a cache; those opened longer ago let go of again.
   for (const oid of await openedListFor(await repo.gitDir()).kept(o.now)) large.delete(oid);
+  // Listed, and here again whole (0768: a snapshot of another's log taken in holds what it held): taken out again, as
+  // listed, unless a branch has it now. dropVersions takes out only those it finds.
+  const again = (await list.entries()).map(([oid]) => oid).filter((oid) => !held.has(oid));
+  if (again.length) await repo.dropVersions(again);
   let versions = 0;
   let bytes = 0;
   const all = [...large];

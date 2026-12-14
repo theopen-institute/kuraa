@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: sync
 changes: [0756, 0073, 0227]
 ---
@@ -40,20 +40,34 @@ let them go send each other history without them, and the versions fetched when 
      a version out on each other's word, which could lose it as both logs roll.
    - **Else carried.** A version held only in this device's own log, or nowhere such, is read back from where its list
      says (the blocks, from a carrier where they are not here), put in the snapshot, and let go of again: its place
-     then the snapshot's.
+     then the snapshot's. One that cannot be read now, or that the pack holds only as a change of another file (it
+     could not be read out of its blocks), means no snapshot this time: the device's packs build on its last, as
+     before.
    - **Readers.** A device taking such a snapshot lists each version it names and does not have as let go of, at the
-     place named, its challenges worked out over those blocks where they are here. A device of full history fetches
-     them back at once (its round, as for any it lists); one that lets them go keeps them listed. A version that comes
-     later whole (the other log's snapshot taken) is taken off the list as it is read.
-   - With no device of full history among the space's readers, a device that let go writes no snapshot that would
-     leave anything out: its log grows as before, and the owner's Health says no whole copy is known (0756,
-     *Whole copies* 9).
+     place named, its challenges worked out over those blocks where they are here, before the snapshot's branches are
+     set: never a commit here whose version is neither here nor listed. A device of full history fetches them back at
+     once (its round, told now, as for any it lists); one that lets them go keeps them listed. As the log that holds
+     one takes a snapshot, each follows it there (0756, 8f).
+   - With no device of full history among the space's readers, every version the snapshot reaches is carried: it
+     holds the whole history, leaves nothing out, and others may rely on it in turn.
 
 ## Steps
 
-1. Clearing the versions fetched when opened (*What is decided* 1).
-2. Packs that leave past versions out (2).
-3. Snapshots from a device that let go (3).
+1. Clearing the versions fetched when opened (*What is decided* 1). *Built*: `OpenedList.held`, `clear`; the hub's
+   `letGoOpened` (`POST /hub/api/past-versions/let-go-opened`), the node's `pastVersionsRound`; the card's line and
+   button. `openedListFor` now finds its list by the folder itself, as `letGoListFor` does (a list asked for by
+   another name was another list).
+2. Packs that leave past versions out (2). *Built*: `writePackLeaving` (libgit2's pack builder, each object put in
+   itself), `servePack`'s `leaveOut` and `left`, `fetchPack`'s `takeLeft`, `LetGoList.giveChallenges`; tried in
+   `packs.test.ts`.
+3. Snapshots from a device that let go (3). *Built*: the envelope's `away`, a snapshot's `leaves`,
+   `snapshotLeaving`, `heldForGood`, `followOwn`, `listAway`, `repoint` following what a snapshot left out; tried end
+   to end in `past-versions-network.test.ts` (Bo's snapshot leaving a take of Ada's out, his older packs cleared, the
+   take read back).
+
+Found as step 3 was tried: a device that let a version go and then took in a snapshot of another's log that held it
+had it here again, whole, and kept it for good, as a round passed over a version already listed. Each round now takes
+out again what is listed and here, unless a branch has it now (`letGoRound`, `dropVersions`).
 
 ## Later
 

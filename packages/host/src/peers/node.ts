@@ -758,6 +758,8 @@ export class PeerNode {
       carriesForOthers: () => !!this.access.policy?.sealed && !this.access.isServerDevice(this.myKey) && this.fullHistory(),
       signingKeyOf: (device) => this.identity.signingKeyOf(device),
       myKey: () => this.myKey,
+      // Versions a snapshot left out listed (0768): fetched back now by a device of full history, as its round does.
+      versionsListed: () => void this.pastVersions.round(),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({

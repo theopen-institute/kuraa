@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-258 not decided and 386 left for later, in 287 records.
+258 not decided and 385 left for later, in 288 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 80
+- [Sync, history and backups](#sync-history-and-backups): 79
 - [Identity, keys and permissions](#identity-keys-and-permissions): 53
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 67
@@ -1398,9 +1398,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0756-past-versions-of-large-files-fetched-when-opened.md#later)):
 
-- Clearing the fetched versions kept, an option to let them go at once, and how long they are kept as a setting (the owner: "we can later add an option to clear these caches").
-- Packs that leave let-go versions out, for an asker that lets them go too: the pack names each it leaves out and where a whole copy has it, and the asker lists them as its own let-go versions without having had them.
 - Fetching ahead: past versions likely to be opened (a document's history being read back) fetched before they are asked for.
+
+### [0768](0768-packs-that-leave-past-versions-out.md) Packs that leave past versions out
+
+*Later* ([Later](0768-packs-that-leave-past-versions-out.md#later)):
+
+- How long fetched versions are kept, as a setting, if asked for: 30 days for now.
 
 ## Identity, keys and permissions
 

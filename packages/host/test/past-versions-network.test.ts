@@ -10,7 +10,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson } from '../src/peers/person.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
-import { audit, fetchBack, KEPT_OPENED_MS, letGoFile, letGoListFor, letGoRound, versionSourceFor } from '../src/letGo.js';
+import { audit, fetchBack, KEPT_OPENED_MS, letGoFile, letGoListFor, letGoRound, openedListFor, versionSourceFor } from '../src/letGo.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -391,5 +391,35 @@ describe('past versions held only in another reader’s log (0756)', () => {
     await carriedWhole();
     expect(await audit(b.host.git, copies!)).toBe(true);
     expect((await b.host.git.fileAt(made, 'photo.bin'))?.equals(take(1))).toBe(true);
-  }, 300_000);
+
+    // Let go of again (0768: those opened let go of at once), held in her newest snapshot.
+    await openedListFor(await b.host.git.gitDir()).clear();
+    await letGoRound(b.host.git, copies!);
+    expect(here(dirB, version)).toBe(false);
+    expect(await list.get(version)).toMatchObject({ sealed: { log: adaCore, at: next } });
+
+    // Bo's own log comes to a snapshot (a take as large as what his first pack built on, then a small change): it
+    // leaves the take out, naming where her snapshot holds it, which leaves nothing out (0768); the packs before it
+    // are cleared, and the take is still read back from her log.
+    const boWrites = async (content: Buffer | string, what: string) => {
+      const before = tip(dirB);
+      writeFileSync(join(dirB, 'photo.bin'), content);
+      await b.host.serial(() => b.host.commitPaths(['photo.bin'], what));
+      await until(() => tip(dirB) !== before && logsOf(dirB).mine[space]?.refs.main === tip(dirB), 45_000, `${what} in Bo’s log`);
+    };
+    type BoLog = Log & { base?: number; snapshots?: { at: number; leaves?: true }[] };
+    const boLog = () => logsOf(dirB).mine[space] as BoLog;
+    const boCore = boLog().binding.core;
+    expect(boLog().snapshots ?? []).toEqual([]);
+    await boWrites(take(5, Math.ceil((boLog().base ?? 0) / 1024) + 64), 'Bo’s take');
+    await boWrites('Bo’s.\n', 'Bo’s note');
+    await until(() => !!boLog().snapshots?.length, 45_000, 'a snapshot of Bo’s log');
+    expect(boLog().snapshots!.at(-1)).toMatchObject({ leaves: true });
+    expect(await list.get(version)).toMatchObject({ sealed: { log: adaCore, at: next } });
+    // Hers holds the take: she takes his snapshot, and lists nothing as let go of.
+    type Theirs = { theirs: Record<string, { snapshots?: { leaves?: true }[] }> };
+    await until(() => !!(logsOf(dirA) as unknown as Theirs).theirs[boCore]?.snapshots?.at(-1)?.leaves, 45_000, 'Bo’s snapshot taken on Ada’s device');
+    expect(existsSync(letGoFile(await a.host.git.gitDir()))).toBe(false);
+    expect((await b.host.git.fileAt(made, 'photo.bin'))?.equals(take(1))).toBe(true);
+  }, 420_000);
 });

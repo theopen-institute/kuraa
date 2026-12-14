@@ -28,11 +28,12 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
 import type { Passkey, PasskeyStore } from './serverDevices.js';
+
 
 /** How long a passcode works, and how many tries it takes; how long the proof it gives may be used. */
 export const PASSCODE_MS = 10 * 60_000;
@@ -1137,7 +1138,7 @@ export class Accounts {
     const box = device.box ?? kept?.box;
     if (!box) throw new AccountRefused(400, TOO_OLD);
     const n = statementNumber();
-    const proof = crypto.sign(statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n), secret).toString('hex');
+    const proof = signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n));
     if (!kept) account.devices.push({ key: device.signing, name: device.name, added: this.now(), box });
     else if (kept.box !== box) {
       kept.box = box;
@@ -1176,7 +1177,7 @@ export class Accounts {
     // signing in again says nothing new in its workspaces.
     const same = kept?.n !== undefined && kept.id === account.person && kept.name === account.name && kept.personKey === personKey && kept.box === box;
     const n = same ? kept.n! : statementNumber(kept?.n);
-    const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: crypto.sign(statementMessage(serverDevice, account.person, account.name, box, undefined, undefined, n), secret).toString('hex'), box, n };
+    const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(serverDevice, account.person, account.name, box, undefined, undefined, n)), box, n };
     await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
       `A browser signed in to ${this.o.name} with your account, to your workspaces there.\n\nIf it was not you, remove the browser from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);
     return { vouched, ...(account.you ? { you: account.you } : {}) };
@@ -1264,7 +1265,7 @@ export class Accounts {
     if (!mv || mv.t !== 'mov' || mv.key !== pub || typeof mv.sig !== 'string') throw new AccountRefused(400, 'Not a move to the key made here');
     const { sig, ...unsigned } = mv;
     void sig;
-    const event = readEvent({ ...mv, keySig: crypto.sign(moveText(unsigned as UnsignedMove), m.key.secretKey).toString('hex') });
+    const event = readEvent({ ...mv, keySig: signHex('identity', m.key, moveText(unsigned as UnsignedMove)) });
     const after = event && resolveIdentity([...state.events, event]);
     if (!event || !after || after.disputed || after.current !== pub) throw new AccountRefused(400, 'That move does not follow your identity’s log');
     const accounts = await this.load();
@@ -1331,7 +1332,7 @@ export class Accounts {
     let out: Awaited<ReturnType<Accounts['act']>>;
     if (act.kind === 'revoke') {
       account.devices = account.devices.filter((d) => d.key !== act.key);
-      out = { revoked: { key: act.key, proof: crypto.sign(revokeKeyMessage(act.key), secret).toString('hex'), by, ...(act.lost ? { lost: true as const } : {}) } };
+      out = { revoked: { key: act.key, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, revokeKeyMessage(act.key)), by, ...(act.lost ? { lost: true as const } : {}) } };
     } else if (act.kind === 'vouch') {
       out = { vouched: this.vouch(account, unlocked, { signing: act.key, name: act.name, ...(act.box ? { box: act.box } : {}) }) };
     } else if (act.kind === 'name') {
@@ -1378,7 +1379,7 @@ export class Accounts {
     const unsigned = moveBody(events, from.publicKey.toString('hex'), to, keep);
     const id = token();
     keepAtMost(this.movesOut, sha256(id).toString('hex'), { email: account.email, made: this.now() });
-    return { id, events, move: { ...unsigned, sig: crypto.sign(moveText(unsigned), from.secretKey).toString('hex') }, email: account.email };
+    return { id, events, move: { ...unsigned, sig: signHex('identity', from, moveText(unsigned)) }, email: account.email };
   }
 
   /**

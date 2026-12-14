@@ -49,6 +49,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 92 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 100 records, 7 replaced
+- [Sync, history and backups](#sync-history-and-backups): 91 records, 1 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 96 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 48 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
@@ -561,6 +563,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0741](0741-the-workspace-shown-opened-first.md) | The workspace shown opened first, and read from disk as it opens | done |
 | [0744](0744-a-device-that-settles-writes-once.md) | A device that settles writes once, not each time it opens | done |
 | [0745](0745-what-kuraa-writes-by-itself.md) | What Kuraa writes by itself, held to one set of rules | done |
+| [0744](0744-a-workspaces-health-in-settings-workspace.md) | A workspace's health in Settings › Workspace | done |
 
 ## Identity, keys and permissions
 

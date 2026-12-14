@@ -10,10 +10,10 @@
 //   says how it is sealed (`seal`), so that another way (against a quantum computer, 0073's *Decided* 9) can come beside
 //   it without a break; one sealed a way not known here is kept and passed on, never opened.
 import crypto from 'hypercore-crypto';
-import sodium from 'sodium-universal';
 import { signedList, spaceEpochText, spaceLockboxText } from '@kuraa-writer/kernel/signed';
 import { hashing } from '../crypto.js';
 import type { KeyPair } from '../keys.js';
+import { makeEpochKey, openBack as openSealedBack, openLockboxWith, sealBack, sealLockbox, signHex, type EpochKey } from '../signer.js';
 
 /** How a lockbox is sealed here: libsodium's sealed box to an X25519 key. */
 export const SEAL = 'x25519-sealed-box';
@@ -57,79 +57,49 @@ export interface Lockbox {
 
 export type SpaceKeyRecord = Epoch | Lockbox;
 
-/** A key that opens something: a box key pair (a device's, or a backup key). */
-export interface BoxPair {
-  publicKey: Buffer;
-  secretKey: Buffer;
-}
+/** A key that opens something: a box key (a device's, held by the signer; or a backup key in hand). */
+export type BoxPair = { publicKey: Buffer; secretKey?: Buffer };
 
-/** An epoch's name: its key, its workspace and its space, hashed. */
-export const epochId = (workspace: string, space: string, key: Buffer): string =>
-  hashing('sha256').update(`kuraa-space-epoch-id\0${workspace}\0${space}\0`).update(key).digest('hex');
+/** An epoch's name: its key, its workspace and its space, hashed (the signer's, which holds the key). */
+export { epochId } from '../signer.js';
 
 const backAd = (workspace: string, space: string, epoch: string, earlier: string) => Buffer.from(`kuraa-space-epoch-back\0${workspace}\0${space}\0${epoch}\0${earlier}`);
 
-const NONCE = () => sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES;
-const TAG = () => sodium.crypto_aead_xchacha20poly1305_ietf_ABYTES;
-
-/** An earlier epoch's key sealed by a later one's: a nonce, then the sealed key. Base64url. */
-function sealBack(workspace: string, space: string, epoch: string, key: Buffer, earlier: { id: string; key: Buffer }): string {
-  const nonce = Buffer.alloc(NONCE());
-  sodium.randombytes_buf(nonce);
-  const out = Buffer.alloc(earlier.key.length + TAG());
-  sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(out, earlier.key, backAd(workspace, space, epoch, earlier.id), null, nonce, key);
-  return Buffer.concat([nonce, out]).toString('base64url');
-}
-
 /** An earlier epoch's key, opened from a later one's record with its key; null where it does not open, or is not that epoch's. */
-export function openBack(e: Epoch, key: Buffer, earlier: string): Buffer | null {
+export function openBack(e: Epoch, key: EpochKey, earlier: string): EpochKey | null {
   const b = e.back.find((x) => x.epoch === earlier);
   if (!b) return null;
-  const all = Buffer.from(b.sealed, 'base64url');
-  if (all.length !== NONCE() + 32 + TAG()) return null;
-  const out = Buffer.alloc(32);
-  try {
-    sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(out, null, all.subarray(NONCE()), backAd(e.workspace, e.space, e.id, earlier), all.subarray(0, NONCE()), key);
-  } catch {
-    return null;
-  }
-  return epochId(e.workspace, e.space, out) === earlier ? out : null;
+  return openSealedBack(key, Buffer.from(b.sealed, 'base64url'), backAd(e.workspace, e.space, e.id, earlier), e.workspace, e.space, earlier);
 }
 
 const epochText = (e: Omit<Epoch, 'sig'>) => Buffer.from(spaceEpochText(e.workspace, e.space, e.id, e.after, e.back.map((b) => `${b.epoch}:${b.sealed}`), e.by));
 const lockboxText = (l: Omit<Lockbox, 'sig'>) => Buffer.from(spaceLockboxText(l.workspace, l.space, l.epoch, l.for, l.seal, l.sealed, l.by));
 
-/** A new epoch of a space, following `earlier` (whose keys it seals), signed by `signer`: its record and its key. */
-export function makeEpoch(workspace: string, space: string, signer: KeyPair, earlier: { id: string; key: Buffer }[]): { epoch: Epoch; key: Buffer } {
-  const key = Buffer.alloc(sodium.crypto_aead_xchacha20poly1305_ietf_KEYBYTES);
-  sodium.randombytes_buf(key);
-  const id = epochId(workspace, space, key);
+/** A new epoch of a space, following `earlier` (whose keys it seals), signed by `signer`: its record and its key (the signer's). */
+export function makeEpoch(workspace: string, space: string, signer: KeyPair, earlier: { id: string; key: EpochKey }[]): { epoch: Epoch; key: EpochKey } {
+  const key = makeEpochKey(workspace, space);
+  const id: string = key;
   const sorted = [...earlier].sort((a, b) => a.id.localeCompare(b.id));
   const unsigned: Omit<Epoch, 'sig'> = {
     v: 1, kind: 'epoch', workspace, space, id,
     after: sorted.map((e) => e.id),
-    back: sorted.map((e) => ({ epoch: e.id, sealed: sealBack(workspace, space, id, key, e) })),
+    back: sorted.map((e) => ({ epoch: e.id, sealed: sealBack(key, e.key, backAd(workspace, space, id, e.id)).toString('base64url') })),
     by: signer.publicKey.toString('hex'),
   };
-  return { epoch: { ...unsigned, sig: crypto.sign(epochText(unsigned), signer.secretKey).toString('hex') }, key };
+  return { epoch: { ...unsigned, sig: signHex('device', signer, epochText(unsigned)) }, key };
 }
 
 /** An epoch's key sealed for a box key (hex), signed by `signer`. */
-export function makeLockbox(workspace: string, space: string, epoch: string, key: Buffer, forKey: string, signer: KeyPair): Lockbox {
-  const out = Buffer.alloc(key.length + sodium.crypto_box_SEALBYTES);
-  sodium.crypto_box_seal(out, key, Buffer.from(forKey, 'hex'));
-  const unsigned: Omit<Lockbox, 'sig'> = { v: 1, kind: 'lockbox', workspace, space, epoch, for: forKey, seal: SEAL, sealed: out.toString('base64url'), by: signer.publicKey.toString('hex') };
-  return { ...unsigned, sig: crypto.sign(lockboxText(unsigned), signer.secretKey).toString('hex') };
+export function makeLockbox(workspace: string, space: string, epoch: string, key: EpochKey, forKey: string, signer: KeyPair): Lockbox {
+  const sealed = sealLockbox(key, forKey).toString('base64url');
+  const unsigned: Omit<Lockbox, 'sig'> = { v: 1, kind: 'lockbox', workspace, space, epoch, for: forKey, seal: SEAL, sealed, by: signer.publicKey.toString('hex') };
+  return { ...unsigned, sig: signHex('device', signer, lockboxText(unsigned)) };
 }
 
 /** An epoch's key from a lockbox, with the box key it is for; null where it is sealed otherwise, does not open, or is not the epoch's. */
-export function openLockbox(l: Lockbox, box: BoxPair): Buffer | null {
+export function openLockbox(l: Lockbox, box: BoxPair): EpochKey | null {
   if (l.seal !== SEAL || l.for !== box.publicKey.toString('hex')) return null;
-  const sealed = Buffer.from(l.sealed, 'base64url');
-  if (sealed.length !== 32 + sodium.crypto_box_SEALBYTES) return null;
-  const out = Buffer.alloc(32);
-  if (!sodium.crypto_box_seal_open(out, sealed, box.publicKey, box.secretKey)) return null;
-  return epochId(l.workspace, l.space, out) === l.epoch ? out : null;
+  return openLockboxWith(box, Buffer.from(l.sealed, 'base64url'), l.workspace, l.space, l.epoch);
 }
 
 const str = (v: unknown, re: RegExp, most = 4096): v is string => typeof v === 'string' && v.length <= most && re.test(v);
@@ -185,7 +155,7 @@ export function spaceDigest(records: readonly SpaceKeyRecord[]): string {
 export class SpaceKeys {
   private readonly epochs = new Map<string, Epoch>();
   private readonly lockboxes: Lockbox[] = [];
-  private readonly opened = new Map<string, Buffer>();
+  private readonly opened = new Map<string, EpochKey>();
 
   constructor(records: readonly SpaceKeyRecord[], private readonly counts: (signingKey: string) => boolean) {
     for (const r of records) {
@@ -220,12 +190,12 @@ export class SpaceKeys {
    * An epoch's key, opened with any of `boxes`: from a lockbox of it, or from a later epoch's record that seals it
    * (whose key is opened so in turn). Null where none opens it.
    */
-  keyOf(epoch: string, boxes: readonly BoxPair[], seen = new Set<string>()): Buffer | null {
+  keyOf(epoch: string, boxes: readonly BoxPair[], seen = new Set<string>()): EpochKey | null {
     const known = this.opened.get(epoch);
     if (known) return known;
     if (seen.has(epoch)) return null;
     seen.add(epoch);
-    let key: Buffer | null = null;
+    let key: EpochKey | null = null;
     for (const l of this.lockboxes) {
       if (l.epoch !== epoch) continue;
       for (const b of boxes) if ((key = openLockbox(l, b))) break;

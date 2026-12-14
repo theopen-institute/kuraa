@@ -18,9 +18,10 @@ import crypto from 'hypercore-crypto';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { settingEntryText, settingsSignedText } from '@kuraa-writer/kernel/signed';
-import { writePrivate, type KeyPair } from './keys.js';
+import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
 import { credentialSetting, readSealed, readSealedEntries, readServerEntries, readSettingsSigned, serverSetting, type SealedEntry, type SignEntry } from './you.js';
+import { signHex, type SigningKey } from './signer.js';
 
 /** What a computer's signing key signs for a sealed setting it writes (0661). */
 export const entryMessage = (name: string, sealed: string | null, by: string, at: number) => Buffer.from(settingEntryText(name, sealed, by, at));
@@ -39,9 +40,9 @@ export interface Said {
 const ours = (key: string, s: Said) => key === s.me || !!s.mine?.has(key);
 
 /** How this computer signs the sealed settings it writes. */
-export const signer = (signing: KeyPair): SignEntry => {
+export const signer = (signing: SigningKey): SignEntry => {
   const by = signing.publicKey.toString('hex');
-  return (name, sealed, at) => ({ by, sig: crypto.sign(entryMessage(name, sealed, by, at), signing.secretKey).toString('hex') });
+  return (name, sealed, at) => ({ by, sig: signHex('device', signing, entryMessage(name, sealed, by, at)) });
 };
 
 /**

@@ -27,7 +27,7 @@ describe('a workspace’s records and keys, written once its folder is gone', ()
     // The workspace taken away (a server's copy of it removed), while a device's record is on its way.
     rmSync(dir, { recursive: true, force: true });
     const [d, k] = [crypto.keyPair(), crypto.keyPair()];
-    const record = signRecord({ kind: 'signs', workspace: ws, subject: hex(k), proof: sign(signsMessage(hex(d)), k), name: 'late', at: 1000 }, d);
+    const record = signRecord({ kind: 'signs', workspace: ws, subject: hex(k), proof: sign(signsMessage(hex(d)), k, 'device'), name: 'late', at: 1000 }, d);
     await id.takeRecords([record]).catch(() => undefined);
     expect(existsSync(dir)).toBe(false);
     await expect(id.deviceKey()).rejects.toThrow();

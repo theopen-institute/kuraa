@@ -4,12 +4,12 @@
 // key revoked by the identity. Split out of person.ts (0613).
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import crypto from 'hypercore-crypto';
 import { revokeKeyMessage } from './records.js';
 import { verifyHex } from './keyKinds.js';
 import { writePrivate } from '../keys.js';
 import { isHexKey, isSignature } from './shapes.js';
 import { identityKey, personFile, readPerson, signingFile, signingKey } from './person.js';
+import { signHex } from '../signer.js';
 
 /** Signing keys this person has revoked (lost computers), with their signature, kept here and published to each workspace. */
 export function revokedFile(person = personFile()): string {
@@ -95,5 +95,5 @@ export async function revokeKey(key: string, file = personFile(), o: { lost?: bo
   if (!p) throw new Error('Only your identity can revoke your keys, and it is not on this computer');
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
   // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
-  await keepRevoked({ key, proof: crypto.sign(revokeKeyMessage(key), (await identityKey(p)).secretKey).toString('hex'), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
+  await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
 }

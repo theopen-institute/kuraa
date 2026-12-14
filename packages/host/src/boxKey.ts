@@ -2,14 +2,15 @@
 // (settingsKeys.ts), so the key reaches each computer of yours without the identity's key. Out of sealing.ts (0660).
 import sodium from 'sodium-universal';
 import { dirname, join } from 'node:path';
-import { keyJson, writePrivate, type KeyPair } from './keys.js';
+import { keyJson, writePrivate, type SecretPair } from './keys.js';
 import { personFile } from './peers/person.js';
 import { storedPair, type StoredPair } from './storedKeys.js';
+import { hold, openSealed, type HeldKey, type SigningKey } from './signer.js';
 
 /** A key as it is written and carried: 64 hex digits. */
 const KEY_TEXT = /^[0-9a-f]{64}$/;
 
-/** A box key pair. */
+/** A box key pair, as made for a device not yet made (its secret written to that device's file). */
 export interface BoxKeys {
   publicKey: Buffer;
   secretKey: Buffer;
@@ -19,7 +20,7 @@ export interface BoxKeys {
 export const boxFile = (person = personFile()) => join(dirname(person), 'box.json');
 
 /** A box key pair from its secret half (hex), its public half made from it; null where it is not one. */
-function boxFromSecret(secret: unknown): KeyPair | null {
+function boxFromSecret(secret: unknown): SecretPair | null {
   if (typeof secret !== 'string' || !KEY_TEXT.test(secret)) return null;
   const secretKey = Buffer.from(secret, 'hex');
   const publicKey = Buffer.alloc(sodium.crypto_box_PUBLICKEYBYTES);
@@ -34,16 +35,16 @@ function boxFromSecret(secret: unknown): KeyPair | null {
  */
 const BOX: StoredPair = { kind: 'box', pair: boxFromSecret, damaged: 'replace' };
 
-function makeBox(): KeyPair {
+function makeBox(): SecretPair {
   const publicKey = Buffer.alloc(sodium.crypto_box_PUBLICKEYBYTES);
   const secretKey = Buffer.alloc(sodium.crypto_box_SECRETKEYBYTES);
   sodium.crypto_box_keypair(publicKey, secretKey);
   return { publicKey, secretKey };
 }
 
-/** This computer's box key, made the first time it is asked for; asked again meanwhile, the same one. */
-export function boxKeys(person = personFile()): Promise<BoxKeys> {
-  return storedPair(boxFile(person), BOX, makeBox);
+/** This computer's box key, made the first time it is asked for; asked again meanwhile, the same one. Held by the signer. */
+export async function boxKeys(person = personFile()): Promise<HeldKey> {
+  return hold('box', await storedPair(boxFile(person), BOX, makeBox));
 }
 
 /** A box key made now, for a device not yet made (0702: a server device, its key named before it is made); kept by keepBoxKeys. */
@@ -65,9 +66,6 @@ export function sealTo(boxPublic: Buffer, plain: Buffer): string {
 }
 
 /** What was sealed to this box key, or null where it does not open with it. */
-export function openSealedTo(box: BoxKeys, text: string): Buffer | null {
-  const sealed = Buffer.from(text, 'base64url');
-  if (sealed.length < sodium.crypto_box_SEALBYTES) return null;
-  const out = Buffer.alloc(sealed.length - sodium.crypto_box_SEALBYTES);
-  return sodium.crypto_box_seal_open(out, sealed, box.publicKey, box.secretKey) ? out : null;
+export function openSealedTo(box: SigningKey, text: string): Buffer | null {
+  return openSealed(box, Buffer.from(text, 'base64url'));
 }

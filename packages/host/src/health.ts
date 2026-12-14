@@ -1,0 +1,218 @@
+// What a workspace is made of, as counts (docs/decisions/0744-a-workspaces-health-in-settings-workspace.md), for
+// Settings › Workspace's Health and How it is kept, its owner's and admins': its records by kind (as this device holds
+// them, as the base's order holds them, and how many came lately), the records the order holds more than once, its
+// bases (when the first began, how often one began again); its history's versions (since when, lately, by whom); its
+// folder's files by kind, and the largest. Facts alone: what is wrong among them is the page's to say, as the sync
+// light's warnings are (syncTrouble.ts). Read as asked, never kept.
+import { lstat, opendir } from 'node:fs/promises';
+import { extname, join, relative } from 'node:path';
+import { recordKey, type MemberRecord, type RecordKind } from './peers/records.js';
+import type { BaseOrder } from './peers/recordStore.js';
+import type { Repository } from './repository.js';
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/** One kind of record: how many this device holds, how many the base's order holds, and how many came lately. */
+export interface RecordKindCount {
+  kind: RecordKind;
+  held: number;
+  /** In the base's order, each where it fell (a record put in it twice, twice). */
+  inOrder: number;
+  /** Made in the last day, and in the last week (by when their makers say they were), of those held. */
+  lastDay: number;
+  lastWeek: number;
+}
+
+export interface RecordsHealth {
+  /** This workspace's records this device holds (the store keeps only the latest of what says the same). */
+  held: number;
+  /** Made in the last day; and in the seven days before it (the week a day is weighed against). */
+  lastDay: number;
+  weekBefore: number;
+  /** By kind, the kinds there are. */
+  kinds: RecordKindCount[];
+  /** The base's order as last written here: how many records, how many settled, and how many it holds again. Null: none. */
+  order: { records: number; settled: number; repeats: number } | null;
+  /** The workspace's bases (0504): when the first began, how many began again (0504 step 4, 0733), and how many in the last day. */
+  bases: { first: number | null; begunAgain: number; lastDay: number };
+}
+
+export interface HistoryHealth {
+  /** The versions its HEAD holds. */
+  versions: number;
+  /** When its first version was made (ms since 1970); null: none. */
+  since: number | null;
+  /** Versions made in the last week. */
+  lastWeek: number;
+  /** Versions by whom made them (their name as the version says it), the most first. */
+  by: { name: string; versions: number }[];
+}
+
+/** What a file is, to the person counting them. */
+export type FileKind = 'documents' | 'pictures' | 'pdfs' | 'data' | 'other';
+
+export interface FilesHealth {
+  /** How many of each kind. */
+  counts: Record<FileKind, number>;
+  /** Their length in all (bytes). */
+  bytes: number;
+  /** The largest, the largest first: each by its path in the folder. */
+  largest: { path: string; bytes: number }[];
+}
+
+export interface WorkspaceHealth {
+  /** Null where the workspace does not sync (no records). */
+  records: RecordsHealth | null;
+  /** Null where it could not be read. */
+  history: HistoryHealth | null;
+  files: FilesHealth | null;
+}
+
+/** The records of a workspace counted, as this device holds them and as its base's order does. */
+export function recordsHealth(all: readonly MemberRecord[], order: BaseOrder | null, workspace: string, now = Date.now()): RecordsHealth {
+  const records = all.filter((r) => r.workspace === workspace);
+  const ordered = order?.records.filter((r) => r.workspace === workspace) ?? [];
+  const kinds = new Map<RecordKind, RecordKindCount>();
+  const kind = (k: RecordKind) => {
+    let c = kinds.get(k);
+    if (!c) kinds.set(k, (c = { kind: k, held: 0, inOrder: 0, lastDay: 0, lastWeek: 0 }));
+    return c;
+  };
+  let lastDay = 0;
+  let weekBefore = 0;
+  for (const r of records) {
+    const c = kind(r.kind);
+    c.held++;
+    const age = now - r.at;
+    if (age < DAY_MS) {
+      c.lastDay++;
+      lastDay++;
+    } else if (age < 8 * DAY_MS) weekBefore++;
+    if (age < 7 * DAY_MS) c.lastWeek++;
+  }
+  const seen = new Set<string>();
+  let repeats = 0;
+  for (const r of ordered) {
+    kind(r.kind).inOrder++;
+    const key = recordKey(r);
+    if (seen.has(key)) repeats++;
+    seen.add(key);
+  }
+  const bases = records.filter((r) => r.kind === 'base');
+  const firsts = bases.filter((r) => !r.previous).map((r) => r.at);
+  return {
+    held: records.length,
+    lastDay,
+    weekBefore,
+    kinds: [...kinds.values()].sort((a, b) => b.held - a.held || a.kind.localeCompare(b.kind)),
+    order: order ? { records: ordered.length, settled: Math.min(order.settled, ordered.length), repeats } : null,
+    bases: {
+      first: firsts.length ? Math.min(...firsts) : bases.length ? Math.min(...bases.map((r) => r.at)) : null,
+      begunAgain: bases.filter((r) => r.previous).length,
+      lastDay: bases.filter((r) => now - r.at < DAY_MS).length,
+    },
+  };
+}
+
+/** The history's versions counted: in all, since when, lately, by whom. Null where there is none to read. */
+export async function historyHealth(repo: Repository, now = Date.now()): Promise<HistoryHealth | null> {
+  try {
+    if (!(await repo.head())) return null;
+    const commits = await repo.log({ from: ['HEAD'] });
+    if (!commits.length) return null;
+    const by = new Map<string, number>();
+    let since = Infinity;
+    let lastWeek = 0;
+    for (const c of commits) {
+      const at = c.author.time * 1000;
+      since = Math.min(since, at);
+      if (now - at < 7 * DAY_MS) lastWeek++;
+      // Merges of what syncing brought are no one's work: counted in all, not by whom.
+      if (c.parents.length > 1) continue;
+      const name = c.author.name || c.author.email;
+      by.set(name, (by.get(name) ?? 0) + 1);
+    }
+    return {
+      versions: commits.length,
+      since,
+      lastWeek,
+      by: [...by].map(([name, versions]) => ({ name, versions })).sort((a, b) => b.versions - a.versions || a.name.localeCompare(b.name)),
+    };
+  } catch {
+    return null;
+  }
+}
+
+const KINDS: [FileKind, Set<string>][] = [
+  ['documents', new Set(['.md', '.markdown', '.txt', '.docx', '.doc', '.odt', '.rtf', '.tex', '.qmd', '.rmd', '.epub', '.html', '.htm'])],
+  ['pictures', new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.avif', '.heic', '.heif', '.tif', '.tiff', '.bmp'])],
+  ['pdfs', new Set(['.pdf'])],
+  ['data', new Set(['.csv', '.tsv', '.json', '.xlsx', '.xls', '.ods', '.yaml', '.yml', '.xml', '.sqlite', '.db', '.parquet', '.rds', '.rdata', '.sav', '.dta', '.bib'])],
+];
+
+/** What a file is, by its name. */
+export function fileKind(name: string): FileKind {
+  const ext = extname(name).toLowerCase();
+  return KINDS.find(([, exts]) => exts.has(ext))?.[0] ?? 'other';
+}
+
+/** How many largest files are named. */
+const LARGEST = 5;
+
+/**
+ * The workspace's files, as they are in its folder: by kind, their length, and the largest. What is hidden (a name
+ * beginning with a dot: Kuraa's own settings, a `.git`) and links are left out, as a person looking at the folder sees
+ * it. Null where the folder is not there.
+ */
+export async function filesHealth(dir: string): Promise<FilesHealth | null> {
+  if (!(await lstat(dir).catch(() => null))?.isDirectory()) return null;
+  const counts: Record<FileKind, number> = { documents: 0, pictures: 0, pdfs: 0, data: 0, other: 0 };
+  let bytes = 0;
+  const largest: { path: string; bytes: number }[] = [];
+  const folders = [dir];
+  for (let here = folders.pop(); here !== undefined; here = folders.pop()) {
+    let d;
+    try {
+      d = await opendir(here);
+    } catch {
+      continue;
+    }
+    for await (const e of d) {
+      if (e.name.startsWith('.')) continue;
+      const path = join(here, e.name);
+      if (e.isDirectory()) {
+        folders.push(path);
+        continue;
+      }
+      if (!e.isFile()) continue;
+      const s = await lstat(path).catch(() => null);
+      if (!s) continue;
+      counts[fileKind(e.name)]++;
+      bytes += s.size;
+      if (largest.length < LARGEST || s.size > largest.at(-1)!.bytes) {
+        largest.push({ path: relative(dir, path).split('\\').join('/'), bytes: s.size });
+        largest.sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path));
+        largest.length = Math.min(largest.length, LARGEST);
+      }
+    }
+  }
+  return { counts, bytes, largest };
+}
+
+/** A workspace's health, all of it. */
+export async function workspaceHealth(o: {
+  dir: string;
+  repo: Repository;
+  /** Its records and base, where it syncs. */
+  peers: { workspace: string; records: () => Promise<MemberRecord[]>; order: () => Promise<BaseOrder | null> } | null;
+  now?: number;
+}): Promise<WorkspaceHealth> {
+  const now = o.now ?? Date.now();
+  const p = o.peers;
+  const [records, history, files] = await Promise.all([
+    p ? Promise.all([p.records(), p.order()]).then(([all, order]) => recordsHealth(all, order, p.workspace, now)) : null,
+    historyHealth(o.repo, now),
+    filesHealth(o.dir),
+  ]);
+  return { records, history, files };
+}

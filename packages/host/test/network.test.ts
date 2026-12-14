@@ -137,8 +137,8 @@ describe('invites and pairing, under a policy', () => {
       signing,
       records: [
         ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
-        signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing) }, device),
-        signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing), box }, device),
+        signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing, 'device') }, device),
+        signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key, 'identity'), keyProof: sign(m, signing, 'device'), box }, device),
       ],
     };
   }

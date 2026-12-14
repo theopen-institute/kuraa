@@ -7,7 +7,7 @@
 import { WORKSPACE, type Policy, type Role } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
 import { continuesMessage, sign, type MemberRecord } from './records.js';
-import type { KeyPair } from '../keys.js';
+import type { SigningKey } from '../signer.js';
 
 /** What recognising someone reaches of the workspace (Members gives it). */
 export interface ContinuityWork {
@@ -20,7 +20,7 @@ export interface ContinuityWork {
   space(id: string, audience: string[]): Promise<void>;
   /** The lost identity taken out, as Members.removePerson does (its links closed, the secret made anew). */
   remove(person: string): Promise<void>;
-  signingKey(): Promise<KeyPair>;
+  signingKey(): Promise<SigningKey>;
   /** The person a signing key is, or was (personOfKey). */
   personOfKey(key: string): Promise<string | null>;
   /** A continues record (0686). */
@@ -115,7 +115,7 @@ export async function recognise(w: ContinuityWork, lost: string, next: string): 
   });
   if (removal) {
     const key = await w.signingKey();
-    await w.decide(removal, { person: next, signer: key.publicKey.toString('hex'), proof: sign(continuesMessage(await w.workspace(), removal, next), key) });
+    await w.decide(removal, { person: next, signer: key.publicKey.toString('hex'), proof: sign(continuesMessage(await w.workspace(), removal, next), key, 'device') });
   }
   return { spacesLeft };
 }

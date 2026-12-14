@@ -224,6 +224,23 @@ export type PeersInfo =
       writesHeld?: { kind: string; made: number; since: number; settings?: true }[];
     };
 
+/**
+ * What a workspace is made of, counted (0744), for its owner and admins: its records by kind, its history's versions,
+ * its folder's files. Facts alone, as the host's health.ts reads them; what is wrong among them, workspaceHealth.ts says.
+ */
+export interface WorkspaceHealthInfo {
+  records: {
+    held: number;
+    lastDay: number;
+    weekBefore: number;
+    kinds: { kind: string; held: number; inOrder: number; lastDay: number; lastWeek: number }[];
+    order: { records: number; settled: number; repeats: number } | null;
+    bases: { first: number | null; begunAgain: number; lastDay: number };
+  } | null;
+  history: { versions: number; since: number | null; lastWeek: number; by: { name: string; versions: number }[] } | null;
+  files: { counts: Record<'documents' | 'pictures' | 'pdfs' | 'data' | 'other', number>; bytes: number; largest: { path: string; bytes: number }[] } | null;
+}
+
 /** Who may change a file (0066): whether you may, and the rule that says so. */
 export interface FileAccess {
   canWrite: boolean;

@@ -15,6 +15,18 @@ import { useKeyStore } from '../src/credentials.js';
 import { plainAt } from '../src/credentialed.js';
 import { boxKeys, ensureSealKey, sealKeyFile } from '../src/sealing.js';
 import type { PeopleOnHub } from '../src/deviceHub.js';
+import crypto from 'hypercore-crypto';
+import sodium from 'sodium-universal';
+
+/** Whether `secret` (hex, as the store keeps it) is the secret half of `key`: the host holds no secret of a key the signer holds (0743). */
+const secretOf = (key: { publicKey: Buffer }, secret: unknown): boolean => {
+  if (typeof secret !== 'string') return false;
+  const k = Buffer.from(secret, 'hex');
+  if (k.length === 64) return crypto.keyPair(k.subarray(0, 32)).publicKey.equals(key.publicKey);
+  const pub = Buffer.alloc(32);
+  sodium.crypto_scalarmult_base(pub, k);
+  return pub.equals(key.publicKey);
+};
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const GRACE = '0123456789abcdef';
@@ -113,10 +125,10 @@ describe('several people’s hubs in one process (0479)', () => {
     const [ba, bg] = await Promise.all([boxKeys(adaFile), boxKeys(graceFile)]);
     expect(ba.publicKey.equals(bg.publicKey)).toBe(false);
     // Each device key of theirs in the key store by their folder too (0576), none in their files.
-    expect(kept.get(`signing/${sa.signing}`)).toBe((await signingKey(signingFile(adaFile))).secretKey.toString('hex'));
-    expect(kept.get(`people/${GRACE}/signing/${sg.signing}`)).toBe((await signingKey(signingFile(graceFile))).secretKey.toString('hex'));
-    expect(kept.get(`box/${ba.publicKey.toString('hex')}`)).toBe(ba.secretKey.toString('hex'));
-    expect(kept.get(`people/${GRACE}/box/${bg.publicKey.toString('hex')}`)).toBe(bg.secretKey.toString('hex'));
+    expect(secretOf(await signingKey(signingFile(adaFile)), kept.get(`signing/${sa.signing}`))).toBe(true);
+    expect(secretOf(await signingKey(signingFile(graceFile)), kept.get(`people/${GRACE}/signing/${sg.signing}`))).toBe(true);
+    expect(secretOf(ba, kept.get(`box/${ba.publicKey.toString('hex')}`))).toBe(true);
+    expect(secretOf(bg, kept.get(`people/${GRACE}/box/${bg.publicKey.toString('hex')}`))).toBe(true);
     expect(JSON.parse(kept.get('settings-key')!).current).toBe(ka.toString('hex'));
     expect(JSON.parse(kept.get(`people/${GRACE}/settings-key`)!).current).toBe(kg.toString('hex'));
     for (const f of [signingFile(adaFile), signingFile(graceFile), sealKeyFile(adaFile), sealKeyFile(graceFile)]) expect(readFileSync(f, 'utf8')).not.toMatch(/secretKey|current/);

@@ -31,15 +31,15 @@ const eventRecords = (ws: string, p: TestIdentity) => p.events.map((e) => signRe
 /** The identity's statement for `key` (0713), numbered `n`, passed on by `by` with its own time `at`. */
 function statement(ws: string, key: Pair, p: TestIdentity, o: { box: string; n: number; name?: string; keyName?: string; server?: string; at?: number; by?: Pair }) {
   const name = o.name ?? 'Bo';
-  const proof = sign(statementMessage(hex(key), p.id, name, o.box, o.keyName, o.server, o.n), p.key);
-  const keyProof = sign(vouchMessage(hex(key), p.id, name, false, o.box), key);
+  const proof = sign(statementMessage(hex(key), p.id, name, o.box, o.keyName, o.server, o.n), p.key, 'identity');
+  const keyProof = sign(vouchMessage(hex(key), p.id, name, false, o.box), key, 'device');
   return signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof, keyProof, box: o.box, n: o.n, ...(o.keyName !== undefined ? { keyName: o.keyName } : {}), ...(o.server !== undefined ? { server: o.server } : {}), at: o.at }, o.by ?? bo);
 }
 
 /** 0702's statement, unnumbered, as a device from before made it. */
 function oldStatement(ws: string, key: Pair, p: TestIdentity, box: string, at?: number) {
   const m = vouchMessage(hex(key), p.id, 'Bo', false, box);
-  return signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name: 'Bo', proof: sign(m, p.key), keyProof: sign(m, key), box, at }, bo);
+  return signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name: 'Bo', proof: sign(m, p.key, 'identity'), keyProof: sign(m, key, 'device'), box, at }, bo);
 }
 
 /** A record passed on again by `by`, with its own later time: the identity's and the key's words as they were. */
@@ -81,7 +81,7 @@ describe('the statement, numbered by the identity (0713)', () => {
     expect(readRecord(resigned({ box: undefined }))).toBeNull();
     expect(readRecord(resigned({ keyNameProof: r.proof }))).toBeNull();
     // Signed by someone else than the identity: refused.
-    expect(readRecord(resigned({ proof: sign(statementMessage(hex(key), p.id, 'Bo', box, 'Safari, on example.org', server, 5), crypto.keyPair()) }))).toBeNull();
+    expect(readRecord(resigned({ proof: sign(statementMessage(hex(key), p.id, 'Bo', box, 'Safari, on example.org', server, 5), crypto.keyPair(), 'identity') }))).toBeNull();
   });
 
   it('passed on again with a later time does not displace a newer one; one from before still reads, as 0', async () => {
@@ -128,7 +128,7 @@ describe('the statement, numbered by the identity (0713)', () => {
     const naming = {
       statement: (name: string, b: string, after: number) => {
         const n = Math.max(Date.now(), after + 1);
-        return { proof: sign(statementMessage(hex(key), p.id, name, b, 'Phone', server, n), p.key), n };
+        return { proof: sign(statementMessage(hex(key), p.id, name, b, 'Phone', server, n), p.key, 'identity'), n };
       },
       keyNameProof: () => { throw new Error('a statement names its box key: no key name proof'); },
     };
@@ -146,7 +146,7 @@ describe('the statement, numbered by the identity (0713)', () => {
     const p = identity();
     const key = hex(crypto.keyPair());
     const box = 'b1'.repeat(32);
-    const proof = sign(statementMessage(key, p.id, 'Bo', box, 'Laptop', undefined, 7), p.key);
+    const proof = sign(statementMessage(key, p.id, 'Bo', box, 'Laptop', undefined, 7), p.key, 'identity');
     const v = { id: p.id, name: 'Bo', personKey: hex(p.key), events: p.events, proof, box, n: 7, keyName: 'Laptop' };
     expect(checkVouched(v, key, box)).toEqual({ vouched: v });
     expect('why' in checkVouched({ ...v, keyName: 'Desk' }, key, box)).toBe(true);
@@ -158,7 +158,7 @@ describe('the statement, numbered by the identity (0713)', () => {
 describe('the binding, numbered by the device (0713)', () => {
   const ws = 'ab'.repeat(16);
   const binding = (signing: Pair, o: { n: number; writer?: string; name?: string; at?: number }, by: Pair = bo) =>
-    signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(bindingMessage(hex(by), o.writer, o.name, o.n), signing), n: o.n, ...(o.writer ? { writer: o.writer } : {}), ...(o.name ? { name: o.name } : {}), at: o.at }, by);
+    signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(bindingMessage(hex(by), o.writer, o.name, o.n), signing, 'device'), n: o.n, ...(o.writer ? { writer: o.writer } : {}), ...(o.name ? { name: o.name } : {}), at: o.at }, by);
 
   it('covers the device’s log and name: neither changes without the signing key', () => {
     const signing = crypto.keyPair();
@@ -173,8 +173,8 @@ describe('the binding, numbered by the device (0713)', () => {
     expect(readRecord(resigned({ name: 'desk' }))).toBeNull();
     expect(readRecord(resigned({ n: 4 }))).toBeNull();
     // An old proof (the device alone) reused with a number: refused; without one, read as before.
-    expect(readRecord(resigned({ proof: sign(signsMessage(hex(bo)), signing) }))).toBeNull();
-    expect(readRecord(resigned({ proof: sign(signsMessage(hex(bo)), signing), n: undefined }))).not.toBeNull();
+    expect(readRecord(resigned({ proof: sign(signsMessage(hex(bo)), signing, 'device') }))).toBeNull();
+    expect(readRecord(resigned({ proof: sign(signsMessage(hex(bo)), signing, 'device'), n: undefined }))).not.toBeNull();
   });
 
   it('the higher number counts over a later time, in the list and in the store', async () => {
@@ -185,7 +185,7 @@ describe('the binding, numbered by the device (0713)', () => {
     expect(latestBy('signs', hex(bo), [higher, later])?.subject).toBe(hex(two));
     expect(latestBy('signs', hex(bo), [later, higher])?.subject).toBe(hex(two));
     // One from before (no number) counts under any numbered one, whatever its time.
-    const old = signRecord({ kind: 'signs', workspace: ws, subject: hex(one), proof: sign(signsMessage(hex(bo)), one), at: t + 50_000 }, bo);
+    const old = signRecord({ kind: 'signs', workspace: ws, subject: hex(one), proof: sign(signsMessage(hex(bo)), one, 'device'), at: t + 50_000 }, bo);
     expect(latestBy('signs', hex(bo), [old, later])?.subject).toBe(hex(one));
     expect(latestBy('signs', hex(bo), [old, higher])?.subject).toBe(hex(two));
 
@@ -193,7 +193,7 @@ describe('the binding, numbered by the device (0713)', () => {
     const w = (await id.found()).id;
     await id.addRemote(hex(bo), 'bo');
     const signedFor = (signing: Pair, n: number, at: number) =>
-      signRecord({ kind: 'signs', workspace: w, subject: hex(signing), proof: sign(bindingMessage(hex(bo), undefined, undefined, n), signing), n, at }, bo);
+      signRecord({ kind: 'signs', workspace: w, subject: hex(signing), proof: sign(bindingMessage(hex(bo), undefined, undefined, n), signing, 'device'), n, at }, bo);
     await id.takeRecords([signedFor(two, 2, t)]);
     await id.takeRecords([signedFor(one, 1, t + 30_000)]);
     expect(await id.signingKeyOf(hex(bo))).toBe(hex(two));

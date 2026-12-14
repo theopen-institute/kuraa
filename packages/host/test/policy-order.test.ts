@@ -28,10 +28,10 @@ const device = (): Device => ({ device: crypto.keyPair(), signing: crypto.keyPai
 
 const events = (p: Person, by: Key) => p.events.map((e) => signRecord({ kind: 'key-event', workspace: WS, subject: p.id, event: e }, by));
 const signs = (d: Device, writer: string | undefined = d.writer) =>
-  signRecord({ kind: 'signs', workspace: WS, subject: hex(d.signing), proof: sign(signsMessage(hex(d.device)), d.signing), ...(writer ? { writer } : {}) }, d.device);
+  signRecord({ kind: 'signs', workspace: WS, subject: hex(d.signing), proof: sign(signsMessage(hex(d.device)), d.signing, 'device'), ...(writer ? { writer } : {}) }, d.device);
 function vouch(d: Device, p: Person, name: string) {
   const m = vouchMessage(hex(d.signing), p.id, name, false, BOX);
-  return signRecord({ kind: 'vouch', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, d.signing), box: BOX }, d.device);
+  return signRecord({ kind: 'vouch', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key, 'identity'), keyProof: sign(m, d.signing, 'device'), box: BOX }, d.device);
 }
 /** A device's box key, which its person's statement names (0702): a statement, which alone makes a key a device. */
 const BOX = 'cd'.repeat(32);
@@ -82,7 +82,7 @@ describe('who writes to the base and who settles (0504)', () => {
 
 describe('a workspace from before, moved into its base (0504)', () => {
   const revoke = (d: Device, p: Person, policyHeads?: string[]) =>
-    signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(d.signing)), p.key), ...(policyHeads ? { policyHeads } : {}) }, laptop.device);
+    signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(d.signing)), p.key, 'identity'), ...(policyHeads ? { policyHeads } : {}) }, laptop.device);
   const member = (id: string): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: id, role: 'member' });
   const carol = person();
 

@@ -16,7 +16,6 @@
 // - where it is reached (`server.json`: its address and access code, readable by
 //   whoever runs it alone), for those commands to ask it.
 import { randomBytes } from 'node:crypto';
-import crypto from 'hypercore-crypto';
 import { ServerPart } from './hub-server.js';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises';
@@ -29,7 +28,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
-import { isLoopback, keptKey, lockForProcess, processAlive, serverAdds, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
+import { isLoopback, keptKey, lockForProcess, processAlive, serverAdds, signHex, startHub, writePrivate, type PeerOptions, type RunningHub, type SecretPair } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
 import { Paired } from './paired.js';
 import { GivenWorkspaces } from './given.js';
@@ -45,6 +44,7 @@ import { Accounts } from './accounts.js';
 import { accountsKey, accountsKeyFile, accountsRecoveryKey } from './accountsKey.js';
 import { SETTING_KEYS, ServerSettingsFile, type ServerSettings, type SettingKey } from './settings.js';
 import { smtpMailer, type Mailer } from './mail.js';
+
 export { Accounts, emailOf, type AccountShown } from './accounts.js';
 export type { Mail, Mailer } from './mail.js';
 
@@ -213,7 +213,7 @@ export function hasIpv6(): Promise<boolean> {
 }
 
 /** A server's signing key: made the first time, in its folder, and kept (0099: one for all its workspaces). */
-export function serverKey(data = defaultServerData()): Promise<KeyPair> {
+export function serverKey(data = defaultServerData()): Promise<SecretPair> {
   return keptKey(join(resolve(data), 'signing.json'));
 }
 
@@ -451,7 +451,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed() });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub, serverKey: key, sign: (m) => crypto.sign(m, signing.secretKey).toString('hex'), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
+      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, serverDevices, web: site };

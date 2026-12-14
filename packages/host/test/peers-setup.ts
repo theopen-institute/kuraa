@@ -137,8 +137,8 @@ export async function deviceOfSomeone(owner: RunningHost, name: string, o: { abo
   const m = vouchMessage(hexOf(key), person.id, name, false, box);
   await owner.host.peers!.node.identity.takeRecords([
     ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
-    signRecord({ kind: 'signs', workspace: ws, subject: hexOf(key), proof: sign(signsMessage(hexOf(device)), key), name }, device),
-    signRecord({ kind: 'vouch', workspace: ws, subject: hexOf(key), person: person.id, personKey: hexOf(person), name, proof: sign(m, identityKeyOf(person)), keyProof: sign(m, key), box }, device),
+    signRecord({ kind: 'signs', workspace: ws, subject: hexOf(key), proof: sign(signsMessage(hexOf(device)), key, 'device'), name }, device),
+    signRecord({ kind: 'vouch', workspace: ws, subject: hexOf(key), person: person.id, personKey: hexOf(person), name, proof: sign(m, identityKeyOf(person), 'identity'), keyProof: sign(m, key, 'device'), box }, device),
   ]);
   await owner.host.peers!.setRole(person.id, 'member');
   return hexOf(device);

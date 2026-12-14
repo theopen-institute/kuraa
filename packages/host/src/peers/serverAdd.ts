@@ -17,7 +17,6 @@
 //   while the identity's log keeps that vouch and no workspace it holds has the key revoked, for routine requests alone
 //   (changing the server's owner or admins needs the identity).
 import c from 'compact-encoding';
-import crypto from 'hypercore-crypto';
 import HyperDHT, { type KeyPair, type NoiseSocket } from 'hyperdht';
 import Protomux from 'protomux';
 import { hkdf } from '../crypto.js';
@@ -29,6 +28,7 @@ import { vouchProofMessage } from './records.js';
 import { SECRET } from './serverLine.js';
 import * as z from 'zod';
 import { hexKey, isHexKey, isSignature, parsed } from './shapes.js';
+import { signHex, type SigningKey } from '../signer.js';
 
 export { checkLine, newClaim, readServerLine, serverLine, type ServerLine } from './serverLine.js';
 
@@ -82,7 +82,7 @@ export interface IdentitySigner {
   events: KeyEvent[];
   secretKey: Buffer | null;
   /** Where the identity's secret is not here (0473 W1): this device's signing key and the identity's vouch for it. */
-  device?: { secretKey: Buffer; vouched: Vouched } | null;
+  device?: { key: SigningKey; vouched: Vouched } | null;
 }
 
 /** An identity a request was checked to come from (0451): its id, name and log, and the key that signed. */
@@ -330,14 +330,14 @@ const deviceProofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer
  * it is here, else by this device's own key, vouched for (0473 W1); IdentityKeyNeeded where neither.
  */
 export function identityProof(hash: Buffer, who: IdentitySigner): AsIdentity {
-  if (who.secretKey) return { name: who.name, events: who.events, proof: crypto.sign(proofMessage(hash, who.name), who.secretKey).toString('hex') };
+  if (who.secretKey) return { name: who.name, events: who.events, proof: signHex('identity', { publicKey: who.secretKey.subarray(32), secretKey: who.secretKey }, proofMessage(hash, who.name)) };
   const d = who.device;
   if (!d || d.vouched.held) throw new IdentityKeyNeeded();
-  const key = crypto.keyPair(d.secretKey.subarray(0, 32)).publicKey.toString('hex');
+  const key = (d.key.publicKey ?? d.key.secretKey!.subarray(32)).toString('hex');
   return {
     name: who.name,
     events: who.events,
-    proof: crypto.sign(deviceProofMessage(hash, who.name), d.secretKey).toString('hex'),
+    proof: signHex('device', d.key, deviceProofMessage(hash, who.name)),
     device: {
       key, personKey: d.vouched.personKey, name: d.vouched.name, vouch: d.vouched.proof, ...(d.vouched.box !== undefined ? { box: d.vouched.box } : {}),
       ...(d.vouched.n !== undefined ? { n: d.vouched.n, ...(d.vouched.keyName !== undefined ? { keyName: d.vouched.keyName } : {}), ...(d.vouched.server !== undefined ? { server: d.vouched.server } : {}) } : {}),

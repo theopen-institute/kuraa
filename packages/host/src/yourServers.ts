@@ -25,6 +25,7 @@ import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
 import { isHexKey } from './peers/shapes.js';
 import { setsOf, type SetForYou } from './serverSets.js';
+import type { SigningKey } from './signer.js';
 
 /** Talking to a server (the DHT, and Protomux with it): loaded only when first asked, as the peer layer is. */
 const talk = () => import('./peers/serverAdd.js');
@@ -167,7 +168,7 @@ export interface YourServersOptions {
    * This device's signing key and your identity's vouch for it, where it is vouched for (0473 W1): what asks your servers
    * where the identity's secret is not here.
    */
-  device?: () => Promise<{ secretKey: Buffer; vouched: Vouched } | null>;
+  device?: () => Promise<{ key: SigningKey; vouched: Vouched } | null>;
   /** The line a server's pairing words carry, fetched (http.ts's redeemed, for kind server). */
   redeem: (typed: string) => Promise<string>;
   /** Your settings' store as a server made your device takes it (0384, youStore.ts's forServerDevice); null where none is kept. */
@@ -353,7 +354,7 @@ export class YourServers {
         const { boxKeys } = await import('./boxKey.js');
         const signing = await this.o.keys.signingKey();
         const box = (await boxKeys(this.o.keys.file)).publicKey.toString('hex');
-        d = { secretKey: signing.secretKey, vouched: vouchFor(person, signing.publicKey.toString('hex'), person.name, { box }) };
+        d = { key: signing, vouched: vouchFor(person, signing.publicKey.toString('hex'), person.name, { box }) };
       }
       if (!d || d.vouched.id !== person.id || d.vouched.held || !d.vouched.box) throw new HttpError(409, 'This device has no box key your identity names: it cannot open your server device');
       return { ...person, secretKey: null, device: d };

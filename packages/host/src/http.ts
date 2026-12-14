@@ -54,6 +54,7 @@ import { errorBody } from './error-kinds.js';
 import { RepositoryNotDeleted } from './backups.js';
 import { create as contentDisposition } from 'content-disposition';
 import { SLOW_MS } from './serial.js';
+import { workspaceHealth } from './health.js';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 export const MAX_BODY = 64 * 1024 * 1024;
@@ -1491,6 +1492,19 @@ const peerRoutes: Route[] = [
     if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
     const { path, id } = query(z.object({ path: z.string({ error: 'Say which file' }), id: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }) }), q);
     send(res, 200, await allowed(() => peers.unpublish(host.relPath(path), id)));
+  }),
+  // What the workspace is made of, counted (0744): its owner's and admins', who can do something about what it shows;
+  // anyone's where it has no policy yet (everyone has the same say) or does not sync.
+  route('GET', '/api/health', async ({ host, res }) => {
+    const peers = host.peers;
+    const people = peers ? await peers.people() : null;
+    if (people?.founded && !people.admin) throw new HttpError(403, 'A workspace’s health is for its owner and admins');
+    const id = peers?.node.identity;
+    send(res, 200, await workspaceHealth({
+      dir: host.dir,
+      repo: host.git,
+      peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), order: () => id.baseOrder() } : null,
+    }));
   }),
   route('GET', '/api/rules', async ({ host, res }) => {
     send(res, 200, host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] });

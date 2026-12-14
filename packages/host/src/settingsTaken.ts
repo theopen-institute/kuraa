@@ -29,10 +29,11 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { settingsAllSignedText, settingsSaidText, settingText } from '@kuraa-writer/kernel/signed';
 import { stable } from './featureFiles.js';
-import { writePrivate, type KeyPair } from './keys.js';
+import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
 import { entrySaid, type Said } from './settingsSigned.js';
 import { readEntries, readSettingsAllSigned, sealedEntryOf, settingKind, type Kept } from './you.js';
+import { signHex, type SigningKey } from './signer.js';
 
 /** Who judges here (0661's `Said`), and, of keys not yours now, those known here surely not to be (held, cut, revoked). */
 export interface Judge extends Said {
@@ -67,12 +68,12 @@ export function settingHash(name: string, k: Kept): string | null {
 export const saidMessage = (by: string, hashes: readonly string[]) => Buffer.from(settingsSaidText(by, hashes));
 
 /** A setting signed by this computer alone (0673): its key and signature, dated as it is. */
-export function signKept(name: string, k: Kept, signing: KeyPair): Kept {
+export function signKept(name: string, k: Kept, signing: SigningKey): Kept {
   const by = signing.publicKey.toString('hex');
   const hash = settingHash(name, k);
   if (!hash) return k;
   const { batch: _b, by: _by, sig: _s, ...plain } = k;
-  return { ...plain, by, sig: crypto.sign(saidMessage(by, [hash]), signing.secretKey).toString('hex') };
+  return { ...plain, by, sig: signHex('device', signing, saidMessage(by, [hash])) };
 }
 
 /**
@@ -184,7 +185,7 @@ export function unsignedSaid(text: string): Record<string, Kept> {
  * The settings of `after` changed from `before`, unsigned, signed here (0673): every kind but the settings key's own and
  * what is sealed (each signed in its value, 0661).
  */
-export function signChanged(before: string, after: string, signing: KeyPair): Record<string, Kept> {
+export function signChanged(before: string, after: string, signing: SigningKey): Record<string, Kept> {
   const b = readEntries(before);
   const a = readEntries(after);
   for (const [name, k] of Object.entries(a)) {

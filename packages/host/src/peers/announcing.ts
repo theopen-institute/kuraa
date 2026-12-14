@@ -4,10 +4,10 @@
 // change; with them, the local network's codes, and the key this device is under on the DHT (0677). Part of a
 // workspace's node (node.ts), which it reaches through AnnouncingContext.
 import type { Discovery } from 'hyperswarm';
-import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Identity } from './identity.js';
 import { TOPIC_WEEK, lanKeyFor, topicsFor, weekOf } from './topics.js';
+import type { SigningKey } from '../signer.js';
 
 /** The swarm, as announcing uses it. */
 interface Announcer {
@@ -25,7 +25,7 @@ export interface AnnouncingContext {
   joinTopic(): string | undefined;
   joining(): boolean;
   readonly identity: Identity;
-  signingKeyNow(): Promise<KeyPair>;
+  signingKeyNow(): Promise<SigningKey>;
   log(m: string): void;
   logUnlessClosing(e: Error): void;
   membersChanged(): Promise<void>;

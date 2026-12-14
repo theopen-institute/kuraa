@@ -27,7 +27,7 @@ import { WORKSPACE, type Policy } from './policy.js';
 import { boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair, SecretPair } from '../keys.js';
 import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
 import { add, latestBy, latestEach } from './recordIndex.js';
 import { devicesFrom, identitiesOf, ownWrapped, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
@@ -41,6 +41,7 @@ import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
 import { NO_POLICY, PolicyMaking } from './policyMaking.js';
 import { KeyRecords, type KeyNaming } from './keyRecords.js';
+import type { SigningKey } from '../signer.js';
 
 
 /** At most this many records prove a device to be in (Identity.proof). */
@@ -197,7 +198,7 @@ export class Identity {
   }
 
   /** This device's key pair, made the first time it is asked for (keys.ts): never where the workspace is gone (0151). */
-  deviceKey(): Promise<KeyPair> {
+  deviceKey(): Promise<SecretPair> {
     return this.settings.deviceKey();
   }
 
@@ -562,7 +563,7 @@ export class Identity {
   }
 
   /** Say, in this workspace, that this device's commits are signed with this key (keyRecords.ts). */
-  signsWith(key: KeyPair): Promise<void> {
+  signsWith(key: SigningKey): Promise<void> {
     return this.keyRecords.signsWith(key);
   }
 
@@ -1321,7 +1322,7 @@ export class Identity {
   }
 
   /** Revoke a link, on record, and unlink it in the policy with this person's key (inviting.ts, revokeLink). */
-  revokeLink(id: string, key?: KeyPair): Promise<void> {
+  revokeLink(id: string, key?: SigningKey): Promise<void> {
     return this.inviting.revokeLink(id, key);
   }
 

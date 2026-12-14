@@ -22,7 +22,12 @@ export type Offer =
    * Keeping the workspace's whole history (0756; 0073 step 6, full history): every past version of what it reads, and,
    * sealed, the logs of what it does not. Not work sent to it: said for the owner's Health, which counts whole copies.
    */
-  | { work: 'keep' };
+  | { work: 'keep' }
+  /**
+   * Having let past versions of large files go (0771), relying on a whole copy for them. Not work either: said for the
+   * owner's Health, which warns of no whole copy only where a device relies on one.
+   */
+  | { work: 'letGo' };
 
 /** What a device last said it offers, and when (ms since 1970): remembered between runs (hints.ts). */
 export interface OffersHeard {
@@ -59,6 +64,7 @@ export function readOffers(v: unknown): Offer[] {
       }).filter((e) => e.handles.length);
       if (engines.length) out.push({ work: 'run', engines, environment: { id: env.id, label: env.label }, for: forWhom(x.for) });
     } else if (x.work === 'keep') out.push({ work: 'keep' });
+    else if (x.work === 'letGo') out.push({ work: 'letGo' });
   }
   return out;
 }

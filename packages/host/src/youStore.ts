@@ -18,7 +18,7 @@ import { HttpError } from './errors.js';
 import { lockForProcess } from './processLock.js';
 import { writeAtomic } from './files.js';
 import { repositoryAt } from './repositoryAt.js';
-import type { HostTimings } from './host.js';
+import type { CloseOptions, HostTimings } from './host.js';
 import { startHost, type KeptHost } from './index.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -747,22 +747,22 @@ export class YouKeeper {
     await this.open();
   }
 
-  /** Close the store's host, watching it no longer. */
-  private async shut(): Promise<void> {
+  /** Close the store's host, watching it no longer (`o`: how, as the app quits). */
+  private async shut(o?: CloseOptions): Promise<void> {
     this.unwatch?.();
     this.unwatch = null;
-    await this.running?.close().catch(() => undefined);
+    await this.running?.close(o).catch(() => undefined);
     this.running = null;
   }
 
-  async close(): Promise<void> {
+  async close(o?: CloseOptions): Promise<void> {
     this.closed = true;
     clearInterval(this.retry);
     // A join still looking for your other computer would hold closing up for as long as it looks (two minutes): stopped.
     this.stopping.abort();
     await this.joining?.catch(() => undefined);
     await this.opening;
-    await this.shut();
+    await this.shut(o);
     this.stopReading();
     await this.unlock();
   }

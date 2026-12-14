@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 260 not decided and 386 left for later, in 290 records.
+259 not decided and 386 left for later, in 290 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 67
@@ -18,9 +19,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 80
 - [Identity, keys and permissions](#identity-keys-and-permissions): 55
+- [Sync, history and backups](#sync-history-and-backups): 79
+- [Identity, keys and permissions](#identity-keys-and-permissions): 54
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 67
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 28
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 29
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
@@ -1406,12 +1409,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - How long fetched versions are kept, as a setting, if asked for: 30 days for now.
 
-### [0771](0771-one-whole-copy-not-warned-of.md) One whole copy not warned of
-
-*Later* ([Later](0771-one-whole-copy-not-warned-of.md#later)):
-
-- No whole copy, only where a device let something go: The failing line shows too where every device is set to fetch when opened and none has let anything go (a device with no whole copy in reach keeps its versions).
-
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -1633,6 +1630,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - 0670 under load: Whether anything else of a device held back's work reaches it in a sealed workspace when devices are slow: the test that failed once, above, to be run under load with the peers' log before 0.33.
 - Your settings' store: It is founded unsealed still (`YouStore`, `unsealed`), as before: it has one reader, you, and no Permissions to seal it from, and servers that keep it for a browser may read it.
+### [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md) A reader's key carried once its X-Wing key is named, and a key long awaited said
+
+*Not decided* ([Not decided](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md#not-decided)):
+
+- A device's X-Wing key named with the device: 0755 names a new device's key in the act that adds it, and the holder's own at once where its identity's key is in hand; other devices of a person wait for the holder's…
 
 ## Hosts, hubs and servers
 
@@ -2076,6 +2078,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0644-older-kuraa-says-the-data-is-newer.md#not-decided)):
 
 - Files in a workspace's own `.kuraa` and the app's data folder are not covered by the guard: the first has 0208's, the second holds nothing a release has changed the form of yet.
+
+### [0774](0774-quitting-leaves-the-dht-at-once.md) Quitting leaves the DHT at once, and says what it waited for
+
+*Later* ([Later](0774-quitting-leaves-the-dht-at-once.md#later)):
+
+- The shell waits up to a second for the closing page to load before it tells the host to stop (shell.rs).
 
 ## How Kuraa is made
 

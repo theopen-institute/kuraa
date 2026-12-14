@@ -16,8 +16,8 @@ export const peopleStrings = {
     whatTheyDo: 'What they can do',
     canChange: 'Read and change',
     onlyRead: 'Only read',
-    /** Where the workspace's Default permission says who changes it in a way of its own (0508). */
-    changersSet: 'Who can change this workspace is set by its Default permission, in Settings › Workspace › Permissions.',
+    /** Where the workspace's permission says who changes it in a way of its own (0508). */
+    changersSet: 'Who can change this workspace is set in a way of its own, in Settings › Workspace › Permissions.',
     asAdmin: 'Invite as an Administrator',
     adminAbout: 'An administrator can do more than read and change everything: they invite people, remove people and their computers, and say who may change each file or folder. Only the owner makes or unmakes administrators.',
     turnsOn: ' Making one turns on syncing for this workspace.',
@@ -238,6 +238,10 @@ export const peopleStrings = {
     readOnlyRead: 'Only someone who can change this document says who reads it.',
     inherit: 'As its folder or the workspace says',
     anyone: 'anyone in the workspace',
+    /** Where fewer than everyone read it (0775): only someone who reads it has it to change. */
+    anyoneReading: 'anyone who can read it',
+    /** Where none of those who may change it can read it (0775). */
+    noOne: 'No one: whoever may change it can’t read it',
     fromRule: (path: string, who: string[]) => `${list(who)}, by the rule for ${path === '' ? 'everything' : path}`,
     writeAbout: 'Everyone else sees it read only. Folders have permissions too (right-click one).',
     adminsSay: 'Only the workspace’s admins say who can change what.',
@@ -268,6 +272,8 @@ export const peopleStrings = {
     aboutSealed: 'Only those chosen get this file on their devices, sealed for them: the workspace’s servers keep it but can’t read it. Whoever is added later gets its history too; whoever is taken out keeps what they had.',
     everyone: 'Everyone in the workspace',
     onlyMe: 'Only you',
+    /** Only you, where the owner reads everything and it is not you (0110, 0687). */
+    onlyMeAndOwner: 'Only you and the workspace’s owner',
     /** Who reads everything in the workspace besides each file's readers (0110). */
     readsEverything: (youOwn: boolean) => (youOwn ? 'As the workspace’s owner, you read everything in it.' : 'The workspace’s owner reads everything in it.'),
     /** Sealed (0073, step 5): the owner reads only what names them, unless they read everything by the workspace's rule. */
@@ -295,7 +301,7 @@ export const peopleStrings = {
 
   rules: messages('core', {
     title: 'Permissions',
-    about: 'Who can read and change files and folders. Set them here, or from a file’s or folder’s Permissions… (right-click it). A file’s or folder’s own permissions count instead of those of the folders it is in, and the Default counts where none says otherwise.',
+    about: 'Who can read and change files and folders. Set them here, or from a file’s or folder’s Permissions… (right-click it). A file’s or folder’s own permissions count instead of those of the folders it is in, and Who can change things counts where none says otherwise.',
     change: 'Change…',
     private: 'A file or folder you cannot read',
     /** The owner's (0687): files they hold that their file list leaves out, as those who read them do not include them. */
@@ -307,8 +313,6 @@ export const peopleStrings = {
     says: (read: string[] | null, write: string[] | null) => [read ? `read by ${list(read)}` : '', write ? `changed by ${list(write)}` : ''].filter(Boolean).join('; '),
     setFor: 'Set permissions…',
     none: 'No file or folder has permissions of its own.',
-    anyone: 'Anyone in the workspace can change it.',
-    everything: 'Default',
     by: (who: string[]) => list(who),
     admins: 'admins',
     path: 'File or folder',
@@ -355,13 +359,11 @@ export const peopleStrings = {
     readsOnly: 'Reads only',
     adminAlways: 'Admins can always change things.',
     chosenAbout: 'People who join from now on can only read, unless their invite says they can change things.',
-    changersSet: 'Set by the Default permission below.',
+    changersSetAbout: 'Who can change things in the whole workspace, where it names more than the switch can show (groups, or people by name). Change… to set it.',
     toEveryoneAsk: 'Let everyone in this workspace change everything in it, including those who only read now?',
     toEveryone: 'Let everyone',
     /** The group of those chosen, wherever it is named (0508), never by its own name. */
     changersWords: 'whoever can change the workspace',
-    /** The Default permission's row, where it names those chosen. */
-    everythingChosen: 'Changed by the people chosen above, and admins.',
   }, 'rules'),
 
   people: messages('core', {

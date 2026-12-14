@@ -207,6 +207,8 @@ export type PeersInfo =
       addedBefore?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
       noContactSince?: number | null;
+      /** Since when some work shared with this device's person has waited here for its key (0777); null where none waits. */
+      keyAwaitedSince?: number | null;
       /** Why the workspace's records are no longer taken on the host's device, if they are not (0136). */
       tooLarge?: string;
       /** The workspace's people, as its policy says (0066). */
@@ -265,7 +267,7 @@ export interface WorkspaceHealthInfo {
    * The whole copies of it the host knows of (0756), the owner's to keep: itself where it keeps the full history, the
    * servers, and the devices that said they keep it; with how many devices the workspace has. None from a host before.
    */
-  wholeCopies?: { devices: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] } | null;
+  wholeCopies?: { devices: number; relying: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] } | null;
 }
 
 /** Who may change a file (0066): whether you may, and the rule that says so. */

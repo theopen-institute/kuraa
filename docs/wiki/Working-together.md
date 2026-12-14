@@ -58,8 +58,8 @@ everything and comments, as theirs, but whatever they change reaches no one else
 whoever joins by one made while everyone could change things can still change them once people are
 chosen ([0729](../decisions/0729-a-change-link-keeps-its-word.md)), so neither the choice nor a first
 **Only read** link asks first. Behind it is an ordinary group (`can-change`) and the
-whole workspace's Default permission naming it and the admins, which the app shows as people ticked;
-where the Default permission names anyone else, it says so and leaves it to that permission. Wherever you
+whole workspace's permission naming it and the admins, which the app shows as people ticked;
+where that permission names anyone else, Who can change things says whom, with **Change…** to set it. Wherever you
 may not make a file (only reading, or a folder whose permission names others), ＋ is not offered, a
 folder's right-click menu has no New file…, New folder… or Add files…, and files dropped or pasted there
 say so and make nothing.

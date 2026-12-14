@@ -15,7 +15,7 @@ import { createPerson, type Person } from '../src/peers/person.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { MIN_PROTOCOL, PROTOCOL } from '../src/peers/link.js';
 import { decodeLink, withoutSecret } from '../src/peers/invite.js';
-import { lockboxFor } from '../src/peers/spaceKeys.js';
+import { carriable, lockboxFor, spaceKeyRecordKey } from '../src/peers/spaceKeys.js';
 import { xwingPublicOf } from '../src/signerCore.js';
 import { setKuraaVersion, setUpdatesItself } from '../src/peers/versions.js';
 
@@ -48,6 +48,31 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what =
     await new Promise((r) => setTimeout(r, 50));
   }
   throw new Error(`Timed out waiting for ${what}`);
+}
+
+/**
+ * The writer of a space has the reader's X-Wing key as its identity named it (0755). From then on what the writer seals
+ * to the reader, and what it sealed before to the reader's box key (0777), carriers keep: a key made while the reader
+ * is away (two first epochs, made at once, joined in a new one at the next sealing) reaches it from the server. Before
+ * then, only from another reader's device.
+ */
+/**
+ * Whether a carrier holds what a writer holds of a space's keys that carriers keep (0755: epochs, `xwing-1` lockboxes):
+ * they reach it in messages of their own, beside the packs, and a reader takes its key from it only once they have.
+ */
+async function keysCarried(space: string, writer: RunningHost, carrier: RunningHost): Promise<boolean> {
+  const held = new Set((await carrier.host.peers!.node.spaceKeys.records(space)).map(spaceKeyRecordKey));
+  return (await writer.host.peers!.node.spaceKeys.records(space)).filter(carriable).every((r) => held.has(spaceKeyRecordKey(r)));
+}
+
+async function xwingHeard(writer: RunningHost, reader: RunningHost): Promise<void> {
+  // Its signing key, by which its identity's statements name its keys.
+  const k = (await reader.host.peers!.node.signingKeyNow()).publicKey.toString('hex');
+  await until(async () => {
+    const s = await writer.host.peers!.node.identity.sealing();
+    const seal = s.sealOfKey.get(k);
+    return !!seal && seal !== s.boxOfKey.get(k);
+  }, 20_000, 'the reader’s X-Wing key, as the writer has it');
 }
 
 const tmp = (name: string) => {
@@ -256,8 +281,8 @@ describe('a server in a workspace (0099)', () => {
 
     // The owner seals the workspace: the server lets go of the space, its refs and its file.
     await a.host.peers!.seal();
-    await until(() => spacesIn(dirS) === '' && read(dirS, 'plan.md') === null, 30_000, 'the space let go of on the server');
-    expect(git(dirS, 'for-each-ref', 'refs/kuraa/peer-spaces/')).toBe('');
+    // What a fetch under way as it was sealed brought of the space let go of too, once it lands.
+    await until(() => spacesIn(dirS) === '' && read(dirS, 'plan.md') === null && git(dirS, 'for-each-ref', 'refs/kuraa/peer-spaces/') === '', 30_000, 'the space let go of on the server');
     const packLogs = (dir: string) => {
       try {
         return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
@@ -272,6 +297,7 @@ describe('a server in a workspace (0099)', () => {
     // Cy has read Bo's log, and so holds the space's key as sealing made it anew: what this test asks is the server
     // carrying the packs, not a lockbox given back to a reader away when the key changed (space-keys.test, 0755).
     await until(() => (packLogs(dirC).theirs[core]?.taken ?? 0) > 0, 20_000, 'Bo’s pack log read on Cy’s device');
+    await xwingHeard(b, c);
 
     // Cy and the owner go away; Bo changes it: his sealed pack log of the space, kept whole on the server, unread.
     await stop(c);
@@ -282,8 +308,8 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => {
       const mine = await b.host.peers!.node.sealedPacks.held(core);
       const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
-    }, 30_000, 'Bo’s pack log carried whole by the server');
+      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(space, b, s));
+    }, 30_000, 'Bo’s pack log carried whole by the server, and its keys');
     expect(spacesIn(dirS)).toBe('');
     expect(read(dirS, 'plan.md')).toBeNull();
     // Nothing of it in the clear where the server keeps it.
@@ -327,8 +353,10 @@ describe('a server in a workspace (0099)', () => {
     const carriedWhole = async (h: RunningHost, core: string) => {
       const mine = await h.host.peers!.node.sealedPacks.held(core);
       const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
+      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(everyone, h, s));
     };
+
+    await xwingHeard(a, b);
 
     // Bo goes away; Ada writes: her pack, kept whole on the server, which holds no branch.
     await stop(b);
@@ -348,8 +376,8 @@ describe('a server in a workspace (0099)', () => {
     const onBo: string[] = [];
     b = await start(dirB, bo, boKey, onBo);
     await until(() => read(dirB, 'a.md') !== null, 45_000, 'Ada’s work on Bo’s device, from the server’s sealed packs');
-    await until(() => git(dirB, 'log', '-1', '--merges', '--format=%H') !== '', 20_000, 'Bo’s merge of the two');
-    expect(onBo.some((m) => /^merged /.test(m))).toBe(true);
+    // The merge said once made: waited for, as it is said just after the commit.
+    await until(() => git(dirB, 'log', '-1', '--merges', '--format=%H') !== '' && onBo.some((m) => /^merged /.test(m)), 20_000, 'Bo’s merge of the two, said');
     await until(() => packLogs(dirB).mine[everyone]?.refs.main === git(dirB, 'rev-parse', 'refs/heads/main'), 20_000, 'Bo’s merge in his pack log');
     await until(() => carriedWhole(b, boCore), 30_000, 'Bo’s pack log carried whole by the server');
 
@@ -397,6 +425,7 @@ describe('a server in a workspace (0099)', () => {
     const core = bosLog().binding.core;
     // Cy has read Bo's log, and so holds the space's key: lockboxes pass among readers' devices alone, never by a carrier.
     await until(() => (packLogs(dirC).theirs[core]?.taken ?? 0) > 0, 20_000, 'Bo’s pack log read on Cy’s device');
+    await xwingHeard(b, c);
 
     // Cy goes away; Bo changes it: his sealed pack log of the space, carried whole by Ada's computer, unread there.
     await stop(c);
@@ -409,8 +438,8 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => {
       const mine = await b.host.peers!.node.sealedPacks.held(core);
       const carried = await a.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
-    }, 30_000, 'Bo’s pack log carried whole by Ada’s computer');
+      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(space, b, a));
+    }, 30_000, 'Bo’s pack log carried whole by Ada’s computer, and its keys');
     expect(read(dirA, 'plan.md')).toBeNull();
     expect(await d.host.peers!.node.sealedPacks.carriedHeld(core)).toBeNull();
 

@@ -27,6 +27,7 @@ describe('offers another device says', () => {
     expect(readOffers([null, 3, { work: 'mine bitcoin' }, { work: 'run', engines: [], environment: { id: 'x', label: 'y' } }, { work: 'render', extensions: ['.md'], formats: [] }])).toEqual([]);
     // Keeping the whole history (0756): said as it is, anything else it says left out.
     expect(readOffers([{ work: 'keep', for: 'members', all: 'of it' }])).toEqual([{ work: 'keep' }]);
+    expect(readOffers([{ work: 'letGo', versions: 12 }])).toEqual([{ work: 'letGo' }]);
     // For whom: nobody, unless it says one of the two others.
     expect(readOffers([{ ...runsR, for: 'everyone on earth' }])[0]).toMatchObject({ for: 'nobody' });
     // At most sixteen offers, and long words left out.

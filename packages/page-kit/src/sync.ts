@@ -54,6 +54,12 @@ export interface SyncState {
   offline: boolean;
   /** Since when no other device has been connected here (ms since 1970); null while one is, or there are none. */
   noContactSince: number | null;
+  /**
+   * Since when some work shared with this device's person has waited here for its key (ms since 1970): sealed while this
+   * device was away, its key passed on only by another reader's device. Null or absent where none waits.
+   * @since kuraa.sync-state 1.1
+   */
+  keyAwaitedSince?: number | null;
   /** Each other device and online copy. */
   standings: SyncStanding[];
 }

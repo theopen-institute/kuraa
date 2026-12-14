@@ -144,7 +144,7 @@ test('a folder’s permissions, from its right-click menu: only she reads it, an
     await ada.getByTestId('context:folder-permissions').click();
     const dialog = ada.getByTestId('permissions-dialog');
     await expect(dialog).toContainText('Permissions for the folder plans');
-    await expect(dialog.getByTestId('read-me')).toHaveCount(0);
+    await expect(dialog.getByTestId('permissions-read').getByRole('radio', { name: 'Only you', exact: true })).toBeVisible();
     await expect(dialog.getByTestId('reads-everything')).toContainText('As the workspace’s owner, you read everything in it.');
     await dialog.getByTestId('read-chosen').check();
     await expect(dialog.getByTestId('groups-about')).toContainText('whoever its admins put in it');

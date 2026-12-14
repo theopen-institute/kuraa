@@ -212,6 +212,11 @@ export interface PeersStatus {
    * offline, or that this device was removed while it was.
    */
   noContactSince: number | null;
+  /**
+   * Since when (ms since 1970) some work of a space this device's person reads has waited here for its key (0777): sealed
+   * while this device was away, to a key only another reader's device passes on. Null where none waits.
+   */
+  keyAwaitedSince: number | null;
   /** The people of the workspace, as its policy says (0066). */
   people: PeopleInfo;
   /** Why the workspace's records are no longer taken here, if they are not (0136: Identity.tooLarge). */
@@ -926,6 +931,7 @@ export class Peers {
       ...(removed && (await id.addedBefore()) ? { addedBefore: true as const } : {}),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
+      keyAwaitedSince: await this.node.sealedPacks.keyAwaitedSince(),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
       settling: this.node.settling,
       writesHeld: this.node.identity.writes.list(),
@@ -948,8 +954,12 @@ export class Peers {
     return { mayBegin, startedBy: { you: false, name: name || `${owner.slice(0, 8)}…` } };
   }
 
-  /** Stop. The write rules go on judging what syncs bring in until `judging` (a push to the online copies under way) is done. */
-  async close(judging?: Promise<unknown>): Promise<void> {
+  /**
+   * Stop. The write rules go on judging what syncs bring in until `judging` (a push to the online copies under way) is
+   * done. `quitting`: the app is quitting, this device's notices on the DHT left to expire (0774). `took`: each step's
+   * time, for the stop's line in the log (0774).
+   */
+  async close(judging?: Promise<unknown>, o: { quitting?: boolean; took?: (step: string, ms: number) => void } = {}): Promise<void> {
     this.closed = true;
     this.yours.close();
     clearTimeout(this.announceTimer);
@@ -961,10 +971,12 @@ export class Peers {
     this.data?.close();
     // Let fetches under way finish, but not hold closing up for long.
     let timer: NodeJS.Timeout | undefined;
+    const since = Date.now();
     await Promise.race([Promise.allSettled(this.sync.underWay()), new Promise((r) => (timer = setTimeout(r, 5000)))]);
     clearTimeout(timer);
+    o.took?.('fetches under way', Date.now() - since);
     this.rooms?.close();
-    await Promise.all([this.node.close(), judging?.catch(() => undefined)]);
+    await Promise.all([this.node.close({ quitting: o.quitting, took: o.took }), judging?.catch(() => undefined)]);
     // Only now (0071): work a sync still brings in is judged by the write rules as ever.
     this.host.gate = null;
   }

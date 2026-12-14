@@ -400,6 +400,24 @@ export class SealedPacks {
   private readonly writing = serialQueue();
   private readonly reading = new Map<string, Promise<void>>();
   private readonly again = new Set<string>();
+  /** Others' logs whose next block's epoch does not open here (NoKey), each since when it has not (0777). */
+  private readonly keyAwaited = new Map<string, number>();
+
+  /**
+   * Since when some log of a space this device's person reads has waited for its key (0777): its lockbox not come, as
+   * another reader's device made it while this one was away, sealed to a key no carrier keeps. The earliest; null where
+   * none waits. Not a space read no more, whose new epochs are rightly sealed to no device here.
+   */
+  async keyAwaitedSince(): Promise<number | null> {
+    if (!this.keyAwaited.size) return null;
+    const [state, r] = await Promise.all([this.load(), this.readers()]);
+    const me = r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
+    const since = [...this.keyAwaited].filter(([core]) => {
+      const space = state.theirs[core]?.binding.space;
+      return !!space && r.reads(me, space);
+    }).map(([, at]) => at);
+    return since.length ? Math.min(...since) : null;
+  }
   /** Logs a personal backup holds, by their key: the backup's commit of each, read before the log's core (step 4c). */
   private readonly backed = new Map<string, string>();
   private closed = false;
@@ -1018,8 +1036,12 @@ export class SealedPacks {
       return;
     }
     const run = this.readLog(coreKey)
+      .then(() => void this.keyAwaited.delete(coreKey))
       .catch((e: Error) => {
-        if (!(e instanceof NoKey) && !this.closed) this.ctx.log(`peers: a sealed pack log not read: ${e.message}`);
+        // Its key not here yet: waited for, and said once it has been for a while (0777).
+        if (e instanceof NoKey) {
+          if (!this.keyAwaited.has(coreKey)) this.keyAwaited.set(coreKey, Date.now());
+        } else if (!this.closed) this.ctx.log(`peers: a sealed pack log not read: ${e.message}`);
       })
       .finally(() => {
         this.reading.delete(coreKey);

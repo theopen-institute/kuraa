@@ -303,7 +303,7 @@ function quit(within?: number): Promise<never> {
       void leave(1);
     }, within);
   }
-  quitting ??= stopHub({ saved: () => tell({ event: 'saved' }), step: (s) => tell({ event: 'closing', ...s }) })
+  quitting ??= stopHub({ quitting: true, saved: () => tell({ event: 'saved' }), step: (s) => tell({ event: 'closing', ...s }) })
     .catch((e: Error) => console.error(`[desktop] stopping the hub: ${e.message}`))
     .then(() => leave(0));
   return quitting;

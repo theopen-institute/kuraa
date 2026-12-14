@@ -38,7 +38,7 @@
 //   KURAA_IOS_GRANTED  what Apple has granted the app on request, beyond GRANTED below, to try before it is written
 //                      there (0324; multicast, granted 2026-12-06, is written there)
 //   KURAA_WAKE_RELAY   the wake relay this build's phones register with (0400): https://… of a server run with the
-//                      team's push key (kuraa-host server --push-key …). With it, the app asks for push (the
+//                      team's push key (kuraa server --push-key …). With it, the app asks for push (the
 //                      aps-environment entitlement: Push Notifications on for the app's identifier, and the App Store
 //                      profile made again); without it, none, and phones sync at the system's rounds alone
 //

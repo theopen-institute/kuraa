@@ -1,4 +1,4 @@
-// Builds the server as released (decision 0052): kuraa-host (packages/server/src/
+// Builds the server as released (decision 0052): kuraa (packages/server/src/
 // release.ts: one program, a host or, with `server`, a server, 0099) bundled into
 // one file, with the web client beside it, pandoc.wasm and Typst's (0107, 0113), and
 // Hyperswarm's native parts (and libgit2's, where its release is pinned:

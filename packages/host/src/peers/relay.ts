@@ -10,7 +10,7 @@
 // not of that kind runs a relay, with a key made anew each time it starts (kept
 // nowhere), and tells it only to the members it is paired with (in its hello).
 // A device that cannot connect to another directly goes through one of the
-// relays its members offer. Relays run by someone (`kuraa-host relay`) can be
+// relays its members offer. Relays run by someone (`kuraa relay`) can be
 // named too (`--relay <key>`): a workspace of two devices has no third to
 // relay through.
 //

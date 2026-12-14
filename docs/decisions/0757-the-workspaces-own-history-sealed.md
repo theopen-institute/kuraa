@@ -1,5 +1,5 @@
 ---
-status: decided
+status: done
 area: people
 changes: [0073, 0099, 0112]
 ---
@@ -155,7 +155,11 @@ say less (corrected with step 6).
      for any new reader. Test: `servers-network` (0757, step 4), Bo joining by a link through the server alone and
      reading the history at once.
 5. **Said**: the server page and Permissions say *it knows who is in the workspace, never what is in it* once it holds;
-   the wiki (*Servers*, *Keys and codes*, *Backups*); 0073's step 8 marked built.
+   the wiki (*Servers*, *Keys and codes*, *Backups*); 0073's step 8 marked built. *Built*: Permissions' reading line,
+   a server's page under People and **Add a server…** (which said a server read everything, sealed or not) say it, and
+   **Seal…** asks for 0.31, the release with SEALED_PROTOCOL 27; *Servers* (what a server of a sealed workspace knows,
+   merges and serves: pages by a reader's server device, no `/git`), *Keys and codes* (the everyone-space, the key in
+   the link), *Personal backup* (a copy of your computer's, plain) and *Working together*.
 
 Then, a record of its own: the way before sealing taken away (0073, *Decided* 15), once the owner's own workspaces are
 all sealed.

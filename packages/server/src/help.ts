@@ -7,10 +7,10 @@ import type { HelpTopic } from '@kuraa-writer/host';
 const DATA: [string, string] = ['--data <folder>', 'The server’s folder (default ~/.kuraa/server-data).'];
 
 /**
- * The server's topics. `run`: how the server is run, in what they say (`kuraa-host server`, or `kuraa-server` from the
+ * The server's topics. `run`: how the server is run, in what they say (`kuraa server`, or `kuraa-server` from the
  * repository); `base`: the word before each command in the help's own index (`server`, or none).
  */
-export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTopic[] {
+export function serverTopics(run = 'kuraa server', base = 'server'): HelpTopic[] {
   const cmd = (c: string) => [base, c].filter(Boolean).join(' ');
   const by = (c: string) => `${run} ${c}`;
   return [
@@ -221,8 +221,8 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
   ];
 }
 
-/** A release's own commands (release.ts), for `program` (`kuraa-host`). */
-export function releaseTopics(program = 'kuraa-host'): HelpTopic[] {
+/** A release's own commands (release.ts), for `program` (`kuraa`). */
+export function releaseTopics(program = 'kuraa'): HelpTopic[] {
   return [
     {
       command: 'install',
@@ -230,7 +230,7 @@ export function releaseTopics(program = 'kuraa-host'): HelpTopic[] {
       summary: 'Put this release in a folder of its own, from which it updates itself, with a service if asked',
       usage: ['install [--to ~/.kuraa/server] [--service [--no-auto-update]] [-- <flags for the service to run it with>]'],
       about: [
-        'Copies this release into a folder of its own (~/.kuraa/server unless --to says otherwise), from which it updates itself. With --service, also writes a service that runs it (systemd on Linux, launchd on macOS), with --auto-update and the flags after --, restarting it when it stops, and with an access code of its own. It says what to run to start the service.',
+        'Copies this release into a folder of its own (~/.kuraa/server unless --to says otherwise), from which it updates itself, and gives it its command, kuraa there. Installed in ~/.kuraa/server on Linux or macOS, it links ~/.local/bin/kuraa to it (unless something of that name is there), so a shell with that folder on its PATH runs it as kuraa; elsewhere it says how. With --service, also writes a service that runs it (systemd on Linux, launchd on macOS), with --auto-update and the flags after --, restarting it when it stops, and with an access code of its own. It says what to run to start the service.',
         'The flags after -- are the host’s, or for a server, server and the server’s. One service per computer: installing one replaces the one there.',
       ],
       options: [{

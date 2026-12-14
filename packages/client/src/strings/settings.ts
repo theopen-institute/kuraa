@@ -149,7 +149,7 @@ export const settingsStrings = {
     bootstrap: 'Starting points (address:port, one per line)',
     bootstrapHelp: 'Where to start finding other computers. Leave empty to use the public ones; a private network names its own.',
     relays: 'Relays (one key per line)',
-    relaysHelp: 'For a workspace on only two computers that cannot connect directly (some office, campus and phone networks). A relay’s key comes from kuraa-host relay; it cannot read what it passes on.',
+    relaysHelp: 'For a workspace on only two computers that cannot connect directly (some office, campus and phone networks). A relay’s key comes from kuraa relay; it cannot read what it passes on.',
     /** Where its settings are not this page's to change, and the hub gives no reason. */
     notYours: 'Other computers, limits on running code, new workspaces and saving: set by whoever runs this host.',
     /** What a host lets code do, to anyone but its owner (0201). */

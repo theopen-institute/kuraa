@@ -442,7 +442,7 @@ export const identityStrings = {
     removed: (name: string, r: { left: boolean }) =>
       r.left ? `${name} is off your list.` : `${name} is off your list, but could not be reached to take you off it there.`,
     pair: 'Pair a server…',
-    pairAbout: 'Run kuraa-host server pair on the server, or ask its owner for words, and type the four words. The first to pair becomes its owner.',
+    pairAbout: 'Run kuraa server pair on the server, or ask its owner for words, and type the four words. The first to pair becomes its owner.',
     words: 'Four words',
     wordsPlaceholder: 'maple guitar sunset',
     pairing: 'Pairing…',
@@ -462,11 +462,11 @@ export const identityStrings = {
     accountRemoveAbout: 'It stays on your list while it keeps your identity. Untick New workspaces to hand it no more.',
     releaseTitle: (version: string) => `It runs Kuraa ${version}`,
     /** Beside a server another of yours shares its name with (0645): the start of its key, which tells them apart. */
-    keyStartTitle: (start: string) => `Another of your servers has this name. This one’s key begins ${start} (kuraa-host server key, on the server, says it).`,
+    keyStartTitle: (start: string) => `Another of your servers has this name. This one’s key begins ${start} (kuraa server key, on the server, says it).`,
     /** Since your identity was recovered (0473 M9), until you look at its people. */
     recovered: 'look at its people',
     recoveredAbout: 'Your identity was recovered: whoever had its key before may have changed who runs this server. Under Owner and admins, take off anyone you do not know.',
-    recoveredNoRole: 'Your identity was recovered, and this server no longer counts you: whoever had its key before may have taken you off. Whoever runs it can make you its owner again from its command line (kuraa-host server people, then server owner).',
+    recoveredNoRole: 'Your identity was recovered, and this server no longer counts you: whoever had its key before may have taken you off. Whoever runs it can make you its owner again from its command line (kuraa server people, then server owner).',
     /** Its own view (0647), its parts each a card under a heading (0722): your role there and whether it is reached… */
     statusHeading: 'Status',
     /** …and, last, taking it off your list. */

@@ -1,20 +1,20 @@
-// The peer commands of kuraa-host, for whoever runs the device:
+// The peer commands of kuraa, for whoever runs the device:
 //
-//   kuraa-host invite   [--dir .] [--anyone] [--admin | --read-only] [--hours 168 | --forever]
+//   kuraa invite   [--dir .] [--anyone] [--admin | --read-only] [--hours 168 | --forever]
 //                                                     an invite link: for one person (the first device it lets in
 //                                                     uses it up), or anyone with it; a week, unless said (link: --anyone);
 //                                                     whoever joins changes things, or only reads (0508)
-//   kuraa-host invites  [--dir .]                     the invite links this device made, and which still work (links)
-//   kuraa-host revoke-invite <id> [--dir .]           no device lets anyone in by it any more (revoke-link)
-//   kuraa-host join <invite link> [--dir path] [--name laptop] [--bootstrap host:port]
-//   kuraa-host devices  [--dir .]                     this device and the others in the workspace, and whose they are
-//   kuraa-host name <name> [--dir .]                  what this device is called
-//   kuraa-host remove-device <name> [--dir .]         out of the workspace for good (it keeps its copy)
-//   kuraa-host person [create <name> | use [--dir .] | revoke <key>]
+//   kuraa invites  [--dir .]                     the invite links this device made, and which still work (links)
+//   kuraa revoke-invite <id> [--dir .]           no device lets anyone in by it any more (revoke-link)
+//   kuraa join <invite link> [--dir path] [--name laptop] [--bootstrap host:port]
+//   kuraa devices  [--dir .]                     this device and the others in the workspace, and whose they are
+//   kuraa name <name> [--dir .]                  what this device is called
+//   kuraa remove-device <name> [--dir .]         out of the workspace for good (it keeps its copy)
+//   kuraa person [create <name> | use [--dir .] | revoke <key>]
 //                                                     your identity, and this computer's signing key (person.ts)
-//   kuraa-host fork     [--dir .]                     make this copy a workspace of its own
-//   kuraa-host signing-key                            the key commits made on this computer are signed with, for GitHub
-//   kuraa-host relay [--bootstrap host:port]          run a relay (relay.ts) on this computer, and print its key, for
+//   kuraa fork     [--dir .]                     make this copy a workspace of its own
+//   kuraa signing-key                            the key commits made on this computer are signed with, for GitHub
+//   kuraa relay [--bootstrap host:port]          run a relay (relay.ts) on this computer, and print its key, for
 //                                                     others to name (--relay, or Preferences): for computers that cannot
 //                                                     connect to each other directly. It passes on what it cannot read.
 //
@@ -84,7 +84,7 @@ async function personNamed(id: Identity, name: string): Promise<string> {
   const people = (await id.policy()).people();
   const named = await id.people();
   const hits = people.filter((p) => p.id.startsWith(name) || named.find((n) => n.key === p.id)?.name === name);
-  if (hits.length !== 1) throw new Error(hits.length ? `More than one person is ${name}: give the start of their ID (kuraa-host people)` : `No one in this workspace is ${name} (kuraa-host people lists them)`);
+  if (hits.length !== 1) throw new Error(hits.length ? `More than one person is ${name}: give the start of their ID (kuraa people)` : `No one in this workspace is ${name} (kuraa people lists them)`);
   return hits[0]!.id;
 }
 
@@ -112,7 +112,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       'read-only': { type: 'boolean', default: false },
       keep: { type: 'string', multiple: true },
     },
-  }, { program: 'kuraa-host', command: ALIASES[argv[0] ?? ''] ?? argv[0] ?? '', topics: hostTopics(), say: (m) => console.error(m.split('\n').map((l) => `[kuraa] ${l}`).join('\n')) });
+  }, { program: 'kuraa', command: ALIASES[argv[0] ?? ''] ?? argv[0] ?? '', topics: hostTopics(), say: (m) => console.error(m.split('\n').map((l) => `[kuraa] ${l}`).join('\n')) });
   const [given, arg, ...more] = positionals;
   const command = ALIASES[given ?? ''] ?? given;
   const say = (m: string) => console.log(m);
@@ -140,9 +140,9 @@ export async function peerCommand(argv: string[]): Promise<void> {
       say(role === 'admin' ? 'They join as an admin, able to read and change everything, and to invite and remove others:'
         : reading ? 'They join able to read everything, and comment, but change nothing, until an admin lets them (Settings › Workspace › Permissions):'
         : 'They join as a member, able to read and change everything; only admins invite and remove others (--admin makes them one, --read-only lets them only read):');
-      say('  kuraa-host join <link> --dir <new folder>');
+      say('  kuraa join <link> --dir <new folder>');
       say('Any running device of the workspace can let them in.');
-      say(`Share it only with people who may join. Revoke it: kuraa-host revoke-invite ${decodeLink(link).id}`);
+      say(`Share it only with people who may join. Revoke it: kuraa revoke-invite ${decodeLink(link).id}`);
       return;
     }
     case 'invites': {
@@ -160,16 +160,16 @@ export async function peerCommand(argv: string[]): Promise<void> {
       return;
     }
     case 'revoke-invite': {
-      if (!arg) throw new Error('Usage: kuraa-host revoke-invite <id> (kuraa-host invites lists them)');
+      if (!arg) throw new Error('Usage: kuraa revoke-invite <id> (kuraa invites lists them)');
       const { id } = await identityAt(values.dir!);
       // Unlinked in the policy too, signed by this computer's key for its person: no join by it counts after.
       await id.revokeLink(arg, await signingKey());
       return say(`Revoked ${arg}. Devices that joined by it stay; other devices learn of it when they next meet this one.`);
     }
     case 'join': {
-      if (!arg) throw new Error('Usage: kuraa-host join <invite link> --dir <new folder>');
+      if (!arg) throw new Error('Usage: kuraa join <invite link> --dir <new folder>');
       const r = await joinWorkspace({ dir: values.dir === '.' ? 'workspace' : values.dir!, invitation: arg, name: values.name, bootstrap: values.bootstrap, relays: values.relay, keys: new PersonKeys(personFile()), log: (m) => say(`[kuraa] ${m}`) });
-      say(`Now run: kuraa-host --dir ${r.dir}`);
+      say(`Now run: kuraa --dir ${r.dir}`);
       return;
     }
     case 'relay': {
@@ -177,7 +177,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       const relay = new Relay(dht, await keptRelayKey());
       await relay.start();
       await dht.ready();
-      say(`Relaying. Its key, to name in Preferences (or kuraa-host --relay):\n${relay.key}`);
+      say(`Relaying. Its key, to name in Preferences (or kuraa --relay):\n${relay.key}`);
       if (dht.randomized) say('This computer\'s network changes its port for each connection: other computers will find it hard to reach this relay. Run it on one with a public address, or a home network.');
       // Until stopped.
       await new Promise<void>((resolve) => {
@@ -190,7 +190,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
     case 'devices': {
       const { id } = await identityAt(values.dir!);
       const ws = await id.workspace();
-      if (!ws) return say('This repository is not shared between devices (kuraa-host invite makes it so).');
+      if (!ws) return say('This repository is not shared between devices (kuraa invite makes it so).');
       say(`workspace ${ws.id}${ws.forkedFrom ? ` (forked from ${ws.forkedFrom})` : ''}`);
       const self = (await id.deviceKey()).publicKey.toString('hex');
       const whose = async (k: string) => {
@@ -205,7 +205,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       return;
     }
     case 'name': {
-      if (!arg) throw new Error('Usage: kuraa-host name <name>');
+      if (!arg) throw new Error('Usage: kuraa name <name>');
       const { id } = await identityAt(values.dir!);
       await id.setDeviceName(arg);
       return say(`This device is now called ${await id.deviceName()}.`);
@@ -223,7 +223,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
     }
     case 'role': {
       const role = more[0];
-      if (!arg || (role !== 'admin' && role !== 'member')) throw new Error('Usage: kuraa-host role <person> admin|member');
+      if (!arg || (role !== 'admin' && role !== 'member')) throw new Error('Usage: kuraa role <person> admin|member');
       const { git, id } = await identityAt(values.dir!);
       const { key } = await asPerson(git, id, false);
       await id.adminOp({ t: 'grant', group: WORKSPACE, who: await personNamed(id, arg), role }, key);
@@ -242,8 +242,8 @@ export async function peerCommand(argv: string[]): Promise<void> {
       return;
     }
     case 'rule': {
-      // kuraa-host rule <path> [<who>…]: who may change it (people, group:<name>, admins); none takes the rule away.
-      if (arg === undefined) throw new Error('Usage: kuraa-host rule <file, folder/ or ""> [<person> | group:<name> | admins]…');
+      // kuraa rule <path> [<who>…]: who may change it (people, group:<name>, admins); none takes the rule away.
+      if (arg === undefined) throw new Error('Usage: kuraa rule <file, folder/ or ""> [<person> | group:<name> | admins]…');
       const { git, id } = await identityAt(values.dir!);
       const { key } = await asPerson(git, id, false);
       const by: string[] = [];
@@ -252,9 +252,9 @@ export async function peerCommand(argv: string[]): Promise<void> {
       return say(by.length ? `Only ${more.join(', ')} can change ${arg || 'anything'} now; others' changes are kept out.` : `No rule for ${arg || 'everything'} now.`);
     }
     case 'group': {
-      // kuraa-host group <name> add|admin|remove <person>
+      // kuraa group <name> add|admin|remove <person>
       const [action, who] = more;
-      if (!arg || !who || !['add', 'admin', 'remove'].includes(action ?? '')) throw new Error('Usage: kuraa-host group <name> add|admin|remove <person>');
+      if (!arg || !who || !['add', 'admin', 'remove'].includes(action ?? '')) throw new Error('Usage: kuraa group <name> add|admin|remove <person>');
       const { git, id } = await identityAt(values.dir!);
       const { key } = await asPerson(git, id, false);
       const person = await personNamed(id, who);
@@ -262,15 +262,15 @@ export async function peerCommand(argv: string[]): Promise<void> {
       return say(action === 'remove' ? `Took ${who} out of ${arg}.` : `${who} is ${action === 'admin' ? 'an admin' : 'a member'} of ${arg}.`);
     }
     case 'owner': {
-      // kuraa-host owner <person>: give the owner's role to someone in the workspace (0070); you stay an admin.
-      if (!arg) throw new Error('Usage: kuraa-host owner <person>');
+      // kuraa owner <person>: give the owner's role to someone in the workspace (0070); you stay an admin.
+      if (!arg) throw new Error('Usage: kuraa owner <person>');
       const { git, id } = await identityAt(values.dir!);
       const { key } = await asPerson(git, id, false);
       await id.adminOp({ t: 'owner', who: await personNamed(id, arg) }, key);
       return say(`${arg} is the workspace's owner now; you stay an admin. Other devices learn of it when they next meet this one.`);
     }
     case 'remove-person': {
-      if (!arg) throw new Error('Usage: kuraa-host remove-person <person>');
+      if (!arg) throw new Error('Usage: kuraa remove-person <person>');
       const { git, id } = await identityAt(values.dir!);
       const { key } = await asPerson(git, id, false);
       const who = await personNamed(id, arg);
@@ -282,7 +282,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       return say(`Took ${arg} out of this workspace, with their devices. Other devices learn of it when they next meet this one.`);
     }
     case 'remove-device': {
-      if (!arg) throw new Error('Usage: kuraa-host remove-device <name or key> (kuraa-host devices lists them)');
+      if (!arg) throw new Error('Usage: kuraa remove-device <name or key> (kuraa devices lists them)');
       const { git, id } = await identityAt(values.dir!);
       const m = (await id.members()).find((x) => x.name === arg || x.key === arg);
       if (!m) throw new Error(`No paired device called ${arg}`);
@@ -308,16 +308,16 @@ export async function peerCommand(argv: string[]): Promise<void> {
       if (!arg) {
         const p = await readPerson(file);
         say(`This computer's signing key, for you: ${signing} (${signingFile()}). It signs the commits you make here.`);
-        if (!p) return say(`You have no identity here. kuraa-host person create <your name> makes one (kept in ${file}), which vouches for your signing keys; or add this computer from the one holding yours (in the app, Settings › You › Add a device…).`);
+        if (!p) return say(`You have no identity here. kuraa person create <your name> makes one (kept in ${file}), which vouches for your signing keys; or add this computer from the one holding yours (in the app, Settings › You › Add a device…).`);
         say(`Your identity: ${p.name} ${p.id} (${file}). It vouches for this computer's key when your workspaces next sync.`);
-        if ((await recoveryState(file)) === 'here') say('Its recovery key is still on this computer: kuraa-host person recovery prints it, to keep somewhere safe.');
+        if ((await recoveryState(file)) === 'here') say('Its recovery key is still on this computer: kuraa person recovery prints it, to keep somewhere safe.');
         return;
       }
       if (arg === 'create') {
         const p = await createPerson(more.join(' '), file);
         say(`Made ${p.name}'s identity: ${p.id}, kept in ${file}.`);
         say('It vouches for this computer\'s signing key when your workspaces next sync. Add your other computers from this one (in the app, Settings › You › Add a device…).');
-        return say('Keep its recovery key somewhere safe: kuraa-host person recovery prints it.');
+        return say('Keep its recovery key somewhere safe: kuraa person recovery prints it.');
       }
       if (arg === 'recovery') {
         if (more[0] === 'saved') {
@@ -327,12 +327,12 @@ export async function peerCommand(argv: string[]): Promise<void> {
         const line = await recoveryLine(file);
         if (!line) throw new Error('Your recovery key is not on this computer: you saved it elsewhere when it was made (or this computer has no identity)');
         say(line);
-        return say('\nKeep this somewhere safe (printed, or in a password manager): with it you can recover your identity on any computer if its key is lost or stolen. Then remove it from here: kuraa-host person recovery saved');
+        return say('\nKeep this somewhere safe (printed, or in a password manager): with it you can recover your identity on any computer if its key is lost or stolen. Then remove it from here: kuraa person recovery saved');
       }
       if (arg === 'recover') {
         // As at every other door (0753: recovery.ts): the keys suggested kept, unless named (--keep); the keys offered said.
         const line = more.find((m) => m.startsWith('kuraa-recovery:'));
-        if (!line || more.some((m) => isHexKey(m))) throw new Error('Usage: kuraa-host person recover <recovery key> [--keep <signing key>]...');
+        if (!line || more.some((m) => isHexKey(m))) throw new Error('Usage: kuraa person recover <recovery key> [--keep <signing key>]...');
         const { id } = await identityAt(values.dir!);
         const keys = new PersonKeys(file);
         const here = await readPerson(file);
@@ -361,7 +361,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
         say(r.kept.length ? `Still yours: ${r.kept.map((k) => k.slice(0, 8)).join(', ')}.` : 'None of your other computers\' keys is kept: add them again from this one.');
         if (r.dropped.length) say(`Not kept (name them with --keep to keep them): ${r.dropped.join(', ')}.`);
         say('Your settings\' key and your servers are told only by the app: open Kuraa on this computer, or recover there instead.');
-        return say('A new recovery key was made: kuraa-host person recovery prints it, to keep somewhere safe. Your other computers follow it as they hear of it.');
+        return say('A new recovery key was made: kuraa person recovery prints it, to keep somewhere safe. Your other computers follow it as they hear of it.');
       }
       if (arg === 'use') {
         const { id } = await identityAt(values.dir!);
@@ -373,11 +373,11 @@ export async function peerCommand(argv: string[]): Promise<void> {
       }
       if (arg === 'revoke') {
         const key = more[0];
-        if (!key || !isHexKey(key)) throw new Error('Usage: kuraa-host person revoke <signing key> (kuraa-host devices lists them)');
+        if (!key || !isHexKey(key)) throw new Error('Usage: kuraa person revoke <signing key> (kuraa devices lists them)');
         await revokeKey(key, file);
         return say(`${key.slice(0, 8)}… is no longer yours: what it signs no longer counts as yours on each device as this reaches it (what a device already has stays yours). Each of your workspaces says so when it next syncs.`);
       }
-      throw new Error('Usage: kuraa-host person [create <name> | recovery [saved] | recover <recovery key> [<key>…] | use | revoke <key>]');
+      throw new Error('Usage: kuraa person [create <name> | recovery [saved] | recover <recovery key> [<key>…] | use | revoke <key>]');
     }
     case 'online':
       // Kept in your settings since 0422, which the command line does not keep: each of your computers' apps keeps them.

@@ -99,9 +99,10 @@ include them, to keep it tidy: Workspace settings lists them under **Not in your
 
 **A sealed workspace** ([decision 0073](../decisions/0073-encrypted-spaces.md), step 5) is read by each file's readers
 alone. Its owner seals it with **Seal…**, first under Workspace settings' **Permissions**, which says how the workspace
-is read; a sealed workspace stays sealed, and everyone in it needs Kuraa 0.30 or later to keep syncing. From then on
-the owner reads only what names them, and the workspace's servers keep its files without being able to read them
-(*Servers*). A new private file is then yours alone, and nothing is said first. The owner may still read everything,
+is read; a sealed workspace stays sealed, and everyone in it needs Kuraa 0.31 or later to keep syncing. From then on
+the owner reads only what names them, and the workspace's servers know who is in it, never what is in it: they keep its
+files and history without being able to read them, and members' computers merge each other's changes
+(*Servers*, [0757](../decisions/0757-the-workspaces-own-history-sealed.md)). A new private file is then yours alone, and nothing is said first. The owner may still read everything,
 as the workspace's rule: **I read everything in it, as its owner**, under **Permissions**. Files made after it are
 the owner's to read at once; for each file already there, its readers are asked, under **Permissions** (**Yes**,
 **No**, or all at once) or in the file's **Permissions…**, and the owner reads it once one of them says yes. The rule
@@ -284,7 +285,7 @@ saved**; and with it
 ([0753](../decisions/0753-recovery-made-simple.md), [0759](../decisions/0759-recovery-options-asked-in-a-dialog.md)),
 then does it there: a device lost or stolen (your other devices listed, where **Remove…** blocks it and recovers your
 identity in one go); someone else may have your identity (the recovery, below, with your recovery key, the same wherever
-it is done: here, signing in on a device removed, or `kuraa-host person recover`); or lost for good, with no device or
+it is done: here, signing in on a device removed, or `kuraa person recover`); or lost for good, with no device or
 server keeping it and no recovery key (a new identity in its place, below). Recovering what the old key
 signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). It first gathers your
 identity's log from your workspaces, and refuses a recovery key that was used before (use the one saved after it); it

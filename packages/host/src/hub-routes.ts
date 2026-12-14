@@ -672,7 +672,7 @@ export const SERVER_ROUTES: readonly HubRoute[] = [
     return send(res, 201, { workspace: await hub.join(invitation, progress) });
   }),
   route('GET', /^\/hub\/api\/joins\/([^/]+)$/, 'token', joinStatus),
-  // A workspace let go of (kuraa-host server remove <id>): off the list, and its copy here taken away; the server
+  // A workspace let go of (kuraa server remove <id>): off the list, and its copy here taken away; the server
   // stays in the workspace until its owner takes it out.
   route('DELETE', /^\/hub\/api\/workspaces\/([a-z0-9-]+)$/, 'add', async ({ hub, own, res, params }) => {
     const e = own.entries().find((x) => x.id === params[0]);

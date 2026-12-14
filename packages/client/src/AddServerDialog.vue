@@ -3,7 +3,7 @@
 // dialog. First your own servers (paired with you, Settings › You › Your servers): each not in the workspace yet has
 // Add, which hands it the workspace, and it joins by itself; Pair a server… takes the four words of one not paired
 // yet, which is then offered here too. Then any other server: an invite link for one server, made as the dialog opens,
-// for a week, to give to `kuraa-host server join` on it. The owner's, as adding a server always was.
+// for a week, to give to `kuraa server join` on it. The owner's, as adding a server always was.
 import { onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, HubApi, YourServer } from './api.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -20,6 +20,8 @@ const props = defineProps<{
   inWorkspace: string[];
   /** Your servers handed the workspace already, not in it yet: said to be joining. */
   handed: string[];
+  /** A sealed workspace (0073, 0757): a server added knows who is in it, never what is in it. */
+  sealed?: boolean;
 }>();
 const emit = defineEmits<{ close: []; handed: [server: YourServer] }>();
 
@@ -102,7 +104,7 @@ function escape() {
   <ModalDialog labelledby="add-server-title" @escape="escape" @backdrop="emit('close')">
     <div class="modal naming add-server" data-testid="add-server-dialog">
       <h2 id="add-server-title">{{ S.servers.addTitle }}</h2>
-      <p class="naming-hint">{{ S.servers.about }}</p>
+      <p class="naming-hint">{{ sealed ? S.servers.aboutSealed : S.servers.about }}</p>
 
       <!-- Your servers (0442): handed the workspace with nothing typed on them. -->
       <section v-if="offersYours()" class="add-server-part" data-testid="add-server-yours">

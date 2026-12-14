@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: people
 ---
 # 0073 · Sealed spaces: kept and passed on by devices that cannot read them
@@ -693,7 +693,11 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    rooms reach a server; once a server that is no one's device no longer reads that history, the same rule keeps them
    from it.
 8. **The workspace's own history sealed**, so that a server that is no one's device reads nothing but the policy, and
-   makes no merges.
+   makes no merges. *Built* by [0757](0757-the-workspaces-own-history-sealed.md): its history in packs of a space every
+   member reads, merged by members as people merge; a server's copy dropped, and pages and `/git` made only by a
+   person's device; devices' data shelves sealed with it; a personal backup a copy of its device; the key in the link
+   for joins while no member is online. Where servers are said, a sealed workspace's say *it knows who is in the
+   workspace, never what is in it* (Permissions, a server's page under People, **Add a server…**).
 
 **After 0712.** Steps 2's sealing on a reader's word, 4 and 5 change what every device judges. 0712 keeps one set of
 rules, with no version to move to, and its step 5 takes the old judging away straight after the release that carries

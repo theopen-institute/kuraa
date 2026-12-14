@@ -72,7 +72,7 @@ function agoInEnglish(ms: number, now: number): string {
 }
 
 /**
- * What tells a server of yours from another of the same name (0645): the start of its key, as `kuraa-host server key`
+ * What tells a server of yours from another of the same name (0645): the start of its key, as `kuraa server key`
  * says it there; null where its name alone does.
  */
 export const serverKeyStart = (s: { key: string; name: string }, all: readonly { key: string; name: string }[]): string | null =>

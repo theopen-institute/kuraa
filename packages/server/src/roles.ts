@@ -1,6 +1,6 @@
-// The one program, by role (docs/decisions/0099-servers.md): `kuraa-host` is a host (the app's own,
-// serving the web client), and `kuraa-host server` the same program as a server (headless, no
-// person, its own constraints). A service runs it as `kuraa-host --auto-update <its flags>`
+// The one program, by role (docs/decisions/0099-servers.md): `kuraa` is a host (the app's own,
+// serving the web client), and `kuraa server` the same program as a server (headless, no
+// person, its own constraints). A service runs it as `kuraa --auto-update <its flags>`
 // (selfupdate.ts, installServer), so the role is found after that flag, wherever it is.
 
 export interface Role {

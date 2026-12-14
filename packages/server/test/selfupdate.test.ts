@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, sign, createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
@@ -52,7 +52,7 @@ function published(version: string, key = privateKey, protocol?: number, min?: n
 
 const build = (o: Partial<ServerBuild> = {}): ServerBuild => ({ version: '0.1.0', repo: 'someone/kuraa', publicKey: PUBLIC, ...o });
 
-/** A server installed at 0.1.0, as `kuraa-host install` leaves it. */
+/** A server installed at 0.1.0, as `kuraa install` leaves it. */
 function installed(): string {
   const root = join(temp(), 'server');
   installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root, service: false, args: [] });
@@ -235,7 +235,7 @@ describe('a released server', () => {
     expect(restarted).toBe(1);
   });
 
-  it('says whether a release leaves devices on this one behind, for kuraa-host update to say so (0264)', () => {
+  it('says whether a release leaves devices on this one behind, for kuraa update to say so (0264)', () => {
     // Newer, its oldest at or below this one's: devices on this one sync with it.
     expect(leavesDevicesBehind(releaseDir('0.4.2', PROTOCOL, PROTOCOL))).toBe(false);
     expect(leavesDevicesBehind(releaseDir('0.4.3', PROTOCOL + 1, PROTOCOL))).toBe(false);
@@ -303,6 +303,49 @@ describe('a released server', () => {
     expect(readFileSync(join(root, 'kuraa-host.mjs'), 'utf8')).toContain('going back to');
     expect(markGood(root, '0.1.0')).toBe(false);
     expect(readFileSync(join(root, 'good'), 'utf8').trim()).toBe('0.1.0');
+  });
+
+  it('is run as kuraa, linked from ~/.local/bin where installed in ~/.kuraa/server; a link there of someone else’s left (0762)', () => {
+    if (process.platform === 'win32') return;
+    const home = temp();
+    const root = join(home, '.kuraa', 'server');
+    const link = join(home, '.local', 'bin', 'kuraa');
+    const install = (path: string) => installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root, service: false, args: [], platform: 'linux', home, node: process.execPath, path });
+    expect(install('/usr/bin').join('\n')).toContain('not on your PATH yet');
+    for (const name of ['kuraa', 'kuraa.cmd', 'kuraa-host', 'kuraa-host.cmd']) expect(existsSync(join(root, name))).toBe(true);
+    expect(readlinkSync(link)).toBe(join(root, 'kuraa'));
+    // Run by the link, as the shell would: the version installed.
+    expect(execFileSync(link, { encoding: 'utf8' }).trim()).toBe('0.1.0');
+    // Installed again, with that folder on the PATH: the link kept, and kuraa is what to type.
+    const said = installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root, service: true, args: ['server'], platform: 'linux', home, node: process.execPath, path: `/usr/bin:${join(home, '.local', 'bin')}` }).join('\n');
+    expect(said).toContain('Run it as kuraa');
+    expect(said).toContain('Then bring a workspace onto it: kuraa server join');
+    // A kuraa there that is not this one's is left as it is.
+    rmSync(link);
+    symlinkSync('/somewhere/else/kuraa', link);
+    expect(install('/usr/bin').join('\n')).toContain(`Left ${link} as it is`);
+    expect(readlinkSync(link)).toBe('/somewhere/else/kuraa');
+    // Installed in a folder of its own choosing: nothing linked, and it says how.
+    const other = temp();
+    expect(installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root: join(other, 'server'), service: false, args: [], platform: 'linux', home: other, node: process.execPath }).join('\n')).toContain(`add ${join(other, 'server')} to your PATH`);
+    expect(existsSync(join(other, '.local'))).toBe(false);
+  });
+
+  it('gives a server installed before 0762 its command kuraa, and the link, once a version has run well', () => {
+    if (process.platform === 'win32') return;
+    const home = temp();
+    const root = join(home, '.kuraa', 'server');
+    installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root, service: false, args: [], platform: 'linux', home, node: process.execPath, path: '' });
+    rmSync(join(home, '.local'), { recursive: true });
+    for (const name of ['kuraa', 'kuraa.cmd']) rmSync(join(root, name));
+    const said: string[] = [];
+    markGood(root, '0.1.0', { home, log: (m) => said.push(m) });
+    expect(execFileSync(join(root, 'kuraa'), { encoding: 'utf8' }).trim()).toBe('0.1.0');
+    expect(readlinkSync(join(home, '.local', 'bin', 'kuraa'))).toBe(join(root, 'kuraa'));
+    expect(said.join('\n')).toContain('its command is now kuraa');
+    // Once: not said again.
+    markGood(root, '0.1.0', { home, log: (m) => said.push(m) });
+    expect(said).toHaveLength(1);
   });
 
   it('does not put in place a release that needs a newer Node than runs it', async () => {

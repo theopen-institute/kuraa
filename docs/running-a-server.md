@@ -26,7 +26,7 @@ To keep it that way:
   workspace; deleting a workspace from the server does not delete it from them.
 - **The release key reads everything as well.** A server that updates itself runs whatever is signed
   with the release key; with every space on it, that key is trusted with everything. If that is too
-  much, install its service with `--no-auto-update` and update it yourself (`kuraa-host update`), or
+  much, install its service with `--no-auto-update` and update it yourself (`kuraa update`), or
   build releases with a key of your own (`KURAA_UPDATES`, `SERVER_SIGNING_KEY`: see the wiki's
   [Releasing](wiki/Releasing.md)).
 
@@ -66,14 +66,14 @@ but a copy of the folder elsewhere would not know.
   opened, and *ready*; while it runs, each member's device as it connects and goes, the work it brings in, and once
   an hour a line on how it stands (workspaces held, members' devices online, when work last came in, room left on
   its disk). A start that fails says why, and what to do where that is known (a port taken, one below 1024).
-- **Help:** `kuraa-host help` lists every command; `kuraa-host help server`, `kuraa-host server help join` or
-  `kuraa-host server join --help` explains one, with its options and examples.
+- **Help:** `kuraa help` lists every command; `kuraa help server`, `kuraa server help join` or
+  `kuraa server join --help` explains one, with its options and examples.
 - **Its git:** 2.38 or later, on the PATH its service has. An older one fails each merge of changes
   made on two devices at once (`git merge-tree` saying how it is used), while all else works; the
   server says so as it starts, and `server status` names the git it runs
   ([0151](decisions/0151-the-git-a-server-runs.md)). After installing a newer one,
   `systemctl --user restart kuraa`.
-- **How it stands:** `kuraa-host server status` says the release it runs, since when, how it updates,
+- **How it stands:** `kuraa server status` says the release it runs, since when, how it updates,
   the git it runs, and for each workspace whether it is in, how many members' devices are online, when work last came
   in, and how much room it takes.
 - **Metrics:** `GET /hub/api/server/metrics` on its API, with its access code as a bearer token (in
@@ -86,7 +86,7 @@ but a copy of the folder elsewhere would not know.
   being joined is in ([0477](decisions/0477-a-server-restarts-to-an-update-at-once.md)). A release that changes how devices sync is taken as any
   other: devices still on an older release update themselves
   ([0284](decisions/0284-a-server-takes-every-release.md)). To keep a server on one version, install its
-  service with `--no-auto-update` and update it by hand. `kuraa-host update` takes the latest now, for
+  service with `--no-auto-update` and update it by hand. `kuraa update` takes the latest now, for
   the next start, and says if devices on older releases will not sync with it. If a new version fails to start three times, it goes back to the last one that ran well, and
   never takes that one again. Only the service's own starts count; up to 0.13, each `kuraa-host`
   command did too (`server join`, `status`, …), so a few run while a new version waited to be started
@@ -118,9 +118,9 @@ stays in the workspace until its owner removes it.
 
 ## When its key may be in someone else's hands
 
-1. While the server runs: `kuraa-host server new-key`. It blocks its own key in every workspace it
+1. While the server runs: `kuraa server new-key`. It blocks its own key in every workspace it
    holds, at once, and says which had a member online to hear it.
-2. Stop it (`systemctl --user stop kuraa`), and run `kuraa-host server new-key` again: every
+2. Stop it (`systemctl --user stop kuraa`), and run `kuraa server new-key` again: every
    workspace's copy is deleted, and then the old key put aside in `keys-retired/`. It refuses where
    the first step did not block the key in a workspace, or no member was online to hear it there
    (else no one would know the key is no longer to be trusted): start the server again, wait until a

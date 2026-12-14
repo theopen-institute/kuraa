@@ -6,7 +6,7 @@ changes: [0401, 0108, 0073, 0222, 0227, 0248, 0256, 0724]
 # 0756 · Past versions of large files fetched when opened
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0769](0769-packs-that-leave-past-versions-out.md).
+> Changed by [0769](0769-packs-that-leave-past-versions-out.md) and [0771](0771-one-whole-copy-not-warned-of.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-14); steps 1–8 built on a branch (5b dropped), not merged: it waits for
@@ -94,7 +94,8 @@ anything go.
    the owner and admins see it). Beside how whole copies answered (5) and what could not come back (6): the whole
    copies the device knows of, servers by their kind and other devices by their `keep`, this one by its setting.
    None, it is failing; one, while the workspace has other devices, which rely on it, it is a warning. Nothing of it in
-   Settings › Host, nor anywhere else.
+   Settings › Host, nor anywhere else. *One is no longer a warning, only said in the all-well line
+   ([0771](0771-one-whole-copy-not-warned-of.md)).*
 
 ## How a device lets go and fetches (as the spike found)
 

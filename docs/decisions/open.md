@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-258 not decided and 385 left for later, in 288 records.
+258 not decided and 386 left for later, in 289 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 79
+- [Sync, history and backups](#sync-history-and-backups): 80
 - [Identity, keys and permissions](#identity-keys-and-permissions): 53
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 67
@@ -1405,6 +1405,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0769-packs-that-leave-past-versions-out.md#later)):
 
 - How long fetched versions are kept, as a setting, if asked for: 30 days for now.
+
+### [0771](0771-one-whole-copy-not-warned-of.md) One whole copy not warned of
+
+*Later* ([Later](0771-one-whole-copy-not-warned-of.md#later)):
+
+- No whole copy, only where a device let something go: The failing line shows too where every device is set to fetch when opened and none has let anything go (a device with no whole copy in reach keeps its versions).
 
 ## Identity, keys and permissions
 

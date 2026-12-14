@@ -45,9 +45,10 @@ files as they are now, and the history itself, always stay. Such a device takes 
 versions, and passes its own on to another such device ([0769](../decisions/0769-packs-that-leave-past-versions-out.md)). Changed
 back to *kept*, it fetches them all back, as it does at once for a space it no longer reads. With no such device
 reached, it keeps its past versions. Keeping a whole copy is the workspace owner's to see to: the workspace's Health
-alone says when no device is known to keep the whole history, or only one that other devices rely on, when one answered
-wrongly for what it holds, and what could not be fetched back
-([0756](../decisions/0756-past-versions-of-large-files-fetched-when-opened.md)).
+alone says which devices keep the whole history, and warns when none is known to, when one answered wrongly for what it
+holds, and what could not be fetched back
+([0756](../decisions/0756-past-versions-of-large-files-fetched-when-opened.md),
+[0771](../decisions/0771-one-whole-copy-not-warned-of.md)).
 
 ## Writing
 

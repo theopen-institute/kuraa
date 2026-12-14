@@ -89,9 +89,9 @@ test('someone invited to only read is told so, ticked by an admin to change thin
     await expect(changers.getByTestId('changes:Bo')).not.toBeChecked();
     await expect(changers.getByTestId('changes:Ada')).toBeChecked();
     await expect(changers.getByTestId('changes:Ada')).toBeDisabled();
-    // The group behind it is not among the groups, and the Default says so in words.
+    // The group behind it is not among the groups, nor the whole workspace's permission among the permissions.
     await expect(ada.getByTestId('groups')).not.toContainText('can-change');
-    await expect(ada.getByTestId('rules').getByTestId('permission:*')).toContainText('Changed by the people chosen above, and admins.');
+    await expect(ada.getByTestId('rules').getByTestId('permission-list')).toHaveCount(0);
 
     // Ticked: Bo may change it.
     await changers.getByTestId('changes:Bo').check();

@@ -14,7 +14,7 @@ import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { dataRefspec } from './data.js';
 import { askVersions, MAX_ASKED, serveVersions, VERSIONS_SERVICE, VERSIONS_VERSION, type VersionAnswer, type VersionAsked, type VersionsKind } from './pastVersions.js';
-import type { FetchVersions } from '../letGo.js';
+import type { LetGoItem, WholeCopies } from '../letGo.js';
 
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
 export const PEER_SPACES = 'refs/kuraa/peer-spaces/';
@@ -135,13 +135,17 @@ export class GitTransfer {
     return { answers, bytes };
   }
 
-  /** Where this device's past versions let go of are fetched from: the whole copies it is linked to; none, null. */
-  versionSource(): FetchVersions | null {
+  /** The whole copies this device's past versions let go of are fetched from and proved by: those it is linked to; none, null. */
+  versionSource(): WholeCopies | null {
     const any = [...this.ctx.links().values()].some((l) => l.accepted && !l.closed && this.ctx.can(l.key, 'wholeCopy'));
     if (!any) return null;
-    return async (wanted) => {
-      const { bytes } = await this.askWholeCopies('get', wanted.map(({ oid, item }) => ({ space: item.space, commit: item.commit, path: item.path, oid })));
-      return bytes;
+    const where = ({ oid, item }: { oid: string; item: LetGoItem }) => ({ space: item.space, commit: item.commit, path: item.path, oid });
+    return {
+      get: async (wanted) => (await this.askWholeCopies('get', wanted.map(where))).bytes,
+      prove: async (asked) => {
+        const { answers } = await this.askWholeCopies('prove', asked.map((a) => ({ ...where(a), word: a.word })));
+        return new Map([...answers].flatMap(([oid, a]) => (a.has && a.proof ? [[oid, a.proof] as [string, string]] : [])));
+      },
     };
   }
 

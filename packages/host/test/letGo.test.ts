@@ -6,7 +6,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { fetchingFirst, letGoListFor, NotOnDevice, type FetchVersions, type LetGoItem } from '../src/letGo.js';
+import { fetchingFirst, letGoListFor, letGoRound, NotOnDevice, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/letGo.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import type { Repository } from '../src/repository.js';
 import { whenLetGo } from '../src/heldFiles.js';
@@ -143,5 +143,98 @@ describe('versions let go of, fetched first', () => {
     expect(readFileSync(join(w.dir, 'paper.pdf')).equals(v1)).toBe(true);
     expect(git(w.dir, 'rev-parse', 'HEAD')).toBe(back);
     expect(w.fetched).toEqual([[`paper.pdf@${w.c1.slice(0, 7)}`]]);
+  });
+});
+
+describe('a round of letting go', () => {
+  /**
+   * A history with paper.pdf in three versions (the second still a peer's branch tip), a small file in two, and a
+   * space with figure.png in two; a whole copy of it all, whose answers to challenges can be made wrong.
+   */
+  function history() {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-round-'));
+    dirs.push(dir);
+    let n = 0;
+    const run = (...args: string[]) => {
+      const at = `@${1700000000 + 60 * n++} +0000`;
+      return execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at } }).trim();
+    };
+    run('init', '-q', '-b', 'main');
+    run('config', 'user.name', 'Ada');
+    run('config', 'user.email', 'ada@example.org');
+    run('config', 'gc.auto', '0');
+    const version = (files: Record<string, Buffer | string>) => {
+      for (const [f, b] of Object.entries(files)) writeFileSync(join(dir, f), b);
+      run('add', '-A');
+      run('commit', '-q', '-m', Object.keys(files).join(', '));
+      return run('rev-parse', 'HEAD');
+    };
+    const big = (k: number) => Buffer.concat([Buffer.from(`%PDF-1.7 ${k}\n`), Buffer.alloc(5000, k)]);
+    const c1 = version({ 'paper.pdf': big(1), 'small.md': 'One.\n' });
+    const c2 = version({ 'paper.pdf': big(2), 'small.md': 'Two.\n' });
+    version({ 'paper.pdf': big(3) });
+    run('update-ref', 'refs/remotes/laptop/main', c2);
+    run('checkout', '-q', '-b', 'space');
+    const f1 = version({ 'figure.png': big(4) });
+    version({ 'figure.png': big(5) });
+    run('update-ref', 'refs/spaces/abc/heads/main', 'HEAD');
+    run('checkout', '-q', 'main');
+    run('branch', '-q', '-D', 'space');
+    const id = (rev: string) => run('rev-parse', rev);
+    const whole = `${dir}-whole`;
+    dirs.push(whole);
+    cpSync(dir, whole, { recursive: true });
+    const asked: string[] = [];
+    let lying = false;
+    const blob = (oid: string) => execFileSync('git', ['cat-file', 'blob', oid], { cwd: whole });
+    const copies: WholeCopies = {
+      get: async (wanted) => new Map(wanted.map((w) => [w.oid, blob(w.oid)])),
+      prove: async (items) => {
+        for (const a of items) asked.push(`${a.item.space || '-'} ${a.item.commit.slice(0, 7)} ${a.item.path}`);
+        return new Map(items.map((a) => [a.oid, proofOf(a.word, lying ? Buffer.from('not it') : blob(a.oid))]));
+      },
+    };
+    const inner = new LibgitRepository(lg!, dir);
+    opened.push(inner);
+    return { dir, c1, f1, id, copies, asked, inner, lie: () => (lying = true) };
+  }
+  const here = (dir: string, oid: string) => {
+    try {
+      git(dir, 'cat-file', '-e', oid);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  it('lets go of past versions of large files a whole copy proves it holds, and keeps those any ref has now', async () => {
+    const h = history();
+    const [p1, p2, p3, s1] = [h.id(`${h.c1}:paper.pdf`), h.id('refs/remotes/laptop/main:paper.pdf'), h.id('main:paper.pdf'), h.id(`${h.c1}:small.md`)];
+    const fig1 = h.id(`${h.f1}:figure.png`);
+    expect(await letGoRound(h.inner, h.copies, { minBytes: 1000 })).toEqual({ versions: 2, bytes: 5011 * 2 });
+    // Each asked for where it is: its space, a commit of it that has it, and its path there.
+    expect(h.asked.sort()).toEqual([`- ${h.c1.slice(0, 7)} paper.pdf`, `abc ${h.f1.slice(0, 7)} figure.png`]);
+    expect(here(h.dir, p1)).toBe(false);
+    expect(here(h.dir, fig1)).toBe(false);
+    // A peer's branch has the second, main the third; the small file's first is under the size.
+    for (const kept of [p2, p3, s1]) expect(here(h.dir, kept)).toBe(true);
+    const list = letGoListFor(join(h.dir, '.git'));
+    expect(await list.get(p1)).toMatchObject({ type: 'blob', size: 5011, space: '', commit: h.c1, path: 'paper.pdf' });
+    expect((await list.get(fig1))?.space).toBe('abc');
+    // The challenge asked is used; the rest kept for later.
+    expect((await list.get(p1))!.challenges).toHaveLength(3);
+    // Nothing more to let go of; and what was is read again by fetching it first.
+    expect(await letGoRound(h.inner, h.copies, { minBytes: 1000 })).toEqual({ versions: 0, bytes: 0 });
+    const repo = fetchingFirst(h.inner, () => h.copies.get);
+    expect((await repo.fileAt(h.c1, 'paper.pdf'))!.subarray(0, 10).toString()).toBe('%PDF-1.7 1');
+    expect(here(h.dir, p1)).toBe(true);
+  });
+
+  it('lets nothing go where the whole copy answers a challenge wrongly', async () => {
+    const h = history();
+    h.lie();
+    expect(await letGoRound(h.inner, h.copies, { minBytes: 1000 })).toEqual({ versions: 0, bytes: 0 });
+    expect(await letGoListFor(join(h.dir, '.git')).size()).toBe(0);
+    expect(here(h.dir, h.id(`${h.c1}:paper.pdf`))).toBe(true);
   });
 });

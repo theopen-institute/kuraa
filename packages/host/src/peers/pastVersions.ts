@@ -13,7 +13,7 @@
 // path, and a version is given only where a branch of that space the asking person may read (not hidden from them,
 // as packs hide) reaches the commit, and the commit's tree has that version at that path.
 import type { Duplex } from 'node:stream';
-import { hashing } from '../crypto.js';
+import { proofOf } from '../letGo.js';
 import type { Repository } from '../repository.js';
 import { SPACES } from '../spaces.js';
 import { frame, isHidden, Reader } from './packs.js';
@@ -48,10 +48,6 @@ export interface VersionAnswer {
   proof?: string;
 }
 
-/** The answer to a challenge about `bytes`: what a device keeps before it lets them go, and a whole copy gives. */
-export function proofOf(word: string, bytes: Buffer): string {
-  return hashing('sha256').update(Buffer.from(word, 'hex')).update(bytes).digest('hex');
-}
 
 function asked(v: unknown): VersionAsked | null {
   if (!v || typeof v !== 'object') return null;

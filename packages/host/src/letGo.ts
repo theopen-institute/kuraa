@@ -12,9 +12,18 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { hashing, randomBytes } from './crypto.js';
 import type { Repository, TreeEntry } from './repository.js';
+import { SPACES } from './spaces.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+
+/** A file this large or larger has its past versions let go of where the device's setting says (0745). */
+export const LARGE_FILE_BYTES = 1 << 20;
+/** Challenges worked out for each version before it is let go of: one asked then, the rest kept for later. */
+const CHALLENGES = 4;
+/** Versions read, proved and let go of at a time. */
+const BATCH = 64;
 
 /** A version let go of: what is said of it without it, and where to ask for it. */
 export interface LetGoItem {
@@ -25,10 +34,24 @@ export interface LetGoItem {
   /** A commit of that history whose tree has it at `path`. */
   commit: string;
   path: string;
+  /** Challenges about it, worked out while it was here, to ask a whole copy now and then (each asked once). */
+  challenges?: { word: string; proof: string }[];
 }
 
 /** Versions wanted from a whole copy; the bytes of each it gives. One it cannot give is left out of the answer. */
 export type FetchVersions = (wanted: { oid: string; item: LetGoItem }[]) => Promise<Map<string, Buffer>>;
+
+/** The whole copies a device can reach now (peers/transfer.ts). */
+export interface WholeCopies {
+  get: FetchVersions;
+  /** The answer to each version's word, from a whole copy that says it has it; none where none does. */
+  prove(asked: { oid: string; item: LetGoItem; word: string }[]): Promise<Map<string, string>>;
+}
+
+/** The answer to a challenge about `bytes`: what a device keeps before it lets them go, and a whole copy gives. */
+export function proofOf(word: string, bytes: Buffer): string {
+  return hashing('sha256').update(Buffer.from(word, 'hex')).update(bytes).digest('hex');
+}
 
 /** Versions this device let go of and could not have when they were read. */
 export class NotOnDevice extends Error {
@@ -109,21 +132,21 @@ export class LetGoList {
   }
 }
 
-const sources = new Map<string, () => FetchVersions | null>();
+const sources = new Map<string, () => WholeCopies | null>();
 
 /**
  * Where a workspace's versions let go of are fetched from: its node's whole copies (peers/transfer.ts), said as the
  * node starts. The returned function takes it back (as the node closes), where no other has been said since.
  */
-export function setVersionSource(dir: string, source: () => FetchVersions | null): () => void {
+export function setVersionSource(dir: string, source: () => WholeCopies | null): () => void {
   sources.set(dir, source);
   return () => {
     if (sources.get(dir) === source) sources.delete(dir);
   };
 }
 
-/** The fetch a workspace's node gives now; null where it has no node, or no whole copy is linked. */
-export function versionSourceFor(dir: string): FetchVersions | null {
+/** The whole copies a workspace's node reaches now; null where it has no node, or no whole copy is linked. */
+export function versionSourceFor(dir: string): WholeCopies | null {
   return sources.get(dir)?.() ?? null;
 }
 
@@ -280,4 +303,78 @@ export function fetchingFirst(repo: Repository, fetch: () => FetchVersions | nul
       return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
     },
   });
+}
+
+/**
+ * One round of letting go (0745), housekeeping's: the past versions of files of `minBytes` or more that no ref's tree
+ * has now (no branch, space, peer's or Kuraa's own), found in what each commit of the workspace's branches and spaces
+ * changed, each with where a whole copy finds it (its space, that commit, its path). Each is read, its challenges
+ * worked out, and one of them asked of the whole copies: only a version one answers rightly is put in the list, and
+ * only once the list is saved is it taken out of the history's objects. Versions a merge alone brought are kept.
+ */
+export async function letGoRound(repo: Repository, copies: WholeCopies, o: { minBytes?: number } = {}): Promise<{ versions: number; bytes: number }> {
+  const min = o.minBytes ?? LARGE_FILE_BYTES;
+  const list = letGoListFor(await repo.gitDir());
+  const refs = await repo.refs();
+  // What any ref's tree has now: never let go of.
+  const held = new Set<string>();
+  for (const tip of new Set(refs.map((r) => r.oid))) for (const e of await repo.list(tip, { recursive: true, mayFail: true })) if (e.type === 'blob') held.add(e.oid);
+  // The workspace's branches ('') and each space's: where a whole copy is asked for them.
+  const spaces = new Map<string, string[]>();
+  for (const r of refs) {
+    const space = r.name.startsWith('refs/heads/') ? '' : new RegExp(`^${SPACES}([^/]+)/heads/`).exec(r.name)?.[1];
+    if (space !== undefined) spaces.set(space, [...(spaces.get(space) ?? []), r.oid]);
+  }
+  const found = new Map<string, Omit<LetGoItem, 'size' | 'type'>>();
+  for (const [space, tips] of spaces) {
+    const commits = (await repo.walk(tips)).map((c) => c.oid);
+    for (let at = 0; at < commits.length; at += 256) {
+      for (const [commit, changes] of await repo.changesOf(commits.slice(at, at + 256))) {
+        for (const c of changes) {
+          const v = c.new;
+          if (!v || !/^100(644|755)$/.test(v.mode) || held.has(v.oid) || found.has(v.oid) || (await list.get(v.oid))) continue;
+          found.set(v.oid, { space, commit, path: c.path });
+        }
+      }
+    }
+  }
+  // Their sizes, from their trees, each commit's at once; only those large enough.
+  const byCommit = new Map<string, string[]>();
+  for (const [oid, f] of found) byCommit.set(f.commit, [...(byCommit.get(f.commit) ?? []), oid]);
+  const large = new Map<string, LetGoItem>();
+  for (const [commit, oids] of byCommit) {
+    const paths = oids.map((oid) => found.get(oid)!.path);
+    for (const e of await repo.list(commit, { paths, sizes: true, mayFail: true })) {
+      const f = found.get(e.oid);
+      if (f && f.commit === commit && e.size !== undefined && e.size >= min) large.set(e.oid, { type: 'blob', size: e.size, ...f });
+    }
+  }
+  let versions = 0;
+  let bytes = 0;
+  const all = [...large];
+  for (let at = 0; at < all.length; at += BATCH) {
+    const asked: { oid: string; item: LetGoItem; word: string }[] = [];
+    for (const [oid, item] of all.slice(at, at + BATCH)) {
+      const data = await repo.read(oid);
+      item.challenges = Array.from({ length: CHALLENGES }, () => {
+        const word = randomBytes(16).toString('hex');
+        return { word, proof: proofOf(word, data) };
+      });
+      asked.push({ oid, item, word: item.challenges[0]!.word });
+    }
+    const proofs = await copies.prove(asked);
+    const confirmed = new Map<string, LetGoItem>();
+    for (const { oid, item } of asked) {
+      const [first, ...rest] = item.challenges!;
+      if (proofs.get(oid) === first!.proof) confirmed.set(oid, { ...item, challenges: rest });
+    }
+    if (!confirmed.size) continue;
+    // Listed first: a version gone and not listed would be lost to the device's reads; one listed and still here is
+    // only read from here (fetchingFirst fetches none it has).
+    await list.add(confirmed);
+    await repo.dropVersions([...confirmed.keys()]);
+    versions += confirmed.size;
+    for (const item of confirmed.values()) bytes += item.size;
+  }
+  return { versions, bytes };
 }

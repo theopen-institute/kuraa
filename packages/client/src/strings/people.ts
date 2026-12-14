@@ -250,7 +250,7 @@ export const peopleStrings = {
     folderReadAboutSealed: 'Only those chosen get this folder’s files on their devices, sealed for them: the workspace’s servers keep them but can’t read them. Whoever is added later gets them with their history; whoever is taken out keeps what they had.',
     asAbove: 'As the folder above says',
     readFromRule: (path: string, who: string[]) => `${list(who)}, as ${path} says`,
-    anyoneChoice: 'Anyone in the workspace',
+    anyoneChoice: 'Everyone in the workspace',
     cannotRead: (names: string[]) => `${list(names)} could change it but not read it: let them read it too, or leave them out.`,
     saved: 'Permissions saved.',
     everything: 'everything in the workspace',

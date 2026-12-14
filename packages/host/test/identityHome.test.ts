@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useKeyStore } from '../src/credentials.js';
-import { createPerson, deleteKeys, identityHome, identityKeyOf, IdentityKeyNeeded, identityUnderApp, personHere, readPerson, recoverPerson, recoveryLine, vouchFor } from '../src/peers/person.js';
+import { createPerson, deleteKeys, identityHome, IdentityKeyNeeded, identityUnderApp, personHere, readPerson, recoverPerson, recoveryLine, vouchFor } from '../src/peers/person.js';
 
 /** A stand-in for the system's key store: names to secrets. */
 function fakeStore() {
@@ -47,8 +47,8 @@ describe('the identity’s key, where it is kept (0454)', () => {
     const kept = onFile(file);
     expect(kept.secretKey).toBeUndefined();
     expect(kept.keyStore).toBe(`people/ada/identity/${made.publicKey.toString('hex')}`);
-    expect(readFileSync(file, 'utf8')).not.toContain(identityKeyOf(made).secretKey.toString('hex'));
-    expect(store.kept.get(kept.keyStore as string)).toBe(identityKeyOf(made).secretKey.toString('hex'));
+    expect(readFileSync(file, 'utf8')).not.toContain(made.secretKey!.toString('hex'));
+    expect(store.kept.get(kept.keyStore as string)).toBe(made.secretKey!.toString('hex'));
     // Read without its secret half (0578): only its name in the store, for an act the person starts to read it by.
     const read = (await readPerson())!;
     expect(read.secretKey).toBeNull();
@@ -66,21 +66,21 @@ describe('the identity’s key, where it is kept (0454)', () => {
 
   it('is moved out of a file from before into the key store as it is first read', async () => {
     const made = await createPerson('Bo');
-    expect(onFile(file).secretKey).toBe(identityKeyOf(made).secretKey.toString('hex'));
+    expect(onFile(file).secretKey).toBe(made.secretKey!.toString('hex'));
     const store = fakeStore();
     useKeyStore(store, () => undefined);
     identityUnderApp(true, false);
     const read = (await readPerson())!;
-    expect(read.secretKey?.equals(identityKeyOf(made).secretKey)).toBe(true);
+    expect(read.secretKey?.equals(made.secretKey!)).toBe(true);
     expect(onFile(file).secretKey).toBeUndefined();
-    expect(store.kept.get(onFile(file).keyStore as string)).toBe(identityKeyOf(made).secretKey.toString('hex'));
+    expect(store.kept.get(onFile(file).keyStore as string)).toBe(made.secretKey!.toString('hex'));
   });
 
   it('stays in its file from before under an app with no key store: the only copy is not let go of', async () => {
     const made = await createPerson('Gil');
     identityUnderApp(true, false);
-    expect((await readPerson())!.secretKey?.equals(identityKeyOf(made).secretKey)).toBe(true);
-    expect(onFile(file).secretKey).toBe(identityKeyOf(made).secretKey.toString('hex'));
+    expect((await readPerson())!.secretKey?.equals(made.secretKey!)).toBe(true);
+    expect(onFile(file).secretKey).toBe(made.secretKey!.toString('hex'));
   });
 
   it('is in memory alone under an app with no key store, never in its file', async () => {
@@ -89,7 +89,7 @@ describe('the identity’s key, where it is kept (0454)', () => {
     const made = await createPerson('Cy');
     expect(onFile(file).secretKey).toBeUndefined();
     expect(onFile(file).keyStore).toBeUndefined();
-    expect((await readPerson())!.secretKey?.equals(identityKeyOf(made).secretKey)).toBe(true);
+    expect((await readPerson())!.secretKey?.equals(made.secretKey!)).toBe(true);
   });
 
   it('is not in hand where this device has it nowhere (beside the app that keeps it): the act is the app’s (0702: no line pasted)', async () => {
@@ -116,6 +116,6 @@ describe('the identity’s key, where it is kept (0454)', () => {
     identityUnderApp(false);
     expect(identityHome()).toBe('file');
     const made = await createPerson('Eve');
-    expect(onFile(file).secretKey).toBe(identityKeyOf(made).secretKey.toString('hex'));
+    expect(onFile(file).secretKey).toBe(made.secretKey!.toString('hex'));
   });
 });

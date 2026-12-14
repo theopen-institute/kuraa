@@ -899,7 +899,7 @@ const personRoutes: Route<PersonHere>[] = [
     // Asked as Settings › You opens, not by the person: only where the key is in hand, never read from the key store (0578).
     const inHand = p && keys.identityInHand(p);
     if (!p || !inHand) throw new HttpError(409, p?.inStore ? 'Your identity’s key is read only for something you do yourself' : 'Your identity is not kept on this device');
-    const unlocked = { ...p, secretKey: inHand.secretKey };
+    const unlocked = p;
     let proof: string;
     try {
       proof = keys.keyNameFor(unlocked, key, name.trim(), server ?? null);

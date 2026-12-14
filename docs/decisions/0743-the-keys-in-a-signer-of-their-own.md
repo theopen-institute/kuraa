@@ -112,7 +112,9 @@ signer refuses. So what it is asked, and what it shows before signing, are what 
      *First part built:* this device's signing and box keys are handed to the signer as they are read and kept by the
      host as their public halves alone (`HeldKey`), a server device's let go of as it stops; a key to sign with is typed
      as one, its secret only where the host still has it, and the keys the host keeps on purpose (each workspace's link
-     key) are typed apart (`SecretPair`). Still to come: the identity's key, its recovery and backup keys and the keys
+     key) are typed apart (`SecretPair`). *Second part built:* the identity's key, read from the key store for an act you
+     start, is handed to the signer for that act alone and let go of as the last act holding it ends; what signs as
+     the identity in it names the key by its public half. Still to come: its recovery and backup keys and the keys
      derived from them, and the reading itself moved into the signer, so that the app's reads the store (step 2).
 2. **The desktop app's signer**, in Rust: Ed25519, the box (X25519 sealed boxes), XChaCha20-Poly1305 and HKDF as
    libsodium makes them, checked against the host's by shared test vectors. The host stops reading keys from the store.

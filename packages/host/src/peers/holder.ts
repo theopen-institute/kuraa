@@ -372,7 +372,7 @@ async function letGo(p: Person, events: KeyEvent[], file: string): Promise<Perso
   if (inHand && state.current !== was && !(await vouchedHere(file))) {
     const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
     const box = (await boxKeys(file)).publicKey.toString('hex');
-    await writePrivate(vouchedFile(file), JSON.stringify(vouchFor({ ...p, secretKey: inHand.secretKey }, signing, p.name, { box })));
+    await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing, p.name, { box })));
   }
   const same = state.current === was;
   const q: Person = { name: p.name, id: p.id, events: state.events, publicKey: Buffer.from(state.current, 'hex'), secretKey: same ? p.secretKey : null, ...(same && p.inStore ? { inStore: p.inStore } : {}) };

@@ -81,6 +81,8 @@ export interface IdentitySigner {
   name: string;
   events: KeyEvent[];
   secretKey: Buffer | null;
+  /** The identity's key held by the signer for the act in hand (0743: unlocked), where its secret is not in `secretKey`. */
+  key?: SigningKey | null;
   /** Where the identity's secret is not here (0473 W1): this device's signing key and the identity's vouch for it. */
   device?: { key: SigningKey; vouched: Vouched } | null;
 }
@@ -330,7 +332,8 @@ const deviceProofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer
  * it is here, else by this device's own key, vouched for (0473 W1); IdentityKeyNeeded where neither.
  */
 export function identityProof(hash: Buffer, who: IdentitySigner): AsIdentity {
-  if (who.secretKey) return { name: who.name, events: who.events, proof: signHex('identity', { publicKey: who.secretKey.subarray(32), secretKey: who.secretKey }, proofMessage(hash, who.name)) };
+  const own = who.key ?? (who.secretKey ? { publicKey: who.secretKey.subarray(32), secretKey: who.secretKey } : null);
+  if (own) return { name: who.name, events: who.events, proof: signHex('identity', own, proofMessage(hash, who.name)) };
   const d = who.device;
   if (!d || d.vouched.held) throw new IdentityKeyNeeded();
   const key = (d.key.publicKey ?? d.key.secretKey!.subarray(32)).toString('hex');

@@ -1,15 +1,17 @@
 <script setup lang="ts">
 // Settings › Workspace, Health (0744): how the workspace stands, its first part, for its owner and admins. One line
-// when all is well; else a line for each thing wrong, the failing first, each that People tells in full going there.
+// when all is well; else a line for each thing wrong, the failing first, each that People tells in full going there;
+// and, quietly, what carried it to this version since Kuraa started (0754).
 // The facts are its section's, read as it opens (workspaceHealth.ts).
 import { computed } from 'vue';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
-import { allWell, healthLines, type HealthFacts, type HealthLine } from './workspaceHealth.js';
+import { allWell, carriedLine, healthLines, type HealthFacts, type HealthLine } from './workspaceHealth.js';
 
 const props = defineProps<{ facts: HealthFacts | null }>();
 
 const lines = computed(() => (props.facts ? healthLines(props.facts) : []));
+const carried = computed(() => (props.facts ? carriedLine(props.facts) : null));
 
 /** The part a line is told in full in, brought into view. */
 function show(line: HealthLine) {
@@ -28,6 +30,7 @@ function show(line: HealthLine) {
         <button v-if="l.where" type="button" class="link" @click="show(l)">{{ S.health.see }}</button>
       </li>
     </ul>
+    <p v-if="carried" class="pref-hint" data-testid="health-carried">{{ carried }}</p>
   </fieldset>
 </template>
 

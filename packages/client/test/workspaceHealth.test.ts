@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PeersInfo, WorkspaceHealthInfo } from '../src/api.js';
 import { S } from '../src/strings.js';
-import { allWell, BASES_A_DAY, FAST_FLOOR, healthLines, seesHealth, type HealthFacts } from '../src/workspaceHealth.js';
+import { allWell, BASES_A_DAY, carriedLine, FAST_FLOOR, healthLines, seesHealth, type HealthFacts } from '../src/workspaceHealth.js';
 
 type Info = Extract<PeersInfo, { enabled: true }>;
 type Device = Info['devices'][number];
@@ -62,6 +62,20 @@ describe('a workspace’s health', () => {
     expect(healthLines(facts({ counted: counted({ lastDay: 300, weekBefore: 20 }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.recordsFast(300, 20) }]);
     expect(healthLines(facts({ counted: counted({ lastDay: 300, weekBefore: 400 }) }), NOW)).toEqual([]);
     expect(healthLines(facts({ counted: counted({ order: { records: 66, settled: 66, repeats: 48 } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.repeats(48) }]);
+  });
+
+  it('says what could not be brought up to this version as a delayed line, and what was, quietly beneath (0754)', () => {
+    const carries = [
+      { id: 'a', record: '0750', what: 'its base begun', at: NOW, carried: true },
+      { id: 'b', record: '0753', what: 'its keys named', at: NOW, carried: false, why: 'the disk is full' },
+      { id: 'c', record: '0753', what: 'its old file read', at: NOW, carried: true },
+    ];
+    const f = facts({ counted: { ...counted(), carries } });
+    expect(healthLines(f, NOW)).toEqual([{ level: 'delayed', text: S.health.notCarried('its keys named', 'the disk is full') }]);
+    expect(carriedLine(f)).toBe(S.health.carried('its base begun; its old file read'));
+    // A host from before 0754 says none; nothing carried, nothing said.
+    expect(carriedLine(facts())).toBeNull();
+    expect(carriedLine(facts({ counted: { ...counted(), carries: [] } }))).toBeNull();
   });
 
   it('is seen by the owner and admins, and by anyone where there is no policy or no syncing', () => {

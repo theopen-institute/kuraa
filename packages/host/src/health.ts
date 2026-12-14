@@ -2,13 +2,14 @@
 // Settings › Workspace's Health and How it is kept, its owner's and admins': its records by kind (as this device holds
 // them, as the base's order holds them, and how many came lately), the records the order holds more than once, its
 // bases (when the first began, how often one began again); its history's versions (since when, lately, by whom); its
-// folder's files by kind, and the largest. Facts alone: what is wrong among them is the page's to say, as the sync
+// folder's files by kind, and the largest; what was carried in it to this version (0754). Facts alone: what is wrong among them is the page's to say, as the sync
 // light's warnings are (syncTrouble.ts). Read as asked, never kept.
 import { lstat, opendir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
 import { recordKey, type MemberRecord, type RecordKind } from './peers/records.js';
 import type { BaseOrder } from './peers/recordStore.js';
 import type { Repository } from './repository.js';
+import { carriedIn, type Carried } from './carries/index.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -66,6 +67,8 @@ export interface WorkspaceHealth {
   /** Null where it could not be read. */
   history: HistoryHealth | null;
   files: FilesHealth | null;
+  /** What carried it to how this version has it (0754) since Kuraa started here, and what could not be. */
+  carries: Carried[];
 }
 
 /** The records of a workspace counted, as this device holds them and as its base's order does. */
@@ -214,5 +217,5 @@ export async function workspaceHealth(o: {
     historyHealth(o.repo, now),
     filesHealth(o.dir),
   ]);
-  return { records, history, files };
+  return { records, history, files, carries: carriedIn(o.dir) };
 }

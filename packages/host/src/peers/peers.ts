@@ -785,6 +785,11 @@ export class Peers {
     return this.members.mayComeBack();
   }
 
+  /** Whether your settings wait, since the 0.29 releases, to be started in place by this device (0750). */
+  mayStartLate(): Promise<boolean> {
+    return this.members.mayStartLate();
+  }
+
   /** Your settings, waiting since the 0.29 releases, started in place (0750). */
   startLate(): Promise<boolean> {
     return this.members.startLate();

@@ -15,7 +15,7 @@ long as it is useful, plainly marked for where and when it applies, and be dropp
 
 Two kinds, kept two ways.
 
-## Carries: what moves a device's state forward (proposed)
+## Carries: what moves a device's state forward
 
 What makes or changes state so that it is as the new version has it (files, keys, records, statements, a workspace's
 base) is a *carry*, in a folder of its own (`packages/host/src/carries/`), one file each, listed in one place. Each says:
@@ -32,6 +32,18 @@ A runner calls each where it applies and says what it carried in the log; a work
 ([0744](0744-a-workspaces-health-in-settings-workspace.md)) says what was carried there, and what could not be. A carry stays until it is
 dropped by hand (its `until`, where it has one, says when it may be: below); its tests set up the old state, and check
 it carried, twice.
+
+As built (step 2): a carry asked again after it carried, and still needed, could not carry, and is said so; one that
+throws is said so with what it threw, and the next go on. One run at a time in a place, asked again meanwhile, runs once
+more after it. The device's run as each person's hub starts, before their workspaces open; a workspace's as its host has
+started (a server's too); your settings' as their store opens where this process keeps it, and again as it changes (a
+computer of yours on an older version may have written it); the holder's once in each act, the first time the
+identity's key is had in it (`whileIdentityHeld`, where the key store's is read, or in hand from its file), so what they
+sign with it must be what any act's words permit (signerActs.ts), as this device's own vouch is. What was carried is
+kept in the process, since Kuraa started: Health says it quietly beneath its lines, and what could not be as a delayed
+line, tried again as the workspace next opens. `node scripts/transitions.mjs --check` (pnpm lint) holds the list to the
+folder: each file listed once, its id its file's name, a record there is, its version and scope, and one with an
+`until` marked TRANSITION with the same.
 
 ## Old forms read: marked where they are read
 
@@ -58,8 +70,9 @@ hold only a transition's code are marked too, and go with it. A carry is marked 
 ## Steps
 
 1. The markers, the list, lint and the release's reminder. *Built.*
-2. Carries: the folder, the list, the runner at each place, the log and Health lines; a carry's tests. Then what
-   carries devices now, written elsewhere, moved into it as each is next changed.
+2. Carries: the folder, the list, the runner at each place, the log and Health lines; a carry's tests. *Built.* Then what
+   carries devices now, written elsewhere, moved into it as each is next changed: the first, your settings waiting since
+   the 0.29 releases started in place ([0750](0750-your-settings-started-late-in-place.md)), `settings-started-late`.
 
 ## Not marked
 

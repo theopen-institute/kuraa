@@ -2,7 +2,7 @@
 // read as the section opens (who is in it and how it syncs, its rules, its online copies, and what it is made of,
 // counted by its host), and what among them is wrong, a line each. What keeps it from syncing is the sync light's
 // (syncTrouble.ts, 0666), said here as there; the rest is what People says where it is, and what only the counts show:
-// records growing unusually fast, or put in the order again. Nothing here is kept or watched: read again as asked.
+// records growing unusually fast, or put in the order again; and what could not carry it to this version (0754). Nothing here is kept or watched: read again as asked.
 import { shallowRef, type ShallowRef } from 'vue';
 import type { HostApi, PeersInfo, RulesInfo, SyncTargetInfo, WorkspaceHealthInfo } from './api.js';
 import { time } from './labels.js';
@@ -73,7 +73,15 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     if (r.lastDay >= FAST_FLOOR && r.lastDay > r.weekBefore) out.push({ level: 'delayed', text: S.health.recordsFast(r.lastDay, r.weekBefore) });
     if (r.order?.repeats) out.push({ level: 'delayed', text: S.health.repeats(r.order.repeats) });
   }
+  // What could not carry it to how this version has it (0754): tried again as it next opens.
+  for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));
+}
+
+/** What carried it to how this version has it since Kuraa started (0754), in a line; null where nothing did. Not wrong: said quietly. */
+export function carriedLine(f: HealthFacts): string | null {
+  const done = (f.counted?.carries ?? []).filter((c) => c.carried);
+  return done.length ? S.health.carried(done.map((c) => c.what).join('; ')) : null;
 }
 
 /** The line said when all is well: how many of its devices are connected, its changes settled, its versions. */

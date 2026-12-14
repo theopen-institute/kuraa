@@ -60,6 +60,11 @@ export interface PersonScope {
    */
   keepServerDevice?(line: { name: string; key: string; at: string }): Promise<void>;
   /**
+   * Your server device on the server whose key this is opened by this device, for a while (0073, step 4b): for work that
+   * waits for it. None on a host on its own.
+   */
+  openServerDevice?(serverKey: string): Promise<{ until: number }>;
+  /**
    * The server keeping your identity, by name, where it gives you this workspace (its own id) to keep (0698): not left
    * from your app while it keeps your identity. Null where none does.
    */

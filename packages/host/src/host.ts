@@ -1344,6 +1344,21 @@ export class Host {
     return record;
   }
 
+  /**
+   * Your server device opened for work waiting for it (0073, step 4b; its Decided, 7), where `device` is one: by this
+   * device, as yours, for a while; it then takes what waits as it comes online. Said where it is not opened.
+   */
+  private async openServerDeviceFor(device: string): Promise<void> {
+    const server = await this.peers?.node.identity.serverOfDevice(device).catch(() => null);
+    if (!server || !this.person.openServerDevice) return;
+    try {
+      const { until } = await this.person.openServerDevice(server);
+      this.log(`your server device opened for a run that waits for it, until ${new Date(until).toISOString()}`);
+    } catch (e) {
+      this.log(`your server device not opened for a run that waits for it: ${(e as Error).message}`);
+    }
+  }
+
   /** The ids of a document's runs this host asked other devices for (0368), as its pages are told them. */
   askedOf(path: string): string[] {
     return [...(this.asked.get(path) ?? [])];
@@ -1365,7 +1380,10 @@ export class Host {
     const later = (await this.peers.runningFor(run.language, run.path))[0];
     if (later && this.peers.waitingRuns) {
       const engine = later.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])).find((e) => e.handles.includes(run.language));
-      return { record: this.askedHere(run.path, await this.peers.waitingRuns.add({ ...run, id: run.id ?? newRunId() }, by, engine?.id ?? run.language, later.name)) };
+      const record = await this.peers.waitingRuns.add({ ...run, id: run.id ?? newRunId() }, by, engine?.id ?? run.language, later.name);
+      // Your server device, shut while you are away (0073, step 4b): asked to open for it, which it does for this device.
+      if (later.own) void this.openServerDeviceFor(later.key);
+      return { record: this.askedHere(run.path, record) };
     }
     // None ever said it would: who could (one that runs it for others only), or that none does.
     return { why: (await this.whoRuns([run.language])) ?? `No device in this workspace runs ${run.language.toUpperCase()} chunks for this one. A server or a computer with Podman can, once whoever runs it turns that on.` };

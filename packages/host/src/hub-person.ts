@@ -124,6 +124,11 @@ export class HubPerson {
     deviceName: async () => (await this.p.deviceName()).name,
     accountServer: () => this.p.accountServer(),
     keepServerDevice: async (line) => void (await this.p.servers()?.keepDevice(line)),
+    openServerDevice: async (serverKey) => {
+      const servers = this.p.servers();
+      if (!servers) throw new Error('This computer keeps no servers of yours');
+      return servers.openDevice(serverKey);
+    },
     keptBy: (workspace) => this.p.keptBy(workspace),
     ownedAlone: (id) => this.ownedAlone(id),
   };

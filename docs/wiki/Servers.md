@@ -242,7 +242,11 @@ is open on the server. It stops a quarter of an hour after its last page closes,
 under way (a run, a render, a copy): that runs to its end, a day at most, and then it stops
 ([0710](../decisions/0710-work-on-your-server-runs-to-its-end.md)). As it stops, its copy of their work (their
 workspaces and history, their settings, their credentials) is sealed by the same keys and its plain copy deleted, then
-opened again as they come back ([0073](../decisions/0073-encrypted-spaces.md), step 4b). A copy a crash left plain stays
+opened again as they come back ([0073](../decisions/0073-encrypted-spaces.md), step 4b). A computer of theirs can open
+it too, with no browser: as it stops, the server device seals its key to each of their devices, and their computer
+opens that and gives it back. Their computer does so itself when a run of theirs waits for a device that can run it:
+on a server started with `--engine` (and `--env`, `--max-run`), their server device runs their own code with the
+server's engines, whatever `--run-for` says for its members. A copy a crash left plain stays
 plain until they next come back and leave. So a passkey must be one that gives a PRF: one kept by a recent Safari, Chrome, Edge or
 Firefox, by a phone, or by a password manager that supports it; another is refused, and a server device from before is sealed
 by the first such passkey that signs in or is added (its other sessions are signed out). There is no way back in by

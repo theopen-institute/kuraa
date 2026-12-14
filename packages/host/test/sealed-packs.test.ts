@@ -2,7 +2,6 @@
 // log of its own, which the other readers' devices carry on the link and take in, beside plain git, on refs of their own:
 // the same commits plain git brings. Nothing of the space is on the disk of the log's store as it was written.
 import { describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -331,10 +330,10 @@ describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
   }, 150_000);
 });
 
-describe('packs on a personal backup (0073, step 4c)', () => {
-  it('keep a space’s sealed packs on a git server, from which its other reader takes them in with no device of the space online', async () => {
+describe('a personal backup, a copy of its device (0757, step 4; was 0073 step 4c)', () => {
+  it('holds the spaces its person reads plain, as the branches, from which their other device takes them in with no device of the space online', async () => {
     // One backup in the settings both devices keep (as one person's computers share theirs), and spaces by sealed packs
-    // alone: what Bo's device gets of the space, it gets by Ada's log.
+    // alone between the devices: what Bo's device gets of the space while Ada's is away, it gets from the backup.
     const store = memoryBackups();
     const each = { net: { spacesSealedOnly: true }, ...withBackups(store) };
     const { a, b, dirA, dirB } = await pair(each, each);
@@ -348,31 +347,23 @@ describe('packs on a personal backup (0073, step 4c)', () => {
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nThe surprise party is on Friday.\n' }) })).status).toBe(201);
     expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada, bo] }) })).status).toBe(200);
     const spaceRef = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
-    const space = /^refs\/spaces\/([0-9a-f]{32})\/heads\/main$/.exec(spaceRef)![1]!;
     await until(() => !!refOr(dirA, spaceRef) && refOr(dirB, spaceRef) === refOr(dirA, spaceRef), 30_000, 'the space on Bo’s device');
-    // Ada's log on the backup, by her device's sync: on a ref of its own, the space's branches never pushed.
-    const onBackup = () => git(bare, 'for-each-ref', '--format=%(objectname)', `refs/kuraa/packs/${space}/`);
-    await until(async () => (await a.host.syncNow()).ok && !!onBackup(), 30_000, 'Ada’s log on the backup');
-    const before = onBackup();
+    // The space on the backup by Ada's device's sync, as her device has it: its branch, plain.
+    await until(async () => (await a.host.syncNow()).ok && refOr(bare, spaceRef) === refOr(dirA, spaceRef), 30_000, 'the space on the backup');
 
     // Bo's device goes away. Ada changes the plan; her device's sync puts the change on the backup; then hers goes too.
     await b.close();
     hosts.splice(hosts.indexOf(b), 1);
     writeFileSync(join(dirA, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Ada brings lanterns.\n');
     await a.host.serial(() => a.host.commitPaths(['plan.md'], 'Lanterns'));
-    await until(async () => (await a.host.syncNow()).ok && onBackup() !== before, 30_000, 'Ada’s change on the backup');
     const tip = refOr(dirA, spaceRef);
+    await until(async () => (await a.host.syncNow()).ok && refOr(bare, spaceRef) === tip, 30_000, 'Ada’s change on the backup');
     await a.close();
     hosts.splice(hosts.indexOf(a), 1);
 
-    // Sealed there: no ref of a space, and no block holding the plan, its commit or a branch's name.
-    expect(git(bare, 'for-each-ref', 'refs/spaces/')).toBe('');
-    const blobs = git(bare, 'ls-tree', '-r', '--format=%(objectname)', onBackup()).split('\n');
-    expect(blobs.length).toBeGreaterThan(2);
-    for (const blob of blobs) {
-      const bytes = execFileSync('git', ['cat-file', 'blob', blob], { cwd: bare });
-      for (const plain of ['lanterns', 'Friday', tip, '"refs"']) expect(bytes.includes(plain)).toBe(false);
-    }
+    // Plain there, as on her device: whoever reads the backup reads the plan. No sealed log put on it.
+    expect(git(bare, 'show', `${spaceRef}:plan.md`)).toContain('lanterns');
+    expect(git(bare, 'for-each-ref', 'refs/kuraa/packs/')).toBe('');
 
     // Bo's device back, with no device of the space online: its sync takes Ada's change in from the backup alone.
     const b2 = await start(dirB, each);

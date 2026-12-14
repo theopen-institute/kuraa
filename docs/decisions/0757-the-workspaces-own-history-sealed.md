@@ -134,6 +134,16 @@ say less (corrected with step 6).
 4. **Backups and shelves** (*What it decides*, 6 and 7): shelves in the everyone-space's packs; a backup given the
    branches of spaces its person reads in plain, and the carried logs sealed from a full-history device; the key in
    the link (4).
+   - *Shelves, built:* each device's own shelves in its log of the everyone-space (the envelope's `data`, beside
+     `refs`), taken from a log's sealed refs (`…/data/<shelf>/<device>`) as a fetch's are, each checked by who signed it
+     (`DeviceData.adopt`, given where they are). A server of a sealed workspace is told none, fetches none, is sent no
+     live data, and lets go of those it held with its branches. Test: `sealed-packs` (0757, step 4), shelves by the
+     packs alone.
+   - *Backups, built in part:* the spaces its person reads pushed plain with the branches (`refs/spaces/…`), fetched to
+     `refs/kuraa/backup-spaces/<remote>/` and brought in as their own device's work (`Integrator.bringInFrom`); no log
+     put on a backup any more (`backupRefs` gone), those put there before still taken in (`fromBackup`, a transition
+     until 0.33). Said where a backup is added (Personal backup's words). Test: `sealed-packs` (a personal backup, a
+     copy of its device), which replaces 4c's. *Not built:* the carried logs on a backup (*Later*).
 5. **Said**: the server page and Permissions say *it knows who is in the workspace, never what is in it* once it holds;
    the wiki (*Servers*, *Keys and codes*, *Backups*); 0073's step 8 marked built.
 
@@ -142,6 +152,12 @@ all sealed.
 
 ## Later
 
+- **The logs a full-history device carries, on its person's backup** (*What it decides* 7). A backup holds a log as its
+  sealed blocks (0073 step 4c), which a reader opens and takes one by one; a carrier cannot open them, and passes a log
+  on only with the proofs its core signs its blocks with, which a backup does not hold. So a computer restored from a
+  backup could not carry what the backup held of them, which was their only use. Built once a backup can hold a log's
+  core as it is stored (its blocks with their tree and signature), or not at all: a restored computer fetches them
+  again from the carriers, as one new to the workspace does.
 - **The partial clones thread's refinements** (0756), for its record, not this one: places in the everyone-space's logs
   for past versions let go of; carriers never trimming a log below a device's places; and what a device let go of
   fetched back before it stops reading a space. (Which devices keep full history needs no word of its own: an asker

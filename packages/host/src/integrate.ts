@@ -10,6 +10,7 @@ import { bringByRef, commitInTheWay } from './bring-in.js';
 import { needed } from './committer.js';
 import { readText, renameOver, writeAtomic } from './files.js';
 import type { Host } from './host.js';
+import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
 import { fileSeen, leads, noteBase, type RoomRecord, type RoomTable } from './room-records.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
@@ -27,7 +28,7 @@ export interface IntegratorPort {
 
 /** Work brought in, and merges made. */
 export class Integrator {
-  constructor(private readonly host: Pick<Host, 'merge' | 'integrate' | 'bringBranch' | 'git' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
+  constructor(private readonly host: Pick<Host, 'merge' | 'integrate' | 'bringBranch' | 'bringSpace' | 'git' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
 
   /** How this host merges as every device does (merging.ts: mergeJudged), reading files with its document types. */
   private judged(): JudgedMerge {
@@ -178,6 +179,21 @@ export class Integrator {
         const branch = ref.slice(prefix.length);
         const outcome = this.host.peers ? await this.host.peers.asOwnDevice(() => this.host.bringBranch(branch, ref)) : await this.host.bringBranch(branch, ref);
         if (branch === current) said = `/${branch}${describeOutcome(outcome)}`;
+      }
+      // Its spaces (0757: a backup holds those its person reads, plain): each this device's person reads, brought in as
+      // a device's of theirs is, judged as one of their own devices' work. One that fails holds up none of the others.
+      const node = this.host.peers?.node;
+      if (node) {
+        const at = BACKUP_SPACES(name);
+        for (const { name: ref } of await this.host.git.refs(at)) {
+          const m = /^([0-9a-f]{32})\/heads\/(.+)$/.exec(ref.slice(at.length));
+          if (!m || node.spaceAccess(node.myKey, m[1]!) !== 'read') continue;
+          try {
+            await this.host.peers!.asOwnDevice(() => this.host.bringSpace(m[1]!, m[2]!, ref));
+          } catch (e) {
+            this.host.log(`backup ${name}: a space's ${m[2]} not brought in: ${(e as Error).message}`);
+          }
+        }
       }
       return said;
     });

@@ -68,7 +68,7 @@ describe('finding each other, and what it costs (0050)', () => {
     const link = await a.host.peers!.inviteLink({ hours: 24, once: false });
     const l = decodeLink(link);
     const secret = git(dirA, 'config', 'kuraa.secret');
-    expect(l.workspace.secret).toBeNull();
+    expect(l.workspace).not.toHaveProperty('secret');
     expect(Buffer.from(link.slice('kuraa-invite:'.length), 'base64url').toString()).not.toContain(secret);
     const on = () => [...(a.host.peers!.node as unknown as { discoveries: Map<string, unknown> }).discoveries.keys()];
     expect(on()).toContain(l.topic);

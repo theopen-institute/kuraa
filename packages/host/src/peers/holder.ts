@@ -45,6 +45,7 @@ export interface XwingAsked {
   proof: string;
 }
 
+// TRANSITION(0755, until 0.32): a request with no X-Wing key, from a Kuraa from before, read (its key named later, in an act on the holder)
 /**
  * A device's request (deviceRequest), read; refused where it is not one. Its X-Wing key (0755) only with its word for
  * it, which holds: one from a Kuraa from before has none, and is named later (in an act on the holder).

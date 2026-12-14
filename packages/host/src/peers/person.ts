@@ -511,6 +511,7 @@ async function vouchOwn(p: Person, file: string): Promise<void> {
   // As a device, naming its box key (0702); made again where an older one does not.
   const box = (await boxKeys(file)).publicKey.toString('hex');
   const now = await vouchedHere(file);
+  // TRANSITION(0713, until 0.31): a vouch from before numbering, or naming no box (0702), made again: those clauses go
   // Numbered (0713): one from before made again, past the number of the one kept.
   if (now && now.id === p.id && now.personKey === p.publicKey.toString('hex') && now.name === p.name && !now.held && now.box === box && now.n !== undefined) return;
   await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing, p.name, { box, after: now?.n })));
@@ -874,6 +875,7 @@ export async function renewDeclined(file = personFile()): Promise<void> {
   await writePrivate(renewDeclinedFile(file), JSON.stringify({ next: lastNext(p) }));
 }
 
+// TRANSITION(0702, until 0.31): renewing an identity whose log names no backup key, with renewDeclined and Settings › You's prompt
 /** Whether Settings › You asks to renew the identity (0702, 3d): held here, its log naming no backup key, and not declined (0736). */
 async function renewAsked(p: Person, file: string): Promise<boolean> {
   return holdsIdentity(p) && backupNamed(p.events) === null && (await markOf(renewDeclinedFile(file))) !== lastNext(p);

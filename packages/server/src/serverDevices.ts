@@ -304,6 +304,7 @@ export class ServerDevices {
     return null;
   }
 
+  // TRANSITION(0709, until 0.31): a server device from before 0709 sealed; its being made stays (check none is still unsealed first)
   /** The server device's secrets still in their files moved into its sealed store: as it is made, or as a server device from before 0709 is sealed. */
   private async sealKeys(id: string, vault: Buffer): Promise<void> {
     const dir = this.dir(id);

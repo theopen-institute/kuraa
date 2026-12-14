@@ -47,11 +47,12 @@ A server is in a workspace as itself, not as anyone's computer
 on while people are apart; it reads everything in the workspace, as its owner does, files only some
 people read too ([decision 0110](../decisions/0110-the-owner-reads-everything.md)), and changes
 nothing. In a workspace its owner has sealed (**Seal…**, under Workspace settings' **Permissions**: *Working
-together*), a server reads none of those files: it lets go of those it held, and keeps and passes on their readers'
-sealed changes without being able to open them, as members' computers do too there
-([decision 0073](../decisions/0073-encrypted-spaces.md), steps 4 to 6);
-its page under People says so. It still reads the files everyone in the workspace reads, until those are sealed too
-(0073's step 8). Only the workspace's owner adds one: **Add a server…**, at the foot of Workspace settings'
+together*), a server knows who is in the workspace, never what is in it: it lets go of what it held, the workspace's
+own files and history among them, and keeps and passes on members' changes sealed, without being able to open them, as
+members' computers do with the files they do not read ([decision 0073](../decisions/0073-encrypted-spaces.md), steps 4
+to 6; [0757](../decisions/0757-the-workspaces-own-history-sealed.md)). It still knows who the people are, their names and
+devices, the groups and who reads each file, and when something changes. Members' computers merge each other's changes
+there, as people do; the server merges nothing. Its page under People says so, and so does **Add a server…**. Only the workspace's owner adds one: **Add a server…**, at the foot of Workspace settings'
 **Servers** (beside **Invite people…** under People, while there is no server yet), offers the servers paired with
 you (below) and makes an invite link for any other server
 ([decision 0507](../decisions/0507-add-a-server-one-dialog.md)).
@@ -187,7 +188,7 @@ people and leaves; making admins, taking them off and handing on the owner's rol
 identity. No secret for a role is kept, so taking someone off ends what all their devices can do at once. The server keeps its owner and admins in `people.json`.
 
 Before running one for others, read [Running a server](../running-a-server.md): what it holds
-(everything, every space too), who can read it, what to back up, and what to do when its key or its
+(everything, every space too, but in a sealed workspace nothing it can read), who can read it, what to back up, and what to do when its key or its
 disk is lost.
 
 From the repository, `pnpm server` is the same (`pnpm server join …`, `pnpm server list`,
@@ -441,5 +442,7 @@ A server with `--web-domain` also serves the pages its workspaces' members publi
 page of it as it is now, at `https://<domain>/p/<id>`, read with no account; it stays as it was until
 **Update page**, and **Unpublish** takes it away for good. Whoever may say who reads a file
 may publish it: an admin for the workspace's own files, whoever chose a space's readers (or the owner) for
-a file in one. Markdown documents only, for now: a server runs no code. A page runs nothing and asks search
+a file in one. In a sealed workspace the server holds nothing to make a page from: one of a reader's server devices on
+it (above) makes it while it runs, and until one does the page says to try again later. Nor does a server serve a
+sealed workspace's repository over git (`/git`). Markdown documents only, for now: a server runs no code. A page runs nothing and asks search
 engines to pass it by.

@@ -31,9 +31,18 @@ seal to devices against a quantum computer, and then let carriers keep lockboxes
 - **Established code, not Kuraa's own:** `@noble/post-quantum` in the host (its `ml_kem768_x25519` is X-Wing), the
   RustCrypto `x-wing` crate in the app's signer; the host's and the app's checked against each other by the signer's
   shared vectors, and each against the draft's own.
-- **Named by the device itself.** A computer's signing key, which its person's identity vouches for, signs its X-Wing
-  key, as it signs its box key for your settings (0454's `kuraa-box`). No identity's holder need be online for a device
-  to name it, so it is named as each device first runs the release.
+- **Named by your identity, as box keys are.** A device's word about its own key is not enough
+  ([0708](0708-four-holes-in-the-identity-closed.md): whoever took a device's signing key could name a key of theirs).
+  So your identity's statement for each device names its X-Wing key too (`kuraa-device-3`), as it names its box key.
+  The holder states its own at once (0743's `own`). Your other devices say their X-Wing keys in your settings, as they
+  say their box keys, and the holder asks you once to confirm them all (the owner, 2026-12-14: one confirmation, *"1 is
+  good"*), so a faulty host cannot have your identity name a key of someone else's (0743). In Settings › You, among
+  your devices: **Stronger keys for your devices**: *MacBook, iPhone and kuraa.example have made stronger keys. They
+  keep files sealed for those devices safe even from the quantum computers expected in years to come. Confirm these
+  devices are yours to start using them.* **Confirm…**; the signer's dialog: *Kuraa is trying to give MacBook, iPhone
+  and kuraa.example stronger keys, so that files sealed for them stay safe from future quantum computers.* Until then,
+  each is sealed for the current way (said there), and its lockboxes stay off carriers. A new device asks with its
+  X-Wing key, so it is named as it is added.
 - **A backup key against a quantum computer too.** An identity's backup key (0702) is made from its recovery key; an
   X-Wing one is made from it the same way (its own label), and named in the next event that commits to a recovery key
   (a new identity, or a recovery). An identity from before has none until its recovery key is next in hand.
@@ -70,8 +79,10 @@ In 0.30, with 0073's steps 5 and 6: PROTOCOL 26 is not released yet, so the new 
    `open`, `lockboxSeal` and `lockboxOpen` seal or open `xwing-1` where the key is an X-Wing one (told by its length),
    so the signer's channel gains no ask. The two give the same keys, ciphertexts and secrets from the same seed and
    randomness; the vectors hold an X-Wing key, what was sealed to it and a lockbox, opened by both.
-2. **Named:** each computer's signing key signs its X-Wing key, carried where the workspace's devices learn each other's
-   box keys; the backup key's X-Wing half, named at inception and recovery.
+2. **Named:** each device's X-Wing key made and kept as its box key is (the app's key stores too); `kuraa-device-3`
+   naming it, read where box keys are (who.ts); a device's request carrying it; the holder's own stated at once; an act
+   (`keys`) confirming the others, its words in both signers; Settings › You's line; the backup key's X-Wing half, named
+   at inception and recovery.
 3. **Lockboxes:** `xwing-1` where named; carriers keep and pass on epochs and `xwing-1` lockboxes.
 4. **Your settings key and a server device's vault:** `xwing-1` where named.
 5. **Said:** the wiki's Keys and codes, and 0073's limit marked as lifted.

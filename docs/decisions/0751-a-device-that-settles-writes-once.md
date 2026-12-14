@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0504]
 ---
-# 0744 · A device that settles writes once, not each time it opens
+# 0751 · A device that settles writes once, not each time it opens
 
 Changes [0504](0504-the-policy-settled.md)'s step 3, where a device newly an indexer writes something of its own at once.
 

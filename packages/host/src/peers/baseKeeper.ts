@@ -376,7 +376,7 @@ export class BaseKeeper {
       }
     }
     // Newly an indexer: something of its own written at once (Autobase leaves one named beside a former one idle
-    // until it writes: the spike, step 2). An empty node, which goes in no order (0744): its own `signs` again, as it
+    // until it writes: the spike, step 2). An empty node, which goes in no order (0751): its own `signs` again, as it
     // was, went into the order each time the base opened here, for good, on every device. Only where it became one
     // while open here, or opened as one having written nothing yet: one already, it has written before.
     if (base.isIndexer && (this.indexer === false || (this.indexer === null && base.wrote === 0))) await base.nudge();

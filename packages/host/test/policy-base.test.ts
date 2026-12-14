@@ -392,7 +392,7 @@ describe('settling stopped for good where the base’s records do not count this
   });
 });
 
-// 0744: its own `signs` was appended again each time the base opened on a device that settles (a hub closed while
+// 0751: its own `signs` was appended again each time the base opened on a device that settles (a hub closed while
 // memory was short, a phone sent to the background): byte for byte the same, kept in the order for good on every
 // device, most of some workspaces' bases. Now an empty node, only where it became an indexer while open here.
 describe('a device that settles, as the base opens and as it becomes an indexer (BaseKeeper)', () => {

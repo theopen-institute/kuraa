@@ -11,7 +11,7 @@ changes: [0712, 0737, 0731]
 
 Follows [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md)'s step 5 (the old judging gone, a release after
 the fresh starts) and [0737](0737-a-start-not-to-follow-let-go.md); settles what [0731](0731-a-device-on-another-log-is-not-out.md)
-and [0744](0744-a-device-that-settles-writes-once.md) left for later, the records the loops left.
+and [0751](0751-a-device-that-settles-writes-once.md) left for later, the records the loops left.
 
 **Status: built.** From the review of 2026-12-14.
 
@@ -30,7 +30,7 @@ it was, and so is any device updating now from before 0.29:
 - **A device approved before statements** is out until it signs in again (0732), in a workspace and in its person's own
   settings alike; Settings › You offers it.
 - **The records the loops left**: some 1,700 and 1,500 `base` records in those two workspaces, and the same `signs` in
-  many bases' orders over and over (0744).
+  many bases' orders over and over (0751).
 - **Several people on one computer** each log their settings as "[your settings]": which person's a line was could not
   be told.
 
@@ -42,7 +42,7 @@ it was, and so is any device updating now from before 0.29:
    who was in it over), the others coming back by a new link. Anyone else is told whose new link to wait for, by name.
    Nothing about who may found it again changes (0738: anyone with a copy but its genesis's owner).
 2. **The order read carries each record once** (policyOrder.ts, `recordsIn`): what the base's order is written down as
-   (base-order.json), and all that is worked out from it, no longer carries the copies 0744 stopped. The base's own log
+   (base-order.json), and all that is worked out from it, no longer carries the copies 0751 stopped. The base's own log
    keeps them (a log is never cut), and a base begun again carries each once already.
 3. **Bases the loops began stay, and go as their workspace is founded again** (letting go of its policy lets go of its
    bases). They are a line, not branches: each names the one before, so the chain from the start to the base now needs

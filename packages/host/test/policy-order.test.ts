@@ -112,7 +112,7 @@ describe('a workspace from before, moved into its base (0504)', () => {
   });
 });
 
-// 0747: a device that settled appended its own `signs` again each time its base opened (0744); the order read carries
+// 0747: a device that settled appended its own `signs` again each time its base opened (0751); the order read carries
 // each record once, in the place it first came.
 describe('the order as read (recordsIn)', () => {
   it('carries each record once, where it first came', () => {

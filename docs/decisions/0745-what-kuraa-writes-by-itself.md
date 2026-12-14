@@ -14,7 +14,7 @@ again), to every record a device makes and to what your settings commit by thems
 
 Each loop of those releases was a write a device made because of what it worked out, which did not take away its own
 reason, so the next reading made it again: a policy base begun every few seconds (0731 to 0737), a thousand commits a
-minute in your settings (the holders noted by turns), a device's own `signs` appended each time its base opened (0744).
+minute in your settings (the holders noted by turns), a device's own `signs` appended each time its base opened (0751).
 Each was mended where it was, after the fact, and each was found by chance, reading a log for something else. Nothing
 said that a write made by itself is held to rules, and nothing stopped one that broke them.
 

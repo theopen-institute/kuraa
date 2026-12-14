@@ -31,7 +31,7 @@ const readOnce = new WeakMap<object, MemberRecord | null>();
 /** The records in an order, each where it first falls: of this workspace, of the base's kinds, signed as they say. */
 export function recordsIn(order: readonly OrderItem[], workspace: string): MemberRecord[] {
   const out: MemberRecord[] = [];
-  // Each record once (0747): a device that settled once appended its own `signs` again each time its base opened (0744),
+  // Each record once (0747): a device that settled once appended its own `signs` again each time its base opened (0751),
   // the same record, which counts once wherever it falls.
   const seen = new Set<string>();
   for (const { entry } of order) {

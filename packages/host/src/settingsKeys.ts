@@ -37,11 +37,10 @@
 //   for nothing a removal did not.
 import crypto from 'hypercore-crypto';
 import { boxText, sealedForText, settingsKeyAnewText, settingsKeyNowText } from '@kuraa-writer/kernel/signed';
-import type { KeyPair } from './keys.js';
 import { boxKeys, openSealedTo, sealTo } from './boxKey.js';
 import { ensureSealKey, forgetAnew, keepAnew, keepSealKey, keyId, newSealKey, readAnew, readSealKey, sealKeys } from './settingsRing.js';
 import type { AnewEntry, KeysChange, SealedFor, StoredKeys } from './you.js';
-import { signHex } from './signer.js';
+import { signHex, type SigningKey } from './signer.js';
 
 /** What a computer's signing key signs to say its box key is where to seal to it. */
 export const boxMessage = (box: string) => Buffer.from(boxText(box));
@@ -103,7 +102,7 @@ export interface KeyStore {
 export interface SettingsKeysOptions {
   store: () => KeyStore | null;
   /** This computer's signing key (as you, here). */
-  signing: () => Promise<KeyPair>;
+  signing: () => Promise<SigningKey>;
   /** Whose keys these are, by their identity's file (person.ts; 0479: each hub's own). Default: personFile(). */
   person?: string;
   /**
@@ -288,7 +287,7 @@ export class SettingsKeys {
   }
 
   /** This computer's word that `key` is sealed with now (0655): dated after what the store has, signed with that date. */
-  private keyNow(key: Buffer, signing: KeyPair, stored: StoredKeys): NonNullable<KeysChange['current']> {
+  private keyNow(key: Buffer, signing: SigningKey, stored: StoredKeys): NonNullable<KeysChange['current']> {
     const id = keyId(key);
     const by = signing.publicKey.toString('hex');
     // After a request for a new key too (0660), so that the key made for it is seen to answer it.
@@ -297,7 +296,7 @@ export class SettingsKeys {
   }
 
   /** The key `seal` sealed to `to`'s box, signed by this computer (0655). */
-  private sealedEntry(to: string, box: string, key: Buffer, signing: KeyPair): Required<SealedFor> {
+  private sealedEntry(to: string, box: string, key: Buffer, signing: SigningKey): Required<SealedFor> {
     const id = keyId(key);
     const sealed = sealTo(Buffer.from(box, 'hex'), key);
     return { id, sealed, box, by: signing.publicKey.toString('hex'), sig: signHex('device', signing, sealedForMessage(to, box, id, sealed)) };
@@ -319,7 +318,7 @@ export class SettingsKeys {
   }
 
   /** The key sealed to each box of yours that lacks it, as sealed by a computer of yours to the box it says now (this computer's too). */
-  private async sealedFor(stored: StoredKeys, key: Buffer, signing: KeyPair, myBox: string, mine: Set<string> | null): Promise<Record<string, Required<SealedFor>>> {
+  private async sealedFor(stored: StoredKeys, key: Buffer, signing: SigningKey, myBox: string, mine: Set<string> | null): Promise<Record<string, Required<SealedFor>>> {
     const me = signing.publicKey.toString('hex');
     const id = keyId(key);
     const out: Record<string, Required<SealedFor>> = {};
@@ -355,7 +354,7 @@ export class SettingsKeys {
     return this.made;
   }
 
-  private async makeAnew(store: KeyStore, stored: StoredKeys, except: readonly string[], signing: KeyPair, mineNow: Set<string> | null): Promise<string> {
+  private async makeAnew(store: KeyStore, stored: StoredKeys, except: readonly string[], signing: SigningKey, mineNow: Set<string> | null): Promise<string> {
     const me = signing.publicKey.toString('hex');
     const key = await newSealKey(this.o.person);
     const id = keyId(key);

@@ -28,7 +28,7 @@ import type { KeyPair } from './keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, unsignedSealed, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, unsignedSaid, type Judge, type Since } from './settingsTaken.js';
 import { isHexKey } from './peers/shapes.js';
-import { signHex } from './signer.js';
+import { signHex, type SigningKey } from './signer.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -116,7 +116,7 @@ export interface YouKeeperOptions {
    * from is kept). What is sealed in the store is then taken only where a computer of yours said it. None: taken as kept.
    */
   said?: {
-    signing: () => Promise<KeyPair>;
+    signing: () => Promise<SigningKey>;
     mine: () => Promise<Set<string> | null>;
     person: string;
     /** Every setting taken only where a key of yours signed it (0673): the keys known here surely not yours now (held by a server, cut, revoked). */
@@ -410,7 +410,7 @@ export class YouKeeper {
   }
 
   /** Who signs here and whose keys are yours (0661, 0673), and how this computer signs; null where nothing is said here. */
-  private async saying(): Promise<{ said: Said; judge: Judge; sign: SignEntry; signing: KeyPair } | null> {
+  private async saying(): Promise<{ said: Said; judge: Judge; sign: SignEntry; signing: SigningKey } | null> {
     const o = this.o.said;
     if (!o) return null;
     const signing = await o.signing();

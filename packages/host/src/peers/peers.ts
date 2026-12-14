@@ -27,7 +27,6 @@ import type { DataChannel, PeerData } from './data.js';
 import { deviceFor, type KeysKnown, type Person, type Vouched } from './person.js';
 import type { Role } from './policy.js';
 import type { JoinRole } from './policyOps.js';
-import type { KeyPair } from '../keys.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import type { Offer } from './offers.js';
 import type { RenderAsk, WorkRun } from './work.js';
@@ -42,6 +41,7 @@ import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
 import type { Founding } from './foundAgain.js';
+import type { SigningKey } from '../signer.js';
 
 /** How soon this device tells the others its device data changed (run outputs), in ms: sooner than branches, which come in bursts. */
 const DATA_ANNOUNCE_MS = 20;
@@ -70,7 +70,7 @@ export interface PeerOptions {
   /** How this computer answers a server device of its person's asking for their workspaces (0467): given only your settings' peers, on a computer that keeps your identity. */
   yoursAnswer?: YoursAnswerer;
   /** This computer's signing key (person.ts); default: the one this computer keeps, made on first use. Tests give their own. */
-  signing?: KeyPair;
+  signing?: SigningKey;
   /** Where the keys this computer's person revoked are kept (person.ts, revokedFile): a server device's own, beside its identity. */
   revokedFile?: string;
   /** How long a device is dialled for, and when the workspace is looked up again while one is missing, in ms (PeerNode; tests). */

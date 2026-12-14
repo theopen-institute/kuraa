@@ -20,7 +20,7 @@ import { decodeLink, linkSigned } from './invite.js';
 import { PeerNode } from './node.js';
 import { deviceFor, type DeviceFor } from './person.js';
 import type { PeerOptions } from './peers.js';
-import { createOnly, keyJson, type KeyPair } from '../keys.js';
+import { createOnly, keyJson, type SecretPair } from '../keys.js';
 import { gate } from './gate.js';
 import { Identity } from './identity.js';
 import { NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
@@ -65,7 +65,7 @@ export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
    * The device key to join as (a server's, kept apart from the folder: 0099), so a
    * join tried again is the same device; else one made for the new folder.
    */
-  deviceKey?: KeyPair;
+  deviceKey?: SecretPair;
   /** Given up on once this says so (its hub closing, 0613 M7): its node closed, and the join refused (STOPPED). */
   signal?: AbortSignal;
   /**
@@ -441,7 +441,7 @@ export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
   /** How it is going, as a join says it (JoinProgress): looking, being let in, then copying, with git's word on how far. */
   progress?: (p: JoinProgress) => void;
   keep?: boolean;
-  deviceKey?: KeyPair;
+  deviceKey?: SecretPair;
   /** Given up on once this says so (its hub closing, 0613 M7), as a join is (JoinOptions.signal). */
   signal?: AbortSignal;
   /**
@@ -593,7 +593,7 @@ export interface BackupCopyOptions {
   env?: Record<string, string>;
   /** What this device is called. */
   name?: string;
-  deviceKey?: KeyPair;
+  deviceKey?: SecretPair;
   /** How long one fetch may take. Default 30 minutes: a first copy may be large. */
   timeoutMs?: number;
   log?: (m: string) => void;

@@ -125,7 +125,7 @@ describe('records a device makes about itself', () => {
     const server = crypto.keyPair();
     const boIdentity = identity();
     const mallory = crypto.keyPair();
-    const named = (signer: { secretKey: Buffer }, o: { keyName?: string; server?: string; keyNameProof?: string } = {}) => {
+    const named = (signer: { publicKey: Buffer; secretKey: Buffer }, o: { keyName?: string; server?: string; keyNameProof?: string } = {}) => {
       const v = vouchFor(ws.id, browser, boIdentity, 'Bo', undefined, null);
       const { sig: _sig, by: _by, v: _v, ...body } = v;
       return signRecord({ ...body, keyName: 'Safari, on example.org', server: hex(server), keyNameProof: sign(keyNameMessage(hex(browser), boIdentity.id, 'Safari, on example.org', hex(server)), signer, 'identity'), ...o }, bo);

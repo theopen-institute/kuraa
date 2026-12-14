@@ -22,8 +22,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Server as BlindRelay } from 'blind-relay';
-import HyperDHT, { type DhtServer, type KeyPair } from 'hyperdht';
+import HyperDHT, { type DhtServer } from 'hyperdht';
 import { isHexKey } from './shapes.js';
+import type { SecretPair } from '../keys.js';
 
 /** A relay key as members tell it: 32 bytes, hex. */
 export const isRelayKey = (s: unknown): s is string => isHexKey(s);
@@ -36,7 +37,7 @@ export class Relay {
   private relay: BlindRelay | null = null;
 
   /** `keyPair`: kept (a relay run on its own, whose key people name); default, made anew. */
-  constructor(private readonly dht: HyperDHT, readonly keyPair: KeyPair = HyperDHT.keyPair()) {}
+  constructor(private readonly dht: HyperDHT, readonly keyPair: SecretPair = HyperDHT.keyPair()) {}
 
   get key(): string {
     return this.keyPair.publicKey.toString('hex');
@@ -121,7 +122,7 @@ export function relayKeyFile(): string {
 }
 
 /** The kept key of a relay run on its own, made the first time. */
-export async function keptRelayKey(file = relayKeyFile()): Promise<KeyPair> {
+export async function keptRelayKey(file = relayKeyFile()): Promise<SecretPair> {
   try {
     const { seed } = JSON.parse(await readFile(file, 'utf8')) as { seed?: unknown };
     if (isHexKey(seed)) return HyperDHT.keyPair(Buffer.from(seed, 'hex'));

@@ -57,11 +57,8 @@ export interface Lockbox {
 
 export type SpaceKeyRecord = Epoch | Lockbox;
 
-/** A key that opens something: a box key pair (a device's, or a backup key). */
-export interface BoxPair {
-  publicKey: Buffer;
-  secretKey: Buffer;
-}
+/** A key that opens something: a box key (a device's, held by the signer; or a backup key in hand). */
+export type BoxPair = { publicKey: Buffer; secretKey?: Buffer };
 
 /** An epoch's name: its key, its workspace and its space, hashed (the signer's, which holds the key). */
 export { epochId } from '../signer.js';

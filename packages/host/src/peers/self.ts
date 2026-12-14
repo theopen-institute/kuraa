@@ -14,7 +14,7 @@ import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedH
 import { revokedFile, revokedKeys } from './revoked.js';
 import type { Policy } from './policy.js';
 import { revokeKeyMessage } from './records.js';
-import { signHex } from '../signer.js';
+import { signHex, type SigningKey } from '../signer.js';
 
 /** A move of the identity from the key this device holds, which it never made (0702, M6): not followed. */
 const MOVED_WITHOUT = 'peers: your identity was moved from this device’s key by a move this device never made: its key kept here, the move not followed; stop it, or recover your identity (Settings › You)';
@@ -136,7 +136,7 @@ export class Self {
   }
 
   /** This computer's signing key, for its person (person.ts: made on first use, never copied; read each time, as importing an identity replaces it). Tests give theirs. */
-  signingKeyNow(): Promise<KeyPair> {
+  signingKeyNow(): Promise<SigningKey> {
     return this.ctx.signing() ? Promise.resolve(this.ctx.signing()!) : signingKey(signingFile(this.file()));
   }
 

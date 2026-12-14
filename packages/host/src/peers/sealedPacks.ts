@@ -41,7 +41,7 @@ import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { checkReached } from './objectCheck.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
-import { openBlock, sealBlock, signHex, type EpochKey } from '../signer.js';
+import { openBlock, sealBlock, signHex, type EpochKey, type SigningKey } from '../signer.js';
 
 /** Where the packs of another device's log are taken to: `<signing key>/<space>/heads/<branch>`. Hidden from every fetch. */
 export const SEALED_SPACES = 'refs/kuraa/sealed-spaces/';
@@ -174,7 +174,7 @@ export interface SealedPacksContext {
   readonly keyring: SpaceKeyring;
   personOfDevice(device: string): string | null;
   links(): Iterable<PeerLink>;
-  signingKeyNow(): Promise<KeyPair>;
+  signingKeyNow(): Promise<SigningKey>;
   closing(): boolean;
   log(m: string): void;
   /** A pack taken in moved a device's refs of a space (`by`: the signing key its log is bound to): brought in (0073 step 3b). */

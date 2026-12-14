@@ -49,7 +49,7 @@ import { accountAskText, accountGivenText, accountGoneText, accountYouText, bind
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
-import { signHex, type Role } from '../signer.js';
+import { signHex, type Role, type SigningKey } from '../signer.js';
 
 export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'base' | 'rekey' | 'continues' | 'founded';
 
@@ -213,7 +213,7 @@ export const accountGivenMessage = (server: string, email: string, at: number) =
 /** What a person's identity signs to say a signing key is no longer theirs. */
 export const revokeKeyMessage = (key: string) => Buffer.from(revokeKeyText(key));
 
-export const sign = (message: Buffer, key: { secretKey: Buffer }, role: Role) => signHex(role, key, message);
+export const sign = (message: Buffer, key: SigningKey, role: Role) => signHex(role, key, message);
 
 /** Whether a record is one a device makes about itself (signs; ack, 0072): the latest of each device counts. */
 export const aboutItself = (k: RecordKind) => k === 'signs' || k === 'ack';
@@ -224,7 +224,7 @@ export const byPerson = (k: RecordKind) => k === 'vouch' || k === 'revoke-key';
 /** A policy record's operation, as policy.ts takes it. */
 export const policyEntry = (r: MemberRecord): PolicyEntry => ({ id: r.subject, op: r.op!, parents: r.parents!, signer: r.signer!, proof: r.proof! });
 
-export function signRecord(r: Omit<MemberRecord, 'v' | 'sig' | 'by' | 'at'> & { at?: number }, key: { publicKey: Buffer; secretKey: Buffer }): MemberRecord {
+export function signRecord(r: Omit<MemberRecord, 'v' | 'sig' | 'by' | 'at'> & { at?: number }, key: SigningKey): MemberRecord {
   const body = { v: 1 as const, ...r, by: key.publicKey.toString('hex'), at: r.at ?? Date.now() };
   return { ...body, sig: signHex('device', key, message(body)) };
 }

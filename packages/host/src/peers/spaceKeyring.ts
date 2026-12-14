@@ -13,13 +13,14 @@
 //   nothing asks in the app: until then they are made by the tests alone.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { writePrivate, type KeyPair } from '../keys.js';
+import { writePrivate } from '../keys.js';
 import { serialQueue } from '../serial.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import type { Policy } from './policy.js';
 import { makeEpoch, makeLockbox, readSpaceKeyRecord, spaceDigest, spaceKeyRecordKey, SpaceKeys, type BoxPair, type SpaceKeyRecord } from './spaceKeys.js';
 import type { EpochKey } from '../signer.js';
+import type { SigningKey } from '../signer.js';
 
 /** The most records taken from one message: a space's for some hundreds of epochs and devices. */
 export const MOST_SPACE_KEY_RECORDS = 20_000;
@@ -35,7 +36,7 @@ export interface KeyringContext {
   /** Whose a device is (its person's identity ID), as the records said when the members last changed. */
   personOfDevice(device: string): string | null;
   links(): Iterable<PeerLink>;
-  signingKeyNow(): Promise<KeyPair>;
+  signingKeyNow(): Promise<SigningKey>;
   /** This device's box key (boxKey.ts). */
   box(): Promise<BoxPair>;
   /** Records came or were made here: what waited for a key may open now (sealedPacks.ts). */

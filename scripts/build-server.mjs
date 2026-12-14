@@ -8,8 +8,7 @@
 // signatures. (Their checksums are the ones GitHub lists for them.)
 //
 //   node scripts/build-server.mjs       → dist/server/kuraa-server-<version>-<platform>-<arch>.tar.gz
-//                                         for each platform, and kuraa-server-<version>.tar.gz with
-//                                         every platform's, for servers before 0492
+//                                         for each platform
 //                                         (and .sig for each, with SERVER_SIGNING_KEY)
 //
 // The version is the app's (apps/tauri/package.json). KURAA_UPDATES
@@ -156,7 +155,7 @@ for (const name of ['PROTOCOL', 'MIN_PROTOCOL']) {
 writeFileSync(join(dir, 'package.json'), `${JSON.stringify({ name: 'kuraa-server', version, type: 'module', private: true, engines: { node: '>=24' } }, null, 2)}\n`);
 
 // One archive for each platform, its native parts alone (0492: each platform's libgit2 is 3 to 9 MB), the folder in it
-// named as before; and, for servers before 0492, which look for no other, one with every platform's.
+// named as before. (The one with every platform's, which servers before 0492 looked for, is no longer made: 0754.)
 const archives = [];
 const pack = (file, from) => {
   const archive = join(out, file);
@@ -164,7 +163,6 @@ const pack = (file, from) => {
   if (key) writeFileSync(`${archive}.sig`, `${sign(null, readFileSync(archive), key).toString('base64')}\n`);
   archives.push(archive);
 };
-pack(`${name}.tar.gz`, out);
 const one = join(out, '.one');
 for (const p of PLATFORMS) {
   rmSync(one, { recursive: true, force: true });

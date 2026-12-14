@@ -7,7 +7,7 @@ import { openIn, type PageContext, type TabNavigation } from '@kuraa-writer/page
 import { CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodedPassage } from '@kuraa-writer/coding/contract';
 import { REFERENCE_SERVICE, type ReferenceItemView, type ReferenceMatch } from '@kuraa-writer/library/contract';
 import { codeSteps, KIND, KINDS, latestFirst, LINES, makeStep, mapCode, stepKind, titleFrom, type KhaaniDocument, type Kind, type LineId, type ProjectLibrary, type Step } from './method.js';
-import { FOLD_MAP, MAP_CODE, MAP_NAME, MOVE_KINDS, NEW_DOCUMENT, PROJECT, SET_KIND, TAKE_DATES } from './routes.js';
+import { FOLD_MAP, MAP_CODE, MAP_NAME, NEW_DOCUMENT, PROJECT, SET_KIND, TAKE_DATES } from './routes.js';
 import { lastSeen, makeProjectCode, setProjectCode } from './store.js';
 import { SHAPES } from './shapes.js';
 import { S } from './strings.js';
@@ -194,11 +194,10 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   /** The concept map whose code is being chosen (a step's, or its card's). */
   const choosingCode = ref<string | null>(null);
   const chooseCode = (path: string) => (choosingCode.value = path);
-  /** A step done: a document made from another, one opened, a map's code to choose, kinds copied (`copy`, the view's) or moved to the field 0597 named. */
+  /** A step done: a document made from another, one opened, a map's code to choose, kinds copied (`copy`, the view's) or dates taken. */
   async function run(step: Step, e: MouseEvent, copy?: () => void) {
     if ('open' in step.action) return open(step.action.open, e);
     if ('copy' in step.action) return copy?.();
-    if ('move' in step.action) return moveKinds(step);
     if ('dates' in step.action) return takeDates(step.action.dates, step.id);
     if (!('make' in step.action)) return void (choosingCode.value = step.action.code);
     if (busy.value) return;
@@ -219,19 +218,6 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   /** What has been written from a document, of a kind, latest first. */
   const writtenOf = (d: KhaaniDocument, kind: Kind) => latestFirst(d.written.map((w) => byPath.value.get(w)).filter((w): w is KhaaniDocument => !!w && w.kind === kind));
 
-  async function moveKinds(step: Step) {
-    if (busy.value) return;
-    busy.value = step.id;
-    try {
-      const r = await ctx.route(MOVE_KINDS, { body: { folder } });
-      ctx.notify(S.moved(r.moved));
-      void load();
-    } catch (e) {
-      ctx.notify(ctx.explain(e).text, 'warn');
-    } finally {
-      busy.value = null;
-    }
-  }
   /** The project's observations not dated given the date `field` says, where it says one (0602). */
   async function takeDates(field: string, id = `dates:${field}`) {
     if (busy.value) return;

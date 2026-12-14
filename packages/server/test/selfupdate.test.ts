@@ -378,20 +378,17 @@ describe('a released server', () => {
     expect(currentVersion(root)).toBe('0.1.0');
   });
 
-  it('takes its own platform’s archive from a release, else the one with every platform’s (0492)', async () => {
+  it('takes its own platform’s archive from a release, and no other (0492)', async () => {
     const asset = (name: string) => ({ name, browser_download_url: `https://github.com/o/r/releases/download/v0.2.0/${name}`, digest: null });
     const answer = (names: string[]) => vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({ tag_name: 'v0.2.0', assets: names.map(asset) })));
     const mine = archiveName('0.2.0');
-    const every = archiveName('0.2.0', null);
+    const every = 'kuraa-server-0.2.0.tar.gz';
     expect(mine).toBe(`kuraa-server-0.2.0-${process.platform}-${process.arch}.tar.gz`);
     try {
       answer([every, `${every}.sig`, mine, `${mine}.sig`, 'kuraa-server-0.2.0-plan9-mips.tar.gz']);
       expect(await latestRelease('o/r')).toMatchObject({ version: '0.2.0', archive: asset(mine).browser_download_url, signature: asset(`${mine}.sig`).browser_download_url });
-      // A release before 0492: only the one with every platform's.
-      answer([every, `${every}.sig`]);
-      expect(await latestRelease('o/r')).toMatchObject({ archive: asset(every).browser_download_url, signature: asset(`${every}.sig`).browser_download_url });
-      // Neither: nothing to take.
-      answer(['kuraa-server-0.2.0-plan9-mips.tar.gz']);
+      // Only one with every platform's (as releases before 0.31 carried too), or another platform's: nothing to take.
+      answer([every, `${every}.sig`, 'kuraa-server-0.2.0-plan9-mips.tar.gz']);
       expect(await latestRelease('o/r')).toBeNull();
     } finally {
       vi.restoreAllMocks();

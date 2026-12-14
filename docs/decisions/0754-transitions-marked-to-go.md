@@ -82,9 +82,10 @@ hold only a transition's code are marked too, and go with it. A carry is marked 
    file from before logs refused, not read as none), browser storage and older hosts, the server's self-update, and the
    release's scripts with a release. What is kept for good is left unmarked (below). *Dropped: peers, settings keys,
    the device's leftovers, browser storage (what older hosts are met with is a word or two each, left), the server's
-   leftovers (its fallback to the archive of every platform waits on whether that archive is still made); and those due
-   at 0.30 (0655, 0657, 0661 and 0673 in your settings, 0700's git folders; 0698's 404 kept, as a server keeping no
-   accounts answers so too).*
+   leftovers; those due at 0.30 (0655, 0657, 0661 and 0673 in your settings, 0700's git folders; 0698's 404 kept, as a
+   server keeping no accounts answers so too); and, as the owner answered that no server runs a release before 0.27 nor
+   any project says its kind in `khaani:`, the archive of every platform (0492: neither made nor looked for), Khaani's
+   move to `khaani-type:` (0597), and what servers before 0642, 0645 and 0473 W1 were met with.*
 
 ## Not marked
 

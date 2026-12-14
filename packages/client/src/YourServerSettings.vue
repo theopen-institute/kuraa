@@ -37,7 +37,7 @@ const emit = defineEmits<{ restarted: [name: boolean]; unreached: [why: string] 
 const T = S.yourServerSettings;
 const settings = shallowRef<YourServerSettings | null>(null);
 const about = shallowRef<YourServerAbout | null>(null);
-/** Its accounts and invitations (0642); null until it answers, or where it does not (a server before 0642). */
+/** Its accounts and invitations (0642); null until it answers, or where it serves no web pages. */
 const accounts = shallowRef<YourServerAccounts | null>(null);
 const adding = ref(false);
 const newEmail = ref('');
@@ -155,8 +155,8 @@ onMounted(async () => {
     const [s, a] = await Promise.all([props.hub.yourServerSettings(props.server.key), props.hub.yourServerAbout(props.server.key)]);
     fill(s);
     about.value = a;
-    // Asked after: the request limit is per address, and a server before 0642 refuses it (nothing then shown).
-    accounts.value = s.web ? await props.hub.yourServerAccounts(props.server.key).catch(() => null) : null;
+    // Asked after: the request limit is per address.
+    accounts.value = s.web ? await props.hub.yourServerAccounts(props.server.key) : null;
     given.value = accounts.value?.on ? await props.hub.yourServerGiven(props.server.key).catch(() => null) : null;
     // What it sets for them (0699), with the components for you this app has.
     const f = accounts.value?.on ? await props.hub.yourServerForPeople(props.server.key).catch(() => null) : null;

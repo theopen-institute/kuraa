@@ -17,7 +17,7 @@
 //                                 cli-topics.ts); `kuraa <command> --help` the same
 //   kuraa [server] --auto-update [...]   updating itself (selfupdate.ts, here)
 //
-// Its names (the archive kuraa-server-<version>.tar.gz, kuraa-host.mjs, ~/.kuraa/server, the
+// Its names (the archive kuraa-server-<version>-<platform>-<arch>.tar.gz, kuraa-host.mjs, ~/.kuraa/server, the
 // service org.kuraa.server) are what installed computers look for and run: they stay.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

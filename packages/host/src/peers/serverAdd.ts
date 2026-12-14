@@ -291,8 +291,8 @@ export const identityOnly = (r: AddRequest, me: string): boolean =>
 
 /**
  * What every answer but a refusal says beside it (0645): the server's name as it is now, as its pairing words would
- * carry it (its --name, else its domain or address). None from a server before 0645; checked as a line's name is
- * (serverLine.ts, checkName) where it is taken.
+ * carry it (its --name, else its domain or address). The server's word: checked as a line's name is (checkName) where it
+ * is taken.
  */
 export interface Named {
   name?: string;
@@ -573,10 +573,9 @@ export async function askServer(at: string, request: AddRequest, o: AskOptions):
         const a = m as AddAnswer | null;
         if (a && typeof a.t === 'string' && ANSWERS.has(a.t)) done(null, a);
         else if (a?.t === 'refused' && typeof a.message === 'string') {
-          // Signed by this device (0473 W1): a server from before it reads no such word, and one that does refuses a
-          // device your identity no longer keeps.
+          // Signed by this device (0473 W1): refused for a device your identity no longer keeps.
           const why = byDevice && a.message === UNCHECKED
-            ? 'this device’s word for your identity could not be checked: update the server, or do this on the device keeping your identity'
+            ? 'this device’s word for your identity could not be checked: do this on the device keeping your identity'
             : a.message;
           done(new ServerAskError(`${who} refused: ${why}`, 'refused'));
         }

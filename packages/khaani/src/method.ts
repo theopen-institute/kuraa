@@ -28,8 +28,6 @@ export const PROJECT_FILE = '.kuraa-khaani.yml';
  * The header field naming a document's kind (0597): `khaani-type`, so Khaani's other fields can be `khaani-…` beside it.
  */
 export const KIND_FIELD = 'khaani-type';
-/** The field that named it before (0570–0596): read only to move it to {@link KIND_FIELD}, a step on the dashboard. */
-export const OLD_KIND_FIELD = 'khaani';
 /** The header field a new observation is dated by: the day it was made, on the writer's computer. */
 export const DATE_FIELD = 'khaani-date';
 /** The header field an observation says where it was made in (0598). */
@@ -361,7 +359,7 @@ export function datedIn(fields: Record<string, unknown>): string | null {
 // ── Dates taken from another field (an import's, 0602) ──────────────────────
 
 /** Fields no date is taken from: the document's own, and Kuraa's. */
-const NOT_DATES = new Set(['title', KIND_FIELD, OLD_KIND_FIELD, DATE_FIELD, 'kuraa-document-id', 'document-id', 'shape-version']);
+const NOT_DATES = new Set(['title', KIND_FIELD, DATE_FIELD, 'kuraa-document-id', 'document-id', 'shape-version']);
 
 /** The day a document of a kind is dated by (see {@link KhaaniDocument.dated}). */
 export function datedBy(kind: Kind, fields: Record<string, unknown>): string | null {
@@ -405,7 +403,7 @@ export interface Step {
   /** The document it is about. */
   about: string;
   /** What does it: a document of a kind made from this one (an argument taken up), or the document opened. */
-  action: { make: Kind; from?: string; argument?: string; code?: string; title: string } | { open: string } | { code: string } | { copy: string } | { move: typeof OLD_KIND_FIELD } | { dates: string };
+  action: { make: Kind; from?: string; argument?: string; code?: string; title: string } | { open: string } | { code: string } | { copy: string } | { dates: string };
   /** What the button says. */
   label: string;
 }
@@ -492,7 +490,7 @@ export function stepKind(step: Step, kindOf: (path: string) => Kind | undefined)
   const k = kindOf(step.about);
   if (k) return k;
   if ('make' in step.action) return step.action.make;
-  return 'copy' in step.action || 'move' in step.action || 'dates' in step.action ? null : 'concept-map';
+  return 'copy' in step.action || 'dates' in step.action ? null : 'concept-map';
 }
 
 /** The next steps that are some kinds' work: about a document of one of them, or making one. */
@@ -566,7 +564,7 @@ export interface KindsFrom {
 }
 
 /** Fields no kind is copied from: the document's own, and Kuraa's. */
-const NOT_KINDS = new Set(['title', KIND_FIELD, OLD_KIND_FIELD, DATE_FIELD, 'from', 'argument', 'source', 'code', 'synopsis', 'kuraa-document-id', 'document-id']);
+const NOT_KINDS = new Set(['title', KIND_FIELD, DATE_FIELD, 'from', 'argument', 'source', 'code', 'synopsis', 'kuraa-document-id', 'document-id']);
 
 /** A header field's values as text: one value, or a list's (an import's multi-select); none for anything else. */
 export function fieldValues(v: unknown): string[] {

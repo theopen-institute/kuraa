@@ -1362,11 +1362,27 @@ export class LibgitRepository implements Repository {
     }
   }
 
+  /**
+   * Every version a whole-tree checkout of `commit` will write, on this device before it starts, else refused with
+   * nothing written. libgit2's checkout is not all or nothing: one that stops at a version it cannot read leaves the
+   * files before it changed, under a HEAD and an index that are not, which would then be taken for edits and committed
+   * (0745). Where a device lets past versions go, this is where they will be fetched first.
+   */
+  private async allToWrite(commit: string): Promise<void> {
+    const tree = await this.treeAt(commit);
+    if (!tree) return;
+    const odb = await this.odb();
+    for (const c of await this.changes(await this.treeAt('HEAD'), tree)) {
+      if (c.new && !c.new.mode.startsWith('160') && !odb.exists(c.new.oid)) throw new Error(`git has no object ${c.new.oid} for ${c.path}: nothing checked out`);
+    }
+  }
+
   async checkoutBranch(branch: string, start: string): Promise<void> {
     const commit = await this.commitAt(start);
     if (!commit) throw new Error(`git has no commit at ${start}`);
     const { repo } = await this.index();
     // As `git checkout -B`: the files first (refused where they would overwrite a change here), then the branch.
+    await this.allToWrite(commit);
     this.locked(() => repo.checkoutTree(repo.findObject(commit)!, { safe: true }));
     await this.setRef(`refs/heads/${branch}`, commit, { reason: `branch: Reset to ${start}` });
     repo.setHead(`refs/heads/${branch}`);
@@ -1381,6 +1397,7 @@ export class LibgitRepository implements Repository {
     const { repo } = await this.index();
     try {
       // The files as the commit has them, refused (nothing changed) where that would overwrite a change here.
+      await this.allToWrite(target);
       this.locked(() => repo.checkoutTree(repo.findObject(target)!, { safe: true }));
     } catch (e) {
       return { ok: false, said: (e as Error).message };

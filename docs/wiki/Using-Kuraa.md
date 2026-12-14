@@ -568,8 +568,9 @@ beside Sort, says where: as a **Page** (in place of the set), in a **Side peek**
 ([0490](../decisions/0490-peeks-over-the-page.md)), or in a **New tab** or a **New pane** beside the set
 ([0541](../decisions/0541-a-set-opens-in-a-tab-or-pane.md)); ⌘-click and ⌥-click still open a tab or a pane beside.
 In a narrow window it offers only what differs there: no New pane where one pane is seen at a time, and one **Peek**
-at a phone's width, where the two peeks look alike ([0679](../decisions/0679-a-phones-frictions.md)). **New document…**,
-at the top of the list, adds a document by its title; it shows just under the box, newest first, until the list is
+at a phone's width, where the two peeks look alike ([0679](../decisions/0679-a-phones-frictions.md)). **＋ New document…**,
+at the top of the list, adds a document by its title (click it and type,
+[0787](../decisions/0787-a-sets-new-document-field-reads-as-an-action.md)); it shows just under it, newest first, until the list is
 sorted, filtered or arranged again ([0681](../decisions/0681-a-sets-new-document-box-at-the-top.md)). A picture pasted
 into **New document…** makes a document with the picture in it, called what you typed (or *Picture*). To
 change a title, click the ✎ that shows at its right as you point at it

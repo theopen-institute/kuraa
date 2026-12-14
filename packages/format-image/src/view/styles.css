@@ -1,9 +1,20 @@
 /* The image format's look (0426 step 6, 0428 §5): its view's, its page half's `styles`; every class format-image-…. */
 .format-image-file { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
-.format-image-bar { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
-.format-image-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.format-image-zoom { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
-.format-image-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
+/* Its bar (0764), drawn as the formatting bar over a document's text is (0396): Lucide's icons, quiet until pointed at,
+   the zoom that is chosen shaded, dividers between their groups. Over its own top, with its name, where it has no band;
+   in the pane's band (FormatViewContext.top) as the formatting bar is there: centred on the surface, clear of Back,
+   Forward and ⋯ (--format-bar-start, --format-bar-end), wrapping where the pane is narrow. */
+.format-image-bar { display: flex; align-items: center; flex-wrap: wrap; row-gap: var(--sp-2); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); }
+.format-image-bar.format-image-bar-top { min-height: 42px; box-sizing: border-box; justify-content: safe center; padding: var(--sp-6) var(--format-bar-end, var(--sp-48)) var(--sp-6) var(--format-bar-start, var(--sp-48)); border-bottom: 0; background: var(--surface); }
+.format-image-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--fs-13); }
+.format-image-bar-button { flex: none; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: var(--muted); cursor: pointer; }
+.format-image-bar-button:hover:not(:disabled) { color: var(--text); background: var(--selected); }
+.format-image-bar-button.format-image-bar-on { color: var(--text); background: var(--accent-soft); }
+.format-image-bar-text { font-size: var(--fs-13); font-variant-numeric: tabular-nums; }
+.format-image-bar-icon { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.875; stroke-linecap: round; stroke-linejoin: round; }
+.format-image-bar-divider { flex: none; width: 1px; height: 18px; margin: 0 var(--sp-4); background: var(--border); }
+.format-image-bar-note { flex: none; padding: 0 var(--sp-6); color: var(--muted); font-size: var(--fs-13); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.format-image-zoom { min-width: 3.5em; text-align: center; }
 .format-image-failed { margin: 0; padding: var(--sp-12) var(--sp-16); font-size: var(--fs-13); color: var(--warn, #b45309); }
 .format-image-failed p { margin: 0 0 8px; }
 /* A pinch is the image's own (0345): the page is not zoomed by one here, only moved by a finger. */

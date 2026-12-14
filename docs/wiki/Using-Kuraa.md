@@ -770,7 +770,11 @@ Below it, the workspace folder; right-click the space below the files for a new 
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](../decisions/0023-file-icons.md)). A PDF opens in a tab like any file,
 drawn by pdf.js, its text there to select and copy; it is shown, never changed
-([decision 0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)). Where comments are on, text selected in it is
+([decision 0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)). Its controls (its pages, zoom out and in, fit to the
+width, Find) are in a bar at the top of its pane, where a document's formatting bar is, between Back and Forward and its
+⋯ menu, drawn as that bar is; an image's, a book's and an office document's are there too, the same way, and each has the
+⋯ menu a document has, with what applies to a file: **Open in…**, the shortcuts, Delete
+([decision 0764](../decisions/0764-a-shown-files-bar-where-the-formatting-bar-is.md)). Where comments are on, text selected in it is
 **highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
 ([decision 0202](../decisions/0202-highlights-and-comments-on-pdfs.md)); the speech bubble at its foot opens the Comments panel,
@@ -797,7 +801,7 @@ workspace name to move it to the top level; each move is committed. In the deskt
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
 ([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). To open what is in front of you in another app (a
-PDF in Preview, a document in another editor), choose **Open in…** from its ⋯ menu (on a PDF, an image or a book, at the end of the bar above it): on a computer, a list of the apps
+PDF in Preview, a document in another editor), choose **Open in…** from its ⋯ menu (a PDF's, an image's and a book's too): on a computer, a list of the apps
 that open it, the usual one first (on Windows, the system's own *Open with*); on an iPhone or iPad, the system's Open
 In… sheet. The other app gets the file as it is, with what you just typed in it
 ([decision 0527](../decisions/0527-open-in-another-app.md)). The other way, files or folders dropped on a

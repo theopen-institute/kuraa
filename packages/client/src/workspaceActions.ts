@@ -41,6 +41,8 @@ export interface WorkspaceActionsContext {
   /** Add a workspace… open; or, joining one again from its People (0730), which, by its id on the hub and its name. */
   addingWorkspace: Ref<boolean | { id: string; name: string }>;
   inviting: Ref<{ syncing: boolean } | null>;
+  /** Claim ownership… open on a workspace of the hub's (0753), by its id and name: Open a folder… opens a copy to claim. */
+  claiming: Ref<{ id: string; name: string } | null>;
   refreshTree: () => Promise<void>;
   historyKey: Ref<number>;
 }
@@ -137,10 +139,11 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
         answer = await hubApi.value.openFolder(n.path, true);
         if ('notRepository' in answer) return;
       }
+      let toClaim = false;
       if ('copied' in answer) {
         // A copy of another device's workspace (0696): never opened as that device; as this computer's, once asked.
         const c: CopiedFolder = answer.copied;
-        let as: 'device' | 'own' | 'found' = c.kind === 'yours' ? 'device' : 'own';
+        let as: 'device' | 'own' | 'claim' = c.kind === 'yours' ? 'device' : 'own';
         const ask = c.kind === 'yours'
           ? S.openFolder.copyYours(c.name, c.device)
           : c.kind === 'theirs'
@@ -149,18 +152,21 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
               ? S.openFolder.copyDuplicate(c.name, c.of)
               : S.openFolder.copyListed(c.name, c.listedAs);
         if (c.kind === 'theirs') {
-          // Someone else's (0738): founded again with you its owner (its owner's new identity, say), or your own.
-          const chose = await askChoice(ask, S.openFolder.asFound, S.openFolder.asOwn);
+          // Someone else's (0738, 0753): opened to claim ownership of (its owner's new identity, say), or a copy of your own.
+          const chose = await askChoice(ask, S.openFolder.asClaim, S.openFolder.asOwn);
           if (!chose) return;
-          as = chose === 'ok' ? 'found' : 'own';
+          as = chose === 'ok' ? 'claim' : 'own';
         } else if (!(await askConfirm(ask, as === 'device' ? S.openFolder.asYours : S.openFolder.asOwn))) return;
         answer = await hubApi.value.openFolder(c.path, false, as);
+        toClaim = as === 'claim';
         if (!('workspace' in answer)) return;
       }
       const w = answer.workspace;
       leaveWorkspace();
       await ctx.loadHub(w.id);
       notice.value = { kind: 'info', text: S.openFolder.opened(w.name) };
+      // Opened to claim (0753): its dialog, on it; cancelled, Settings › Workspace offers it still.
+      if (toClaim) ctx.claiming.value = { id: w.id, name: w.name };
     } catch (e) {
       fail(e);
     }

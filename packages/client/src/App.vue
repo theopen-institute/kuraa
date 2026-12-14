@@ -83,6 +83,7 @@ import YoursSection from './YoursSection.vue';
 import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import InviteDialog from './InviteDialog.vue';
+import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import { connectionInfo, navigationEvents, Prefetcher, viewNavigation, type NavigationApp } from './navigation.js';
 import { healthOf, troubleOf } from './syncTrouble.js';
 import type { MatchTarget } from './docActions.js';
@@ -327,6 +328,8 @@ const toolsKey = ref(0);
 const addingWorkspace = ref<boolean | { id: string; name: string }>(false);
 /** Inviting people: whether the workspace already syncs with devices. */
 const inviting = shallowRef<{ syncing: boolean } | null>(null);
+/** Claim ownership… open on a workspace of the hub's (0753): a copy Open a folder… opened to claim. */
+const claiming = shallowRef<{ id: string; name: string } | null>(null);
 
 // Features (0082, 0091): how each the host has stands for the open workspace,
 // which this person hid, the client halves in use with what each is given, their
@@ -790,6 +793,7 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
   leaveWorkspace,
   addingWorkspace,
   inviting,
+  claiming,
   refreshTree: () => refreshTree(),
   historyKey,
 });
@@ -1984,6 +1988,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
     <OpenInDialog v-if="openInFor" :api="api" :path="openInFor" :name="openInFor === path ? fileName : null" @close="openInFor = null" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
+    <ClaimOwnershipDialog v-if="claiming" :api="hubApi.workspaceApi(claiming.id)" :workspace="claiming.name" @cancel="claiming = null" @claimed="claiming = null; void loadHub()" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" :share="shell.platform?.get('share')" @close="inviting = null; void loadHub(); void checkShared()" />
     <AddWorkspaceDialog
       v-if="addingWorkspace"

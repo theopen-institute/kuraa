@@ -28,8 +28,10 @@ export const workspacesStrings = {
     rejoinAbout: 'Paste the new invite link you were sent, or type the four words read out to you. If this device was removed, the copy you join takes this one’s place in your list, and this one’s folder stays where it is.',
     folderAbout: 'A folder already on this computer. Its files stay as they are, and every version is kept from now on.',
     /** A link for a workspace this computer has a copy of, founded again (0688): whether that copy continues there. */
-    goOnAsk: (name: string) => `This link is for ${name}, founded again by someone in it — usually because its owner lost their identity. Continue there? Your copy here leaves the old workspace and becomes part of the one founded again, with your place given back. Do this only if you trust who sent you the link.`,
-    goOnButton: 'Continue there',
+    goOnAsk: (name: string) => `This link is for a claim of ownership of ${name}: a new beginning of it, usually because its owner lost their identity. Join it? Your copy here leaves the old workspace for good and becomes part of the claim, with your place offered back. Do this only if you trust who sent you the link.`,
+    /** 0753: the claim's notice is here, so it is named. */
+    joinClaimAsk: (claimant: string, claim: string) => `Join ${claimant}’s claim? ${claim} Your copy here leaves the old workspace for good and becomes part of the claim, with your place offered back. Do this only if you trust who sent you the link.`,
+    goOnButton: 'Join the claim',
     link: 'Invite link, or four words',
     linkPlaceholder: 'kuraa-invite:…  or  maple guitar sunset',
     name: 'Name',
@@ -101,13 +103,13 @@ export const workspacesStrings = {
       `${quote(name)} was copied from ${device ? quote(device) : 'another computer of yours'}. Open it as this computer’s own copy? It syncs with your other computers as a new one of them; the one it came from goes on as it was.`,
     asYours: 'Open as this computer’s',
     copyTheirs: (name: string, whose: string | null) =>
-      `${quote(name)} is a copy of ${whose ? `${whose}’s workspace` : 'a workspace'}, which you are not in. If its owner lost their identity, perhaps you under the one you had, found it again with you its owner: everyone else in it chooses whether to continue with you. Or open it as a workspace of your own, which syncs with no one. To work in theirs, ask for an invite link instead.`,
-    asFound: 'Found it again',
+      `${quote(name)} is a copy of ${whose ? `${whose}’s workspace` : 'a workspace'}, which you are not in. If its owner lost their identity, perhaps you under the one you had, claim ownership of it: a new beginning of it with you its owner, which everyone else in it may join. Or make a copy of your own, which syncs with no one. To work in theirs, ask for an invite link instead.`,
+    asClaim: 'Claim ownership…',
     copyListed: (name: string, listedAs: string) =>
       `${quote(name)} is a copy of ${quote(listedAs)}, already in your list. Open it as a separate workspace of your own? Its files and history stay, but it won’t sync; ${quote(listedAs)} goes on as it was.`,
     copyDuplicate: (name: string, of: string) =>
       `${quote(name)} is a duplicate of the folder at ${of}, and shares its history. Open it as a separate workspace of your own? It gets a history of its own, and won’t sync; the original goes on as it was.`,
-    asOwn: 'Open as my own',
+    asOwn: 'Make a copy…',
   }, 'openFolder'),
 
   workspaceSwitcher: messages('core', {

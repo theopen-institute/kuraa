@@ -20,12 +20,14 @@ import { usePeers } from './polling.js';
 import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
+import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import {
   deviceState, deviceSync, offersOf, isAdmin, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
   type Device, type Info, type Member, type RoleChoice, type Who,
 } from './peopleView.js';
 
-const props = defineProps<{ api: HostApi; who: Who }>();
+/** `workspaceName`: typed to confirm a claim of ownership, from the owner's page (0753). */
+const props = defineProps<{ api: HostApi; who: Who; workspaceName?: string }>();
 const emit = defineEmits<{ back: [] }>();
 // The people and their computers, read every 3 s while shown (polling.ts).
 const { info, load } = usePeers(() => props.api);
@@ -133,6 +135,12 @@ const mayInviteBack = computed(() => {
   return p.role !== 'owner' && (p.role === 'member' || !!x.people?.assignsAdmins);
 });
 const backLink = ref<string | null>(null);
+/**
+ * The owner's page, for anyone else (0753): their place is never given; the workspace goes on without them, and anyone
+ * may claim ownership where what is the owner's alone is needed.
+ */
+const ownerLost = computed(() => m.value?.kind === 'person' && m.value.p.role === 'owner' && !m.value.p.you && !!i.value && !i.value.removed);
+const claiming = ref(false);
 async function inviteBack() {
   if (m.value?.kind !== 'person') return;
   const p = m.value.p;
@@ -273,6 +281,13 @@ async function rename(current: string) {
           </div>
         </template>
       </details>
+
+      <details v-if="m.kind === 'person' && ownerLost" class="member-place" data-testid="member-owner-lost">
+        <summary class="menu-subhead">{{ S.people.inviteBack }}</summary>
+        <p class="menu-facts">{{ S.people.ownerLost(nameOf(m.p)) }}</p>
+        <div class="menu-actions"><button type="button" data-testid="member-claim" @click="claiming = true">{{ S.claim.open }}</button></div>
+      </details>
+      <ClaimOwnershipDialog v-if="claiming" :api="api" :workspace="workspaceName ?? ''" @cancel="claiming = false" @claimed="claiming = false; emit('back')" />
 
       <div v-if="mayRemove || mayBlockServer" class="member-remove">
         <template v-if="mayRemove">

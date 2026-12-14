@@ -5,7 +5,7 @@ area: people
 # 0138 · A blocked computer starts afresh
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md) and [0740](0740-lost-identity-tidied.md).
+> Changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0740](0740-lost-identity-tidied.md) and [0753](0753-recovery-made-simple.md).
 <!-- /made -->
 
 > Follows [0072](0072-ranks-devices-and-changes-not-kept.md) (a computer's key dropped, for good),

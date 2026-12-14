@@ -130,15 +130,18 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     const away = page.getByTestId('away-sign-in');
     await expect(away).toContainText('Sign in as Ada', { timeout: 30_000 });
     await away.getByTestId('away-line').fill(`kuraa-id:${Buffer.from('{"name":"Ada"}').toString('base64url')}`);
-    await away.getByTestId('away-sign-in-button').click();
+    await away.getByTestId('away-check').click();
     await expect(away.getByTestId('away-error')).toContainText('no longer taken');
     const boFile = join(base, 'bo', 'person.json');
     await createPerson('Bo', boFile);
     await away.getByTestId('away-line').fill((await recoveryLine(boFile))!);
-    await away.getByTestId('away-sign-in-button').click();
+    await away.getByTestId('away-check').click();
     await expect(away.getByTestId('away-error')).toContainText('not Ada’s');
+    // Hers: the keys to keep shown first, as at every door that recovers (0753), then signed in.
     await away.getByTestId('away-line').fill(recovery);
-    await away.getByTestId('away-sign-in-button').click();
+    await away.getByTestId('away-check').click();
+    await expect(away.getByTestId('away-confirm')).toBeVisible();
+    await away.getByTestId('away-go').click();
     await expect(page.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
     await expect(away).toHaveCount(0);
     expect((await readPerson(people.personFileOf(adaF)))?.id).toBe(ada.id);
@@ -184,11 +187,13 @@ test('makes a new identity in the place of one lost for good, which takes your c
     await page.goto(`${hub.url}/?token=tok&name=Ada`);
     await expect(page.getByTestId('no-workspace')).toBeVisible();
 
-    // Settings › You: lost for good, apart from recovering.
+    // Settings › You: something wrong with your identity, asked in turn (0753): no device keeping it, no recovery key.
     await openYourSettings(page);
-    const lost = page.getByTestId('account-lost-for-good');
-    await lost.locator('summary').click();
-    await lost.getByTestId('make-new-in-place').click();
+    const trouble = page.getByTestId('account-lost');
+    await trouble.locator('summary').click();
+    await trouble.getByTestId('trouble-device-no').click();
+    await trouble.getByTestId('trouble-key-no').click();
+    await trouble.getByTestId('account-lost-for-good').getByTestId('make-new-in-place').click();
     await page.getByTestId('ask').getByRole('button', { name: 'Sign out and make a new one' }).click();
 
     // The welcome, for the new identity; Ada kept.

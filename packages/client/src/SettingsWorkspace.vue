@@ -31,6 +31,7 @@ import type { SlotOffer } from './featureHost.js';
 import SlotChoices from './SlotChoices.vue';
 import WorkspaceHealth from './WorkspaceHealth.vue';
 import WorkspaceKept from './WorkspaceKept.vue';
+import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import { seesHealth, useHealthFacts } from './workspaceHealth.js';
 
 const props = defineProps<{
@@ -78,19 +79,12 @@ const me = computed(() => {
   if (!i?.people?.founded || i.removed) return null;
   return i.people.people.find((p) => p.you) ?? null;
 });
-/** Never started and waiting for its owner (0712), who is not you: you may found it again, from nothing. */
 /**
- * A copy of a workspace you are not in (0738): its owner's new identity, who lost theirs, or anyone else with a copy,
- * may found it again, its owner.
+ * Claim ownership… (0753): for anyone with a copy that syncs, always; a fork, said in its own dialog of steps, so no
+ * longer a danger button among the others.
  */
-const notIn = computed(() => {
-  const i = peers.value?.enabled ? peers.value : null;
-  return !!i?.people?.founded && !i.removed && !i.waiting && !i.people.people.some((p) => p.you);
-});
-const waitingOnOwner = computed(() => {
-  const i = peers.value?.enabled ? peers.value : null;
-  return !!i?.waiting && !i.waiting.mayBegin && !i.removed && me.value?.role !== 'owner';
-});
+const mayClaim = computed(() => !!peers.value?.enabled && !!peers.value.people);
+const claiming = ref(false);
 /**
  * Whether no one else is in it (0545), for Delete this workspace…: one that does not sync, or whose people are you
  * alone. Not known till its people are read. Whether a server holds it is the hub's to say, as it is asked.
@@ -119,37 +113,21 @@ async function leave() {
   }
 }
 
-/**
- * Found the workspace again in its owner's place (0688), for whoever is in it and not its owner: asked first, then
- * this copy is the workspace founded again, with you its owner; the others come by your invite links.
- */
-const founded = ref(false);
-async function foundAgain() {
-  const you = me.value;
-  if (you?.role === 'owner' || (!you && !notIn.value && !waitingOnOwner.value) || !props.workspace) return;
-  if (!(await askConfirm(S.menu.foundAgainAsk(props.workspace.name), S.menu.foundAgainButton, true))) return;
-  leaving.value = true;
-  leaveError.value = null;
-  try {
-    await props.api.foundAgain();
-    founded.value = true;
-  } catch (e) {
-    leaveError.value = e;
-  } finally {
-    leaving.value = false;
-    await loadPeers();
-  }
+/** Claimed (0753): People read again, this copy now the claim. */
+async function claimed() {
+  claiming.value = false;
+  await loadPeers();
 }
 </script>
 
 <template>
   <div data-testid="settings-workspace">
     <template v-if="workspace">
-      <MemberView v-if="member" :key="`${member.kind}:${member.id}`" :api="api" :who="member" @back="member = null" />
+      <MemberView v-if="member" :key="`${member.kind}:${member.id}`" :api="api" :who="member" :workspace-name="workspace.name" @back="member = null" />
       <RemovalView v-else-if="removal" :key="removal" :api="api" :op="removal" @back="removal = null" @invite="emit('invite')" />
       <div v-show="!member && !removal" class="workspace-main">
       <WorkspaceHealth v-if="health" :facts="facts" />
-      <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" @invite="emit('invite')" @rejoin="emit('rejoin')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
+      <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" :workspace-name="workspace.name" @invite="emit('invite')" @rejoin="emit('rejoin')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <WorkspaceKept v-if="health" :facts="facts" />
@@ -158,21 +136,19 @@ async function foundAgain() {
         <div class="pref-row">
           <span><button type="button" :title="S.menu.sendCopyTitle" data-testid="menu-send-copy" @click="emit('sendCopy')">{{ S.menu.sendCopy }}</button><HelpTip :text="S.menu.sendCopyAbout" :about="S.menu.sendCopy" /></span>
         </div>
+        <!-- Claim ownership (0753): a fork, you its owner, which others join or not; its dialog says what it does. -->
+        <div v-if="mayClaim" class="pref-row">
+          <span><button type="button" data-testid="menu-claim" @click="claiming = true">{{ S.claim.open }}</button><HelpTip :text="S.menu.claimAbout" :about="S.claim.open" /></span>
+        </div>
       </section>
-      <section v-if="me || canRemove || waitingOnOwner || notIn" class="settings-part settings-danger">
+      <ClaimOwnershipDialog v-if="claiming" :api="api" :workspace="workspace.name" @cancel="claiming = false" @claimed="claimed" />
+      <section v-if="me || canRemove" class="settings-part settings-danger">
         <!-- The owner may not leave (0230): the dialog it opens says why, and what to do (0484), as it is rare. -->
         <div v-if="me" class="pref-row leave-row">
           <span class="leave-line">
             <button type="button" class="danger" :disabled="leaving" :title="S.menu.leaveTitle" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button><HelpTip :text="S.menu.leaveAbout" :about="S.menu.leaveWorkspace" />
           </span>
         </div>
-        <!-- Founded again in the owner's place (0688, 0738): anyone with a copy but its owner, the owner's new identity among them. -->
-        <div v-if="(me && me.role !== 'owner') || waitingOnOwner || notIn" class="pref-row leave-row">
-          <span class="leave-line">
-            <button type="button" class="danger" :disabled="leaving" :title="S.menu.foundAgainTitle" data-testid="menu-found-again" @click="foundAgain">{{ S.menu.foundAgain }}</button><HelpTip :text="S.menu.foundAgainAbout" :about="S.menu.foundAgain" />
-          </span>
-        </div>
-        <p v-if="founded" class="pref-note" role="status" data-testid="founded-again">{{ S.menu.foundAgainDone }}</p>
         <div v-if="canRemove" class="pref-row leave-row">
           <span><button type="button" class="danger" :title="S.menu.removeWorkspaceTitle" data-testid="menu-remove-workspace" @click="emit('remove')">{{ S.menu.removeWorkspace }}</button><HelpTip :text="S.menu.removeWorkspaceAbout" :about="S.menu.removeWorkspace" /></span>
         </div>

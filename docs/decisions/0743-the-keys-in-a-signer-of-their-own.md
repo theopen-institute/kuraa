@@ -131,6 +131,15 @@ signer refuses. So what it is asked, and what it shows before signing, are what 
    from the identity's before 0454, read only where its secret is in a file. An app whose code alone was updated from
    before this gives its host no channel, and the host's own signer answers, as before.
 3. **The servers' and the command line's signer**, a process of its own, the app's Rust built as a program (*Decided*, 1).
+   *Built:* `kuraa-signer serve`, built for each platform by the release (its `signer` job: Linux's static, on musl) and
+   carried in the server's archive beside its native parts (`native/<platform>-<arch>/`, `scripts/build-server.mjs`);
+   the server and the command line start it as they start (`signerProgram.ts`), over two FIFOs in a folder of their
+   own, taken away once both ends are open, on a Mac and Linux, and a named pipe and a token on Windows. Where there is
+   no key store, it reads the keys kept in files itself and makes them there, written as the host writes them (a file
+   of the account's alone, flushed before it is named), so the host reads only their public halves (`holdFile`,
+   `makeFile`). Still in the host: a server device's keys sealed in its vault (0709), opened there as its person signs
+   in; your identity's key, which a server keeps only until it stops, given to the signer as it is used; and where the
+   program is not carried (`pnpm dev`, the tests), the host's own signer.
 4. **The iPhone's**, in the app's native code.
 5. **The identity's words** made by the signer, and the log of what the device signed in Settings › You.
 

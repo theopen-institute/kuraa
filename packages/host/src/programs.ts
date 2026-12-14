@@ -1,5 +1,6 @@
 // Programs the host starts, through one module (0221's step 4, 0321): git (where a git program is chosen, 0288), the
-// system's opener of files (0301), macOS's xattr (cloud.ts). Nothing else of the host's starts one.
+// system's opener of files (0301), macOS's xattr (cloud.ts), the signer as a program (0743, signerProgram.ts). Nothing
+// else of the host's starts one.
 //
 // Not every device starts programs: a phone's host (iOS lets an app start no other), none does. Under Bare on a computer
 // they do, through Node's names filled from Bare's (host-bare's src/child-process.ts, 0366); under Bare elsewhere (iOS,
@@ -8,7 +9,7 @@
 // asks does as it does where one is missing: git's version is "unknown" and libgit2 does the work alone, xattr's answer
 // is none. Where a whole thing is a program's, it is asked first whether one starts here (`programsHere`): a hub opens
 // files in their apps only where they do, and elsewhere the page downloads them.
-import { execFile, execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { execFile, execFileSync, spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process';
 
 /** A program started: its input, output and errors piped. */
 export type Program = ChildProcessWithoutNullStreams;
@@ -72,6 +73,17 @@ export function runProgramSync(file: string, args: readonly string[], opts: RunO
 export function startProgram(file: string, args: readonly string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv; detached?: boolean } = {}): Program {
   if (!programsHere()) throw notOnThisDevice(file);
   return spawn(file, args, opts);
+}
+
+/**
+ * `file` started with `args` to run beside the host, which neither waits for it nor reads what it writes (its output and
+ * errors the host's own), and goes on without it as the host goes: thrown at once where no program starts.
+ */
+export function startBeside(file: string, args: readonly string[], opts: { env?: NodeJS.ProcessEnv } = {}): ChildProcess {
+  if (!programsHere()) throw notOnThisDevice(file);
+  const child = spawn(file, args, { ...opts, stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true });
+  child.unref();
+  return child;
 }
 
 /**

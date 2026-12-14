@@ -20,7 +20,7 @@
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { createPrivateKey, createPublicKey, sign } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve, sep } from 'node:path';
 import process from 'node:process';
@@ -112,6 +112,22 @@ for (const pkg of NATIVE) {
     cpSync(addon, join(dir, 'native', p, `${pkg}.node`));
   }
 }
+// The signer (0743, step 3), each platform's program beside its native parts, which the host starts as it starts and
+// asks for every signature (packages/host/src/signerProgram.ts): built by the release (release.yml's signer job) into
+// KURAA_SIGNER_BUILDS/<platform>/. Every platform's is carried where that is given; none without it (a build here: the
+// host then signs itself, as before 0743).
+const signers = process.env.KURAA_SIGNER_BUILDS;
+if (signers) {
+  for (const p of PLATFORMS) {
+    const program = p.startsWith('win32') ? 'kuraa-signer.exe' : 'kuraa-signer';
+    const built = join(signers, p, program);
+    if (!existsSync(built)) throw new Error(`No signer was built for ${p} (${built})`);
+    mkdirSync(join(dir, 'native', p), { recursive: true });
+    cpSync(built, join(dir, 'native', p, program));
+    // An artifact's files lose their modes on the way: the program is a program again.
+    chmodSync(join(dir, 'native', p, program), 0o755);
+  }
+} else process.stdout.write('server: no signer carried (KURAA_SIGNER_BUILDS not given): its host signs itself\n');
 cpSync(web, join(dir, 'web'), { recursive: true });
 // Files the components bundled into it read at run time, beside the bundle: the reMarkable's font for the comments it
 // draws into PDFs (0181; its own since 0242, the host's before).

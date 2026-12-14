@@ -21,7 +21,8 @@
 // service org.kuraa.server) are what installed computers look for and run: they stay.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROTOCOL, closest, helpFor, helpWanted, hostTopics, onNewerRelease, onNewerVersion, setKuraaVersion } from '@kuraa-writer/host';
+import { existsSync } from 'node:fs';
+import { PROTOCOL, closest, helpFor, helpWanted, hostTopics, onNewerRelease, onNewerVersion, setKuraaVersion, startSigner, useSigner } from '@kuraa-writer/host';
 import type { ReleasedHost } from './host-released.js';
 import { releaseTopics, serverTopics } from './help.js';
 import { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, runsAsService, updateFrom, type ServerBuild } from './selfupdate.js';
@@ -32,6 +33,20 @@ declare const __KURAA_SERVER__: ServerBuild;
 const build = __KURAA_SERVER__;
 const here = dirname(fileURLToPath(import.meta.url));
 const [command] = process.argv.slice(2);
+
+// The signer, a program of its own beside this one (0743, step 3: native/<platform>-<arch>/kuraa-signer), holds every
+// key this host signs with, read from their files by it, not here. Started before anything is read; where this
+// platform's is not carried, or does not start, the host's own signs, as before, and says so.
+{
+  const bin = join(here, 'native', `${process.platform}-${process.arch}`, process.platform === 'win32' ? 'kuraa-signer.exe' : 'kuraa-signer');
+  if (existsSync(bin)) {
+    try {
+      useSigner(startSigner(bin, { log: (m) => console.error(m) }));
+    } catch (e) {
+      console.error(`[signer] ${(e as Error).message}: this host's keys are held by the host itself`);
+    }
+  }
+}
 
 function done(lines: string[], code = 0): never {
   for (const l of lines) console.log(l);

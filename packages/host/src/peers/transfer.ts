@@ -64,6 +64,8 @@ export interface TransferContext {
   fullHistory?(): boolean;
   /** Whether another device may be a whole copy: a server that reads, or a person's device, whose mode it alone knows. */
   mayBeWholeCopy?(device: string): boolean;
+  /** Whether another device said it let past versions go (0771, its offer `letGo`): it serves git's fetch no more. */
+  letGoBy?(device: string): boolean;
   /** Whether this device is withheld the workspace's branches (0757: a server of a sealed workspace), and fetches none. */
   branchesWithheld(): boolean;
   /** Whether this device reads no space (0073, step 4: a server of a sealed workspace), and fetches none. */
@@ -416,6 +418,8 @@ export class GitTransfer {
     if (!hasGitProgram(this.ctx.git())) return link;
     // Nor a device that let go of past versions (0756): git's fetch checks all a ref reaches, and stops at one.
     if (existsSync(letGoFile(await this.ctx.git().gitDir()))) return link;
+    // Nor of one that let them go, which refuses git's fetch for that reason (serveByGit) and serves its packs alone.
+    if (this.ctx.letGoBy?.(link.key)) return link;
     // And of one that serves no git (it has no git program: a phone), whatever this one fetches by (0263).
     if (link.hello?.servesGit === false) return link;
     return process.env.KURAA_PEER_PACKS !== '0' && link.hello?.packs === 1 ? link : null;

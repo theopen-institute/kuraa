@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 98 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 114 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 115 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 49 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 46 records
@@ -667,7 +667,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done; changed by [0775](0775-who-can-change-it-of-those-who-read-it.md) |
 | [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
-| [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done; changed by [0708](0708-four-holes-in-the-identity-closed.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0723](0723-devices-confirmed-one-by-one-never-removed-by-default.md), [0727](0727-devices-of-before-removed-and-added-again.md), [0736](0736-renewing-without-the-recovery-key.md), [0761](0761-a-recovery-key-of-fixed-length.md) |
+| [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done; changed by [0708](0708-four-holes-in-the-identity-closed.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0723](0723-devices-confirmed-one-by-one-never-removed-by-default.md), [0727](0727-devices-of-before-removed-and-added-again.md), [0736](0736-renewing-without-the-recovery-key.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) |
 | [0705](0705-every-person-in-a-folder-of-their-own.md) | Every person in a folder of their own, their history with them | done |
 | [0708](0708-four-holes-in-the-identity-closed.md) | Four holes in the identity closed | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0753](0753-recovery-made-simple.md), [0761](0761-a-recovery-key-of-fixed-length.md) |
 | [0709](0709-a-servers-keys-open-only-while-you-are-there.md) | A server's keys open only while you are there | done; changed by [0710](0710-work-on-your-server-runs-to-its-end.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0743](0743-the-keys-in-a-signer-of-their-own.md) |
@@ -693,7 +693,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0750](0750-your-settings-started-late-in-place.md) | Your settings, waiting since the break, started in place | done |
 | [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) | A new identity made in the place of a lost one, and the ways back laid out by where you stand | done; changed by [0753](0753-recovery-made-simple.md) |
 | [0753](0753-recovery-made-simple.md) | Recovery made simple: one recovery, and ownership claimed by a fork | done; changed by [0759](0759-recovery-options-asked-in-a-dialog.md), [0761](0761-a-recovery-key-of-fixed-length.md) |
-| [0755](0755-sealed-to-devices-against-a-quantum-computer.md) | Sealed to devices against a quantum computer, so carriers can keep lockboxes | done; changed by [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md) |
+| [0755](0755-sealed-to-devices-against-a-quantum-computer.md) | Sealed to devices against a quantum computer, so carriers can keep lockboxes | done; changed by [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) |
 | [0757](0757-the-workspaces-own-history-sealed.md) | The workspace's own history sealed: servers that are no one's device read nothing but the policy | done |
 | [0759](0759-recovery-options-asked-in-a-dialog.md) | Recovery options, asked in a dialog | done |
 | [0760](0760-the-recovery-key-said-under-your-identity.md) | The recovery key said under Your identity | done |
@@ -702,8 +702,9 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0772](0772-your-identity-says-where-it-is-kept.md) | Your identity key, and where it is kept; settings' heads simpler | done |
 | [0775](0775-who-can-change-it-of-those-who-read-it.md) | Who can change it, of those who read it | done |
 | [0776](0776-only-you-to-read-and-no-default-row.md) | Only you, to read as to change; no Default row | done |
-| [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md) | A reader's key carried once its X-Wing key is named, and a key long awaited said | done |
+| [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md) | A reader's key carried once its X-Wing key is named, and a key long awaited said | done; changed by [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) |
 | [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress |
+| [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) | An X-Wing key named as each device is added | done |
 
 ## Hosts, hubs and servers
 

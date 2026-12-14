@@ -353,8 +353,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     // Made one of its people's devices (0702): their server device, with a one-time link for a passkey on its web side.
     devices: () => serverDevices && site ? {
       may: async (person) => (await hub.hub.workspacesOf(person)).length > 0,
-      keyFor: async (person) => ({ key: await serverDevices!.deviceKey(person), box: await serverDevices!.deviceBox(person) }),
-      make: async (person, vouched, you) => site!.deviceLink(await serverDevices!.makeDevice(person.id, vouched, you)),
+      keyFor: async (person) => ({ key: await serverDevices!.deviceKey(person), box: await serverDevices!.deviceBox(person), ...serverDevices!.deviceXwing(person) }),
+      make: async (person, vouched, you, xwing) => site!.deviceLink(await serverDevices!.makeDevice(person.id, vouched, you, xwing)),
       vaultFor: (person, box) => serverDevices!.vaultFor(person, box),
       openFor: (person, vault) => serverDevices!.openFor(person, vault),
     } : null,

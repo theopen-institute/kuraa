@@ -36,8 +36,9 @@ export interface ServerDeviceMaking {
   /** Whether this person may make it their device without a role here: in a workspace it holds (as a server device was). */
   may(person: string): Promise<boolean>;
   /** The key it would sign with as theirs, and its box key (0702: named in their statement for it as a device). */
-  keyFor(person: string): Promise<{ key: string; box: string }>;
-  make(person: CheckedIdentity, vouched: unknown, you: unknown): Promise<{ link: string; expires: number }>;
+  keyFor(person: string): Promise<{ key: string; box: string; xwing?: string; xwingProof?: string }>;
+  /** Made, by their identity's word for its key; `xwing`, its X-Wing key as their identity named it in the same act (0779). */
+  make(person: CheckedIdentity, vouched: unknown, you: unknown, xwing?: unknown): Promise<{ link: string; expires: number }>;
   /** Its key as sealed to a device of their person's, by its box key (0073, step 4b). */
   vaultFor(person: string, box: string): Promise<string | null>;
   /** Their server device opened for a while, by its key as a device of theirs opened it (0073, step 4b). */
@@ -338,7 +339,7 @@ export class Paired {
     if (!role && !(await d.may(me.id))) return { t: 'refused', message: 'you have no role here and are in none of the workspaces it holds' };
     try {
       if (r.t === 'device-key') return { t: 'device-key', ...(await d.keyFor(me.id)) };
-      const made = await d.make(me, r.vouched, r.you);
+      const made = await d.make(me, r.vouched, r.you, r.xwing);
       this.o.log?.(`people: ${me.name} made this server one of their devices`);
       return { t: 'device', ...made };
     } catch (e) {

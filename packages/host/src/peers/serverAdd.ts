@@ -278,9 +278,10 @@ export type AddRequest =
   | { t: 'for-people'; as?: AsIdentity }
   | { t: 'set-for-people'; components: Record<string, ComponentSet>; limits: { workspaces: number | null; bytes: number | null }; as?: AsIdentity }
   // Made one of your devices (0702): the key it would sign with as you asked, then your identity's word for it given,
-  // with your settings' store to take (0384); its answer a one-time link to make a passkey there, for your browsers.
+  // with your settings' store to take (0384); its answer a one-time link to make a passkey there, for your browsers. Its
+  // X-Wing key too, with its word for it (0779), named by your identity in the same act (`xwing`, the statement).
   | { t: 'device-key'; as?: AsIdentity }
-  | { t: 'device'; vouched: unknown; you?: unknown; as?: AsIdentity }
+  | { t: 'device'; vouched: unknown; you?: unknown; xwing?: unknown; as?: AsIdentity }
   // Your server device opened by a device of yours, not a browser (0073, step 4b): its key as sealed to the asking
   // device's box key; then given back opened, for the server device to start with, for a while.
   | { t: 'device-vault'; as?: AsIdentity }
@@ -312,7 +313,7 @@ type Answered =
   | { t: 'given'; given: ServerGivenShown[]; digest?: string }
   | { t: 'ungiven'; links: string[] }
   | { t: 'for-people'; forPeople: ServerForPeopleShown }
-  | { t: 'device-key'; key: string; box: string }
+  | { t: 'device-key'; key: string; box: string; xwing?: string; xwingProof?: string }
   | { t: 'device'; link: string; expires: number }
   | { t: 'device-vault'; vault: string | null }
   | { t: 'device-open'; until: number }
@@ -440,7 +441,7 @@ const request = z.discriminatedUnion('t', [
   }),
   // 0702: the vouch and the settings' store are the server's to check (serverDevices.ts there), as an approval's were.
   z.object({ t: z.literal('device-key'), as }),
-  z.object({ t: z.literal('device'), vouched: z.unknown(), you: z.unknown().optional(), as }),
+  z.object({ t: z.literal('device'), vouched: z.unknown(), you: z.unknown().optional(), xwing: z.unknown().optional(), as }),
   z.object({ t: z.literal('device-vault'), as }),
   z.object({ t: z.literal('device-open'), vault: z.string().regex(/^[0-9a-f]{64}$/), as }),
 ]);

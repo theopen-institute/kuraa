@@ -66,6 +66,10 @@ export interface TransferContext {
   mayBeWholeCopy?(device: string): boolean;
   /** Whether this device is withheld the workspace's branches (0757: a server of a sealed workspace), and fetches none. */
   branchesWithheld(): boolean;
+  /** Whether this device reads no space (0073, step 4: a server of a sealed workspace), and fetches none. */
+  readsNoSpace(): boolean;
+  /** Every space held here let go of, as a server of a sealed workspace does (peers.ts, dropSpaces). */
+  letGoOfSpaces(): void;
 }
 
 /** What past versions need of the sealed pack logs (0756, step 8; sealedPacks.ts). */
@@ -304,7 +308,7 @@ export class GitTransfer {
    * fetch per device at a time. Returns whether it worked.
    */
   fetch(remote: string, o: { progress?: (said: string) => void } = {}): Promise<boolean> {
-    const spaces = this.ctx.spacesSealedOnly() ? [] : [`+${SPACES}*:${PEER_SPACES}${remote}/*`];
+    const spaces = this.ctx.spacesSealedOnly() || this.ctx.readsNoSpace() ? [] : [`+${SPACES}*:${PEER_SPACES}${remote}/*`];
     const heads = this.ctx.branchesWithheld() ? [] : [`+refs/heads/*:refs/remotes/${remote}/*`];
     if (!heads.length && !spaces.length) return Promise.resolve(true);
     return this.queueFetch(remote, [...heads, ...spaces], o.progress);
@@ -382,6 +386,8 @@ export class GitTransfer {
     // A thin pack naming a version this device let go of (0756): asked again, once, for one that names none.
     if (link && 'thinRefused' in r && r.thinRefused && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { ...packs, thin: false });
     if (!r.ok && !this.ctx.closing()) this.ctx.log(`peers: fetching from ${remote} failed: ${r.said}`);
+    // A fetch asked before the workspace was sealed, or under way as it was: what it brought of spaces let go of too.
+    if (refspecs.some((s) => s.includes(PEER_SPACES)) && this.ctx.readsNoSpace()) this.ctx.letGoOfSpaces();
     if (r.ok) {
       this.lastFetch = Date.now();
       // A server says so at once (0459), not at its next five-minute word: members show when it last took in work.

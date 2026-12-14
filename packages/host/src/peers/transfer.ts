@@ -250,12 +250,15 @@ export class GitTransfer {
     const link = await this.packLink(remote);
     // Every object checked as git checks what it is handed where asked (0136): by git (gitProgram.ts,
     // CHECK_OBJECTS), or by Kuraa where it takes the pack itself (objectCheck.ts).
-    const r = link
-      ? await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { refspecs, maxBytes: Math.max(0, Math.min(this.maxFetchBytes, free - MIN_FREE_BYTES)), ...timing })
+    const packs = { refspecs, maxBytes: Math.max(0, Math.min(this.maxFetchBytes, free - MIN_FREE_BYTES)), ...timing };
+    let r = link
+      ? await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), packs)
       : await this.ctx.git().fetch(remote, refspecs, { checkObjects: true, env: { PATH: gitPath(this.ctx.binDir()) }, ...timing }).catch((e: Error) => {
         if (e instanceof NotHere) return { ok: false, said: `this device fetches only by packs, which ${remote} does not serve: update kuraa there` };
         throw e;
       });
+    // A thin pack naming a version this device let go of (0745): asked again, once, for one that names none.
+    if (link && 'thinRefused' in r && r.thinRefused && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { ...packs, thin: false });
     if (!r.ok && !this.ctx.closing()) this.ctx.log(`peers: fetching from ${remote} failed: ${r.said}`);
     if (r.ok) {
       this.lastFetch = Date.now();

@@ -3,8 +3,10 @@
 // socket. A phone's only way (iOS starts no programs); every device's way since 0283, from a device that serves
 // them (since 0.20), git's fetch kept for an older one and where a computer says so (KURAA_PEER_PACKS=0).
 //
-//   asking:   a frame { want: ref prefixes, have: commits it has }; it keeps its end open until it has read all,
-//             then closes the stream (closed first by the serving end, what was not yet read would be lost)
+//   asking:   a frame { want: ref prefixes, have: commits it has, thin?: false }; it keeps its end open until it has
+//             read all, then closes the stream (closed first by the serving end, what was not yet read would be lost).
+//             `thin: false` (0745): no delta of a version it has, asked again by a device that let go of the one a
+//             thin pack named (its indexer refuses the pack, keeping nothing of it)
 //   serving:  a frame { refs: name → commit, those of the prefixes it may give that person; size }, then the pack
 //
 // A frame is four bytes of length (big-endian), then that much JSON. The serving device gives only refs its
@@ -160,7 +162,7 @@ export async function servePack(repo: Repository, stream: Duplex, o: { hidden: s
   const reader = new Reader(stream);
   let file: string | null = null;
   try {
-    const ask = (await reader.frame()) as { want?: unknown; have?: unknown };
+    const ask = (await reader.frame()) as { want?: unknown; have?: unknown; thin?: unknown };
     const want = Array.isArray(ask.want) ? ask.want.filter((w): w is string => typeof w === 'string' && /^refs\/[A-Za-z0-9._/-]*\/$/.test(w)).slice(0, MAX_WANTS) : [];
     const have = Array.isArray(ask.have) ? [...new Set(ask.have.filter((h): h is string => typeof h === 'string' && ID.test(h)))].slice(0, MAX_HAVES) : [];
     const refs: Ref[] = want.length ? (await repo.refs(...want)).filter((r) => !isHidden(r.name, o.hidden)) : [];
@@ -175,7 +177,7 @@ export async function servePack(repo: Repository, stream: Duplex, o: { hidden: s
     // The pack written to a file as it is made, then sent from it: never whole in memory, however large (a first
     // copy of a workspace). Its size is said first, as the asking end reads it.
     file = fresh.length ? await outgoing(repo) : null;
-    const size = file ? await repo.writePack(fresh, counted, file) : 0;
+    const size = file ? await repo.writePack(fresh, counted, file, ask.thin === false ? { thin: false } : {}) : 0;
     stream.write(frame({ refs: Object.fromEntries(refs.map((r) => [r.name, r.oid])), size }));
     // Done once sent (the asking end closes the stream once it has read it all).
     if (file && size) {
@@ -239,10 +241,12 @@ export interface PackFetch {
   idleMs?: number;
   /** How it goes, said as it goes. */
   onProgress?(said: string): void;
+  /** No delta of a version this device has (0745: asked again where it let go of the one a thin pack named). */
+  thin?: false;
 }
 
 /** Fetch from a device over `stream` (opened for PACK_SERVICE): its refs of the refspecs, and what they reach that is not here. */
-export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch): Promise<{ ok: boolean; said: string }> {
+export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch): Promise<{ ok: boolean; said: string; thinRefused?: true }> {
   const specs = o.refspecs.map(prefixesOf);
   let timer: NodeJS.Timeout | undefined;
   let idle: NodeJS.Timeout | undefined;
@@ -261,7 +265,7 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
     // What this device has of theirs already, then its own branches: the commits it says it has.
     const mine = await repo.refs(...specs.map((s) => s.to), 'refs/heads/');
     const have = [...new Set(mine.map((r) => r.oid))].slice(0, MAX_HAVES);
-    stream.write(frame({ want: specs.map((s) => s.from), have }));
+    stream.write(frame({ want: specs.map((s) => s.from), have, ...(o.thin === false ? { thin: false } : {}) }));
     const said = (await reader.frame()) as { refs?: unknown; size?: unknown; error?: unknown };
     if (typeof said.error === 'string') return { ok: false, said: `the other device said: ${said.error}` };
     const size = typeof said.size === 'number' && Number.isSafeInteger(said.size) && said.size >= 0 ? said.size : -1;
@@ -287,7 +291,14 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
       // sound, else nothing of it is (quarantine.ts).
       const held = await repo.quarantine();
       try {
-        await held.repo.takePack(progress(reader.bytes(size)));
+        try {
+          await held.repo.takePack(progress(reader.bytes(size)));
+        } catch (e) {
+          // A thin pack whose delta names a version this device let go of (0745): refused whole, and to be asked again
+          // with none (fetchPack's caller does, once).
+          if (have.length && o.thin !== false && /delta|base/i.test((e as Error).message)) return { ok: false, said: (e as Error).message, thinRefused: true };
+          throw e;
+        }
         const problem = await checkReached(held.repo, tips, known);
         if (problem) return { ok: false, said: `refused what the other device sent: ${problem}` };
         await held.keep();

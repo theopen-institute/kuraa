@@ -741,10 +741,10 @@ export class ProgramRepository implements Repository {
     return this.program.push(remote, refspecs, o);
   }
 
-  async writePack(want: string[], have: string[], file: string): Promise<number> {
+  async writePack(want: string[], have: string[], file: string, o: { thin?: boolean } = {}): Promise<number> {
     // --revs: what the wants reach, less what the haves do; thin where there are haves (a file changed sent as a delta
     // of the version they have), as libgit2's writes one (0073's spike). Into the file as git writes it.
-    const child = this.git.start(['pack-objects', '--revs', '--stdout', '--delta-base-offset', ...(have.length ? ['--thin'] : []), '-q']);
+    const child = this.git.start(['pack-objects', '--revs', '--stdout', '--delta-base-offset', ...(have.length && o.thin !== false ? ['--thin'] : []), '-q']);
     let said = '';
     child.stderr.on('data', (d: Buffer) => (said += d.toString()));
     const out = createWriteStream(file);

@@ -289,6 +289,10 @@ snapshot, nothing served whole).
   - *Places in others' logs*: *Done in 8d and 8f*: listed where another's log holds them, and followed into its
     next snapshot as it rolls.
   - *The let-go device's own log*, which grows without snapshots: carriers keep all of it from its older snapshot on.
+  - *Personal backups without the logs* (0757 step 4, on its branch): `backupRefs` goes, so a let-go device's own
+    blocks it cleared (8e) are then kept by the carriers alone, which the audits ask after; 8e's *its personal backup
+    keeps its own* goes with it at the merge, and `pack()` takes 0757's `shelves` beside this record's rules for a
+    device that let go.
 
 - **Packs that leave let-go versions out**, for an asker that lets them go too: the pack names each it leaves out and
   where a whole copy has it, and the asker lists them as its own let-go versions without having had them.

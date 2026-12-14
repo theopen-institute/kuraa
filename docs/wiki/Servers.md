@@ -240,7 +240,10 @@ the server device's keys and credentials are sealed by their passkeys, each pass
 them, and the cookie of each session signed in by one; the server device starts only as they use it, and stopped, nothing of it
 is open on the server. It stops a quarter of an hour after its last page closes, unless work they started there is
 under way (a run, a render, a copy): that runs to its end, a day at most, and then it stops
-([0710](../decisions/0710-work-on-your-server-runs-to-its-end.md)). So a passkey must be one that gives a PRF: one kept by a recent Safari, Chrome, Edge or
+([0710](../decisions/0710-work-on-your-server-runs-to-its-end.md)). As it stops, its copy of their work (their
+workspaces and history, their settings, their credentials) is sealed by the same keys and its plain copy deleted, then
+opened again as they come back ([0073](../decisions/0073-encrypted-spaces.md), step 4b). A copy a crash left plain stays
+plain until they next come back and leave. So a passkey must be one that gives a PRF: one kept by a recent Safari, Chrome, Edge or
 Firefox, by a phone, or by a password manager that supports it; another is refused, and a server device from before is sealed
 by the first such passkey that signs in or is added (its other sessions are signed out). There is no way back in by
 mail: someone who has lost every passkey makes the server one of their devices again, from a device of theirs.

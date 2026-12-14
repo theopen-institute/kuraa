@@ -284,9 +284,17 @@ describe('a server’s web side (0170)', () => {
     expect(sealedKeys.length).toBeGreaterThanOrEqual(2 + devices.length);
     expect(sealedKeys.every((v) => v.startsWith('vault1:'))).toBe(true);
     // Stopped, nothing opens it but her: not the server by itself; her session's cookie, which wraps its vault key, does.
+    // And her copy sealed as it stops (0073, step 4b): nothing of hers plain on the disk; opened again as she comes back.
+    writeFileSync(join(serverDeviceDir, 'workspaces', 'kept-sealed.txt'), 'only in her copy');
     await s.web!.serverDevices.stop(serverDevice);
+    for (const n of ['workspaces', 'you', 'credentials']) expect(existsSync(join(serverDeviceDir, n))).toBe(false);
+    const sealedCopy = readFileSync(join(serverDeviceDir, 'copy.sealed'));
+    expect(sealedCopy.includes('Friday')).toBe(false);
+    expect(sealedCopy.includes('only in her copy')).toBe(false);
     await expect(s.web!.serverDevices.open(serverDevice)).rejects.toThrow(/sealed/);
     expect((await browser.call('/hub/api/workspaces')).status).toBe(200);
+    expect(readFileSync(join(serverDeviceDir, 'workspaces', 'kept-sealed.txt'), 'utf8')).toBe('only in her copy');
+    expect(existsSync(join(serverDeviceDir, 'copy.sealed'))).toBe(false);
     // Her server device is one of her computers, to Ada.
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.name === 'On Test server'), 20_000, 'Cy’s server device, on Ada’s computer');
     // Her server device's vouch is in the workspace's records, for Ada (or anyone in it) to read.

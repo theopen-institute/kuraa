@@ -209,7 +209,8 @@ snapshot, a backup) reads it. *Servers read nothing* would hold in name only.
   sealed by your passkey, through WebAuthn's PRF extension (never your recovery key, which no server keeps: 0702). Everything of
   yours on it is sealed at rest: your workspaces and spaces, your settings workspace, your credentials.
 - **While you are away, it is a carrier for you.** It keeps and passes on your sealed packs, reads the policy, and
-  opens nothing of yours. It says it is shut for you, so your other devices send it sealed packs, never plain git.
+  opens nothing of yours. *Changed in step 4b:* while you are away it does not run, as its own key opens only while
+  you are there (0709); the workspace's servers carry meanwhile (step 4a). It says it is shut for you, so your other devices send it sealed packs, never plain git.
 - **You are there by a browser, or by an ask from a device of yours** (*Decided*, 7). Signed in on its page, your
   passkey opens your key. Or one of your own devices (the app on your computer or phone, holding its own keys) asks it
   to do something for you, a run, a publish, an export: the server keeps your key sealed for your devices' encryption
@@ -228,7 +229,8 @@ snapshot, a backup) reads it. *Servers read nothing* would hold in name only.
   runs, and what it opened goes back to being sealed: nothing of yours stays plain on its disk (*Decided*, 10). As it
   shuts for you, it writes one snapshot of everything of yours, sealed by your key, and deletes the plain copy; as you
   come back, it opens that snapshot and takes in the packs that came meanwhile. A plain copy it finds as it starts (one a
-  crash left) is deleted first. Between a crash and the next start, your copy is plain on its disk.
+  crash left) is deleted first. Between a crash and the next start, your copy is plain on its disk. *Changed in step
+  4b:* a copy a crash left plain is the newest, kept and sealed as the device next stops; plain until then.
 - **A passkey that cannot do PRF** makes no server a device that reads for you: it stays a carrier for you, and you
   work in the app. Nothing falls back to keeping your key where the server could open it alone.
 - **What it does not stop.** Whoever controls the server while you are there, or while work of yours runs, can take
@@ -537,6 +539,32 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    - On a server that is your device: your copy sealed at rest as you leave, rebuilt as you return (*Decided*, 10); an
      ask from a device of yours opening it (its vault sealed for your devices' box keys, as an account's is, and an ask
      of its own kind).
+     **4b, your copy sealed while you are away**, *built* (`packages/server/src/sealedCopy.ts`, `ServerDevices.stop`
+     and `startHub`):
+     - As a server device stops (once you have gone and your work is done, 0710, or as the server stops), what it
+       keeps of yours is sealed: your workspaces with their history, your settings, your credentials. They are packed (tar,
+       `tar-fs`) and sealed in parts by a key from its vault key (libsodium's `secretstream`: no part dropped, reordered
+       or cut off unseen). The copy is written whole beside its keys' files (`copy.sealed`), and the plain folders are
+       then deleted. What the device reads before its vault opens (its keys' public halves, its vouch, its sessions)
+       stays as it was.
+     - As you come back and your passkey or session opens its vault key, it opens the copy before its hub starts and
+       deletes the sealed one. It then takes in what came meanwhile, as any device does once it is online again.
+     - Where sealing fails, the copy stays plain and the failure is said; it is sealed as the device next stops. A copy
+       that does not open (another's, damaged, cut off) is refused, and nothing of it is deleted.
+     - **Changed from *Decided*, 10: a copy a crash left plain is kept, not deleted** (`plain.json` says it is plain).
+       It is newer than any sealed copy: deleting it would lose what the device did since it was last sealed. Its own
+       pack logs would then run behind the copies its carriers hold, and the device would write past the place they
+       have. It is used as you come back and sealed as the device next stops. A plain copy left by a sealing cut short
+       is older than the sealed one, and is deleted.
+     - **While you are away, the device does not run at all.** The record had it carry your sealed packs meanwhile. It
+       cannot do that without its own key, which 0709 opens only while you are there. A workspace's servers carry
+       instead (4a), and your device takes in what they carried as it opens.
+     - Not yet: an ask from a device of yours opening it (*Decided*, 7). A server device from before 0709, with no
+       vault, is not sealed.
+     - `sealedCopy.test.ts`: a copy sealed whole, nothing plain left, and opened as it was (a symbolic link, a large
+       object); refused with another vault key, for another device, a byte changed, or its last part cut off, nothing
+       deleted; a copy a crash left plain kept; what a sealing cut short left deleted. `web.test.ts`: Cy's server device
+       seals her copy as it stops, holding nothing of the plan in plain, and opens it again at her next request.
    - Packs on `refs/kuraa/packs/<space>` in backups to git servers.
    - **The keys in a process of their own** (*Decided*, 8), built alongside, from a record of its own: how it is asked,
      and what it shows before signing.
@@ -598,7 +626,8 @@ recommendations"*:
 10. **Your copy on a server that is your device: thrown away as you leave, rebuilt as you return**, from a snapshot
     sealed by your key and the packs that came meanwhile; a plain copy found as it starts deleted first (*A server that
     is your device reads only while you are there*). Its known limit: between a crash and the next start, your copy is
-    plain on its disk. Set aside: an encrypted volume (gocryptfs, LUKS), which asks root or FUSE of whoever runs the
+    plain on its disk (*changed in step 4b*: a copy a crash left plain is kept, the newest, and sealed as the device
+    next stops). Set aside: an encrypted volume (gocryptfs, LUKS), which asks root or FUSE of whoever runs the
     server and differs by platform, kept as the fallback where returning proves too slow; and sealing git's own store,
     which asks a storage backend of libgit2's.
 11. **Carriers keep packs until a snapshot**, and a snapshot holds the space's whole history: the last two snapshots and

@@ -99,8 +99,10 @@ anything go.
   that removes something, and it removes only what a whole copy has confirmed.
 - **On such a device, Kuraa's own housekeeping and packs, not the git program's.** The git program's `fsck` and
   `repack` fail on a missing version, so its `gc --auto` (`tidy`) would never get through, and its `upload-pack`
-  (`serveFetch`) would stop at one. A device that let go turns git's off (`gc.auto` 0), tidies by 0256, and serves by
-  its own packs (`writePack`). *Marking the repository as git's own partial clone* (`extensions.partialClone`, a
+  (`serveFetch`) would stop at one, as would its fetch, which checks all a ref reaches. A device that let go (its list
+  is there) tidies by 0256, serves and fetches by its own packs (`writePack`, `fetchPack`), and refuses git's
+  `upload-pack`. *Was: git's housekeeping turned off by `gc.auto` 0; but 0256 takes `gc.auto` as its own limit, where 0
+  is never, so the host instead never starts git's on such a device.* *Marking the repository as git's own partial clone* (`extensions.partialClone`, a
   `.promisor` file beside each pack) would let git's run without fetching, as the spike found, but libgit2 then refuses
   to open it unless told (`GIT_OPT_SET_EXTENSIONS`), a change to es-git: not needed (*Not decided*).
 - **A version fetched is kept** until housekeeping lets it go again.
@@ -120,11 +122,13 @@ The spike found these. Each is built as a step of its own (*Order of work*).
 3. **A merge reads what both sides started from only where both sides are text** (`merging.ts`). Today it reads it to
    learn whether the file is binary, which the two sides already say. The merge's results do not change. *Built
    (step 1).*
-4. **Packs from a device that let go leave those versions out**, and never take one as a delta's base: neither
-   libgit2's pack builder nor `writeThinPack` ([0724](0724-thin-packs.md)). Otherwise packing history for another
-   device fetches all of it through this one. The asker gets them from a whole copy, or goes without them where it
-   lets them go too. A thin pack taken in whose base was let go of is refused by libgit2's indexer, with nothing left
-   behind: the host asks for it again whole, as it is written for a device that takes no thin packs.
+4. **Packs from a device that let go never fetch for another**: packing history for another device would fetch all of
+   it through this one. A file whose earlier version was let go of is sent whole, not as a change of it
+   (`writeThinPack` reads the base, [0724](0724-thin-packs.md)); a pack that would carry a version let go of fails, and
+   the asker takes that history from a whole copy (a device joining, or long away). A thin pack taken in whose base
+   was let go of is refused by libgit2's indexer, with nothing left behind: the host asks for it again, once, with no
+   change of a version it has (`thin: false`). *Built (step 6).* *Leaving those versions out of the pack*, for an
+   asker that lets them go too, is *Later*.
 5. **Where no whole copy can be reached**, opening a past version says so. History, sizes, the current files and sync
    go on. *Send a copy…* ([0701](0701-send-a-copy.md)) and anything else that reads every version say what they lack instead of failing
    partway.
@@ -158,6 +162,17 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
      owner keeps a whole copy (*Whole copies*).
 6. **Letting go**: housekeeping, git's own turned off, packs that leave those versions out, a thin pack asked for
    again whole.
+   - **6a.** *Built.* Packs as *What else changes* 4 says. Housekeeping takes versions out of the history's objects
+     (`dropObjects`, `dropVersions`): a loose one's file, and a pack that holds one written again without it, taken
+     away only once the new pack holds the rest. A round (`letGoRound`) finds the past versions of large files no
+     ref's tree has now, in what each commit of the branches and spaces changed, each with its space, commit and path;
+     reads each, works out its challenges and asks one of the whole copies: only one proved is listed, and only once
+     listed taken away. Versions only a merge brought are kept. Every repository the host opens fetches first
+     (`repositoryAt`, its repositories for merging too); a device whose list is there tidies, fetches and serves by
+     Kuraa's own.
+   - **6b.** The round started by housekeeping where the device's setting says (with step 7); challenges asked now
+     and then, a wrong answer said to Health and what was let go of fetched back; fetched back too when no whole copy
+     is left (*Whole copies* 5, 6).
 7. **The setting.**
 8. **Sealed spaces**: carriers as whole copies, a fetch through a snapshot's blocks (*Not decided*), and snapshots only
    from whole histories. Built with 0073's steps.
@@ -187,6 +202,9 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
   past versions let go of.
 
 ## Later
+
+- **Packs that leave let-go versions out**, for an asker that lets them go too: the pack names each it leaves out and
+  where a whole copy has it, and the asker lists them as its own let-go versions without having had them.
 
 - **Fetching ahead**: past versions likely to be opened (a document's history being read back) fetched before they are
   asked for.

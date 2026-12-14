@@ -1,12 +1,12 @@
 // Past versions of large files let go of, fetched first when something reads them (0745, step 4).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { fetchingFirst, letGoListFor, letGoRound, NotOnDevice, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/letGo.js';
+import { audit, fetchBack, fetchingFirst, letGoFile, letGoListFor, letGoRound, NotOnDevice, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/letGo.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import type { Repository } from '../src/repository.js';
 import { whenLetGo } from '../src/heldFiles.js';
@@ -228,6 +228,32 @@ describe('a round of letting go', () => {
     const repo = fetchingFirst(h.inner, () => h.copies.get);
     expect((await repo.fileAt(h.c1, 'paper.pdf'))!.subarray(0, 10).toString()).toBe('%PDF-1.7 1');
     expect(here(h.dir, p1)).toBe(true);
+  });
+
+  it('fetches back every version let go of when the device keeps them again, and the list goes with the last', async () => {
+    const h = history();
+    await letGoRound(h.inner, h.copies, { minBytes: 1000 });
+    const p1 = h.id(`${h.c1}:paper.pdf`);
+    expect(here(h.dir, p1)).toBe(false);
+    expect(await fetchBack(h.inner, h.copies)).toEqual({ back: 2, lacking: 0 });
+    expect(here(h.dir, p1)).toBe(true);
+    expect(here(h.dir, h.id(`${h.f1}:figure.png`))).toBe(true);
+    // As a device that never let go: git's own housekeeping and fetch again.
+    expect(existsSync(letGoFile(join(h.dir, '.git')))).toBe(false);
+    git(h.dir, 'fsck', '--no-dangling');
+  });
+
+  it('asks a whole copy for what it holds by challenges, each once, and says where it answers wrongly', async () => {
+    const h = history();
+    await letGoRound(h.inner, h.copies, { minBytes: 1000 });
+    const list = letGoListFor(join(h.dir, '.git'));
+    const left = async () => (await list.entries()).reduce((n, [, item]) => n + item.challenges!.length, 0);
+    expect(await left()).toBe(6);
+    expect(await audit(h.inner, h.copies)).toBe(true);
+    expect(await left()).toBe(4);
+    h.lie();
+    expect(await audit(h.inner, h.copies)).toBe(false);
+    expect(await left()).toBe(2);
   });
 
   it('lets nothing go where the whole copy answers a challenge wrongly', async () => {

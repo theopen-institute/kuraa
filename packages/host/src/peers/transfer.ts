@@ -14,7 +14,8 @@ import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { dataRefspec } from './data.js';
 import { askVersions, MAX_ASKED, serveVersions, VERSIONS_SERVICE, VERSIONS_VERSION, type VersionAnswer, type VersionAsked, type VersionsKind } from './pastVersions.js';
-import type { LetGoItem, WholeCopies } from '../letGo.js';
+import { letGoFile, type LetGoItem, type WholeCopies } from '../letGo.js';
+import { existsSync } from 'node:fs';
 
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
 export const PEER_SPACES = 'refs/kuraa/peer-spaces/';
@@ -97,7 +98,7 @@ export class GitTransfer {
       ? servePack(this.ctx.git(), stream, { hidden })
       : service === VERSIONS_SERVICE
         ? serveVersions(this.ctx.git(), stream, { hidden })
-        : this.ctx.git().serveFetch(stream, { hidden });
+        : this.serveByGit(stream, hidden);
     void serving.catch((e: Error) => {
       if (!this.ctx.closing()) this.ctx.log(`peers: ${e.message}`);
       // Whatever went wrong, the asking end is told by the stream's end, never left waiting for what will not come.
@@ -107,6 +108,16 @@ export class GitTransfer {
       if (left > 0) this.uploads.set(link.key, left);
       else this.uploads.delete(link.key);
     });
+  }
+
+  /**
+   * git's upload-pack, but not from a device that let go of past versions (0745): it would stop at the first a fetch
+   * needs. Such a device serves its own packs alone (which send a file whole where they must).
+   */
+  private async serveByGit(stream: Duplex, hidden: string[]): Promise<void> {
+    const git = this.ctx.git();
+    if (existsSync(letGoFile(await git.gitDir()))) throw new Error('not serving git\'s fetch: this device let go of past versions (0745), and serves its own packs');
+    return git.serveFetch(stream, { hidden });
   }
 
   /**
@@ -284,6 +295,8 @@ export class GitTransfer {
     // that hello may have gone before that device let this one in, and said nothing of packs then (joining, a server device's
     // copy, a link made again). One too old to serve them refuses, and that is said.
     if (!hasGitProgram(this.ctx.git())) return link;
+    // Nor a device that let go of past versions (0745): git's fetch checks all a ref reaches, and stops at one.
+    if (existsSync(letGoFile(await this.ctx.git().gitDir()))) return link;
     // And of one that serves no git (it has no git program: a phone), whatever this one fetches by (0263).
     if (link.hello?.servesGit === false) return link;
     return process.env.KURAA_PEER_PACKS !== '0' && link.hello?.packs === 1 ? link : null;

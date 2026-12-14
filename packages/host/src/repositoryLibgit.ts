@@ -32,6 +32,7 @@ import {
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
 import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
+import { letGoFile } from './letGo.js';
 import { readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
 import { existsExactly, type Folder, nestedRepos } from './worktree-paths.js';
@@ -1473,9 +1474,10 @@ export class LibgitRepository implements Repository {
   }
 
   async tidy(): Promise<boolean> {
-    // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256).
+    // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256),
+    // nor where this device let go of past versions (0745: git's repack stops at the first it lacks).
     await this.boundPacks();
-    if (this.program) {
+    if (this.program && !existsSync(letGoFile(await this.gitDir()))) {
       // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).
       const gone = await this.program.tidy();
       if (gone) this.reopen();

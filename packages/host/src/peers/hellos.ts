@@ -110,7 +110,8 @@ export class Hellos {
       ...(paired && this.ctx.wake() ? { wake: this.ctx.wake()! } : {}),
       // The spaces its person may read, as this device has them (0066): fetched when they differ.
       ...(paired ? { spaces: await this.ctx.spaceHeads(link.key, same?.spaces) } : {}),
-      ...(paired ? { data: same?.data ?? (await this.ctx.dataRefs()) } : {}),
+      // Nor its shelves, which it carries sealed too (0757).
+      ...(paired ? { data: this.ctx.withholdsBranches(link.key) ? {} : (same?.data ?? (await this.ctx.dataRefs())) } : {}),
       // For members only: how to reach this device besides the DHT (a device not known yet learns
       // nothing of it): the relay it offers and whether it is on a public address, the relays named in
       // its settings, where it takes TCP (a server), and its DHT node to start from.

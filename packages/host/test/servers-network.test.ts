@@ -14,6 +14,9 @@ import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-pros
 import { createPerson, type Person } from '../src/peers/person.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { MIN_PROTOCOL, PROTOCOL } from '../src/peers/link.js';
+import { decodeLink, withoutSecret } from '../src/peers/invite.js';
+import { lockboxFor } from '../src/peers/spaceKeys.js';
+import { xwingPublicOf } from '../src/signerCore.js';
 import { setKuraaVersion, setUpdatesItself } from '../src/peers/versions.js';
 
 const NOTES = '# Notes\n\nThe tide was out.\n';
@@ -650,6 +653,42 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => (await s.host.peers!.people()).people.some((p) => p.name === 'Bo'), 20_000, 'Bo in, as the server sees it');
     void sk;
   });
+
+  it('in a sealed workspace, lets someone in by a link while every member is away, who reads its history at once by the key in the link (0757, step 4)', async () => {
+    const { a, dirA, s } = await withServer();
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
+    await until(() => read(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa/pack-logs.json') !== null, 20_000, 'Ada’s pack logs');
+    const everyone = (await a.host.peers!.node.identity.policy()).everyone;
+    const adaCore = () => (JSON.parse(read(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa/pack-logs.json') ?? '{}') as { mine?: Record<string, { binding: { core: string } }> }).mine?.[everyone]?.binding.core;
+    await until(() => !!adaCore(), 20_000, 'Ada’s log of the workspace’s history');
+
+    // Her link carries a key to the workspace's own history, sealed for which the server keeps a lockbox it cannot open.
+    const link = await a.host.peers!.inviteLink({ hours: 24, once: true });
+    const seed = decodeLink(link).historyKey;
+    expect(seed).toMatch(/^[0-9a-f]{64}$/);
+    expect(decodeLink(withoutSecret(link)).historyKey).toBeUndefined();
+    const forLink = lockboxFor(xwingPublicOf(Buffer.from(seed!, 'hex')).toString('hex'));
+    await until(async () => (await s.host.peers!.node.spaceKeys.records(everyone)).some((r) => r.kind === 'lockbox' && r.for === forLink), 20_000, 'the link’s lockbox on the server');
+    await until(async () => {
+      const mine = await a.host.peers!.node.sealedPacks.held(adaCore()!);
+      const carried = await s.host.peers!.node.sealedPacks.carriedHeld(adaCore()!);
+      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
+    }, 30_000, 'Ada’s log carried whole by the server');
+    await new Promise((r) => setTimeout(r, 1000));
+    await stop(a);
+
+    // Bo joins by it, only the server online, which holds none of the history in the clear: he reads it at once.
+    const bo = await person('Bo');
+    const boKey = crypto.keyPair();
+    const dirB = await join_(link, bo, boKey, 'bee');
+    const onBo: string[] = [];
+    await start(dirB, bo, boKey, onBo);
+    await until(() => read(dirB, 'notes.md') === NOTES, 45_000, 'the workspace’s history on Bo’s device, by the key in the link');
+    // By the key in the link: no member was online to seal it for him (said as it opens, the packs read meanwhile).
+    await until(() => onBo.some((m) => m.includes('opened by the key in the link')), 10_000, 'Bo’s device saying the link’s key opened it');
+  }, 180_000);
 
   it('is not joined through where the copy it offers holds a change no one who may made', async () => {
     const { a, s, dirS } = await withServer();

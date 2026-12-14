@@ -83,6 +83,12 @@ export interface InviteLink {
    * Not signed, as the issuer's name is not: once in, the workspace's own policy says how it is read.
    */
   reading?: 'readers' | 'owner';
+  /**
+   * In a sealed workspace (0757), the seed of an X-Wing key its maker sealed the workspace's own history's key to (a
+   * lockbox carriers keep, so the holder reads it whoever is online), hex. Not signed; never in a link shown to another
+   * device or held by a server (withoutSecret, boundTo), as the link's secret half is not.
+   */
+  historyKey?: string;
 }
 
 /** What an invite link lets its holder be (0066): signed (boundGrantMessage) by an admin's signing key. */
@@ -117,18 +123,26 @@ export function boundTo(code: string, signer: string): string | null {
   if (!isHexKey(signer)) return null;
   const proof = linkProofFor(l, signer);
   if (!proof || !l.linkSecret) return null;
-  const { linkSecret: _, ...rest } = l;
+  const { linkSecret: _, historyKey: __, ...rest } = l;
   void _;
+  void __;
   return encodeLink({ ...rest, bound: { signer, proof } });
 }
 
 /** A link as shown to another device (0121): without the secret half of its key, which only its holder keeps. */
 export function withoutSecret(code: string): string {
   const l = decodeLink(code);
-  if (!l.linkSecret) return code;
+  if (!l.linkSecret && !l.historyKey) return code;
   const rest = { ...l };
   delete rest.linkSecret;
+  // Nor the key to the workspace's own history (0757), which only its holder opens with.
+  delete rest.historyKey;
   return encodeLink(rest);
+}
+
+/** A link given the seed of the key its maker sealed the workspace's own history's key to (0757): its holder's alone. */
+export function withHistoryKey(code: string, seed: string): string {
+  return encodeLink({ ...decodeLink(code), historyKey: seed });
 }
 
 /**
@@ -202,6 +216,7 @@ const HASHED = 64;
 const BOUND = 128;
 const OWNER_READS = 256;
 const READERS_READ = 512;
+const HISTORY_KEYED = 1024;
 
 const ROLES: readonly JoinRole[] = ['admin', 'member', 'server'];
 
@@ -237,7 +252,7 @@ function compactFields(l: InviteLink): Field[] {
   // The seed alone: the public half is the grant's linkKey (decodeLink puts the two together again).
   const seed = l.linkSecret && l.grant?.linkKey ? l.linkSecret.slice(0, 64) : undefined;
   const flags = (l.once ? ONCE : 0) | (l.workspace.forkedFrom ? FORKED : 0) | (hints ? HINTED : 0) | (l.grant ? GRANTED : 0) | (l.tip ? TIPPED : 0) | (seed ? KEYED : 0)
-    | (l.secretHash ? HASHED : 0) | (l.bound ? BOUND : 0) | (l.reading === 'owner' ? OWNER_READS : l.reading === 'readers' ? READERS_READ : 0);
+    | (l.secretHash ? HASHED : 0) | (l.bound ? BOUND : 0) | (l.reading === 'owner' ? OWNER_READS : l.reading === 'readers' ? READERS_READ : 0) | (l.historyKey ? HISTORY_KEYED : 0);
   const fs = [field(c.uint8, FORM), field(c.uint, flags), field(c.hex, l.workspace.id), field(key32, l.topic)];
   if (l.workspace.forkedFrom) fs.push(field(c.string, l.workspace.forkedFrom));
   fs.push(field(key32, l.issuer.key), field(c.string, l.issuer.name), field(linkId, l.id), field(c.uint, l.expires), field(signature, l.signature));
@@ -250,6 +265,7 @@ function compactFields(l: InviteLink): Field[] {
   if (seed) fs.push(field(key32, seed));
   if (l.secretHash) fs.push(field(key32, l.secretHash));
   if (l.bound) fs.push(field(key32, l.bound.signer), field(signature, l.bound.proof));
+  if (l.historyKey) fs.push(field(key32, l.historyKey));
   return fs;
 }
 
@@ -291,12 +307,14 @@ function decodeCompact(bytes: Buffer): InviteLink {
   const seed = flags & KEYED ? key32.decode(s) : undefined;
   const secretHash = flags & HASHED ? key32.decode(s) : undefined;
   const bound = flags & BOUND ? { signer: key32.decode(s), proof: signature.decode(s) } : undefined;
+  const historyKey = flags & HISTORY_KEYED ? key32.decode(s) : undefined;
   if (!id || !hex.test(id) || !Number.isSafeInteger(expires) || (tip !== undefined && !/^[0-9a-f]{40,64}$/.test(tip)) || (seed && !grant?.linkKey)) throw new Error('damaged');
   return {
     workspace: { id, forkedFrom }, topic, issuer, id: lid, expires, once: !!(flags & ONCE), signature: sig,
     ...(hints ? { hints } : {}), ...(grant ? { grant } : {}), ...(tip ? { tip } : {}),
     ...(seed ? { linkSecret: `${seed}${grant!.linkKey!}` } : {}), ...(secretHash ? { secretHash } : {}), ...(bound ? { bound } : {}),
     ...(flags & OWNER_READS ? { reading: 'owner' as const } : flags & READERS_READ ? { reading: 'readers' as const } : {}),
+    ...(historyKey ? { historyKey } : {}),
   };
 }
 

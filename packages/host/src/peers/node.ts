@@ -57,6 +57,8 @@ import { Inbox } from './inbox.js';
 import { SpaceKeyring } from './spaceKeyring.js';
 import { SealedPacks } from './sealedPacks.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
+import { xwingPublicOf } from '../signerCore.js';
+import { decodeLink } from './invite.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
 import type { SigningKey } from '../signer.js';
@@ -682,7 +684,10 @@ export class PeerNode {
       // Carriers keep epochs and lockboxes sealed against a quantum computer (0755), as they keep packs (step 4, 6).
       sealed: () => !!this.access.policy?.sealed,
       carries: () => !!this.access.policy?.sealed && (this.access.isServerDevice(this.myKey) || !(this.o.currentContent ?? !programsHere())),
-      changed: () => this.sealedPacks.retry(),
+      changed: () => {
+        this.sealedPacks.retry();
+        void this.historyFromLink();
+      },
       log: (m) => this.o.log(m),
     });
     this.sealedPacks = new SealedPacks({
@@ -704,6 +709,7 @@ export class PeerNode {
       // And any person's device that keeps the full history, of the spaces its person does not read (step 6).
       carriesForOthers: () => !!this.access.policy?.sealed && !this.access.isServerDevice(this.myKey) && !(this.o.currentContent ?? !programsHere()),
       signingKeyOf: (device) => this.identity.signingKeyOf(device),
+      myKey: () => this.myKey,
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({
@@ -1247,6 +1253,38 @@ export class PeerNode {
     return this.access.isServerDevice(device);
   }
 
+  /** Whether the link this device joined by has opened the workspace's own history here (0757), or holds no key to it. */
+  private historyLinkDone = false;
+
+  /**
+   * The workspace's own history opened by the key in the link this device joined by (0757): its lockbox, which carriers
+   * keep, opened with it and sealed for this device, so that a newcomer reads it whoever is online. Tried as space keys
+   * come and as the members change, until it opens.
+   */
+  private async historyFromLink(): Promise<void> {
+    if (this.historyLinkDone || this.closing || !this.access.policy?.sealed) return;
+    const code = await this.identity.joinedLink().catch(() => null);
+    let seed: string | undefined;
+    try {
+      seed = code ? decodeLink(code).historyKey : undefined;
+    } catch {
+      seed = undefined;
+    }
+    if (!seed) {
+      this.historyLinkDone = true;
+      return;
+    }
+    const secretKey = Buffer.from(seed, 'hex');
+    const opened = await this.spaceKeys.fromLink(this.access.policy.everyone, { publicKey: xwingPublicOf(secretKey), secretKey }).catch((e: Error) => {
+      this.o.log(`peers: the key in the link this device joined by not used: ${e.message}`);
+      return false;
+    });
+    if (!opened) return;
+    this.historyLinkDone = true;
+    this.o.log('peers: the workspace’s history opened by the key in the link this device joined by');
+    this.sealedPacks.retry();
+  }
+
   /** Whether the workspace is sealed (0073, *Decided* 15), as the policy was when the members last changed. */
   get sealed(): boolean {
     return !!this.access.policy?.sealed;
@@ -1540,6 +1578,7 @@ export class PeerNode {
    */
   membersChanged(except?: PeerLink): Promise<void> {
     this.keepBase();
+    void this.historyFromLink();
     // Who reads a space may have changed: what this device holds of each said again to those who read it now.
     this.spaceKeys.sayAll();
     this.sealedPacks.sayAll();
@@ -1601,8 +1640,9 @@ export class PeerNode {
         this.refsUnsaid.add(link);
         continue;
       }
-      // No branches to a server of a sealed workspace, which carries them sealed (0757).
-      if (link.accepted) link.send({ type: 'refs', heads: this.access.withholdsBranches(link.key) ? {} : heads, data, spaces: await this.access.spaceHeads(link.key, listed) });
+      // No branches nor shelves to a server of a sealed workspace, which carries them sealed (0757).
+      const withheld = this.access.withholdsBranches(link.key);
+      if (link.accepted) link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.access.spaceHeads(link.key, listed) });
       else if (!link.closed) this.refsUnsaid.add(link);
     }
     // Phones away that lack them, woken (0400): not one connected now (told just now), nor one out of the workspace.
@@ -1621,7 +1661,8 @@ export class PeerNode {
     await link.said;
     const [heads, data] = await Promise.all([this.heads(), this.dataRefs()]);
     if (link.closed || this.removedKeys.has(link.key)) return;
-    link.send({ type: 'refs', heads: this.access.withholdsBranches(link.key) ? {} : heads, data, spaces: await this.access.spaceHeads(link.key) });
+    const withheld = this.access.withholdsBranches(link.key);
+    link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.access.spaceHeads(link.key) });
   }
 
   /** Tell every connected device something. */

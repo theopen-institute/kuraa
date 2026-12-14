@@ -30,10 +30,11 @@
 // those they do: a whole copy of the workspace, in plain of what it reads, sealed of what it does not. So every device
 // there is told every log, and takes a log passed on by any device of the workspace, each judged by its signer.
 //
-// A **personal backup** on a git server (step 4c) holds each of its person's devices' own logs as git holds anything,
+// A **personal backup** on a git server (step 4c) held each of its person's devices' own logs as git holds anything,
 // unable to read them: under `refs/kuraa/packs/<space>/<log>`, a commit of the log's binding and the blocks its device
-// keeps, each as Hypercore stores it, sealed (`blocks/<index>`). The same block is the same blob, so a backup is sent only
-// what it lacks. A device reading the backup takes each log in as it takes one carried on a link, from where it left it.
+// keeps, each as Hypercore stores it, sealed (`blocks/<index>`). A device reading the backup takes each log in as it takes
+// one carried on a link, from where it left it. Since 0757 a backup is a copy of its device, the spaces read plain
+// (backups.ts): no log is put there, and those put before are still taken in.
 //
 // Each block is sealed in Hypercore's place for it (its `encryption` provider), as 0073's spike had it: in the padding
 // Hypercore leaves before each block, the epoch's name (32 bytes), a random nonce (24) and XChaCha20-Poly1305's tag
@@ -47,11 +48,12 @@ import Corestore, { type Core, type Encryption } from 'corestore';
 import { packLogText } from '@kuraa-writer/kernel/signed';
 import { randomBytes } from '../crypto.js';
 import { writePrivate, type KeyPair } from '../keys.js';
-import type { Entry, Repository } from '../repository.js';
+import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
 import { SPACES } from '../spaces.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
+import { CHANNEL_NAME, dataRefs } from './data.js';
 import { checkReached } from './objectCheck.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import { openBlock, sealBlock, signHex, type EpochKey, type SigningKey } from '../signer.js';
@@ -66,10 +68,6 @@ export const SEALED_SPACES = 'refs/kuraa/sealed-spaces/';
 export const PACKS = 'refs/kuraa/packs/';
 /** Where the logs a personal backup holds are fetched to: `<remote>/<space>/<log key>`. Hidden from every fetch. */
 export const BACKUP_PACKS = 'refs/kuraa/backup-packs/';
-/** Who made a backup's commit of a log: no one's name, and no time, so that the same log makes the same commit. */
-const NO_ONE = { name: 'Kuraa', email: 'kuraa@kuraa.invalid', time: 0, zone: '+0000' };
-/** How many blocks are written to git at once, as a backup's are put there (1 MiB each). */
-const BLOCKS_AT_ONCE = 32;
 
 /** The most a carrier keeps of one signer's logs (0073, step 4: a flood costs its maker alone): 20 GiB. */
 export const CARRY_MOST = 20 * 1024 ** 3;
@@ -154,7 +152,8 @@ export function readBinding(workspace: string, v: unknown): PackLogBinding | nul
 
 /**
  * A pack's envelope: its first block. The branches it carries, the commits it builds on, its data blocks and bytes. A
- * snapshot's carries the whole space and builds on nothing.
+ * snapshot's carries the whole space and builds on nothing. The everyone-space's (0757) carries its device's own
+ * shelves too (`data`: `<shelf>/<device key>` → commit, as `refs/kuraa/data/` names them), sealed as the rest.
  */
 export interface Envelope {
   v: 1;
@@ -163,7 +162,11 @@ export interface Envelope {
   builds: string[];
   blocks: number;
   bytes: number;
+  data?: Record<string, string>;
 }
+
+/** A shelf's name in an envelope's `data`: as `refs/kuraa/data/` has it. */
+const SHELF_REF = new RegExp(`^${CHANNEL_NAME}/[0-9a-f]{64}$`);
 
 export function readEnvelope(block: Buffer): Envelope | null {
   let e: Record<string, unknown>;
@@ -178,7 +181,12 @@ export function readEnvelope(block: Buffer): Envelope | null {
   if (e.builds.length > 10_000 || !e.builds.every((o) => typeof o === 'string' && OID.test(o)) || (e.kind === 'snapshot' && e.builds.length)) return null;
   if (!Number.isSafeInteger(e.blocks) || !Number.isSafeInteger(e.bytes) || (e.bytes as number) < 0 || (e.bytes as number) > MOST_BYTES) return null;
   if ((e.blocks as number) !== Math.ceil((e.bytes as number) / BLOCK)) return null;
-  return { v: 1, kind: e.kind, refs: Object.fromEntries(refs) as Record<string, string>, builds: e.builds as string[], blocks: e.blocks as number, bytes: e.bytes as number };
+  const data = e.data === undefined ? [] : e.data && typeof e.data === 'object' ? Object.entries(e.data as Record<string, unknown>) : null;
+  if (!data || data.length > 1000 || !data.every(([n, o]) => SHELF_REF.test(n) && typeof o === 'string' && OID.test(o))) return null;
+  return {
+    v: 1, kind: e.kind, refs: Object.fromEntries(refs) as Record<string, string>, builds: e.builds as string[], blocks: e.blocks as number, bytes: e.bytes as number,
+    ...(data.length ? { data: Object.fromEntries(data) as Record<string, string> } : {}),
+  };
 }
 
 /** What the sealed packs reach of the node they are part of (node.ts builds it): each read as it is when asked. */
@@ -207,6 +215,8 @@ export interface SealedPacksContext {
   carriesForOthers(): boolean;
   /** The signing key a device signs with here: whether a log is its own. */
   signingKeyOf(device: string): Promise<string | null>;
+  /** This device's key: its own shelves are `<shelf>/<its key>` (0757: packed in the everyone-space's). */
+  myKey(): string;
 }
 
 type LogsMessage = Extract<ControlMessage, { type: 'pack-logs' }>;
@@ -230,8 +240,11 @@ export interface Snapshot {
  * where a device said the latest is, not yet read).
  */
 interface State {
-  /** `base`: where its first pack built on others' logs (0757), about how large their snapshot was: its own comes then. */
-  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; base?: number }>;
+  /**
+   * `base`: where its first pack built on others' logs (0757), about how large their snapshot was: its own comes then.
+   * `data`: the shelves its last pack carried (the everyone-space's).
+   */
+  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; base?: number; data?: Record<string, string> }>;
   theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number }>;
   /** A carrier's (step 4): the logs it keeps, unopened, and where their own devices said their last two snapshots are. */
   carried?: Record<string, { binding: PackLogBinding; snapshots?: number[] }>;
@@ -366,15 +379,19 @@ export class SealedPacks {
         const m = /^refs\/spaces\/([0-9a-f]{32})\/heads\/(.+)$/.exec(name);
         if (m) bySpace.set(m[1]!, { ...bySpace.get(m[1]!), [m[2]!]: oid });
       }
-      // The workspace's own history, in a sealed workspace (0757): its branches, packed as the everyone-space's.
+      // The workspace's own history, in a sealed workspace (0757): its branches, packed as the everyone-space's, and
+      // this device's own shelves beside them.
+      let shelves: Record<string, string> = {};
       if (r.everyone) {
         const heads = Object.fromEntries((await git.refs(HEADS)).map(({ name, oid }) => [name.slice(HEADS.length), oid]));
         if (Object.keys(heads).length) bySpace.set(r.everyone, heads);
+        const own = `/${this.ctx.myKey()}`;
+        shelves = Object.fromEntries(Object.entries(await dataRefs(git)).filter(([n]) => n.endsWith(own)));
       }
       for (const [space, refs] of bySpace) {
         if (!r.reads(mine, space)) continue;
         try {
-          await this.pack(space, refs, me, !!o.readersChanged);
+          await this.pack(space, refs, me, !!o.readersChanged, space === r.everyone ? shelves : {});
         } catch (e) {
           this.ctx.log(`peers: a space's pack not sealed: ${(e as Error).message}`);
         }
@@ -382,10 +399,11 @@ export class SealedPacks {
     });
   }
 
-  private async pack(space: string, refs: Record<string, string>, me: KeyPair, readersChanged: boolean): Promise<void> {
+  private async pack(space: string, refs: Record<string, string>, me: KeyPair, readersChanged: boolean, shelves: Record<string, string>): Promise<void> {
     const state = await this.load();
     const before = state.mine[space];
-    if (before && JSON.stringify(Object.entries(before.refs).sort()) === JSON.stringify(Object.entries(refs).sort())) {
+    const same = (a: Record<string, string>, b: Record<string, string>) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+    if (before && same(before.refs, refs) && same(before.data ?? {}, shelves)) {
       if (readersChanged) await this.ctx.keyring.prepare(space);
       return;
     }
@@ -407,8 +425,8 @@ export class SealedPacks {
     // Where a commit built on is gone from every log a reader reads (a branch forced back), the reader waits for this
     // log's next snapshot, read from as soon as it is said (takeFrom).
     const builds: string[] = others?.builds ?? [];
-    if (!snapshot && before) for (const oid of new Set(Object.values(before.refs))) if (await git.has(oid)) builds.push(oid);
-    const want = [...new Set(Object.values(refs))];
+    if (!snapshot && before) for (const oid of new Set([...Object.values(before.refs), ...Object.values(before.data ?? {})])) if (await git.has(oid)) builds.push(oid);
+    const want = [...new Set([...Object.values(refs), ...Object.values(shelves)])];
     const tmp = join(this.ctx.stateDir(), `pack-${randomBytes(6).toString('hex')}.pack`);
     let data: Buffer;
     try {
@@ -419,13 +437,13 @@ export class SealedPacks {
     }
     const blocks: Buffer[] = [];
     for (let at = 0; at < data.length; at += BLOCK) blocks.push(data.subarray(at, at + BLOCK));
-    const envelope: Envelope = { v: 1, kind: snapshot ? 'snapshot' : 'pack', refs, builds, blocks: blocks.length, bytes: data.length };
+    const envelope: Envelope = { v: 1, kind: snapshot ? 'snapshot' : 'pack', refs, builds, blocks: blocks.length, bytes: data.length, ...(Object.keys(shelves).length ? { data: shelves } : {}) };
     sealing.current = ready;
     const at = core.length;
     await core.append([Buffer.from(JSON.stringify(envelope)), ...blocks]);
     const snapshots = snapshot ? lastTwo(before?.snapshots, { at, blocks: blocks.length, bytes: data.length }) : (before?.snapshots ?? []);
     const base = before?.base ?? (others?.builds.length ? others.base : undefined);
-    state.mine[space] = { binding, refs, snapshots, since: snapshot ? 0 : since + data.length, ...(base !== undefined && !snapshots.length ? { base } : {}) };
+    state.mine[space] = { binding, refs, snapshots, since: snapshot ? 0 : since + data.length, ...(base !== undefined && !snapshots.length ? { base } : {}), ...(Object.keys(shelves).length ? { data: shelves } : {}) };
     await this.save();
     if (snapshot) await this.clear(core, snapshots);
     // Said where its latest snapshot is now, or, a new log that built on others', that it is.
@@ -762,55 +780,7 @@ export class SealedPacks {
     }
   }
 
-  /**
-   * This device's own logs put on a personal backup (step 4c): for each, a commit of its binding (with where its latest
-   * snapshot is) and the blocks it keeps, each as its core stores it, sealed, on `refs/kuraa/packs/<space>/<log>` here.
-   * The refspecs that push them, forced: each is this device's alone, and drops what its log no longer keeps.
-   */
-  backupRefs(): Promise<string[]> {
-    return this.writing(async () => {
-      if (this.closed || this.ctx.closing()) return [];
-      const state = await this.load();
-      const repo = this.ctx.git();
-      const specs: string[] = [];
-      for (const [space, mine] of Object.entries(state.mine)) {
-        if (!mine.binding.core) continue;
-        const { core } = await this.core(mine.binding, true);
-        const ref = `${PACKS}${space}/${mine.binding.core}`;
-        const before = await repo.commitAt(ref);
-        const there = new Map((before ? await repo.list(`${before}:blocks`, { mayFail: true }) : []).map((e) => [e.path, e.oid]));
-        const edits = new Map<string, Entry | null>();
-        const kept = new Set<string>();
-        let fresh: { path: string; raw: Buffer }[] = [];
-        const write = async () => {
-          const oids = await repo.writeBlobs(fresh.map((f) => f.raw), this.ctx.stateDir());
-          fresh.forEach((f, i) => edits.set(`blocks/${f.path}`, { mode: '100644', oid: oids[i]! }));
-          fresh = [];
-        };
-        for (let i = 0; i < core.length; i++) {
-          if (!(await core.has(i))) continue;
-          const path = String(i);
-          kept.add(path);
-          if (there.has(path)) continue;
-          const raw = await core.get(i, { raw: true, wait: false });
-          if (!raw) continue;
-          fresh.push({ path, raw: Buffer.from(raw) });
-          if (fresh.length >= BLOCKS_AT_ONCE) await write();
-        }
-        if (fresh.length) await write();
-        for (const path of there.keys()) if (!kept.has(path)) edits.set(`blocks/${path}`, null);
-        const latest = mine.snapshots?.at(-1)?.at;
-        const said: Said = latest === undefined ? mine.binding : { ...mine.binding, snapshot: latest };
-        edits.set('binding.json', { mode: '100644', oid: await repo.writeBlob(JSON.stringify(said)) });
-        const tree = await repo.writeTree(before, edits, this.ctx.stateDir());
-        const commit = await repo.writeCommit({ tree, parents: [], message: 'A sealed pack log\n', author: NO_ONE, committer: NO_ONE, gitSigns: false });
-        if (commit !== before) await repo.setRef(ref, commit);
-        specs.push(`+${ref}:${ref}`);
-      }
-      return specs;
-    });
-  }
-
+  // TRANSITION(0757, until 0.33): a backup's sealed logs of the spaces its person reads, put there before 0757, taken in
   /**
    * The logs a personal backup holds, as fetched to `refs/kuraa/backup-packs/<remote>/` (step 4c): each judged as a
    * log said by a device is (bound to the signing key of someone who reads its space, which this device's person reads
@@ -880,7 +850,7 @@ export class SealedPacks {
   /** A pack taken in as a fetched one is (packs.ts, fetchPack): apart, checked, kept; then its branches set on the log's refs. */
   private async takePack(binding: PackLogBinding, envelope: Envelope, data: Buffer): Promise<void> {
     const git = this.ctx.git();
-    const tips = [...new Set(Object.values(envelope.refs))];
+    const tips = [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])];
     if (data.length) {
       const held = await git.quarantine();
       try {
@@ -897,10 +867,14 @@ export class SealedPacks {
       const problem = tips.length ? await checkReached(git, tips, envelope.builds) : null;
       if (problem) throw new Error(`a sealed pack refused: ${problem}`);
     }
-    const prefix = `${SEALED_SPACES}${binding.by}/${binding.space}/heads/`;
-    const now = await git.refs(prefix);
-    const updates = Object.entries(envelope.refs).filter(([b, oid]) => !now.some((r) => r.name === prefix + b && r.oid === oid)).map(([b, oid]) => ({ name: prefix + b, oid: oid as string | null }));
-    for (const r of now) if (!(r.name.slice(prefix.length) in envelope.refs)) updates.push({ name: r.name, oid: null });
+    // Its branches under `heads/`, and its shelves (the everyone-space's: 0757) under `data/`, as the pack has them now.
+    const updates: { name: string; oid: string | null }[] = [];
+    for (const [kind, said] of [['heads', envelope.refs], ['data', envelope.data ?? {}]] as const) {
+      const prefix = `${SEALED_SPACES}${binding.by}/${binding.space}/${kind}/`;
+      const now = await git.refs(prefix);
+      for (const [b, oid] of Object.entries(said)) if (!now.some((r) => r.name === prefix + b && r.oid === oid)) updates.push({ name: prefix + b, oid });
+      for (const r of now) if (!(r.name.slice(prefix.length) in said)) updates.push({ name: r.name, oid: null });
+    }
     if (updates.length) {
       await git.setRefs(updates);
       this.ctx.taken(binding.by, binding.space);

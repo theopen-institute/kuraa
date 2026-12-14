@@ -505,12 +505,13 @@ export class Peers {
       signerOf: (key) => identity.signingKeyOf(key),
       announce: () => this.announce(DATA_ANNOUNCE_MS),
       // As it happens (0062): about a document, to the devices with it open; anything else, to every one.
+      // None to a server of a sealed workspace, which reads no shelf (0757).
       live: (shelf, frame, path) => {
         const links = path ? (this.rooms?.devicesWith(path) ?? []) : this.workspaceLinks();
-        for (const link of links) link.sendData(shelf, asBuffers(frame));
+        for (const link of links) if (!this.node.withholdsBranches(link.key)) link.sendData(shelf, asBuffers(frame));
       },
       liveTo: (shelf, frame, device) => {
-        const link = this.workspaceLinks().find((l) => l.key === device);
+        const link = this.node.withholdsBranches(device) ? undefined : this.workspaceLinks().find((l) => l.key === device);
         return !!link && link.sendData(shelf, asBuffers(frame));
       },
       log: (m) => this.host.log(m),

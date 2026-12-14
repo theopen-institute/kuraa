@@ -167,8 +167,9 @@ describe('equal members, and forks', () => {
     const dirB = join(parent, 'notes');
     signingKeys.set(dirB, crypto.keyPair());
     await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dirB) });
-    expect(git(dirB, 'config', 'kuraa.genesis')).toBe(git(dirA, 'config', 'kuraa.genesis'));
     const b = await start(dirB, { person: bo });
+    // Where the policy begins, as each works it out from the records (0746): the same start on both.
+    expect(await b.host.peers!.node.identity.pin()).toBe(await a.host.peers!.node.identity.pin());
     const role = async (h: RunningHost, id: string) => (await h.host.peers!.people()).people.find((p) => p.id === id)?.role ?? null;
     await until(async () => (await role(a, bo.id)) === 'member' && (await role(b, bo.id)) === 'member', 15_000, 'Bo a member on both');
     // A member may not invite, nor remove a device, nor make himself an admin.

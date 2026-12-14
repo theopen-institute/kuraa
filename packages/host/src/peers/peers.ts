@@ -11,6 +11,7 @@
 // trust: between two devices that merge differently (another version of
 // kuraa), only the one with the lower key makes the merges, and the other
 // takes them.
+import type { Held } from '../selfWrites.js';
 import type { WakeAddress } from './wake.js';
 // Of the host, its type alone (0601): what it passes on is taken where it is made, so the peer layer brings nothing of
 // the host's own (its formats, session server, HTTP server, hub) with it.
@@ -210,6 +211,8 @@ export interface PeersStatus {
   tooLarge?: string;
   /** How far the workspace's policy has settled here (0504); null with no base yet. */
   settling: Settling | null;
+  /** Records this device made too many of lately, by kind, held back (0745: selfWrites.ts). */
+  writesHeld: Held[];
 }
 
 /** A device's kuraa beside this one's, from the protocol it speaks; null: the same, or not known. */
@@ -768,6 +771,11 @@ export class Peers {
     return this.members.mayComeBack();
   }
 
+  /** Your settings, waiting since the 0.29 releases, started in place (0750). */
+  startLate(): Promise<boolean> {
+    return this.members.startLate();
+  }
+
   keysOf(person: string): Promise<KeysKnown> {
     return this.members.keysOf(person);
   }
@@ -857,14 +865,31 @@ export class Peers {
       devices,
       removed,
       mayFoundAlone: removed && (await this.mayFoundAlone()),
-      ...((await this.node.policy()).policy.waiting ? { waiting: { mayBegin: await this.mayFoundAlone() } } : {}),
+      ...((await this.node.policy()).policy.waiting ? { waiting: await this.waiting() } : {}),
       mayComeBack: removed && (await this.mayComeBack()),
       ...(removed && (await id.addedBefore()) ? { addedBefore: true as const } : {}),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
       settling: this.node.settling,
+      writesHeld: this.node.identity.writes.list(),
     };
+  }
+
+  /**
+   * A workspace waiting for its owner (0712, step 5): whether this person may begin it again, and whose fresh start of it
+   * is on record and not followed (0747), naming this person its owner (`you`) or someone else, by name: the start of
+   * the least ID, as every device would follow it.
+   */
+  private async waiting(): Promise<{ mayBegin: boolean; startedBy?: { you: boolean; name: string } }> {
+    const id = this.node.identity;
+    const owner = await id.startNotFollowed();
+    const mayBegin = await this.mayFoundAlone();
+    if (!owner) return { mayBegin };
+    const { me } = await this.node.policy();
+    if (owner === me) return { mayBegin, startedBy: { you: true, name: '' } };
+    const name = (await id.people()).find((p) => p.key === owner)?.name;
+    return { mayBegin, startedBy: { you: false, name: name || `${owner.slice(0, 8)}…` } };
   }
 
   /** Stop. The write rules go on judging what syncs bring in until `judging` (a push to the online copies under way) is done. */

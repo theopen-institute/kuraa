@@ -140,6 +140,12 @@ export const peopleStrings = {
     rejoin: 'Join again…',
     waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',
     beginAgain: 'Begin again…',
+    /** 0747: waiting, and the fresh start not followed is this person's, or someone's by name. */
+    waitingYours: 'This workspace was made by an older Kuraa. You began it again as its owner, but that start can’t be followed: it was handed to you by another owner before, which this Kuraa no longer looks back at. Found it again to carry on as its owner. Your files and history stay, and the others come back by a new invite link from you.',
+    waitingStartedBy: (name: string) => `This workspace was made by an older Kuraa. ${name} began it again, but that start can’t be followed: it was handed to them by another owner before, which this Kuraa no longer looks back at. Once ${name} founds it again, open the new invite link they send you.`,
+    foundAgainYours: 'Found again…',
+    foundAgainYoursAsk: 'Found this workspace again, as its owner? Your files and history stay. No one else is in it until they open an invite link from you; their copies keep the old one until then.',
+    foundAgainYoursButton: 'Found again',
     beginAgainAsk: 'Begin this workspace again? Your files and history stay, and you are its owner. No one else is in it until you invite them again.',
     beginAgainButton: 'Begin again',
     /** 0504: changes to who is in it and what they may do, not settled for long. */
@@ -148,6 +154,9 @@ export const peopleStrings = {
     unsettledHelp: 'Changes to who is in a workspace and what they may do are put in one order that every device agrees on, and settled once most of the devices that settle them have it (servers, or else the owner’s devices). Once settled, a late change from a device that was offline can no longer come before them. Beginning again makes your devices the ones that settle, and carries everything over.',
     settlingHeldBack: 'Kuraa began settling again by itself three times in the last hour, so it holds off now in case something is wrong. If the devices that settled changes are gone for good, begin again from here.',
     settlingUncounted: 'Kuraa does not begin settling again here: as the workspace’s shared records have it, this device is not in the workspace, so a new start would stop the same way. The workspace may need to be founded again.',
+    /** 0745: something Kuraa writes by itself, made too often lately, held back. */
+    writesHeld: (made: number, what: string) => `Kuraa wrote ${what} by itself ${made} times in the last hour, far more than it should, so it holds off for now in case something is wrong. Your work is not affected; if this stays, say so to whoever looks after Kuraa for you.`,
+    writesHeldWhat: (kind: string, settings: boolean) => (settings ? `your settings (${kind})` : `this workspace’s shared records (${kind})`),
     settleAgain: 'Begin settling again…',
     settleAgainAsk: 'Begin settling again? Every change so far is carried over, and from now on your devices and the workspace’s servers settle them.',
     settleAgainButton: 'Begin again',

@@ -35,8 +35,10 @@ and stops the same way at once.
 ## Not decided
 
 - What to do with a device pinned to a fresh start its records do not follow (the two workspaces here): go back to the
-  genesis and wait for its owner to found it again (0712, step 5), say so to the owner, or leave it.
+  genesis and wait for its owner to found it again (0712, step 5), say so to the owner, or leave it. *Settled by
+  [0737](0737-a-start-not-to-follow-let-go.md); since [0746](0746-where-the-policy-begins-the-records-say.md) no device
+  follows such a start, even for a moment.*
 
 ## Later
 
-- The bases begun by the loop stay on record (as 0731's).
+- The bases begun by the loop stay on record (as 0731's). *Settled by [0747](0747-left-behind-by-the-break-said-and-mended.md).*

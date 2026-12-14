@@ -35,8 +35,11 @@ export interface PolicyMakingContext {
 export class PolicyMaking {
   constructor(private readonly ctx: PolicyMakingContext) {}
 
-  /** Make a policy operation, signed with this person's signing key, after all this device knows of. */
-  async makePolicy(op: PolicyOp, key: KeyPair): Promise<string> {
+  /**
+   * Make a policy operation, signed with this person's signing key, after all this device knows of: the policy's heads,
+   * or `after` (a start made late, after every operation on record: Identity.startLate).
+   */
+  async makePolicy(op: PolicyOp, key: KeyPair, after?: string[]): Promise<string> {
     const ws = await this.ctx.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     const policy = op.t === 'genesis' ? null : await this.ctx.policy();
@@ -44,7 +47,7 @@ export class PolicyMaking {
     if (policy?.out.keys.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
     // Judged no more (0712, step 5): nothing made but the start of a workspace just founded (found).
     if (policy?.waiting && op.t !== 'start') throw new Error(WAITING);
-    const parents = policy?.heads ?? [];
+    const parents = after ?? policy?.heads ?? [];
     const e = makeOp(ws.id, op, parents, key);
     await this.ctx.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof });
     return e.id;

@@ -1283,7 +1283,11 @@ const pairingRoutes: Route<PersonHere>[] = [
 const peerRoutes: Route[] = [
   route('GET', '/api/peers', async ({ host, res }) => {
     const canInvite = !!host.options.invites;
-    send(res, 200, host.peers ? { enabled: true, canInvite, ...(await host.peers.status()) } : { enabled: false, canInvite });
+    if (!host.peers) return send(res, 200, { enabled: false, canInvite });
+    const status = await host.peers.status();
+    // Your settings' own held back too (0745): they are this computer's, said in each workspace's settings.
+    const settings = (host.options.settingsHeld?.() ?? []).map((h) => ({ ...h, settings: true as const }));
+    send(res, 200, { enabled: true, canInvite, ...status, writesHeld: [...status.writesHeld, ...settings] });
   }),
 
   route('GET', '/api/peers/links', async ({ host, res }) => {

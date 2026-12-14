@@ -118,12 +118,42 @@ describe('a workspace never started (0712, step 5)', () => {
     expect(p.spaces.size).toBe(0);
   });
 
+  // 0750: your settings, waiting, their one person you: started in place, the same genesis and secret, so every device
+  // of yours that has them follows the start from the records, and none has to be let in again.
+  it('is started late in place by its owner: the same genesis and secret, after all on record, once', async () => {
+    const { id, ws, ada, bo, adaKey, boKey, genesis } = await notStarted('ada');
+    // Not by anyone else, nor with a key not theirs.
+    expect(await id.startLate(bo.id, boKey)).toBeNull();
+    expect(await id.startLate(ada.id, boKey)).toBeNull();
+    const made = await id.startLate(ada.id, adaKey);
+    expect(made).toBeTruthy();
+    // Followed here as it would be anywhere: where the policy begins, as the records say (0746).
+    expect(await id.pin()).toBe(made);
+    expect(await id.followStart(() => undefined)).toBe(true);
+    const now = (await id.workspace())!;
+    expect(now.secret).toBe(ws.secret);
+    const records = await id.records();
+    const start = records.find((r) => r.kind === 'policy' && r.subject === made);
+    expect(start?.op).toMatchObject({ t: 'start', from: genesis.id, state: { owner: ada.id, groups: [['workspace', [[ada.id, 'admin']]]] } });
+    // After the last of the old operations (Bo's space), so none of them is judged after it.
+    const last = records.filter((r) => r.kind === 'policy' && r.op?.t === 'space')[0]!;
+    expect(start?.parents).toEqual([last.subject]);
+    const p = await id.policy();
+    expect(p.waiting).toBe(false);
+    expect(p.role(ada.id)).toBe('admin');
+    expect(p.perms.size).toBe(0);
+    // Once: started, nothing to start again.
+    expect(await id.startLate(ada.id, adaKey)).toBeNull();
+  });
+
   it('a start by its owner on record is followed, not begun apart from', async () => {
     const { id, ada, adaKey, genesis, ws } = await notStarted('bo');
     // Ada's device, of the release that brought starts, started it: this device follows (Identity.followStart).
     const start = makeOp(ws.id, { t: 'start', from: genesis.id, state: { owner: ada.id, groups: [['workspace', [[ada.id, 'admin']]]], perms: [], spaces: [], servers: [], dropped: [], cutoffs: [], takenOut: [], publications: [], unpublished: [] } }, [genesis.id], adaKey);
     await id.takeRecords([signRecord({ kind: 'policy', workspace: ws.id, subject: start.id, op: start.op, parents: start.parents, signer: start.signer, proof: start.proof }, relay)]);
     expect(await id.mayBeginAgain(ada.id, adaKey)).toBe(false);
+    // 0746: begun from at once, as the records say, before followStart is asked (it says only that it moved).
+    expect(await id.pin()).toBe(start.id);
     expect(await id.followStart(() => undefined)).toBe(true);
     expect(await id.pin()).toBe(start.id);
     expect((await id.policy()).waiting).toBe(false);
@@ -139,11 +169,18 @@ describe('a workspace never started (0712, step 5)', () => {
     const start = makeOp(ws.id, { t: 'start', from: genesis.id, state: { owner: bo.id, groups: [['workspace', [[bo.id, 'admin']]]], perms: [], spaces: [], servers: [], dropped: [], cutoffs: [], takenOut: [], publications: [], unpublished: [] } }, [genesis.id], boKey);
     await id.takeRecords([signRecord({ kind: 'policy', workspace: ws.id, subject: start.id, op: start.op, parents: start.parents, signer: start.signer, proof: start.proof }, relay)]);
     await id.setPin(start.id);
-    expect((await id.policy()).owner).toBe(bo.id);
-    const said: string[] = [];
-    expect(await id.followStart((m) => said.push(m))).toBe(true);
+    // 0746: never pinned to it, even kept so: where the policy begins is the records' to say, as the base has it; what
+    // is kept is its genesis, so nothing moves, and the start not followed is said, once.
     expect(await id.pin()).toBe(genesis.id);
-    expect(said.some((m) => m.includes('back to the workspace') && m.includes('not signed by the owner'))).toBe(true);
+    expect((await id.policy()).waiting).toBe(true);
+    const said: string[] = [];
+    expect(await id.followStart((m) => said.push(m))).toBe(false);
+    expect(await id.pin()).toBe(genesis.id);
+    expect(said.filter((m) => m.includes('not followed') && m.includes('not signed by the owner'))).toHaveLength(1);
+    // Whose start it was, for Settings to say (0747): Bo's, naming him its owner.
+    expect(await id.startNotFollowed()).toBe(bo.id);
+    await id.followStart((m) => said.push(m));
+    expect(said).toHaveLength(1);
     const p = await id.policy();
     expect(p.waiting).toBe(true);
     expect(mayFoundAgain(p, bo.id)).toBeNull();

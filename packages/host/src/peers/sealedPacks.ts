@@ -30,6 +30,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { LARGE_FILE_BYTES, letGoFile } from '../letGo.js';
 import { fileFromEntry, largeEntries } from './packEntries.js';
+import { MAX_PROVED_BLOCKS, type BlocksAsked } from './pastVersions.js';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
@@ -239,7 +240,7 @@ export interface Snapshot {
  * where a device said the latest is, not yet read).
  */
 interface State {
-  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; large?: Record<string, OwnPlace> }>;
+  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; large?: Record<string, OwnPlace>; lent?: number }>;
   theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number }>;
   /** A carrier's (step 4): the logs it keeps, unopened, and where their own devices said their last two snapshots are. */
   carried?: Record<string, { binding: PackLogBinding; snapshots?: number[] }>;
@@ -249,6 +250,14 @@ interface State {
 interface OwnPlace {
   at: number;
   entry: [number, number];
+}
+
+/** Whether a log keeps a block by its snapshots (0073, *Decided* 11): from its older snapshot on, but the packs between the two. */
+function keptBy(snapshots: Snapshot[] | undefined, i: number): boolean {
+  const [older, newer] = snapshots && snapshots.length > 1 ? snapshots : [undefined, snapshots?.[0]];
+  if (!newer) return true;
+  if (!older) return i >= newer.at;
+  return i >= newer.at || (i >= older.at && i <= older.at + older.blocks);
 }
 
 /** The blocks of its log a place spans: its first and last. */
@@ -808,7 +817,8 @@ export class SealedPacks {
           if (fresh.length >= BLOCKS_AT_ONCE) await write();
         }
         if (fresh.length) await write();
-        for (const path of there.keys()) if (!kept.has(path)) edits.set(`blocks/${path}`, null);
+        // What this device cleared once a carrier held it (0745, step 8) kept as it was.
+        for (const path of there.keys()) if (!kept.has(path) && !(Number(path) < (mine.lent ?? 0) && keptBy(mine.snapshots, Number(path)))) edits.set(`blocks/${path}`, null);
         const latest = mine.snapshots?.at(-1)?.at;
         const said: Said = latest === undefined ? mine.binding : { ...mine.binding, snapshot: latest };
         edits.set('binding.json', { mode: '100644', oid: await repo.writeBlob(JSON.stringify(said)) });
@@ -934,6 +944,84 @@ export class SealedPacks {
     } finally {
       if (!cached) await core.close().catch(() => {});
     }
+  }
+
+  /**
+   * A device that let go of past versions (0745, step 8) keeps none of the blocks of its own logs a carrier holds: those
+   * it still holds that its snapshots keep (0073, *Decided* 11), in runs, each asked of the carriers by a challenge about
+   * them as sealed (`prove`) and cleared here once one answers rightly; how far each log is cleared so kept (`lent`),
+   * which its personal backup keeps as it was. A device that keeps its past versions again fetches them back. How many
+   * blocks were cleared, or fetched back.
+   */
+  async lendOwn(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<number> {
+    const letGo = existsSync(letGoFile(await this.ctx.git().gitDir()));
+    const state = await this.load();
+    let n = 0;
+    for (const mine of Object.values(state.mine)) {
+      if (!mine.binding.core) continue;
+      const { core } = await this.core(mine.binding, true);
+      if (!letGo) {
+        if (!mine.lent) continue;
+        let back = 0;
+        for (let i = 0; i < mine.lent; i++) {
+          if (!keptBy(mine.snapshots, i) || (await core.has(i))) continue;
+          if (!(await core.get(i, { timeout: 60_000 }).catch(() => null))) break;
+          back++;
+        }
+        n += back;
+        if (await this.allHeld(core, mine.snapshots, mine.lent)) {
+          delete mine.lent;
+          await this.save();
+        }
+        continue;
+      }
+      // Runs of blocks held here, from where it was cleared to before the last (a pack's own blocks appended at once).
+      const end = core.length;
+      const runs: [number, number][] = [];
+      for (let i = mine.lent ?? 0; i < end; i++) {
+        if (!keptBy(mine.snapshots, i) || !(await core.has(i))) continue;
+        const run = runs.at(-1);
+        if (run && run[1] === i - 1 && i - run[0] < MAX_PROVED_BLOCKS) run[1] = i;
+        else runs.push([i, i]);
+      }
+      if (!runs.length) continue;
+      const asked: BlocksAsked[] = [];
+      const answers = new Map<string, string>();
+      for (const [first, last] of runs) {
+        const word = randomBytes(32).toString('hex');
+        const h = hashing('sha256').update(Buffer.from(word, 'hex'));
+        let whole = true;
+        for (let i = first; i <= last && whole; i++) {
+          const b = await core.get(i, { raw: true, wait: false }).catch(() => null);
+          if (b) h.update(b);
+          else whole = false;
+        }
+        if (!whole) break;
+        const oid = randomBytes(20).toString('hex');
+        asked.push({ oid, log: mine.binding.core, first, last, word });
+        answers.set(oid, h.digest('hex'));
+      }
+      const proofs = await prove(asked);
+      // Cleared in order, up to the first run no carrier answered for rightly.
+      let to = mine.lent ?? 0;
+      for (const a of asked) {
+        if (proofs.get(a.oid) !== answers.get(a.oid)) break;
+        await core.clear(a.first, a.last + 1);
+        n += a.last + 1 - a.first;
+        to = a.last + 1;
+      }
+      if (to > (mine.lent ?? 0)) {
+        mine.lent = to;
+        await this.save();
+      }
+    }
+    return n;
+  }
+
+  /** Whether a log holds here every block below `to` its snapshots keep. */
+  private async allHeld(core: Core, snapshots: Snapshot[] | undefined, to: number): Promise<boolean> {
+    for (let i = 0; i < to; i++) if (keptBy(snapshots, i) && !(await core.has(i))) return false;
+    return true;
   }
 
   /** Whether this device carries the workspace's logs (a server of a sealed workspace), and whether another does. */

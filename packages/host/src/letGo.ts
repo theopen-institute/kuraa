@@ -59,6 +59,11 @@ export interface WholeCopies {
    * it as sealed, which its challenges are worked out over. Null where it is not (its challenges then about itself).
    */
   sealed?(space: string, oid: string): Promise<{ place: NonNullable<LetGoItem['sealed']>; raw: Buffer } | null>;
+  /**
+   * The blocks of this device's own sealed logs (0745, step 8): cleared where a carrier proves it holds them, while the
+   * device lets go of past versions; fetched back where it keeps them again. How many.
+   */
+  lend?(): Promise<number>;
 }
 
 /** The answer to a challenge about `bytes`: what a device keeps before it lets them go, and a whole copy gives. */
@@ -521,9 +526,15 @@ export class PastVersionsKeeping {
     if (fetchedWhenOpened && (await audit(repo, copies))) {
       const r = await letGoRound(repo, copies);
       if (r.versions) this.o.log(`past versions: let go of ${r.versions} (${Math.round(r.bytes / 1048576)} MB), a whole copy has them`);
+      const lent = (await copies.lend?.()) ?? 0;
+      if (lent) this.o.log(`past versions: ${lent} blocks of this device's sealed logs let go of, a carrier has them`);
       return;
     }
-    if (!(await list.size())) return;
+    if (!(await list.size())) {
+      const back = (await copies.lend?.()) ?? 0;
+      if (back) this.o.log(`past versions: ${back} blocks of this device's sealed logs fetched back`);
+      return;
+    }
     if (fetchedWhenOpened) this.o.log('past versions: a whole copy did not answer for what it holds rightly: fetching back what was let go of');
     const r = await fetchBack(repo, copies);
     this.o.log(`past versions: ${r.back} fetched back${r.lacking ? `, ${r.lacking} not to be had now` : ''}`);

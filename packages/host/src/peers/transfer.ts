@@ -70,6 +70,7 @@ export interface SealedVersions {
   whereIs(space: string, oid: string, o?: { own?: boolean }): Promise<SealedPlace | null>;
   /** The blocks a place spans, as sealed, here; null where one is not. */
   rawBlocks(place: SealedPlace): Promise<Buffer | null>;
+  lendOwn(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<number>;
   versionFrom(place: SealedPlace, oid: string): Promise<Buffer | null>;
   proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null>;
 }
@@ -224,6 +225,7 @@ export class GitTransfer {
       },
       ...(sealed && carriers
         ? {
+            lend: () => sealed.lendOwn(async (asked) => new Map(proved(await this.askCarriers(asked)))),
             sealed: async (space: string, oid: string) => {
               const place = await sealed.whereIs(space, oid, { own: true });
               if (!place) return null;

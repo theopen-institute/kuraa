@@ -10,7 +10,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson } from '../src/peers/person.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
-import { letGoFile, letGoListFor, letGoRound, versionSourceFor } from '../src/letGo.js';
+import { fetchBack, letGoFile, letGoListFor, letGoRound, versionSourceFor } from '../src/letGo.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -181,8 +181,20 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     const item = await letGoListFor(await a.host.git.gitDir()).get(version);
     expect(item).toMatchObject({ space, commit: made, path: 'photo.bin', sealed: { log: core } });
 
-    // Read as the history reads it: from the blocks of her log, opened here, checked against its id.
+    // Her device keeps none of her log's blocks the server proves it holds: cleared here, carried there.
+    expect(await copies!.lend!()).toBeGreaterThan(2);
+    const kept = (await a.host.peers!.node.sealedPacks.held(core))!;
+    expect(kept.held).toEqual([]);
+    expect((await s.host.peers!.node.sealedPacks.carriedHeld(core))!.held.length).toBe(kept.length);
+
+    // Read as the history reads it: from the blocks of her log the server holds, opened here, checked against its id.
     expect((await a.host.git.fileAt(made, 'photo.bin'))?.equals(first)).toBe(true);
     expect(here(dirA, version)).toBe(true);
+
+    // She keeps past versions again: what was let go of comes back, and her log's blocks with it.
+    expect(await fetchBack(a.host.git, copies!)).toEqual({ back: 0, lacking: 0 });
+    expect(existsSync(letGoFile(await a.host.git.gitDir()))).toBe(false);
+    expect(await copies!.lend!()).toBeGreaterThan(2);
+    expect((await a.host.peers!.node.sealedPacks.held(core))!.held.length).toBe(kept.length);
   }, 150_000);
 });

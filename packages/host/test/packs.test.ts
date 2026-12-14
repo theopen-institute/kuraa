@@ -16,7 +16,7 @@ import { GitProgram } from '../src/gitProgram.js';
 import { commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/objectCheck.js';
 import { fetchPack, isHidden, servePack } from '../src/peers/packs.js';
 import { rm } from 'node:fs/promises';
-import { whenLetGo } from '../src/heldFiles.js';
+import { letGoOfFiles, whenLetGo } from '../src/heldFiles.js';
 import { challengesFor, letGoFile, letGoListFor, proofOf, type WholeCopies } from '../src/letGo.js';
 
 const lg = libgit();
@@ -419,8 +419,15 @@ if (lg) {
       git(served, 'fetch', '-q', '--update-head-ok', a, 'main:main');
       const data = execFileSync('git', ['cat-file', 'blob', v1], { cwd: served });
       await letGoListFor(join(served, '.git')).add(new Map([[v1, { type: 'blob' as const, size: data.length, space: '', commit: first, path: 'paper.pdf', challenges: challengesFor(data, 4) }]]));
-      const from = open(libgit2, served);
-      await from.dropVersions([v1]);
+      let from = open(libgit2, served);
+      // On Windows the pack libgit2 read to write the new one is held open till collected: taken away by a later
+      // round, the repository let go of first (housekeeping.ts), as a host's next round is.
+      for (let i = 1; !(await from.dropVersions([v1])) && process.platform === 'win32' && i <= 10; i++) {
+        from.close();
+        await letGoOfFiles();
+        await new Promise((r) => setTimeout(r, 50 * i));
+        from = open(libgit2, served);
+      }
       expect(() => git(served, 'cat-file', '-e', v1)).toThrow();
       const b = repo();
       expect(await leaving(from, open(libgit2, b), wholeCopy(a))).toEqual({ ok: true, said: '' });

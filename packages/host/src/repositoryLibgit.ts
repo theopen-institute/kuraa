@@ -31,8 +31,7 @@ import {
 } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
-import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, indexIds, packsIn, takePackAway } from './housekeeping.js';
-import { whenLetGo } from './heldFiles.js';
+import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
 import { letGoFile } from './letGo.js';
 import { readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
@@ -1571,19 +1570,10 @@ export class LibgitRepository implements Repository {
     await this.boundPacks();
     const objects = join(await this.gitDir(), 'objects');
     const done = dropObjects({ objects, drop: new Set(ids), ...(await this.packing()) });
+    // Opened again where packs were written again: libgit2 keeps the packs it found open. On Windows the old ones it
+    // read to write the new are held open till collected, and left: taken away by a later round (dropObjects).
     if (done.packsRewritten || done.held.length) this.reopen();
-    // On Windows the packs written again are still held open by the repository that read them to write the new ones:
-    // taken away once it lets go of them (collected), or left for the next time (written again then).
-    const freed = new Set<string>();
-    for (const p of done.held) {
-      const gone = await whenLetGo(async () => {
-        if (!takePackAway(join(objects, 'pack'), p.name)) throw Object.assign(new Error(`${p.name} is held`), { code: 'EBUSY' });
-      }).then(() => true, () => false);
-      if (gone) for (const id of p.ids) freed.add(id);
-    }
-    // Counted where no pack still here holds it (a kept one, or another left held).
-    if (freed.size) for (const x of packsIn(objects)) for (const id of indexIds(join(objects, 'pack', `${x.name}.idx`))) freed.delete(id);
-    return done.dropped + freed.size;
+    return done.dropped;
   }
 
   /** Housekeeping's pack made of objects, and taken in (0256). */

@@ -186,6 +186,16 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
   let packsRewritten = 0;
   const stillIn = new Set<string>();
   const held: { name: string; ids: string[] }[] = [];
+  /** What the other packs, those holding none of `drop`, hold. */
+  const elsewhere = (name: string): Set<string> => {
+    const out = new Set<string>();
+    for (const x of packsIn(o.objects)) {
+      if (x.name === name) continue;
+      const xs = indexIds(join(packDir, `${x.name}.idx`));
+      if (!xs.some((id) => o.drop.has(id))) for (const id of xs) out.add(id);
+    }
+    return out;
+  };
   for (const p of packsIn(o.objects)) {
     const ids = indexIds(join(packDir, `${p.name}.idx`));
     const dropping = ids.filter((id) => o.drop.has(id));
@@ -195,6 +205,9 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
       continue;
     }
     const keep = ids.filter((id) => !o.drop.has(id));
+    // Already written again by an earlier round whose old pack was held open (Windows): not written once more, so
+    // packs do not pile up round by round; only taken away.
+    if (keep.length && keep.every((id) => elsewhere(p.name).has(id))) keep.length = 0;
     if (keep.length) {
       const named = new Set(packsIn(o.objects).map((x) => x.name));
       o.take(o.build(keep));

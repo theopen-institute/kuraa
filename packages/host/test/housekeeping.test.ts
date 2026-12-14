@@ -12,7 +12,7 @@ import { dropObjects, gather, indexIds, looseIds, packsIn } from '../src/houseke
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { rm } from 'node:fs/promises';
-import { whenLetGo } from '../src/heldFiles.js';
+import { letGoOfFiles, whenLetGo } from '../src/heldFiles.js';
 
 const lg = libgit();
 const dirs: string[] = [];
@@ -50,6 +50,17 @@ const everything = (dir: string) => git(dir, 'cat-file', '--batch-all-objects', 
 /** Many loose objects: blobs written by libgit2, until git's count of them (folder 17, times 256) is past `n`. */
 async function loose(repo: LibgitRepository, objects: string, n: number): Promise<void> {
   for (let i = 0; !existsSync(join(objects, '17')) || readdirSync(join(objects, '17')).length * 256 <= n; i++) await repo.writeBlob(`blob ${i}\n`);
+}
+
+/** A later round of letting go, the repository let go of first (collected), as a host's next is: what it took away. */
+async function laterRound(repo: LibgitRepository, ids: string[]): Promise<number> {
+  for (let i = 1; ; i++) {
+    repo.close();
+    await letGoOfFiles();
+    await new Promise((r) => setTimeout(r, 50 * i));
+    const n = await repo.dropVersions(ids);
+    if (n || i >= 10) return n;
+  }
 }
 
 describe.skipIf(!lg)('housekeeping without the git program', () => {
@@ -174,7 +185,11 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     const now = version();
     const [packed] = packsIn(objects);
     const before = everything(dir);
-    expect(await repo.dropVersions([first, second])).toBe(2);
+    // On Windows the pack libgit2 read to write the new one is held open till collected: the loose one taken away
+    // now, the packed one by a later round, once the repository has let go of it (and not written again then).
+    const windows = process.platform === 'win32';
+    expect(await repo.dropVersions([first, second])).toBe(windows ? 1 : 2);
+    if (windows) expect(await laterRound(repo, [first])).toBe(1);
     // Exactly those two gone; the pack that held the first written again without it.
     expect(everything(dir)).toEqual(before.filter((l) => !l.startsWith(first) && !l.startsWith(second)));
     expect(packsIn(objects).map((p) => p.name)).not.toContain(packed!.name);
@@ -185,6 +200,25 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect(await repo.commitAt('HEAD~3')).toBe(git(dir, 'rev-parse', 'HEAD~3'));
     // Asked again: none left to take away.
     expect(await repo.dropVersions([first, second])).toBe(0);
+  });
+
+  it('takes away a pack written again by an earlier round without writing it once more (0756)', async () => {
+    const { dir, objects, repo } = repository();
+    writeFileSync(join(dir, 'paper.pdf'), randomBytes(20_000));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Paper');
+    const paper = git(dir, 'rev-parse', 'HEAD:paper.pdf');
+    git(dir, 'repack', '-q', '-a', '-d');
+    const [old] = packsIn(objects);
+    // The earlier round's pack, of all but the version let go of; the old one left, as Windows leaves one held open.
+    const rest = git(dir, 'rev-list', '--objects', '--all').split('\n').map((l) => l.split(' ')[0]!).filter((id) => id !== paper);
+    execFileSync('git', ['pack-objects', '-q', join(objects, 'pack', 'pack')], { cwd: dir, input: `${rest.join('\n')}\n` });
+    expect(packsIn(objects)).toHaveLength(2);
+    const before = everything(dir);
+    expect(dropObjects({ objects, drop: new Set([paper]), build: () => { throw new Error('written again'); }, take: () => undefined })).toEqual({ dropped: 1, packsRewritten: 1, held: [] });
+    expect(packsIn(objects).map((p) => p.name)).not.toContain(old!.name);
+    expect(everything(dir)).toEqual(before.filter((l) => !l.startsWith(paper)));
+    void repo;
   });
 
   it('leaves a kept pack as it is, and says that what it holds is still here (0756)', async () => {

@@ -1892,6 +1892,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :new-items="viewItems"
       :orders="orders"
       :narrow="oneAtATime"
+      :reveals="!!workspace?.opensFiles"
       :elsewhere="moveElsewhere"
       :chosen="shownFolderView?.paths ?? null"
       :workspace-name="workspace?.name ?? S.app.files"

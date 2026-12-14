@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-247 not decided and 367 left for later, in 279 records.
+247 not decided and 371 left for later, in 280 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 68
-- [Identity, keys and permissions](#identity-keys-and-permissions): 40
+- [Identity, keys and permissions](#identity-keys-and-permissions): 44
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1520,6 +1520,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Your own things: your settings, workspace list, credentials and servers are your identity's, and a new identity starts without them.
 - A copy for an owner who has none: an owner who lost every device and has no backup cannot found again; a member who founds it in their place may give them the owner's place once they are in (the `owner` operation).
+
+### [0743](0743-the-keys-in-a-signer-of-their-own.md) The keys in a signer of their own
+
+*Later* ([Later](0743-the-keys-in-a-signer-of-their-own.md#later)):
+
+- A rule for the device's asks: a burst of an unusual kind asking the person first, once the log shows what one looks like (Decided, 3).
+- The settings keys and credentials in the signer, the host asking it to open each as it needs it.
+- The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
+- The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
 
 ## Hosts, hubs and servers
 

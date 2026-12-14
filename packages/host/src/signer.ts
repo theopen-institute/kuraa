@@ -5,11 +5,16 @@
 // and a space's epoch key by the epoch's name (EpochKey), and never gets an epoch's key back.
 //
 // Until step 1c the host still reads most keys itself and hands each to the signer as it first uses it (`adopt`).
+//
+// The signer apart from the host (step 2: the desktop app's; step 3: the program a server's host is started by) is the
+// one it was started with, said in its environment (signerPipe.ts); else the one inside it.
 import { InHostSigner, type BlockSeal, type Role, type SignerBackend } from './signerCore.js';
+import { signerGiven } from './signerPipe.js';
 
 export { epochId, p256Signer, refusal, SignRefused, type BlockSeal, type Role, type SignerBackend } from './signerCore.js';
+export { SignerGone } from './signerPipe.js';
 
-let backend: SignerBackend = new InHostSigner();
+let backend: SignerBackend = (globalThis.process?.env ? signerGiven(globalThis.process.env) : null) ?? new InHostSigner();
 
 /** The signer this host asks: the one inside it, unless it is given one apart from it. */
 export const signer = (): SignerBackend => backend;

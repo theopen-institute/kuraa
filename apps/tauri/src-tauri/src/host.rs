@@ -70,7 +70,10 @@ impl Host {
             // No console window of its own.
             command.creation_flags(0x0800_0000);
         }
+        // Its signer's channel (0743, step 2): the app's signer answers what it asks to sign or open.
+        let signer = kuraa_signer::channel::Channel::give(&mut command)?;
         let mut child = command.spawn()?;
+        signer.answer(crate::keystore::signer())?;
         let stdout = child.stdout.take().expect("the host's output");
         let mut stdin = child.stdin.take().expect("the host's input");
         // Its writer: each line in turn, until it can no longer be written to, or is let go of (`out` dropped).

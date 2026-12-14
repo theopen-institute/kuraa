@@ -20,7 +20,7 @@ export { TRANSLATIONS } from './translate/index.js';
 
 // No version of the platform as a whole (0403): each service is a point with its own (POINTS' `platform.…`), a member
 // added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394), 1.2: its `muted` (0496); notify 1.1: `clear`
-// (0402), 1.3: `withdraw` (0651); menuBar 1.1: an item's `disabled` (0488); keyStore 1.1: `unlock` (0578); speech 1.1:
+// (0402), 1.3: `withdraw` (0651); menuBar 1.1: an item's `disabled` (0488); keyStore 1.1: `unlock` (0578), 1.2: `hold`, `make`, `unlockHold` (0743); speech 1.1:
 // `player` (0695).
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
@@ -453,6 +453,27 @@ export interface KeyStoreService {
    * @since platform.keyStore 1.1
    */
   unlock?(name: string, reason: string): Promise<string | null>;
+  /**
+   * The key kept by this name read into the app's signer (0743, step 2), never given to the host: a signing key (an
+   * Ed25519 secret key, its 64 bytes as hex) or a box key (an X25519 secret key, its 32 bytes as hex), whose public half
+   * is `publicKey` (hex). True where it is held now; false where the key kept is not that public half's; null where none
+   * is kept. The identity's key is not held this way (`unlockHold`).
+   * @since platform.keyStore 1.2
+   */
+  hold?(name: string, kind: 'sign' | 'box', publicKey: string): Promise<boolean | null>;
+  /**
+   * A new key made by the app's signer (0743, step 2), held there and kept as `prefix` then its public half (hex): its
+   * public half.
+   * @since platform.keyStore 1.2
+   */
+  make?(prefix: string, kind: 'sign' | 'box'): Promise<string>;
+  /**
+   * The identity's signing key kept by this name read into the app's signer once the person says it is them, as
+   * `unlock` asks (0578), never given to the host: true where it is held now; false where the key kept is not
+   * `publicKey`'s; null where none is kept; refused with `PresenceDeclined` where they do not say it is them.
+   * @since platform.keyStore 1.2
+   */
+  unlockHold?(name: string, reason: string, publicKey: string): Promise<boolean | null>;
 }
 
 /** The person did not say it was them when the system asked (0578: KeyStoreService.unlock): nothing is given. */
@@ -471,6 +492,12 @@ export class PresenceDeclined extends Error {
 function secretOrNone(v: unknown): string | null {
   if (typeof v === 'string' || v === null) return v;
   throw new Error('The system’s key store gave an answer that is neither a secret nor none');
+}
+
+/** A key store's answer to `hold` (0743): held or not (a boolean), or none where it said none (null); anything else thrown, as secretOrNone. */
+function heldOrNone(v: unknown): boolean | null {
+  if (typeof v === 'boolean' || v === null) return v;
+  throw new Error('The system’s key store gave an answer that is neither held nor none');
 }
 
 /**
@@ -827,6 +854,17 @@ const FROM_CALLS: {
       call('unlock', String(name), String(reason)).then((v) => {
         if ((v as { declined?: unknown } | null)?.declined === true) throw new PresenceDeclined();
         return secretOrNone(v);
+      }),
+    hold: (name, kind, publicKey) => call('hold', String(name), String(kind), String(publicKey)).then(heldOrNone),
+    make: (prefix, kind) =>
+      call('make', String(prefix), String(kind)).then((v) => {
+        if (typeof v !== 'string' || !/^[0-9a-f]{64}$/.test(v)) throw new Error('No key was made');
+        return v;
+      }),
+    unlockHold: (name, reason, publicKey) =>
+      call('unlockHold', String(name), String(reason), String(publicKey)).then((v) => {
+        if ((v as { declined?: unknown } | null)?.declined === true) throw new PresenceDeclined();
+        return heldOrNone(v);
       }),
   }),
   wake: (call) => ({

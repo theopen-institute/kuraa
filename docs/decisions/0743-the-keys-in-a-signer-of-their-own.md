@@ -94,7 +94,7 @@ signer refuses. So what it is asked, and what it shows before signing, are what 
 
 1. **The asks in the host.** Every use of a secret key behind one interface (`Signer`), its first implementation the
    host's own, as now; a lint rule that no secret key is read outside it. Nothing changes in what Kuraa does.
-   *Half built:* every signature the host and the server make, and every sealed box they open, goes through
+   *Built*, its reading of keys finished by step 2: every signature the host and the server make, and every sealed box they open, goes through
    `signer.ts`, which reads each message first (the kinds of signed text an identity's key and a device's sign, a
    device's key vouching for no key but its own) and refuses any other; lint refuses a signing or an opening anywhere
    else. Still to come in it:
@@ -118,6 +118,18 @@ signer refuses. So what it is asked, and what it shows before signing, are what 
      derived from them, and the reading itself moved into the signer, so that the app's reads the store (step 2).
 2. **The desktop app's signer**, in Rust: Ed25519, the box (X25519 sealed boxes), XChaCha20-Poly1305 and HKDF as
    libsodium makes them, checked against the host's by shared test vectors. The host stops reading keys from the store.
+   *Built:* the signer is a crate of its own, `apps/signer`, which the app links and step 3 builds as a program; it and
+   the host's own are checked against `fixtures/signer/vectors.json` (made with libsodium by
+   `packages/host/scripts/signer-vectors.ts`), and both read what each role signs from `signerRoles.json`. The app
+   starts the host with its channel: two pipes at fds 3 and 4 on a Mac and Linux, which the host opens again
+   close-on-exec and closes, so nothing it starts in turn (a code engine running your code) has them; a named pipe of
+   one instance and a token on Windows. The host asks over it and blocks for each answer (`signerPipe.ts`). The app's
+   key store reads this device's signing and box keys into the signer, or makes them there (`keyStore.hold`, `make`:
+   `platform.keyStore` 1.2), and your identity's key for an act you start, once you confirm it is you (`unlockHold`);
+   its `get` gives none of them. Still in the host: a key kept in its file from before the store, read once as it is
+   moved over; the identity's key as it is made, and the recovery key, shown as words to save (step 5); the keys made
+   from the identity's before 0454, read only where its secret is in a file. An app whose code alone was updated from
+   before this gives its host no channel, and the host's own signer answers, as before.
 3. **The servers' and the command line's signer**, a process of its own, the app's Rust built as a program (*Decided*, 1).
 4. **The iPhone's**, in the app's native code.
 5. **The identity's words** made by the signer, and the log of what the device signed in Settings › You.

@@ -1,0 +1,142 @@
+{
+  "$comment": "Made by packages/host/scripts/signer-vectors.ts (0743): the asks each signer answers as libsodium does. Not to be edited by hand.",
+  "keys": {
+    "ada": {
+      "secretKey": "ea8e77c1f5a71ccd952b3a702b6109a115bd24f3f8e2a6602cbd6374f09340784fd38fbe3d83f4a081680ed15ef7616367b0c14ed1dd07f3be2ce9d34d409ed7",
+      "publicKey": "4fd38fbe3d83f4a081680ed15ef7616367b0c14ed1dd07f3be2ce9d34d409ed7"
+    },
+    "device": {
+      "secretKey": "f101ed8a88f6c7fa545b195f3cd47b840529a2d5528d4f4aafa7c4a319891debca774fbf0748be1bf346610345e2f0ce606af9205ff4976acd926151b64c5b76",
+      "publicKey": "ca774fbf0748be1bf346610345e2f0ce606af9205ff4976acd926151b64c5b76"
+    },
+    "box": {
+      "secretKey": "0991e1f8e2a493b39e1bb26a07065f9437edf12dcd82f09385196624433c8d24",
+      "publicKey": "f70be6d0ce5d5f28bd5f702fcd6cc585e4cff0cd640f98663c7b31d79ec0ab0e"
+    }
+  },
+  "signs": [
+    {
+      "role": "identity",
+      "key": "ada",
+      "message": "6b757261612d6964656e74697479006963700030",
+      "ok": true,
+      "signature": "8690b7656e54bfc59b1c45540a2fd9fe28aa7ff7654e4b37c82847ad7d3f478507b2562f3a950dac0e363a104931b5f29d91c2e8e5c9b44006f175787631d608"
+    },
+    {
+      "role": "identity",
+      "key": "ada",
+      "message": "6b757261612d766f756368006361373734666266303734386265316266333436363130333435653266306365363036616639323035666634393736616364393236313531623634633562373600696400416461",
+      "ok": true,
+      "signature": "23c81b9b05593fe96cbf4935b3955a8799ca888ec548b282b5709402ef6d202a3421f4337c3ccc238e1cc97c85fefcad12904c0a1b541a2486048884536ae40e"
+    },
+    {
+      "role": "identity",
+      "key": "ada",
+      "message": "6b757261612d7365727665722d6164642f310061730078",
+      "ok": true,
+      "signature": "24688668bf05d27b5f9f8ed02359e6c49b6e84e991a4ffff7886a12fb03625f40d4e53a6792ddf38f46e71fd61de02096c3b3aa2aadf78b98b028b9b3de6b804"
+    },
+    {
+      "role": "identity",
+      "key": "ada",
+      "message": "6b757261612d7365727665722d6164642f31006465766963650078",
+      "ok": false,
+      "signature": null
+    },
+    {
+      "role": "identity",
+      "key": "ada",
+      "message": "6b757261612d706f6c6963790078",
+      "ok": false,
+      "signature": null
+    },
+    {
+      "role": "device",
+      "key": "device",
+      "message": "6b757261612d706f6c696379007b2274223a2278227d",
+      "ok": true,
+      "signature": "30da7755eab0a9b922a75f1a85fe8ae418bf92c559e2e78d6d3591d4bb64f2e9eba67ee26e18d29da3e6e3a252e608d76e9567ca6f672eb6fc6a8c4faba28909"
+    },
+    {
+      "role": "device",
+      "key": "device",
+      "message": "6b757261612d766f756368006361373734666266303734386265316266333436363130333435653266306365363036616639323035666634393736616364393236313531623634633562373600696400416461",
+      "ok": true,
+      "signature": "79dea2cf4acffd2f68da66a5f53e758b6d779076b2317777a3a5a0e2a63c2226b13efc1ac641ba9a0ee3a6bb7eaae4beab9deaa7ad0bb29aa3c28b947a8acc07"
+    },
+    {
+      "role": "device",
+      "key": "device",
+      "message": "6b757261612d766f756368003466643338666265336438336634613038313638306564313565663736313633363762306331346564316464303766336265326365396433346434303965643700696400416461",
+      "ok": false,
+      "signature": null
+    },
+    {
+      "role": "device",
+      "key": "device",
+      "message": "6b757261612d7365727665722d6164642f31006465766963650078",
+      "ok": true,
+      "signature": "82cc22964cbcd4abeb35a55e28e4e8261e702598f38425f861405e0b097ce9a9719334afc634cf4953d7fad72f6b1345944c3d865e941f8d720b2dfc825f7701"
+    },
+    {
+      "role": "device",
+      "key": "device",
+      "message": "53534853494700000003676974",
+      "ok": true,
+      "signature": "7bf5cdfd323cfb42c8f25f2ac1729a425c4fda5aa5ff2671dd9534368a1e9720417b10d130c1304eb19f23d8706ddfe796c39a61bf2c64a2211945de8e500107"
+    },
+    {
+      "role": "device",
+      "key": "device",
+      "message": "6b757261612d6964656e7469747900696370",
+      "ok": false,
+      "signature": null
+    },
+    {
+      "role": "device",
+      "key": "device",
+      "message": "",
+      "ok": false,
+      "signature": null
+    },
+    {
+      "role": "device",
+      "key": "device",
+      "message": "fffe0001",
+      "ok": false,
+      "signature": null
+    }
+  ],
+  "opens": [
+    {
+      "sealed": "4b7eb311bf8b3fbc699be3d1ccdddc9d204c0463c6b02c359adaaeb340d13530e60e330ef99118f797b397a117bcde18e70717c7cd89dd0ef933e4a5df7f1dceeb96badfc9cfefa700a869f0f376a7",
+      "plain": "61207365637265742c207365616c656420746f2074686520626f78206b6579"
+    },
+    {
+      "sealed": "2ac8e9d23e75c57221b1e80633c78e1ec8e2fe6dd60e55b90d254b2d75f2d32a29fce4ad4b29da22b3f05d243205d9e4c9570d9bf59af42d7bac535687e6a85619",
+      "plain": null
+    }
+  ],
+  "space": {
+    "workspace": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+    "space": "drafts",
+    "later": {
+      "key": "64df3228ec049808c8d2c676474ffcb624ea9f07a811543bc9dbbaaea4ecb233",
+      "id": "2f06ce7562eb77d2e9cf2ff5a034a3b31de9db23bd51f0b489afa82aa405228d",
+      "lockbox": "6c52b3d1b7f40138c5906e823c8dc2bfcc33fa9e9f7a257c86f70009fb6b8f5f9aec950de2a4c2a9e0d2f4f93c675c9860ae85a494dc1c329d8bcccc7580ace5f3a0caee5d5a6c1345deae3c11922cc4"
+    },
+    "earlier": {
+      "key": "a56823ec8fd95d22850d42198324d9fcbba8f81d9d38c35d35e1cab28872c373",
+      "id": "faa1b0bf7f5e3c004dfefc38f5dfe3f98987bcdf302ce7a5409883402e9379b6",
+      "ad": "6b757261612d73706163652d6261636b006472616674730032",
+      "sealedBack": "89110a69a614a9aab2dce77c56df2aaf8b0113ba03b72644bc50f95b00b1c4316b3cb2f540a28a1559ff175b532af0c9f8e6adf0584f023c4c63ac5f7674596cc81d1bbb93709172"
+    },
+    "block": {
+      "place": "6b757261612d7061636b2d626c6f636b006c6f670037",
+      "body": "a0c3fd36ce123e8ad2d3c9f8ddd74e29c755289016b198170816a6c01a3832ff656c01d4ed62",
+      "nonce": "366bed90fce32a29856dbe43286e338afa14795907ffab4b",
+      "tag": "e0932ed19ee7f65d36eaacfb32e0bcf8",
+      "plain": "61207061636b20626c6f636b2c2069747320626f6479207365616c656420696e20706c616365"
+    }
+  }
+}

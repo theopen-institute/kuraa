@@ -1,0 +1,134 @@
+// The asks answered as libsodium answers them (0743, step 2): the vectors the host's own signer is checked against too
+// (packages/host/test/signerVectors.test.ts), made by packages/host/scripts/signer-vectors.ts.
+use std::sync::Mutex;
+
+use kuraa_signer::signer::{hex, unhex};
+use kuraa_signer::wire::{answer, ask_of, op, NO, OK, REFUSED};
+use kuraa_signer::{Kind, Role, Signer};
+use serde_json::Value;
+
+fn vectors() -> Value {
+    serde_json::from_str(include_str!("../../../fixtures/signer/vectors.json")).unwrap()
+}
+
+fn bytes(v: &Value) -> Vec<u8> {
+    unhex(v.as_str().unwrap()).unwrap()
+}
+
+fn held() -> (Signer, Value) {
+    let v = vectors();
+    let mut s = Signer::new();
+    for k in ["ada", "device"] {
+        let name = s.adopt(Kind::Sign, &bytes(&v["keys"][k]["secretKey"]), None).unwrap();
+        assert_eq!(name, v["keys"][k]["publicKey"].as_str().unwrap());
+    }
+    let b = &v["keys"]["box"];
+    assert_eq!(s.adopt(Kind::Box, &bytes(&b["secretKey"]), Some(&bytes(&b["publicKey"]))).unwrap(), b["publicKey"].as_str().unwrap());
+    (s, v)
+}
+
+#[test]
+fn signs_as_libsodium_and_refuses_what_its_role_does_not_sign() {
+    let (s, v) = held();
+    for ask in v["signs"].as_array().unwrap() {
+        let role = Role::named(ask["role"].as_str().unwrap()).unwrap();
+        let key = v["keys"][ask["key"].as_str().unwrap()]["publicKey"].as_str().unwrap();
+        let said = s.sign(role, key, &bytes(&ask["message"]));
+        match ask["signature"].as_str() {
+            Some(sig) => assert_eq!(hex(&said.unwrap()), sig, "{ask}"),
+            None => assert!(said.is_err(), "{ask}"),
+        }
+    }
+    // A key not held signs nothing.
+    assert!(s.sign(Role::Device, &"00".repeat(32), b"kuraa-policy\0x").is_err());
+}
+
+#[test]
+fn opens_what_was_sealed_to_its_box_key() {
+    let (s, v) = held();
+    let b = v["keys"]["box"]["publicKey"].as_str().unwrap();
+    for o in v["opens"].as_array().unwrap() {
+        let opened = s.open(b, &bytes(&o["sealed"]));
+        assert_eq!(opened, o["plain"].as_str().map(|p| unhex(p).unwrap()));
+    }
+    assert_eq!(s.open(&"00".repeat(32), &bytes(&v["opens"][0]["sealed"])), None);
+}
+
+#[test]
+fn holds_a_box_key_only_with_its_own_public_half() {
+    let (mut s, v) = held();
+    assert!(s.adopt(Kind::Box, &bytes(&v["keys"]["box"]["secretKey"]), Some(&[7u8; 32])).is_err());
+    let mut wrong = bytes(&v["keys"]["ada"]["secretKey"]);
+    wrong[40] ^= 1;
+    assert!(s.adopt(Kind::Sign, &wrong, None).is_err());
+}
+
+#[test]
+fn opens_a_space_epoch_by_epoch_from_its_lockbox_and_a_block_in_place() {
+    let (mut s, v) = held();
+    let sp = &v["space"];
+    let (w, space) = (sp["workspace"].as_str().unwrap(), sp["space"].as_str().unwrap());
+    let b = v["keys"]["box"]["publicKey"].as_str().unwrap();
+    let later = sp["later"]["id"].as_str().unwrap();
+    let earlier = sp["earlier"]["id"].as_str().unwrap();
+    assert_eq!(kuraa_signer::signer::epoch_id(w, space, &bytes(&sp["later"]["key"])), later);
+    // Not the epoch it says: not held.
+    assert!(!s.lockbox_open(b, &bytes(&sp["later"]["lockbox"]), w, "elsewhere", later));
+    assert!(s.lockbox_open(b, &bytes(&sp["later"]["lockbox"]), w, space, later));
+    let ad = bytes(&sp["earlier"]["ad"]);
+    assert!(!s.epoch_open_back(later, &bytes(&sp["earlier"]["sealedBack"]), b"other", w, space, earlier));
+    assert!(s.epoch_open_back(later, &bytes(&sp["earlier"]["sealedBack"]), &ad, w, space, earlier));
+    let blk = &sp["block"];
+    let mut body = bytes(&blk["body"]);
+    assert!(!s.block_open(earlier, b"another place", &mut body.clone(), &bytes(&blk["nonce"]), &bytes(&blk["tag"])));
+    assert!(s.block_open(earlier, &bytes(&blk["place"]), &mut body, &bytes(&blk["nonce"]), &bytes(&blk["tag"])));
+    assert_eq!(body, bytes(&blk["plain"]));
+    // Sealed here, opened here; sealed back, opened back.
+    let mut fresh = b"another block".to_vec();
+    let (nonce, tag) = s.block_seal(earlier, b"p", &mut fresh).unwrap();
+    assert_ne!(fresh, b"another block");
+    assert!(s.block_open(earlier, b"p", &mut fresh, &nonce, &tag));
+    assert_eq!(fresh, b"another block");
+    let back = s.epoch_seal_back(later, earlier, b"ad").unwrap();
+    assert!(s.epoch_open_back(later, &back, b"ad", w, space, earlier));
+    // A lockbox sealed here for the box key opens with it.
+    let lockbox = s.lockbox_seal(later, b).unwrap();
+    let mut other = Signer::new();
+    other.adopt(Kind::Box, &bytes(&v["keys"]["box"]["secretKey"]), Some(&bytes(&v["keys"]["box"]["publicKey"]))).unwrap();
+    assert!(other.lockbox_open(b, &lockbox, w, space, later));
+}
+
+#[test]
+fn answers_asks_as_frames() {
+    let (s, v) = held();
+    let s = Mutex::new(s);
+    let device = v["keys"]["device"]["publicKey"].as_str().unwrap();
+    let ask = &v["signs"][5];
+    let a = answer(&s, &ask_of(op::SIGN, &[b"device", device.as_bytes(), &bytes(&ask["message"])]));
+    assert_eq!(a[0], OK);
+    assert_eq!(hex(&a[5..]), ask["signature"].as_str().unwrap());
+    let refused = answer(&s, &ask_of(op::SIGN, &[b"identity", device.as_bytes(), &bytes(&ask["message"])]));
+    assert_eq!(refused[0], REFUSED);
+    assert!(String::from_utf8_lossy(&refused[5..]).contains("signs no"));
+    let b = v["keys"]["box"]["publicKey"].as_str().unwrap();
+    assert_eq!(answer(&s, &ask_of(op::OPEN, &[b.as_bytes(), &bytes(&v["opens"][1]["sealed"])]))[0], NO);
+    // Cut short, or unknown: refused, never a panic.
+    assert_eq!(answer(&s, &[op::SIGN, 9, 0, 0])[0], REFUSED);
+    assert_eq!(answer(&s, &[200])[0], REFUSED);
+    assert_eq!(answer(&s, &[])[0], REFUSED);
+}
+
+#[test]
+fn holds_a_key_as_the_key_store_keeps_it_and_makes_one_so() {
+    let v = vectors();
+    let mut s = Signer::new();
+    assert_eq!(s.hold_kept(Kind::Sign, v["keys"]["ada"]["secretKey"].as_str().unwrap()).unwrap(), v["keys"]["ada"]["publicKey"].as_str().unwrap());
+    assert_eq!(s.hold_kept(Kind::Box, v["keys"]["box"]["secretKey"].as_str().unwrap()).unwrap(), v["keys"]["box"]["publicKey"].as_str().unwrap());
+    assert!(s.hold_kept(Kind::Box, "zz").is_err());
+    for kind in [Kind::Sign, Kind::Box] {
+        let (public, kept) = s.make(kind);
+        assert!(s.holds(kind, &public));
+        let mut other = Signer::new();
+        assert_eq!(other.hold_kept(kind, &kept).unwrap(), public);
+    }
+}

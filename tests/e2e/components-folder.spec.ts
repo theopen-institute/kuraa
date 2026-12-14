@@ -49,9 +49,13 @@ test('components from elsewhere: one that failed listed with why, one added from
     await picker.getByTestId('folder-picker-path').fill(fixture('acme-sepia'));
     await picker.getByTestId('folder-picker-path').press('Enter');
     await expect(picker.getByTestId('folder-picker-path')).toHaveValue(fixture('acme-sepia'));
+    // The page loads again a moment after it is said (ComponentsElsewhere): waited for, as Settings, open still till
+    // then, is closed by it (the helper opens Settings only where its You tab is not shown, 0770).
+    const reloaded = page.waitForEvent('load', { timeout: 15_000 });
     await picker.getByTestId('folder-picker-choose').click();
     await expect(elsewhere.getByTestId('component-added')).toContainText('@acme/kuraa-sepia added');
-    // The page loads again; the theme is the host's, to choose in Settings › You.
+    await reloaded;
+    // The theme is the host's, to choose in Settings › You.
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes', { timeout: 15_000 });
     await openComponents(page, 'device');
     await expect(page.getByTestId('component-elsewhere:acme.sepia')).toBeVisible();

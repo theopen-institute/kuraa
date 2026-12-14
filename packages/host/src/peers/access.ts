@@ -118,7 +118,8 @@ export class Access {
   /** Whether a device's person may read a space: yes, no, or not known here yet (its operation has not come) (0071). */
   spaceAccess(device: string, space: string): 'read' | 'no' | 'unknown' {
     const a = this.now;
-    if (!a || !a.policy.founded || !a.policy.spaces.has(space)) return 'unknown';
+    // The workspace's own history, sealed as a space (0757), is known without a record of its own.
+    if (!a || !a.policy.founded || !(a.policy.spaces.has(space) || (a.policy.sealed && space === a.policy.everyone))) return 'unknown';
     return a.policy.mayRead(a.personOf.get(device) ?? null, space) ? 'read' : 'no';
   }
 

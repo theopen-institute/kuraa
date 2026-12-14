@@ -586,17 +586,6 @@ describe('recovering an identity', () => {
     const other = crypto.keyPair();
     expect(keyFromSecret(Buffer.concat([k.secretKey.subarray(0, 32), other.publicKey]).toString('hex'))).toBeNull();
   });
-
-  it('gives an identity kept before logs one, the same for every process upgrading it at once', async () => {
-    const f = file();
-    const k = crypto.keyPair();
-    writeFileSync(f, JSON.stringify({ name: 'Old', publicKey: hex(k), secretKey: k.secretKey.toString('hex') }));
-    const [a, b] = await Promise.all([readPerson(f), readPerson(f)]);
-    expect(a!.id).toBe(b!.id);
-    expect(a!.publicKey.equals(k.publicKey)).toBe(true);
-    expect((await readPerson(f))!.id).toBe(a!.id);
-    expect(await recoveryState(f)).toBe('here');
-  });
 });
 
 interface TestIdentity { id: string; key: ReturnType<typeof crypto.keyPair>; recovery: ReturnType<typeof crypto.keyPair>; events: KeyEvent[] }

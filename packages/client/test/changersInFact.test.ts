@@ -1,4 +1,4 @@
-// Who can change a file in fact (docs/decisions/0773-who-can-change-it-of-those-who-read-it.md): of those who may,
+// Who can change a file in fact (docs/decisions/0775-who-can-change-it-of-those-who-read-it.md): of those who may,
 // whoever reads it, the owner among them where the owner reads everything.
 import { describe, expect, it } from 'vitest';
 import type { PeopleInfo } from '../src/api.js';

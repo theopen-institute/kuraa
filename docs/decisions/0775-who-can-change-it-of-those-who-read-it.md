@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0691]
 ---
-# 0773 · Who can change it, of those who read it
+# 0775 · Who can change it, of those who read it
 
 **Status: asked for by the owner (2026-12-14); built.** The owner, with a screenshot of a document's Permissions tile
 (*Who can read it: Peter Graif (you) · Who can change it: Everyone in the workspace*): *"If only one person can read it,

@@ -1,6 +1,6 @@
 // Who a permission names (0069, 0110), in words: a person by their name (you said so), a group by its name, the
 // workspace's admins, and the people chosen to change the workspace (0508) as such, never by their group's name. For the
-// Permissions dialog and Settings › Document's tile (0691); and who can change a file in fact, of those who read it (0773).
+// Permissions dialog and Settings › Document's tile (0691); and who can change a file in fact, of those who read it (0775).
 import type { PeopleInfo } from './api.js';
 import { S } from './strings.js';
 
@@ -18,7 +18,7 @@ export function permissionNamer(people: PeopleInfo | null): (who: string) => str
 }
 
 /**
- * Who can change a file in fact (0773): only someone who reads it has it to change. Its writers (null: anyone in the
+ * Who can change a file in fact (0775): only someone who reads it has it to change. Its writers (null: anyone in the
  * workspace) narrowed to its readers (null: everyone), the workspace's owner among them where the owner reads everything
  * (0110; sealed, 0073 step 5: by the workspace's rule, or where its readers name the owner). Groups and the admins are
  * kept: who is in them is not known here. Null: anyone in the workspace.

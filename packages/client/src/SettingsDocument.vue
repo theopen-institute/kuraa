@@ -13,7 +13,7 @@
 // view as it is by then. Another document open, the form is that one's. In a
 // workspace shared with others, a tile after it says the document's
 // permissions (0646, 0656, 0691), whatever its kind: who can read it and who can
-// change it (in fact, of those who read it: 0773), and Change… (the Permissions
+// change it (in fact, of those who read it: 0775), and Change… (the Permissions
 // dialog) where you may change them.
 import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
 import type { DocumentType, HeaderField } from '@kuraa-writer/kernel';
@@ -58,7 +58,7 @@ watch(() => [props.path, props.shared] as const, async ([path, shared]) => {
 function said(people: PeopleInfo | null, p: PermissionsInfo) {
   const nameOf = permissionNamer(people);
   const above = p.fromAbove.write;
-  // Who can change it in fact (0773): of those who may, whoever reads it.
+  // Who can change it in fact (0775): of those who may, whoever reads it.
   const writers = changersInFact(p.own?.write ?? above?.by ?? null, p.readers, people);
   const write = !writers ? S.permissions.anyoneChoice
     : !writers.length ? S.permissions.noOne

@@ -6,7 +6,7 @@ changes: [0656]
 # 0691 · A document's permissions said in its settings
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0773](0773-who-can-change-it-of-those-who-read-it.md).
+> Changed by [0775](0775-who-can-change-it-of-those-who-read-it.md).
 <!-- /made -->
 
 > Changes [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md) (a document's permissions in the body of

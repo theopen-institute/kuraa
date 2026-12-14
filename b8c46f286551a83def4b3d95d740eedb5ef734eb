@@ -1,0 +1,31 @@
+Kuraa-Release: v0.31.0
+
+## Before you update
+
+**Devices on 0.29 and 0.30 still sync with this version**, except in two places:
+
+- **In a sealed workspace, every device needs Kuraa 0.31.** A device on 0.30 stops syncing there until it is updated, as it would still send the workspace's servers its history in plain.
+- **Invite links made by 0.31 are shorter, and older versions can't read them.** Someone joining by such a link needs 0.31, and a device on 0.30 can't let anyone in by one. It says a newer Kuraa is out.
+
+Servers update themselves within hours. Update every device when you can.
+
+## New
+
+- **A sealed workspace is now sealed from its servers too** (0757). Until now the workspace's own files, those not kept for particular readers, still went to its servers in plain. Now a server that is no one's device keeps them sealed, like every other file: it knows who is in the workspace, never what is in it. What changes:
+  - **Members' computers join work done apart**, where the server used to. Two people never online at the same time see each other's changes once one of their computers has met the other's, through the server.
+  - **Publishing, browser sessions, running work and git over the web** are done by the server device of someone who reads the workspace, while it runs, not by the server itself.
+  - **Invite links carry the key to the workspace's files**, so someone joining reads them at once, even when no member is online.
+  - **A personal backup is a copy of your device**: what you read is kept there as it is, unsealed, and restoring it needs no key. Where you add a backup, Kuraa now says so.
+  - Outputs, tables and plots that devices share are sealed too.
+- **Recovery keys of fixed length** (0761). A recovery key no longer grows each time your identity moves to another device or is recovered: it stays one short line. Keys you saved before still work until 0.33.
+- **Shorter invite links** (0761), about half the length.
+- **The server's command is `kuraa`** (0762), not `kuraa-host`, so pairing is `kuraa server pair`. A server installed in `~/.kuraa/server` on Linux or macOS links it into `~/.local/bin`, so it can be typed from anywhere. A server installed before gets it with this update, and `kuraa-host` still works until 0.33.
+
+## Changed
+
+- **Recovery options…** (0759), in Settings › You, replaces *Something wrong with your identity?*. It opens a dialog that asks what happened and then does what is needed there, so the page itself only says who you are.
+- **The recovery key is now shown under Your identity** (0760), with your identity's other keys, rather than above your devices. Once you say you have saved it, it says what was removed from this computer.
+- **iPhone builds reach TestFlight only after a release is published** (0758), so an iPhone is never on a newer version than its servers can update to.
+- Old forms that versions before 0.29 needed have been dropped (0754): very old invite links, settings and browser storage. Nothing current uses them.
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.30.0...v0.31.0

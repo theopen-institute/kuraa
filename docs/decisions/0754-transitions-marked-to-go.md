@@ -85,7 +85,9 @@ hold only a transition's code are marked too, and go with it. A carry is marked 
    leftovers; those due at 0.30 (0655, 0657, 0661 and 0673 in your settings, 0700's git folders; 0698's 404 kept, as a
    server keeping no accounts answers so too); and, as the owner answered that no server runs a release before 0.27 nor
    any project says its kind in `khaani:`, the archive of every platform (0492: neither made nor looked for), Khaani's
-   move to `khaani-type:` (0597), and what servers before 0642, 0645 and 0473 W1 were met with.*
+   move to `khaani-type:` (0597), and what servers before 0642, 0645 and 0473 W1 were met with; then, as both its servers run 0.30, what servers before
+   0.29 were met with too (codes of eight digits before 0694, settings unsaid before 0697 and 0702, workspaces given and
+   what is set for people unasked before 0698 and 0699).*
 
 ## Not marked
 

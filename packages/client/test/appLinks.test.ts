@@ -63,13 +63,13 @@ describe('links to Kuraa (0391)', () => {
     expect(parseLink('kuraa://settings?open=sign-in')).toEqual({ action: 'settings', place: { section: 'you', open: 'sign-in' } });
     // A server's page sending you back (0643): an ask's id and its six-digit code (0694), spaces and all; else nothing.
     expect(parseLink(`kuraa://account?ask=${ask}&code=123%20456&person=${'ab'.repeat(32)}`)).toEqual({ action: 'account', ask, code: '123456' });
-    // Eight digits, as a server before 0694 made them.
-    expect(parseLink(`kuraa://account?ask=${ask}&code=1234%205678`)).toEqual({ action: 'account', ask, code: '12345678' });
+    // Eight digits, as servers before 0694 made them, no longer read.
+    expect(parseLink(`kuraa://account?ask=${ask}&code=1234%205678`)).toBeNull();
     expect(parseLink(`kuraa://account?ask=${ask}&code=1234567`)).toBeNull();
     expect(parseLink(`kuraa://account?ask=${ask}&code=123`)).toBeNull();
-    expect(parseLink('kuraa://account?ask=short&code=12345678')).toBeNull();
-    expect(parseLink(`kuraa://account?ask=${ask}.x&code=12345678`)).toBeNull();
-    expect(parseLink('kuraa://account?code=12345678')).toBeNull();
+    expect(parseLink('kuraa://account?ask=short&code=123456')).toBeNull();
+    expect(parseLink(`kuraa://account?ask=${ask}.x&code=123456`)).toBeNull();
+    expect(parseLink('kuraa://account?code=123456')).toBeNull();
     expect(parseLink('kuraa://settings?section=components&kind=features&id=words')).toEqual({ action: 'settings', place: { section: 'components', kind: 'features', id: 'words' } });
     expect(parseLink('kuraa://settings?section=host')).toEqual({ action: 'settings', place: { section: 'host' } });
     expect(parseLink('kuraa://settings?section=elsewhere')).toBeNull();

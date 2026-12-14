@@ -17,7 +17,7 @@ export { serverOrigin };
 export async function serverAt(address: string, known?: string): Promise<ServerLine> {
   const origin = serverOrigin(address);
   const info = await serverInfo(origin, known);
-  if (!info.at) throw new HttpError(409, `${origin} is older than this app and cannot be made one of your devices: update it`);
+  if (!info.at) throw new HttpError(409, `${origin} says nowhere it listens, so it cannot be made one of your devices`);
   return { name: info.name, key: info.key, at: info.at };
 }
 

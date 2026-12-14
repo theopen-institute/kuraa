@@ -44,7 +44,7 @@ const newEmail = ref('');
 const newName = ref('');
 /** The workspaces given ticked for someone invited (0698), by their own ids. */
 const newBrings = ref<string[]>([]);
-/** The workspaces it gives (0698); null where it does not say (a server before 0698). */
+/** The workspaces it gives (0698); null until it answers, or where it keeps no accounts. */
 const given = shallowRef<YourServerGiven[] | null>(null);
 const giving = ref(false);
 /** The workspaces here that could be given: those that sync, by their id here. */
@@ -53,7 +53,7 @@ const giveWhat = ref('');
 const giveDomains = ref('');
 const giveEmails = ref('');
 const giveKept = ref(false);
-/** What it sets for its people (0699); null where it does not say (a server before 0699). */
+/** What it sets for its people (0699); null until it answers, or where it keeps no accounts. */
 const forPeople = shallowRef<YourServerForPeople | null>(null);
 /** The components for you this app has, to set: those switched on their own (not with another's). */
 const personComponents = shallowRef<FeatureStatus[]>([]);
@@ -138,8 +138,8 @@ function fill(s: YourServerSettings) {
     accounts: s.accounts,
     accountDomains: s.accountDomains.join(', '),
     accountsByInvitation: s.accountsByInvitation,
-    accountsKeepWorkspaces: !!s.accountsKeepWorkspaces,
-    accountsEmailPasskeys: !!s.accountsEmailPasskeys,
+    accountsKeepWorkspaces: s.accountsKeepWorkspaces,
+    accountsEmailPasskeys: s.accountsEmailPasskeys,
     mailFrom: s.mailFrom ?? '',
     smtpHost: s.smtp?.host ?? '',
     smtpPort: s.smtp?.port ?? 587,
@@ -157,9 +157,9 @@ onMounted(async () => {
     about.value = a;
     // Asked after: the request limit is per address.
     accounts.value = s.web ? await props.hub.yourServerAccounts(props.server.key) : null;
-    given.value = accounts.value?.on ? await props.hub.yourServerGiven(props.server.key).catch(() => null) : null;
+    given.value = accounts.value?.on ? await props.hub.yourServerGiven(props.server.key) : null;
     // What it sets for them (0699), with the components for you this app has.
-    const f = accounts.value?.on ? await props.hub.yourServerForPeople(props.server.key).catch(() => null) : null;
+    const f = accounts.value?.on ? await props.hub.yourServerForPeople(props.server.key) : null;
     if (f) {
       personComponents.value = ((await props.hub.scopedFeatures().catch(() => null)) ?? []).filter((x) => x.scope === 'person' && !x.listedWith).sort((a, b) => a.label.localeCompare(b.label));
       fillForPeople(f);
@@ -196,10 +196,8 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('accounts') && f.accounts !== s.accounts) c.accounts = f.accounts;
   if (!fixed('accountDomains') && domains(f.accountDomains).join(',') !== s.accountDomains.join(',')) c.accountDomains = domains(f.accountDomains);
   if (!fixed('accountsByInvitation') && f.accountsByInvitation !== s.accountsByInvitation) c.accountsByInvitation = f.accountsByInvitation;
-  // Not offered by a server before 0697, which says nothing of it.
-  if (s.accountsKeepWorkspaces !== undefined && !fixed('accountsKeepWorkspaces') && f.accountsKeepWorkspaces !== s.accountsKeepWorkspaces) c.accountsKeepWorkspaces = f.accountsKeepWorkspaces;
-  // Not offered by a server before 0702.
-  if (s.accountsEmailPasskeys !== undefined && !fixed('accountsEmailPasskeys') && f.accountsEmailPasskeys !== s.accountsEmailPasskeys) c.accountsEmailPasskeys = f.accountsEmailPasskeys;
+  if (!fixed('accountsKeepWorkspaces') && f.accountsKeepWorkspaces !== s.accountsKeepWorkspaces) c.accountsKeepWorkspaces = f.accountsKeepWorkspaces;
+  if (!fixed('accountsEmailPasskeys') && f.accountsEmailPasskeys !== s.accountsEmailPasskeys) c.accountsEmailPasskeys = f.accountsEmailPasskeys;
   const mailFrom = f.mailFrom.trim();
   if (!fixed('mailFrom') && mailFrom !== (s.mailFrom ?? '')) c.mailFrom = mailFrom || null;
   if (!fixed('smtp')) {
@@ -455,12 +453,12 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
                 <input v-model="form.accountsByInvitation" type="checkbox" :disabled="locked('accountsByInvitation')" data-testid="your-server-setting-by-invitation">
                 {{ T.byInvitation }}
               </label>
-              <label v-if="settings.accountsKeepWorkspaces !== undefined" class="check" :title="T.keepWorkspacesAbout">
+              <label class="check" :title="T.keepWorkspacesAbout">
                 <input v-model="form.accountsKeepWorkspaces" type="checkbox" :disabled="locked('accountsKeepWorkspaces')" data-testid="your-server-setting-keep-workspaces">
                 {{ T.keepWorkspaces }}
               </label>
               <p v-if="form.accounts && settings.accountsRecovery === false" class="muted components-note" data-testid="your-server-no-recovery">{{ T.noRecoveryKey }}</p>
-              <label v-if="settings.accountsEmailPasskeys !== undefined" class="check" :title="T.emailPasskeysAbout">
+              <label class="check" :title="T.emailPasskeysAbout">
                 <input v-model="form.accountsEmailPasskeys" type="checkbox" :disabled="locked('accountsEmailPasskeys')" data-testid="your-server-setting-email-passkeys">
                 {{ T.emailPasskeys }}
               </label>

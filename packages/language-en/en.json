@@ -1033,7 +1033,7 @@
       "permissions.admins": "The workspace’s admins",
       "permissions.adminsSay": "Only the workspace’s admins say who can change what.",
       "permissions.anyone": "anyone in the workspace",
-      "permissions.anyoneChoice": "Anyone in the workspace",
+      "permissions.anyoneChoice": "Everyone in the workspace",
       "permissions.asAbove": "As the folder above says",
       "permissions.chooseSomeone": "Choose who can change it.",
       "permissions.documentChange": "Change…",

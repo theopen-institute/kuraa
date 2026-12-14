@@ -14,7 +14,7 @@
 // 0066 says it must be founded again, with the button for whoever may.
 //
 // How the workspace is read, first under Permissions (0073, step 5): sealed, each
-// file read by its readers alone; or, made before 0773 and not yet sealed by its
+// file read by its readers alone; or, made before 0778 and not yet sealed by its
 // owner's device (carries/workspace-sealed), the owner and its servers reading
 // everything (0110). The owner says whether they read everything as its rule;
 // readers say yes or no to whom their files propose (the owner, by it).

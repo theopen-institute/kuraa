@@ -237,7 +237,7 @@ describe('each carry in the list', () => {
     expect(await id.pin()).toBe(made);
   });
 
-  // 0773: a workspace is sealed from its start; one made before, unsealed, is sealed by its owner's device as it opens.
+  // 0778: a workspace is sealed from its start; one made before, unsealed, is sealed by its owner's device as it opens.
   it('workspace-sealed: a new workspace sealed from its start; an older one sealed by its owner alone; twice, nothing made', async () => {
     const made = async (o: { unsealed?: boolean }) => {
       const dir = folder();
@@ -256,7 +256,7 @@ describe('each carry in the list', () => {
     expect((await fresh.id.policy()).sealed).toBe(true);
     expect(await fresh.id.maySeal(fresh.adaKey)).toBe(false);
 
-    // Made as before 0773: unsealed, the owner reading everything.
+    // Made as before 0778: unsealed, the owner reading everything.
     const { dir, id, adaKey } = await made({ unsealed: true });
     expect((await id.policy()).sealed).toBe(false);
     const ctxAs = (key: ReturnType<typeof crypto.keyPair>, server = false) => ({

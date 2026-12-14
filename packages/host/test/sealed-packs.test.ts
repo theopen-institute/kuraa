@@ -278,7 +278,7 @@ describe('the workspace’s own history sealed (0757, step 1)', () => {
 
 describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
   it('in a workspace its owner sealed, whom someone who does not read a space adds is sealed for once a reader agrees', async () => {
-    // Founded unsealed (0773), to be sealed by its owner alone below.
+    // Founded unsealed (0778), to be sealed by its owner alone below.
     const sealedOnly = { net: { spacesSealedOnly: true, unsealed: true } };
     const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
     const ada = (await a.host.peers!.node.me())!.id;

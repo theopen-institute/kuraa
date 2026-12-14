@@ -119,7 +119,7 @@ test('a folder’s permissions, from its right-click menu: only she reads it, an
   const keys = mkdtempSync(join(tmpdir(), 'kuraa-e2e-folder-keys-'));
   const as = async (name: string) => ({ ...peers, person: await createPerson(name, join(keys, name, 'person.json')), signing: await keptKey(join(keys, name, 'signing.json')) });
   const asAda = await as('Ada');
-  // Founded unsealed (0773): the owner reads everything, as the unsealed way has it (0110).
+  // Founded unsealed (0778): the owner reads everything, as the unsealed way has it (0110).
   const a = await startHost({ features: standardFeatures, manifests: standardManifests, dir: dirA, staticDir: STATIC, timings: TIMINGS, peers: { ...asAda, unsealed: true }, invites: { peers: { ...asAda, unsealed: true } } });
   const asBo = await as('Bo');
   const dirB = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-folder-b-')), 'notes');
@@ -180,7 +180,7 @@ test('a new private file (0687): Bo’s alone, told once that the owner can open
   const keys = mkdtempSync(join(tmpdir(), 'kuraa-e2e-private-keys-'));
   const as = async (name: string) => ({ ...peers, person: await createPerson(name, join(keys, name, 'person.json')), signing: await keptKey(join(keys, name, 'signing.json')) });
   const asAda = await as('Ada');
-  // Founded unsealed (0773): the owner reads everything, as the unsealed way has it (0110).
+  // Founded unsealed (0778): the owner reads everything, as the unsealed way has it (0110).
   const a = await startHost({ features: standardFeatures, manifests: standardManifests, dir: dirA, staticDir: STATIC, timings: TIMINGS, peers: { ...asAda, unsealed: true }, invites: { peers: { ...asAda, unsealed: true } } });
   const asBo = await as('Bo');
   const dirB = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-private-b-')), 'notes');
@@ -238,7 +238,7 @@ test('a new private file (0687): Bo’s alone, told once that the owner can open
   }
 });
 
-test('a sealed workspace (0073, step 5; 0773): sealed from its start, Bo’s private file is his alone, until she reads everything by its rule and he says yes', async ({ browser }) => {
+test('a sealed workspace (0073, step 5; 0778): sealed from its start, Bo’s private file is his alone, until she reads everything by its rule and he says yes', async ({ browser }) => {
   test.setTimeout(150_000);
   const testnet = await createTestnet(3);
   const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -269,7 +269,7 @@ test('a sealed workspace (0073, step 5; 0773): sealed from its start, Bo’s pri
     const ada = await open(a, 'Ada');
     await expect.poll(async () => (await a.host.peers!.people()).people.length, { timeout: 20_000 }).toBe(2);
 
-    // Sealed from its start (0773), as Settings › Workspace › Permissions says, with nothing to seal it by.
+    // Sealed from its start (0778), as Settings › Workspace › Permissions says, with nothing to seal it by.
     await openSettings(ada);
     await expect(ada.getByTestId('reading-line')).toContainText('Sealed: its servers know who is in it, never what is in it.');
     expect((await b.host.peers!.node.identity.policy()).sealed).toBe(true);

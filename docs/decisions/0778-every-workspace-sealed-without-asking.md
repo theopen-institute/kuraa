@@ -3,7 +3,7 @@ status: in progress
 area: people
 changes: [0073]
 ---
-# 0773 · Every workspace sealed without asking: new ones from their start, the others by their owner's device
+# 0778 · Every workspace sealed without asking: new ones from their start, the others by their owner's device
 
 **Status: asked for by the owner (2026-12-14); built, but for the unsealed way's removal at 0.33.**
 

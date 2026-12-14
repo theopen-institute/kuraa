@@ -87,7 +87,7 @@ workspace's (*Decided*), an audience rule, with nothing different in how anythin
 
 There is an option of a kind while it comes in: each workspace is sealed from when its owner's device marks it so (the
 sealed marker, *Decided*, 15). That is a way of moving, not a mode kept: the code of the way before goes once the owner's
-own workspaces carry the marker. *Since [0773](0773-every-workspace-sealed-without-asking.md), no owner is asked: a new
+own workspaces carry the marker. *Since [0778](0778-every-workspace-sealed-without-asking.md), no owner is asked: a new
 workspace is sealed from its start, and one made before is sealed by its owner's device as it opens (a carry, until
 0.33, when the way before goes).*
 

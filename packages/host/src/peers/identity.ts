@@ -1194,7 +1194,7 @@ export class Identity {
     return this.making.seal(key);
   }
 
-  /** Whether this device's person, the owner, would seal the workspace now (0773: PolicyMaking.maySeal). */
+  /** Whether this device's person, the owner, would seal the workspace now (0778: PolicyMaking.maySeal). */
   maySeal(key: KeyPair): Promise<boolean> {
     return this.making.maySeal(key);
   }

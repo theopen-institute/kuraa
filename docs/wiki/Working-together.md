@@ -99,7 +99,7 @@ everything, which the app says the first time (until you tick **Don't show this 
 include them, to keep it tidy: Workspace settings lists them under **Not in your file list**, each with **Open**.
 
 **Every workspace is sealed** ([decision 0073](../decisions/0073-encrypted-spaces.md), step 5;
-[0773](../decisions/0773-every-workspace-sealed-without-asking.md)): read by each file's readers alone. A new one is
+[0778](../decisions/0778-every-workspace-sealed-without-asking.md)): read by each file's readers alone. A new one is
 sealed from the start; one made before Kuraa 0.31.1 is sealed by its owner's device the first time the owner opens it
 there, without asking. **Permissions**, first under Workspace settings, says how the workspace is read; a sealed
 workspace stays sealed, and everyone in it needs Kuraa 0.31 or later to keep syncing. In a sealed workspace

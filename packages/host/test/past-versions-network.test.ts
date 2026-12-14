@@ -82,7 +82,7 @@ describe('past versions let go of, with a server as the whole copy (0756)', () =
     writeFileSync(join(dirA, 'notes.md'), '# Notes\n');
     git(dirA, 'add', '-A');
     git(dirA, 'commit', '-q', '-m', 'Initial');
-    // Founded unsealed (0773): a server that reads, as the unsealed way has it.
+    // Founded unsealed (0778): a server that reads, as the unsealed way has it.
     const a = await start(dirA, ada, crypto.keyPair(), { unsealed: true });
     const serverKey = crypto.keyPair();
     const dirS = join(tmp('srv'), 'notes');

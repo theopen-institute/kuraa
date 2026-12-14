@@ -124,7 +124,7 @@ export class PolicyMaking {
   }
 
   /**
-   * Whether the workspace waits to be sealed by this device (0773, carries/workspace-sealed): its policy written down and
+   * Whether the workspace waits to be sealed by this device (0778, carries/workspace-sealed): its policy written down and
    * followed, not sealed yet, and this device's person its owner. From the records alone: nothing made.
    */
   async maySeal(key: KeyPair): Promise<boolean> {
@@ -195,7 +195,7 @@ export class PolicyMaking {
 
   /**
    * Write the policy down for a workspace just made (`fresh`): its genesis,
-   * naming this person its owner, and its start (found), pinned. Sealed from its start (0773), unless `unsealed` (your
+   * naming this person its owner, and its start (found), pinned. Sealed from its start (0778), unless `unsealed` (your
    * settings' store, not decided; a test's, trying the unsealed way while it is still there).
    */
   async ensureGenesis(person: string, key: KeyPair, fresh: boolean, o: { unsealed?: boolean } = {}): Promise<void> {

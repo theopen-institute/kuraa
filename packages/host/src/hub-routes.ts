@@ -287,6 +287,7 @@ const deviceRoutes: HubRoute[] = [
   // Past versions of large files (0756): kept here or fetched when opened, the owner's, as the folders are.
   route('GET', '/hub/api/past-versions', 'owner', async ({ hub, res }) => send(res, 200, await hub.pastVersions())),
   route('PUT', '/hub/api/past-versions', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setPastVersions(await readChecked(req, z.unknown())))),
+  route('POST', '/hub/api/past-versions/let-go-opened', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.letGoOpened(await readChecked(req, z.unknown())))),
   // The features for you and for this device, with no workspace open (0417 §10); this device's choices of its own.
   route('GET', '/hub/api/features', 'token', ({ hub, res }) => send(res, 200, { features: hub.scopedFeatures() })),
   route('GET', '/hub/api/device-features', 'token', ({ hub, res }) => {

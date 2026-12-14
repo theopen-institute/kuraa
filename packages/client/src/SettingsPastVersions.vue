@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Settings › Host, beside Disk use (0756): past versions of large files kept on this device, or fetched when opened,
 // one choice for the device, kept at once by its hub (nothing opened again). Under it, each workspace where it says
-// something: what this device let go of, or what is being fetched back. No warning here: whole copies are the
+// something: what this device let go of, or what is being fetched back; and the versions it fetched when they were
+// opened and keeps for a while, with *Let them go now* (0769). No warning here: whole copies are the
 // workspace owner's to keep, and said in its Health alone (0756, *Whole copies* 9). The owner's alone, as the folders
 // are (0047).
 import { shallowRef, watch } from 'vue';
@@ -29,6 +30,16 @@ async function choose(fetched: boolean): Promise<void> {
   }
 }
 
+/** A workspace's versions fetched when opened let go of now (0769): the card as the hub then says it. */
+async function letGoOpened(id: string): Promise<void> {
+  failed.value = '';
+  try {
+    past.value = await props.hub.letGoOpened(id);
+  } catch (e) {
+    failed.value = S.pastVersions.failed((e as Error).message);
+  }
+}
+
 /** What is said of a workspace, or nothing where there is nothing to say. */
 function line(w: PastVersions['workspaces'][number], fetched: boolean): string {
   if (!w.versions) return '';
@@ -48,6 +59,10 @@ function line(w: PastVersions['workspaces'][number], fetched: boolean): string {
     </div>
     <template v-for="w in past.workspaces" :key="w.id">
       <span v-if="line(w, past.fetched)" class="pref-hint" :data-testid="`past-versions-${w.id}`">{{ line(w, past.fetched) }}</span>
+      <span v-if="past.fetched && w.opened.versions" class="pref-hint" :data-testid="`past-versions-opened-${w.id}`">
+        {{ S.pastVersions.opened(w.name, w.opened.versions, S.images.bytes(w.opened.bytes)) }}
+        <button type="button" :data-testid="`past-versions-let-go-${w.id}`" @click="letGoOpened(w.id)">{{ S.pastVersions.letGoOpened }}</button>
+      </span>
     </template>
     <span v-if="failed" class="pref-hint warn">{{ failed }}</span>
   </fieldset>

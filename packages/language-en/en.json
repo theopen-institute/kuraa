@@ -1001,6 +1001,8 @@
       "pastVersions.kept": "Kept on this device",
       "pastVersions.legend": "Past versions of large files",
       "pastVersions.letGo": "{name}: {count, plural, one {# past version} other {# past versions}} ({size}) fetched when opened",
+      "pastVersions.letGoOpened": "Let them go now",
+      "pastVersions.opened": "{name}: {count, plural, one {# past version} other {# past versions}} you opened lately ({size}) kept here, each for 30 days after you last opened it",
       "peek.close": "Close",
       "peek.inCenter": "Open in a centre peek",
       "peek.inSide": "Open in a side peek",

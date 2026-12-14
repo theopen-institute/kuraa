@@ -40,7 +40,9 @@ device* (the full history: every device's default, phones too), or *fetched when
 the device is a whole copy of what it reads, and in a sealed workspace carries, sealed, what others read. Fetched when
 opened, it lets go of earlier versions of files of 1 MB or more once a device that keeps the whole history (a server, or
 someone's computer) has shown it holds them, fetches one back when it is opened and keeps it for 30 days after it was
-last opened, and carries nothing for others; the files as they are now, and the history itself, always stay. Changed
+last opened (each workspace says how many it keeps so, with *Let them go now*), and carries nothing for others; the
+files as they are now, and the history itself, always stay. Such a device takes others' history without those earlier
+versions, and passes its own on to another such device ([0769](../decisions/0769-packs-that-leave-past-versions-out.md)). Changed
 back to *kept*, it fetches them all back, as it does at once for a space it no longer reads. With no such device
 reached, it keeps its past versions. Keeping a whole copy is the workspace owner's to see to: the workspace's Health
 alone says when no device is known to keep the whole history, or only one that other devices rely on, when one answered

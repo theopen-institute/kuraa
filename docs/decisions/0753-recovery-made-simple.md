@@ -144,6 +144,25 @@ places back* (ticked). It is reached from:
 - the list of a lost identity's workspaces in Settings › You (0752), with *I continue* the lost identity;
 - Open a folder… for a copy of a workspace this identity is not in (0738), beside *Open as my own*.
 
+**What those who stay and those who follow see.** A fork has costs the code should not hide and the UI can make easy:
+
+- **The old workspace keeps working.** Everyone in it goes on syncing; only what is the owner's alone stops (making
+  admins, the owner's rules, the owner's reading of sealed spaces). Nothing urges anyone to found it again. On the
+  owner's page under People, *Lost their identity?* (today shown for anyone but the owner) says so for the owner: *their
+  place can't be given; if it is needed, anyone may found the workspace again*, with **Found again…**.
+- **Several foundings, each with who has followed.** People lists each founding by its notice: who started it, when,
+  whom they say they continue, and who has gone on there. For the last, going on in place says which founding it goes
+  on in: the leave it puts on record (`goOnIn`) names the new genesis, so those who stay see *Ana's founding: Bo and Cy
+  have gone on there*. Following one is its link, opened, and the copy kept (layer 4).
+- **What comes along.** Each person who follows brings their copy's history, everything the old workspace had when
+  they left it; what is written there after the last of them has gone stays there. Where people are still working in
+  the old workspace, the founding says so (*Dee and Eli are still in the workspace before*, from the places offered
+  not taken yet), so the founder knows whom to send links to.
+- **Sealed spaces come along through their readers.** In the founding, each sealed space whose key no one here holds
+  yet says whom it waits for (*comes along once Ana or Bo follows*, from the readers its start names and agreed has
+  not), and the founder's dialog lists them before forking. On each reader's side, the founding's notice says which of
+  their spaces wait for them.
+
 ### 3. A member's place: one primitive (C, unchanged)
 
 `recognise` (continuity.ts) stays the one way a new identity takes a lost one's place inside a workspace, by an admin
@@ -191,8 +210,10 @@ doors' own recoveries, three gates and a mode.
 3. `fork`: one primitive in Identity and Host, ungated, continuity an argument; `POST /api/peers/fork` in place of
    `found-again`; the layers moved into `founding.ts`; the notice made with or without continuity, and every notice
    that counts listed.
-4. The *Found again…* dialog, reached from the four places above; *Begin again* and the second *Found again…* in People
-   made it; People's notices listed and worded as claims; `FoundedAgainHere` showing the notice.
+4. The *Found again…* dialog, reached from the places above; *Begin again* and the second *Found again…* in People
+   made it; People's notices listed and worded as claims; `FoundedAgainHere` showing the notice. What those who stay
+   and those who follow see: the leave naming the founding it goes on in, who has followed each, who is still in the
+   workspace before, sealed spaces waiting for a reader, and the owner's page saying what stops without them.
 5. Settings › You's one section with three questions; the guard on *Make a new identity in its place…*; the succession
    list saying what is open for each workspace, and the servers and devices to add again.
 6. The wiki: Keys-and-codes, Policy, Working-together, Using-Kuraa, Known-limits.
@@ -206,6 +227,9 @@ Steps 1–2 stand alone and close the 0708 hole: worth doing first whatever is d
 - **Whom continuity may name**: anyone in the copied policy (proposed: it is a claim, and swaps only what named them),
   or only its owner.
 - **Whether *Open as my own* (0696) stays beside *Found again…*** for a copy not this identity's: a new workspace with
-  a new ID, that no one can go on in. A fork without continuity, notice or places offered is nearly the same.
+  a new ID, that no one can go on in. A fork without continuity, notice or places offered is nearly the same. (For a
+  duplicate of a workspace of your own it stays either way: two copies of one workspace on a hub need two IDs.)
+- **The fork ungated**: 0740 kept a computer whose key was revoked from founding again (*a computer taken from them
+  founds nothing*). Ungated, it may fork its own copy, which reaches no one, as it can make no notice that counts.
 - **How long notices are shown** to those who stay: until they follow one, until they dismiss it, or always under
   People's history.

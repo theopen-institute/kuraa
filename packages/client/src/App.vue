@@ -88,7 +88,7 @@ import { connectionInfo, navigationEvents, Prefetcher, viewNavigation, type Navi
 import { healthOf, troubleOf } from './syncTrouble.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
-import { exceptionKey, exceptionsOf, hiddenAsChoices, withException, withoutExceptions } from './features.js';
+import { exceptionKey, exceptionsOf, withException, withoutExceptions } from './features.js';
 import { providersFor } from './pointsInUse.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
@@ -923,7 +923,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose server device it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
   // The open workspace, as a component's settings set otherwise there name it (0669).
   workspaceKey: () => openWorkspaceKey(),
   apply: (s) => {
@@ -937,7 +937,6 @@ const you = useYou({
       saveEditorsOff(s.editorsOff);
     }
     if (s.editingIn && JSON.stringify(s.editingIn) !== JSON.stringify(editingIn.value)) setEditingIn(exceptionsOf(s.editingIn));
-    if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
     if (s.personFeatures && JSON.stringify(s.personFeatures) !== JSON.stringify(fh.personChosen.value)) fh.setPersonChoices(s.personFeatures);
     if (s.personFeaturesIn && JSON.stringify(s.personFeaturesIn) !== JSON.stringify(fh.personIn.value)) fh.setPersonExceptions(exceptionsOf(s.personFeaturesIn));
     if (s.workspaceOrder) workspaceKeys.applyOrder(s.workspaceOrder);
@@ -957,17 +956,6 @@ onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));
 // Only read there (0582): your themes stay this browser's, as where your settings are not kept.
 watch([() => you.kept.value && !you.readOnly.value, hubApi], ([kept, api]) => {
   void useThemeKeeper(kept && api ? { list: () => api.yourThemes(), save: (id, theme, fonts, draft, base) => api.saveYourTheme(id, theme, fonts, draft, base), remove: (id) => api.removeYourTheme(id), font: (id, file) => api.yourThemeFont(id, file) } : null);
-}, { immediate: true });
-// The features you hid before 0592, carried over once the host has said how they stand: one now a person's switched
-// off for you, where you had not switched it; a workspace's no longer hidden. Your switches and the emptied list kept
-// as your settings are, so your other devices have them too; again, harmlessly, should an older list come back.
-watch([fh.known, fh.hidden], ([known, hidden]) => {
-  if (!known || !hidden.length) return;
-  const was = fh.personChosen.value;
-  const next = hiddenAsChoices(hidden, fh.status.value, was);
-  if (next !== was) fh.setPersonChoices({ ...next });
-  fh.setHidden([]);
-  you.change({ featuresHidden: [], ...(next !== was ? { personFeatures: { ...next } } : {}) });
 }, { immediate: true });
 /**
  * A feature for you switched on or off (0417 §10): kept with your settings, so it follows you where they do. Your default

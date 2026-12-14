@@ -8,6 +8,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa-writer/formats';
 import { createPerson, PersonKeys, personFile, readPerson, youOf, type Person } from '../src/peers/person.js';
+import { bootedAt } from '../src/processLock.js';
 import { YouKeeper } from '../src/youStore.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import { Git } from '../src/git.js';
@@ -94,7 +95,7 @@ describe('your settings’ workspace (0205)', () => {
     const k = computer(ada, 'one');
     const dir = (k as unknown as { o: { dir: string } }).o.dir;
     // Another process here (this one's parent, alive) holds it: the page keeps your settings meanwhile.
-    writeFileSync(`${dir}.lock`, String(process.ppid));
+    writeFileSync(`${dir}.lock`, `${process.ppid} ${bootedAt()}\n`);
     await k.start();
     expect(await k.read()).toBeNull();
     await expect(k.change({ name: 'Ada' })).rejects.toMatchObject({ status: 404 });
@@ -134,7 +135,7 @@ describe('your settings’ workspace (0205)', () => {
     expect(dev.readOnly).toBe(true);
     expect(existsSync(`${dir}.lock`) ? readFileSync(`${dir}.lock`, 'utf8') : '').not.toContain(String(process.pid));
     // Another process: read while a live one holds the lock, then kept once that one is gone.
-    writeFileSync(`${dir}.lock`, String(process.ppid));
+    writeFileSync(`${dir}.lock`, `${process.ppid} ${bootedAt()}\n`);
     const second = reader(false);
     await second.start();
     expect(second.readOnly).toBe(true);
@@ -272,8 +273,8 @@ describe('your settings’ workspace (0205)', () => {
       await until(async () => (await call('/hub/api/you')).status === 200, 20_000, 'the hub to keep your settings');
       const changed = await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { name: 'Ada', color: '#30a46c' } }) });
       expect(await changed.json()).toEqual({ settings: { name: 'Ada', color: '#30a46c' } });
-      const filled = await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { name: 'Other', featuresHidden: ['search'] }, fill: true }) });
-      expect(await filled.json()).toEqual({ settings: { name: 'Ada', color: '#30a46c', featuresHidden: ['search'] } });
+      const filled = await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { name: 'Other', editorsOff: ['search'] }, fill: true }) });
+      expect(await filled.json()).toEqual({ settings: { name: 'Ada', color: '#30a46c', editorsOff: ['search'] } });
       expect((await call('/hub/api/you', { method: 'PATCH', body: '{}' })).status).toBe(400);
       expect(((await (await call('/hub/api/workspaces')).json()) as { workspaces: unknown[] }).workspaces).toEqual([]);
       // The theme you chose, a setting of yours (0471, step 5); your own themes, at their routes.

@@ -23,8 +23,6 @@ export interface YouSettings {
    * type on or off there. One setting, the later change winning whole.
    */
   editingIn?: Record<string, Record<string, boolean>>;
-  /** Features you hid, by id. */
-  featuresHidden?: string[];
   /**
    * The features for you (0417 §10: a person's, `"scope": "person"`) you switched on or off, by id: one not named is as
    * its manifest's `onByDefault` says. One setting, the later change winning whole.
@@ -244,7 +242,6 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features' | 'featuresIn'>]-?: 
   color: (v) => (typeof v === 'string' && COLOR.test(v) ? v.toLowerCase() : undefined),
   editorsOff: strings,
   editingIn,
-  featuresHidden: strings,
   personFeatures: switched,
   personFeaturesIn: switchedIn,
   keyNames,

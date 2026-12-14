@@ -392,7 +392,10 @@ languages (your browser's, those you chose a voice for, and the document's), and
 language only the enhanced and premium ones, where it has any. **Voices in the list**, on Read aloud's page in
 Settings › Components, turns either rule off and ticks or unticks each voice, for you or for this device alone; a voice
 not listed is never chosen for you, and **More voices…** at the foot of the player's list shows them all
-([0721](../decisions/0721-the-voices-in-the-list.md)).
+([0721](../decisions/0721-the-voices-in-the-list.md)). A voice your account with its service cannot use now says so
+in the list (on a free ElevenLabs plan, the voices you added from its Voice Library *need a paid plan*) and is never
+chosen for you; and where a voice cannot read, the player stays open and says why, above its voices, so you can choose another there
+([0783](../decisions/0783-a-voice-its-account-cannot-use.md)).
 A PDF is read from a passage you select in it (**Read
 Aloud** beside the selection; a click on a word there moves the reading), less its running heads, page numbers, footnotes, captions, equations, references and
 numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)). An EPUB is read the same way, from a

@@ -25,11 +25,15 @@ export const S = {
   fetching: (label: string) => `Downloading ${label}…`,
   /** A voice that sends the text away, before the person says yes to it for this workspace. */
   sendsTo: (to: string) => `sends to ${to}`,
+  /** A voice its account cannot use now: what it lacks (0254). */
+  needs: (what: string) => `needs ${what}`,
   askTitle: (to: string) => `Send this workspace’s text to ${to}?`,
   ask: (voice: string, to: string) => `Reading with ${voice} sends the text, a passage at a time, to ${to}. Your answer holds for this workspace.`,
   askYes: 'Send it',
   askNo: 'Not here',
   failed: (why: string) => `The voice could not read this: ${why}`,
+  /** Said in the player under why its voice could not read (0783). */
+  chooseAnother: 'Choose another voice to read on.',
   /** The player's list, where the setting leaves voices out (0721): all of them for now, and back. */
   moreVoices: (n: number) => `More voices… (${n})`,
   fewerVoices: 'Fewer voices',

@@ -590,13 +590,18 @@ async function fakeHostVoices(page: Page, per = 0.2) {
   await page.route('**/api/features/read-aloud/say', async (route) => {
     const body = route.request().postDataJSON() as { source: string; voice: string; text: string };
     state.said.push({ voice: `${body.source}:${body.voice}`, text: body.text });
-    const rate = 24000;
-    const words = [...body.text.matchAll(/\S+/g)];
-    const pcm = Buffer.alloc(Math.round((words.length * per + 0.1) * rate) * 2);
-    for (let i = 0; i < pcm.length / 2; i++) pcm.writeInt16LE(Math.round(Math.sin((i / rate) * 2 * Math.PI * 220) * 300), i * 2);
-    await route.fulfill({ json: { sampleRate: rate, audio: pcm.toString('base64'), marks: words.map((m, i) => ({ from: m.index, to: m.index! + m[0].length, at: i * per, kind: 'word' })) } });
+    await route.fulfill({ json: toned(body.text, per) });
   });
   return state;
+}
+
+/** A passage said as the host says it: a quiet tone, `per` seconds a word, a mark at each. */
+function toned(text: string, per: number) {
+  const rate = 24000;
+  const words = [...text.matchAll(/\S+/g)];
+  const pcm = Buffer.alloc(Math.round((words.length * per + 0.1) * rate) * 2);
+  for (let i = 0; i < pcm.length / 2; i++) pcm.writeInt16LE(Math.round(Math.sin((i / rate) * 2 * Math.PI * 220) * 300), i * 2);
+  return { sampleRate: rate, audio: pcm.toString('base64'), marks: words.map((m, i) => ({ from: m.index, to: m.index! + m[0].length, at: i * per, kind: 'word' })) };
 }
 
 test('Kokoro’s voices: offered in the player, downloaded there, then read with, each word marked at its time', async ({ page }) => {
@@ -639,4 +644,65 @@ test('Kokoro’s voices: offered in the player, downloaded there, then read with
   await expect.poll(() => host.said.map((s) => s.text), { timeout: 20_000 }).toContain('A last paragraph, read to its end.');
   await expect.poll(() => marked(page), { timeout: 20_000 }).toContain('end.');
   await expect(player).toBeHidden({ timeout: 15_000 });
+});
+
+test('a cloud voice its account refuses: the player left open, another voice chosen there read with; one needing a paid plan listed so, never chosen', async ({ page }) => {
+  const path = `runs/read-aloud-refused-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: 'One sentence to read. And another one after it.\n' }),
+  });
+  expect(res.status).toBe(201);
+  await fakeSpeech(page);
+  // ElevenLabs, as its host half lists it for a free plan with a library voice, and a voice of it that it refuses.
+  const said: string[] = [];
+  await page.route('**/api/features/read-aloud/voices', (route) =>
+    route.fulfill({
+      json: {
+        sources: [{ id: 'elevenlabs', label: 'ElevenLabs', description: 'ElevenLabs’ voices.', sendsTo: 'ElevenLabs', consented: true, languages: ['en-US'], ready: true, unusable: null, download: null }],
+        voices: [
+          { id: 'library', name: 'Library', language: 'en-US', quality: 'premium', source: 'elevenlabs', needs: 'a paid plan' },
+          { id: 'refused', name: 'Refused', language: 'en-US', quality: 'premium', source: 'elevenlabs' },
+          { id: 'rachel', name: 'Rachel', language: 'en-GB', quality: 'premium', source: 'elevenlabs' },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/features/read-aloud/say', async (route) => {
+    const body = route.request().postDataJSON() as { voice: string; text: string };
+    said.push(body.voice);
+    if (body.voice !== 'rachel') return route.fulfill({ status: 402, json: { error: 'ElevenLabs says your account cannot pay for this.' } });
+    await route.fulfill({ json: toned(body.text, 0.2) });
+  });
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=r%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await page.getByTestId('editor').locator('p', { hasText: 'One sentence' }).click({ position: { x: 2, y: 4 } });
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-read-aloud').click();
+
+  // The best voice of the document's language that may be used: not the one needing a paid plan, listed as so.
+  const player = page.getByTestId('read-aloud-player');
+  const voice = player.getByTestId('read-aloud-voice');
+  await expect(voice.locator('option', { hasText: 'Library' })).toHaveText('Library · Premium · en-US · needs a paid plan');
+  await expect.poll(() => said[0]).toBe('refused');
+  expect(said).not.toContain('library');
+
+  // Refused: the player left open, stopped, saying why over its voices (no notice lying over them).
+  const failed = page.getByTestId('read-aloud-failed');
+  await expect(failed).toHaveText('The voice could not read this: ElevenLabs says your account cannot pay for this. Choose another voice to read on.');
+  await expect(player).toHaveAttribute('data-state', 'stopped');
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+
+  // Another voice chosen there: read with at once, the failure gone.
+  await voice.selectOption({ label: 'Rachel · Premium · en-GB' });
+  await expect.poll(() => said).toContain('rachel');
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await expect(failed).toBeHidden();
+  await expect.poll(() => marked(page), { timeout: 10_000 }).toContain('read.');
+
+  // Its ×: closed.
+  await player.getByTestId('read-aloud-stop').click();
+  await expect(player).toBeHidden();
 });

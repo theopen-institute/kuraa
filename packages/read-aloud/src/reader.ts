@@ -42,6 +42,8 @@ export interface Shown {
   listing: VoiceListing;
   /** Every voice listed, for now (the player's More voices…, until it closes). */
   everyVoice: boolean;
+  /** Why the voice could not read, the player left open to choose another (0783): until it reads again, or closes. */
+  failed: string | null;
 }
 
 /** A stretch of what is read, in its own places (a document's positions, a file's text offsets). */
@@ -81,12 +83,13 @@ export const mayUse = (v: Voice): boolean => !v.sends || v.sends.consented;
 
 /**
  * The voice for a language: the one chosen for it before, else the best that speaks it (as its own language, else
- * as one of the others it speaks), else the best there is. Never one that would send the text away unasked.
+ * as one of the others it speaks), else the best there is. Never one that would send the text away unasked, nor one
+ * its account cannot use now (a library voice on a free plan), even where it was chosen before.
  */
 export function pickVoice(voices: Voice[], language: string, chosen: Record<string, string>): Voice | null {
   const lang = language.toLowerCase();
   const base = lang.split('-')[0]!;
-  const usable = voices.filter(mayUse);
+  const usable = voices.filter((v) => mayUse(v) && !v.needs);
   const kept = chosen[base] ? usable.find((v) => v.id === chosen[base]) : undefined;
   if (kept) return kept;
   const score = (v: Voice) => {
@@ -227,7 +230,7 @@ export class Reader {
   private sentenceAt: Range | null = null;
   /** When the person last clicked, touched or typed in the document read: the selection then moved is theirs (0692). */
   private actedAt = 0;
-  private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true, away: false, host: [], asking: null, listing: RULES, everyVoice: false };
+  private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true, away: false, host: [], asking: null, listing: RULES, everyVoice: false, failed: null };
   /** How the host's voices are asked for (the reader's host half), where there is a host. */
   private host: HostRequest | null = null;
   /** The app's own player (0695), where it has one. */
@@ -242,6 +245,8 @@ export class Reader {
   private readonly fetching = new Set<string>();
   private readonly listeners = new Set<(s: Shown) => void>();
   private unscroll: (() => void) | null = null;
+  /** Whether the player is open: from a start until it is stopped (left open, stopped, where a voice failed). */
+  private open = false;
   /** The page's language, where what is read says none: the browser's. */
   language: () => string = () => navigator.language || 'en';
   /** Said when a voice cannot read. */
@@ -431,12 +436,19 @@ export class Reader {
 
   /** Read from a place in it (its start, where nothing is said after that place). */
   async start(surface: Surface, at: number): Promise<void> {
-    this.stop();
-    if (!this.source) return;
+    if (!this.source) {
+      this.stop();
+      return;
+    }
+    // The player, where it is open, stays so: it is not closed to be opened again.
+    this.reset();
     const mine = ++this.starts;
     this.surface = surface;
-    this.set({ state: 'starting', following: true, away: false });
-    this.onActive(true);
+    this.set({ state: 'starting', following: true, away: false, failed: null });
+    if (!this.open) {
+      this.open = true;
+      this.onActive(true);
+    }
     this.watchScrolling(surface);
     try {
       await this.rebuild();
@@ -481,19 +493,42 @@ export class Reader {
     this.set({ state: 'playing' });
   }
 
+  /** Nothing read any more, and the player closed. */
   stop(): void {
+    this.reset();
+    if (!this.open) return;
+    this.open = false;
+    this.onActive(false);
+  }
+
+  /** Nothing read any more, the player left as it is. */
+  private reset(): void {
+    this.unscroll?.();
+    this.unscroll = null;
+    this.halt();
+    this.set({ everyVoice: false, failed: null });
+  }
+
+  /** Nothing said any more: the reading stopped where it was, the page still followed, the player left as it is. */
+  private halt(): void {
     this.starts++;
     this.saying?.stop();
     this.saying = null;
     this.native = null;
-    this.unscroll?.();
-    this.unscroll = null;
-    const was = this.shown.state !== 'stopped';
-    if (was) this.surface?.mark(null, null);
+    if (this.shown.state !== 'stopped') this.surface?.mark(null, null);
     this.word = null;
     this.sentenceAt = null;
-    this.set({ state: 'stopped', away: false, everyVoice: false });
-    if (was) this.onActive(false);
+    this.set({ state: 'stopped', away: false });
+  }
+
+  /**
+   * The voice could not say what it was given: the reading stopped, but the player left open, saying why, so that
+   * another voice can be chosen there (0783). Closed, it would offer nothing but ▶ again, the same voice refusing again
+   * (a library voice on a free plan); and said in a notice, the notice would lie over the player's voices.
+   */
+  private failed(e: unknown): void {
+    this.halt();
+    this.set({ failed: e instanceof Error ? e.message : String(e) });
   }
 
   /** Which voices are listed (0721), as the person's setting says, as it changes. */
@@ -548,7 +583,11 @@ export class Reader {
     const base = this.lang().toLowerCase().split('-')[0]!;
     setPrefs({ voices: { ...prefs().voices, [base]: voice.id } });
     this.set({ voice });
-    if (this.shown.state === 'stopped') return;
+    if (this.shown.state === 'stopped') {
+      // The player left open where the last voice failed: read again, with this one.
+      if (this.open && this.surface) void this.start(this.surface, this.surface.start());
+      return;
+    }
     void this.here().then((at) => this.begin(at));
   }
 
@@ -736,8 +775,7 @@ export class Reader {
       })
       .catch((e: unknown) => {
         if (this.native !== id) return;
-        this.onError(e);
-        this.stop();
+        this.failed(e);
       });
     this.saying = {
       pause: () => player.pause(id),
@@ -784,8 +822,7 @@ export class Reader {
         this.stop();
         return;
       case 'error':
-        this.onError(new Error(e.message));
-        this.stop();
+        this.failed(new Error(e.message));
         return;
     }
   }
@@ -849,8 +886,7 @@ export class Reader {
       },
       error: (e) => {
         if (this.saying !== saying) return;
-        this.onError(e);
-        this.stop();
+        this.failed(e);
       },
     }, this.around(p));
     this.saying = saying;

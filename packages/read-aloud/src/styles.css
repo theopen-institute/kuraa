@@ -19,6 +19,9 @@
   flex: 1 1 320px;
   margin: 0;
 }
+.read-aloud-failed {
+  color: var(--warn, #a33);
+}
 .read-aloud-privacy {
   color: var(--muted, #666);
 }

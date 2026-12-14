@@ -788,7 +788,10 @@ const personRoutes: Route<PersonHere>[] = [
       // Once its person says it is theirs: the identity's key read for this, asking for their presence (0578).
       reply: (r) => keys.identityAct(`add ${r.name} to your devices`, async () => {
         const you = await youSource(host);
-        return JSON.stringify({ vouched: keys.vouchFor(await keys.unlocked(p), r.signing, p.name, { box: r.box }), ...(you ? { you } : {}) });
+        const held = await keys.unlocked(p);
+        // Its X-Wing key named with it (0753), where it asked with one and its word.
+        const xwing = r.xwing ? keys.nameXwing(held, r.signing, r.xwing.xwing, r.xwing.proof) : undefined;
+        return JSON.stringify({ vouched: keys.vouchFor(held, r.signing, p.name, { box: r.box }), ...(xwing ? { xwing } : {}), ...(you ? { you } : {}) });
       }, { t: 'add', name: r.name, key: r.signing }),
       finish: async (r) => {
         await personChanged(host);
@@ -1240,10 +1243,12 @@ const pairingRoutes: Route<PersonHere>[] = [
       await hostPerson(host);
       const keys = await personKeys(host);
       const asked = await keys.requestKey();
-      shown = keys.deviceRequest(asked.key.publicKey.toString('hex'), await host.person.deviceName(), asked.box);
+      shown = keys.deviceRequest(asked.key.publicKey.toString('hex'), await host.person.deviceName(), asked.box, asked.xwing);
       answer = async (reply) => {
-        const r = JSON.parse(reply) as { vouched?: unknown; you?: unknown };
+        const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown; you?: unknown };
         await keysDo(async () => void (await keys.keepVouched(r.vouched, asked)));
+        // Its X-Wing key as your identity named it in the same act (0753); none from a holder from before.
+        await keys.keepXwingAnswered(r.xwing, asked).catch((e: Error) => host.log(`this device’s X-Wing key: ${e.message}`));
         // A new signing key (another identity's was here): each copy starts again with it, as signing in again does.
         if (asked.pending) {
           await host.person.comeBack();

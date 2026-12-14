@@ -89,13 +89,17 @@ In 0.30, with 0073's steps 5 and 6: PROTOCOL 26 is not released yet, so the new 
      take a name; by the signer program in its file on a server; elsewhere as box keys were kept before 0743, its
      secret read by the host and given to the signer. That is the iPhone's for now: its store stays at 1.2, as its
      signer's C functions take keys of 64 hex digits, and there the host and signer are one process already.
-   - **2b, the statement.** *Built (its own device's).* `kuraa-xwing-key` (a device's word, its own key only) and
+   - **2b, the statement.** *Built.* `kuraa-xwing-key` (a device's word, its own key only) and
      `kuraa-xwing` (your identity's, the word inside, checked by both signers in any act: the shared vectors hold a word
      that holds and one that does not); records of kind `xwing`, read with both signatures, kept as a person's (the
      latest of each identity key), taken from anyone; who.ts's `xwings`, the latest named under a key that counts for
      the device. Each device keeps its own (`xwing-named.json`, xwingNamed.ts) and says it in each workspace (self.ts),
      named at once where its identity's key is in hand, else in the holder's next act (nameOwnXwing), or found in a
-     workspace and kept.
+     workspace and kept. Your other devices say their X-Wing keys and their words in their `box:` entries in your
+     settings (a Kuraa from before reads the box alone), and the holder names each whose box your identity states, in
+     any act (whileIdentityHeld, HubPerson.nameXwings), signed in the act and said after it in every workspace there.
+     A new device asks with its X-Wing key and its word (deviceRequest), named in the act that adds it, and keeps the
+     statement it is answered with (keepXwingAnswered).
 3. **Lockboxes:** `xwing-1` where named; carriers keep and pass on epochs and `xwing-1` lockboxes.
 4. **Your settings key and a server device's vault:** `xwing-1` where named.
 5. **Said:** the wiki's Keys and codes, and 0073's limit marked as lifted.

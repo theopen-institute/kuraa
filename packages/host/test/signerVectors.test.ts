@@ -3,11 +3,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { InHostSigner, type Role } from '../src/signerCore.js';
+import { actOf, actPermits, actWords } from '../src/signerActs.js';
 
 interface Vectors {
   keys: Record<'ada' | 'device' | 'box', { secretKey: string; publicKey: string }>;
   signs: { role: Role; key: 'ada' | 'device'; message: string; signature: string | null }[];
   opens: { sealed: string; plain: string | null }[];
+  acts: { act: unknown; words: string; checks: { message: string; permits: boolean }[] }[];
   space: {
     workspace: string;
     space: string;
@@ -60,5 +62,16 @@ describe('the signers’ shared vectors (0743, step 2)', () => {
     const body = b(block.body);
     expect(s.blockOpen(earlier.id, b(block.place), body, { nonce: b(block.nonce), tag: b(block.tag) })).toBe(true);
     expect(body.toString('hex')).toBe(block.plain);
+  });
+
+  it('reads the identity’s acts as the app’s signer does (step 5)', () => {
+    const own = (k: string) => k === v.keys.device.publicKey;
+    for (const a of v.acts) {
+      const act = actOf(a.act)!;
+      expect(actWords(act)).toBe(a.words);
+      expect(a.checks.map((c) => actPermits(act, Buffer.from(c.message, 'hex'), own))).toEqual(a.checks.map((c) => c.permits));
+    }
+    expect(actOf({ t: 'steal' })).toBeNull();
+    expect(actOf({ t: 'add', name: 'x', key: 'not a key' })).toBeNull();
   });
 });

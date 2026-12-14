@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use kuraa_signer::signer::{hex, unhex};
 use kuraa_signer::wire::{answer, ask_of, op, NO, OK, REFUSED};
-use kuraa_signer::{Kind, Role, Signer};
+use kuraa_signer::{Act, Kind, Role, Signer};
 use serde_json::Value;
 
 fn vectors() -> Value {
@@ -25,6 +25,46 @@ fn held() -> (Signer, Value) {
     let b = &v["keys"]["box"];
     assert_eq!(s.adopt(Kind::Box, &bytes(&b["secretKey"]), Some(&bytes(&b["publicKey"]))).unwrap(), b["publicKey"].as_str().unwrap());
     (s, v)
+}
+
+#[test]
+fn says_and_holds_the_identitys_acts_as_the_host_reads_them() {
+    let v = vectors();
+    let device = v["keys"]["device"]["publicKey"].as_str().unwrap().to_string();
+    let own = |k: &str| k == device;
+    for a in v["acts"].as_array().unwrap() {
+        let act = Act::parse(&a["act"].to_string()).unwrap();
+        assert_eq!(act.words(), a["words"].as_str().unwrap(), "{a}");
+        for c in a["checks"].as_array().unwrap() {
+            assert_eq!(act.permits(&bytes(&c["message"]), &own), c["permits"].as_bool().unwrap(), "{} {}", a["act"], c["message"]);
+        }
+    }
+}
+
+#[test]
+fn an_act_s_key_signs_only_what_the_act_signs() {
+    let v = vectors();
+    let ada = &v["keys"]["ada"];
+    let device = &v["keys"]["device"];
+    let mut s = Signer::new();
+    s.adopt(Kind::Sign, &bytes(&device["secretKey"]), None).unwrap();
+    let other = "ab".repeat(32);
+    let act = Act::parse(&serde_json::json!({ "t": "remove", "name": "old laptop", "key": other }).to_string()).unwrap();
+    let public = ada["publicKey"].as_str().unwrap();
+    assert!(s.hold_for_act(ada["secretKey"].as_str().unwrap(), public, act));
+    // What it was read for, and this device's own word: signed.
+    assert!(s.sign(Role::Identity, public, format!("kuraa-revoke-key\0{other}").as_bytes()).is_ok());
+    assert!(s.sign(Role::Identity, public, format!("kuraa-device-2\0{}\0id\0Ada\0box\0\0\01", device["publicKey"].as_str().unwrap()).as_bytes()).is_ok());
+    // Anything else, whatever role the host says: refused, and said why.
+    let refused = s.sign(Role::Identity, public, format!("kuraa-vouch\0{other}\0id\0Ada").as_bytes()).unwrap_err();
+    assert!(refused.0.contains("remove “old laptop”"), "{refused}");
+    assert!(s.sign(Role::Device, public, b"kuraa-policy\0x").is_err());
+    // Let go of as the act ends: nothing signed by it after.
+    s.forget(Kind::Sign, public);
+    assert!(s.sign(Role::Identity, public, format!("kuraa-revoke-key\0{other}").as_bytes()).is_err());
+    // A key given to hold (in hand) is no act's: as before.
+    s.adopt(Kind::Sign, &bytes(&ada["secretKey"]), None).unwrap();
+    assert!(s.sign(Role::Identity, public, format!("kuraa-vouch\0{other}\0id\0Ada").as_bytes()).is_ok());
 }
 
 #[test]

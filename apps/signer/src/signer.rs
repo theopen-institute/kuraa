@@ -9,6 +9,7 @@ use ed25519_dalek::{Signer as _, SigningKey};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
+use crate::acts::Act;
 use crate::roles::refusal;
 use crate::signed::Signings;
 
@@ -111,7 +112,14 @@ pub struct Signer {
     epochs: HashMap<String, Zeroizing<[u8; KEY]>>,
     /// What it was asked to sign (step 5).
     signed: Signings,
+    /// The identity's keys read for acts the person started, with those acts and when each was confirmed (step 5): such
+    /// a key signs only what one of its acts signs, and for at most ACT_LASTS.
+    acts: HashMap<String, Vec<(Act, std::time::Instant)>>,
 }
+
+/// How long an act the person confirmed may sign: the host lets the key go as the act ends, and one that does not
+/// still loses it then.
+pub const ACT_LASTS: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
 impl Signer {
     pub fn new() -> Signer {
@@ -194,6 +202,7 @@ impl Signer {
     pub fn forget(&mut self, kind: Kind, key: &str) {
         match kind {
             Kind::Sign => {
+                self.acts.remove(key);
                 self.signing.remove(key);
             }
             Kind::Box => {
@@ -204,15 +213,49 @@ impl Signer {
 
     /// `message` signed by a key in a role, once read.
     pub fn sign(&mut self, role: Role, key: &str, message: &[u8]) -> Result<[u8; 64], Refused> {
+        // An act's key, held past what any act may last: let go of.
+        if self.acts.get(key).is_some_and(|acts| acts.iter().all(|(_, at)| at.elapsed() > ACT_LASTS)) {
+            self.forget(Kind::Sign, key);
+        }
         let refused = match self.signing.get(key) {
             None => Some(format!("no key {}… is held here", key.get(..8).unwrap_or(key))),
-            Some(_) => refusal(role, message, key),
+            Some(_) => refusal(role, message, key).or_else(|| self.act_refusal(key, message)),
         };
         self.signed.add(role, message, key, refused.as_deref());
         if let Some(refused) = refused {
             return Err(Refused(format!("Not signed: {refused}.")));
         }
         Ok(self.signing[key].sign(message).to_bytes())
+    }
+
+    /// Why an act's key may not sign `message`: none of the acts it was read for signs it (none where it was read for none).
+    fn act_refusal(&self, key: &str, message: &[u8]) -> Option<String> {
+        let acts = self.acts.get(key)?;
+        let own = |k: &str| self.signing.contains_key(k) && !self.acts.contains_key(k);
+        let live: Vec<&Act> = acts.iter().filter(|(_, at)| at.elapsed() <= ACT_LASTS).map(|(a, _)| a).collect();
+        if live.iter().any(|a| a.permits(message, &own)) {
+            return None;
+        }
+        let said = live.first().map(|a| a.words()).unwrap_or_default();
+        Some(format!("your identity's key was read to {said}, which signs no such message"))
+    }
+
+    /// The identity's key, kept as the key store keeps it (hex), held for an act the person has just confirmed: whether
+    /// it is `public`'s (held then, for that act alone, beside any other it is held for).
+    pub fn hold_for_act(&mut self, secret: &str, public: &str, act: Act) -> bool {
+        match self.hold_kept(Kind::Sign, secret) {
+            Ok(key) if key == public => {
+                self.acts.entry(key).or_default().push((act, std::time::Instant::now()));
+                true
+            }
+            Ok(key) => {
+                if !self.acts.contains_key(&key) {
+                    self.forget(Kind::Sign, &key);
+                }
+                false
+            }
+            Err(_) => false,
+        }
     }
 
     /// What it was asked to sign since it started (signed.rs).

@@ -8,7 +8,7 @@
 //
 // The signer apart from the host (step 2: the desktop app's; step 3: the program a server's host is started by) is the
 // one it was started with, said in its environment (signerPipe.ts); else the one inside it.
-import { InHostSigner, type BlockSeal, type Role, type SignerBackend } from './signerCore.js';
+import { InHostSigner, SignRefused, type BlockSeal, type Role, type SignerBackend } from './signerCore.js';
 import { signerGiven } from './signerPipe.js';
 
 export { epochId, p256Signer, refusal, SignRefused, type BlockSeal, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
@@ -47,9 +47,23 @@ export function hold(kind: 'sign' | 'box', pair: { publicKey: Buffer; secretKey:
   return { publicKey: pair.publicKey };
 }
 
+/**
+ * Why a key held for an act the person started may not sign a message (person.ts: the act's rules, signerActs.ts), or
+ * null: as the app's signer refuses it (0743, step 5), refused here too, whichever signer answers, so that an act
+ * declared wrongly is found where the host's own signer answers (development, the tests).
+ */
+let actCheck: ((key: string, message: Buffer) => string | null) | null = null;
+export function checkActs(check: (key: string, message: Buffer) => string | null): void {
+  actCheck = check;
+}
+
 /** `message` signed by `key` in its `role` (Ed25519), once read: refused (SignRefused) where the role signs no such message. */
 export function sign(role: Role, key: SigningKey, message: Buffer | string): Buffer {
-  return backend.sign(role, keyName('sign', key), typeof message === 'string' ? Buffer.from(message) : message);
+  const name = keyName('sign', key);
+  const m = typeof message === 'string' ? Buffer.from(message) : message;
+  const why = actCheck?.(name, m);
+  if (why) throw new SignRefused(`Not signed: ${why}.`);
+  return backend.sign(role, name, m);
 }
 
 /** `sign`, as hex: how a signature is kept in a record. */

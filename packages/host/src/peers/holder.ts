@@ -19,7 +19,7 @@ import { isHexKey } from './shapes.js';
 import { lineOf, readLine } from './lines.js';
 import { signHex, type SigningKey } from '../signer.js';
 import {
-  holdsIdentity, identityHome, sameLog, identityInHand, identityKey, identityKeyOf, personFile, personOwn as own, readPerson, recoveryFile, signingFile, signingKey,
+  declareAct, holdsIdentity, identityHome, sameLog, identityInHand, identityKey, identityKeyOf, personFile, personOwn as own, readPerson, recoveryFile, signingFile, signingKey,
   vouchedFile, vouchedHere, vouchFor, type Person,
 } from './person.js';
 
@@ -210,8 +210,10 @@ export async function stopMove(keep: string[], file = personFile()): Promise<Per
   const p = await readPerson(file);
   if (!p) throw new Error('Your identity is not on this device');
   if (identityHome(file) === 'memory') throw new Error('This device has no key store to keep your identity in');
-  const from = await identityKey(p);
+  // The key it moves to, made first: the act declared with it before the identity's key is read (0743, step 5).
   const to = crypto.keyPair();
+  declareAct({ t: 'move', name: 'a new key on this device', key: to.publicKey.toString('hex') });
+  const from = await identityKey(p);
   const event = await move(p.events, edSigner(from), edSigner(to), keep);
   const q: Person = { name: p.name, id: p.id, events: [...p.events, event], publicKey: to.publicKey, secretKey: to.secretKey };
   await own.write(file, q);

@@ -383,7 +383,11 @@ async function heldInFile(s: SignerBackend, path: string, k: StoredPair, kind: '
 export const SIGNING: StoredPair = { kind: 'signing', pair: keyFromSecret, damaged: 'refuse' };
 
 /** This device's signing key in `file`, made the first time it is asked for: held by the signer, the host keeping its public half. */
-export const signingPair = (file: string): Promise<HeldKey> => heldPair(file, SIGNING, 'sign', () => crypto.keyPair());
+export const signingPair = (file: string): Promise<HeldKey> =>
+  heldPair(file, SIGNING, 'sign', () => crypto.keyPair()).then((k) => (ownSigningKeys.add(k.publicKey.toString('hex')), k));
+
+/** This device's signing keys, as signingPair has given them: its own word, which any act of the identity's may renew (signerActs.ts). */
+export const ownSigningKeys = new Set<string>();
 
 /**
  * A workspace's device key (0696 step 2), as this device's own keys are (0576): under the app, its secret half in the key

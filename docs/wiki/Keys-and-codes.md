@@ -24,7 +24,9 @@ this page is the inventory.
   start the same signer as a program of their own (`kuraa-signer`, in their archive), which reads and makes this
   device's keys in their files itself. Elsewhere (`pnpm dev`, the tests) the host holds them itself. Settings › You ›
   **What this device signed…** says what the signer signed since it started, by this device's key and your identity's,
-  and what it refused, and why.
+  and what it refused, and why. When you confirm it is you for something you do (adding or removing a device, moving
+  your identity, asking one of your servers), the app's signer words the system's dialog from what is to be signed, and
+  your identity's key, read for it, signs nothing else.
 - **No key store** where there is no app: a server, the command line, `pnpm dev` (which reads the Mac's Keychain items
   the app made, but keeps what it makes in files), and Linux with no Secret Service running. There the files keep the
   whole key, readable only by the account that runs Kuraa, and Settings › You says so; your identity's own key is then

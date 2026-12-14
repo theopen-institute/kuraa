@@ -9,7 +9,7 @@ use std::slice;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use kuraa_signer::channel::Channel;
-use kuraa_signer::{Kind, Signer};
+use kuraa_signer::{Act, Kind, Signer};
 
 /// The app's signer: the keys held for as long as the app runs (the host started again asks the same one).
 fn signer() -> Arc<Mutex<Signer>> {
@@ -96,6 +96,30 @@ pub extern "C" fn kuraa_signer_make(kind: i32, public: *mut u8, kept: *mut u8, c
         std::ptr::copy_nonoverlapping(secret.as_ptr(), kept, secret.len());
     }
     secret.len() as isize
+}
+
+/// What the dialog says of an act the host declared (JSON, `act_len` bytes; step 5): its words put at `out`, of at most
+/// `cap` bytes; their length, or -1 where it is not an act (or they do not fit).
+#[no_mangle]
+pub extern "C" fn kuraa_signer_act_words(act: *const u8, act_len: usize, out: *mut u8, cap: usize) -> isize {
+    let Some(act) = (unsafe { text(act, act_len) }).and_then(|a| Act::parse(a).ok()) else { return -1 };
+    let words = act.words();
+    if out.is_null() || words.len() > cap {
+        return -1;
+    }
+    unsafe { std::ptr::copy_nonoverlapping(words.as_ptr(), out, words.len()) };
+    words.len() as isize
+}
+
+/// The identity's key kept in the Keychain (its secret, hex) held for the act declared (JSON), once the person confirmed
+/// it: 1 held, for that act alone, where it is `public`'s; 0 not.
+#[no_mangle]
+pub extern "C" fn kuraa_signer_hold_for_act(secret: *const u8, secret_len: usize, public: *const u8, public_len: usize, act: *const u8, act_len: usize) -> i32 {
+    let (Some(secret), Some(public), Some(act)) = (unsafe { text(secret, secret_len) }, unsafe { text(public, public_len) }, unsafe { text(act, act_len) }) else {
+        return 0;
+    };
+    let Ok(act) = Act::parse(act) else { return 0 };
+    i32::from(signer().lock().unwrap_or_else(|e| e.into_inner()).hold_for_act(secret, public, act))
 }
 
 /// The key `public` (hex, 64 bytes) names let go of.

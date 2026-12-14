@@ -7,6 +7,7 @@
 // `signer` holds the keys and answers; `wire`, the asks as the host sends them, one frame each, over a channel it blocks
 // on (Hypercore seals a block without waiting, so each ask is answered at once); `channel`, that channel, given to the
 // host as it starts.
+pub mod acts;
 pub mod channel;
 pub mod files;
 pub mod roles;
@@ -15,4 +16,5 @@ pub mod signed;
 pub mod signer;
 pub mod wire;
 
+pub use acts::Act;
 pub use signer::{Kind, Refused, Role, Signer};

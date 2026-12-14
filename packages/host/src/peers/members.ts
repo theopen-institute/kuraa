@@ -234,7 +234,7 @@ export class Members {
     if (!p || p.id !== me) return false;
     try {
       // Removed by its person, here: their presence asked where the key store keeps the identity (0578).
-      await identityAct('remove a device from yours', () => keys.revokeKey(key));
+      await identityAct('remove a device from yours', () => keys.revokeKey(key), { t: 'remove', name: device, key });
     } catch (e) {
       // Declined: nothing is done, rather than the device dropped from this workspace alone.
       if (e instanceof IdentityNotConfirmed) throw e;

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-248 not decided and 377 left for later, in 281 records.
+254 not decided and 378 left for later, in 282 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 75
+- [Sync, history and backups](#sync-history-and-backups): 82
 - [Identity, keys and permissions](#identity-keys-and-permissions): 44
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
@@ -1375,6 +1375,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The sync light warning of records growing unusually fast, as it warns of a sync failing.
 - Which files make a large history large, and a way to make it smaller (0742's Later).
 - The same for each workspace a server holds, in the server's settings, for its owner (0638).
+
+### [0745](0745-past-versions-of-large-files-fetched-when-opened.md) Past versions of large files fetched when opened
+
+*Not decided* ([Not decided](0745-past-versions-of-large-files-fetched-when-opened.md#not-decided)):
+
+- The default: Recommended: fetched when opened on every device of a workspace that has a whole copy, so a workspace stays light without anyone choosing it; whole copies keep everything.
+- How many whole copies: Recommended: one is needed before any device lets go, and Health says so when a workspace has fewer than two.
+- How long a fetched version is kept: Recommended: until housekeeping after 30 days without its being opened.
+- The online copy as a whole copy: A git server cannot confirm a version or answer a challenge, and whether libgit2 can fetch one blob by id from it was not tried.
+- A fetch from a carrier in a sealed workspace: A carrier cannot read, so it cannot find a version by id.
+- Current files fetched when opened too: Not now (What is decided).
+
+*Later* ([Later](0745-past-versions-of-large-files-fetched-when-opened.md#later)):
+
+- Fetching ahead: past versions likely to be opened (a document's history being read back) fetched before they are asked for.
 
 ## Identity, keys and permissions
 

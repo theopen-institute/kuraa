@@ -4,6 +4,10 @@ area: sync
 ---
 # 0222 · Kuraa makes its own merges (merge version 8)
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0745](0745-past-versions-of-large-files-fetched-when-opened.md).
+<!-- /made -->
+
 Step 1 of [0221](0221-a-host-on-phones.md), worth doing whether or not a phone ever runs Kuraa. It
 interprets [0025](0025-merging.md): the rules there stand, but git no longer merges anything.
 

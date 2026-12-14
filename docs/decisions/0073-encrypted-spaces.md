@@ -5,7 +5,7 @@ area: people
 # 0073 · Sealed spaces: kept and passed on by devices that cannot read them
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md) and [0743](0743-the-keys-in-a-signer-of-their-own.md).
+> Changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md) and [0745](0745-past-versions-of-large-files-fetched-when-opened.md).
 <!-- /made -->
 
 **Status: in progress (step 0 built); amended 2026-12-13 after [0702](0702-one-holder-and-devices.md), its questions decided by the

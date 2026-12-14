@@ -42,4 +42,4 @@ anyone would look.
 
 ## Later
 
-- A way to make a large history smaller from here (git's own tidying), or to say which files make it large.
+- A way to make a large history smaller from here (git's own tidying), or to say which files make it large. *Smaller: settled by [0745](0745-past-versions-of-large-files-fetched-when-opened.md) (past versions of large files let go of, the setting beside Disk use); which files make it large still open.*

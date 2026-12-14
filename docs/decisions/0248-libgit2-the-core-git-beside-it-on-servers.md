@@ -4,6 +4,10 @@ area: sync
 ---
 # 0248 · libgit2 the host's git everywhere; the git program beside it on servers
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0745](0745-past-versions-of-large-files-fetched-when-opened.md).
+<!-- /made -->
+
 Decides where [0227](0227-libgit2-in-the-host.md) goes, and what [0221](0221-a-host-on-phones.md)'s step 3 ends in.
 *Accepted; not yet built*: today the git program is the host's git, and libgit2 is chosen by `KURAA_GIT=libgit2`.
 

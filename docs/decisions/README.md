@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
 - [Formats and files](#formats-and-files): 38 records
 - [Reading and research](#reading-and-research): 55 records
-- [The window](#the-window): 163 records, 4 replaced
+- [The window](#the-window): 164 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 93 records, 1 replaced
@@ -363,7 +363,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0521](0521-where-a-drop-lands.md) | Where a drop lands, marked | done |
 | [0525](0525-a-quiet-formatting-bar.md) | A quiet formatting bar | done |
 | [0526](0526-your-shortcuts.md) | Your shortcuts | done |
-| [0527](0527-open-in-another-app.md) | Open in another app | done |
+| [0527](0527-open-in-another-app.md) | Open in another app | done; changed by [0763](0763-a-shown-files-bar-where-the-formatting-bar-is.md) |
 | [0531](0531-a-tab-asks-while-a-workspace-opens.md) | A tab asks before it closes while a workspace is opening | done |
 | [0532](0532-workspace-keys-by-their-place.md) | Workspace keys by their place: the first ⌘1, the second ⌘2 | done |
 | [0535](0535-a-sets-toolbar-drops-down.md) | A set's toolbar drops down | done |
@@ -405,6 +405,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0717](0717-the-phones-bar-keyboard-and-page.md) | The phone's bar, its keyboard, and its page on coming back | done |
 | [0722](0722-settings-in-parts-under-headings.md) | Settings in parts, each under a heading | done |
 | [0728](0728-the-sidebars-button-back-at-its-foot.md) | The sidebar's button back at its foot | done |
+| [0763](0763-a-shown-files-bar-where-the-formatting-bar-is.md) | A shown file's bar where the formatting bar is | done |
 
 ## Rendering, export and publishing
 

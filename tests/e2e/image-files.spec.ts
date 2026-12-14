@@ -77,9 +77,11 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   await expect(row).not.toHaveAttribute('title', /does not open/);
 
   await row.click();
-  const view = page.getByTestId('shown-file').getByTestId('image-file');
+  const view = page.getByTestId('shown-file');
   await expect(view.getByTestId('image-file-info')).toHaveText(`3000 × 200 · PNG · ${(bytes.length / 1024).toFixed(1)} KB`);
-  await expect(view.locator('.format-image-title')).toHaveText('Wide coast.png');
+  // Its bar in the pane's band (0763), as a document's formatting bar is: no name of its own there (its tab says it).
+  await expect(view.getByTestId('shown-file-band').getByTestId('image-file-bar')).toBeVisible();
+  await expect(view.locator('.format-image-title')).toHaveCount(0);
   const img = view.getByTestId('image-file-img');
   await expect(img).toHaveAttribute('src', /^blob:/);
   // Whole: fitted to the pane, so smaller than its own size, and nothing to scroll.
@@ -106,9 +108,9 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   await expect(view.getByTestId('image-file-fit')).toHaveAttribute('aria-pressed', 'true');
   await expect(view.getByTestId('image-file-zoom')).toHaveText(`${fitted}%`);
 
-  // Shown, not edited: no editor, no document menu; nor a document's settings in its menu.
+  // Shown, not edited: no editor; its ⋯ menu a file's (0763); nor a document's settings in its menu.
   await expect(page.getByTestId('editor')).toHaveCount(0);
-  await expect(page.getByTestId('document-menu-button')).toHaveCount(0);
+  await expect(page.getByTestId('document-menu-button')).toBeVisible();
   await row.click({ button: 'right' });
   await expect(page.getByTestId('context:rename')).toBeVisible();
   await expect(page.getByTestId('context:document-settings')).toHaveCount(0);
@@ -174,9 +176,11 @@ test('a document’s own image opens from its bar in a tab, to be seen whole', a
   await image.locator('img').click();
   await image.getByTestId('image-open').click();
 
-  const view = page.getByTestId('shown-file').getByTestId('image-file');
+  const view = page.getByTestId('shown-file');
   await expect(view.getByTestId('image-file-info')).toContainText('64 × 48 · PNG');
-  await expect(view.locator('.format-image-title')).toHaveText('chart.png');
+  // Its bar in the pane's band (0763), as a document's formatting bar is: no name of its own there (its tab says it).
+  await expect(view.getByTestId('shown-file-band').getByTestId('image-file-bar')).toBeVisible();
+  await expect(view.locator('.format-image-title')).toHaveCount(0);
   // Still the document's: not listed on its own.
   await expect(page.getByTestId(`file:pictured-${tag}/report.md.files/chart.png`)).toHaveCount(0);
   expect(errors).toEqual([]);

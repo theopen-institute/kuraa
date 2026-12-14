@@ -6,16 +6,16 @@
 // its kind and how large its file is, above it. Its fetch stopped if it is
 // closed first; a failure said, with Try again. An SVG is drawn as a picture
 // (an <img>): nothing in it runs.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, h as make, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, type FunctionalComponent } from 'vue';
 import { PinchGesture } from '@use-gesture/vanilla';
+import { Scan, ZoomIn, ZoomOut, type IconNode } from 'lucide';
 import type { FormatViewContext } from '@kuraa-writer/format-kit';
 import { bytesText, clampZoom, fitZoom, kindOf, MAX_ZOOM, MIN_ZOOM, stepZoom, zoomText } from './zoom.js';
 
 /** What it says. */
 const S = {
   loading: 'Loading…',
-  openIn: 'Open in…',
-  openInTitle: 'Open this image in another app',
+  bar: 'Image',
   failed: (why: string) => `The image could not be had from the host: ${why}`,
   undrawable: 'This image could not be shown: its file may be damaged, or this kind of image is not drawn here.',
   again: 'Try again',
@@ -23,13 +23,19 @@ const S = {
   zoomOut: 'Zoom out',
   fit: 'Fit',
   fitTitle: 'The whole image (0)',
-  actual: '100%',
+  actual: '1:1',
   actualTitle: 'Its own size (1)',
   pixels: (w: number, h: number) => `${w} × ${h}`,
   anySize: 'any size',
 };
 
 const props = defineProps<{ ctx: FormatViewContext }>();
+
+/** A Lucide icon, as the formatting bar draws its own (0396). */
+const Icon: FunctionalComponent<{ node: IconNode }> = (p) => make('svg', { class: 'format-image-bar-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, p.node.map(([tag, attrs]) => make(tag, attrs)));
+/** Where its bar is (0763): the pane's band, as a document's formatting bar is; else over its own top, with its name. */
+const band = shallowRef<HTMLElement | null>(null);
+onMounted(() => (band.value = props.ctx.top?.() ?? null));
 
 const url = shallowRef<string | null>(null);
 const bytes = ref<number | null>(null);
@@ -156,19 +162,23 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="format-image-file" data-testid="image-file">
-    <div class="format-image-bar">
-      <span class="format-image-title" :title="ctx.name">{{ ctx.name }}</span>
-      <span class="muted" data-testid="image-file-info">{{ natural || bytes !== null ? info : S.loading }}</span>
+    <!-- Its bar (0763): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
+         is; else over its own top, with its name. -->
+    <Teleport :to="band ?? 'body'" :disabled="!band">
+    <div :class="['format-image-bar', { 'format-image-bar-top': band }]" role="toolbar" :aria-label="S.bar" data-testid="image-file-bar">
+      <span v-if="!band" class="format-image-title" :title="ctx.name">{{ ctx.name }}</span>
+      <span class="format-image-bar-note" data-testid="image-file-info">{{ natural || bytes !== null ? info : S.loading }}</span>
       <template v-if="sized">
-        <span class="muted format-image-zoom" data-testid="image-file-zoom">{{ zoomText(zoom) }}</span>
-        <button type="button" :aria-label="S.zoomOut" data-testid="image-file-out" @click="step(-1)">−</button>
-        <button type="button" :aria-label="S.zoomIn" data-testid="image-file-in" @click="step(1)">+</button>
-        <button type="button" :title="S.fitTitle" :aria-pressed="chosen === null" data-testid="image-file-fit" @click="zoomTo(null)">{{ S.fit }}</button>
-        <button type="button" :title="S.actualTitle" :aria-pressed="chosen === 1" data-testid="image-file-actual" @click="zoomTo(1)">{{ S.actual }}</button>
+        <span class="format-image-bar-divider" aria-hidden="true" />
+        <button type="button" class="format-image-bar-button" :title="S.zoomOut" :aria-label="S.zoomOut" data-testid="image-file-out" @click="step(-1)"><Icon :node="ZoomOut" /></button>
+        <span class="format-image-bar-note format-image-zoom" data-testid="image-file-zoom">{{ zoomText(zoom) }}</span>
+        <button type="button" class="format-image-bar-button" :title="S.zoomIn" :aria-label="S.zoomIn" data-testid="image-file-in" @click="step(1)"><Icon :node="ZoomIn" /></button>
+        <span class="format-image-bar-divider" aria-hidden="true" />
+        <button type="button" :class="['format-image-bar-button', { 'format-image-bar-on': chosen === null }]" :title="S.fitTitle" :aria-label="S.fit" :aria-pressed="chosen === null" data-testid="image-file-fit" @click="zoomTo(null)"><Icon :node="Scan" /></button>
+        <button type="button" :class="['format-image-bar-button', 'format-image-bar-text', { 'format-image-bar-on': chosen === 1 }]" :title="S.actualTitle" :aria-pressed="chosen === 1" data-testid="image-file-actual" @click="zoomTo(1)">{{ S.actual }}</button>
       </template>
-      <!-- Open in… another app (0527), where the device can. -->
-      <button v-if="ctx.openIn" type="button" :title="S.openInTitle" data-testid="image-file-open-in" @click="ctx.openIn?.()">{{ S.openIn }}</button>
     </div>
+    </Teleport>
     <div v-if="failed" class="format-image-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>
       <button type="button" data-testid="image-file-again" @click="load">{{ S.again }}</button>

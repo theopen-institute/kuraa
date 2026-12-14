@@ -455,9 +455,21 @@ interface FormatViewContext {
      * Open in… (0527): the file handed to another app on this device, as it is (a list of this computer's apps, a
      * phone's Open In… sheet). Present only where the device can and the file is the workspace's, shown in its own tab:
      * the view offers it then, with the words *Open in…*, where it has a bar of its own.
+     * Since 1.3 the core no longer gives it: a file in its own tab has the ⋯ menu, as a document has, and Open in… is
+     * there (0763). Kept for a view written against 1.2, which then offers none of its own.
      * @since shown.view 1.2
      */
     openIn?(): void;
+    /**
+     * The pane's top band (0763), where a document's formatting bar is (0396): the view puts its own bar there (its zoom,
+     * its find, an office document's bold and italic), on the line of the pane's Back, Forward and ⋯, clear of them,
+     * instead of a bar of its own over its top. The band says how far in from each side its bar begins and ends
+     * (`--format-bar-start`, `--format-bar-end`) and how tall a row is (`--row-h`); it fades while the page is alone. Present
+     * only for the workspace's file in its own tab; elsewhere (a file shown in a component's page) the view draws its bar
+     * itself, as before.
+     * @since shown.view 1.3
+     */
+    top?(): HTMLElement | null;
 }
 /**
  * A page of a file shown, as a layer over it is given it (`FormatViewContext.layer`, 0426 H9): an element of its own

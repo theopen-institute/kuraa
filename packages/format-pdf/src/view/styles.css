@@ -11,6 +11,18 @@
 .format-pdf-bar { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
 .format-pdf-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .format-pdf-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
+/* Its bar's buttons (0763), drawn as the formatting bar's over a document's text are (0396): Lucide's icons, quiet until
+   pointed at, the one that is on (fitted to the width, Find open) shaded; dividers between their groups. */
+.format-pdf-bar .format-pdf-bar-button { flex: none; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: var(--muted); cursor: pointer; }
+.format-pdf-bar .format-pdf-bar-button:hover:not(:disabled) { color: var(--text); background: var(--selected); }
+.format-pdf-bar .format-pdf-bar-button.format-pdf-bar-on { color: var(--text); background: var(--accent-soft); }
+.format-pdf-bar .format-pdf-bar-button:disabled { opacity: 0.35; cursor: default; }
+.format-pdf-bar-icon { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.875; stroke-linecap: round; stroke-linejoin: round; }
+.format-pdf-bar-divider { flex: none; width: 1px; height: 18px; margin: 0 var(--sp-4); background: var(--border); }
+.format-pdf-bar-note { flex: none; padding: 0 var(--sp-6); color: var(--muted); font-size: var(--fs-13); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* In the pane's band (0763: FormatViewContext.top), as the formatting bar is there: centred on the surface, clear of Back,
+   Forward and ⋯ (the band's --format-bar-start and --format-bar-end), wrapping where the pane is narrow. */
+.format-pdf-bar.format-pdf-bar-top { min-height: 42px; box-sizing: border-box; justify-content: safe center; flex-wrap: wrap; gap: 0; row-gap: var(--sp-2); padding: var(--sp-6) var(--format-bar-end, var(--sp-48)) var(--sp-6) var(--format-bar-start, var(--sp-48)); border-bottom: 0; background: var(--surface); }
 /* Find's row (0359), under the bar, as long as it is open. */
 .format-pdf-find input { flex: 1; min-width: 6rem; max-width: 20rem; font: inherit; padding: var(--sp-3) var(--sp-6); }
 .format-pdf-find button.format-pdf-active { background: var(--accent-soft); }

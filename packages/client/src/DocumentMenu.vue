@@ -7,7 +7,8 @@
 // Export…, the code session's: 0082, 0092; Publish…: 0328); Save version; and the way to its
 // settings (Settings › Document, where its permissions are too: 0646), Open in… another app (0527) and the Markdown
 // and shortcuts sheet; Delete… last, apart (0374: also in the file tree's menu, and not offered
-// to someone who may not change it); below them, its words and when it was last saved. What is done at a
+// to someone who may not change it); below them, its words and when it was last saved. A file shown as it is (0763: a
+// PDF, an office document) has the same menu with what is a file's: Open in…, the shortcuts, Delete…. What is done at a
 // place in its text (Find, a table, the next conflict, a split) is not here but
 // at its keys, and the structure of documents in the file tree's menus (0192). Each item says its
 // keys, if it has any. Reka UI's dropdown menu (0160), under the ⋯ button: arrow
@@ -28,7 +29,8 @@ import type { MenuLine } from './commands.js';
 const props = defineProps<{
   /** What the open file is called: its title, or its filename. */
   name: string | null;
-  type: DocumentType;
+  /** The document's type; null for a file shown as it is (0763: a PDF), whose menu has what is a file's alone. */
+  type: DocumentType | null;
   status: RoomStatus | null;
   showSource: boolean;
   /** The formatting bar over the text (0396): shown. */
@@ -105,7 +107,7 @@ interface Item {
   heading?: string;
 }
 
-const layout = computed(() => !!props.type.lines);
+const layout = computed(() => !!props.type?.lines);
 /** A touch screen, whose formatting bar is at the foot while typing (0315), not one to show or hide. */
 const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
@@ -115,9 +117,10 @@ const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)
  */
 const groups = computed<Item[][]>(() => {
   const view: Item[] = [];
-  if (!layout.value) view.push({ label: S.menu.source, checked: props.showSource, testid: 'toggle-source', run: () => then(() => emit('toggleSource')) });
+  // A file shown as it is (0763) is seen one way, by its own view: no Source, no formatting bar.
+  if (props.type && !layout.value) view.push({ label: S.menu.source, checked: props.showSource, testid: 'toggle-source', run: () => then(() => emit('toggleSource')) });
   // The formatting bar over the text (0396), on a computer: a touch screen has its own at the foot while typing.
-  if (!layout.value && !coarse) view.push({ label: S.menu.formatBar, checked: !!props.formatBar, testid: 'toggle-format-bar', run: () => then(() => emit('toggleFormatBar')) });
+  if (props.type && !layout.value && !coarse) view.push({ label: S.menu.formatBar, checked: !!props.formatBar, testid: 'toggle-format-bar', run: () => then(() => emit('toggleFormatBar')) });
   const panels: Item[] = (props.featureMenu?.panels ?? []).map((i, n) => ({ label: i.label, keys: i.keys, testid: i.testid, title: i.title, disabled: i.disabled, checked: i.checked, ...(n ? {} : { heading: S.menu.show }), run: () => then(() => i.run()) }));
   const features: Item[][] = (props.featureMenu?.groups ?? []).map((g) => g.map((i) => ('note' in i
     ? { label: i.note, note: i.note, title: i.title, testid: i.testid, className: i.className, run: () => undefined }
@@ -131,7 +134,7 @@ const groups = computed<Item[][]>(() => {
 
 const own = computed<Item[]>(() => [
   ...(props.openIn ? [{ label: S.openIn.menu, title: S.openIn.menuTip, testid: 'menu-open-in', run: () => then(() => emit('openIn')) }] : []),
-  { label: S.menu.documentSettings, testid: 'menu-document', run: () => then(() => emit('settings')) },
+  ...(props.type ? [{ label: S.menu.documentSettings, testid: 'menu-document', run: () => then(() => emit('settings')) }] : []),
   { label: S.menu.help, keys: APP_KEYS.help, ...(APP_KEYS.help ? { title: S.menu.helpTitle(keyLabel(APP_KEYS.help)) } : {}), testid: 'menu-help', run: () => then(() => emit('help')) },
 ]);
 
@@ -184,7 +187,7 @@ const own = computed<Item[]>(() => [
         </template>
       </template>
 
-      <DropdownMenuSeparator class="menu-divider" />
+      <DropdownMenuSeparator v-if="groups.length" class="menu-divider" />
       <DropdownMenuItem v-for="item in own" :key="item.label" as="button" type="button" class="menu-item" :title="item.title" :data-testid="item.testid" @select.prevent="item.run()">
         <span class="menu-check" aria-hidden="true" />
         <span class="menu-label">{{ item.label }}</span>

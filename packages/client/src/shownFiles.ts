@@ -28,8 +28,6 @@ export interface ShownFilesContext {
   /** Where a tab left its shown file, and where it is now, kept with the tab (0214). */
   placeOf: (tab: string) => unknown;
   keepPlace: (tab: string, place: unknown) => void;
-  /** Open in… for the file at a path (0527), where this device can hand it to another app; else null. */
-  openIn?: (p: string) => (() => void) | null;
   /** Each feature in use that acts on such a file, started on it; its stop. */
   startFeatures: (p: string, type: string, places: FilePlaces, layer: HTMLElement) => () => void;
 }
@@ -87,15 +85,18 @@ export function useShownFiles(ctx: ShownFilesContext) {
     if (!m) {
       const view = ctx.views()[t.id]!;
       const host = ctx.api();
-      const openIn = ctx.openIn?.(p) ?? null;
       m = (element) => {
-        // The view's own element, and over it a layer for features to draw in (0202: a bar by the selection).
+        // The pane's top band (0763), where the view puts its bar as the editor puts the formatting bar (0396); the view's
+        // own element under it, and over that a layer for features to draw in (0202: a bar by the selection).
+        const band = document.createElement('div');
+        band.className = 'format-bar-place shown-file-band';
+        band.dataset.testid = 'shown-file-band';
         const own = document.createElement('div');
         own.className = 'shown-file-view';
         const layer = document.createElement('div');
         layer.className = 'shown-file-layer';
         layer.dataset.testid = 'shown-file-layer';
-        element.append(own, layer);
+        element.append(band, own, layer);
         let stopFeatures: (() => void) | null = null;
         let closed = false;
         let offered: FilePlaces | null = null;
@@ -108,8 +109,8 @@ export function useShownFiles(ctx: ShownFilesContext) {
           request: (method, route, o) => host.formatRequest(t.id, method, route, { ...o, by: ctx.person() }),
           // Where its tab left it (0214: a PDF's page and zoom), and where it is now, kept with the tab.
           ...(tab ? { place: ctx.placeOf(tab), keep: (place: unknown) => ctx.keepPlace(tab, place) } : {}),
-          // Open in… another app (0527), where the device can.
-          ...(openIn ? { openIn } : {}),
+          // Its bar in the pane's band (0763). Open in… (0527) is the ⋯ menu's now, as a document's is: not given.
+          top: () => band,
           // Its places, once it names them: each feature in use that acts on such a file started on it.
           offer: (places) => {
             if (closed) return;
@@ -126,6 +127,7 @@ export function useShownFiles(ctx: ShownFilesContext) {
           closed = true;
           stopFeatures?.();
           unmount();
+          band.remove();
           if (offered && shownPlaces.get(placesKey) === offered) shownPlaces.delete(placesKey);
         };
       };

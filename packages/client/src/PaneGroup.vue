@@ -246,6 +246,19 @@ onBeforeUnmount(() => gripDown?.());
       <div v-else-if="!v.tab && app.ready && count > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
       <!-- A file shown as it is (0198: a PDF), by its format's view. -->
       <div v-if="v.path && v.shownMount && !app.editingSettings" class="shown-file-pane">
+        <!-- Its ⋯ menu, as a document's (0763): what to do with the file (Open in…, Delete…); its view's bar in the band
+             under it, as a document's formatting bar is (the view puts it there: FormatViewContext.top). -->
+        <button
+          v-if="docMenuHere && !person"
+          type="button"
+          class="document-menu-button"
+          :title="S.docMenu.title"
+          :aria-label="S.docMenu.label"
+          aria-haspopup="menu"
+          :aria-expanded="v.active && !!app.docMenu"
+          data-testid="document-menu-button"
+          @click="app.openDocMenu"
+        >⋯</button>
         <FeatureMount :key="`${app.api.baseUrl}|${v.path}|${v.shown?.id}|${app.shownDrawn.get(v.path) ?? 0}`" class="shown-file" testid="shown-file" :mount="v.shownMount" />
         <!-- At its foot too, the panels that say they are shown beside a file (0254: reading a PDF aloud). -->
         <div v-if="v.active && app.footPanels.length" class="foot-panels">

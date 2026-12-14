@@ -11,7 +11,8 @@
 //
 // A text document offers its places (0693: ./officePlaces.ts), for read aloud: its text, the passage selected, the
 // words being said marked over its pages, a click's place, all asked of the host's view of reading's own.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, h as make, onBeforeUnmount, onMounted, ref, shallowRef, type FunctionalComponent } from 'vue';
+import { Bold, Italic, Plus, Redo2, Trash2, Underline, Undo2, ZoomIn, ZoomOut, type IconNode } from 'lucide';
 import type { FormatViewContext } from '@kuraa-writer/format-kit';
 import { KEY, LOK, TWIPS_PER_PX, keyInput, rectangle, rectangles, type Headers, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from '../engine/protocol.js';
 import { OfficePlaces } from './officePlaces.js';
@@ -32,6 +33,7 @@ const S = {
   underline: 'Underline',
   zoomOut: 'Zoom out',
   zoomIn: 'Zoom in',
+  bar: 'Document',
   newSlide: 'New slide',
   deleteSlide: 'Delete slide',
   sheets: 'Sheets',
@@ -56,6 +58,12 @@ const TILES_AT_ONCE = 6;
 const THUMB_PX = 152;
 
 const props = defineProps<{ ctx: FormatViewContext }>();
+
+/** A Lucide icon, as the formatting bar draws its own (0396). */
+const Icon: FunctionalComponent<{ node: IconNode }> = (p) => make('svg', { class: 'format-office-bar-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, p.node.map(([tag, attrs]) => make(tag, attrs)));
+/** Where its bar is (0763): the pane's band, as a document's formatting bar is; else over its own top. */
+const band = shallowRef<HTMLElement | null>(null);
+onMounted(() => (band.value = props.ctx.top?.() ?? null));
 
 type Phase = 'opening' | 'needs' | 'downloading' | 'open' | 'failed' | 'gone';
 const phase = ref<Phase>('opening');
@@ -908,24 +916,29 @@ onBeforeUnmount(() => {
 <template>
   <div class="format-office-document" data-testid="office-document">
     <template v-if="phase === 'open'">
-    <div class="format-office-bar">
-      <button type="button" :title="S.undo" :aria-label="S.undo" :disabled="readOnly || !enabled('.uno:Undo')" data-testid="office-undo" @click="command('.uno:Undo')">↶</button>
-      <button type="button" :title="S.redo" :aria-label="S.redo" :disabled="readOnly || !enabled('.uno:Redo')" @click="command('.uno:Redo')">↷</button>
-      <span class="format-office-gap" />
-      <button type="button" :title="S.bold" :aria-label="S.bold" :aria-pressed="on('.uno:Bold')" :disabled="readOnly" data-testid="office-bold" @click="command('.uno:Bold')"><b>B</b></button>
-      <button type="button" :title="S.italic" :aria-label="S.italic" :aria-pressed="on('.uno:Italic')" :disabled="readOnly" @click="command('.uno:Italic')"><i>I</i></button>
-      <button type="button" :title="S.underline" :aria-label="S.underline" :aria-pressed="on('.uno:Underline')" :disabled="readOnly" @click="command('.uno:Underline')"><u>U</u></button>
+    <!-- Its bar (0763): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
+         is (Lucide's icons, quiet until pointed at, each named in its tooltip); whether it is saved last, quietly. -->
+    <Teleport :to="band ?? 'body'" :disabled="!band">
+    <div :class="['format-office-bar', { 'format-office-bar-top': band }]" role="toolbar" :aria-label="S.bar" data-testid="office-bar">
+      <button type="button" class="format-office-bar-button" :title="S.undo" :aria-label="S.undo" :disabled="readOnly || !enabled('.uno:Undo')" data-testid="office-undo" @mousedown.prevent @click="command('.uno:Undo')"><Icon :node="Undo2" /></button>
+      <button type="button" class="format-office-bar-button" :title="S.redo" :aria-label="S.redo" :disabled="readOnly || !enabled('.uno:Redo')" @mousedown.prevent @click="command('.uno:Redo')"><Icon :node="Redo2" /></button>
+      <span class="format-office-bar-divider" aria-hidden="true" />
+      <button type="button" :class="['format-office-bar-button', { 'format-office-bar-on': on('.uno:Bold') }]" :title="S.bold" :aria-label="S.bold" :aria-pressed="on('.uno:Bold')" :disabled="readOnly" data-testid="office-bold" @mousedown.prevent @click="command('.uno:Bold')"><Icon :node="Bold" /></button>
+      <button type="button" :class="['format-office-bar-button', { 'format-office-bar-on': on('.uno:Italic') }]" :title="S.italic" :aria-label="S.italic" :aria-pressed="on('.uno:Italic')" :disabled="readOnly" @mousedown.prevent @click="command('.uno:Italic')"><Icon :node="Italic" /></button>
+      <button type="button" :class="['format-office-bar-button', { 'format-office-bar-on': on('.uno:Underline') }]" :title="S.underline" :aria-label="S.underline" :aria-pressed="on('.uno:Underline')" :disabled="readOnly" @mousedown.prevent @click="command('.uno:Underline')"><Icon :node="Underline" /></button>
       <template v-if="kind === 'presentation'">
-        <span class="format-office-gap" />
-        <button type="button" :disabled="readOnly" data-testid="office-new-slide" @click="command('.uno:InsertPage')">{{ S.newSlide }}</button>
-        <button type="button" :disabled="readOnly || (info?.parts ?? 0) < 2" @click="command('.uno:DeletePage')">{{ S.deleteSlide }}</button>
+        <span class="format-office-bar-divider" aria-hidden="true" />
+        <button type="button" class="format-office-bar-button" :title="S.newSlide" :aria-label="S.newSlide" :disabled="readOnly" data-testid="office-new-slide" @mousedown.prevent @click="command('.uno:InsertPage')"><Icon :node="Plus" /></button>
+        <button type="button" class="format-office-bar-button" :title="S.deleteSlide" :aria-label="S.deleteSlide" :disabled="readOnly || (info?.parts ?? 0) < 2" @mousedown.prevent @click="command('.uno:DeletePage')"><Icon :node="Trash2" /></button>
       </template>
-      <span class="format-office-gap" />
-      <button type="button" :aria-label="S.zoomOut" @click="zoomBy(-0.1)">−</button>
-      <span class="muted format-office-zoom">{{ Math.round(zoom * 100) }}%</span>
-      <button type="button" :aria-label="S.zoomIn" @click="zoomBy(0.1)">+</button>
-      <span class="format-office-status muted" data-testid="office-status">{{ note ?? status }}</span>
+      <span class="format-office-bar-divider" aria-hidden="true" />
+      <button type="button" class="format-office-bar-button" :title="S.zoomOut" :aria-label="S.zoomOut" @mousedown.prevent @click="zoomBy(-0.1)"><Icon :node="ZoomOut" /></button>
+      <span class="format-office-bar-note format-office-zoom">{{ Math.round(zoom * 100) }}%</span>
+      <button type="button" class="format-office-bar-button" :title="S.zoomIn" :aria-label="S.zoomIn" @mousedown.prevent @click="zoomBy(0.1)"><Icon :node="ZoomIn" /></button>
+      <span class="format-office-bar-divider" aria-hidden="true" />
+      <span class="format-office-bar-note format-office-status" :title="note ?? status" data-testid="office-status">{{ note ?? status }}</span>
     </div>
+    </Teleport>
     <div v-if="kind === 'spreadsheet'" class="format-office-formula">
       <span class="format-office-cell muted" :aria-label="S.cell" data-testid="office-cell">{{ cell }}</span>
       <input

@@ -9,7 +9,8 @@
 //
 // Once its chapters are read (0693), the places in it are offered (FilePlaces, 0202: ./bookPlaces.ts): the passage
 // selected, marks over it (highlights, comments, codes, the words read aloud), a click on its text, a place gone to.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, h as make, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, type FunctionalComponent } from 'vue';
+import { AArrowDown, AArrowUp, ChevronDown, ChevronLeft, ChevronRight, type IconNode } from 'lucide';
 import type { FormatViewContext } from '@kuraa-writer/format-kit';
 import type { View } from 'foliate-js/view.js';
 import { type Book, openBook, titleOf, Unreadable } from './book.js';
@@ -20,8 +21,7 @@ import { bookStyles, type ContentsLine, contentsLines, type Flow, MAX_SIZE, MIN_
 /** What it says. */
 const S = {
   loading: 'Loading…',
-  openIn: 'Open in…',
-  openInTitle: 'Open this book in another app',
+  bar: 'Book',
   failed: (why: string) => `The book could not be had from the host: ${why}`,
   again: 'Try again',
   locked: 'This book is locked (DRM): it can be read only in the app it was bought for.',
@@ -41,6 +41,12 @@ const S = {
 const INDENT = '   ';
 
 const props = defineProps<{ ctx: FormatViewContext }>();
+
+/** A Lucide icon, as the formatting bar draws its own (0396). */
+const Icon: FunctionalComponent<{ node: IconNode }> = (p) => make('svg', { class: 'format-epub-bar-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, p.node.map(([tag, attrs]) => make(tag, attrs)));
+/** Where its bar is (0763): the pane's band, as a document's formatting bar is; else over its own top, with its title. */
+const band = shallowRef<HTMLElement | null>(null);
+onMounted(() => (band.value = props.ctx.top?.() ?? null));
 
 const kept = placeOf(props.ctx.place);
 const flow = ref<Flow>(kept.flow);
@@ -276,35 +282,39 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="root" class="format-epub-file" data-testid="epub-file" :data-scheme="scheme" :data-marked="marked" @keydown="key">
-    <div class="format-epub-bar">
-      <span class="format-epub-title" :title="ctx.name" data-testid="epub-file-title">{{ title ?? ctx.name }}</span>
+    <!-- Its bar (0763): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
+         is; else over its own top, with the book's title. -->
+    <Teleport :to="band ?? 'body'" :disabled="!band">
+    <div :class="['format-epub-bar', { 'format-epub-bar-top': band }]" role="toolbar" :aria-label="S.bar" data-testid="epub-file-bar">
+      <span v-if="!band" class="format-epub-title" :title="ctx.name" data-testid="epub-file-title">{{ title ?? ctx.name }}</span>
       <template v-if="ready">
-        <select
-          v-if="lines.length"
+        <span v-if="lines.length" class="format-epub-choice"><select
           class="format-epub-contents"
           :aria-label="S.contents"
+          :title="S.contents"
           :value="here"
           data-testid="epub-file-contents"
           @change="goTo(($event.target as HTMLSelectElement).value)"
         >
           <option value="" disabled>{{ S.contents }}</option>
           <option v-for="(l, i) in lines" :key="i" :value="l.href">{{ INDENT.repeat(l.depth) + l.label }}</option>
-        </select>
-        <button type="button" :title="S.prev" :aria-label="S.prev" data-testid="epub-file-prev" @click="turn((v) => v.goLeft())">‹</button>
-        <button type="button" :title="S.next" :aria-label="S.next" data-testid="epub-file-next" @click="turn((v) => v.goRight())">›</button>
-        <span class="muted format-epub-where" data-testid="epub-file-where">{{ where }}</span>
+        </select><Icon :node="ChevronDown" /></span>
+        <span class="format-epub-bar-divider" aria-hidden="true" />
+        <button type="button" class="format-epub-bar-button" :title="S.prev" :aria-label="S.prev" data-testid="epub-file-prev" @click="turn((v) => v.goLeft())"><Icon :node="ChevronLeft" /></button>
+        <span class="format-epub-bar-note format-epub-where" data-testid="epub-file-where">{{ where }}</span>
+        <button type="button" class="format-epub-bar-button" :title="S.next" :aria-label="S.next" data-testid="epub-file-next" @click="turn((v) => v.goRight())"><Icon :node="ChevronRight" /></button>
         <template v-if="!fixed">
-          <button type="button" :aria-label="S.smaller" :title="S.smaller" :disabled="size <= MIN_SIZE" data-testid="epub-file-smaller" @click="resize(-1)">A−</button>
-          <button type="button" :aria-label="S.larger" :title="S.larger" :disabled="size >= MAX_SIZE" data-testid="epub-file-larger" @click="resize(1)">A+</button>
-          <button type="button" :title="flow === 'paginated' ? S.pagesTitle : S.scrollTitle" :data-flow="flow" data-testid="epub-file-flow" @click="toggleFlow">
+          <span class="format-epub-bar-divider" aria-hidden="true" />
+          <button type="button" class="format-epub-bar-button" :aria-label="S.smaller" :title="S.smaller" :disabled="size <= MIN_SIZE" data-testid="epub-file-smaller" @click="resize(-1)"><Icon :node="AArrowDown" /></button>
+          <button type="button" class="format-epub-bar-button" :aria-label="S.larger" :title="S.larger" :disabled="size >= MAX_SIZE" data-testid="epub-file-larger" @click="resize(1)"><Icon :node="AArrowUp" /></button>
+          <button type="button" class="format-epub-bar-button format-epub-bar-text" :title="flow === 'paginated' ? S.pagesTitle : S.scrollTitle" :data-flow="flow" data-testid="epub-file-flow" @click="toggleFlow">
             {{ flow === 'paginated' ? S.pages : S.scroll }}
           </button>
         </template>
       </template>
-      <span v-else-if="!failed && !unreadable" class="muted">{{ S.loading }}</span>
-      <!-- Open in… another app (0527), where the device can: a book's reader, its DRM and all. -->
-      <button v-if="ctx.openIn" type="button" :title="S.openInTitle" data-testid="epub-file-open-in" @click="ctx.openIn?.()">{{ S.openIn }}</button>
+      <span v-else-if="!failed && !unreadable" class="format-epub-bar-note">{{ S.loading }}</span>
     </div>
+    </Teleport>
     <div v-if="failed" class="format-epub-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>
       <button type="button" data-testid="epub-file-again" @click="load">{{ S.again }}</button>

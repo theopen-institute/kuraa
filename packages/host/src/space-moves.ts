@@ -109,6 +109,28 @@ export class SpaceMoves {
   }
 
   /**
+   * The workspace's own history let go of (0757: a server of a sealed workspace reads it no more, and carries it sealed,
+   * as the everyone-space's packs): its branches and what was fetched of others', HEAD's files taken out of the
+   * working tree and the index, so that nothing here commits them again. Their objects stay in the store until it is
+   * packed anew. Call inside serial(). How many branches it held.
+   */
+  async dropBranches(): Promise<number> {
+    const own = await this.host.git.refs('refs/heads/');
+    const refs = [...own, ...(await this.host.git.refs('refs/remotes/'))];
+    if (!refs.length) return 0;
+    const head = await this.host.git.commitAt('HEAD');
+    const files = head ? (await this.host.git.list(head, { recursive: true })).filter((f) => f.type === 'blob').map((f) => f.path) : [];
+    for (const path of files) await rm(this.host.resolvePath(path), { force: true });
+    await this.host.git.unstage(files);
+    await this.host.git.setRefs(refs.map((r) => ({ name: r.name, oid: null })));
+    await this.host.spaces.reread();
+    await this.host.checkAll();
+    this.host.filesChanged(null, { rooms: true });
+    this.host.refsChanged();
+    return own.length;
+  }
+
+  /**
    * A space's files changed in another program (plain git never sees them: they are in no branch, and excluded) that
    * the commits `theirs` brings the space change too: each committed into its space first, as commitInTheWay commits
    * the workspace's own (0037, 0136), so that what comes is merged with it, never written over it. A file with a room

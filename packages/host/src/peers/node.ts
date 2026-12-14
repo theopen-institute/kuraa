@@ -402,6 +402,7 @@ export class PeerNode {
       relays: () => this.o.relays,
       sealed: () => !!this.access.policy?.sealed,
       spaceHeads: (device, listed) => this.access.spaceHeads(device, listed),
+      withholdsBranches: (device) => this.access.withholdsBranches(device),
       hintsFrom: (device) => this.access.hintsFrom(device),
       relayOffered: () => this.relayOffered,
       relayPublic: () => this.relayPublic,
@@ -572,6 +573,7 @@ export class PeerNode {
         return member ? this.links.get(member.key) : undefined;
       },
       spacesSealedOnly: () => !!this.o.spacesSealedOnly,
+      branchesWithheld: () => this.access.withholdsBranches(this.myKey),
     }, o.maxFetchBytes);
     // Going away and coming back, and a round in the background, and what they reach of this node.
     this.away = new Away({
@@ -1240,6 +1242,16 @@ export class PeerNode {
     return this.access.isServerDevice(device);
   }
 
+  /** Whether the workspace is sealed (0073, *Decided* 15), as the policy was when the members last changed. */
+  get sealed(): boolean {
+    return !!this.access.policy?.sealed;
+  }
+
+  /** Whether a device is withheld the workspace's branches (0757: a server of a sealed workspace). */
+  withholdsBranches(device: string): boolean {
+    return this.access.withholdsBranches(device);
+  }
+
   /** The servers of this workspace that a release speaking `release` would leave behind (0293: serverWord.ts, serversLeftBehind). */
   serversLeftBehind(release: { protocol: number; min: number }): Promise<{ key: string; name: string; release: string | null }[]> {
     return this.serverWord.serversLeftBehind(release);
@@ -1584,7 +1596,8 @@ export class PeerNode {
         this.refsUnsaid.add(link);
         continue;
       }
-      if (link.accepted) link.send({ type: 'refs', heads, data, spaces: await this.access.spaceHeads(link.key, listed) });
+      // No branches to a server of a sealed workspace, which carries them sealed (0757).
+      if (link.accepted) link.send({ type: 'refs', heads: this.access.withholdsBranches(link.key) ? {} : heads, data, spaces: await this.access.spaceHeads(link.key, listed) });
       else if (!link.closed) this.refsUnsaid.add(link);
     }
     // Phones away that lack them, woken (0400): not one connected now (told just now), nor one out of the workspace.
@@ -1603,7 +1616,7 @@ export class PeerNode {
     await link.said;
     const [heads, data] = await Promise.all([this.heads(), this.dataRefs()]);
     if (link.closed || this.removedKeys.has(link.key)) return;
-    link.send({ type: 'refs', heads, data, spaces: await this.access.spaceHeads(link.key) });
+    link.send({ type: 'refs', heads: this.access.withholdsBranches(link.key) ? {} : heads, data, spaces: await this.access.spaceHeads(link.key) });
   }
 
   /** Tell every connected device something. */

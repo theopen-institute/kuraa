@@ -101,8 +101,13 @@ test('a PDF’s comments and highlights in the Comments panel, each opened at it
     await expect(shown.getByTestId('pdf-page:1').locator('.format-pdf-mark')).toHaveCount(1);
 
     // The panel, from the button at the PDF's foot: both, the comment's text with its passage.
-    await page.getByTestId('pdf-comments-open').click();
+    // Pressed again until the panel is there: Firefox on CI once lost the click as the selection's bar went
+    // (v0.31.1's candidate), the button left with no panel.
     const panel = page.getByTestId('pdf-comments-panel');
+    await expect(async () => {
+      if (!(await panel.isVisible())) await page.getByTestId('pdf-comments-open').click();
+      await expect(panel).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
     await expect(panel).toContainText('1 comment');
     await expect(panel).toContainText('1 highlight');
     await expect(panel).toContainText('Which winter?');

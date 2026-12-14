@@ -251,15 +251,26 @@ describe('a server in a workspace (0099)', () => {
     expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
     await until(() => spacesIn(dirS) === '' && read(dirS, 'plan.md') === null, 30_000, 'the space let go of on the server');
     expect(git(dirS, 'for-each-ref', 'refs/kuraa/peer-spaces/')).toBe('');
+    const packLogs = (dir: string) => {
+      try {
+        return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
+      } catch {
+        return { mine: {}, theirs: {} };
+      }
+    };
+    /** Bo's own log of the space, as his pack-logs.json says it. */
+    const bosLog = () => packLogs(dirB).mine[space]!;
+    await until(() => !!packLogs(dirB).mine[space], 20_000, 'Bo’s pack log of the space, sealed');
+    const core = bosLog().binding.core;
+    // Cy has read Bo's log, and so holds the space's key as sealing made it anew: what this test asks is the server
+    // carrying the packs, not a lockbox given back to a reader away when the key changed (space-keys.test, 0755).
+    await until(() => (packLogs(dirC).theirs[core]?.taken ?? 0) > 0, 20_000, 'Bo’s pack log read on Cy’s device');
 
     // Cy and the owner go away; Bo changes it: his sealed pack log of the space, kept whole on the server, unread.
     await stop(c);
     await stop(a);
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
     await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
-    /** Bo's own log of the space, as his pack-logs.json says it. */
-    const bosLog = () => (JSON.parse(readFileSync(join(git(dirB, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> }).mine[space]!;
-    const core = bosLog().binding.core;
     await until(() => bosLog().refs.main === git(dirB, 'rev-parse', `refs/spaces/${space}/heads/main`), 20_000, 'Bo’s change in his pack log');
     await until(async () => {
       const mine = await b.host.peers!.node.sealedPacks.held(core);

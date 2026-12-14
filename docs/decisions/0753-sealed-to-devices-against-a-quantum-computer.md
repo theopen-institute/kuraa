@@ -42,7 +42,9 @@ seal to devices against a quantum computer, and then let carriers keep lockboxes
   devices are yours to start using them.* **Confirm…**; the signer's dialog: *Kuraa is trying to give MacBook, iPhone
   and kuraa.example stronger keys, so that files sealed for them stay safe from future quantum computers.* Until then,
   each is sealed for the current way (said there), and its lockboxes stay off carriers. A new device asks with its
-  X-Wing key, so it is named as it is added.
+  X-Wing key, so it is named as it is added, in the confirmation that adds it; a device that loses its keys is added
+  again. So the confirmation is for the change alone (the owner asked, 2026-12-14): it lists the devices from before
+  the release, and comes again only for one of them updated later, until every device of yours has an X-Wing key.
 - **A backup key against a quantum computer too.** An identity's backup key (0702) is made from its recovery key; an
   X-Wing one is made from it the same way (its own label), and named in the next event that commits to a recovery key
   (a new identity, or a recovery). An identity from before has none until its recovery key is next in hand.

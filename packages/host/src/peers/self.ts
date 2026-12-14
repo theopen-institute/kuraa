@@ -232,7 +232,7 @@ export class Self {
       const inHand = identityInHand(person);
       const given = inHand ? null : kept ?? (await this.ownVouchFound(person, key));
       if (given) await this.ctx.identity.vouchFrom(given, key);
-      else await this.ctx.identity.vouch(inHand ? { ...person, secretKey: inHand.secretKey } : person, key, { box: await this.box() }).catch((e: unknown) => {
+      else await this.ctx.identity.vouch(person, key, { box: await this.box() }).catch((e: unknown) => {
         if (e instanceof RecoveryKeyUsed) return this.ctx.log(`peers: ${e.message} (0702)`);
         if (!(e instanceof IdentityKeyNeeded)) throw e;
         this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');

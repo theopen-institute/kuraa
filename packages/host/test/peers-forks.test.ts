@@ -12,7 +12,7 @@ import { commitSigner } from '../src/signing.js';
 import { revokeKeyMessage } from '../src/peers/records.js';
 import { placesToGive } from '../src/peers/foundAgain.js';
 import { makeCopyOurs } from '../src/copiedFolder.js';
-import { createPerson, identityKeyOf, type Person } from '../src/peers/person.js';
+import { createPerson, type Person } from '../src/peers/person.js';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { ANOTHER_COPY_HERE } from '../src/peers/peers.js';
 import { decodeLink } from '../src/peers/invite.js';
@@ -511,7 +511,7 @@ describe('equal members, and forks', () => {
       // identity is given, so Peers.revokeOwn, which reads it from its file, is done here by hand).
       const old = signingKeyFor(dirB).publicKey.toString('hex');
       const node = a.host.peers!.node;
-      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), identityKeyOf(ada).secretKey).toString('hex'), await node.branchTips());
+      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.branchTips());
       await node.membersChanged();
       await until(async () => (await b.host.peers!.status()).removed, 20_000, 'the phone takes its removal');
       return { ada, a, b, dirA, dirB, phone, old };

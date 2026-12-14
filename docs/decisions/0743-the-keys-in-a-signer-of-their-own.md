@@ -3,7 +3,7 @@ status: decided
 area: people
 changes: [0073, 0576, 0578, 0709]
 ---
-# 0742 · The keys in a signer of their own
+# 0743 · The keys in a signer of their own
 
 [0073](0073-encrypted-spaces.md)'s *Decided* 8 (the identity review's item 5.2, put off by the owner to 0073's
 release): *a small signer, apart from the host, holds a device's and an identity's keys (the space keys too) and signs

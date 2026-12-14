@@ -359,6 +359,11 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     return Promise.resolve(0);
   }
 
+  /** None let go of: a notes workspace is no server's (0601). */
+  dropBranches(): Promise<number> {
+    return Promise.resolve(0);
+  }
+
   spaceOf(path: string): string | null {
     return this.spaces.spaceOf(path);
   }

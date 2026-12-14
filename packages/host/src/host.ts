@@ -1715,6 +1715,10 @@ export class Host {
     return this.spaceMoves.dropSpaces(also);
   }
 
+  dropBranches(): Promise<number> {
+    return this.spaceMoves.dropBranches();
+  }
+
   /** Move a file to a space (or, null, to the workspace's own files) (0066), with what is kept beside it and its own files. */
   moveToSpace(path: string, target: string | null): Promise<void> {
     return this.spaceMoves.moveToSpace(path, target);

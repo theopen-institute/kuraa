@@ -49,9 +49,13 @@ describe('sealed pack logs (0073, step 3a)', () => {
     await until(() => refOr(dirB, spaceRef) === refOr(dirA, spaceRef), 30_000, 'the space on Bo’s device by plain git');
 
     // Bo changes it: his device seals it in a log of its own, which Ada's takes in, thin, on the commits it builds on.
+    const friday = refOr(dirB, spaceRef);
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Bo brings cake.\n');
     await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
-    await until(() => refOr(dirA, sealedRef(boSigner)) === refOr(dirB, spaceRef), 30_000, 'Bo’s sealed pack taken in on Ada’s device');
+    // His commit, waited for itself: his log's first pack, at Ada's commit, may be taken before it (0757, step 1).
+    await until(() => refOr(dirB, spaceRef) !== friday, 15_000, 'Bo’s change in his space');
+    const cake = refOr(dirB, spaceRef);
+    await until(() => refOr(dirA, sealedRef(boSigner)) === cake, 30_000, 'Bo’s sealed pack taken in on Ada’s device');
     expect(git(dirA, 'show', `${sealedRef(boSigner)}:plan.md`)).toContain('Bo brings cake');
 
     // Sealed where it is kept: no commit of the space, nor its branch's name, in the logs' store as written.

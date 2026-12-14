@@ -12,8 +12,9 @@
 //   Sign out of this device… (0402) beneath them (0484), where the device keeps people (a section of its own where no
 //   devices are listed); who else is signed in here, and signing someone in beside you, not here (0690: the People menu);
 // - Your identity, beneath them (0484): whom you are signed in as, on which device, and your recovery key's state,
-//   saved from here; then folded, recovering your identity (what it costs said first), signing in here as you from
-//   another device (only where this device has no identity yet), and the keys themselves.
+//   saved from here; then Something wrong with your identity…, a dialog (0759: IdentityTroubleDialog) asking what
+//   happened and doing it; folded, signing in here as you from another device (only where this device has no identity
+//   yet), and the keys themselves.
 //
 // A browser signed in to a server (0170) shows whom it is signed in as there, with its own sign-in and sign out. Kept by
 // the host where it listens only on this computer (0047); where it does not, only a server device's part is shown.
@@ -32,10 +33,9 @@ import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
 import type { SucceedsInfo } from './apiTypes.js';
-import { askConfirm } from './ask.js';
 import { switchPerson } from './people.js';
 import PairingCode from './PairingCode.vue';
-import RecoveryPanel from './RecoveryPanel.vue';
+import IdentityTroubleDialog from './IdentityTroubleDialog.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import ServerAccount from './ServerAccount.vue';
@@ -518,13 +518,11 @@ const hostName = (origin: string) => {
 
 // Recovering your identity with its recovery key (0066) -----------------------------
 
-const lostDetails = ref<HTMLDetailsElement | null>(null);
 /**
- * Something wrong with your identity? (0753): asked in turn, each answer showing only what it leads to. `device`: a
- * device or server of yours keeps it still (remove the one lost, from Your devices); `key`: you have your recovery key
- * (the recovery panel); `none`: neither (a new identity in its place). `asked`, the first answered No.
+ * Something wrong with your identity? (0753), asked in a dialog (0759): open, at its first question or at the recovery
+ * (from Renew… and the removed banner); null, closed.
  */
-const trouble = ref<'device' | 'asked' | 'key' | 'none' | null>(null);
+const trouble = ref<'what' | 'recover' | null>(null);
 /** Your identity's key on this device, and working: a new one is made only if someone else may have it. */
 const worksHere = computed(() => !!me.value?.identity?.keyHere);
 /** Renewing (0702, 3d): the recovery form opened, its key filled in where it is still on this device. */
@@ -534,9 +532,14 @@ const worksHere = computed(() => !!me.value?.identity?.keyHere);
  * from it (succession.ts). Only where the device keeps people, so that one can sign out.
  */
 async function makeNewInPlace() {
-  const name = me.value?.identity?.name ?? '';
-  if (!props.hub || !(await askConfirm(S.account.makeNewInPlaceAsk(name), S.account.makeNewInPlaceButton, true))) return;
-  await switchPerson(props.hub, null, { succeed: true });
+  trouble.value = null;
+  if (props.hub) await switchPerson(props.hub, null, { succeed: true });
+}
+/** A lost device chosen in the dialog: removed as from its row in Your devices. */
+function removeLost(d: DeviceRow) {
+  trouble.value = null;
+  removing.value = d;
+  message.value = null;
 }
 /**
  * One of the lost identity's workspaces it owned (0738, 0753): its folder here opened, then Claim ownership… on it,
@@ -576,6 +579,7 @@ const recoveryPrefill = ref<string | null>(null);
 /** Recovered here: the credentials the lost device had, listed (0454). */
 const recoveredNow = ref(false);
 async function recovered() {
+  trouble.value = null;
   recoveryPrefill.value = null;
   recoveredNow.value = true;
   await done(null, S.person.recovered);
@@ -583,9 +587,11 @@ async function recovered() {
 /** The recovery panel opened (0753): from Renew, and from the removed banner's I have my recovery key. */
 function openRecovery(line: string | null) {
   recoveryPrefill.value = line;
-  trouble.value = 'key';
-  if (lostDetails.value) lostDetails.value.open = true;
-  lostDetails.value?.scrollIntoView({ block: 'nearest' });
+  trouble.value = 'recover';
+}
+function closeTrouble() {
+  trouble.value = null;
+  recoveryPrefill.value = null;
 }
 /** A key among those to keep, by the device it is, where known. */
 const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[0] ?? null;
@@ -781,7 +787,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               {{ S.account.recoveryMissing }}
               <button type="button" class="link" data-testid="recovery-have-it" @click="recoverySaved">{{ S.account.recoveryHaveIt }}</button>
             </p>
-            <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}</p>
+            <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}<HelpTip :text="S.account.recoverySavedHelp" /></p>
             <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
             <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
             <p v-else-if="me.identity.keyHere === null && account" class="menu-facts" data-testid="identity-key-server">
@@ -828,45 +834,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <p class="menu-facts" data-testid="account-earlier-again">{{ S.account.earlierAgain }}</p>
           <ClaimOwnershipDialog v-if="claimingEarlier && hub" :api="hub.workspaceApi(claimingEarlier.id)" :workspace="claimingEarlier.name" reclaim @cancel="claimingEarlier = null" @claimed="claimedEarlier" />
         </div>
-        <!-- Something wrong with your identity? (0753): one section, asked in turn; each answer shows only what it leads
-             to: a lost device removed, your identity recovered with its key, or a new identity made in its place. -->
-        <details ref="lostDetails" data-testid="account-lost">
-          <summary>{{ S.account.lost }}</summary>
-          <div class="trouble">
-            <p>{{ S.account.troubleDevice }}</p>
-            <div class="menu-actions">
-              <button type="button" :aria-pressed="trouble === 'device'" data-testid="trouble-device-yes" @click="trouble = 'device'">{{ S.common.yes }}</button>
-              <button type="button" :aria-pressed="trouble !== null && trouble !== 'device'" data-testid="trouble-device-no" @click="trouble = trouble === 'key' || trouble === 'none' ? trouble : 'asked'">{{ S.common.no }}</button>
-            </div>
-            <p v-if="trouble === 'device'" class="menu-facts" data-testid="trouble-device-what">{{ S.account.troubleDeviceWhat }}</p>
-            <template v-if="trouble === 'asked' || trouble === 'key' || trouble === 'none'">
-              <p>{{ S.account.troubleKey }}</p>
-              <div class="menu-actions">
-                <button type="button" :aria-pressed="trouble === 'key'" data-testid="trouble-key-yes" @click="trouble = 'key'">{{ S.common.yes }}</button>
-                <button type="button" :aria-pressed="trouble === 'none'" data-testid="trouble-key-no" @click="trouble = 'none'">{{ S.common.no }}</button>
-              </div>
-            </template>
-            <template v-if="trouble === 'key'">
-              <p class="menu-facts">{{ S.account.lostAbout }}</p>
-              <h4>{{ S.person.recoverHeading }}</h4>
-              <RecoveryPanel
-                :preview="(line) => person!.previewRecovery(line)"
-                :recover="(line, keep, undo) => person!.recover(line, keep, undo)"
-                :line="recoveryPrefill"
-                :key-name="keyName"
-                :identity="me.identity?.id ?? null"
-                @recovered="recovered"
-              />
-            </template>
-            <!-- Lost for good (0738, 0752): a new identity, made here in its place, takes what is yours from it; it
-                 claims what you owned and is invited back to the rest. -->
-            <div v-if="trouble === 'none'" data-testid="account-lost-for-good">
-              <p v-if="worksHere" class="menu-facts warn" role="status" data-testid="trouble-works-here">{{ S.account.worksHere }}</p>
-              <p class="menu-facts">{{ S.account.lostForGoodAbout }}</p>
-              <div v-if="people && hub && me?.identity" class="menu-actions"><button type="button" class="danger" data-testid="make-new-in-place" @click="makeNewInPlace">{{ S.account.makeNewInPlace }}</button></div>
-            </div>
-          </div>
-        </details>
+        <!-- Something wrong with your identity? (0753): a dialog (0759), asking what happened, then doing it: a lost
+             device removed, your identity recovered with its key, or a new identity made in its place. -->
+        <div class="menu-actions account-trouble"><button type="button" data-testid="account-lost" @click="trouble = 'what'">{{ S.account.lost }}</button></div>
         <!-- Being you from another device: the usual way is the welcome's (0386); here only where this device has no
              identity yet (0484): one that has is Add a device…'s other end, and moves its identity by Move your identity…. -->
         <details v-if="!me.identity" :open="signInOpen" data-testid="account-sign-in-here" @toggle="signInOpen = ($event.target as HTMLDetailsElement).open">
@@ -892,6 +862,24 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
     </template>
 
     <p v-if="message" :class="['menu-facts', message.ok ? '' : 'person-error']" data-testid="person-status" role="status">{{ message.text }}</p>
+    <IdentityTroubleDialog
+      v-if="trouble && person && me"
+      :devices="devices.filter((d) => !d.here)"
+      :facts="facts"
+      :preview="(line) => person!.previewRecovery(line)"
+      :recover="(line, keep, undo) => person!.recover(line, keep, undo)"
+      :key-name="keyName"
+      :identity="me.identity?.id ?? null"
+      :line="recoveryPrefill"
+      :name="me.identity?.name ?? ''"
+      :works-here="worksHere"
+      :may-make-new="!!(people && hub && me.identity)"
+      :start="trouble === 'recover' ? 'recover' : undefined"
+      @cancel="closeTrouble"
+      @remove="removeLost"
+      @recovered="recovered"
+      @make-new="makeNewInPlace"
+    />
     <LostCredentials v-if="recoveredNow && person && !sub" :person="person" />
     <RemoveDeviceDialog v-if="removing" :name="removing.name" :seen="removing.seen" :browsers="removing.browsers.map((b) => b.label)" :remove="removeIt" :device-key="removing.key" :person="person" :holds="holderKey ? removing.key === holderKey : null" @cancel="removing = null" @removed="removed" />
   </div>
@@ -919,6 +907,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 .account-browsers { list-style: none; margin: var(--sp-6) 0 0; padding: 0 0 0 var(--sp-16); }
 .account-browsers li { border-bottom: none; padding: var(--sp-2) 0; }
 .account-folded details { margin: 6px 0; }
+.account-trouble { margin: var(--sp-8) 0; }
 .account-folded summary { cursor: pointer; }
 .account-warning { border-left: 3px solid var(--warn); padding-left: 0.75rem; margin: 0.25rem 0 0.75rem; }
 .person-recovery .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

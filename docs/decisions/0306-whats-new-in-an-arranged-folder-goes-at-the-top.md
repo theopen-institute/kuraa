@@ -5,6 +5,10 @@ changes: [0093, 0273]
 ---
 # 0306 · What is new in an arranged folder goes at the top, and stays there
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0778](0778-a-testers-third-round-small-faults.md).
+<!-- /made -->
+
 **Status: built.** Revises [0093](0093-order-and-compile-over-folders.md) (where what a folder's order does not name is
 shown, where a move puts a thing, and New file after the open file) and [0273](0273-a-draft-said-as-people-say-when.md)
 (a draft first in an arranged folder, now so for everything new there).

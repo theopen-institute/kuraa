@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
 - [Formats and files](#formats-and-files): 40 records
 - [Reading and research](#reading-and-research): 55 records
-- [The window](#the-window): 166 records, 4 replaced
+- [The window](#the-window): 167 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 98 records, 1 replaced
@@ -202,7 +202,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0271](0271-onnx-runtime-fetched-with-kokoro.md) | ONNX Runtime fetched with Kokoro; tests not the shell | done |
 | [0277](0277-rmapi-js-15-on-its-rust-core.md) | rmapi-js 15: the reMarkable component on the library's new core | done |
 | [0287](0287-easing-off-when-remarkable-asks.md) | Easing off when reMarkable asks | done |
-| [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress |
+| [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress; changed by [0778](0778-a-testers-third-round-small-faults.md) |
 | [0390](0390-folders-and-trash-on-a-tablet.md) | Folders made and things moved to the trash on a tablet, from Kuraa | done; changed by [0720](0720-files-dropped-on-a-tablets-folder.md) |
 | [0392](0392-typing-on-a-notebooks-page.md) | Typing on a notebook's page in the Devices view | done |
 | [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md), [0770](0770-no-settings-in-the-workspace-menu.md) |
@@ -308,7 +308,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md) | Folders dropped, large files asked about, other kinds opened in their own apps | done |
 | [0302](0302-light-or-dark-chosen-fonts-the-themes.md) | Light or dark chosen in Settings › You; a document's fonts are its theme's | done; changed by [0558](0558-a-page-for-writing.md) |
 | [0304](0304-the-sidebars-settings-open-at-you.md) | The sidebar's ⚙ opens Settings at You | done; changed by [0483](0483-settings-open-at-you.md) |
-| [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) | What is new in an arranged folder goes at the top, and stays there | done |
+| [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) | What is new in an arranged folder goes at the top, and stays there | done; changed by [0778](0778-a-testers-third-round-small-faults.md) |
 | [0309](0309-a-long-press-for-a-right-click.md) | A long press for a right-click | done |
 | [0310](0310-a-file-named-in-its-row.md) | A file named in its row | done |
 | [0312](0312-move-to.md) | Move to… | done |
@@ -410,6 +410,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) | A shown file's bar where the formatting bar is | done; changed by [0766](0766-fields-and-settings-for-every-file.md) |
 | [0768](0768-show-in-finder.md) | Show in Finder, from the file list's menu | done |
 | [0770](0770-no-settings-in-the-workspace-menu.md) | No Settings in the workspace's menu | done |
+| [0778](0778-a-testers-third-round-small-faults.md) | A tester's third round: the small faults | done |
 
 ## Rendering, export and publishing
 
@@ -985,7 +986,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0274](0274-typography-for-writing.md) | Typography for writing | in progress; changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md) |
 | [0286](0286-kuraa-serving-clones.md) | Kuraa serving clones without the git program | proposed |
 | [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) | What the contracts gain so that features leave the core | in progress; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
-| [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress |
+| [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress; changed by [0778](0778-a-testers-third-round-small-faults.md) |
 | [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress |
 | [0402](0402-signing-out-of-a-device.md) | Signing out of a device, and several people on one | in progress; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0761](0761-a-recovery-key-of-fixed-length.md) |
 | [0415](0415-documents-imported-from-another-workspace.md) | Documents imported from another workspace | in progress |

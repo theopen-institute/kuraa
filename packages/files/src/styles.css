@@ -1,7 +1,9 @@
 /* The file tree's look (0087; sealed, 0426 §3): every class starting "files-". */
 .files-tree-scroll { flex: 1; overflow: auto; min-height: 0; display: flex; flex-direction: column; }
 .files-tree-space { flex: 1 0 48px; }
-.files-tree { list-style: none; margin: 0; padding: 0; }
+/* Where the rows start (TreeRow's indent): further in on a touch screen, clear of a phone's rounded corners (0778). */
+.files-tree { list-style: none; margin: 0; padding: 0; --files-tree-start: var(--sp-8); }
+@media (pointer: coarse) { .files-tree { --files-tree-start: var(--sp-16); } }
 .files-tree li { position: relative; }
 .files-tree-row {
   display: flex; width: 100%; gap: var(--sp-6); text-align: left; border: 0; border-radius: 0;
@@ -11,8 +13,9 @@
 .files-tree [role='treeitem']:focus-visible > .files-tree-row, .files-tree [role='treeitem']:focus-visible > .files-tree-dir-row { outline: 2px solid var(--accent); outline-offset: -2px; }
 .files-tree-file > .files-tree-row:hover, .files-tree-dir-row:hover { background: color-mix(in srgb, var(--selected) 60%, transparent); }
 .files-tree-icon { width: 12px; color: var(--muted); flex: none; }
-/* A document's own icon (0413): an emoji, as wide as an icon, in its own colours. */
-.files-tree-icon.doc-icon-text { width: 14px; margin-left: -1px; align-self: center; font-size: var(--fs-12); line-height: 1; text-align: center; font-family: var(--emoji-font, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif); }
+/* A document's own icon (0413): an emoji, in its own colours, taking an icon's width (a little wider drawn, centred
+   over it), so its name starts where the others' do (0778). */
+.files-tree-icon.doc-icon-text { display: flex; justify-content: center; overflow: visible; width: 12px; align-self: center; font-size: var(--fs-12); line-height: 1; text-align: center; font-family: var(--emoji-font, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif); }
 .files-tree-file.files-selected .file-icon { color: var(--text); }
 .files-tree-folder { color: var(--muted); }
 .files-tree-file.files-selected > .files-tree-row { background: var(--selected); font-weight: 600; }

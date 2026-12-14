@@ -297,6 +297,10 @@ async function setFeature(x: FeatureRow, on: boolean) {
   featureBusy.value = x.id;
   featureError.value = null;
   try {
+    // What it needs and the workspace has off turned on with it (0778), so it works as it is turned on rather than
+    // waiting: Comments turned on turns on Annotations. Turned off, nothing else is.
+    const needed = on ? featureRows.value.filter((y) => y.scope === 'workspace' && !wanted(y) && !!x.status?.requires?.includes(y.id)) : [];
+    for (const y of needed) await props.turnFeature(y.id, true);
     await props.turnFeature(x.id, on);
   } catch (e) {
     featureError.value = S.features.failed(x.label, (e as Error).message);

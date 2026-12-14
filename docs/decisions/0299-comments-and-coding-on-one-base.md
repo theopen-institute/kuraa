@@ -5,6 +5,10 @@ changes: [0082]
 ---
 # 0299 · Comments and coding: two components on one annotations base
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0778](0778-a-testers-third-round-small-faults.md).
+<!-- /made -->
+
 Changes [0082](0082-annotations.md)'s *coding and comments together, as one component*; builds on
 [0146](0146-components-own-extension-points.md) (components' own extension points, `requires`).
 

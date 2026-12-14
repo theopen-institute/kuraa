@@ -2292,15 +2292,22 @@ export class Hub {
 
   /**
    * A workspace copied into a new folder here by `copy`, and opened, its host going on with the node the copy kept, if
-   * any. Held already: that one. Not copied: the folder taken away, and why said.
+   * any. Held already: that one. Not copied: the folder taken away, and why said. Asked again while it is being copied
+   * (Copy here… pressed twice, or from two windows): the copy under way, not an error (0778).
    */
   private copyHere(
     workspace: DeviceSource['workspace'],
     name: string,
     copy: (dir: string, id: string, tell: (p: JoinStatus) => void) => Promise<{ node?: PeerNode | undefined; backup?: string }>,
   ): Promise<{ added: HubWorkspace; backup: string | null }> {
-    return this.keptUnderWay(this.copyHereNow(workspace, name, copy));
+    const under = this.copiesUnderWay.get(workspace.id);
+    if (under) return under;
+    const copied = this.keptUnderWay(this.copyHereNow(workspace, name, copy)).finally(() => this.copiesUnderWay.delete(workspace.id));
+    this.copiesUnderWay.set(workspace.id, copied);
+    return copied;
   }
+  /** The copies here under way (copyHere), by workspace. */
+  private readonly copiesUnderWay = new Map<string, Promise<{ added: HubWorkspace; backup: string | null }>>();
 
   private async copyHereNow(
     workspace: DeviceSource['workspace'],

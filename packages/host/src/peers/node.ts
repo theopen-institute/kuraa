@@ -56,7 +56,7 @@ import { Hearing } from './hearing.js';
 import { Inbox } from './inbox.js';
 import { SpaceKeyring } from './spaceKeyring.js';
 import { SealedPacks } from './sealedPacks.js';
-import { boxKeys } from '../boxKey.js';
+import { boxKeys, xwingKeys } from '../boxKey.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
 import type { SigningKey } from '../signer.js';
@@ -671,6 +671,10 @@ export class PeerNode {
       links: () => this.links.values(),
       signingKeyNow: () => this.signingKeyNow(),
       box: () => boxKeys(this.o.keys.file),
+      xwing: () => xwingKeys(this.o.keys.file),
+      // Carriers keep epochs and lockboxes sealed against a quantum computer (0753), as they keep packs (step 4, 6).
+      sealed: () => !!this.access.policy?.sealed,
+      carries: () => !!this.access.policy?.sealed && (this.access.isServerDevice(this.myKey) || !(this.o.currentContent ?? !programsHere())),
       changed: () => this.sealedPacks.retry(),
       log: (m) => this.o.log(m),
     });

@@ -54,6 +54,17 @@ export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
 type Decided = { places?: [string, string, 'admin' | 'member'][]; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
 
+/**
+ * Where to seal for one person (Identity.sealing): their devices' box keys and X-Wing keys as their identity named them,
+ * what to seal to each device (its X-Wing key where named, else its box key: 0753), and their backup key.
+ */
+export interface Sealing {
+  boxes: string[];
+  xwings: string[];
+  seals: string[];
+  backup: string | null;
+}
+
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
   private readonly serial = serialQueue();
@@ -522,23 +533,33 @@ export class Identity {
 
   /**
    * Where to seal for each person (0073, step 2), by their identity's ID: the box key each of their signing keys is
-   * stated with now (0702: a statement as a device names it, never the device's own word), and the backup key their log
-   * names (backupKey.ts; null: none). And whose each signing key is now: a key cut or revoked is no one's.
+   * stated with now (0702: a statement as a device names it, never the device's own word), the X-Wing key their identity
+   * named for it (0753), and for each key the one to seal to (`seals`: its X-Wing key where named, else its box key);
+   * and the backup key their log names (backupKey.ts; null: none). And whose each signing key is now: a key cut or
+   * revoked is no one's; and what to seal to each key (`sealOfKey`).
    */
-  async sealing(): Promise<{ people: Map<string, { boxes: string[]; backup: string | null }>; personOfKey: Map<string, string> }> {
+  async sealing(): Promise<{ people: Map<string, Sealing>; personOfKey: Map<string, string>; sealOfKey: Map<string, string> }> {
     const list = await this.records();
     const w = await this.who(list);
     const ids = this.identities(list);
-    const people = new Map<string, { boxes: string[]; backup: string | null }>();
+    const people = new Map<string, Sealing>();
+    const sealOfKey = new Map<string, string>();
     const personOfKey = new Map<string, string>();
     for (const [key, p] of w.personOf) {
       personOfKey.set(key, p.key);
-      const e = people.get(p.key) ?? { boxes: [], backup: backupNamed(ids.get(p.key)?.events ?? []) };
+      const e = people.get(p.key) ?? { boxes: [], xwings: [], seals: [], backup: backupNamed(ids.get(p.key)?.events ?? []) };
       const box = w.boxes.get(key);
+      const xwing = w.xwings.get(key);
       if (box && !e.boxes.includes(box)) e.boxes.push(box);
+      if (xwing && !e.xwings.includes(xwing)) e.xwings.push(xwing);
+      const seal = xwing ?? box;
+      if (seal) {
+        if (!e.seals.includes(seal)) e.seals.push(seal);
+        sealOfKey.set(key, seal);
+      }
       people.set(p.key, e);
     }
-    return { people, personOfKey };
+    return { people, personOfKey, sealOfKey };
   }
 
   /** The person a device (or a signing key) is, as their identity vouched for its signing key; null if none (or revoked). */

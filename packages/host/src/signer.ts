@@ -91,7 +91,7 @@ export const sealLockbox = (epoch: EpochKey, forKey: string): Buffer => backend.
 
 /** An epoch's key opened from a lockbox with a box key; null where it does not open or is not the epoch's. */
 export const openLockboxWith = (box: SigningKey, sealed: Buffer, workspace: string, space: string, epoch: string): EpochKey | null =>
-  backend.lockboxOpen(keyName('box', box), sealed, workspace, space, epoch) ? (epoch as EpochKey) : null;
+  backend.lockboxOpen(keyName(box.publicKey.length === XWING_PUBLIC ? 'xwing' : 'box', box), sealed, workspace, space, epoch) ? (epoch as EpochKey) : null;
 
 /** A pack block's body sealed in place by an epoch's key, bound to its place. */
 export const sealBlock = (epoch: EpochKey, place: Buffer, body: Buffer): BlockSeal => backend.blockSeal(epoch, place, body);

@@ -8,7 +8,12 @@
 //   devices name their box keys, and for each reader's backup key.
 // - **Passed only among readers' devices:** a device says to each device whose person reads a space a hash of what it
 //   holds of it, and sends its records where the other's differ (as gossip.ts does for the workspace's records); it
-//   takes them only from such a device. A carrier needs none.
+//   takes them only from such a device.
+// - **Kept by carriers too, against a quantum computer** (0753): in a sealed workspace, epochs and lockboxes sealed
+//   `xwing-1` (carriable) go to and from every device, as packs do (sealedPacks.ts, 0073 step 6): a carrier (a server, a
+//   computer of full history) keeps those of the spaces its person does not read, made by a reader's key, and passes
+//   them on; a reader takes them from it as from a reader, judged by who made them (SpaceKeys). So a reader whose
+//   epoch changed while it was away takes its new key from any carrier. X25519 lockboxes still go among readers alone.
 // - **Made only when asked** (prepare): before sealing, by a reader's device. Nothing seals with them yet (step 3), so
 //   nothing asks in the app: until then they are made by the tests alone.
 import { readFile } from 'node:fs/promises';
@@ -18,7 +23,8 @@ import { serialQueue } from '../serial.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import type { Policy } from './policy.js';
-import { makeEpoch, makeLockbox, readSpaceKeyRecord, spaceDigest, spaceKeyRecordKey, SpaceKeys, type BoxPair, type SpaceKeyRecord } from './spaceKeys.js';
+import { carriable, lockboxFor, makeEpoch, makeLockbox, readSpaceKeyRecord, spaceDigest, spaceKeyRecordKey, SpaceKeys, type BoxPair, type SpaceKeyRecord } from './spaceKeys.js';
+import type { Sealing } from './identity.js';
 import type { EpochKey } from '../signer.js';
 import type { SigningKey } from '../signer.js';
 
@@ -39,6 +45,11 @@ export interface KeyringContext {
   signingKeyNow(): Promise<SigningKey>;
   /** This device's box key (boxKey.ts). */
   box(): Promise<BoxPair>;
+  /** This device's X-Wing key (boxKey.ts, 0753); null where it has none. */
+  xwing(): Promise<BoxPair | null>;
+  /** Whether the workspace is sealed (0073), and whether this device carries in it (a server, a computer of full history). */
+  sealed(): boolean;
+  carries(): boolean;
   /** Records came or were made here: what waited for a key may open now (sealedPacks.ts). */
   changed?(): void;
   log(m: string): void;
@@ -49,8 +60,9 @@ type KeysMessage = Extract<ControlMessage, { type: 'space-keys' }>;
 /** Who reads each space for sealing, and who each signing key is: worked out once for each question. */
 interface Readers {
   policy: Policy;
-  people: Map<string, { boxes: string[]; backup: string | null }>;
+  people: Map<string, Sealing>;
   personOfKey: Map<string, string>;
+  sealOfKey: Map<string, string>;
 }
 
 export class SpaceKeyring {
@@ -101,15 +113,24 @@ export class SpaceKeyring {
     return { policy, ...sealing };
   }
 
-  /** The box keys a space's key is sealed for: each reader's devices', and each reader's backup key. */
-  private sealFor(r: Readers, space: string): Set<string> {
-    const out = new Set<string>();
+  /**
+   * The keys a space's key is sealed for, by what their lockboxes name them by (lockboxFor): each reader's devices' (an
+   * X-Wing key where named, 0753, else a box key), and each reader's backup key.
+   */
+  private sealFor(r: Readers, space: string): Map<string, string> {
+    const out = new Map<string, string>();
     for (const person of r.policy.audienceReaders(space)) {
       const p = r.people.get(person);
-      for (const b of p?.boxes ?? []) out.add(b);
-      if (p?.backup) out.add(p.backup);
+      for (const s of p?.seals ?? []) out.set(lockboxFor(s), s);
+      if (p?.backup) out.set(p.backup, p.backup);
     }
     return out;
+  }
+
+  /** What opens a lockbox here: this device's box key, and its X-Wing key (0753). */
+  private async mine(): Promise<BoxPair[]> {
+    const [box, xwing] = await Promise.all([this.ctx.box(), this.ctx.xwing().catch(() => null)]);
+    return xwing ? [box, xwing] : [box];
   }
 
   private keysOf(r: Readers, space: string, records: SpaceKeyRecord[]): SpaceKeys {
@@ -141,11 +162,11 @@ export class SpaceKeyring {
       const mine = r.personOfKey.get(me.publicKey.toString('hex'));
       if (!mine || !r.policy.audienceReaders(space).has(mine)) return null;
       const want = this.sealFor(r, space);
-      const box = await this.ctx.box();
+      const boxes = await this.mine();
       const keys = this.keysOf(r, space, await this.records(space));
       const heads = keys.heads();
       const tips = keys.tips();
-      const openAll = (list: { id: string }[]) => list.map((h) => ({ id: h.id, key: this.keyOf(keys, h.id, [box]) })).filter((h): h is { id: string; key: EpochKey } => !!h.key);
+      const openAll = (list: { id: string }[]) => list.map((h) => ({ id: h.id, key: this.keyOf(keys, h.id, boxes) })).filter((h): h is { id: string; key: EpochKey } => !!h.key);
       const opened = openAll(heads);
       const openedTips = openAll(tips);
       // Its lockbox not come yet: waited for, not a new start that would leave the history behind.
@@ -161,18 +182,18 @@ export class SpaceKeyring {
         this.opened.set(epoch.id, key);
         chosen = { id: epoch.id, key, sealed: new Set() };
       } else chosen = { ...fresh[0]!, sealed: keys.sealedFor(fresh[0]!.id) };
-      for (const b of want) if (!chosen.sealed.has(b)) made.push(makeLockbox(this.ctx.workspace(), space, chosen.id, chosen.key, b, me));
+      for (const [id, b] of want) if (!chosen.sealed.has(id)) made.push(makeLockbox(this.ctx.workspace(), space, chosen.id, chosen.key, b, me));
       if ((await this.keep(made)).length) this.sayAll();
       return { epoch: chosen.id, key: chosen.key };
     });
   }
 
-  /** An epoch's key, opened with this device's box key (and `also`: a backup key in hand); null where none opens it. */
+  /** An epoch's key, opened with this device's box key or X-Wing key (and `also`: a backup key in hand); null where none opens it. */
   async open(space: string, epoch: string, also: BoxPair[] = []): Promise<EpochKey | null> {
     const known = this.opened.get(epoch);
     if (known) return known;
     const r = await this.readers();
-    return this.keyOf(this.keysOf(r, space, await this.records(space)), epoch, [await this.ctx.box(), ...also]);
+    return this.keyOf(this.keysOf(r, space, await this.records(space)), epoch, [...(await this.mine()), ...also]);
   }
 
   /**
@@ -184,8 +205,9 @@ export class SpaceKeyring {
       const r = await this.readers();
       const me = await this.ctx.signingKeyNow();
       const mine = r.personOfKey.get(me.publicKey.toString('hex'));
-      const box = await this.ctx.box();
-      const myBox = box.publicKey.toString('hex');
+      const boxes = await this.mine();
+      // Sealed to what this device's statements name (its X-Wing key where named: 0753), else its box key.
+      const mySeal = r.sealOfKey.get(me.publicKey.toString('hex')) ?? boxes[0]!.publicKey.toString('hex');
       const made: SpaceKeyRecord[] = [];
       let spaces = 0;
       for (const space of new Set((await this.records()).map((x) => x.space))) {
@@ -193,10 +215,10 @@ export class SpaceKeyring {
         const keys = this.keysOf(r, space, await this.records(space));
         let any = false;
         for (const h of new Map([...keys.heads(), ...keys.tips()].map((e) => [e.id, e])).values()) {
-          const key = this.keyOf(keys, h.id, [box, backup]);
+          const key = this.keyOf(keys, h.id, [...boxes, backup]);
           if (!key) continue;
           any = true;
-          if (!keys.sealedFor(h.id).has(myBox)) made.push(makeLockbox(this.ctx.workspace(), space, h.id, key, myBox, me));
+          if (!keys.sealedFor(h.id).has(lockboxFor(mySeal))) made.push(makeLockbox(this.ctx.workspace(), space, h.id, key, mySeal, me));
         }
         if (any) spaces++;
       }
@@ -206,26 +228,40 @@ export class SpaceKeyring {
   }
 
   /**
-   * The spaces a device's person reads that this device holds keys of, or that this device's person reads too (holding
-   * none yet: so that a device that has just learned of a space asks for what the other holds of it).
+   * What this device and another share of each space (0753), by space: `true`, all of it, where both their persons read
+   * it; `false`, what carriers keep (carriable), where in a sealed workspace one of the two does not (it may carry);
+   * none where the workspace is not sealed and they do not both read it. Of the spaces this device holds keys of, or its
+   * person reads (holding none yet: so that a device that has just learned of a space asks for what the other holds).
    */
-  private async sharedWith(device: string, r: Readers): Promise<Set<string>> {
+  private async sharedWith(device: string, r: Readers): Promise<Map<string, boolean>> {
     const person = this.ctx.personOfDevice(device);
-    const out = new Set<string>();
-    if (!person) return out;
+    const out = new Map<string, boolean>();
+    const sealed = this.ctx.sealed();
+    if (!person && !sealed) return out;
     const me = r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
-    const both = (space: string) => r.policy.audienceReaders(space).has(person);
-    for (const x of await this.records()) if (!out.has(x.space) && both(x.space)) out.add(x.space);
-    if (me) for (const space of r.policy.spaces.keys()) if (!out.has(space) && both(space) && r.policy.audienceReaders(space).has(me)) out.add(space);
+    const reads = (who: string | null | undefined, space: string) => !!who && r.policy.audienceReaders(space).has(who);
+    const share = (space: string) => {
+      if (out.has(space)) return;
+      if (reads(person, space) && reads(me, space)) out.set(space, true);
+      else if (sealed) out.set(space, false);
+    };
+    for (const x of await this.records()) share(x.space);
+    for (const space of r.policy.spaces.keys()) if (reads(me, space)) share(space);
     return out;
   }
 
-  /** Say to a device let in what this one holds of each space its person reads (a hash of each). */
+  /** What of a space's records goes between two devices: all, or what carriers keep. */
+  private async view(space: string, all: boolean): Promise<SpaceKeyRecord[]> {
+    const records = await this.records(space);
+    return all ? records : records.filter(carriable);
+  }
+
+  /** Say to a device let in what this one holds of each space they share (a hash of each). */
   async say(link: PeerLink): Promise<void> {
     if (!link.accepted || link.closed) return;
     const r = await this.readers();
     const have: Record<string, string> = {};
-    for (const space of await this.sharedWith(link.key, r)) have[space] = spaceDigest(await this.records(space));
+    for (const [space, all] of await this.sharedWith(link.key, r)) have[space] = spaceDigest(await this.view(space, all));
     if (Object.keys(have).length) link.send({ type: 'space-keys', have });
   }
 
@@ -235,21 +271,30 @@ export class SpaceKeyring {
   }
 
   /**
-   * What a device said of space keys: records, kept where they are of a space its person reads (and so passed on among
-   * readers alone), then said to the others; and what it holds, answered with this device's records where they differ,
+   * What a device said of space keys: records, kept where they are of a space this device's person reads, from a device
+   * whose person reads it too (and so passed on among readers alone), or carriable ones from any device of a sealed
+   * workspace (0753); and carriable ones of the spaces it does not read where it carries, made by a reader's key. Then
+   * said to the others. And what it holds, answered with this device's records where they differ (what the two share),
    * and with what this one holds where it is not itself an answer.
    */
   take(link: PeerLink, m: KeysMessage): Promise<void> {
     return this.serial(async () => {
       const person = this.ctx.personOfDevice(link.key);
-      if (!person) return;
+      const sealed = this.ctx.sealed();
+      if (!person && !sealed) return;
       const r = await this.readers();
-      const reads = (space: string) => r.policy.audienceReaders(space).has(person);
+      const me = r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
+      const reads = (who: string | null | undefined, space: string) => !!who && r.policy.audienceReaders(space).has(who);
+      const madeByReader = (x: SpaceKeyRecord) => reads(r.personOfKey.get(x.by), x.space);
+      const keeps = (x: SpaceKeyRecord) => {
+        if (reads(me, x.space)) return reads(person, x.space) || (sealed && carriable(x) && madeByReader(x));
+        return sealed && this.ctx.carries() && carriable(x) && madeByReader(x);
+      };
       if (m.records?.length) {
         const taken: SpaceKeyRecord[] = [];
         for (const v of m.records.slice(0, MOST_SPACE_KEY_RECORDS)) {
           const x = readSpaceKeyRecord(v);
-          if (x && x.workspace === this.ctx.workspace() && reads(x.space)) taken.push(x);
+          if (x && x.workspace === this.ctx.workspace() && keeps(x)) taken.push(x);
         }
         if ((await this.keep(taken)).length) this.sayAll();
       }
@@ -257,8 +302,11 @@ export class SpaceKeyring {
         const differ: Record<string, string> = {};
         const send: SpaceKeyRecord[] = [];
         for (const [space, digest] of Object.entries(m.have).slice(0, 10_000)) {
-          if (!/^[0-9a-f]{32}$/.test(space) || !reads(space)) continue;
-          const mine = await this.records(space);
+          if (!/^[0-9a-f]{32}$/.test(space)) continue;
+          const all = reads(person, space) && reads(me, space);
+          // Not sealed: among readers alone. Sealed: what carriers keep, where this device reads the space or carries.
+          if (!all && !(sealed && (reads(me, space) || this.ctx.carries()))) continue;
+          const mine = await this.view(space, all);
           const d = spaceDigest(mine);
           if (d === digest) continue;
           send.push(...mine);

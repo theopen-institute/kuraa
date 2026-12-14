@@ -154,7 +154,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // A link carries no secret (0050): the members are found by its own topic, and by dialling the
   // devices it names; the secret comes with the welcome.
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
-  const joinAs = { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key, ...l.through], tcp: l.hints?.tcp ?? [] };
+  const joinAs = { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key], tcp: l.hints?.tcp ?? [] };
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
   const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
   let said = '';

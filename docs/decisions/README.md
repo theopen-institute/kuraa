@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
 - [Formats and files](#formats-and-files): 40 records
 - [Reading and research](#reading-and-research): 55 records
-- [The window](#the-window): 165 records, 4 replaced
+- [The window](#the-window): 166 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 95 records, 1 replaced
@@ -205,7 +205,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress |
 | [0390](0390-folders-and-trash-on-a-tablet.md) | Folders made and things moved to the trash on a tablet, from Kuraa | done; changed by [0720](0720-files-dropped-on-a-tablets-folder.md) |
 | [0392](0392-typing-on-a-notebooks-page.md) | Typing on a notebook's page in the Devices view | done |
-| [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md) |
+| [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md), [0769](0769-no-settings-in-the-workspace-menu.md) |
 | [0465](0465-a-tablets-folder-linked-whole.md) | A tablet's folder linked whole, or the whole tablet | in progress |
 | [0511](0511-coding-pdfs.md) | Coding PDFs | in progress |
 | [0530](0530-comment-and-code-above-the-title.md) | Comment and Code above the title | done |
@@ -391,7 +391,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0567](0567-kuraa-default-in-recursive-and-literata.md) | Kuraa Default in Recursive and Literata | done |
 | [0568](0568-one-line-one-menu-one-button.md) | One line, one menu, one button | done |
 | [0574](0574-the-way-back-from-a-document-in-a-document.md) | The way back from a document in a document | done |
-| [0590](0590-settings-beside-the-workspace-name.md) | Settings beside the workspace's name | done |
+| [0590](0590-settings-beside-the-workspace-name.md) | Settings beside the workspace's name | done; changed by [0769](0769-no-settings-in-the-workspace-menu.md) |
 | [0593](0593-search-by-regular-expressions-kept-live.md) | Search by regular expressions, and what it finds kept live | done |
 | [0595](0595-a-match-shown-marked-in-the-middle.md) | A search's match shown marked, in the middle of the page | done |
 | [0608](0608-a-folder-of-a-kind-offered-its-way-back.md) | A folder of a kind is offered only its way back | done |
@@ -409,6 +409,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0728](0728-the-sidebars-button-back-at-its-foot.md) | The sidebar's button back at its foot | done |
 | [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) | A shown file's bar where the formatting bar is | done; changed by [0766](0766-fields-and-settings-for-every-file.md) |
 | [0768](0768-show-in-finder.md) | Show in Finder, from the file list's menu | done |
+| [0769](0769-no-settings-in-the-workspace-menu.md) | No Settings in the workspace's menu | done |
 
 ## Rendering, export and publishing
 
@@ -980,7 +981,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress |
 | [0402](0402-signing-out-of-a-device.md) | Signing out of a device, and several people on one | in progress; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0761](0761-a-recovery-key-of-fixed-length.md) |
 | [0415](0415-documents-imported-from-another-workspace.md) | Documents imported from another workspace | in progress |
-| [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md) |
+| [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md), [0769](0769-no-settings-in-the-workspace-menu.md) |
 | [0432](0432-published-pages-passwords-by-opaque-weighed.md) | Published pages' passwords by OPAQUE, weighed | proposed |
 | [0460](0460-epubs-a-format-shown-as-it-is.md) | EPUBs: a format shown as it is, read as a book | in progress |
 | [0465](0465-a-tablets-folder-linked-whole.md) | A tablet's folder linked whole, or the whole tablet | in progress |

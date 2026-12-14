@@ -40,13 +40,13 @@ export async function showView(page: Page, key: string): Promise<void> {
   else await page.keyboard.press('Escape');
 }
 
-/** Settings, at You (0304), from the foot of the header's menu (0429; ⚙ at the sidebar's foot before). */
+/** Settings, at You (0304): the gear beside the workspace's name (0590; the name's menu's Settings… before, 0769), then You. */
 export async function openYourSettings(page: Page): Promise<void> {
-  // The menu opened again until Settings… is clicked: a header drawn again as the page settles (the workspaces
-  // listed, say) can close it under the first click, and the item is then waited for until the test's time is up.
-  const item = page.getByTestId('context-menu').getByTestId('workspace-settings');
+  // The gear pressed again until Settings is open: a header drawn again as the page settles can lose the first click.
+  const you = page.getByTestId('settings-tab-you');
   await expect(async () => {
-    if (!(await item.isVisible())) await page.getByTestId('workspace-switcher').click();
-    await item.click({ timeout: 2_000 });
+    if (!(await you.isVisible())) await page.getByTestId('sidebar-settings').click();
+    await you.click({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
+  await expect(you).toHaveAttribute('aria-current', 'page');
 }

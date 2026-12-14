@@ -366,9 +366,10 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   await page.keyboard.press('Escape');
 
   await page.getByTestId('show-navigation').tap();
-  await page.getByTestId('workspace-switcher').tap();
-  await page.getByTestId('workspace-settings').tap();
-  await expect(page.getByTestId('settings-tab-you')).toBeVisible();
+  // The gear beside the workspace's name (0590; its menu's Settings… before, 0769), then You.
+  await page.getByTestId('sidebar-settings').tap();
+  await page.getByTestId('settings-tab-you').tap();
+  await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');
   expect(await small(page)).toEqual([]);
   // Each tab its whole name, none over the next.
   const tabs = await page.locator('.settings-nav .settings-tab').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right })));

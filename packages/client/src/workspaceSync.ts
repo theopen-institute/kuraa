@@ -102,14 +102,17 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   let layoutChosen: ((id: string) => void) | undefined;
   /** The menu as last opened lists the workspaces alone (0429: *Into ▾*): nothing to add, no Settings. */
   let workspacesOnly = false;
+  /** The menu as last opened has no Settings at its foot (0769): navigation draws its own button for it beside the menu's. */
+  let noSettings = false;
   const workspaceItems = (): MenuItem[] => {
     if (workspacesOnly) return hubItems({ chosen: layoutChosen, add: false });
     // One of the layout's checked: the place it shows (0429), so the open workspace is not checked too.
     const hubs = hubItems({ unchecked: layoutMenuItems.some((m) => m.checked), chosen: layoutChosen });
     const more = layoutMenuItems.map((m, i): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}), divided: i === 0 && hubs.length > 0 }));
     // At its foot, Settings (0429: in place of the sidebar's ⚙), opened at You (0304), whatever is open: with the
-    // layout's items, apart from the workspaces only where there are none. Not the people signed in on this device
-    // (0479): the app's People menu and Settings › You have them.
+    // layout's items, apart from the workspaces only where there are none; none where navigation has its own button
+    // for it (0769). Not the people signed in on this device (0479): the app's People menu and Settings › You have them.
+    if (noSettings) return [...hubs, ...more];
     const settings: MenuItem = { label: S.workspaceSwitcher.allSettings, run: () => ctx.openSettings({ section: 'you' }), testid: 'workspace-settings', divided: !more.length && hubs.length > 0 };
     return [...hubs, ...more, settings];
   };
@@ -150,8 +153,9 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     if (coreMenu.value && coreMenu.value === shownMenu) coreMenu.value = shownMenu = { ...shownMenu, items: workspaceItems() };
   };
   /** The workspaces' menu opened under its button, with the layout's own items below (0190, 0429); the others asked how they sync. */
-  function openWorkspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[], o?: { chosen?(id: string): void; workspacesOnly?: boolean }) {
+  function openWorkspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[], o?: { chosen?(id: string): void; workspacesOnly?: boolean; settings?: boolean }) {
     workspacesOnly = !!o?.workspacesOnly;
+    noSettings = o?.settings === false;
     layoutMenuItems = workspacesOnly ? [] : more ?? [];
     layoutChosen = o?.chosen;
     const box = at.getBoundingClientRect();

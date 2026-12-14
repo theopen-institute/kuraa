@@ -19,7 +19,8 @@ const readIn = (p: string) => {
 const doc = (path: string, content: string) => api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) });
 /** Where a row of the tree is drawn from: its indent, in pixels (a file's test id is on its row, a folder's around it). */
 const indentOf = (page: Page, testid: string) => async () =>
-  parseFloat(await page.getByTestId(testid).evaluate((e) => ((e.matches('.files-tree-row') ? e : e.querySelector('.files-tree-row')) as HTMLElement).style.paddingLeft));
+  // As drawn: the row's own style is a calc() from where the rows start (0780).
+  parseFloat(await page.getByTestId(testid).evaluate((e) => getComputedStyle((e.matches('.files-tree-row') ? e : e.querySelector('.files-tree-row')) as HTMLElement).paddingLeft));
 
 test('a folder made a section: a heading, what is in it at its indent, folded by a click; an ordinary folder again', async ({ page }) => {
   const id = Date.now().toString(36);

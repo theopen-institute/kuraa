@@ -10,6 +10,8 @@
 // - A push refused because the backup moved (another computer of theirs pushed first) is followed by the same: fetch,
 //   merge, push. Never forced.
 // - What comes in is judged as work from one of the person's own devices, this one (`bringIn`, 0115).
+// - Spaces go on it only sealed (0073, step 4c): each device's pack logs of the spaces its person reads, which its other
+//   devices take in from it as from a device of theirs (sealedPacks.ts). No space's branches are pushed.
 //
 // The repository's git config is a cache of the settings: each backup has a remote, the one already at its address or
 // one made for it (marked `remote.<name>.kuraaonline`, and taken away with it). Network calls run outside the host's
@@ -91,6 +93,11 @@ export interface BackupsOptions {
    * yet in them. The host says so on its change feed, for a page showing them to read them again.
    */
   standing?(): void;
+  /**
+   * The sealed pack logs (0073, step 4c), where this workspace syncs with its devices: this device's own put on each
+   * backup (the refspecs that push them), and those a backup holds taken in once fetched (to BACKUP_PACKS here).
+   */
+  packs?(): { put(): Promise<string[]>; take(remote: string): Promise<void> } | null;
 }
 
 /** An address as a remote's name: github.com/ada/notes → online-ada-notes. */
@@ -99,6 +106,9 @@ export function backupName(url: string): string {
   const slug = tail.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   return `online-${slug || 'copy'}`;
 }
+
+/** A backup's sealed pack logs (0073, step 4c; sealedPacks.ts' PACKS and BACKUP_PACKS): fetched here, never into a branch. */
+const PACKS_SPEC = (remote: string) => `+refs/kuraa/packs/*:refs/kuraa/backup-packs/${remote}/*`;
 
 /** How long one fetch or push may take. */
 const NETWORK_MS = 10 * 60_000;
@@ -427,16 +437,20 @@ export class Backups {
     this.standing();
     try {
       let said = '';
+      // The sealed pack logs (0073, step 4c): taken from it, and this device's own put on it, beside the branches.
+      const packs = this.o.packs?.() ?? null;
       for (let i = 0; i < TRIES; i++) {
         if (fetchFirst || i > 0) {
-          const f = await this.o.git.fetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`], this.network());
+          const f = await this.o.git.fetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`, ...(packs ? [PACKS_SPEC(remote)] : [])], this.network());
           if (!f.ok) return fail(gitSays(f));
           said = await this.o.bringIn(remote);
+          if (packs) await packs.take(remote).catch((e: Error) => this.o.log(`backup ${name}: its sealed pack logs not taken: ${e.message}`));
         }
         // Which commits the branches are at, read in turn with commits and merges; the push itself holds up no saving.
         const refs = await this.o.serial(() => this.o.git.refs('refs/heads/'));
         const specs = refs.map((r) => `${r.oid}:${r.name}`);
         if (!specs.length) return null;
+        if (packs) specs.push(...(await packs.put().catch((e: Error) => (this.o.log(`backup ${name}: its sealed pack logs not put on it: ${e.message}`), []))));
         const p = await this.o.git.push(remote, specs, this.network());
         const rejected = p.out.split('\n').filter((l) => l.startsWith('!'));
         if (p.ok && !rejected.length) {

@@ -186,7 +186,7 @@ declare module 'corestore' {
     ready(): Promise<void>;
     append(blocks: Buffer | Buffer[]): Promise<unknown>;
     /** `wait: false`: null where the block is not here; `timeout` (ms): a peer waited for that long at most. */
-    get(index: number, opts?: { wait?: boolean; timeout?: number }): Promise<Buffer | null>;
+    get(index: number, opts?: { wait?: boolean; timeout?: number; raw?: boolean }): Promise<Buffer | null>;
     update(opts?: { wait?: boolean }): Promise<boolean>;
     /** Whether the block (or each of `start`..`end`) is held here. */
     has(start: number, end?: number): Promise<boolean>;

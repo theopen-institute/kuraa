@@ -17,6 +17,11 @@
 // log's signer (CARRY_MOST), lets go of a log whose signer reads its space no more, and clears what the log's own
 // device says it keeps no more (its older snapshot).
 //
+// A **personal backup** on a git server (step 4c) holds each of its person's devices' own logs as git holds anything,
+// unable to read them: under `refs/kuraa/packs/<space>/<log>`, a commit of the log's binding and the blocks its device
+// keeps, each as Hypercore stores it, sealed (`blocks/<index>`). The same block is the same blob, so a backup is sent only
+// what it lacks. A device reading the backup takes each log in as it takes one carried on a link, from where it left it.
+//
 // Each block is sealed in Hypercore's place for it (its `encryption` provider), as 0073's spike had it: in the padding
 // Hypercore leaves before each block, the epoch's name (32 bytes), a random nonce (24) and XChaCha20-Poly1305's tag
 // (16); the log's key and the block's index its associated data, so a block opens only where it was written. A carrier
@@ -29,7 +34,7 @@ import Corestore, { type Core, type Encryption } from 'corestore';
 import { packLogText } from '@kuraa-writer/kernel/signed';
 import { randomBytes } from '../crypto.js';
 import { writePrivate, type KeyPair } from '../keys.js';
-import type { Repository } from '../repository.js';
+import type { Entry, Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
 import { SPACES } from '../spaces.js';
 import type { Identity } from './identity.js';
@@ -39,6 +44,15 @@ import type { SpaceKeyring } from './spaceKeyring.js';
 
 /** Where the packs of another device's log are taken to: `<signing key>/<space>/heads/<branch>`. Hidden from every fetch. */
 export const SEALED_SPACES = 'refs/kuraa/sealed-spaces/';
+
+/** A device's own logs as a personal backup holds them (0073, step 4c): `<space>/<log key>`, here and there. Hidden from every fetch. */
+export const PACKS = 'refs/kuraa/packs/';
+/** Where the logs a personal backup holds are fetched to: `<remote>/<space>/<log key>`. Hidden from every fetch. */
+export const BACKUP_PACKS = 'refs/kuraa/backup-packs/';
+/** Who made a backup's commit of a log: no one's name, and no time, so that the same log makes the same commit. */
+const NO_ONE = { name: 'Kuraa', email: 'kuraa@kuraa.invalid', time: 0, zone: '+0000' };
+/** How many blocks are written to git at once, as a backup's are put there (1 MiB each). */
+const BLOCKS_AT_ONCE = 32;
 
 /** The most a carrier keeps of one signer's logs (0073, step 4: a flood costs its maker alone): 20 GiB. */
 export const CARRY_MOST = 20 * 1024 ** 3;
@@ -181,6 +195,12 @@ export interface SealedPacksContext {
 
 type LogsMessage = Extract<ControlMessage, { type: 'pack-logs' }>;
 
+/** A log's blocks where they are read from (its core, or a backup): how many there are, and one opened, or null where it is not there. */
+interface Blocks {
+  length: number;
+  get(index: number): Promise<Buffer | null>;
+}
+
 /** A snapshot in a log: its envelope's index, its data blocks, and (this device's own) its bytes. */
 export interface Snapshot {
   at: number;
@@ -220,6 +240,8 @@ export class SealedPacks {
   private readonly writing = serialQueue();
   private readonly reading = new Map<string, Promise<void>>();
   private readonly again = new Set<string>();
+  /** Logs a personal backup holds, by their key: the backup's commit of each, read before the log's core (step 4c). */
+  private readonly backed = new Map<string, string>();
   private closed = false;
 
   constructor(private readonly ctx: SealedPacksContext) {}
@@ -608,6 +630,12 @@ export class SealedPacks {
     const state = await this.load();
     const entry = state.theirs[coreKey];
     if (!entry) return;
+    // What a personal backup holds of it first (step 4c): it may hold what no device met now does.
+    const backed = this.backed.get(coreKey);
+    if (backed) {
+      this.backed.delete(coreKey);
+      await this.takeFrom(entry, await this.backupBlocks(entry.binding, backed));
+    }
     let core = this.cores.get(coreKey);
     if (!core) {
       core = (await this.core(entry.binding, false)).core;
@@ -619,26 +647,32 @@ export class SealedPacks {
     let waited: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([core.update({ wait: true }).catch(() => false), new Promise((r) => (waited = setTimeout(r, UPDATE_WAIT)))]);
     clearTimeout(waited);
+    const c = core;
+    await this.takeFrom(entry, { length: c.length, get: (i) => c.get(i, { timeout: 30_000 }) });
+  }
+
+  /** A log's packs taken in from where this device left it, as far as `blocks` holds them, each once the commits it builds on are here. */
+  private async takeFrom(entry: State['theirs'][string], blocks: Blocks): Promise<void> {
     const git = this.ctx.git();
     // Said to have a snapshot past what is read here: read from it, the packs before it never fetched.
-    if (entry.latest !== undefined && entry.latest > entry.taken && entry.latest < core.length) {
-      const head = await core.get(entry.latest, { timeout: 30_000 });
+    if (entry.latest !== undefined && entry.latest > entry.taken && entry.latest < blocks.length) {
+      const head = await blocks.get(entry.latest);
       if (!head) return;
       if (readEnvelope(head)?.kind === 'snapshot') entry.taken = entry.latest;
       delete entry.latest;
       await this.save();
     } else if (entry.latest !== undefined && entry.latest <= entry.taken) delete entry.latest;
-    while (!this.closed && entry.taken < core.length) {
-      const head = await core.get(entry.taken, { timeout: 30_000 });
+    while (!this.closed && entry.taken < blocks.length) {
+      const head = await blocks.get(entry.taken);
       if (!head) return;
       const envelope = readEnvelope(head);
       if (!envelope) throw new Error(`block ${entry.taken} of a log is no pack's envelope`);
-      if (entry.taken + 1 + envelope.blocks > core.length) return;
+      if (entry.taken + 1 + envelope.blocks > blocks.length) return;
       // It waits until the commits it builds on have come, from its own log or another's.
       for (const oid of envelope.builds) if (!(await git.has(oid))) return;
       const parts: Buffer[] = [];
       for (let i = 1; i <= envelope.blocks; i++) {
-        const b = await core.get(entry.taken + i, { timeout: 30_000 });
+        const b = await blocks.get(entry.taken + i);
         if (!b) return;
         parts.push(b);
       }
@@ -649,10 +683,126 @@ export class SealedPacks {
       entry.taken += 1 + envelope.blocks;
       await this.save();
       if (envelope.kind === 'snapshot') {
-        await this.clear(core, entry.snapshots!);
+        const core = this.cores.get(entry.binding.core);
+        if (core) await this.clear(core, entry.snapshots!);
         this.sayAll();
       }
     }
+  }
+
+  /**
+   * This device's own logs put on a personal backup (step 4c): for each, a commit of its binding (with where its latest
+   * snapshot is) and the blocks it keeps, each as its core stores it, sealed, on `refs/kuraa/packs/<space>/<log>` here.
+   * The refspecs that push them, forced: each is this device's alone, and drops what its log no longer keeps.
+   */
+  backupRefs(): Promise<string[]> {
+    return this.writing(async () => {
+      if (this.closed || this.ctx.closing()) return [];
+      const state = await this.load();
+      const repo = this.ctx.git();
+      const specs: string[] = [];
+      for (const [space, mine] of Object.entries(state.mine)) {
+        if (!mine.binding.core) continue;
+        const { core } = await this.core(mine.binding, true);
+        const ref = `${PACKS}${space}/${mine.binding.core}`;
+        const before = await repo.commitAt(ref);
+        const there = new Map((before ? await repo.list(`${before}:blocks`, { mayFail: true }) : []).map((e) => [e.path, e.oid]));
+        const edits = new Map<string, Entry | null>();
+        const kept = new Set<string>();
+        let fresh: { path: string; raw: Buffer }[] = [];
+        const write = async () => {
+          const oids = await repo.writeBlobs(fresh.map((f) => f.raw), this.ctx.stateDir());
+          fresh.forEach((f, i) => edits.set(`blocks/${f.path}`, { mode: '100644', oid: oids[i]! }));
+          fresh = [];
+        };
+        for (let i = 0; i < core.length; i++) {
+          if (!(await core.has(i))) continue;
+          const path = String(i);
+          kept.add(path);
+          if (there.has(path)) continue;
+          const raw = await core.get(i, { raw: true, wait: false });
+          if (!raw) continue;
+          fresh.push({ path, raw: Buffer.from(raw) });
+          if (fresh.length >= BLOCKS_AT_ONCE) await write();
+        }
+        if (fresh.length) await write();
+        for (const path of there.keys()) if (!kept.has(path)) edits.set(`blocks/${path}`, null);
+        const latest = mine.snapshots?.at(-1)?.at;
+        const said: Said = latest === undefined ? mine.binding : { ...mine.binding, snapshot: latest };
+        edits.set('binding.json', { mode: '100644', oid: await repo.writeBlob(JSON.stringify(said)) });
+        const tree = await repo.writeTree(before, edits, this.ctx.stateDir());
+        const commit = await repo.writeCommit({ tree, parents: [], message: 'A sealed pack log\n', author: NO_ONE, committer: NO_ONE, gitSigns: false });
+        if (commit !== before) await repo.setRef(ref, commit);
+        specs.push(`+${ref}:${ref}`);
+      }
+      return specs;
+    });
+  }
+
+  /**
+   * The logs a personal backup holds, as fetched to `refs/kuraa/backup-packs/<remote>/` (step 4c): each judged as a
+   * log said by a device is (bound to the signing key of someone who reads its space, which this device's person reads
+   * too), then read from where this device left it, its blocks opened here by the space's keys.
+   */
+  async fromBackup(remote: string): Promise<void> {
+    if (this.closed || this.ctx.carrier()) return;
+    const repo = this.ctx.git();
+    const prefix = `${BACKUP_PACKS}${remote}/`;
+    const refs = await repo.refs(prefix);
+    if (!refs.length) return;
+    const r = await this.readers();
+    const me = (await this.ctx.signingKeyNow()).publicKey.toString('hex');
+    const mine = r.personOfKey.get(me);
+    const state = await this.load();
+    let changed = false;
+    const found: string[] = [];
+    for (const { name, oid } of refs.slice(0, 10_000)) {
+      const m = /^([0-9a-f]{32})\/([0-9a-f]{64})$/.exec(name.slice(prefix.length));
+      if (!m) continue;
+      let v: unknown;
+      try {
+        v = JSON.parse((await repo.fileAt(oid, 'binding.json'))?.toString('utf8') ?? '');
+      } catch {
+        continue;
+      }
+      const b = readBinding(this.ctx.workspace(), v);
+      if (!b || b.space !== m[1] || b.core !== m[2] || b.by === me || Object.values(state.mine).some((x) => x.binding.core === b.core)) continue;
+      if (!r.reads(mine, b.space) || !r.reads(r.personOfKey.get(b.by), b.space)) continue;
+      const latest = saidSnapshot(v);
+      const known = state.theirs[b.core];
+      if (!known) {
+        state.theirs[b.core] = latest === undefined ? { binding: b, taken: 0 } : { binding: b, taken: 0, latest };
+        changed = true;
+      } else if (latest !== undefined && latest > known.taken && latest > (known.latest ?? -1)) {
+        known.latest = latest;
+        changed = true;
+      }
+      this.backed.set(b.core, oid);
+      found.push(b.core);
+    }
+    if (changed) await this.save();
+    for (const core of found) this.read(core);
+  }
+
+  /** A log's blocks as a backup's commit of it holds them, each opened by the space's keys where it was written (its log, its index). */
+  private async backupBlocks(binding: PackLogBinding, commit: string): Promise<Blocks> {
+    const repo = this.ctx.git();
+    const oids = new Map<number, string>();
+    for (const e of await repo.list(`${commit}:blocks`, { mayFail: true })) if (e.type === 'blob' && /^(0|[1-9]\d{0,9})$/.test(e.path)) oids.set(Number(e.path), e.oid);
+    const length = [...oids.keys()].reduce((n, i) => Math.max(n, i + 1), 0);
+    const sealing = new SpaceSealing((epoch) => this.ctx.keyring.open(binding.space, epoch));
+    const at = { key: Buffer.from(binding.core, 'hex') };
+    return {
+      length,
+      get: async (i) => {
+        const oid = oids.get(i);
+        if (!oid) return null;
+        const block = Buffer.from(await repo.read(oid));
+        if (block.length < sealing.padding()) throw new Error(`block ${i} of a log on a backup is cut short`);
+        await sealing.decrypt(i, block, at);
+        return block.subarray(sealing.padding());
+      },
+    };
   }
 
   /** A pack taken in as a fetched one is (packs.ts, fetchPack): apart, checked, kept; then its branches set on the log's refs. */

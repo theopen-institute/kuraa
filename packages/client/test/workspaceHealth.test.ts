@@ -94,19 +94,21 @@ describe('a workspace’s health', () => {
     expect(healthLines(facts(), NOW)).toEqual([]);
   });
 
-  it('says no whole copy known as failing, and where the whole history is kept only in the all-well line (0756, 0771)', () => {
+  it('says no whole copy known as failing where a device relies on one, and where the whole history is kept only in the all-well line (0756, 0771)', () => {
     type Whole = NonNullable<WorkspaceHealthInfo['wholeCopies']>;
     const withWhole = (w: Whole) => facts({ counted: { ...counted(), wholeCopies: w } });
     const laptop = { name: 'Laptop', here: false, server: false, said: NOW };
     const here = { name: 'This one', here: true, server: false, said: null };
-    expect(healthLines(withWhole({ devices: 2, known: [] }), NOW).map((l) => l.level)).toEqual(['failing']);
+    // None known, failing only where a device let past versions go, relying on one (0771).
+    expect(healthLines(withWhole({ relying: 1, devices: 2, known: [] }), NOW).map((l) => l.level)).toEqual(['failing']);
+    expect(healthLines(withWhole({ relying: 0, devices: 2, known: [] }), NOW)).toEqual([]);
     // One whole copy others rely on is no warning: said quietly where all is well.
-    expect(healthLines(withWhole({ devices: 3, known: [laptop] }), NOW)).toEqual([]);
-    expect(healthLines(withWhole({ devices: 2, known: [here] }), NOW)).toEqual([]);
-    expect(allWell(withWhole({ devices: 2, known: [here] }))).toContain(S.health.wholeKept(S.health.thisDevice));
-    expect(allWell(withWhole({ devices: 3, known: [here, { ...laptop, server: true }] }))).toContain(S.health.wholeKept(`${S.health.thisDevice} and Laptop`));
+    expect(healthLines(withWhole({ relying: 0, devices: 3, known: [laptop] }), NOW)).toEqual([]);
+    expect(healthLines(withWhole({ relying: 0, devices: 2, known: [here] }), NOW)).toEqual([]);
+    expect(allWell(withWhole({ relying: 0, devices: 2, known: [here] }))).toContain(S.health.wholeKept(S.health.thisDevice));
+    expect(allWell(withWhole({ relying: 0, devices: 3, known: [here, { ...laptop, server: true }] }))).toContain(S.health.wholeKept(`${S.health.thisDevice} and Laptop`));
     // One device alone: nothing to say of where its history is.
-    expect(allWell(withWhole({ devices: 1, known: [here] }))).not.toContain(S.health.wholeKept(S.health.thisDevice));
+    expect(allWell(withWhole({ relying: 0, devices: 1, known: [here] }))).not.toContain(S.health.wholeKept(S.health.thisDevice));
   });
 
   it('is seen by the owner and admins, and by anyone where there is no policy or no syncing', () => {

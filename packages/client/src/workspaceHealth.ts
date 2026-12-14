@@ -83,8 +83,9 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   else if (past?.checked?.unanswered) out.push({ level: 'delayed', text: S.health.pastUnanswered(past.checked.unanswered, at(past.checked.at)) });
   if (past?.lacking) out.push({ level: 'failing', text: S.health.pastLacking(past.lacking.versions, at(past.lacking.at)) });
   const whole = f.counted?.wholeCopies;
-  // One whole copy is not warned of (0771): only where they are, in the all-well line.
-  if (whole && !whole.known.length) out.push({ level: 'failing', text: S.health.noWholeCopy });
+  // None known is failing only where a device let past versions go (0771), relying on one; one whole copy is not warned
+  // of, only said where it is, in the all-well line.
+  if (whole && !whole.known.length && whole.relying > 0) out.push({ level: 'failing', text: S.health.noWholeCopy });
   // What could not carry it to how this version has it (0754): tried again as it next opens.
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));

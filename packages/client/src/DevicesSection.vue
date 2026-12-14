@@ -288,6 +288,7 @@ const noContact = (i: Info) =>
     :hub-workspace="hubWorkspace"
     :in-workspace="info.people?.servers?.map((s) => s.key) ?? []"
     :handed="handed.map((s) => s.key)"
+    :sealed="!!info.people?.sealed"
     @handed="handOver"
     @close="addingServer = false"
   />

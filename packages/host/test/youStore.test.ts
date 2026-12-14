@@ -8,6 +8,8 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa-writer/formats';
 import { createPerson, PersonKeys, personFile, readPerson, youOf, type Person } from '../src/peers/person.js';
+import { bootedAt } from '../src/processLock.js';
+import { readSignedSince } from '../src/settingsSigned.js';
 import { YouKeeper } from '../src/youStore.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import { Git } from '../src/git.js';
@@ -94,7 +96,7 @@ describe('your settings’ workspace (0205)', () => {
     const k = computer(ada, 'one');
     const dir = (k as unknown as { o: { dir: string } }).o.dir;
     // Another process here (this one's parent, alive) holds it: the page keeps your settings meanwhile.
-    writeFileSync(`${dir}.lock`, String(process.ppid));
+    writeFileSync(`${dir}.lock`, `${process.ppid} ${bootedAt()}\n`);
     await k.start();
     expect(await k.read()).toBeNull();
     await expect(k.change({ name: 'Ada' })).rejects.toMatchObject({ status: 404 });
@@ -134,7 +136,7 @@ describe('your settings’ workspace (0205)', () => {
     expect(dev.readOnly).toBe(true);
     expect(existsSync(`${dir}.lock`) ? readFileSync(`${dir}.lock`, 'utf8') : '').not.toContain(String(process.pid));
     // Another process: read while a live one holds the lock, then kept once that one is gone.
-    writeFileSync(`${dir}.lock`, String(process.ppid));
+    writeFileSync(`${dir}.lock`, `${process.ppid} ${bootedAt()}\n`);
     const second = reader(false);
     await second.start();
     expect(second.readOnly).toBe(true);
@@ -272,8 +274,8 @@ describe('your settings’ workspace (0205)', () => {
       await until(async () => (await call('/hub/api/you')).status === 200, 20_000, 'the hub to keep your settings');
       const changed = await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { name: 'Ada', color: '#30a46c' } }) });
       expect(await changed.json()).toEqual({ settings: { name: 'Ada', color: '#30a46c' } });
-      const filled = await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { name: 'Other', featuresHidden: ['search'] }, fill: true }) });
-      expect(await filled.json()).toEqual({ settings: { name: 'Ada', color: '#30a46c', featuresHidden: ['search'] } });
+      const filled = await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { name: 'Other', editorsOff: ['search'] }, fill: true }) });
+      expect(await filled.json()).toEqual({ settings: { name: 'Ada', color: '#30a46c', editorsOff: ['search'] } });
       expect((await call('/hub/api/you', { method: 'PATCH', body: '{}' })).status).toBe(400);
       expect(((await (await call('/hub/api/workspaces')).json()) as { workspaces: unknown[] }).workspaces).toEqual([]);
       // The theme you chose, a setting of yours (0471, step 5); your own themes, at their routes.
@@ -363,24 +365,24 @@ describe('your settings’ workspace (0205)', () => {
       e[key] = { value, at };
       writeFileSync(file, JSON.stringify(e));
     };
-    // From before: unsigned, taken while no time is known; signed again as the time is first said.
-    write('credential:online/old', 'sealed-old', 1000);
-    write('email', 'ada@example.org', 1000);
-    expect((await k.sealed())!.sealed).toEqual({ 'online/old': 'sealed-old' });
-    expect(await k.read()).toEqual({ email: 'ada@example.org' });
+    // From before 0673 (or a server device's), unsigned: not taken, nor signed again as this computer's.
+    write('credential:online/old', 'sealed-unsigned', 1000);
+    write('email', 'eve@example.org', 1000);
+    expect((await k.sealed())!.sealed).toEqual({});
+    expect(await k.read()).toEqual({});
     await k.signAgain();
-    expect(JSON.parse(readFileSync(file, 'utf8')).email).toMatchObject({ value: 'ada@example.org', by: mine.publicKey.toString('hex') });
-    const since = (await k.signedSince())!;
+    expect(JSON.parse(readFileSync(file, 'utf8')).email).toEqual({ value: 'eve@example.org', at: 1000 });
+    // The times your computers sign from, said: kept here, and in the store.
+    const since = (await readSignedSince(join(folder, 'person.json')))!;
     expect(since).toBeGreaterThan(1000);
     expect(existsSync(join(folder, 'settings-signed.json'))).toBe(true);
-    expect(JSON.parse(readFileSync(file, 'utf8'))['credential:online/old'].value).toMatchObject({ sealed: 'sealed-old', by: mine.publicKey.toString('hex') });
     // Sealed here: signed, taken.
-    await k.changeSealed({ sealed: { 'online/now': 'sealed-now' } });
+    await k.changeSealed({ sealed: { 'online/old': 'sealed-old', 'online/now': 'sealed-now' } });
     await k.changeServers({ ['ab'.repeat(32)]: 'sealed-server' });
     expect((await k.sealed())!.sealed).toEqual({ 'online/old': 'sealed-old', 'online/now': 'sealed-now' });
     expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
     // Your settings themselves (0673): signed by this computer as it changes them.
-    expect(await k.change({ name: 'Ada', color: '#30a46c' })).toEqual({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' });
+    expect(await k.change({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' })).toEqual({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' });
     expect(JSON.parse(readFileSync(file, 'utf8')).name).toMatchObject({ value: 'Ada', by: mine.publicKey.toString('hex') });
     // What it took, kept beside its keys (0673), as your settings are read.
     await k.signAgain();
@@ -413,7 +415,7 @@ describe('your settings’ workspace (0205)', () => {
     // Nor is the time moved by the store: this computer keeps the earliest it saw.
     write('settings-signed', null, later);
     write('settings-all-signed', null, later);
-    expect(await k.signedSince()).toBe(since);
+    expect(await readSignedSince(join(folder, 'person.json'))).toBe(since);
     expect(await k.read()).toEqual({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' });
   });
 });

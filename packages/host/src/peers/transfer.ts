@@ -64,6 +64,8 @@ export interface TransferContext {
   fullHistory?(): boolean;
   /** Whether another device may be a whole copy: a server that reads, or a person's device, whose mode it alone knows. */
   mayBeWholeCopy?(device: string): boolean;
+  /** Whether this device is withheld the workspace's branches (0757: a server of a sealed workspace), and fetches none. */
+  branchesWithheld(): boolean;
 }
 
 /** What past versions need of the sealed pack logs (0756, step 8; sealedPacks.ts). */
@@ -303,7 +305,9 @@ export class GitTransfer {
    */
   fetch(remote: string, o: { progress?: (said: string) => void } = {}): Promise<boolean> {
     const spaces = this.ctx.spacesSealedOnly() ? [] : [`+${SPACES}*:${PEER_SPACES}${remote}/*`];
-    return this.queueFetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`, ...spaces], o.progress);
+    const heads = this.ctx.branchesWithheld() ? [] : [`+refs/heads/*:refs/remotes/${remote}/*`];
+    if (!heads.length && !spaces.length) return Promise.resolve(true);
+    return this.queueFetch(remote, [...heads, ...spaces], o.progress);
   }
 
   /**
@@ -312,6 +316,8 @@ export class GitTransfer {
    * other refs, so the two never touch the same ones.
    */
   fetchData(remote: string): Promise<boolean> {
+    // None on a server of a sealed workspace, which carries them sealed (0757).
+    if (this.ctx.branchesWithheld()) return Promise.resolve(true);
     return this.queueFetch(remote, [dataRefspec(remote)]);
   }
 

@@ -38,6 +38,8 @@ export interface HellosContext {
   sealed(): boolean;
   /** The spaces a device's person may read, and whether to tell it where to reach others (access.ts). */
   spaceHeads(device: string, listed?: Ref[]): Promise<Record<string, string>>;
+  /** Whether a device is told none of the workspace's branches (0757: a server of a sealed workspace). */
+  withholdsBranches(device: string): boolean;
   hintsFrom(device: string): boolean;
   /** How to reach this device (network.ts). */
   relayOffered(): string | null;
@@ -96,7 +98,8 @@ export class Hellos {
       // Room protocol 0 where it edits nothing live (the notes host's, 0601): no device sends it a room's changes.
       rooms: this.ctx.rooms() ? ROOM_PROTOCOL : 0,
       // Its branches, only to a device it is paired with (0071): anyone on the local network can connect.
-      ...(paired ? { heads: same?.heads ?? (await this.ctx.heads()) } : {}),
+      // None to a server of a sealed workspace, which carries them sealed (0757).
+      ...(paired ? { heads: this.ctx.withholdsBranches(link.key) ? {} : (same?.heads ?? (await this.ctx.heads())) } : {}),
       // That it serves packs of its own (packs.ts, 0227).
       ...(paired ? { packs: 1 } : {}),
       // That it serves no git protocol, where it has no git program (a phone): fetched from by packs alone (0263).
@@ -107,7 +110,8 @@ export class Hellos {
       ...(paired && this.ctx.wake() ? { wake: this.ctx.wake()! } : {}),
       // The spaces its person may read, as this device has them (0066): fetched when they differ.
       ...(paired ? { spaces: await this.ctx.spaceHeads(link.key, same?.spaces) } : {}),
-      ...(paired ? { data: same?.data ?? (await this.ctx.dataRefs()) } : {}),
+      // Nor its shelves, which it carries sealed too (0757).
+      ...(paired ? { data: this.ctx.withholdsBranches(link.key) ? {} : (same?.data ?? (await this.ctx.dataRefs())) } : {}),
       // For members only: how to reach this device besides the DHT (a device not known yet learns
       // nothing of it): the relay it offers and whether it is on a public address, the relays named in
       // its settings, where it takes TCP (a server), and its DHT node to start from.

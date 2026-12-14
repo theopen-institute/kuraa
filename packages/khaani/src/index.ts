@@ -16,8 +16,8 @@ import { COMMIT_LINE, contribute, defineHost, route, WORKSPACE_INDEX_SERVICE, ty
 import { foldMap, linksPointed, pathRetitled } from './codes.js';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
-import { bodyFor, DATE_FIELD, dateFields, datedBy, datesSaid, isKind, KIND, KIND_FIELD, LOCATION_FIELD, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project, type ProjectLibrary } from './method.js';
-import { COPY_KINDS, TAKE_DATES, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAP_NAME, FOLD_MAP, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT, WRITTEN_FROM } from './routes.js';
+import { bodyFor, DATE_FIELD, dateFields, datedBy, datesSaid, isKind, KIND, KIND_FIELD, LOCATION_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project, type ProjectLibrary } from './method.js';
+import { COPY_KINDS, TAKE_DATES, MAKE_PROJECT, MAP_CODE, MAP_NAME, FOLD_MAP, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT, WRITTEN_FROM } from './routes.js';
 import { ProjectWords } from './wordlog.js';
 import { arrange } from './arrange.js';
 import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
@@ -248,13 +248,10 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
   const from = project.kindsFrom;
   const said = from ? unkinded.filter((u) => kindFrom(u.fields, from)).length : 0;
   const copy: Step[] = said && from ? [{ id: `copy:${from.field}`, text: `${said} ${said === 1 ? 'document says its' : 'documents say their'} kind in “${from.field}”`, about: project.folder, label: 'Copy their kinds', action: { copy: from.field } }] : [];
-  // Documents whose kind is still in the field that said it before 0597, moved to the new one at a click.
-  const old = unkinded.filter((u) => isKind(u.fields[OLD_KIND_FIELD]?.[0])).length;
-  const move: Step[] = old ? [{ id: `move:${OLD_KIND_FIELD}`, text: `${old} ${old === 1 ? 'document says its' : 'documents say their'} kind in “${OLD_KIND_FIELD}”, now “${KIND_FIELD}”`, about: project.folder, label: `Move to “${KIND_FIELD}”`, action: { move: OLD_KIND_FIELD } }] : [];
   // Observations not dated whose other field says when (0602: an import's `created-time`): dated from the likeliest at a click.
   const dateField = dateFields(done.documents)[0];
   const dates: Step[] = dateField ? [{ id: `dates:${dateField.field}`, text: `${dateField.documents} ${dateField.documents === 1 ? 'observation has' : 'observations have'} no date, and “${dateField.field}” says ${dateField.documents === 1 ? 'one' : 'theirs'}`, about: project.folder, label: `Date ${dateField.documents === 1 ? 'it' : 'them'} so`, action: { dates: dateField.field } }] : [];
-  const steps: Step[] = [...move, ...copy, ...dates, ...done.steps];
+  const steps: Step[] = [...copy, ...dates, ...done.steps];
   return { documents: done.documents, steps, unkinded };
 }
 
@@ -537,19 +534,6 @@ export const khaaniFeature = defineHost({
           if (changes.length) await ctx.setHeaders(changes, { message: `Khaani kinds copied from “${body.from.field}” into ${changes.length} ${changes.length === 1 ? 'document' : 'documents'}`, by: person });
           ctx.tell({ changed: true });
           return { copied: changes.length };
-        })),
-        route(MOVE_KINDS, ({ body, person }) => one(async () => {
-          const folder = folderParam(body.folder);
-          const text = await ctx.read(projectFileOf(folder));
-          if (text === null) throw routeError('not-found', `${folder || 'The top level'} is not a Khaani project`);
-          const { unkinded } = await projectOf(ctx, readProject(folder, text));
-          const changes = unkinded.flatMap((u) => {
-            const kind = u.fields[OLD_KIND_FIELD]?.[0];
-            return isKind(kind) ? [{ path: u.path, fields: { [KIND_FIELD]: kind, [OLD_KIND_FIELD]: null } }] : [];
-          });
-          if (changes.length) await ctx.setHeaders(changes, { message: `Khaani kinds moved from “${OLD_KIND_FIELD}” to “${KIND_FIELD}” in ${changes.length} ${changes.length === 1 ? 'document' : 'documents'}`, by: person });
-          ctx.tell({ changed: true });
-          return { moved: changes.length };
         })),
         route(TAKE_DATES, ({ body, person }) => one(async () => {
           const project = await projectAt(folderParam(body.folder));

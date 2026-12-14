@@ -1,7 +1,7 @@
 // A hub: one server, one address and token, for workspaces (see
 // docs/decisions/0029-hub.md and 0030-one-kind-of-server.md). Every server is
-// one: `kuraa-host --workspaces <folder>` holds many and lets people add more;
-// `kuraa-host --dir <folder>` holds that one folder, and nothing is added.
+// one: `kuraa --workspaces <folder>` holds many and lets people add more;
+// `kuraa --dir <folder>` holds that one folder, and nothing is added.
 //
 // The hub runs a host for each of its workspaces, inside this process, each on
 // a loopback port of its own, and passes `/w/<id>/…` to it (HTTP and the
@@ -72,7 +72,7 @@ import { HubYours } from './hub-yours.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
-import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, madeByKuraa, moveHistoryHome, moveOutIfFree, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
+import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, moveHistoryHome, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import type { ClaimShown } from './peers/members.js';
 import type { SecretPair } from './keys.js';
@@ -234,10 +234,10 @@ export interface HubOptions {
    */
   personFile?: string;
   /**
-   * Where the system's search keeps its record, and whose documents it holds (0402; 0479: each person's own, in their
-   * data, their documents given as theirs). Default: beside the list; whose, the hub's person's (`people`).
+   * Whose documents the system's search holds (0402; 0479: each person's own, their documents given as theirs).
+   * Default: the hub's person's (`people`).
    */
-  systemSearch?: { file: string; owner: string };
+  systemSearch?: { owner: string };
   /** false: no new workspace is made here (0170: a server device holds what its person is in, or joins by a link). */
   create?: boolean;
   /** What this hub's devices are called in workspaces they join or copy (0170: a server device, not the computer's own name, which its server has). */
@@ -373,6 +373,8 @@ export interface Entry {
 const CLOSING = 'Kuraa is closing: try again once it has started again';
 /** Why a listed workspace is not open, where its folder is not where the list has it (0151; 0700 step 3: asked after). */
 const GONE = 'Its folder is gone';
+/** A page published from a sealed workspace, asked of its server (0757): made by a reader's server device, while one runs. */
+const SEALED_PAGE = 'This page is shown while someone who reads it is signed in to this server. Try again later.';
 /** How long the other workspaces wait, at most, for the one shown last to open first (openShownFirst). */
 const SHOWN_FIRST_MS = 3000;
 
@@ -869,7 +871,6 @@ export class Hub {
       if (this.o.server) await this.o.server.start();
       else this.openShownFirst(await this.readShown());
     }
-    if (!this.o.server) void this.services.forgetOldSearch().catch((e: Error) => this.log(`the system's search, as the hub kept it: ${e.message}`));
     this.services.startWake();
     // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
     const serverDeviceYou = this.o.you?.serverDevice;
@@ -936,7 +937,6 @@ export class Hub {
         stated: () => this.person.yourBoxesNow(),
         xwings: () => this.person.yourXwingsNow(),
         cut: () => this.person.yourKeysCut(),
-        since: () => you.signedSince(),
         person: this.personFile,
         // The key changed here: what this computer opens, sealed again with it.
         changed: async () => {
@@ -1348,23 +1348,16 @@ export class Hub {
     }
   }
 
-  // TRANSITION(0700, until 0.30): git folders moved out of workspaces made before 0700; its second half (0705) until 0.31
+  // TRANSITION(0705, until 0.31): a history kept where everyone's were before 0705, moved into its person's folder
   /**
-   * A workspace made before 0700, its git folder still in its folder, moved beside it as it opens (step 4), where this
-   * hub keeps them so and nothing else on the computer shares its folders (KURAA_SHARE_FOLDERS, `pnpm try`). Said in
-   * the log only: nothing changes for the person. Left where it is, saying why, where the move fails. One kept where
-   * everyone's were before 0705, moved into its person's folder the same way.
+   * A git folder kept where everyone's were before 0705, moved into its person's folder as its workspace opens, where this
+   * hub keeps them beside and nothing else on the computer shares its folders (KURAA_SHARE_FOLDERS, `pnpm try`). Said in
+   * the log only: nothing changes for the person. Left where it is, saying why, where the move fails. (A workspace made
+   * before 0700, its git folder still in it, is no longer moved out since 0.31: it stays as it is, and works so.)
    */
-  private async repositoryMovedOut(e: Entry): Promise<void> {
+  private async historyMovedHome(e: Entry): Promise<void> {
     if (!this.apartFor() || process.env.KURAA_SHARE_FOLDERS === '1') return;
     try {
-      const to = await moveOutIfFree(e.dir, this.repositories);
-      if (to) this.log(`[${e.id}] its git folder moved beside it, to ${to}`);
-    } catch (err) {
-      this.log(`[${e.id}] its git folder stays in it: ${(err as Error).message}`);
-    }
-    try {
-      // TRANSITION(0705, until 0.31): a history kept where everyone's were before 0705, moved into its person's folder
       const to = await moveHistoryHome(e.dir, this.repositories);
       if (to) this.log(`[${e.id}] its git folder moved into its person's folder, to ${to}`);
     } catch (err) {
@@ -1394,18 +1387,14 @@ export class Hub {
 
   /**
    * Whether a folder is a listed workspace's, moved (0700 step 3): its history beside it records the workspace's old
-   * folder, or is the one its entry noted; or, made before 0700 (its git folder in it), it is a workspace Kuraa made,
-   * the same workspace where both say which.
+   * folder, or is the one its entry noted.
    */
   private async isItsFolder(e: Entry, dir: string): Promise<boolean> {
     const state = await repositoryState(dir, this.repositories);
     const noted = async (gitDir: string) => !!e.repository && (await realpath(gitDir).catch(() => gitDir)) === (await realpath(e.repository).catch(() => e.repository));
     if (state.kind === 'moved') return resolve(state.from) === resolve(e.dir) || (await noted(state.gitDir));
     if (state.kind === 'here') return noted(state.gitDir);
-    // TRANSITION(0700, until 0.30): a folder made before 0700, its git folder in it, found again as the workspace's
-    if (state.kind !== 'inside' || !(await madeByKuraa(dir))) return false;
-    const known = this.ownIds.get(e.id);
-    return !known || known === (await repositoryAt(dir).setting('kuraa.workspace').catch(() => null));
+    return false;
   }
 
   /**
@@ -1473,10 +1462,9 @@ export class Hub {
       steps.begin('finding its history');
       if (!init) await this.repositoryChecked(e);
       await this.claimFolder(e.dir);
-      // TRANSITION(0705, until 0.31): goes with repositoryMovedOut's last half (its 0700 half may go at 0.30)
-      // One made before 0700, its git folder still in it, moved beside it (step 4), once nothing here holds it.
+      // TRANSITION(0705, until 0.31): goes with historyMovedHome
       steps.begin('keeping its history beside it');
-      if (!init) await this.repositoryMovedOut(e);
+      if (!init) await this.historyMovedHome(e);
       // A server's settings for the folder (0099: its git's), before its host starts.
       steps.begin('readying its folder for a server');
       await this.o.server?.prepare(e.dir);
@@ -2138,15 +2126,23 @@ export class Hub {
   async publishedPage(id: string): Promise<PublishedPage | null> {
     if (!/^[0-9a-f]{32}$/.test(id)) return null;
     await this.opened();
+    let sealed = false;
     for (const e of this.entries) {
       const host = this.hosts.get(e.id)?.host;
       const node = host?.peers?.node;
       if (!host || !node || e.removedAt) continue;
       const { policy } = await node.policy();
       const pub = policy.publications.get(id);
-      if (pub) return publishedPage(host, policy.workspace, pub);
+      if (!pub) continue;
+      // A server of a sealed workspace holds nothing of it to make a page from (0757): a server device of someone who
+      // reads it makes it, while it runs (the server's web side asks them: ServerDevices.publishedPage).
+      if (node.withholdsBranches(node.myKey)) {
+        sealed = true;
+        continue;
+      }
+      return publishedPage(host, policy.workspace, pub);
     }
-    return null;
+    return sealed ? { waiting: SEALED_PAGE } : null;
   }
 
   /**
@@ -2283,6 +2279,7 @@ export class Hub {
     const copied = await copyFromDevice({
       signal: this.stopping.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}), ...(tell ? { progress: tell } : {}),
       ...deviceFor(given, this.keys), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
+      ...(given.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
       apart: this.apartFor(),
     });
     return copied.node;

@@ -82,7 +82,7 @@ export async function callAccount<T = Record<string, unknown>>(origin: string, c
  * The workspaces the server keeping your identity gives you (0698), as this device asks, signing with its key the server
  * vouched for: each a link bound to that key, or that you are in; with the answer's digest. Asked with `wait` and
  * `since` (the digest last had), the server holds its answer until there is something new, or the wait ends. Null from a
- * server before 0698 (no such call).
+ * server that keeps no accounts.
  */
 export async function givenFrom(
   origin: string, serverKey: string, email: string, signing: SigningKey,
@@ -95,10 +95,9 @@ export async function givenFrom(
     // The workspaces whose link the workspace refused (0702, low): the server drops each and hands another.
     const failed = o.failed?.length ? { failed: o.failed } : {};
     const r = await callAccount<{ given?: unknown; sets?: unknown; digest?: unknown }>(origin, '/given', { email, key: signing.publicKey.toString('hex'), at, sig, ...held, ...failed }, (o.wait ?? 0) + 30_000, o.signal);
-    // With what it sets for you (0699); none from a server before it.
+    // With what it sets for you (0699).
     return Array.isArray(r.given) ? { given: r.given, sets: setsOf(r.sets), digest: typeof r.digest === 'string' ? r.digest : '' } : null;
   } catch (e) {
-    // TRANSITION(0698, until 0.30): a server from before 0698 has no /given
     if (e instanceof HttpError && e.status === 404) return null;
     throw e;
   }
@@ -106,7 +105,7 @@ export async function givenFrom(
 
 /**
  * What a server's sign-in page says of it (`/auth/api/info`), its key proven (0709) and, where one is known for it, that
- * one: its key, its name, whether it keeps accounts, and where it listens on the DHT (0702; null from a server before). The
+ * one: its key, its name, whether it keeps accounts, and where it listens on the DHT (0702; null where it says none). The
  * one way it is asked (0713), for its accounts and to make it one of your devices (serverDevice.ts).
  */
 export async function serverInfo(origin: string, known?: string): Promise<{ key: string; name: string; accounts: unknown; at: string | null }> {
@@ -194,12 +193,12 @@ export async function handYouAgain(o: { personFile: string; source: () => Promis
  */
 export const ACCOUNT_GRANT_HEADER = 'x-kuraa-account-grant';
 
-/** A grant as the header carries it; null where it is not one. Its code six digits (0694), or eight from a server before. */
+/** A grant as the header carries it; null where it is not one. Its code six digits (0694). */
 export function grantOf(given: unknown): { ask: string; code: string; secret: string } | null {
   if (typeof given !== 'string' || given.length > 400) return null;
   const [ask, code, secret, ...more] = given.split('.');
   const part = /^[A-Za-z0-9_-]+$/;
-  return !more.length && ask && code && secret && part.test(ask) && /^\d{6}(?:\d{2})?$/.test(code) && part.test(secret) ? { ask, code, secret } : null;
+  return !more.length && ask && code && secret && part.test(ask) && /^\d{6}$/.test(code) && part.test(secret) ? { ask, code, secret } : null;
 }
 
 /**

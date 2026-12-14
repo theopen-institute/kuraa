@@ -440,7 +440,9 @@ export class Bringing {
     const from: From = { key: link.key, name: remote, link };
     let retry = false;
     // Each on its own (0071): one that fails (a file in the way, the policy not here yet) holds up none of the others.
-    for (const { branch, oid } of await this.branchesOf(remote)) {
+    // None on a server of a sealed workspace, withheld them (0757): it carries them sealed.
+    const branches = this.node.withholdsBranches(this.node.myKey) ? [] : await this.branchesOf(remote);
+    for (const { branch, oid } of branches) {
       try {
         if (await this.bringBranch(branch, oid, { key: link.key, name: link.remote ?? branch, link }, forwardOnly)) retry = true;
       } catch (e) {
@@ -487,11 +489,13 @@ export class Bringing {
    * Whether this device only takes a device's merges, that one making the merges of the two (0077). A server makes the
    * merges (0099: it brings together work made apart, members never online at once), and a member takes its merges;
    * between two others, people or servers, the lower key, as ever. Still one merger for each pair. Between two servers
-   * (0112), as between two people: the lower key, else both would merge each other's merges for ever.
+   * (0112), as between two people: the lower key, else both would merge each other's merges for ever. In a sealed
+   * workspace a server merges nothing (0757): it holds no branches, and members merge as people do.
    */
   private takesMergesOf(device: string): boolean {
-    const meServer = this.node.can(this.node.myKey, 'merge');
-    const themServer = this.node.can(device, 'merge');
+    const sealed = this.node.sealed;
+    const meServer = !sealed && this.node.can(this.node.myKey, 'merge');
+    const themServer = !sealed && this.node.can(device, 'merge');
     return meServer === themServer ? device < this.node.myKey : themServer;
   }
 
@@ -631,6 +635,10 @@ export class Bringing {
     // The workspace's own history, sealed as a space (0757): its packs brought into the workspace's branches, as a
     // device's fetched branches are.
     const everyone = (await this.node.identity.policy()).everyone === space;
+    // Its device's shelves, packed beside them (0757): taken as a fetch's are, checked by who signed them.
+    if (everyone && this.port.data()) {
+      await this.port.data()!.adopt(from.name, device, `${SEALED_SPACES}${by}/${space}/data/`).catch((e: Error) => this.host.log(`peers: ${from.name}’s device data not taken: ${e.message}`));
+    }
     for (const { name, oid } of await this.host.git.refs(prefix)) {
       const branch = name.slice(prefix.length);
       try {

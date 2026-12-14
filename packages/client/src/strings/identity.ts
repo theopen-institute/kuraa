@@ -19,12 +19,11 @@ export const identityStrings = {
   account: messages('core', {
     signedIn: (name: string, device: string | null) => (device ? `Signed in as ${name} on ${device}.` : `Signed in as ${name}.`),
     noIdentity: 'Set your name in Settings › You, and what you save here is marked as yours.',
-    /** At the top of Settings › You while it is so (0577), and in the welcome. */
+    /** Under Your identity in Settings › You while it is so (0577, 0760), and in the welcome. */
     recoveryHere: 'Your recovery key is on this device only. If this device is lost, your recovery key is lost with it, and with it the way to get your identity back.',
-    /** Under Your identity, where the line above says the rest. */
-    recoveryHereShort: 'Your recovery key is on this device only.',
     /** Once you said you saved it (0066, 0577): Kuraa has removed its copy, so it is wherever you put it. */
-    recoverySaved: 'Your recovery key was given to you when you made your identity, for you to keep somewhere safe. Kuraa no longer has it.',
+    recoverySaved: 'You keep your recovery key: Kuraa no longer has it.',
+    recoverySavedHelp: 'It was given to you when you made your identity, to keep somewhere safe. With it, you can take your identity back if someone else may have it.',
     /** Where this device keeps your identity's key (0454). */
     identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes, and this device’s other keys are kept in files, readable by your account. Keep your recovery key safe: it brings your identity back.',
     /** A device with no key store that does not hold your identity: its own keys in files (0576). */
@@ -95,17 +94,12 @@ export const identityStrings = {
     addBrowserAbout: 'Type the four words the server’s sign-in page shows.',
     /** Settings › You: who you are here, your recovery key and the keys (0484). */
     identityHead: 'Your identity',
-    lost: 'Something wrong with your identity?',
-    /** 0753: asked in turn. */
-    troubleDevice: 'Do you still have a device, or a server, keeping your identity?',
-    troubleDeviceWhat: 'Then you can still act as yourself. If a device of yours is lost or stolen, remove it from Your devices above: where it kept your identity, its Remove… blocks it and recovers your identity in one go. If none is lost, there is nothing to do.',
-    troubleKey: 'Do you have your recovery key?',
+    /** 0753, in a dialog since 0759: the button opening it. */
+    lost: 'Recovery options…',
     worksHere: 'Your identity works on this device. Make a new one only if someone else may have it and you can’t recover it.',
     lostAbout: 'With your recovery key, recover it: your identity gets a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
     /** 0752: lost for good (no recovery key, no device or server keeping it), succeeded by a new identity (0738). */
     lostForGoodAbout: 'Without your recovery key, and with no device or server of yours keeping your identity, it can’t be taken back. Make a new identity instead: it takes your settings, themes and credentials from this device. Then ask an admin of each workspace you were in to invite you back in your place. For a workspace you owned, claim ownership of it: from its folder here, or from a copy anyone in it sends you (Send a copy…), opened with Open a folder….',
-    makeNewInPlace: 'Make a new identity in its place…',
-    makeNewInPlaceAsk: (name: string) => `Sign out of ${name} and make a new identity in its place? ${name} stays on this device, with its workspaces. Your settings, themes and credentials are taken over by the new one once it is made.`,
     makeNewInPlaceButton: 'Sign out and make a new one',
     /** The new identity, on the device where it took a lost one's place (0752). */
     succeeds: (name: string) => `In the place of ${name}`,
@@ -218,6 +212,22 @@ export const identityStrings = {
   }, 'account'),
 
   /** Several people on one device (0402): signing out of it, and who is using it. */
+  /** Recovery options (0753, 0759), asked in a dialog: what happened, then what to do. */
+  trouble: messages('core', {
+    title: 'Recovery options',
+    whatAsk: 'What happened?',
+    device: 'A device of mine is lost or stolen',
+    deviceAbout: 'Remove it, so it can no longer act as you.',
+    key: 'Someone else may have my identity',
+    keyAbout: 'With your recovery key, give your identity a new key, shutting out any device they have.',
+    lost: 'My identity is lost for good',
+    lostAbout: 'No device or server of mine keeps it, and I don’t have my recovery key.',
+    deviceTitle: 'Remove a lost device',
+    deviceWhat: 'Removing a device stops it syncing your workspaces. Where it kept your identity, Remove… also blocks it and recovers your identity, in one go.',
+    noDevices: 'No other device of yours is listed, so there is none to remove.',
+    lostTitle: 'Make a new identity in its place',
+    stays: (name: string) => `You are signed out of ${name}, which stays on this device with its workspaces. Your settings, themes and credentials are taken over by the new identity once it is made.`,
+  }),
   onDevice: messages('core', {
     /** The welcome's last offer, where others are kept on this device. */
     whoIs: 'Use an identity already on this computer',
@@ -390,7 +400,7 @@ export const identityStrings = {
     copyRecovery: 'Copy recovery key',
     recoverySaved: 'I’ve saved it',
     recoveryCopied: 'Copied. Keep it somewhere safe, then choose I’ve saved it to remove it from this computer.',
-    recoveryRemoved: 'Removed from this computer. Keep the copy you saved: it is the only one.',
+    recoveryRemoved: 'Your recovery key is removed from this computer. Keep the copy you saved: it is the only one.',
     recoverPlaceholder: 'kuraa-recovery:…',
     recoverLabel: 'Your recovery key',
     recoverCheck: 'Next',
@@ -432,7 +442,7 @@ export const identityStrings = {
     removed: (name: string, r: { left: boolean }) =>
       r.left ? `${name} is off your list.` : `${name} is off your list, but could not be reached to take you off it there.`,
     pair: 'Pair a server…',
-    pairAbout: 'Run kuraa-host server pair on the server, or ask its owner for words, and type the four words. The first to pair becomes its owner.',
+    pairAbout: 'Run kuraa server pair on the server, or ask its owner for words, and type the four words. The first to pair becomes its owner.',
     words: 'Four words',
     wordsPlaceholder: 'maple guitar sunset',
     pairing: 'Pairing…',
@@ -452,11 +462,11 @@ export const identityStrings = {
     accountRemoveAbout: 'It stays on your list while it keeps your identity. Untick New workspaces to hand it no more.',
     releaseTitle: (version: string) => `It runs Kuraa ${version}`,
     /** Beside a server another of yours shares its name with (0645): the start of its key, which tells them apart. */
-    keyStartTitle: (start: string) => `Another of your servers has this name. This one’s key begins ${start} (kuraa-host server key, on the server, says it).`,
+    keyStartTitle: (start: string) => `Another of your servers has this name. This one’s key begins ${start} (kuraa server key, on the server, says it).`,
     /** Since your identity was recovered (0473 M9), until you look at its people. */
     recovered: 'look at its people',
     recoveredAbout: 'Your identity was recovered: whoever had its key before may have changed who runs this server. Under Owner and admins, take off anyone you do not know.',
-    recoveredNoRole: 'Your identity was recovered, and this server no longer counts you: whoever had its key before may have taken you off. Whoever runs it can make you its owner again from its command line (kuraa-host server people, then server owner).',
+    recoveredNoRole: 'Your identity was recovered, and this server no longer counts you: whoever had its key before may have taken you off. Whoever runs it can make you its owner again from its command line (kuraa server people, then server owner).',
     /** Its own view (0647), its parts each a card under a heading (0722): your role there and whether it is reached… */
     statusHeading: 'Status',
     /** …and, last, taking it off your list. */

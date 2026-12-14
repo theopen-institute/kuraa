@@ -23,8 +23,6 @@ export interface YouSettings {
    * type on or off there. One setting, the later change winning whole.
    */
   editingIn?: Record<string, Record<string, boolean>>;
-  /** Features you hid, by id. */
-  featuresHidden?: string[];
   /**
    * The features for you (0417 §10: a person's, `"scope": "person"`) you switched on or off, by id: one not named is as
    * its manifest's `onByDefault` says. One setting, the later change winning whole.
@@ -244,7 +242,6 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features' | 'featuresIn'>]-?: 
   color: (v) => (typeof v === 'string' && COLOR.test(v) ? v.toLowerCase() : undefined),
   editorsOff: strings,
   editingIn,
-  featuresHidden: strings,
   personFeatures: switched,
   personFeaturesIn: switchedIn,
   keyNames,
@@ -682,10 +679,10 @@ const ANEW_MOST = 64;
 /** The settings key's entries, as kept. */
 export interface StoredKeys {
   /**
-   * Which key is sealed with now (null: none said yet, or not of its form), which signing key said so, when, and its
-   * signature over them (settingsKeyNowText; none in one from before 0655).
+   * Which key is sealed with now (null: none said yet, or not of its form: one unsigned, from before 0655, too), which
+   * signing key said so, when, and its signature over them (settingsKeyNowText).
    */
-  current: { id: string; by: string; at: number; sig?: string } | null;
+  current: { id: string; by: string; at: number; sig: string } | null;
   /** When `settings-key` is dated, whatever it holds (0 where there is none): a new one is dated after it. */
   currentAt: number;
   /** The key sealed to each computer's box key, by its signing key. */
@@ -757,7 +754,7 @@ export function readKeys(textOf: string): StoredKeys {
     const v = x.value;
     if (k === KEY_NOW) {
       out.currentAt = x.at;
-      if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && isHexKey(v.by)) out.current = { id: v.id, by: v.by, at: x.at, ...(isSignature(v.sig) ? { sig: v.sig } : {}) };
+      if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && isHexKey(v.by) && isSignature(v.sig)) out.current = { id: v.id, by: v.by, at: x.at, sig: v.sig };
     } else if (k.startsWith(KEY_FOR_PREFIX)) {
       const sig = k.slice(KEY_FOR_PREFIX.length);
       if (isHexKey(sig) && isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= MOST_SEALED_KEY) {

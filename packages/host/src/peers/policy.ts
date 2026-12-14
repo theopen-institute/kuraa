@@ -371,9 +371,10 @@ export class Policy {
     if (!this.founded) return space === null;
     // The owner, and the workspace's servers, read every space (0110): the owner is in control of the workspace, and
     // its servers are the owner's computers that are always on.
-    // In a sealed workspace a server reads no space (0073, step 4): it carries their readers' sealed packs. And the owner
-    // reads only where an audience holds them (0073, step 5: readers only), by name or, as its rule, as the owner.
-    if (this.isServer(id)) return space === null || (!this.sealed && this.spaces.has(space));
+    // In a sealed workspace a server reads no space (0073, step 4): it carries their readers' sealed packs; nor the
+    // workspace's own history (0757), which it carries as the everyone-space's. And the owner reads only where an
+    // audience holds them (0073, step 5: readers only), by name or, as its rule, as the owner.
+    if (this.isServer(id)) return !this.sealed && (space === null || this.spaces.has(space));
     if (!id || !this.role(id)) return false;
     if (space === null) return true;
     // The workspace's own history, sealed as a space (0757): everyone in it reads it.

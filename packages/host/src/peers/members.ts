@@ -13,6 +13,8 @@ import { HttpError, NotAllowed } from '../errors.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import { foundedMessage, joinedMessage, sign, type MemberRecord } from './records.js';
 import type { KeyPair } from '../keys.js';
+import { xwingMake } from '../signerCore.js';
+import { withHistoryKey } from './invite.js';
 import { carryOverSpaces, continuing, mayGivePlace, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
 import { foundedRecords, founding, genesisOf, placesToGive, type Claim, type Founding } from './founding.js';
 
@@ -156,7 +158,7 @@ export class Members {
   }
 
   /**
-   * Make an invite link (CLI: kuraa-host invite): for one person (`once`: the
+   * Make an invite link (CLI: kuraa invite): for one person (`once`: the
    * first device it lets in uses it up) or anyone with it, until it expires
    * (`hours`; null: never) or is revoked.
    */
@@ -173,10 +175,25 @@ export class Members {
     const group = o.group ?? (person && o.role !== 'server' ? await this.changersFor(o.role === 'admin', o.changes ?? true) : undefined);
     const grant = person ? { key: await this.node.signingKeyNow(), group, role: o.role, ...(o.place ? { place: o.place } : {}) } : undefined;
     // A link for a server (0099), or to invite someone back in a place (0738), lets one in.
-    const link = await this.node.identity.createLink(o.hours, o.role === 'server' || o.once || !!o.place, await this.node.linkHints(), grant);
+    const made = await this.node.identity.createLink(o.hours, o.role === 'server' || o.once || !!o.place, await this.node.linkHints(), grant);
+    // Its holder reads the workspace's own history at once, whoever is online (0757): in a sealed workspace, for a person.
+    const link = o.role === 'server' ? made : await this.historyKeyed(made);
     // On record, so every member announces its topic while it lets people in (0050).
     await this.node.membersChanged();
     return link;
+  }
+
+  /**
+   * A link given the key to the workspace's own history (0757, *What it decides* 4): in a sealed workspace, a new X-Wing
+   * key's seed in the part of the link no server is given, and the everyone-space's key sealed for it, which carriers
+   * keep. As it was where this device cannot seal it (its person does not read it yet, or its key has not come).
+   */
+  private async historyKeyed(link: string): Promise<string> {
+    const { policy } = await this.node.policy();
+    if (!policy.sealed) return link;
+    const key = xwingMake();
+    const sealed = await this.node.spaceKeys.sealForLink(policy.everyone, key.publicKey.toString('hex')).catch(() => false);
+    return sealed ? withHistoryKey(link, key.secretKey.toString('hex')) : link;
   }
 
   /** What changers.ts changes (0508), as this person: the policy as it stands, and their operations. */

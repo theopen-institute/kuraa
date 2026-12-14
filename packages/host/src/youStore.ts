@@ -26,8 +26,8 @@ import { deviceFor, personOf, type PersonKeys } from './peers/person.js';
 import { readSealKey } from './sealing.js';
 import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './keys.js';
-import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, unsignedSealed, type Said } from './settingsSigned.js';
-import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, unsignedSaid, type Judge, type Since } from './settingsTaken.js';
+import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
+import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, type Judge } from './settingsTaken.js';
 import { isHexKey } from './peers/shapes.js';
 import { signHex, type SigningKey } from './signer.js';
 import { carrySettings } from './carries/index.js';
@@ -450,23 +450,16 @@ export class YouKeeper {
     return { said, judge, sign: signer(signing), signing };
   }
 
-  /** Since when your computers sign (0661, 0673): the earliest of the store's, where one of yours said it, and the one kept here. */
-  private async since(text: string, said: Said): Promise<Since> {
-    const person = this.o.said!.person;
-    return { sealed: sinceOf(text, said, await readSignedSince(person)), all: allSinceOf(text, said, await readSignedSince(person, 'all')) };
-  }
-
   /**
    * Your store as this computer takes it (0673): only what a key of yours said, the later of it and what this computer
-   * kept of it (`text`), and since when your computers sign. Where nothing is said here (a server device), the store as it is.
+   * kept of it (`text`). Where nothing is said here (a server device), the store as it is.
    */
-  private async judged(): Promise<{ text: string; since: Since | null }> {
+  private async judged(): Promise<{ text: string }> {
     const kept = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
     const s = await this.saying();
-    if (!s) return { text: kept, since: null };
-    const since = await this.since(kept, s.said);
+    if (!s) return { text: kept };
     const owner = (await this.person())?.id;
-    return { text: entriesText(take(kept, owner ? await readTaken(owner, this.o.said!.person) : {}, s.judge, since).entries), since };
+    return { text: entriesText(take(kept, owner ? await readTaken(owner, this.o.said!.person) : {}, s.judge).entries) };
   }
 
   /**
@@ -508,18 +501,12 @@ export class YouKeeper {
     return readServers((await this.judged()).text);
   }
 
-  /** The time your computers sign what they seal in your store from (0661), where it is known here; else null. */
-  async signedSince(): Promise<number | null> {
-    if (!this.running || this.o.serverDevice) return null;
-    return (await this.judged()).since?.sealed ?? null;
-  }
-
   /**
    * What this computer writes in your store said by your computers (0661, 0673), as your settings are read: the times
-   * your computers sign from kept here (the earliest seen) and said in the store where it says none as early; each entry
-   * from before, unsigned, signed again as it is (what is sealed never opened), dated after it, so that none a server device
-   * writes dated before that time wins over it; and what this computer takes of the store kept here, put back where the
-   * store lacks it or has an older one, and signed again where a key of yours since removed signed it (settingsTaken.ts).
+   * your computers sign from kept here (the earliest seen) and said in the store where it says none as early (a server
+   * device fills in nothing where they sign every setting); and what this computer takes of the store kept here, put back
+   * where the store lacks it or has an older one, and signed again where a key of yours since removed signed it
+   * (settingsTaken.ts).
    */
   async signAgain(): Promise<void> {
     const r = this.running;
@@ -536,26 +523,13 @@ export class YouKeeper {
       const sign = (m: Buffer) => signHex('device', s.signing, m);
       const [keptSince, keptAll] = [await readSignedSince(person), await readSignedSince(person, 'all')];
       const [there, thereAll] = [storeSince(before, s.said), storeAllSince(before, s.said)];
-      // TRANSITION(0673, until 0.30): the first passes, signing again the unsigned settings from before (0661's sealed ones too); taking and putting back stay
-      // The first pass to say each time (none known here, none said by a computer of yours there): every unsigned entry
-      // is from before, and is signed again, once. Never after, whatever its date: a server device's, dated back (0673).
-      const [firstSealed, firstAll] = [keptSince === null && there === null, keptAll === null && thereAll === null];
       const since = await keepSignedSince(sinceOf(before, s.said, keptSince) ?? now, person);
       const all = await keepSignedSince(allSinceOf(before, s.said, keptAll) ?? now, person, 'all');
       let after = before;
       if (there === null || there > since) after = changeSettingsSigned(after, { since, by: s.said.me, sig: sign(signedSinceMessage(s.said.me, since)) }, now);
       if (thereAll === null || thereAll > all) after = changeSettingsAllSigned(after, { since: all, by: s.said.me, sig: sign(allSignedMessage(s.said.me, all)) }, now);
-      if (firstSealed) {
-        const old = unsignedSealed(after);
-        after = changeServers(changeSealed(after, { sealed: old.credentials }, now, s.sign), old.servers, now, s.sign);
-      }
-      if (firstAll) {
-        const e = readEntries(after);
-        for (const [name, k] of Object.entries(unsignedSaid(after))) e[name] = signKept(name, { value: k.value, at: Math.max(now, k.at + 1) }, s.signing);
-        after = entriesText(e);
-      }
       // What this computer takes, kept here; what it kept put back.
-      const t = take(after, await readTaken(owner, person), s.judge, { sealed: since, all });
+      const t = take(after, await readTaken(owner, person), s.judge);
       if (Object.keys(t.back).length) {
         const e = readEntries(after);
         for (const [name, k] of Object.entries(t.back)) {

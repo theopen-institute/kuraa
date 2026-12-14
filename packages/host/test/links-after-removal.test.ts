@@ -24,7 +24,7 @@ const WS = 'ab'.repeat(16);
 describe('a welcome, as a device joining takes it (0659)', () => {
   const maker = crypto.keyPair();
   const link: InviteLink = {
-    workspace: { id: WS, forkedFrom: null }, topic: 'cd'.repeat(32), issuer: { key: hex(maker.publicKey), name: 'desk' }, through: [],
+    workspace: { id: WS, forkedFrom: null }, topic: 'cd'.repeat(32), issuer: { key: hex(maker.publicKey), name: 'desk' },
     id: '0123456789abcdef', expires: 0, once: true, signature: 'ee'.repeat(64),
   };
   const linkRecord = signRecord({ kind: 'link', workspace: WS, subject: link.id, topic: link.topic!, expires: 0 }, maker);

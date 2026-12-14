@@ -319,7 +319,7 @@ Asked three things the audit left open, the owner chose:
 ## Not yet
 
 - **Holding spaces sealed** ([0073](0073-encrypted-spaces.md)): a server holds a private space only
-  by reading it.
+  by reading it. *Done in [0073](0073-encrypted-spaces.md)* (step 4a: in a sealed workspace a server carries spaces unopened).
 - **Running code for a device that cannot** (decided before, on hold until servers): to be asked of a
   server. *Done in [0368](0368-work-sent-to-a-device-that-can-do-it.md).*
 - **Many workspaces on one server**: each still keeps its topic on the DHT and its timers (a server

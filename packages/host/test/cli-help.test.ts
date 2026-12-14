@@ -8,7 +8,7 @@ import { closest, explainArgs, findTopic, flagsOf, helpFor, helpTopic, helpWante
 import { hostTopics } from '../src/cli-topics.js';
 import { PEER_COMMANDS } from '../src/peers/cli.js';
 
-const topics = hostTopics('kuraa-host');
+const topics = hostTopics('kuraa');
 
 /** The options a command line's source declares (`name: { type: 'string' …`), by name and type. */
 function declaredOptions(file: string): [string, string][] {
@@ -48,27 +48,27 @@ describe('help (cli-help.ts)', () => {
     for (const c of PEER_COMMANDS) expect(findTopic([c], topics), c).not.toBeNull();
     expect(findTopic(['run'], topics)?.command).toBe('');
     expect(findTopic([], topics)?.command).toBe('');
-    const index = helpFor([], 'kuraa-host', topics);
+    const index = helpFor([], 'kuraa', topics);
     expect(index.ok).toBe(true);
     for (const t of topics.filter((x) => !x.hidden && x.command)) expect(index.text).toContain(`  ${t.command} `);
     expect(index.text).not.toContain('  online ');
   });
 
   it('says a command not known, with the nearest', () => {
-    const h = helpFor(['invte'], 'kuraa-host', topics);
+    const h = helpFor(['invte'], 'kuraa', topics);
     expect(h.ok).toBe(false);
     expect(h.text).toContain('did you mean "invite"?');
     // A command's words and what follows them (`join <link> --help`): the command.
-    expect(helpFor(['join', 'kuraa-invite:abc'], 'kuraa-host', topics).text).toMatch(/^kuraa-host join: /);
+    expect(helpFor(['join', 'kuraa-invite:abc'], 'kuraa', topics).text).toMatch(/^kuraa join: /);
   });
 
   it('writes a topic with its usage, options, examples and others to read', () => {
-    const text = helpTopic('kuraa-host', findTopic(['invite'], topics)!);
-    expect(text).toMatch(/^kuraa-host invite: /);
-    expect(text).toContain('  kuraa-host invite [--dir <folder>]');
+    const text = helpTopic('kuraa', findTopic(['invite'], topics)!);
+    expect(text).toMatch(/^kuraa invite: /);
+    expect(text).toContain('  kuraa invite [--dir <folder>]');
     expect(text).toMatch(/--hours <number> +How long it works/);
-    expect(text).toContain('kuraa-host invite --anyone --hours 24');
-    expect(text).toContain('See also: kuraa-host help invites');
+    expect(text).toContain('kuraa invite --anyone --hours 24');
+    expect(text).toContain('See also: kuraa help invites');
   });
 
   it('documents every option the host and the peer commands take', () => {
@@ -88,24 +88,24 @@ describe('what was typed wrong (explainArgs)', () => {
       parseArgs({ args, options, allowNegative: true });
       return null;
     } catch (e) {
-      return explainArgs(e, { program: 'kuraa-host', command, options, topics, args });
+      return explainArgs(e, { program: 'kuraa', command, options, topics, args });
     }
   };
 
   it('an option not known: the nearest, as it is typed', () => {
-    expect(said(['--prot', '1'])).toBe('kuraa-host has no option --prot.\nDid you mean --port?  (--port <number>)\nkuraa-host help run lists its options.');
+    expect(said(['--prot', '1'])).toBe('kuraa has no option --prot.\nDid you mean --port?  (--port <number>)\nkuraa help run lists its options.');
   });
 
   it('another command’s option: whose it is', () => {
-    expect(said(['--anyone'])).toContain('--anyone is an option of kuraa-host invite.');
+    expect(said(['--anyone'])).toContain('--anyone is an option of kuraa invite.');
   });
 
   it('one dash for a long option', () => {
-    expect(said(['-port', '1'])).toBe('kuraa-host has no option -port.\nLong options take two dashes: --port.\nkuraa-host help run lists its options.');
+    expect(said(['-port', '1'])).toBe('kuraa has no option -port.\nLong options take two dashes: --port.\nkuraa help run lists its options.');
   });
 
   it('a value missing, or given to an option that takes none', () => {
-    expect(said(['--port'])).toBe('--port needs a value, as in --port <number>.\nkuraa-host help run says what it takes.');
+    expect(said(['--port'])).toBe('--port needs a value, as in --port <number>.\nkuraa help run says what it takes.');
     expect(said(['--init=yes'])).toContain('--init takes no value: giving it turns it on, and --no-init turns it off.');
   });
 

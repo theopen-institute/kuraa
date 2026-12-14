@@ -32,14 +32,14 @@ const SAME_BOOT_MS = 120_000;
 
 /**
  * The process a lock's text names, where it holds it still: another process, running, since this computer last
- * started. Else 0. A lock with no start in it (one written before 0121, or by your settings' store before 0497) is
- * taken to be of this start.
+ * started. Else 0: a lock with no start in it was written by a Kuraa long gone (before 0121, or your settings' store
+ * before 0497).
  */
 export function lockHolder(text: string): number {
   const [pidText, bootText] = text.trim().split(/\s+/);
   const pid = Number(pidText);
   if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) return 0;
-  if (bootText && Math.abs(Number(bootText) - bootedAt()) >= SAME_BOOT_MS) return 0;
+  if (!bootText || Math.abs(Number(bootText) - bootedAt()) >= SAME_BOOT_MS) return 0;
   return processAlive(pid) ? pid : 0;
 }
 

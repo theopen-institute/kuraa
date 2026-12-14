@@ -142,7 +142,7 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
     expect(git(went.went.kept!, 'log', '--format=%s').split('\n').length).toBeGreaterThanOrEqual(2);
   }, 90_000);
 
-  it('moves an older workspace’s git folder beside it as it opens, and leaves a repository someone keeps where it is', async () => {
+  it('leaves an older workspace’s git folder in it (0700, since 0.31), and a repository someone keeps, as they are: both work', async () => {
     const base = temp();
     const root = join(base, 'Workspaces');
     const repositories = join(base, '.kuraa', 'repositories');
@@ -169,15 +169,11 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
     await h.close();
     running.splice(running.indexOf(h), 1);
 
-    // Opened again where the hub keeps them beside: the older one's moved out, its history whole; the coder's stays.
+    // Opened again where the hub keeps them beside: each as it was, and open.
     h = await start(true);
     expect((await call(h, `/w/${id}/api/tree`)).status).toBe(200);
     expect((await call(h, `/w/${codeId}/api/tree`)).status).toBe(200);
-    expect(lstatSync(join(dir, '.git')).isFile()).toBe(true);
-    expect(pointer(dir).startsWith(join(repositories, 'older-'))).toBe(true);
-    expect(setting(dir, 'kuraa.folder')).toBe(dir);
-    expect(existsSync(join(pointer(dir), 'kuraa', 'host.lock'))).toBe(true);
-    expect(git(dir, 'log', '--format=%s').split('\n').at(-1)).toBe('Initialise workspace');
+    expect(lstatSync(join(dir, '.git')).isDirectory()).toBe(true);
     await call(h, `/w/${id}/api/files`, { method: 'POST', body: JSON.stringify({ path: 'later.md', content: '# Later\n' }) });
     await until(() => git(dir, 'status', '--porcelain') === '' && existsSync(join(dir, 'later.md')), 15_000, 'the edit committed');
     expect(lstatSync(join(code, '.git')).isDirectory()).toBe(true);

@@ -165,49 +165,6 @@ export async function moveRepositoryOut(folder: string, home: string): Promise<s
   return to;
 }
 
-/** The first commit of a workspace Kuraa makes (workspace.ts, initWorkspace), the same since its first day: a joined or copied one has it too. */
-const FIRST_COMMIT = 'Initialise workspace';
-
-// TRANSITION(0700, until 0.30): used only to find and move workspaces made before 0700
-/**
- * Whether a repository is one Kuraa made (0700 step 4: one made before 0700 moved beside its folder): its first commit
- * is Kuraa's. A repository someone keeps (a coder's, opened with Open a folder…) has a first commit of its own: where
- * its git folder is, is its owner's to say.
- */
-export async function madeByKuraa(folder: string): Promise<boolean> {
-  const git = repositoryAt(folder);
-  const head = await git.head();
-  if (!head) return false;
-  const [first] = await git.walk([head]);
-  return !!first && (await git.commit(first.oid))?.message.trim() === FIRST_COMMIT;
-}
-
-// TRANSITION(0700, until 0.30): git folders moved out of workspaces made before 0700
-/**
- * A workspace made before 0700, its git folder still in it, moved beside it (step 4), as it opens: only one Kuraa made
- * (madeByKuraa), on a disk with a place for it (repositoriesFor: not the computer's own disk for a network share's
- * folder), and only while no other Kuraa on this computer has it open (its host's lock, held through the move). Where
- * its history went, or null where it stays.
- */
-export async function moveOutIfFree(folder: string, home: string): Promise<string | null> {
-  if ((await repositoryState(folder)).kind !== 'inside') return null;
-  if (!(await repositoriesFor(folder, home)).sameDisk) return null;
-  if (!(await madeByKuraa(folder))) return null;
-  await mkdir(join(folder, '.git', 'kuraa'), { recursive: true });
-  const lock = await lockForProcess(join(folder, '.git', 'kuraa', 'host.lock'));
-  if ('heldBy' in lock) return null;
-  let to: string;
-  try {
-    to = await moveRepositoryOut(folder, home);
-  } catch (e) {
-    await lock.release();
-    throw e;
-  }
-  // The lock moved with it: let go of where it is now.
-  await rm(join(to, 'kuraa', 'host.lock'), { force: true });
-  return to;
-}
-
 // TRANSITION(0705, until 0.31): with moveHistoryHome
 /**
  * Whether a git folder is in a folder of repositories every person's went in before 0705: `~/.kuraa/repositories`, or

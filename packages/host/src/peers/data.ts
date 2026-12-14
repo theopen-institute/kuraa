@@ -57,8 +57,11 @@ export interface DataChannel {
 export interface PeerData {
   /** Whether fetching from a device that says it has these data refs would bring any this device lacks. */
   lacks(theirs: Record<string, string> | null): Promise<boolean>;
-  /** Take the data refs just fetched from a device (`remote`, key `from`): under `fetchedFrom(remote)`. */
-  adopt(remote: string, from: string): Promise<void>;
+  /**
+   * Take the data refs just fetched from a device (`remote`, key `from`): under `fetchedFrom(remote)`, or `at` (0757: a
+   * log's of the everyone-space, taken from its sealed packs; `remote` then names it in the log).
+   */
+  adopt(remote: string, from: string, at?: string): Promise<void>;
   /** A message a connected device sent as it happened, on a channel. */
   receive(from: string, channel: string, frame: LiveFrame): Promise<void>;
   /** A connected device opened a document here. */

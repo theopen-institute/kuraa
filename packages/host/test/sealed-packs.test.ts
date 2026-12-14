@@ -2,7 +2,6 @@
 // log of its own, which the other readers' devices carry on the link and take in, beside plain git, on refs of their own:
 // the same commits plain git brings. Nothing of the space is on the disk of the log's store as it was written.
 import { describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -49,9 +48,13 @@ describe('sealed pack logs (0073, step 3a)', () => {
     await until(() => refOr(dirB, spaceRef) === refOr(dirA, spaceRef), 30_000, 'the space on Bo’s device by plain git');
 
     // Bo changes it: his device seals it in a log of its own, which Ada's takes in, thin, on the commits it builds on.
+    const friday = refOr(dirB, spaceRef);
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Bo brings cake.\n');
     await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
-    await until(() => refOr(dirA, sealedRef(boSigner)) === refOr(dirB, spaceRef), 30_000, 'Bo’s sealed pack taken in on Ada’s device');
+    // His commit, waited for itself: his log's first pack, at Ada's commit, may be taken before it (0757, step 1).
+    await until(() => refOr(dirB, spaceRef) !== friday, 15_000, 'Bo’s change in his space');
+    const cake = refOr(dirB, spaceRef);
+    await until(() => refOr(dirA, sealedRef(boSigner)) === cake, 30_000, 'Bo’s sealed pack taken in on Ada’s device');
     expect(git(dirA, 'show', `${sealedRef(boSigner)}:plan.md`)).toContain('Bo brings cake');
 
     // Sealed where it is kept: no commit of the space, nor its branch's name, in the logs' store as written.
@@ -222,6 +225,31 @@ describe('the workspace’s own history sealed (0757, step 1)', () => {
     expect(taken.taken).toBeGreaterThan(0);
   }, 150_000);
 
+  it('in a sealed workspace each device’s shelf goes in its log of the everyone-space, and the others take it from there, not fetched in the clear (step 4)', async () => {
+    // Neither branches nor shelves fetched by plain git: they come by the sealed packs or not at all.
+    const sealedOnly = { net: { spacesSealedOnly: true, branchesSealedOnly: true } };
+    const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
+    const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await until(async () => (await policyOf(b)).sealed, 30_000, 'the workspace sealed on Bo’s device');
+    const everyone = (await policyOf(a)).everyone;
+    const heron = a.host.shelves.shelf('heron', 1024 * 1024);
+    b.host.shelves.shelf('heron', 1024 * 1024);
+    const adaKey = a.host.peers!.node.myKey;
+    const ref = `refs/kuraa/data/heron/${adaKey}`;
+
+    // Ada's device publishes to its shelf: in her next pack of the everyone-space, sealed.
+    expect(await heron.publish([{ path: 'seen.txt', content: Buffer.from('The heron came back at dusk.\n') }])).toBeTruthy();
+    const packed = () => (logsOf(dirA).mine[everyone] as { data?: Record<string, string> } | undefined)?.data?.[`heron/${adaKey}`];
+    await until(() => !!refOr(dirA, ref) && packed() === refOr(dirA, ref), 30_000, 'Ada’s shelf in her log of the everyone-space');
+    // Bo's device takes it from there: the same commit, read as hers; nothing of it fetched in the clear.
+    await until(() => refOr(dirB, ref) === refOr(dirA, ref), 30_000, 'Ada’s shelf on Bo’s device, from her sealed packs');
+    expect(git(dirB, 'show', `${ref}:seen.txt`)).toContain('heron');
+    expect(git(dirB, 'for-each-ref', 'refs/kuraa/fetched/')).toBe('');
+    const store = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs');
+    expect(holds(store, Buffer.from('heron came back'))).toBe(false);
+  }, 150_000);
+
   it('in a sealed workspace each member’s device seals the workspace’s branches in a log of the everyone-space, which the others take in', async () => {
     const { a, b, dirA, dirB } = await pair();
     const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
@@ -338,10 +366,10 @@ describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
   }, 150_000);
 });
 
-describe('packs on a personal backup (0073, step 4c)', () => {
-  it('keep a space’s sealed packs on a git server, from which its other reader takes them in with no device of the space online', async () => {
+describe('a personal backup, a copy of its device (0757, step 4; was 0073 step 4c)', () => {
+  it('holds the spaces its person reads plain, as the branches, from which their other device takes them in with no device of the space online', async () => {
     // One backup in the settings both devices keep (as one person's computers share theirs), and spaces by sealed packs
-    // alone: what Bo's device gets of the space, it gets by Ada's log.
+    // alone between the devices: what Bo's device gets of the space while Ada's is away, it gets from the backup.
     const store = memoryBackups();
     const each = { net: { spacesSealedOnly: true }, ...withBackups(store) };
     const { a, b, dirA, dirB } = await pair(each, each);
@@ -355,31 +383,23 @@ describe('packs on a personal backup (0073, step 4c)', () => {
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nThe surprise party is on Friday.\n' }) })).status).toBe(201);
     expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada, bo] }) })).status).toBe(200);
     const spaceRef = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
-    const space = /^refs\/spaces\/([0-9a-f]{32})\/heads\/main$/.exec(spaceRef)![1]!;
     await until(() => !!refOr(dirA, spaceRef) && refOr(dirB, spaceRef) === refOr(dirA, spaceRef), 30_000, 'the space on Bo’s device');
-    // Ada's log on the backup, by her device's sync: on a ref of its own, the space's branches never pushed.
-    const onBackup = () => git(bare, 'for-each-ref', '--format=%(objectname)', `refs/kuraa/packs/${space}/`);
-    await until(async () => (await a.host.syncNow()).ok && !!onBackup(), 30_000, 'Ada’s log on the backup');
-    const before = onBackup();
+    // The space on the backup by Ada's device's sync, as her device has it: its branch, plain.
+    await until(async () => (await a.host.syncNow()).ok && refOr(bare, spaceRef) === refOr(dirA, spaceRef), 30_000, 'the space on the backup');
 
     // Bo's device goes away. Ada changes the plan; her device's sync puts the change on the backup; then hers goes too.
     await b.close();
     hosts.splice(hosts.indexOf(b), 1);
     writeFileSync(join(dirA, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Ada brings lanterns.\n');
     await a.host.serial(() => a.host.commitPaths(['plan.md'], 'Lanterns'));
-    await until(async () => (await a.host.syncNow()).ok && onBackup() !== before, 30_000, 'Ada’s change on the backup');
     const tip = refOr(dirA, spaceRef);
+    await until(async () => (await a.host.syncNow()).ok && refOr(bare, spaceRef) === tip, 30_000, 'Ada’s change on the backup');
     await a.close();
     hosts.splice(hosts.indexOf(a), 1);
 
-    // Sealed there: no ref of a space, and no block holding the plan, its commit or a branch's name.
-    expect(git(bare, 'for-each-ref', 'refs/spaces/')).toBe('');
-    const blobs = git(bare, 'ls-tree', '-r', '--format=%(objectname)', onBackup()).split('\n');
-    expect(blobs.length).toBeGreaterThan(2);
-    for (const blob of blobs) {
-      const bytes = execFileSync('git', ['cat-file', 'blob', blob], { cwd: bare });
-      for (const plain of ['lanterns', 'Friday', tip, '"refs"']) expect(bytes.includes(plain)).toBe(false);
-    }
+    // Plain there, as on her device: whoever reads the backup reads the plan. No sealed log put on it.
+    expect(git(bare, 'show', `${spaceRef}:plan.md`)).toContain('lanterns');
+    expect(git(bare, 'for-each-ref', 'refs/kuraa/packs/')).toBe('');
 
     // Bo's device back, with no device of the space online: its sync takes Ada's change in from the backup alone.
     const b2 = await start(dirB, each);

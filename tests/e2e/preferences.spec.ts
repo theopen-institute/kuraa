@@ -92,7 +92,7 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     expect(existsSync(join(app, 'settings.json'))).toBe(false);
 
     await prefs.getByTestId('pref-memory').fill('3g');
-    // A relay to connect through, named by its key (kuraa-host relay prints it).
+    // A relay to connect through, named by its key (kuraa relay prints it).
     await prefs.getByTestId('pref-network-advanced').locator('summary').click();
     await prefs.getByTestId('pref-relays').fill('ab'.repeat(32));
     // Done: the hub reopens every workspace with them, then the page reloads.

@@ -1,8 +1,8 @@
-// kuraa-host                              your workspaces, as the desktop app: new ones go in the
+// kuraa                              your workspaces, as the desktop app: new ones go in the
 //                                          Preferences' folder (default ~/Kuraa Workspaces), the list
 //                                          and settings with the app's data (--settings moves them)
-// kuraa-host --workspaces <folder> [...]   the same, with new workspaces in <folder> (its list in it)
-// kuraa-host --dir <workspace> [--init]    one folder; nothing is added from the app
+// kuraa --workspaces <folder> [...]   the same, with new workspaces in <folder> (its list in it)
+// kuraa --dir <workspace> [--init]    one folder; nothing is added from the app
 // Either way the server is a hub (hub.ts): each workspace at /w/<id>, its list at /hub/api.
 //   serving:      [--port 4321] [--host 127.0.0.1] [--token T] [--static dir] [--settings file]
 //                 [--allow-origin <origin>]...   pages served elsewhere that may use it (origins.ts)
@@ -20,7 +20,7 @@
 //                 [--r-image <image>]...   base images a workspace may name for R (besides the default)
 //   devices:      [--bootstrap host:port]...   servers to find other computers through (shared workspaces always sync)
 //                 [--relay <key>]...           relays to go through to computers that cannot be reached directly
-//                                              (kuraa-host relay runs one; members offer each other theirs anyway)
+//                                              (kuraa relay runs one; members offer each other theirs anyway)
 //   a server's:   [--peer-port N] [--public-address host[:port]]   take devices' connections over TCP, for
 //                                              networks that block UDP; told to members, and put in invite links
 //                 [--dht-port N]               its DHT node on a fixed port, for members to start from
@@ -60,7 +60,7 @@ import { closest, defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarn
 import { PEER_COMMANDS, peerCommand } from '@kuraa-writer/host/peer-commands';
 import { releasedHost } from './host-released.js';
 
-const PROGRAM = 'kuraa-host';
+const PROGRAM = 'kuraa';
 const argv = process.argv.slice(2);
 const topics = hostTopics(PROGRAM);
 const released = releasedHost();
@@ -71,13 +71,13 @@ const wanted = helpWanted(argv);
 if (wanted) {
   const h = helpFor(wanted, PROGRAM, topics, {
     intro: [`${PROGRAM}: Kuraa's host, serving your workspaces to the app in a browser and syncing them with your other devices.`],
-    outro: ['Run from the repository: pnpm host <command> is kuraa-host, and pnpm server is a server (pnpm server help). A release has both in one program (kuraa-host server), and install and update.'],
+    outro: ['Run from the repository: pnpm host <command> is kuraa, and pnpm server is a server (pnpm server help). A release has both in one program (kuraa server), and install and update.'],
   });
   (h.ok ? process.stdout : process.stderr).write(h.text);
   process.exit(h.ok ? 0 : 2);
 }
 if (argv[0] === '--version' || argv[0] === '-v' || argv[0] === 'version') {
-  console.log('kuraa-host from the repository: no release (git log -1 says which commit)');
+  console.log('kuraa from the repository: no release (git log -1 says which commit)');
   process.exit(0);
 }
 
@@ -99,7 +99,7 @@ if (PEER_COMMANDS.includes(argv[0] ?? '')) {
 if (argv[0] !== undefined && !argv[0].startsWith('-')) {
   const word = argv[0];
   const lines = [`${PROGRAM} has no command "${word}".`];
-  if (word === 'server') lines.push('Run from the repository, a server is pnpm server (pnpm server help); a release runs one as kuraa-host server.');
+  if (word === 'server') lines.push('Run from the repository, a server is pnpm server (pnpm server help); a release runs one as kuraa server.');
   else if (word === 'install' || word === 'update') lines.push(`${word} is a release's: run from the repository, update with git pull, pnpm install and pnpm web:build.`);
   else {
     const near = closest(word, [...PEER_COMMANDS, 'server', 'help']);

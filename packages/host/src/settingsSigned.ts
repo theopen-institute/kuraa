@@ -46,13 +46,11 @@ export const signer = (signing: SigningKey): SignEntry => {
 };
 
 /**
- * Whether an entry is to be taken: signed over what it holds and its date by a computer of yours; or, unsigned, only
- * while no time your computers sign from is known (`since` null). Once one is, none unsigned, whatever its date (0673):
- * a server device could date one of its own before the time, under a name none of yours used.
+ * Whether an entry is to be taken: signed over what it holds and its date by a computer of yours. None unsigned, whatever
+ * its date (0673): a server device could date one of its own back, under a name none of yours used.
  */
-export function entrySaid(name: string, e: SealedEntry, s: Said, since: number | null): boolean {
-  if (e.by && e.sig) return ours(e.by, s) && verify(entryMessage(name, e.sealed, e.by, e.at), e.sig, e.by);
-  return since === null;
+export function entrySaid(name: string, e: SealedEntry, s: Said): boolean {
+  return !!e.by && !!e.sig && ours(e.by, s) && verify(entryMessage(name, e.sealed, e.by, e.at), e.sig, e.by);
 }
 
 /** The time your store says your computers sign from, where a computer of yours said it. */
@@ -68,27 +66,18 @@ export function sinceOf(text: string, s: Said, kept: number | null): number | nu
 }
 
 /** The credentials in your store as `readSealed` gives them, only what a computer of yours said (0661). */
-export function sealedSaid(text: string, s: Said, since: number | null): ReturnType<typeof readSealed> {
+export function sealedSaid(text: string, s: Said): ReturnType<typeof readSealed> {
   const all = readSealed(text);
   const entries = readSealedEntries(text);
-  const taken = (name: string) => !!entries[name] && entrySaid(credentialSetting(name), entries[name], s, since);
+  const taken = (name: string) => !!entries[name] && entrySaid(credentialSetting(name), entries[name], s);
   return { ...all, sealed: Object.fromEntries(Object.entries(all.sealed).filter(([name]) => taken(name))), out: all.out.filter(taken) };
 }
 
 /** The servers in your store, sealed, by key: only what a computer of yours said (0661). */
-export function serversSaid(text: string, s: Said, since: number | null): Record<string, string> {
+export function serversSaid(text: string, s: Said): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const [key, e] of Object.entries(readServerEntries(text))) if (e.sealed !== null && entrySaid(serverSetting(key), e, s, since)) out[key] = e.sealed;
+  for (const [key, e] of Object.entries(readServerEntries(text))) if (e.sealed !== null && entrySaid(serverSetting(key), e, s)) out[key] = e.sealed;
   return out;
-}
-
-/**
- * The unsigned entries, to be signed again as they are (0661), once: as the time your computers sign from is first said
- * (0673), when all are from before. Credentials and servers, by the name each is kept as, what is sealed (null: taken out).
- */
-export function unsignedSealed(text: string): { credentials: Record<string, string | null>; servers: Record<string, string | null> } {
-  const pick = (r: Record<string, SealedEntry>) => Object.fromEntries(Object.entries(r).filter(([, e]) => !e.sig).map(([k, e]) => [k, e.sealed]));
-  return { credentials: pick(readSealedEntries(text)), servers: pick(readServerEntries(text)) };
 }
 
 // Kept here: since when, the earliest seen -----------------------------------------------------------------------------

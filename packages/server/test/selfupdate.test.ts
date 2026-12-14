@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, sign, createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
@@ -52,7 +52,7 @@ function published(version: string, key = privateKey, protocol?: number, min?: n
 
 const build = (o: Partial<ServerBuild> = {}): ServerBuild => ({ version: '0.1.0', repo: 'someone/kuraa', publicKey: PUBLIC, ...o });
 
-/** A server installed at 0.1.0, as `kuraa-host install` leaves it. */
+/** A server installed at 0.1.0, as `kuraa install` leaves it. */
 function installed(): string {
   const root = join(temp(), 'server');
   installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root, service: false, args: [] });
@@ -210,8 +210,6 @@ describe('a released server', () => {
 
   it('takes a release that changes how devices sync at once, as any other, and restarts to it at once (0284, 0477)', async () => {
     const root = installed();
-    // Left by a version that held such a release (0112, before 0284): let go of.
-    writeFileSync(join(root, 'held'), JSON.stringify({ version: '0.1.5', protocol: PROTOCOL + 1 }));
     // Its oldest above this one's: devices on this one will not sync with it, and it is taken all the same.
     const next = published('0.2.0', privateKey, PROTOCOL + 2, PROTOCOL + 1);
     let newer: (() => void) | null = null;
@@ -223,7 +221,6 @@ describe('a released server', () => {
       newer: (fn) => void (newer = fn), newerRelease: (fn) => void (release = fn),
       latest: async () => next.release, fetch: async (url) => next.files.get(url)!,
     });
-    expect(existsSync(join(root, 'held'))).toBe(false);
     release!('0.2.0');
     for (let i = 0; i < 50 && currentVersion(root) !== '0.2.0'; i++) await new Promise((r) => setTimeout(r, 20));
     expect(currentVersion(root)).toBe('0.2.0');
@@ -238,7 +235,7 @@ describe('a released server', () => {
     expect(restarted).toBe(1);
   });
 
-  it('says whether a release leaves devices on this one behind, for kuraa-host update to say so (0264)', () => {
+  it('says whether a release leaves devices on this one behind, for kuraa update to say so (0264)', () => {
     // Newer, its oldest at or below this one's: devices on this one sync with it.
     expect(leavesDevicesBehind(releaseDir('0.4.2', PROTOCOL, PROTOCOL))).toBe(false);
     expect(leavesDevicesBehind(releaseDir('0.4.3', PROTOCOL + 1, PROTOCOL))).toBe(false);
@@ -308,6 +305,49 @@ describe('a released server', () => {
     expect(readFileSync(join(root, 'good'), 'utf8').trim()).toBe('0.1.0');
   });
 
+  it('is run as kuraa, linked from ~/.local/bin where installed in ~/.kuraa/server; a link there of someone else’s left (0762)', () => {
+    if (process.platform === 'win32') return;
+    const home = temp();
+    const root = join(home, '.kuraa', 'server');
+    const link = join(home, '.local', 'bin', 'kuraa');
+    const install = (path: string) => installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root, service: false, args: [], platform: 'linux', home, node: process.execPath, path });
+    expect(install('/usr/bin').join('\n')).toContain('not on your PATH yet');
+    for (const name of ['kuraa', 'kuraa.cmd', 'kuraa-host', 'kuraa-host.cmd']) expect(existsSync(join(root, name))).toBe(true);
+    expect(readlinkSync(link)).toBe(join(root, 'kuraa'));
+    // Run by the link, as the shell would: the version installed.
+    expect(execFileSync(link, { encoding: 'utf8' }).trim()).toBe('0.1.0');
+    // Installed again, with that folder on the PATH: the link kept, and kuraa is what to type.
+    const said = installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root, service: true, args: ['server'], platform: 'linux', home, node: process.execPath, path: `/usr/bin:${join(home, '.local', 'bin')}` }).join('\n');
+    expect(said).toContain('Run it as kuraa');
+    expect(said).toContain('Then bring a workspace onto it: kuraa server join');
+    // A kuraa there that is not this one's is left as it is.
+    rmSync(link);
+    symlinkSync('/somewhere/else/kuraa', link);
+    expect(install('/usr/bin').join('\n')).toContain(`Left ${link} as it is`);
+    expect(readlinkSync(link)).toBe('/somewhere/else/kuraa');
+    // Installed in a folder of its own choosing: nothing linked, and it says how.
+    const other = temp();
+    expect(installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root: join(other, 'server'), service: false, args: [], platform: 'linux', home: other, node: process.execPath }).join('\n')).toContain(`add ${join(other, 'server')} to your PATH`);
+    expect(existsSync(join(other, '.local'))).toBe(false);
+  });
+
+  it('gives a server installed before 0762 its command kuraa, and the link, once a version has run well', () => {
+    if (process.platform === 'win32') return;
+    const home = temp();
+    const root = join(home, '.kuraa', 'server');
+    installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root, service: false, args: [], platform: 'linux', home, node: process.execPath, path: '' });
+    rmSync(join(home, '.local'), { recursive: true });
+    for (const name of ['kuraa', 'kuraa.cmd']) rmSync(join(root, name));
+    const said: string[] = [];
+    markGood(root, '0.1.0', { home, log: (m) => said.push(m) });
+    expect(execFileSync(join(root, 'kuraa'), { encoding: 'utf8' }).trim()).toBe('0.1.0');
+    expect(readlinkSync(join(home, '.local', 'bin', 'kuraa'))).toBe(join(root, 'kuraa'));
+    expect(said.join('\n')).toContain('its command is now kuraa');
+    // Once: not said again.
+    markGood(root, '0.1.0', { home, log: (m) => said.push(m) });
+    expect(said).toHaveLength(1);
+  });
+
   it('does not put in place a release that needs a newer Node than runs it', async () => {
     const root = installed();
     const p = published('0.2.0');
@@ -338,20 +378,17 @@ describe('a released server', () => {
     expect(currentVersion(root)).toBe('0.1.0');
   });
 
-  it('takes its own platform’s archive from a release, else the one with every platform’s (0492)', async () => {
+  it('takes its own platform’s archive from a release, and no other (0492)', async () => {
     const asset = (name: string) => ({ name, browser_download_url: `https://github.com/o/r/releases/download/v0.2.0/${name}`, digest: null });
     const answer = (names: string[]) => vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({ tag_name: 'v0.2.0', assets: names.map(asset) })));
     const mine = archiveName('0.2.0');
-    const every = archiveName('0.2.0', null);
+    const every = 'kuraa-server-0.2.0.tar.gz';
     expect(mine).toBe(`kuraa-server-0.2.0-${process.platform}-${process.arch}.tar.gz`);
     try {
       answer([every, `${every}.sig`, mine, `${mine}.sig`, 'kuraa-server-0.2.0-plan9-mips.tar.gz']);
       expect(await latestRelease('o/r')).toMatchObject({ version: '0.2.0', archive: asset(mine).browser_download_url, signature: asset(`${mine}.sig`).browser_download_url });
-      // A release before 0492: only the one with every platform's.
-      answer([every, `${every}.sig`]);
-      expect(await latestRelease('o/r')).toMatchObject({ archive: asset(every).browser_download_url, signature: asset(`${every}.sig`).browser_download_url });
-      // Neither: nothing to take.
-      answer(['kuraa-server-0.2.0-plan9-mips.tar.gz']);
+      // Only one with every platform's (as releases before 0.31 carried too), or another platform's: nothing to take.
+      answer([every, `${every}.sig`, 'kuraa-server-0.2.0-plan9-mips.tar.gz']);
       expect(await latestRelease('o/r')).toBeNull();
     } finally {
       vi.restoreAllMocks();

@@ -1,7 +1,7 @@
 // Your servers, a server's side (decisions 0442, 0451, 0456): the people paired with it, its owner and admins, each
 // able to hand it an invite link for a server from any computer of theirs, with nothing typed here.
 //
-// - `kuraa-host server pair` offers a line by pairing words (0171): this server's name and key, where it listens for
+// - `kuraa server pair` offers a line by pairing words (0171): this server's name and key, where it listens for
 //   links, and a claim (people.ts). Whoever takes the words, and asks as their identity, becomes its owner where it has
 //   none, else an admin (0456); with `--owner`, the owner. The owner's `admin-words` make an admin.
 // - It listens on the DHT under a key pair made from its signing key (serverAdd.ts). Each request says whose it is (an
@@ -102,7 +102,7 @@ const IDENTITY_ONLY = 'changing who runs this server, or how, needs your identit
 const NOT_HERE = 'this server does not do that yet: update it';
 /** How soon a restart asked for begins: its answer given time to reach the app first. */
 const RESTART_AFTER_MS = 1000;
-const NO_ROLE = 'you are not this server’s owner or one of its admins (or no longer): pair it again (kuraa-host server pair, there)';
+const NO_ROLE = 'you are not this server’s owner or one of its admins (or no longer): pair it again (kuraa server pair, there)';
 
 /** A small JSON body (at most 4 KB), or {} where there is none. */
 async function readSmallJson(req: IncomingMessage): Promise<Record<string, unknown>> {

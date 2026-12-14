@@ -9,6 +9,7 @@ import { HttpError } from './errors.js';
 import { present, readNoFollow, TREE_READ_MOST, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import type { Host } from './host.js';
+import { DATA } from './peers/data.js';
 import { besideName, movedTrailer, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import { leads, type RoomRecord } from './room-records.js';
@@ -106,6 +107,29 @@ export class SpaceMoves {
     this.host.filesChanged(null, { rooms: true });
     this.host.refsChanged();
     return ids.size;
+  }
+
+  /**
+   * The workspace's own history let go of (0757: a server of a sealed workspace reads it no more, and carries it sealed,
+   * as the everyone-space's packs): its branches and what was fetched of others', HEAD's files taken out of the
+   * working tree and the index, so that nothing here commits them again. Their objects stay in the store until it is
+   * packed anew. Call inside serial(). How many branches it held.
+   */
+  async dropBranches(): Promise<number> {
+    const own = await this.host.git.refs('refs/heads/');
+    // And the devices' shelves, theirs and what was fetched of them: carried sealed too (0757).
+    const refs = [...own, ...(await this.host.git.refs('refs/remotes/')), ...(await this.host.git.refs(DATA)), ...(await this.host.git.refs('refs/kuraa/fetched/'))];
+    if (!refs.length) return 0;
+    const head = await this.host.git.commitAt('HEAD');
+    const files = head ? (await this.host.git.list(head, { recursive: true })).filter((f) => f.type === 'blob').map((f) => f.path) : [];
+    for (const path of files) await rm(this.host.resolvePath(path), { force: true });
+    await this.host.git.unstage(files);
+    await this.host.git.setRefs(refs.map((r) => ({ name: r.name, oid: null })));
+    await this.host.spaces.reread();
+    await this.host.checkAll();
+    this.host.filesChanged(null, { rooms: true });
+    this.host.refsChanged();
+    return own.length;
   }
 
   /**

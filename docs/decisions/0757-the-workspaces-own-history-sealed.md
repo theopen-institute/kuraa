@@ -1,5 +1,5 @@
 ---
-status: decided
+status: done
 area: people
 changes: [0073, 0099, 0112]
 ---
@@ -40,7 +40,9 @@ say less (corrected with step 6).
      devices merge as people's do now, the lower key making a merge of work done apart. What a server did, a member's
      computer does when it next meets the other's packs.
    - **Its plain copy goes.** A server's copy of a sealed workspace's branches, from before, is let go of as it starts
-     with this step: a carry ([0754](0754-transitions-marked-to-go.md), `carries/`), said in its log.
+     with this step, said in its log. *As built:* not a carry ([0754](0754-transitions-marked-to-go.md)): a workspace
+     may be sealed at any time, not only across an update, so a server lets go of its branches wherever it lets go of
+     its spaces (0073 step 4), each time it reads the policy sealed.
    - **What it served from that copy it no longer serves**, but as a person's device, while that person is there (0073,
      *What a carrier cannot do*): browser sessions, publishing (`publications.ts`), work run or rendered (0368), live rooms
      of the workspace's documents (0073 step 7: they follow `mayRead`), and git over HTTP (`/git`).
@@ -108,20 +110,68 @@ say less (corrected with step 6).
    its first pack, not at its first snapshot. Tests: `sealed-packs` (0757, step 1). Not inert: members' devices pack
    the workspace's branches from now on in a sealed workspace, beside plain git, which still carries the same.
 2. **Servers carriers of it**: `mayRead(server, null)` false in a sealed workspace; no merges by servers there; the
-   server's plain copy let go of (a carry); SEALED_PROTOCOL raised.
+   server's plain copy let go of (a carry); SEALED_PROTOCOL raised. *Built:* `Access.withholdsBranches`: such a server
+   is told no branches (hello, `refs`), fetches none (`hiddenRefs`: branches, others' fetched, tags, HEAD; its own
+   fetch asks for none), brings none in, and reads no file of the workspace's own (`mayReadSpace`, so no work or room
+   of one either); `takesMergesOf` counts no server in a sealed workspace; the server lets go of its branches, their
+   files and the index (`SpaceMoves.dropBranches`) beside its spaces (`Peers.dropSpaces`), not by a carry (*What it
+   decides* 2); PROTOCOL and SEALED_PROTOCOL 27. Test: `servers-network` (0757, step 2): two members never online at
+   once, each taking the other's work from the server's sealed packs alone, the lower key merging, the server holding
+   no branch throughout. Until step 3 a server of a sealed workspace serves browsers nothing of its own history, and a
+   server device's copy cannot be made from it.
 3. **What a server served**, only as a person's device: a server device's copy made from the logs; browsers,
-   publishing, work, `/git` and rooms refused to a server that is no one's device in a sealed workspace.
+   publishing, work, `/git` and rooms refused to a server that is no one's device in a sealed workspace. *Built:* a
+   server device's copy from the server (`copyFromDevice`) starts empty on its branch where the server fetched it none
+   in a sealed workspace, its node bringing the history in from the everyone-space's sealed packs once a member's
+   device has sealed its key for it (a fast-forward into the empty branch); a copy with no history yet makes no commit
+   of its own (`ensureFormat`), which would be a root apart, merged with what comes. A page published from a sealed
+   workspace is made by a running server device of someone who reads it (`ServerDevices.publishedPage`), the server's
+   hub saying it waits for one while none runs. `/git` refused (403) by the server's own copy. Browsers already reach
+   only server devices (0170), and work and rooms were refused with step 2 (`mayReadSpace`). Test: `server-device-copy`
+   (0757, step 3), a server device taking the workspace's whole history from sealed packs alone (`branchesSealedOnly`,
+   a test's, as `spacesSealedOnly`), one history with Ada's, and its change reaching her. Publishing and `/git` not
+   tried by a test.
 4. **Backups and shelves** (*What it decides*, 6 and 7): shelves in the everyone-space's packs; a backup given the
    branches of spaces its person reads in plain, and the carried logs sealed from a full-history device; the key in
    the link (4).
+   - *Shelves, built:* each device's own shelves in its log of the everyone-space (the envelope's `data`, beside
+     `refs`), taken from a log's sealed refs (`…/data/<shelf>/<device>`) as a fetch's are, each checked by who signed it
+     (`DeviceData.adopt`, given where they are). A server of a sealed workspace is told none, fetches none, is sent no
+     live data, and lets go of those it held with its branches. Test: `sealed-packs` (0757, step 4), shelves by the
+     packs alone.
+   - *Backups, built in part:* the spaces its person reads pushed plain with the branches (`refs/spaces/…`), fetched to
+     `refs/kuraa/backup-spaces/<remote>/` and brought in as their own device's work (`Integrator.bringInFrom`); no log
+     put on a backup any more (`backupRefs` gone), those put there before still taken in (`fromBackup`, a transition
+     until 0.33). Said where a backup is added (Personal backup's words). Test: `sealed-packs` (a personal backup, a
+     copy of its device), which replaces 4c's. *Not built:* the carried logs on a backup (*Later*).
+   - *The key in the link, built:* the signer never gives an epoch's key back (0743), so a link carries the seed of a
+     new X-Wing key (`historyKey`, the `e:` field: never in a link shown to another device or held by a server, as the
+     link's secret half), and the maker's device seals the everyone-space's epoch for it (`SpaceKeyring.sealForLink`), a
+     lockbox carriers keep (0755). The newcomer's device opens it with the seed and seals the key for itself
+     (`fromLink`, as a recovery does with the backup key), as space keys come. A join through a server alone starts
+     empty on its branch, its history from the packs. *As built, stricter than decided:* the next sealing makes a new
+     epoch at once (an epoch sealed for a key that reads nothing is not reused: `prepare`), not once the link is used or
+     lapses, so a link opens the history to when it was made, and a member seals what comes after for the newcomer, as
+     for any new reader. Test: `servers-network` (0757, step 4), Bo joining by a link through the server alone and
+     reading the history at once.
 5. **Said**: the server page and Permissions say *it knows who is in the workspace, never what is in it* once it holds;
-   the wiki (*Servers*, *Keys and codes*, *Backups*); 0073's step 8 marked built.
+   the wiki (*Servers*, *Keys and codes*, *Backups*); 0073's step 8 marked built. *Built*: Permissions' reading line,
+   a server's page under People and **Add a server…** (which said a server read everything, sealed or not) say it, and
+   **Seal…** asks for 0.31, the release with SEALED_PROTOCOL 27; *Servers* (what a server of a sealed workspace knows,
+   merges and serves: pages by a reader's server device, no `/git`), *Keys and codes* (the everyone-space, the key in
+   the link), *Personal backup* (a copy of your computer's, plain) and *Working together*.
 
 Then, a record of its own: the way before sealing taken away (0073, *Decided* 15), once the owner's own workspaces are
 all sealed.
 
 ## Later
 
+- **The logs a full-history device carries, on its person's backup** (*What it decides* 7). A backup holds a log as its
+  sealed blocks (0073 step 4c), which a reader opens and takes one by one; a carrier cannot open them, and passes a log
+  on only with the proofs its core signs its blocks with, which a backup does not hold. So a computer restored from a
+  backup could not carry what the backup held of them, which was their only use. Built once a backup can hold a log's
+  core as it is stored (its blocks with their tree and signature), or not at all: a restored computer fetches them
+  again from the carriers, as one new to the workspace does.
 - **The partial clones thread's refinements** (0756), for its record, not this one: places in the everyone-space's logs
   for past versions let go of; carriers never trimming a log below a device's places; and what a device let go of
   fetched back before it stops reading a space. (Which devices keep full history needs no word of its own: an asker

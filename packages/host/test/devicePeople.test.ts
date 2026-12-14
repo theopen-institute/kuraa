@@ -141,7 +141,7 @@ describe('the people on a device', () => {
     const revoked = { key: 'a'.repeat(64), proof: 'b'.repeat(128), by: 'c'.repeat(64) };
 
     // Grace leaves with her keys: kept by name, signing in again.
-    await people.keysDeleted(graceFolder, { name: 'Grace', id: grace.id, revoked: [revoked] });
+    await people.keysDeleted(graceFolder, { name: 'Grace', id: grace.id, revoked: [revoked], events: grace.events });
     rmSync(people.personFileOf(graceFolder));
     expect((await people.list()).find((p) => p.folder === graceFolder)).toEqual({ folder: graceFolder, name: 'Grace', id: grace.id, signedIn: true, keys: false });
     // Signing out from her folder: a new one, hers kept for her.
@@ -167,7 +167,7 @@ describe('the people on a device', () => {
 
     // Forgotten: only someone away, and not while signed in; then off the list, with their folders.
     await expect(people.forget(graceFolder)).rejects.toThrow(/keys were deleted/);
-    await people.keysDeleted(graceFolder, { name: 'Grace', id: grace.id, revoked: [] });
+    await people.keysDeleted(graceFolder, { name: 'Grace', id: grace.id, revoked: [], events: grace.events });
     await expect(people.forget(graceFolder)).rejects.toThrow(/signed in/);
     await people.signIn(FIRST);
     mkdirSync(DevicePeople.dataOf(data, graceFolder), { recursive: true });
@@ -381,7 +381,7 @@ describe('one hub on a device', () => {
       people,
       data,
       start: async (p) => {
-        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', platform, hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people, systemSearch: { file: join(data, 'search.json'), owner: p.folder } } : {}) });
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', platform, hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people, systemSearch: { owner: p.folder } } : {}) });
         port = Number(new URL(h.url).port);
         return h;
       },

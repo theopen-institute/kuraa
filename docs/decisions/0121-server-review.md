@@ -5,7 +5,7 @@ area: servers
 # 0121 · Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md) and [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md).
+> Changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) and [0761](0761-a-recovery-key-of-fixed-length.md).
 <!-- /made -->
 
 **Status: built.** `PROTOCOL` 13, and a version of the policy's rules (13) that each workspace's owner
@@ -188,7 +188,7 @@ out of files. Now:
   yet tell that of a server's copy.
 - **Scale**: each workspace on a server has its own swarm and a full host. A server waking a workspace
   when a member connects, and one presence for all, are for when servers hold many.
-- **One server for many owners**, **third-party document types on a server** (0112), and **spaces held
-  sealed** (0073): as before.
+- **One server for many owners** and **third-party document types on a server** (0112): as before.
+- **Spaces held sealed** (0073): as before. *Done in [0073](0073-encrypted-spaces.md)* (step 4a).
 - The release workflow's new check is proven only by the next release (it was run here on archives
   made as the build makes them, the right key passing and another refused). *Done: run in every release since (`.github/workflows/release.yml`, Check the archives).*

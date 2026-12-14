@@ -41,7 +41,7 @@ this page is the inventory.
 | Key | What it is | Where it is kept | What it does |
 |---|---|---|---|
 | **Identity key** (Ed25519) | You, as a person | On your identity's **holder** alone: a device of yours (the key store; `person.json` keeps your name and the identity's log) or a server account (its `accounts.json`, sealed) | Signs what only you may do: vouch for a device, remove one, change your name, move the identity. Never copied: *Move…* makes a new key where the identity goes ([0702](../decisions/0702-one-holder-and-devices.md)) |
-| **Recovery key** (Ed25519, saved as a `kuraa-recovery:` line) | The key over the identity key | **Yours alone, outside Kuraa.** Made on your device or in your browser and shown to save; the device keeps it in the key store (`recovery.json`) only until you say it is saved. No server keeps it, sealed or not | Takes the identity back from any holder, by a rotation to new keys. The log names the next recovery key by its digest. Lost with every device, the identity is gone, and you go on as a new one ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)) |
+| **Recovery key** (Ed25519, saved as a `kuraa-recovery:` line: the identity's ID, the key, your name; about 110 characters, the same for as long as the key is yours, [0761](../decisions/0761-a-recovery-key-of-fixed-length.md)) | The key over the identity key | **Yours alone, outside Kuraa.** Made on your device or in your browser and shown to save; the device keeps it in the key store (`recovery.json`) only until you say it is saved. No server keeps it, sealed or not | Takes the identity back from any holder, by a rotation to new keys, on a device that has your identity or one of your workspaces (the line carries no log: the device reads it there). The log names the next recovery key by its digest. Lost with every device, the identity is gone, and you go on as a new one ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)) |
 | **Backup key** (X25519) | Made from the recovery key (HKDF), never kept | Its public half named in the identity's log; its secret made again from the recovery key when that is in hand | Nothing yet. With sealed spaces ([0073](../decisions/0073-encrypted-spaces.md)), what is sealed for your devices is sealed for it too, so the recovery key alone gets your spaces back |
 | **Settings key** (32 random bytes) | Seals what is private in your settings | `settings-key.json`: the key now and those it replaced (a ring), the secret in the key store ([0660](../decisions/0660-the-settings-key-kept.md)) | Seals, with AES-256-GCM, the credentials and paired servers your settings carry to your other computers ([0206](../decisions/0206-credentials-and-the-version-timing.md)). Made anew when a device is removed as lost, and in a recovery. Never given to a server |
 
@@ -70,14 +70,14 @@ In `.git/kuraa/` (see above).
 | **Workspace secret** | git config, `kuraa.secret` | Finding the workspace's devices on the network, and the base's encryption. Handed to someone joining with their welcome, never in a link ([0050](../decisions/0050-networking-review.md)); made anew after someone is removed |
 | **The base's key** | Made from the workspace secret (HKDF), never kept | Encrypts the base ([0504](../decisions/0504-the-policy-settled.md)): the ordered record of who is in and what each may do |
 | **The base's own keys** (its store's primary key, and this device's log key) | In the base's database, `base/` | Writing this device's entries in the base. They stay in its database, which Hypercore and Corestore write them into: a [known limit](../decisions/0696-a-copied-folder-is-not-that-device.md#known-limit-kept-the-bases-own-keys-stay-in-base), as only someone with a copy of `~/.kuraa` who is also let in could use them, and nothing they wrote would count |
-| **Invite links** (`kuraa-invite:`) | Given to people; the device that made them keeps only their ids (`links.json`) | Letting someone in: a link carries a key of its own and a grant signed by the device that made it, and whoever joins by it proves they hold its key. A link may be for one person, or bound to one device's key |
+| **Invite links** (`kuraa-invite:`, written compactly since [0761](../decisions/0761-a-recovery-key-of-fixed-length.md); an older Kuraa can't read one) | Given to people; the device that made them keeps only their ids (`links.json`) | Letting someone in: a link carries a key of its own and a grant signed by the device that made it, and whoever joins by it proves they hold its key. A link may be for one person, or bound to one device's key. In a sealed workspace it also carries the key to the workspace's history (*Sealed spaces*) |
 
 ## Codes between devices and people
 
 | Code | What it does |
 |---|---|
 | **Pairing words** | A new device of yours made yours, or your identity moved: of four words, the first two find the other device, the other two are the secret, never sent. Shown once they can be found; the device typing them looks for a minute, and says what failed: wrong words, the other reached but not paired with, found but not reachable (a router between), or not found ([0171](../decisions/0171-pairing-words.md), [0430](../decisions/0430-pairing-words-opaque-in-the-render-page.md), [0748](../decisions/0748-pairing-words-found-when-typed.md)) |
-| **A server's pairing words** (`kuraa-host server pair`, `admin-words`) | Becoming a server's owner, or an admin of it ([0442](../decisions/0442-your-servers-take-your-new-workspaces.md), [0456](../decisions/0456-pairing-makes-a-servers-people.md)) |
+| **A server's pairing words** (`kuraa server pair`, `admin-words`) | Becoming a server's owner, or an admin of it ([0442](../decisions/0442-your-servers-take-your-new-workspaces.md), [0456](../decisions/0456-pairing-makes-a-servers-people.md)) |
 | **A relay's key** | Made anew each time a device starts its relay, kept nowhere; a relay run on its own keeps `~/.kuraa/relay.json`, so the key people named goes on working |
 
 ## Servers
@@ -114,3 +114,13 @@ else their box keys) and backup keys; and, on a server that is your device, **yo
 and for your devices, opened while you are there. In a sealed workspace, carriers (servers, and computers that keep
 full history) keep the lockboxes sealed with X-Wing and pass them on, so a reader away when its key changed takes the
 new one from any of them ([0755](../decisions/0755-sealed-to-devices-against-a-quantum-computer.md)).
+
+The **workspace's own history** is sealed the same way, as a space everyone in the workspace reads (the
+*everyone-space*), its key's lockboxes for every member's devices, so a server knows who is in the workspace, never
+what is in it ([0757](../decisions/0757-the-workspaces-own-history-sealed.md)). Each device's own data for each
+component (run outputs, tables and plots among them) goes in it too. To let someone in while no member is online, an
+**invite link** made in a sealed workspace carries the seed of an X-Wing key of its own, and its maker seals the
+workspace's key to it in a lockbox the carriers keep: the newcomer opens it with the link, seals the key for its own
+devices, and reads the history at once. The seed is the link's holder's alone, as the link's own key is: never in a
+link shown to another device, nor given to a server. As that key was sealed for someone not yet a member, the next
+change of readers makes it anew.

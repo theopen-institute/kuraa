@@ -215,7 +215,7 @@ export class AccountServer {
   /**
    * The workspaces it gives you (0698): each joined once, by the link it bound to this device, where you are not in it
    * and it is not here already; remembered as joined where you are in it, so one you leave is not joined again. Those it
-   * gives you to keep, kept to say so as you would leave one. Not asked of a server before 0698 (it says nothing).
+   * gives you to keep, kept to say so as you would leave one.
    */
   private async take(servers: YourServers, s: YourServer, account: { server: string; email: string }): Promise<boolean> {
     const said = [...this.toSay];

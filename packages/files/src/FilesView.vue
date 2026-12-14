@@ -47,7 +47,7 @@ const stopChange = nav.onChange(() => {
     // Another workspace: what this one's folds were waiting to keep, kept first.
     saveNow();
     workspaceId.value = nav.workspaceId();
-    collapsed.value = loaded = readFolds(ctx.you, workspaceId.value, nav.workspaceName());
+    collapsed.value = loaded = readFolds(ctx.you, workspaceId.value);
   }
   if (nav.selected() !== selected.value) {
     selected.value = nav.selected();
@@ -133,7 +133,7 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 // moment after they change (a burst of folding one change), and changed here as they change on another device.
 // What was just read is not written back, so a workspace's folds are not let go of against another workspace's tree
 // while its files are on their way.
-let loaded = readFolds(ctx.you, workspaceId.value, nav.workspaceName());
+let loaded = readFolds(ctx.you, workspaceId.value);
 const collapsed = shallowRef(loaded);
 /** What is waiting to be kept: the workspace's id and its folds, let go of against its tree as it was then. */
 let waiting: { id: string | undefined; kept: string[]; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -154,7 +154,7 @@ watch(collapsed, (c) => {
 // here is waiting to be kept, which is the later.
 const stopYou = ctx.you.onChanged((settings) => {
   if (waiting) return;
-  const now = foldsIn(settings, workspaceId.value) ?? (workspaceId.value === undefined ? null : readFolds(ctx.you, workspaceId.value, nav.workspaceName()));
+  const now = foldsIn(settings, workspaceId.value) ?? (workspaceId.value === undefined ? null : new Set<string>());
   if (!now || (now.size === collapsed.value.size && [...now].every((p) => collapsed.value.has(p)))) return;
   collapsed.value = loaded = now;
 });

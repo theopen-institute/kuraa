@@ -6,6 +6,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import crypto from 'hypercore-crypto';
+import { readRecoveryKeyLine } from '@kuraa-writer/kernel/recovery-key';
 import { PresenceDeclined, type KeyStoreService } from '@kuraa-writer/platform-kit';
 import { useKeyStore } from '../src/credentials.js';
 import { createPerson, deleteKeys, IdentityNotConfirmed, identityUnderApp, personFile, personHere, readRecoveryLine, recoverPerson, recoveryFile, recoveryLine, recoverySaved, recoveryState } from '../src/peers/person.js';
@@ -36,8 +38,8 @@ function fakeStore() {
 }
 
 const onFile = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
-/** The recovery key's secret half, as its line carries it. */
-const secretOfLine = (line: string) => (JSON.parse(Buffer.from(line.slice('kuraa-recovery:'.length), 'base64url').toString('utf8')) as { secretKey: string }).secretKey;
+/** The recovery key's secret half, as it is kept: its line carries the seed (0761), the secret's first half. */
+const secretOfLine = (line: string) => crypto.keyPair(Buffer.from(readRecoveryKeyLine(line)!.seed, 'hex')).secretKey.toString('hex');
 
 describe('the recovery key in the key store (0577)', () => {
   const before = process.env.KURAA_PERSON;

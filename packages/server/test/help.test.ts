@@ -36,8 +36,8 @@ describe('the server’s help', () => {
     const all = [...hostTopics(), ...serverTopics(), ...releaseTopics()];
     const commands = all.map((t) => t.command);
     expect(new Set(commands).size).toBe(commands.length);
-    const index = helpFor([], 'kuraa-host', all).text;
+    const index = helpFor([], 'kuraa', all).text;
     for (const c of ['server join', 'server pair', 'install', 'update', 'invite', 'relay']) expect(index).toContain(`  ${c} `);
-    expect(helpFor(['server', 'jion'], 'kuraa-host', all).text).toContain('did you mean "server join"?');
+    expect(helpFor(['server', 'jion'], 'kuraa', all).text).toContain('did you mean "server join"?');
   });
 });

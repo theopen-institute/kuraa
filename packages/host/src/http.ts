@@ -1208,7 +1208,7 @@ export const WORDS_SHOWN_HERE = 'Words are shown here now: on the device holding
 /** Words typed where another kind of code was wanted (the code is spent then): where to type them instead. */
 function wrongPlace(got: import('./peers/pairing.js').PairKind, wanted: import('./peers/pairing.js').PairKind): string {
   if (got === 'server') return 'Those words carried a server, to pair with you: type them under Settings › You › Your servers › Pair a server…';
-  if (wanted === 'server') return 'Those words did not come from a server: on the server, run kuraa-host server pair, and type the words it shows';
+  if (wanted === 'server') return 'Those words did not come from a server: on the server, run kuraa server pair, and type the words it shows';
   if (got === 'device') return 'Those words come from a device asking to be yours: type them under Settings › You › Add a device…, on the device that holds your identity';
   if (got === 'move') return 'Those words come from a device asking to hold your identity: type them under Settings › You › Move…, on the device that holds it now';
   return 'Those words carried an invite link: type a code for a link in Add workspace › Join';
@@ -1864,6 +1864,9 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
   // Served by the git program alone (0248, 0285): a host with libgit2 alone (a phone, a computer with no git program, or
   // its owner's setting) serves no git to git, and says so (git shows the status: 501).
   if (!hasGitProgram(host.git)) throw new HttpError(501, 'This host serves no git to git: it has no git program (Kuraa 0285). Clone the workspace from a computer that has one.');
+  // A server of a sealed workspace holds none of its history in the clear (0757): nothing of it to serve.
+  const node = host.peers?.node;
+  if (node?.withholdsBranches(node.myKey)) throw new HttpError(403, 'This server carries the workspace sealed, and holds none of its history in the clear (Kuraa 0757). Clone it from a member’s computer.');
   const pathInfo = '/.git' + url.pathname.replace(/^\/git/, '');
   if (url.pathname.endsWith('/git-receive-pack') || url.searchParams.get('service') === 'git-receive-pack') {
     // A push updates the working tree, which must be clean: commit open rooms first.

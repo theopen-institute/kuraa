@@ -99,9 +99,10 @@ include them, to keep it tidy: Workspace settings lists them under **Not in your
 
 **A sealed workspace** ([decision 0073](../decisions/0073-encrypted-spaces.md), step 5) is read by each file's readers
 alone. Its owner seals it with **Seal…**, first under Workspace settings' **Permissions**, which says how the workspace
-is read; a sealed workspace stays sealed, and everyone in it needs Kuraa 0.30 or later to keep syncing. From then on
-the owner reads only what names them, and the workspace's servers keep its files without being able to read them
-(*Servers*). A new private file is then yours alone, and nothing is said first. The owner may still read everything,
+is read; a sealed workspace stays sealed, and everyone in it needs Kuraa 0.31 or later to keep syncing. From then on
+the owner reads only what names them, and the workspace's servers know who is in it, never what is in it: they keep its
+files and history without being able to read them, and members' computers merge each other's changes
+(*Servers*, [0757](../decisions/0757-the-workspaces-own-history-sealed.md)). A new private file is then yours alone, and nothing is said first. The owner may still read everything,
 as the workspace's rule: **I read everything in it, as its owner**, under **Permissions**. Files made after it are
 the owner's to read at once; for each file already there, its readers are asked, under **Permissions** (**Yes**,
 **No**, or all at once) or in the file's **Permissions…**, and the owner reads it once one of them says yes. The rule
@@ -273,17 +274,19 @@ once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
-stable ID whose key can change: You says first, above your devices, that its **recovery key** is on this device only
+stable ID whose key can change: You says under Your identity, as a warning, that its **recovery key** is on this device only
 and that losing the device loses it too, with **Save it…** (the welcome says so as well), until you say it is saved
 somewhere safe (then it is removed from the computer, the key store's copy too: while it waits it is kept in the
-system's key store where the app has one, [0577](../decisions/0577-the-recovery-key-in-the-key-store.md)); where it
+system's key store where the app has one, [0577](../decisions/0577-the-recovery-key-in-the-key-store.md),
+[0760](../decisions/0760-the-recovery-key-said-under-your-identity.md)); where it
 was made here but is neither here nor said to be saved (lost in a crash), You says so, with **I have it
 saved**; and with it
-**Something wrong with your identity?** recovers your identity on any computer. It asks in turn
-([0753](../decisions/0753-recovery-made-simple.md)): whether a device or server of yours still keeps your identity (then remove the device lost, from Your
-devices, where **Remove…** blocks it and recovers your identity in one go); whether you have your recovery key (then
-the recovery, below, the same wherever it is done: here, signing in on a device removed, or `kuraa-host person recover`);
-and, neither, a new identity in its place (below). Recovering what the old key
+**Recovery options…** recovers your identity on any computer. It opens a dialog asking what happened
+([0753](../decisions/0753-recovery-made-simple.md), [0759](../decisions/0759-recovery-options-asked-in-a-dialog.md)),
+then does it there: a device lost or stolen (your other devices listed, where **Remove…** blocks it and recovers your
+identity in one go); someone else may have your identity (the recovery, below, with your recovery key, the same wherever
+it is done: here, signing in on a device removed, or `kuraa person recover`); or lost for good, with no device or
+server keeping it and no recovery key (a new identity in its place, below). Recovering what the old key
 signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). It first gathers your
 identity's log from your workspaces, and refuses a recovery key that was used before (use the one saved after it); it
 ends on a key made on that device, never the recovery key you typed, and a new recovery key to save
@@ -307,7 +310,7 @@ workspace made before 0.29 that waits for you, its owner, to begin it again offe
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
-and you go on as a new identity: you claim the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Settings › You's **Something wrong with your identity?** leads there when you have neither a device keeping your identity nor its recovery key (saying first, where your identity works on this device, to make a new one only if someone else may have it): on a device that still has the lost identity, **Make a new identity in its place…** signs out of it, keeping it there, and the new identity made then takes your settings, themes and credentials from it; You lists its workspaces, with **Claim ownership…** for each it owned (reclaiming it) and, for the others, which admins to ask to invite you back ([0753](../decisions/0753-recovery-made-simple.md)). Servers are paired again, and devices added again ([0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)); if your identity was moved twice from one place (its key in two hands), the move
+and you go on as a new identity: you claim the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Settings › You's **Recovery options…** leads there when you have neither a device keeping your identity nor its recovery key (*My identity is lost for good*, saying first, where your identity works on this device, to make a new one only if someone else may have it): on a device that still has the lost identity, **Sign out and make a new one** signs out of it, keeping it there, and the new identity made then takes your settings, themes and credentials from it; You lists its workspaces, with **Claim ownership…** for each it owned (reclaiming it) and, for the others, which admins to ask to invite you back ([0753](../decisions/0753-recovery-made-simple.md)). Servers are paired again, and devices added again ([0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)); if your identity was moved twice from one place (its key in two hands), the move
 your recovery key was used after counts, and otherwise neither does, until you recover it
 ([0702](../decisions/0702-one-holder-and-devices.md)). One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,

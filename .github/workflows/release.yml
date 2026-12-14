@@ -521,9 +521,9 @@ jobs:
         with:
           name: server
           path: server
-      # What it signs is checked first (0121): the archives of this release's version, one for each platform and one
-      # with every platform's (0492), each with its entries all in its own folder, saying its version and protocol,
-      # carrying this key's public half, and a platform's carrying no other platform's native parts. Nothing in them is run.
+      # What it signs is checked first (0121): the archives of this release's version, one for each platform (0492),
+      # each with its entries all in its own folder, saying its version and protocol, carrying this key's public half,
+      # and no other platform's native parts. Nothing in them is run.
       - name: Check the archives
         env:
           SERVER_SIGNING_KEY: ${{ secrets.SERVER_SIGNING_KEY }}
@@ -531,13 +531,13 @@ jobs:
           set -eu
           v="${TAG#v}"
           platforms="darwin-arm64 darwin-x64 win32-x64 win32-arm64 linux-x64 linux-arm64"
-          test "$(ls server/*.tar.gz | wc -l)" -eq 7
-          for p in "" $platforms; do
-            a="server/kuraa-server-$v${p:+-$p}.tar.gz"
+          test "$(ls server/*.tar.gz | wc -l)" -eq 6
+          for p in $platforms; do
+            a="server/kuraa-server-$v-$p.tar.gz"
             test -f "$a" || { echo "no $a"; exit 1; }
             if tar -tzf "$a" | grep -v -E "^kuraa-server-$v/" | grep -q .; then echo "$a: entries outside kuraa-server-$v/"; exit 1; fi
             if tar -tzf "$a" | grep -q -E '(^|/)\.\.(/|$)'; then echo "$a: entries naming .."; exit 1; fi
-            if [ -n "$p" ] && tar -tzf "$a" | grep -E "^kuraa-server-$v/native/[^/]+/" | grep -v -q -E "^kuraa-server-$v/native/$p/"; then echo "$a: another platform's native parts"; exit 1; fi
+            if tar -tzf "$a" | grep -E "^kuraa-server-$v/native/[^/]+/" | grep -v -q -E "^kuraa-server-$v/native/$p/"; then echo "$a: another platform's native parts"; exit 1; fi
             rm -rf unpacked && mkdir unpacked && tar -xzf "$a" -C unpacked --no-same-owner
             test "$(cat "unpacked/kuraa-server-$v/VERSION")" = "$v"
             grep -q -E '^[0-9]+$' "unpacked/kuraa-server-$v/PROTOCOL"

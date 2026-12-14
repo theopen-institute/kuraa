@@ -508,3 +508,5 @@ export function hashText(text: string): string {
 }
 // What an identity's log and its vouches sign, as text: the host's and the browser's (0339).
 export { BACKUP_KEY_INFO, bindingText, eventBody, eventHashText, identityIdText, keyNameText, nextDigestText, signedList, signedText, statementText, vouchText, type Inception, type KeyEvent, type Move, type Rotation, type UnsignedEvent } from './signed.js';
+// A recovery key as the line a person keeps, of fixed length (0761): the host's and the browser's.
+export { readRecoveryKeyLine, RECOVERY_PREFIX, recoveryKeyLine, type RecoveryKeyLine } from './recoveryKey.js';

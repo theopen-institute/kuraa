@@ -1,6 +1,6 @@
 // A server's command line (docs/decisions/0099-servers.md): the program in its server role, always on,
 // in workspaces as itself, with no person. From the repository, `pnpm server` (main.ts); released,
-// `kuraa-host server` (release.ts), which a service runs, updating itself.
+// `kuraa server` (release.ts), which a service runs, updating itself.
 //
 // server [options]                     run the server
 //   [--data <folder>]                  where it keeps its key, its workspaces and how it is reached
@@ -73,7 +73,7 @@ import { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, startingSettings, type ServerS
 import { LockHeld, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT } from './index.js';
 
 export interface ServerCliOptions {
-  /** How it is called, in what it says: `kuraa-server` (default), or `kuraa-host server` released. */
+  /** How it is called, in what it says: `kuraa-server` (default), or `kuraa server` released. */
   name?: string;
   /** Update itself (a release, installed, run by its service with --auto-update). */
   autoUpdate?: boolean;
@@ -101,8 +101,8 @@ function whole(flag: string, value: string | undefined, min = 1): number | undef
 
 /** Run the server's command line on `argv` (what follows the program, and `server` where released). */
 export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Promise<void> {
-  const name = o.name ?? (o.released ? 'kuraa-host server' : 'kuraa-server');
-  // Its help (help.ts): `help`, `help <command>`, `<command> --help`. A release answers `kuraa-host server --help`
+  const name = o.name ?? (o.released ? 'kuraa server' : 'kuraa-server');
+  // Its help (help.ts): `help`, `help <command>`, `<command> --help`. A release answers `kuraa server --help`
   // before this, with every command of the program; from the repository (pnpm server), here.
   const topics = serverTopics(name, '');
   const wanted = helpWanted(argv);
@@ -216,7 +216,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       const ago = (ms: number) => { const m = Math.round((Date.now() - ms) / 60_000); return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
       const size = (b: number | null) => (b === null ? '?' : b < 1024 ** 3 ? `${Math.round(b / 1024 ** 2)} MB` : `${(b / 1024 ** 3).toFixed(1)} GB`);
       console.log(`kuraa ${st.version ?? '(from the repository)'}, process ${st.pid}, running since ${new Date(st.started).toISOString()} (${ago(st.started)})`);
-      console.log(`updates: ${st.updates === 'off' ? 'not updating itself (kuraa-host update)' : 'updating itself to each release'}`);
+      console.log(`updates: ${st.updates === 'off' ? 'not updating itself (kuraa update)' : 'updating itself to each release'}`);
       console.log(`key: ${st.key}`);
       if (st.git) console.log(`git: ${st.git}`);
       if (!st.workspaces.length) console.log(`no workspaces yet: ${name} join <invite link>`);
@@ -246,7 +246,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       const hosts = ['invite', 'invites', 'devices', 'person', 'relay', 'fork', 'rules', 'signing-key'];
       fail([
         `No command "${command}".${near ? ` Did you mean ${name} ${near}?` : ''}`,
-        ...(hosts.includes(command) ? [o.released ? `${command} is the host's: kuraa-host ${command} (kuraa-host help ${command}).` : `${command} is the host's: pnpm host ${command} (pnpm host help ${command}).`] : []),
+        ...(hosts.includes(command) ? [o.released ? `${command} is the host's: kuraa ${command} (kuraa help ${command}).` : `${command} is the host's: pnpm host ${command} (pnpm host help ${command}).`] : []),
         `Its commands: ${SERVER_COMMANDS.join(', ')}; with none, it runs. ${name} help says what each does.`,
       ].join('\n'), 2);
     }

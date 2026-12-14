@@ -391,7 +391,7 @@ describe('a hub', () => {
     // Its git folder as git says (0700: beside the folder).
     const thesisGit = git(join(root, 'thesis'), 'rev-parse', '--absolute-git-dir');
     expect(existsSync(join(thesisGit, 'kuraa', 'bin', 'git-remote-kuraa'))).toBe(false);
-    // Made shared outside the hub (kuraa-host invite, say): it syncs from its next start on, and the other still does not.
+    // Made shared outside the hub (kuraa invite, say): it syncs from its next start on, and the other still does not.
     git(join(root, 'thesis'), 'config', 'kuraa.workspace', 'ab'.repeat(16));
     git(join(root, 'thesis'), 'config', 'kuraa.secret', 'cd'.repeat(32));
     h = await restart(h);

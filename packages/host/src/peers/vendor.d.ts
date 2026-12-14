@@ -75,7 +75,14 @@ declare module 'protomux' {
 
 declare module 'compact-encoding' {
   import type { Encoding } from 'protomux';
-  const c: { buffer: Encoding<Buffer>; string: Encoding<string>; raw: Encoding<Buffer>; json: Encoding<unknown>; uint: Encoding<number>; array<T>(item: Encoding<T>): Encoding<T[]> };
+  /** Where an encoding is: its length measured first (preencode), then a buffer of it written, or read from (0761). */
+  export interface State { start: number; end: number; buffer: Uint8Array | null }
+  export type Encoder<T> = Encoding<T>;
+  const c: {
+    buffer: Encoding<Buffer>; string: Encoding<string>; raw: Encoding<Buffer>; json: Encoding<unknown>; uint: Encoding<number>; array<T>(item: Encoding<T>): Encoding<T[]>;
+    uint8: Encoding<number>; hex: Encoding<string>; fixed(n: number): Encoding<Buffer>; fixed32: Encoding<Buffer>; fixed64: Encoding<Buffer>;
+    state(start?: number, end?: number, buffer?: Uint8Array | null): State;
+  };
   export default c;
 }
 

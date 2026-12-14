@@ -2,25 +2,25 @@
 // updater, and phones never run it).
 //
 // Each release carries kuraa-server-<version>-<platform>-<arch>.tar.gz for each platform (scripts/build-server.mjs,
-// 0492), and kuraa-server-<version>.tar.gz with every platform's native parts for servers before 0492:
-// the server and the web client in one folder, needing only Node and git. It is
+// 0492): the server and the web client in one folder, needing only Node and git. It is
 // signed with the release key (Ed25519; the private key is the release
 // workflow's secret, and the public key is built into every server), and a
 // server takes an update only if the signature is good.
 //
-// Installed (`kuraa-host install`), it lives in a folder of its own:
+// Installed (`kuraa install`), it lives in a folder of its own:
 //
 //   <root>/kuraa-host.mjs        starts the version `current` names, or goes back to the last
 //                                good one if it fails to start three times (rewritten by a
 //                                version that has run well, when it is not the launcher it has)
-//   <root>/kuraa-host, .cmd      the same, for the shell and for Windows
+//   <root>/kuraa, kuraa.cmd      the same, for the shell and for Windows (0762; linked from ~/.local/bin/kuraa)
+//   <root>/kuraa-host, .cmd      the same, by the name before 0762
 //   <root>/current               the version to run
 //   <root>/good                  the last version that ran well (for two minutes)
 //   <root>/tries                 how often `current` has been started since it last ran well
 //   <root>/failed                a version that did not start: never taken again
 //   <root>/versions/<version>/   each version, as released (this one, and the good one)
 //
-// `kuraa-host update` puts the latest release beside the others and names it in
+// `kuraa update` puts the latest release beside the others and names it in
 // `current`, which takes effect when the server next starts. With
 // `--auto-update`, the server looks every six hours, and once it has put one in
 // place, stops at once (saving everything) for its service manager to start it
@@ -31,9 +31,9 @@ import { createHash, createPublicKey, verify as verifySignature, randomBytes } f
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import { chmodSync, closeSync, cpSync, existsSync, fsyncSync, openSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, cpSync, existsSync, fsyncSync, lstatSync, openSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { compareVersions, isVersion, PROTOCOL } from '@kuraa-writer/host';
 
 /** What a server build knows of itself (scripts/build-server.mjs). */
@@ -54,9 +54,8 @@ export interface Release {
   checksum: string | null;
 }
 
-/** The archive's name in a release: this platform's (0492), or (`platform` null) the one with every platform's. */
-export const archiveName = (version: string, platform: string | null = `${process.platform}-${process.arch}`) =>
-  platform ? `kuraa-server-${version}-${platform}.tar.gz` : `kuraa-server-${version}.tar.gz`;
+/** The archive's name in a release: this platform's (0492). */
+export const archiveName = (version: string, platform = `${process.platform}-${process.arch}`) => `kuraa-server-${version}-${platform}.tar.gz`;
 
 /** The latest published release on GitHub (pre-releases are never latest), or null if there is none. */
 export async function latestRelease(repo: string): Promise<Release | null> {
@@ -67,10 +66,9 @@ export async function latestRelease(repo: string): Promise<Release | null> {
   const version = String(body.tag_name ?? '').replace(/^v/, '');
   if (!isVersion(version)) return null;
   const asset = (name: string) => body.assets?.find((a) => a.name === name);
-  // This platform's, else (a release before 0492) the one with every platform's.
-  const name = [archiveName(version), archiveName(version, null)].find((n) => asset(n));
-  const archive = name ? asset(name) : undefined;
-  if (!name || !archive) return null;
+  const name = archiveName(version);
+  const archive = asset(name);
+  if (!archive) return null;
   const digest = /^sha256:([0-9a-f]{64})$/i.exec(archive.digest ?? '');
   return { version, archive: archive.browser_download_url, signature: asset(`${name}.sig`)?.browser_download_url ?? null, checksum: digest ? digest[1]! : null };
 }
@@ -183,12 +181,24 @@ function writeMark(root: string, name: string, value: string): void {
 /**
  * This version has run well (0052, 0099): the one to go back to should a later
  * one fail to start; and the launcher made the one that goes back, if it is an
- * older one that never does (installed before it could). Whether the launcher
- * was rewritten.
+ * older one that never does (installed before it could); and the commands by
+ * the name kuraa, with their link, where installed before 0762. Whether the
+ * launcher was rewritten.
  */
-export function markGood(root: string, version: string): boolean {
+export function markGood(root: string, version: string, o: { home?: string; node?: string; log?: (m: string) => void } = {}): boolean {
   writeMark(root, 'good', version);
   writeMark(root, 'tries', '0');
+  // TRANSITION(0762, until 0.33): a server installed before 0762 given its commands by their new name, and the link.
+  // Not done, it is said, and the rest goes on: it is no reason not to go back to this version.
+  if (!existsSync(join(root, 'kuraa'))) {
+    try {
+      writeCommands(root, o.node ?? process.execPath);
+      const { linked } = linkCommand(root, o.home ?? homedir());
+      o.log?.(`its command is now kuraa: ${join(root, 'kuraa')}${linked ? `, linked from ${linked}` : ''} (kuraa-host, as before, until 0.33)`);
+    } catch (e) {
+      o.log?.(`could not give it its command kuraa: ${(e as Error).message}`);
+    }
+  }
   const file = join(root, 'kuraa-host.mjs');
   if (readMark(root, 'kuraa-host.mjs') === LAUNCHER.trim()) return false;
   writeFileSync(`${file}.next`, LAUNCHER);
@@ -277,7 +287,7 @@ export function placeVersion(root: string, version: string, running?: string): v
 export async function installArchive(root: string, archive: Buffer, version: string, place = true, running?: string): Promise<void> {
   const tmp = await mkdtemp(join(root, 'versions', '.incoming-'));
   try {
-    const file = join(tmp, archiveName(version, null));
+    const file = join(tmp, archiveName(version));
     await writeFile(file, archive);
     await promisify(execFile)('tar', ['-xzf', file, '-C', tmp]);
     const unpacked = join(tmp, `kuraa-server-${version}`);
@@ -289,7 +299,7 @@ export async function installArchive(root: string, archive: Buffer, version: str
     // One that needs a newer Node than runs it would not start (the service names this Node): not put in place.
     const needs = nodeNeeded(unpacked);
     const have = Number(process.versions.node.split('.')[0]);
-    if (needs !== null && have < needs) throw new Error(`kuraa ${version} needs Node ${needs} or later, and this is Node ${process.versions.node}: update Node, then run kuraa-host install again`);
+    if (needs !== null && have < needs) throw new Error(`kuraa ${version} needs Node ${needs} or later, and this is Node ${process.versions.node}: update Node, then run kuraa install again`);
     const to = join(root, 'versions', version);
     await rm(to, { recursive: true, force: true });
     await rename(unpacked, to);
@@ -329,7 +339,7 @@ export async function updateFrom(o: {
 
 // Installing -----------------------------------------------------------------
 
-const LAUNCHER = `// Starts the kuraa version named in ./current (kuraa-host update changes it). If that one has
+const LAUNCHER = `// Starts the kuraa version named in ./current (kuraa update changes it). If that one has
 // been started three times without running well (the version writes ./good once it has, for two
 // minutes), goes back to the last good one, and marks the other ./failed, never to be taken again
 // (selfupdate.ts, decisions 0052 and 0099). Only a start that updates itself counts (--auto-update, as a
@@ -353,7 +363,7 @@ const good = read('good');
 // ./current empty, or naming a version not there (cut short as it was written): the last good one, said, not a crash.
 if (!there(version)) {
   if (!there(good)) {
-    console.error('[kuraa] ./current names no version that is here (' + (version || 'it is empty') + '), and none has run well here: install kuraa again (kuraa-host install)');
+    console.error('[kuraa] ./current names no version that is here (' + (version || 'it is empty') + '), and none has run well here: install kuraa again (kuraa install)');
     process.exit(1);
   }
   console.error('[kuraa] ./current names no version that is here (' + (version || 'it is empty') + '): starting ' + good + ', the last that ran well');
@@ -388,7 +398,54 @@ export function runsAsService(env: NodeJS.ProcessEnv = process.env): boolean {
 }
 
 /** Where `install` puts the server unless told. */
-export const defaultServerRoot = () => join(homedir(), '.kuraa', 'server');
+export const defaultServerRoot = (home = homedir()) => join(home, '.kuraa', 'server');
+
+/**
+ * The commands an installed server is run by, each starting its launcher with `node`: `kuraa` (0762), for the shell and
+ * for Windows.
+ */
+function writeCommands(root: string, node: string): void {
+  const names = ['kuraa',
+    // TRANSITION(0762, until 0.33): the commands by their name before 0762, for scripts and habits that still say it
+    'kuraa-host'];
+  // The launcher by its whole path, not beside $0: run through the link, $0 is the link (0762).
+  const sh = (a: string) => `'${a.replace(/'/g, `'\\''`)}'`;
+  for (const name of names) {
+    writeFileSync(join(root, name), `#!/bin/sh\nexec ${sh(node)} ${sh(join(root, 'kuraa-host.mjs'))} "$@"\n`);
+    chmodSync(join(root, name), 0o755);
+    writeFileSync(join(root, `${name}.cmd`), `@"${node}" "%~dp0kuraa-host.mjs" %*\r\n`);
+  }
+}
+
+/**
+ * `kuraa` where the shell finds it (0762): for the server installed in ~/.kuraa/server, a link to its command in
+ * ~/.local/bin, where Linux's shells look by default (and macOS's, once that folder is on the PATH), made only where
+ * nothing of that name is (a link already there, to whatever, is left: it is someone's choice). Elsewhere (installed
+ * --to another folder, or on Windows) nothing is linked, and it says how. `run`: what to type, said in what follows;
+ * `said`: what to tell the person; `linked`: the link, where there is one to it.
+ */
+export function linkCommand(root: string, home: string, o: { platform?: NodeJS.Platform; path?: string } = {}): { run: string; said: string[]; linked: string | null } {
+  const own = join(root, 'kuraa');
+  const platform = o.platform ?? process.platform;
+  if (platform === 'win32') return { run: own, linked: null, said: [`To run it as kuraa from anywhere, add ${root} to your PATH.`] };
+  if (resolve(root) !== defaultServerRoot(home)) return { run: own, linked: null, said: [`To run it as kuraa from anywhere, add ${root} to your PATH, or link ${own} into a folder on it.`] };
+  const bin = join(home, '.local', 'bin');
+  const link = join(bin, 'kuraa');
+  let there: string | null = null;
+  try {
+    const st = lstatSync(link);
+    there = st.isSymbolicLink() ? readlinkSync(link) : link;
+  } catch { /* nothing there */ }
+  if (there !== null && there !== own) return { run: own, linked: null, said: [`Left ${link} as it is (it is not this one’s): run it as ${own}.`] };
+  if (there === null) {
+    mkdirSync(bin, { recursive: true });
+    symlinkSync(own, link);
+  }
+  const onPath = (o.path ?? process.env.PATH ?? '').split(delimiter).some((d) => d && resolve(d.replace(/^~(?=$|\/)/, home)) === bin);
+  if (onPath) return { run: 'kuraa', linked: link, said: [`Run it as kuraa (${link} links to it).`] };
+  const profile = platform === 'darwin' ? '~/.zprofile' : '~/.profile';
+  return { run: own, linked: link, said: [`${link} links to it, but that folder is not on your PATH yet: to run it as kuraa, add it (in ${profile}: export PATH="$HOME/.local/bin:$PATH") and open a new shell${platform === 'darwin' ? '' : ', or log in again'}.`] };
+}
 
 /**
  * Install this server (an unpacked release, at `here`) in a folder of its own,
@@ -396,10 +453,10 @@ export const defaultServerRoot = () => join(homedir(), '.kuraa', 'server');
  * that runs it with `--auto-update` and `args`, with an access code of its own
  * (kept in the service, so it stays the same across restarts). `updates`
  * (0112): `off`, not updating itself (--no-auto-update: whoever runs it updates
- * it, with kuraa-host update); `on` (default), taking each release (0284).
+ * it, with kuraa update); `on` (default), taking each release (0284).
  * Returns what to tell the person.
  */
-export function installServer(o: { here: string; version: string; root: string; service: boolean; args: string[]; updates?: 'on' | 'off'; platform?: NodeJS.Platform; home?: string; node?: string }): string[] {
+export function installServer(o: { here: string; version: string; root: string; service: boolean; args: string[]; updates?: 'on' | 'off'; platform?: NodeJS.Platform; home?: string; node?: string; path?: string }): string[] {
   const root = resolve(o.root);
   const to = join(root, 'versions', o.version);
   mkdirSync(join(root, 'versions'), { recursive: true });
@@ -410,13 +467,12 @@ export function installServer(o: { here: string; version: string; root: string; 
   setCurrent(root, o.version);
   writeFileSync(join(root, 'kuraa-host.mjs'), LAUNCHER);
   const node = o.node ?? process.execPath;
-  writeFileSync(join(root, 'kuraa-host'), `#!/bin/sh\nexec "${node}" "$(dirname "$0")/kuraa-host.mjs" "$@"\n`);
-  chmodSync(join(root, 'kuraa-host'), 0o755);
-  writeFileSync(join(root, 'kuraa-host.cmd'), `@"${node}" "%~dp0kuraa-host.mjs" %*\r\n`);
-  const said = [`Installed kuraa ${o.version} in ${root}. Run it with ${join(root, 'kuraa-host')}.`];
-  if (!o.service) return said;
+  writeCommands(root, node);
   const platform = o.platform ?? process.platform;
   const home = o.home ?? homedir();
+  const { run, said: linked } = linkCommand(root, home, { platform, path: o.path });
+  const said = [`Installed kuraa ${o.version} in ${root}.`, ...linked];
+  if (!o.service) return said;
   const token = randomBytes(18).toString('base64url');
   const updating = o.updates === 'off' ? [] : ['--auto-update'];
   const argv = [node, join(root, 'kuraa-host.mjs'), ...updating, ...o.args];
@@ -490,7 +546,7 @@ export function installServer(o: { here: string; version: string; root: string; 
     said.push('No service for this system: run it with --auto-update under whatever starts it again when it stops.');
   }
   // As a server (0099): headless, so workspaces come to it from the shell.
-  if (o.args[0] === 'server') said.push(`Then bring a workspace onto it: ${join(root, 'kuraa-host')} server join <invite link for a server>; ${join(root, 'kuraa-host')} server list says what it holds.`);
+  if (o.args[0] === 'server') said.push(`Then bring a workspace onto it: ${run} server join <invite link for a server>; ${run} server list says what it holds.`);
   return said;
 }
 
@@ -524,11 +580,11 @@ export function autoUpdate(o: {
   goodAfterMs?: number;
 }): void {
   const root = installedRoot(o.here);
-  if (!root) return o.log('not updating itself: not run from an installed release (kuraa-host install)');
+  if (!root) return o.log('not updating itself: not run from an installed release (kuraa install)');
   // Run well for two minutes: the one to go back to, should a later one not start (and the launcher that would).
   setTimeout(() => {
     try {
-      if (markGood(root, o.build.version)) o.log('the launcher now goes back to this version should a later one not start');
+      if (markGood(root, o.build.version, { log: o.log })) o.log('the launcher now goes back to this version should a later one not start');
     } catch (e) {
       o.log(`could not mark this version as good: ${(e as Error).message}`);
     }
@@ -537,8 +593,6 @@ export function autoUpdate(o: {
   // Built without the release key (0052): any archive matching GitHub's checksum would be taken. Not unattended.
   if (!o.build.publicKey) return o.log('not updating itself: built without the release key, so an update could not be checked as the release’s');
   let ready: string | null = null;
-  // What an older version kept of a release it held for its protocol (0112, before 0284): nothing now.
-  rmSync(join(root, 'held'), { force: true });
   o.newer(() => void look());
   let looking = false;
   let lookedAt = 0;

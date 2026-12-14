@@ -31,11 +31,12 @@ import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type Se
 import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
 import { folderStoreOf } from '../folderStores.js';
-import { createPairOnly, forgetKeyFile, outOfStore, ownSigningKeys, readPair, signingPair, storedPair, writePair, type StoredPair } from '../storedKeys.js';
+import { createPairOnly, forgetKeyFile, outOfStore, ownSigningKeys, readPair, signingPair, writePair, type StoredPair } from '../storedKeys.js';
 import { HttpError } from '../errors.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from '../newerData.js';
 import { isHexKey } from './shapes.js';
-import { lineOf, readLine } from './lines.js';
+import { readLine } from './lines.js';
+import { readRecoveryKeyLine, RECOVERY_PREFIX, recoveryKeyLine } from '@kuraa-writer/kernel/recovery-key';
 import { checkActs, hold, signer, signHex, type HeldKey, type SigningKey } from '../signer.js';
 import { actPermits, actWords, type ActSaid } from '../signerActs.js';
 
@@ -601,7 +602,12 @@ export async function readPerson(file = personFile()): Promise<Person | null> {
   if (p && writtenByNewer(p as Record<string, unknown>, { fields: [], usable: true })) throw new NewerData(file);
   if (!p || typeof p.name !== 'string') return null;
   const k = keyFromSecret(p.secretKey);
-  if (p.events === undefined) return k ? upgrade(file, p.name, k) : null;
+  // An identity kept before identities had logs (0066): no longer given one here (0754), but never read as none, so
+  // that nothing is made in its place. Kuraa 0.30 gives it its log.
+  if (p.events === undefined) {
+    if (k) throw new Error(`${file} holds an identity from a much older Kuraa, which this one no longer brings up to date. Open it once with Kuraa 0.30, then with this one: nothing is lost.`);
+    return null;
+  }
   const log = checkLog(p.events, k);
   if (!log) return null;
   const person: Person = { name: p.name, id: log.id, events: log.events, publicKey: Buffer.from(log.current, 'hex'), ...secretOf(p, log.current, file) };
@@ -611,19 +617,6 @@ export async function readPerson(file = personFile()): Promise<Person | null> {
     await write(file, person).catch((e: Error) => systemKeyStore(file)?.log(`identity: not yet moved to the key store: ${e.message}`));
   }
   return person;
-}
-
-/**
- * An identity kept before identities had logs: given one, from its key and a
- * recovery key made now. The same for every process upgrading it at once: the
- * recovery key is made once (keys.ts), and the first event is dated 0.
- */
-async function upgrade(file: string, name: string, k: SecretPair): Promise<Person> {
-  const recovery = await storedPair(recoveryFile(file), RECOVERY, () => crypto.keyPair());
-  const events = [incept(k, recovery, 0, backupOf(recovery))];
-  const p: Person = { name, ...k, ...logOf(events, k) };
-  await write(file, p);
-  return p;
 }
 
 /**
@@ -783,13 +776,33 @@ export function youOf(v: unknown): YouGiven | null {
   };
 }
 
-function decodeLine(code: string, prefix: string, what: string): { name: string; key: SecretPair; events: unknown } {
-  if (!code.trim().startsWith(`${prefix}:`)) throw new Error(`Not ${what} (it starts with ${prefix}:)`);
-  const v = readLine(code, prefix);
-  if (!v) throw new Error(`This ${what.replace(/^an? /, '')} is damaged`);
-  const key = keyFromSecret(v.secretKey);
-  if (typeof v.name !== 'string' || !key) throw new Error(`This ${what.replace(/^an? /, '')} is damaged`);
-  return { name: v.name, key, events: v.events };
+/**
+ * A recovery key's line, read (0761): whose identity, its name, the key, and, in a line of the form before, the log it
+ * carried. Refused where it is no recovery key, or a damaged one.
+ */
+function readRecoveryKey(line: string): { id: string; name: string; key: SecretPair; events: KeyEvent[] } {
+  const t = line.trim();
+  if (!t.startsWith(RECOVERY_PREFIX)) throw new Error(`Not a recovery key (it starts with ${RECOVERY_PREFIX})`);
+  const short = readRecoveryKeyLine(t);
+  if (short) return { id: short.id, name: short.name, key: crypto.keyPair(Buffer.from(short.seed, 'hex')), events: [] };
+  // TRANSITION(0761, until 0.33): a recovery key of the form before, its identity's whole log in it as JSON
+  const v = readLine(t, 'kuraa-recovery');
+  const key = v ? keyFromSecret(v.secretKey) : null;
+  const events = v && Array.isArray(v.events) ? (v.events as unknown[]).map(readEvent).filter((e): e is KeyEvent => !!e) : [];
+  const id = resolve(events)?.id;
+  if (!v || typeof v.name !== 'string' || !key || !id) throw new Error('This recovery key is damaged');
+  return { id, name: v.name, key, events };
+}
+
+/**
+ * The identity's keys up to the event that committed to the recovery key `recovery` (its public half, hex), that event's
+ * own included: its keys when the recovery key was made, before anyone could have taken one it replaces (0708). The log
+ * names that point itself, the first event to say the key's hash as `next` (0761), so the line need not carry the log.
+ */
+export function keysWhenMade(events: readonly KeyEvent[], recovery: string): string[] {
+  const digest = nextDigest(recovery);
+  const at = events.findIndex((e) => e.next === digest);
+  return at < 0 ? [] : events.slice(0, at + 1).map((e) => e.key);
 }
 
 /**
@@ -856,16 +869,15 @@ async function recoveryKeyHere(file: string): Promise<SecretPair | null> {
 }
 
 /**
- * The recovery key as one line, to keep somewhere safe (printed, a password
- * manager): with it the identity's key can be replaced, on any computer. It
- * carries the identity's log, which is all a recovery needs: the log cannot
- * change without using this key. Null if it is no longer on this computer.
+ * The recovery key as one line, to keep somewhere safe (printed, a password manager): with it the identity's key can be
+ * replaced, on any device that knows the identity (0761). Whose identity, its name, and the key's seed: of a length fixed
+ * when the key was made, the same line however the identity's log grows after. Null if it is no longer on this computer.
  */
 export async function recoveryLine(file = personFile()): Promise<string | null> {
   const p = await readPerson(file);
   const k = await recoveryKeyHere(file);
   if (!p || !k) return null;
-  return lineOf('kuraa-recovery', { name: p.name, secretKey: k.secretKey.toString('hex'), events: p.events });
+  return recoveryKeyLine({ id: p.id, name: p.name, seed: k.secretKey.subarray(0, 32).toString('hex') });
 }
 
 /** The person does not have the recovery key to renew their identity with (0736): asked no more, until a recovery. */
@@ -894,36 +906,33 @@ export async function recoverySaved(file = personFile()): Promise<void> {
   await forget(recoveryFile(file));
 }
 
-/**
- * Whose a recovery key is (recoveryLine), read without using it: refused if it is not one. With the keys its identity
- * had by the log the line carries (`keys`): as it was when the recovery key was saved, before anyone could have taken it
- * (0708: what they vouched for is the person's, in a recovery).
- */
-export function readRecoveryLine(line: string): { id: string; name: string; keys: string[] } {
-  const { name, events } = decodeLine(line, 'kuraa-recovery', 'a recovery key');
-  const state = Array.isArray(events) ? resolve((events as unknown[]).map(readEvent).filter((e): e is KeyEvent => !!e)) : null;
-  if (!state) throw new Error('This recovery key is damaged');
-  return { id: state.id, name, keys: state.events.map((e) => e.key) };
+/** Whose a recovery key is (recoveryLine), read without using it: refused if it is not one. */
+export function readRecoveryLine(line: string): { id: string; name: string } {
+  const { id, name } = readRecoveryKey(line);
+  return { id, name };
 }
+
+/** Said where nothing on this device knows the identity a recovery key is for (0761): its log is not in the key. */
+export const RECOVERY_UNKNOWN = 'This device knows nothing of this identity yet: recover on a device that has your identity, or one of your workspaces';
 
 /**
  * A recovery key's identity and log, judged with every event of it `heard` (the workspaces', 0702 principle 4) and this
- * device's: refused where a rotation known anywhere revealed it already (0702, H2), as it would rotate a second time at
- * a place it rotated once, a dispute nothing settles. Its key, its identity's log as it is now, and whose it is.
+ * device's: refused where nothing here knows the identity (0761), where its log commits to no such key, and where a
+ * rotation known anywhere revealed it already (0702, H2), as it would rotate a second time at a place it rotated once, a
+ * dispute nothing settles. Its key, its identity's log as it is now, whose it is, and its keys when the recovery key was
+ * made (`made`, keysWhenMade).
  */
-export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = [], file = personFile()): Promise<{ id: string; name: string; key: SecretPair; state: IdentityState; now: Person | null }> {
-  const { name, key, events } = decodeLine(line, 'kuraa-recovery', 'a recovery key');
-  if (!Array.isArray(events)) throw new Error('This recovery key is damaged');
-  const known = (events as unknown[]).map(readEvent).filter((e): e is KeyEvent => !!e);
-  const id = resolve(known)?.id;
-  if (!id) throw new Error('This recovery key is damaged');
+export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = [], file = personFile()): Promise<{ id: string; name: string; key: SecretPair; state: IdentityState; now: Person | null; made: string[] }> {
+  const { id, name, key, events } = readRecoveryKey(line);
   const now = await readPerson(file);
-  const all = [...known, ...heard, ...(now?.id === id ? now.events : [])];
+  const all = [...events, ...heard, ...(now?.id === id ? now.events : [])];
   const pub = key.publicKey.toString('hex');
   if (all.some((e) => e.t === 'rot' && e.id === id && e.key === pub)) throw new Error('This recovery key was used before, and your identity was recovered with it then: use the recovery key you saved after that');
   const state = resolve(all, id);
-  if (!state) throw new Error('This recovery key is damaged');
-  return { id, name, key, state, now };
+  if (!state) throw new Error(RECOVERY_UNKNOWN);
+  const made = keysWhenMade(state.events, pub);
+  if (!made.length) throw new Error('Your identity’s log, as this device knows it, names no such recovery key: it may be damaged, or newer than what this device has heard');
+  return { id, name, key, state, now, made };
 }
 
 /**

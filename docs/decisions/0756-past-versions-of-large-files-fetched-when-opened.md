@@ -239,7 +239,8 @@ snapshot, nothing served whole).
      what it took of theirs (0757), each after it on its own last, so what it takes in after is in its own too.
    - **8e.** A device that let go keeps none of the blocks a carrier proves it holds (runs of up to 4,096 blocks, each
      by a challenge; how far, `lent`): of its own logs, and of others' it has taken in (`lendLogs`), as their last two
-     snapshots would otherwise keep every large file twice over here. Its personal backup keeps its own as they were.
+     snapshots would otherwise keep every large file twice over here. The carriers alone keep them then, a personal
+     backup holding no logs since 0757 step 4: the audits below ask after them.
      Kept again, it fetches them back. *Departs from 0073 Decided 11* for such a device: it keeps not even the last two
      snapshots, which the carriers keep. Three more challenges kept for each run as it is cleared, and two asked each
      round (`auditLent`): a log a carrier answers for wrongly, or none does, has its blocks fetched back, and is lent
@@ -289,10 +290,9 @@ snapshot, nothing served whole).
   - *Places in others' logs*: *Done in 8d and 8f*: listed where another's log holds them, and followed into its
     next snapshot as it rolls.
   - *The let-go device's own log*, which grows without snapshots: carriers keep all of it from its older snapshot on.
-  - *Personal backups without the logs* (0757 step 4, on its branch): `backupRefs` goes, so a let-go device's own
-    blocks it cleared (8e) are then kept by the carriers alone, which the audits ask after; 8e's *its personal backup
-    keeps its own* goes with it at the merge, and `pack()` takes 0757's `shelves` beside this record's rules for a
-    device that let go.
+  - *Personal backups without the logs* (0757 step 4): *Done at the merge*: a let-go device's own blocks it
+    cleared (8e) are kept by the carriers alone, which the audits ask after; an envelope carries 0757's `data`
+    beside `large`, and `pack()` its `shelves` beside this record's rules for a device that let go.
 
 - **Packs that leave let-go versions out**, for an asker that lets them go too: the pack names each it leaves out and
   where a whole copy has it, and the asker lists them as its own let-go versions without having had them.

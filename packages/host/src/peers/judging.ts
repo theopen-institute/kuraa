@@ -389,7 +389,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       if (op.who === by) return 'other';
       return ws.has(op.who) ? null : 'notMember';
     case 'drop': {
-      // A server blocking its own key (0112: given a new one, kuraa-host server new-key), in every workspace at once.
+      // A server blocking its own key (0112: given a new one, kuraa server new-key), in every workspace at once.
       if (op.key === by && by === e.signer && (s.servers.has(by) || s.wasServer.has(by))) return s.dropped.has(op.key) ? 'alreadyDone' : null;
       // One's own computer; or an admin, a member's (the owner, anyone's: 0070).
       if (s.dropped.has(op.key)) return 'alreadyDone';

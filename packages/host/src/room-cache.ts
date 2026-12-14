@@ -4,7 +4,6 @@ import { hashing } from './crypto.js';
 import { readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import { decodeDoc } from '@kuraa-writer/session-prosemirror/server';
 import { writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import type { RoomRecord } from './room-records.js';
@@ -72,7 +71,7 @@ export class RoomCache {
     await rm(this.writtenFile(rec.key), { force: true }).catch(() => undefined);
   }
 
-  /** Edits to a file kept from when the host last stopped, for this type version; null if none. Also as an older host kept them (a room's state). */
+  /** Edits to a file kept from when the host last stopped, for this type version; null if none. */
   async readUnsaved(key: string, type: DocumentType): Promise<Unsaved | null> {
     let raw: Record<string, unknown>;
     try {
@@ -87,15 +86,7 @@ export class RoomCache {
       return null;
     };
     if (raw.typeId !== type.id || raw.typeVersion !== type.version || typeof raw.text !== 'string') return none();
-    let pending: string | null = typeof raw.pending === 'string' ? raw.pending : null;
-    // Kept by an older host: its text, not its state (0077).
-    if (pending === null && typeof raw.state === 'string') {
-      try {
-        pending = type.serialize(decodeDoc(Buffer.from(raw.state, 'base64'), type.schema), type.parse(raw.text));
-      } catch {
-        pending = null;
-      }
-    }
+    const pending: string | null = typeof raw.pending === 'string' ? raw.pending : null;
     const companions = raw.companions && typeof raw.companions === 'object' && !Array.isArray(raw.companions)
       ? Object.fromEntries(Object.entries(raw.companions as Record<string, unknown>).filter(([k, v]) => typeof k === 'string' && (v === null || typeof v === 'string'))) as Record<string, string | null>
       : undefined;

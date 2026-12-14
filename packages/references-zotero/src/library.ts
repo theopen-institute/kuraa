@@ -182,17 +182,8 @@ export class ZoteroLibrary implements ReferenceLibrary {
     this.loading ??= readFile(this.copyFile, 'utf8').then((text) => {
       const c = JSON.parse(text) as Copy;
       if (typeof c.version !== 'number' || !c.items || typeof c.items !== 'object') throw new Error('not a copy');
-      if (c.format === FORMAT) return c;
-      // A copy kept before notes' text (2), attachments' details (3) or their MD5 (4) were: those fetched again (every
-      // item's version asked anew, theirs changed so they differ), the rest as it is.
-      if (c.format === 2 || c.format === 3 || c.format === 4) {
-        const again = (k: Kept) => (k.t === 'note' && c.format === 2) || k.t === 'attachment';
-        const items: Record<string, Kept> = {};
-        for (const [key, k] of Object.entries(c.items)) items[key] = again(k) ? { ...k, v: -1 } : k;
-        return { ...c, format: FORMAT, version: 0, items };
-      }
-      // One kept before collections were: made again, from the start.
-      return none();
+      // One kept in an older form (before 0.20.1): made again, from the start, as it is only a copy.
+      return c.format === FORMAT ? c : none();
     }).catch(none).then((c) => (this.copy = c));
     return this.loading;
   }

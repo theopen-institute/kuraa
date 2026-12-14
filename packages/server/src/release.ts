@@ -3,21 +3,21 @@
 // here, serving the web client it came with; or, with `server`, a server (cli.ts here):
 // headless, in workspaces as itself. And, for either:
 //
-//   kuraa-host install [--to ~/.kuraa/server] [--service [--no-auto-update]] [-- <flags>]
+//   kuraa install [--to ~/.kuraa/server] [--service [--no-auto-update]] [-- <flags>]
 //                       put this release in a folder of its own, from which it updates
 //                       itself; --service: and a service that runs it with --auto-update
 //                       and the flags after --, restarting it when it stops. As a server:
 //                       -- server --public-address kuraa.example.org --peer-port 443
-//                       --no-auto-update: the service does not update itself (kuraa-host
+//                       --no-auto-update: the service does not update itself (kuraa
 //                       update does), for a server kept on one version; else it takes each
 //                       release as it comes out, whatever protocol it speaks (0284)
-//   kuraa-host update   put the latest release in place, for the next start
-//   kuraa-host --version
-//   kuraa-host help [<command>]   every command of the program, or how one works (help.ts here, and the host's
-//                                 cli-topics.ts); `kuraa-host <command> --help` the same
-//   kuraa-host [server] --auto-update [...]   updating itself (selfupdate.ts, here)
+//   kuraa update   put the latest release in place, for the next start
+//   kuraa --version
+//   kuraa help [<command>]   every command of the program, or how one works (help.ts here, and the host's
+//                                 cli-topics.ts); `kuraa <command> --help` the same
+//   kuraa [server] --auto-update [...]   updating itself (selfupdate.ts, here)
 //
-// Its names (the archive kuraa-server-<version>.tar.gz, kuraa-host.mjs, ~/.kuraa/server, the
+// Its names (the archive kuraa-server-<version>-<platform>-<arch>.tar.gz, kuraa-host.mjs, ~/.kuraa/server, the
 // service org.kuraa.server) are what installed computers look for and run: they stay.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,8 +56,8 @@ function done(lines: string[], code = 0): never {
 // Help, with every command of the program: the host's, the server's, and this release's own.
 const wanted = helpWanted(process.argv.slice(2).filter((a) => a !== '--auto-update' && a !== '--auto-update-all'));
 if (wanted) {
-  const h = helpFor(wanted, 'kuraa-host', [...hostTopics('kuraa-host'), ...serverTopics('kuraa-host server', 'server'), ...releaseTopics('kuraa-host')], {
-    intro: [`kuraa-host ${build.version}: Kuraa's host and server, in one program. With no command it is a host, serving your workspaces to the app in a browser; kuraa-host server runs it as a server, always on and headless, holding workspaces for their members.`],
+  const h = helpFor(wanted, 'kuraa', [...hostTopics('kuraa'), ...serverTopics('kuraa server', 'server'), ...releaseTopics('kuraa')], {
+    intro: [`kuraa ${build.version}: Kuraa's host and server, in one program. With no command it is a host, serving your workspaces to the app in a browser; kuraa server runs it as a server, always on and headless, holding workspaces for their members.`],
     outro: ['Its guides: docs/wiki/Running-a-host.md and docs/wiki/Servers.md, on the project’s wiki.'],
   });
   (h.ok ? process.stdout : process.stderr).write(h.text);
@@ -79,20 +79,20 @@ try {
         const near = a.startsWith('-') ? closest(a.replace(/^-+/, ''), ['to', 'service', 'no-auto-update']) : undefined;
         throw new Error([
           `install takes --to <folder>, --service and --no-auto-update, not ${a}.`,
-          near ? `Did you mean --${near}?` : 'The flags the service runs it with go after --: kuraa-host install --service -- server --public-address kuraa.example.org',
-          'kuraa-host help install says more.',
+          near ? `Did you mean --${near}?` : 'The flags the service runs it with go after --: kuraa install --service -- server --public-address kuraa.example.org',
+          'kuraa help install says more.',
         ].join('\n[kuraa] '));
       }
     }
     const to = own.includes('--to') ? own[own.indexOf('--to') + 1] : undefined;
-    if (own.includes('--to') && (!to || to.startsWith('-'))) throw new Error('--to needs a folder: kuraa-host install --to ~/.kuraa/server');
-    if (split >= 0 && !own.includes('--service')) throw new Error('The flags after -- are for a service: add --service (kuraa-host install --service -- …), or leave them out');
+    if (own.includes('--to') && (!to || to.startsWith('-'))) throw new Error('--to needs a folder: kuraa install --to ~/.kuraa/server');
+    if (split >= 0 && !own.includes('--service')) throw new Error('The flags after -- are for a service: add --service (kuraa install --service -- …), or leave them out');
     const updates = own.includes('--no-auto-update') ? 'off' : 'on';
     done(installServer({ here, version: build.version, root: to ?? defaultServerRoot(), service: own.includes('--service'), updates, args: split < 0 ? [] : args.slice(split + 1) }));
   }
   if (command === 'update') {
     const root = installedRoot(here);
-    if (!root) throw new Error('This copy is not installed: run kuraa-host install first (kuraa-host help install), then ~/.kuraa/server/kuraa-host update');
+    if (!root) throw new Error('This copy is not installed: run kuraa install first (kuraa help install), then ~/.kuraa/server/kuraa update');
     if (!build.repo) throw new Error('This server was built without a place to look for releases');
     const v = await updateFrom({ root, build });
     // Put in place, whatever protocol it speaks, and said if devices on this one no longer sync with it (0264).

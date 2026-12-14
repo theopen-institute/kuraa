@@ -104,6 +104,8 @@ export interface PeerOptions {
   tunnelAfterMs?: number;
   /** Spaces between readers' devices by their sealed packs alone (0073 step 3b, NodeOptions.spacesSealedOnly). */
   spacesSealedOnly?: boolean;
+  /** The workspace's branches by sealed packs alone (0757, a test's: NodeOptions.branchesSealedOnly). */
+  branchesSealedOnly?: boolean;
   /** The current content alone, not the full history: no carrying for others (0073 step 6, NodeOptions.currentContent). */
   currentContent?: boolean;
   /**
@@ -482,6 +484,7 @@ export class Peers {
       rooms: this.roomsGiven,
       data: this.makeData !== null,
       spacesSealedOnly: this.opts.spacesSealedOnly,
+      ...(this.opts.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
       ...(this.opts.currentContent !== undefined ? { currentContent: this.opts.currentContent } : {}),
       ...deviceFor(this.opts, this.host.keys),
     };
@@ -502,12 +505,13 @@ export class Peers {
       signerOf: (key) => identity.signingKeyOf(key),
       announce: () => this.announce(DATA_ANNOUNCE_MS),
       // As it happens (0062): about a document, to the devices with it open; anything else, to every one.
+      // None to a server of a sealed workspace, which reads no shelf (0757).
       live: (shelf, frame, path) => {
         const links = path ? (this.rooms?.devicesWith(path) ?? []) : this.workspaceLinks();
-        for (const link of links) link.sendData(shelf, asBuffers(frame));
+        for (const link of links) if (!this.node.withholdsBranches(link.key)) link.sendData(shelf, asBuffers(frame));
       },
       liveTo: (shelf, frame, device) => {
-        const link = this.workspaceLinks().find((l) => l.key === device);
+        const link = this.node.withholdsBranches(device) ? undefined : this.workspaceLinks().find((l) => l.key === device);
         return !!link && link.sendData(shelf, asBuffers(frame));
       },
       log: (m) => this.host.log(m),
@@ -695,11 +699,18 @@ export class Peers {
     return this.paths.agree(path);
   }
 
-  /** Let go of every space held, as a carrier (0073, step 4): their refs, what was fetched of them, and their files. */
+  /**
+   * Let go of every space held, as a carrier (0073, step 4): their refs, what was fetched of them, and their files; and
+   * of the workspace's branches and their files (0757). Each time the policy is read sealed here: a workspace may be
+   * sealed at any time, not only across an update, so this is no carry (0754).
+   */
   private async dropSpaces(): Promise<void> {
     try {
       const n = await this.host.serial(() => this.host.dropSpaces([PEER_SPACES]));
       if (n) this.host.log(`peers: the workspace is sealed, so this server let go of the ${n === 1 ? 'space' : `${n} spaces`} it held: it carries their sealed packs now`);
+      // And of the workspace's own history (0757), which it carries as the everyone-space's packs.
+      const b = await this.host.serial(() => this.host.dropBranches());
+      if (b) this.host.log(`peers: the workspace is sealed, so this server let go of its ${b === 1 ? 'branch' : `${b} branches`} and their files: it carries the workspace's history sealed now`);
     } catch (e) {
       this.host.log(`peers: could not let go of the spaces held here: ${(e as Error).message}`);
     }

@@ -43,7 +43,6 @@ export interface YouSettings {
   /** Exceptions to that (0662): by workspace, each format's formatting as you type on or off there. */
   editingIn?: Record<string, Record<string, boolean>>;
   /** Features you hid, by id. */
-  featuresHidden?: string[];
   /** The features for you (0417 §10: a person's) switched on or off, by id; one not named as its manifest's `onByDefault` says. */
   personFeatures?: Record<string, boolean>;
   /** Exceptions to that (0657): by workspace (its id where it syncs, else its id on the hub's list), each feature on or off there. */

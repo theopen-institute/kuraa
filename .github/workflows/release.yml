@@ -23,7 +23,9 @@
 #   server  the server as released (decision 0052), signed with the release
 #           key, added to the draft
 #   ios     the iOS app, archived, signed for the App Store and sent to App Store
-#           Connect for TestFlight (0308); publish does not wait for it
+#           Connect for TestFlight (0308), once publish has published the release
+#           (0758): no iPhone runs a version before servers can update to it;
+#           publish does not wait for it
 #   publish the draft, once everything is in it: installed apps, and servers
 #           run with --auto-update, update to it within hours (they look only
 #           at the latest published release); then brings origin's main to the
@@ -44,8 +46,8 @@
 #           section (scripts/release-notes-part.mjs), which Kuraa's leave out
 #   notes-mac  the Mac app, signed with the Developer ID and notarized, zipped,
 #           added to its draft
-#   notes-ios  the iPhone app, sent to App Store Connect for TestFlight;
-#           notes-publish does not wait for it
+#   notes-ios  the iPhone app, sent to App Store Connect for TestFlight once
+#           Kuraa's release is published (0758); notes-publish does not wait for it
 #   notes-publish  its draft, once Kuraa's is published; its tag is made then,
 #           on the release commit
 #
@@ -570,10 +572,14 @@ jobs:
   # shallow one). Signed by hand with the team's Apple Distribution certificate, in a keychain of the job's own, and the
   # App Store profile the owner made (both secrets of the `release` environment); no certificate or profile made here.
   # Not needed by publish: a failed upload holds back neither the desktop apps nor the server, and says so in its job.
+  # It needs publish (0758): TestFlight hands a build to testers as soon as Apple has processed it, and a server updates
+  # only to a published release, so a build sent beside the desktop builds reached iPhones while their servers had
+  # nothing to update to (and a server that looked then, for the newer device, would not look again for an hour). A
+  # release that is not published (a build failed) sends nothing to TestFlight either.
   # Without the certificate in the environment's secrets, it sends nothing and says so. A re-run of a job that sent
   # the build is refused by App Store Connect (one build number, once): give the release a new version instead.
   ios:
-    needs: [tag, draft]
+    needs: [tag, publish]
     environment:
       name: release
       deployment: false
@@ -880,9 +886,10 @@ jobs:
   # takes it, as Kuraa's iPhone app is (the ios job above): signed by hand with the same Apple Distribution certificate,
   # and an App Store profile for org.kuraa.notes the owner made (NOTES_APP_STORE_PROFILE); xcodebuild sends it as it
   # exports. Its build number the release commit's count of commits. Without the certificate or the profile in the
-  # environment's secrets, it sends nothing and says so. Not needed by notes-publish.
+  # environment's secrets, it sends nothing and says so. Not needed by notes-publish. Once Kuraa's release is published,
+  # as the ios job (0758): it syncs through the same servers.
   notes-ios:
-    needs: [tag, notes-draft]
+    needs: [tag, notes-draft, publish]
     environment:
       name: release
       deployment: false

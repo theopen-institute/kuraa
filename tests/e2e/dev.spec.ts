@@ -94,7 +94,7 @@ test('pnpm dev without --dir serves a folder of workspaces, starting with Scratc
 
     // You on this computer, in the browser too: pnpm dev runs the host on your own computer, and lets the app
     // manage it. Your identity is made for you from your name; Settings › You says so, and this device's key is in
-    // its own view (0764).
+    // its own view (0767).
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     const keys = page.getByTestId('your-keys');

@@ -5,7 +5,7 @@
 // - on a device removed from another of yours: that it was, and Sign in again (the words, your identity or your
 //   recovery key), which gives it a new key and brings its workspaces back;
 // - your devices, by name, this one first, each other with when it was last seen; each row opens the device's own view
-//   (0764), as a person's in People does: its key's first digits, its browsers, Remove… (RemoveDeviceDialog: one act,
+//   (0767), as a person's in People does: its key's first digits, its browsers, Remove… (RemoveDeviceDialog: one act,
 //   asked, named), and for this device what it signed; Add a device…, a subpanel with a way back, the rest of You hidden
 //   meanwhile (`sub`), which asks where (0435): another computer or phone (your identity copied or shown as words,
 //   0171), or a browser on a server (its sign-in approved here, 0170), shown then as one row, the server's, with the
@@ -13,8 +13,8 @@
 //   Sign out of this device… (0402) beneath them (0484), where the device keeps people (a section of its own where no
 //   devices are listed); who else is signed in here, and signing someone in beside you, not here (0690: the People menu);
 // - Your identity, beneath them (0484): whom you are signed in as, on which device, its (?) saying its key's first
-//   digits and, once saved, your recovery key's state (0764); a warning while that key is here only; Move your
-//   identity…, to another device or to a server account, one subpanel (0764); then Recovery options…, a dialog (0759:
+//   digits and, once saved, your recovery key's state (0767); a warning while that key is here only; Move your
+//   identity…, to another device or to a server account, one subpanel (0767); then Recovery options…, a dialog (0759:
 //   IdentityTroubleDialog) asking what happened and doing it; folded, signing in here as you from another device (only
 //   where this device has no identity yet).
 //
@@ -171,8 +171,8 @@ async function loadPeople() {
 }
 
 /**
- * A subpanel of your keys, if one is open: Add a device…, moving your identity (0454, to a server account too: 0764),
- * an account on a server (0611), or one of your devices (0764: `shownKey`).
+ * A subpanel of your keys, if one is open: Add a device…, moving your identity (0454, to a server account too: 0767),
+ * an account on a server (0611), or one of your devices (0767: `shownKey`).
  */
 const sub = ref<'add' | 'move' | 'account' | 'device' | null>(null);
 /** The device whose view is open, by its key. */
@@ -234,7 +234,7 @@ watch(addKind, () => {
   words.value = false;
 });
 /**
- * Move your identity… (0764): one link, under Your identity, for every way it moves. Where this device keeps it, to
+ * Move your identity… (0767): one link, under Your identity, for every way it moves. Where this device keeps it, to
  * another device of yours or to a server account (chosen in the subpanel, as Add a device…'s where); where neither this
  * device nor a server keeps it, kept here instead (from the device keeping it); where a server keeps it, kept here
  * instead (taken back from the server: its own subpanel, as before).
@@ -633,7 +633,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
     <div v-if="sub" class="subpanel-head">
       <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="sub = null">{{ S.person.back(S.sections.you) }}</button>
       <h4 data-testid="subpanel-title">{{ subTitle }}</h4>
-      <!-- A device's key, its first digits (0764), as a server's in Your servers: in full when pointed at. -->
+      <!-- A device's key, its first digits (0767), as a server's in Your servers: in full when pointed at. -->
       <code v-if="shownDevice" class="device-tag" :title="shownDevice.here ? S.account.hereKeyTitle(shownDevice.key) : S.account.deviceKeyTitle(shownDevice.key)" data-testid="device-key">{{ short(shownDevice.key) }}</code>
       <span v-if="shownDevice?.here" class="device-tag">{{ S.account.thisDevice }}</span>
       <span v-if="shownDevice && shownDevice.key === holderKey" class="device-tag" data-testid="device-keeps">{{ S.account.keeps }}</span>
@@ -679,7 +679,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       <SignInOnServer :person="person" :given-address="serverAt" />
     </section>
 
-    <!-- Where it goes (0764), where both are open: another device of yours, or an account on a server. -->
+    <!-- Where it goes (0767), where both are open: another device of yours, or an account on a server. -->
     <section v-if="sub === 'move' && moveTo.device && moveTo.server" class="settings-part">
       <fieldset class="add-kind" data-testid="move-kind">
         <legend class="menu-facts">{{ S.account.moveKind }}</legend>
@@ -713,12 +713,12 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       <PairingCode :source="person.moving" :about="S.account.keepHereAbout" @close="sub = null" @paired="movedHere" />
     </section>
 
-    <!-- Or to an account on a server (0611), as moving it to a device is (0764). -->
+    <!-- Or to an account on a server (0611), as moving it to a device is (0767). -->
     <section v-if="sub === 'move' && moveKind === 'server' && person?.account" class="settings-part" data-testid="subpanel-account">
       <ServerAccount :account="person.account" mode="move-in" :kept="account" :at="null" :again="false" @done="accountDone" />
     </section>
 
-    <!-- One of your devices (0764), as a person in People: what is known of it, its browsers, Remove…; for this device,
+    <!-- One of your devices (0767), as a person in People: what is known of it, its browsers, Remove…; for this device,
          what it signed (0743). -->
     <template v-if="shownDevice">
       <!-- What is known of it, where there is more than the heading says: this device's view is what it signed alone. -->
@@ -826,7 +826,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         <!-- Who you are here, and your recovery key's state. -->
         <div class="account-top" data-testid="person-key">
           <p class="menu-facts" data-testid="you-here">
-            <!-- Its (?) (0764): what being signed in does, your identity's key, and your recovery key's state once saved. -->
+            <!-- Its (?) (0767): what being signed in does, your identity's key, and your recovery key's state once saved. -->
             <template v-if="me.identity">{{ S.account.signedIn(me.identity.name, deviceName ?? null) }}<HelpTip :about="S.account.identityHead">
               <span>{{ S.person.markedHelp }}</span>
               <span data-testid="identity-key">{{ S.account.identityKey(me.identity.id.slice(0, 8)) }}</span>
@@ -905,7 +905,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         </div>
         <!-- Recovery options… (0753, 0759): a dialog, asking what happened, then doing it: a lost
              device removed, your identity recovered with its key, or a new identity made in its place. -->
-        <!-- Move your identity… (0764): one link for each way it moves (moveTo), or, where a server keeps it, taking it back. -->
+        <!-- Move your identity… (0767): one link for each way it moves (moveTo), or, where a server keeps it, taking it back. -->
         <SubpanelLink v-if="moveTo.device || moveTo.server" :title="me.identity?.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
         <SubpanelLink v-else-if="accountMode === 'move-out'" :title="S.serverAccount.moveOut" :about="S.serverAccount.moveOutAbout" testid="open-account-move-out" @open="sub = 'account'" />
         <div class="menu-actions account-trouble"><button type="button" data-testid="account-lost" @click="trouble = 'what'">{{ S.account.lost }}</button></div>
@@ -956,7 +956,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 .add-kind legend { padding: 0; margin-bottom: 4px; }
 .add-kind .check { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-8); align-items: baseline; }
 .add-kind-about { display: block; margin: 2px 0 0; }
-/* Each row a MemberRow (0764), with its own padding, as Your servers' list. */
+/* Each row a MemberRow (0767), with its own padding, as Your servers' list. */
 .account-devices { list-style: none; margin: 0 0 12px; padding: 0; display: grid; }
 .account-device-line { display: flex; align-items: baseline; gap: var(--sp-8); flex-wrap: wrap; }
 .account-device-name { font-weight: 600; }

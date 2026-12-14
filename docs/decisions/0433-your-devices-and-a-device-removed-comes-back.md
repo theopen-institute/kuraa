@@ -6,7 +6,7 @@ changes: [0035, 0064, 0111, 0138, 0402]
 # 0433 · Your devices and keys made clear, and a device removed comes back
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0435](0435-one-add-a-device.md), [0454](0454-one-place-holds-your-identity.md) and [0764](0764-your-devices-each-a-view.md).
+> Changed by [0435](0435-one-add-a-device.md), [0454](0454-one-place-holds-your-identity.md) and [0767](0767-your-devices-each-a-view.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-06), after a user's feedback: *"I messed everything up by revoking my access from my

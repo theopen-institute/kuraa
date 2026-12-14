@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0433, 0454, 0611, 0743]
 ---
-# 0764 · Your devices each a view, and one Move your identity…
+# 0767 · Your devices each a view, and one Move your identity…
 
 **Status: asked for by the owner (2026-12-14); built.**
 

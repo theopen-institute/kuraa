@@ -273,7 +273,7 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
   await openYourSettings(page);
   await page.getByTestId('settings-tab-you').click();
-  // A device added before 0.29 said so, in its row and in its view with what to do; the others not (0727, 0764).
+  // A device added before 0.29 said so, in its row and in its view with what to do; the others not (0727, 0767).
   await expect(page.getByTestId('device-before-tag:Old laptop')).toBeVisible();
   await expect(page.getByTestId('device-before-tag:Ada’s iPhone')).toHaveCount(0);
   await page.getByTestId('device:Old laptop').click();

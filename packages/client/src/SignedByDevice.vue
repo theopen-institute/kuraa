@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What this device signed (0743, step 5; a card in this device's view, 0764): its signer's log, of this device's key and your identity's, since the signer
+// What this device signed (0743, step 5; a card in this device's view, 0767): its signer's log, of this device's key and your identity's, since the signer
 // started (the app, a server, or the host where it has none). The device's signatures are not asked one by one (they
 // come many a minute): here they can be looked at, by what they are, with any refused and why.
 import { computed, onMounted, ref } from 'vue';

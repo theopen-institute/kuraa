@@ -23,7 +23,7 @@ this page is the inventory.
   open by a key's public half, and it refuses to sign anything a key's role does not sign. A server and the command line
   start the same signer as a program of their own (`kuraa-signer`, in their archive), which reads and makes this
   device's keys in their files itself. Elsewhere (`pnpm dev`, the tests) the host holds them itself. This device's own view in
-  Settings › You (its row among your devices, [0764](../decisions/0764-your-devices-each-a-view.md)) says under **What this device signed** what the signer signed since it started, by this device's key and your identity's,
+  Settings › You (its row among your devices, [0767](../decisions/0767-your-devices-each-a-view.md)) says under **What this device signed** what the signer signed since it started, by this device's key and your identity's,
   and what it refused, and why. When you confirm it is you for something you do (adding or removing a device, moving
   your identity, asking one of your servers), the app's signer words the system's dialog from what is to be signed, and
   your identity's key, read for it, signs nothing else.

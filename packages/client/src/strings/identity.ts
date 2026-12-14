@@ -24,7 +24,7 @@ export const identityStrings = {
     /** Once you said you saved it (0066, 0577): Kuraa has removed its copy, so it is wherever you put it. */
     recoverySaved: 'You keep your recovery key: Kuraa no longer has it.',
     recoverySavedHelp: 'It was given to you when you made your identity, to keep somewhere safe. With it, you can take your identity back if someone else may have it.',
-    /** In Your identity's (?) (0764): its key's first digits, beside what it does. */
+    /** In Your identity's (?) (0767): its key's first digits, beside what it does. */
     identityKey: (start: string) => `Your identity’s key begins ${start}. It vouches for the signing key of each of your devices.`,
     /** Where this device keeps your identity's key (0454). */
     identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes, and this device’s other keys are kept in files, readable by your account. Keep your recovery key safe: it brings your identity back.',
@@ -37,7 +37,7 @@ export const identityStrings = {
     keeps: 'keeps your identity',
     move: 'Move your identity…',
     moveTitle: 'Move your identity',
-    /** Where it goes, chosen in Move your identity… where both are open (0764): as Add a device…'s choice. */
+    /** Where it goes, chosen in Move your identity… where both are open (0767): as Add a device…'s choice. */
     moveKind: 'Where your identity goes',
     moveToDevice: 'Another computer or phone of yours',
     moveToDeviceAbout: 'It shows four words; you type them here.',
@@ -77,7 +77,7 @@ export const identityStrings = {
     seen: (ago: string) => `seen ${ago}`,
     serverDevice: 'browser on a server',
     remove: 'Remove…',
-    /** A device's own view (0764), opened from its row: its signing key's first digits, in full when pointed at. */
+    /** A device's own view (0767), opened from its row: its signing key's first digits, in full when pointed at. */
     deviceKeyTitle: (key: string) => `Its signing key, vouched for by your identity: ${key}`,
     hereKeyTitle: (key: string) => `This device’s signing key, made here; it never leaves: ${key}`,
     browsers: 'Browsers signing in there',
@@ -190,7 +190,7 @@ export const identityStrings = {
     // 0727: a device vouched for before statements (0702), in none of your workspaces since 0712: removed and added again.
     addedBefore: 'Added before Kuraa 0.29: remove it, then add it again.',
     addedBeforeTag: 'added before 0.29',
-    /** What this device signed (0743, step 5): its signer's log, in this device's own view (0764). */
+    /** What this device signed (0743, step 5): its signer's log, in this device's own view (0767). */
     signedTitle: 'What this device signed',
     signedAbout: 'Kuraa does not ask before each: see what it signed, and what it refused.',
     signedLoading: 'Reading what this device signed…',

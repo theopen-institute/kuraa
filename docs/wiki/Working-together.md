@@ -263,7 +263,7 @@ store, which is read only for something you do (0578). Renamed in Settings › Y
 once your identity signs it: **Confirm…** beside *Your workspaces still show your old name*, or the next thing you do
 with your identity. Each of your devices opens a view of its own from its row, as a person does in People: what is
 known of it, its signing key's first digits, the browsers signing in through a server, and for this device what it
-signed ([0764](../decisions/0764-your-devices-each-a-view.md)). Removing the server signs out every browser there too. **Remove…** in a device's view asks first,
+signed ([0767](../decisions/0767-your-devices-each-a-view.md)). Removing the server signs out every browser there too. **Remove…** in a device's view asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
@@ -276,7 +276,7 @@ once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
-stable ID whose key can change (its key's first digits in the (?) beside *Signed in as…*, [0764](../decisions/0764-your-devices-each-a-view.md)): You says under Your
+stable ID whose key can change (its key's first digits in the (?) beside *Signed in as…*, [0767](../decisions/0767-your-devices-each-a-view.md)): You says under Your
 identity, as a warning, that its **recovery key** is on this device only
 and that losing the device loses it too, with **Save it…** (the welcome says so as well), until you say it is saved
 somewhere safe (then it is removed from the computer, the key store's copy too, and the (?) says you keep it: while it waits it is kept in the
@@ -317,7 +317,7 @@ and you go on as a new identity: you claim the workspaces you owned, and an admi
 your recovery key was used after counts, and otherwise neither does, until you recover it
 ([0702](../decisions/0702-one-holder-and-devices.md)). One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
-and the others say where it is. **Move your identity…**, under Your identity, is the one way it moves ([0764](../decisions/0764-your-devices-each-a-view.md)): there,
+and the others say where it is. **Move your identity…**, under Your identity, is the one way it moves ([0767](../decisions/0767-your-devices-each-a-view.md)): there,
 choosing *Another computer or phone of yours*, it takes the four words that **Keep your identity on this
 device…** (the same link, on a device not keeping it) shows on another of yours, says what that device is called, and once you say so moves it to a key made
 there; the device it leaves goes on as one vouched

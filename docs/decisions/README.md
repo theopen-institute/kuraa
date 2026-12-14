@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 92 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 96 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 97 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 48 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
@@ -661,7 +661,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0708](0708-four-holes-in-the-identity-closed.md) | Four holes in the identity closed | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
 | [0709](0709-a-servers-keys-open-only-while-you-are-there.md) | A server's keys open only while you are there | done; changed by [0710](0710-work-on-your-server-runs-to-its-end.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0743](0743-the-keys-in-a-signer-of-their-own.md) |
 | [0711](0711-only-those-who-may-invite-let-people-in.md) | Only those who may invite let people in | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
-| [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) | The break: one set of rules, from a fresh start the owner signs | done; changed by [0740](0740-lost-identity-tidied.md) |
+| [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) | The break: one set of rules, from a fresh start the owner signs | done; changed by [0740](0740-lost-identity-tidied.md), [0746](0746-where-the-policy-begins-the-records-say.md) |
 | [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) | A device stated once and bound by number; server devices, one store each | done |
 | [0715](0715-the-computers-login-is-the-boundary-between-people.md) | The computer's login is the boundary between people on it | done |
 | [0719](0719-a-person-made-with-their-file.md) | A person made with their file: one class for a person's keys, handed down | done |
@@ -671,10 +671,11 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0730](0730-join-again-from-people.md) | Join again from People | done; changed by [0732](0732-this-device-added-before-signs-in-again.md) |
 | [0732](0732-this-device-added-before-signs-in-again.md) | This device, added before, signs in again | done |
 | [0736](0736-renewing-without-the-recovery-key.md) | Not renewing an identity without its recovery key | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
-| [0737](0737-a-start-not-to-follow-let-go.md) | A fresh start not to follow, let go of | done |
+| [0737](0737-a-start-not-to-follow-let-go.md) | A fresh start not to follow, let go of | done; changed by [0746](0746-where-the-policy-begins-the-records-say.md) |
 | [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done; changed by [0740](0740-lost-identity-tidied.md) |
 | [0740](0740-lost-identity-tidied.md) | A lost identity, tidied: one Found again, no claim | done |
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided |
+| [0746](0746-where-the-policy-begins-the-records-say.md) | Where the policy begins, the records say | done |
 
 ## Hosts, hubs and servers
 

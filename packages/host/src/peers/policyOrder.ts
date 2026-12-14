@@ -34,15 +34,25 @@ export function recordsIn(order: readonly OrderItem[], workspace: string): Membe
 }
 
 /**
- * What an order begins its policy with: the first genesis in it, or the fresh start from it that every device pins
- * (0712: Identity.followStart), of the least ID of those its records say are the owner's (start.ts, whyNotFollow).
+ * What an order begins its policy with: the first genesis in it, or the fresh start from it that every device follows
+ * (startFrom). The base's (membersOf), from its own order.
  */
 export function pinIn(records: MemberRecord[], workspace: string): string | null {
   const genesis = records.find((r) => r.kind === 'policy' && r.op?.t === 'genesis')?.subject ?? null;
+  return genesis && startFrom(records, workspace, genesis);
+}
+
+/**
+ * Where a policy begins, from `genesis`, as `records` say (0746): the fresh start from it that is one to follow
+ * (0712: start.ts, whyNotFollow), of the least ID of those that are, so every device has the same; else the genesis.
+ * One answer for the base (pinIn) and the device (Identity.pin) alike: the device keeps only the genesis it trusts,
+ * never which start it follows. `why` hears each start not followed, and why.
+ */
+export function startFrom(records: MemberRecord[], workspace: string, genesis: string, why?: (start: string, reason: string) => void): string {
   const starts = records.filter((r) => r.kind === 'policy' && r.workspace === workspace && r.op?.t === 'start' && r.op.from === genesis).sort((a, b) => (a.subject < b.subject ? -1 : 1));
-  if (!genesis || !starts.length) return genesis;
+  if (!starts.length) return genesis;
   const entries = records.filter((r) => r.kind === 'policy' && r.workspace === workspace).map(policyEntry);
-  const start = starts.find((r) => followable(records, entries, policyEntry(r), genesis));
+  const start = starts.find((r) => followable(records, entries, policyEntry(r), genesis, why && ((reason) => why(r.subject, reason))));
   return start?.subject ?? genesis;
 }
 

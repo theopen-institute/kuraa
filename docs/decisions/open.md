@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-247 not decided and 373 left for later, in 282 records.
+247 not decided and 370 left for later, in 280 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 70
-- [Identity, keys and permissions](#identity-keys-and-permissions): 44
+- [Sync, history and backups](#sync-history-and-backups): 66
+- [Identity, keys and permissions](#identity-keys-and-permissions): 45
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1327,27 +1327,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Deltas against the same path in the first parent only.
 
-### [0731](0731-a-device-on-another-log-is-not-out.md) A device on another log is not out
-
-*Later* ([Later](0731-a-device-on-another-log-is-not-out.md#later)):
-
-- The `base` records the loop left (900 and more in each of the two workspaces) stay: each names the one before, and the chain says which base is the workspace's now on every device.
-
 ### [0733](0733-begun-again-by-itself-not-on-and-on.md) Begun again by itself, not on and on
 
 *Later* ([Later](0733-begun-again-by-itself-not-on-and-on.md#later)):
 
 - Telling the owner on their other devices, not only on the one holding back.
-
-### [0735](0735-not-begun-again-where-the-base-counts-this-device-out.md) Not begun again where the base counts this device out
-
-*Not decided* ([Not decided](0735-not-begun-again-where-the-base-counts-this-device-out.md#not-decided)):
-
-- What to do with a device pinned to a fresh start its records do not follow (the two workspaces here): go back to the genesis and wait for its owner to found it again (0712, step 5), say so to the owner, or leave it.
-
-*Later* ([Later](0735-not-begun-again-where-the-base-counts-this-device-out.md#later)):
-
-- The bases begun by the loop stay on record (as 0731's).
 
 ### [0739](0739-libgit2-on-a-few-workers.md) libgit2 on a few workers, each folder on one
 
@@ -1360,12 +1344,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0741-the-workspace-shown-opened-first.md#later)):
 
 - The half second before the page is drawn: the app's start and the host's (not yet measured), the page's own code.
-
-### [0744](0744-a-device-that-settles-writes-once.md) A device that settles writes once, not each time it opens
-
-*Later* ([Later](0744-a-device-that-settles-writes-once.md#later)):
-
-- The copies already in the bases stay, as the loops' bases do (0731): letting go of what the order holds twice is for every device at once, by a rule on record (0747).
 
 ### [0745](0745-what-kuraa-writes-by-itself.md) What Kuraa writes by itself, held to one set of rules
 
@@ -1541,6 +1519,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The settings keys and credentials in the signer, the host asking it to open each as it needs it.
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
+
+### [0746](0746-where-the-policy-begins-the-records-say.md) Where the policy begins, the records say
+
+*Not decided* ([Not decided](0746-where-the-policy-begins-the-records-say.md#not-decided)):
+
+- Which base comes next, by the clock: A base begun again carries on from the one before; of two begun from the same one (the owner's computer and phone, three minutes apart, 2026-12-13), the earlier by its maker's…
 
 ## Hosts, hubs and servers
 

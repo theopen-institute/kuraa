@@ -263,6 +263,8 @@ export const settingsStrings = {
     fetched: 'Fetched when opened',
     letGo: message('{name}: {count, plural, one {# past version} other {# past versions}} ({size}) fetched when opened', 'name', 'count', 'size'),
     comingBack: message('{name}: {count, plural, one {# past version} other {# past versions}} ({size}) being fetched back', 'name', 'count', 'size'),
+    opened: message('{name}: {count, plural, one {# past version} other {# past versions}} you opened lately ({size}) kept here, each for 30 days after you last opened it', 'name', 'count', 'size'),
+    letGoOpened: 'Let them go now',
     failed: message('Could not change it: {why}', 'why'),
   }, 'pastVersions'),
 
@@ -290,8 +292,8 @@ export const settingsStrings = {
     pastUnanswered: message('No device that keeps the whole history answered, at {at}, for {count, plural, one {# past version} other {# past versions}} of large files this device let go of. They are fetched back while one can be.', 'count', 'at'),
     pastLacking: message('{count, plural, one {# past version} other {# past versions}} of large files this device let go of could not be fetched back, at {at}: no device reached has {count, plural, one {it} other {them}} now.', 'count', 'at'),
     noWholeCopy: 'No device is known to keep the whole history of this workspace. Past versions of large files are then only on the devices that have not let them go: a server, or a device whose past versions are kept on it, keeps them all.',
-    oneWholeCopy: message('Only {name} keeps the whole history of this workspace. If it is lost, the past versions of large files that the other devices let go of are lost with it.', 'name'),
-    oneWholeCopyHere: 'Only this device keeps the whole history of this workspace. If it is lost, the past versions of large files that the other devices let go of are lost with it.',
+    wholeKept: message('whole history kept on {names}', 'names'),
+    thisDevice: 'this device',
   }, 'health'),
 
   /** Settings › Workspace, How it is kept (0744): what the workspace is made of, layer by layer, counted. */

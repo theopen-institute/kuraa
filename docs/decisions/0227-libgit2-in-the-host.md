@@ -5,7 +5,7 @@ area: sync
 # 0227 · libgit2 in the host
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md).
+> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) and [0769](0769-packs-that-leave-past-versions-out.md).
 <!-- /made -->
 
 Step 3 of [0221](0221-a-host-on-phones.md), begun: a second git, in the host's own process, behind the

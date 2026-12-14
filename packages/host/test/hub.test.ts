@@ -630,7 +630,7 @@ describe('a hub', () => {
     await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
     const past = async () => (await (await call(h, '/hub/api/past-versions')).json()) as { fetched: boolean; workspaces: unknown[] };
     // Kept here by default, on every device (the owner, 2026-12-14); nothing let go of, and nothing said of whole copies.
-    expect(await past()).toEqual({ fetched: false, workspaces: [{ id: 'thesis', name: 'Thesis', versions: 0, bytes: 0 }] });
+    expect(await past()).toEqual({ fetched: false, workspaces: [{ id: 'thesis', name: 'Thesis', versions: 0, bytes: 0, opened: { versions: 0, bytes: 0 } }] });
     expect(pastVersionsFetched()).toBe(false);
     const view = (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown> };
     const put = await call(h, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: true }) });
@@ -641,6 +641,11 @@ describe('a hub', () => {
     await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, saveSeconds: 30 }) });
     expect((await past()).fetched).toBe(true);
     expect((await call(h, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: 'yes' }) })).status).toBe(400);
+    // Those opened lately let go of at once (0769): a workspace open here, named; another refused.
+    const cleared = await call(h, '/hub/api/past-versions/let-go-opened', { method: 'POST', body: JSON.stringify({ workspace: 'thesis' }) });
+    expect(cleared.status).toBe(200);
+    expect(((await cleared.json()) as { workspaces: { opened: unknown }[] }).workspaces[0]!.opened).toEqual({ versions: 0, bytes: 0 });
+    expect((await call(h, '/hub/api/past-versions/let-go-opened', { method: 'POST', body: JSON.stringify({ workspace: 'nowhere' }) })).status).toBe(404);
     await call(h, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: false }) });
     expect(pastVersionsFetched()).toBe(false);
   });

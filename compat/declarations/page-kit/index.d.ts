@@ -2242,7 +2242,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.page.files': "1.2";
     readonly 'kuraa.page.window': "1.0";
     readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.4";
+    readonly 'shell.surfaces': "2.5";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.3";
@@ -2477,6 +2477,11 @@ interface NavigationRegion {
          * @since shell.surfaces 2.0
          */
         workspacesOnly?: boolean;
+        /**
+         * `false`: no Settings at the menu's foot, navigation drawing its own button for it beside the menu's (0770).
+         * @since shell.surfaces 2.5 (a core before it keeps its Settings there)
+         */
+        settings?: boolean;
     }): void;
     /** Settings, opened at the open workspace (with none open, at yours): for navigation's own button for it (0186). */
     settings(): void;

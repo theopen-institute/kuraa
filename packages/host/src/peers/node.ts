@@ -760,6 +760,8 @@ export class PeerNode {
       carriesForOthers: () => !!this.access.policy?.sealed && !this.access.isServerDevice(this.myKey) && this.fullHistory(),
       signingKeyOf: (device) => this.identity.signingKeyOf(device),
       myKey: () => this.myKey,
+      // Versions a snapshot left out listed (0769): fetched back now by a device of full history, as its round does.
+      versionsListed: () => void this.pastVersions.round(),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({
@@ -1352,12 +1354,17 @@ export class PeerNode {
     return this.serverWord.serversLeftBehind(release);
   }
 
-  /** What a device does by its kind (0121: Policy.can), as the records said when the members last changed. */
   /** Whether this device keeps the full history (0073 step 6, 0756): its option, else the device's setting. */
   private fullHistory(): boolean {
     return !(this.o.currentContent ?? pastVersionsFetched());
   }
 
+  /** A round of keeping past versions now (0769: the versions opened lately let go of at once), done when it is. */
+  pastVersionsRound(): Promise<void> {
+    return this.pastVersions.round();
+  }
+
+  /** What a device does by its kind (0121: Policy.can), as the records said when the members last changed. */
   can(device: string, cap: Capability): boolean {
     return this.access.can(device, cap);
   }

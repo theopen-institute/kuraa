@@ -41,12 +41,15 @@ device* (the full history: every device's default, phones too), or *fetched when
 the device is a whole copy of what it reads, and in a sealed workspace carries, sealed, what others read. Fetched when
 opened, it lets go of earlier versions of files of 1 MB or more once a device that keeps the whole history (a server, or
 someone's computer) has shown it holds them, fetches one back when it is opened and keeps it for 30 days after it was
-last opened, and carries nothing for others; the files as they are now, and the history itself, always stay. Changed
+last opened (each workspace says how many it keeps so, with *Let them go now*), and carries nothing for others; the
+files as they are now, and the history itself, always stay. Such a device takes others' history without those earlier
+versions, and passes its own on to another such device ([0769](../decisions/0769-packs-that-leave-past-versions-out.md)). Changed
 back to *kept*, it fetches them all back, as it does at once for a space it no longer reads. With no such device
 reached, it keeps its past versions. Keeping a whole copy is the workspace owner's to see to: the workspace's Health
-alone says when no device is known to keep the whole history, or only one that other devices rely on, when one answered
-wrongly for what it holds, and what could not be fetched back
-([0756](../decisions/0756-past-versions-of-large-files-fetched-when-opened.md)).
+alone says which devices keep the whole history, and warns when none is known to, when one answered wrongly for what it
+holds, and what could not be fetched back
+([0756](../decisions/0756-past-versions-of-large-files-fetched-when-opened.md),
+[0771](../decisions/0771-one-whole-copy-not-warned-of.md)).
 
 ## Writing
 
@@ -762,8 +765,9 @@ name, with ▾ after it, is a menu: the workspace's other views, where it has so
 folder and what the views add (as **＋** right-clicked) ([decision 0156](../decisions/0156-the-sidebars-header.md),
 [0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)).
 The name opens the menu of places: the workspaces; apart below them yours, the **Library** and **Devices** (and what other
-components add), the same whichever workspace is open; and **Settings…** at its foot, opened at You. The quiet gear at the
-top line's right opens Settings too ([decision 0590](../decisions/0590-settings-beside-the-workspace-name.md)). At one of yours, the bar
+components add), the same whichever workspace is open. The quiet gear at the top line's right, beside it, opens Settings
+at You ([decision 0590](../decisions/0590-settings-beside-the-workspace-name.md); the menu has no
+**Settings…** of its own, [0770](../decisions/0770-no-settings-in-the-workspace-menu.md)). At one of yours, the bar
 above it says where what you do there goes, **Into** and the workspace, with its light: choose another there and it opens,
 and you stay where you are: what you were reading from there (a notebook, a library's item or its PDF) comes along into
 its tabs, beside its draft, and stays in the workspace you left too
@@ -898,8 +902,7 @@ navigation is drawn here where there is more than one, kept on this computer or 
 settings, which only its owner changes, read-only in a browser signed in to a server), then **Components** (every
 component the host has, in a tab for each level: You (with the document formats), Workspace and Device; your
 personal backup is under *You*, with its settings for the open workspace). Settings opens at
-**You**, however it is opened (**Settings…** in the menu of the workspace's name, ⌘, or Ctrl+,, ⌥⌘, or
-Ctrl+Alt+,), unless what opens it asks for another section: **Document settings…** and right-clicking a
+**You**, however it is opened (the sidebar's gear, ⌘, or Ctrl+,, ⌥⌘, or Ctrl+Alt+,), unless what opens it asks for another section: **Document settings…** and right-clicking a
 file open it at the document, a component's link at its own settings
 ([0483](../decisions/0483-settings-open-at-you.md)). To change several workspaces' settings in turn, open another
 from Settings: by its key (⌘1, ⌘2…, as in [Workspaces](Workspaces-and-hubs.md)) or **Workspace** at the foot of the

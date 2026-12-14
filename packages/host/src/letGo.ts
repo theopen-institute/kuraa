@@ -192,6 +192,19 @@ export class LetGoList {
     return out;
   }
 
+  /**
+   * Half the challenges a version keeps (rounded down), taken off it, for another device that lets it go too (0769: a
+   * pack that leaves it out): each still asked once only, by one device or the other. None where it keeps fewer than two.
+   */
+  async giveChallenges(oid: string): Promise<{ word: string; proof: string }[]> {
+    const item = (await this.all()).get(oid);
+    const n = Math.floor((item?.challenges?.length ?? 0) / 2);
+    if (!n) return [];
+    const given = item!.challenges!.splice(0, n);
+    await this.save();
+    return given;
+  }
+
   /** Add versions let go of (housekeeping's, once a whole copy has confirmed each). */
   async add(items: Map<string, LetGoItem>): Promise<void> {
     const all = await this.all();
@@ -228,12 +241,20 @@ const RENEWED_MS = 86_400_000;
 
 export const openedFile = (gitDir: string) => join(gitDir, 'kuraa', 'opened.json');
 
+/** A version kept as opened: when it was last opened, and its size. */
+interface Opened {
+  at: number;
+  bytes: number;
+}
+
 const openedLists = new Map<string, OpenedList>();
 
 /** The one list of versions fetched when opened for a history, shared by every repository of it in this process. */
 export function openedListFor(gitDir: string): OpenedList {
-  let l = openedLists.get(gitDir);
-  if (!l) openedLists.set(gitDir, (l = new OpenedList(openedFile(gitDir))));
+  // By the folder itself, however it was named, as letGoListFor: one list, whoever asks.
+  const dir = existsSync(gitDir) ? realpathSync(gitDir) : gitDir;
+  let l = openedLists.get(dir);
+  if (!l) openedLists.set(dir, (l = new OpenedList(openedFile(dir))));
   return l;
 }
 
@@ -243,11 +264,11 @@ export function openedListFor(gitDir: string): OpenedList {
  * go of, whose file says that the device let go (letGoFile): a device whose versions are all back has none.
  */
 export class OpenedList {
-  private at: Map<string, number> | null = null;
+  private at: Map<string, Opened> | null = null;
 
   constructor(private readonly file: string) {}
 
-  private async all(): Promise<Map<string, number>> {
+  private async all(): Promise<Map<string, Opened>> {
     if (this.at) return this.at;
     let kept: Record<string, unknown> = {};
     try {
@@ -255,22 +276,38 @@ export class OpenedList {
     } catch {
       // None yet, or not to be read: nothing kept as opened.
     }
-    return (this.at ??= new Map(Object.entries(kept).filter((e): e is [string, number] => ID.test(e[0]) && typeof e[1] === 'number')));
+    const read = (v: unknown): Opened | null => {
+      const o = v as Partial<Opened> | null;
+      return o && typeof o.at === 'number' && typeof o.bytes === 'number' ? { at: o.at, bytes: o.bytes } : null;
+    };
+    return (this.at ??= new Map(Object.entries(kept).flatMap(([oid, v]) => {
+      const o = ID.test(oid) ? read(v) : null;
+      return o ? [[oid, o] as const] : [];
+    })));
   }
 
   async size(): Promise<number> {
     return (await this.all()).size;
   }
 
-  /** Versions fetched as they were opened (`fetched`), or read again: kept from `now`. Only those listed, unless fetched. */
-  async opened(oids: string[], o: { fetched?: boolean; now?: number } = {}): Promise<void> {
+  /** How many versions are kept as opened, and their bytes (0769: said in Settings › Host). */
+  async held(): Promise<{ versions: number; bytes: number }> {
+    const all = [...(await this.all()).values()];
+    return { versions: all.length, bytes: all.reduce((n, o) => n + o.bytes, 0) };
+  }
+
+  /**
+   * Versions fetched as they were opened (`fetched`, with their sizes), or read again: kept from `now`. Only those
+   * listed, unless fetched.
+   */
+  async opened(oids: string[], o: { fetched?: boolean; now?: number; sizes?: Map<string, number> } = {}): Promise<void> {
     const all = await this.all();
     const now = o.now ?? Date.now();
     let changed = false;
     for (const oid of oids) {
       const was = all.get(oid);
-      if (was === undefined ? !o.fetched : now - was < RENEWED_MS) continue;
-      all.set(oid, now);
+      if (was === undefined ? !o.fetched : now - was.at < RENEWED_MS) continue;
+      all.set(oid, { at: now, bytes: o.sizes?.get(oid) ?? was?.bytes ?? 0 });
       changed = true;
     }
     if (changed) await this.save();
@@ -280,13 +317,21 @@ export class OpenedList {
   async kept(now = Date.now()): Promise<Set<string>> {
     const all = await this.all();
     let changed = false;
-    for (const [oid, at] of all) {
-      if (now - at < KEPT_OPENED_MS) continue;
+    for (const [oid, o] of all) {
+      if (now - o.at < KEPT_OPENED_MS) continue;
       all.delete(oid);
       changed = true;
     }
     if (changed) await this.save();
     return new Set(all.keys());
+  }
+
+  /** None kept as opened any more (0769, *Let them go now*): the next round lets them go as any other. */
+  async clear(): Promise<void> {
+    const all = await this.all();
+    if (!all.size) return;
+    all.clear();
+    await this.save();
   }
 
   private async save(): Promise<void> {
@@ -383,7 +428,7 @@ export function fetchingFirst(repo: Repository, fetch: () => FetchVersions | nul
       const written = await repo.writeBlob(bytes);
       if (written === oid) kept.push(oid);
     }
-    await (await theOpened()).opened(kept, { fetched: true });
+    await (await theOpened()).opened(kept, { fetched: true, sizes: new Map(kept.map((oid) => [oid, got.get(oid)!.length])) });
     await (await theList()).remove(kept);
     const lacking = new Set(wanted.map((w) => w.oid).filter((o) => !kept.includes(o)));
     if (lacking.size) throw missing(lacking, 'The device that keeps the whole history did not give it.');
@@ -534,6 +579,10 @@ export async function letGoRound(repo: Repository, copies: WholeCopies, o: { min
   }
   // Fetched when opened within KEPT_OPENED_MS: kept, as in a cache; those opened longer ago let go of again.
   for (const oid of await openedListFor(await repo.gitDir()).kept(o.now)) large.delete(oid);
+  // Listed, and here again whole (0769: a snapshot of another's log taken in holds what it held): taken out again, as
+  // listed, unless a branch has it now. dropVersions takes out only those it finds.
+  const again = (await list.entries()).map(([oid]) => oid).filter((oid) => !held.has(oid));
+  if (again.length) await repo.dropVersions(again);
   let versions = 0;
   let bytes = 0;
   const all = [...large];

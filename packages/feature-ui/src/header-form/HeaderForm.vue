@@ -421,8 +421,7 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
 .header-form-list-add { justify-self: start; border: 0; color: var(--accent); padding: var(--sp-2) var(--sp-4); font-size: var(--fs-13); }
 .header-form-actions { margin-top: 0; align-items: center; }
 .header-form-pending { color: var(--muted); font-size: var(--fs-12_5); }
-.header-form-add { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); font-weight: 500; padding: var(--sp-4) var(--sp-12); }
-.header-form-add:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 22%, var(--accent-soft)); }
+.header-form-add { padding: var(--sp-4) var(--sp-12); }
 .header-form-yaml-body { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--sp-6); padding: var(--sp-8) 0; border: 0; }
 .header-form-yaml-all {
   width: 100%; min-height: 16em; resize: vertical; color: var(--text); background: var(--code-bg);

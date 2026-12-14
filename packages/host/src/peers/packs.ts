@@ -3,11 +3,15 @@
 // socket. A phone's only way (iOS starts no programs); every device's way since 0283, from a device that serves
 // them (since 0.20), git's fetch kept for an older one and where a computer says so (KURAA_PEER_PACKS=0).
 //
-//   asking:   a frame { want: ref prefixes, have: commits it has, thin?: false }; it keeps its end open until it has
-//             read all, then closes the stream (closed first by the serving end, what was not yet read would be lost).
-//             `thin: false` (0756): no delta of a version it has, asked again by a device that let go of the one a
-//             thin pack named (its indexer refuses the pack, keeping nothing of it)
-//   serving:  a frame { refs: name → commit, those of the prefixes it may give that person; size }, then the pack
+//   asking:   a frame { want: ref prefixes, have: commits it has, thin?: false, leaveOut?: bytes }; it keeps its end
+//             open until it has read all, then closes the stream (closed first by the serving end, what was not yet
+//             read would be lost). `thin: false` (0756): no delta of a version it has, asked again by a device that let
+//             go of the one a thin pack named (its indexer refuses the pack, keeping nothing of it). `leaveOut` (0768):
+//             it lets past versions of files that large go, and wants none of them
+//   serving:  a frame { refs: name → commit, those of the prefixes it may give that person; size; left? }, then the
+//             pack. `left` (0768, where `leaveOut` was asked): the past versions the pack leaves out, each with its
+//             space, a commit and path that have it, its size and challenges about it, for the asker to ask a device
+//             that keeps the whole history before it lists them as let go of (letGo.ts)
 //
 // A frame is four bytes of length (big-endian), then that much JSON. The serving device gives only refs its
 // person may read (hidden as git's transfer.hideRefs would hide them), a pack of only what those reach, and counts
@@ -20,7 +24,9 @@ import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import type { Ref, RefUpdate, Repository } from '../repository.js';
+import type { PackLeaving, Ref, RefUpdate, Repository } from '../repository.js';
+import { challengesFor, letGoListFor, type LetGoItem, type WholeCopies } from '../letGo.js';
+import { SPACES } from '../spaces.js';
 import { checkReached } from './objectCheck.js';
 
 export const PACK_SERVICE = 'kuraa-pack';
@@ -33,6 +39,11 @@ const MAX_FRAME = 4 * 1024 * 1024;
 const MAX_HAVES = 128;
 /** The most ref prefixes it asks for. */
 const MAX_WANTS = 16;
+/** The most past versions a pack leaves out (0768), each named in its first frame: those past it are sent. */
+const MOST_LEFT = 4000;
+/** The most challenges a version left out comes with. */
+const MOST_CHALLENGES = 8;
+const HEX64 = /^[0-9a-f]{64}$/;
 
 export function frame(value: unknown): Buffer {
   const json = Buffer.from(JSON.stringify(value), 'utf8');
@@ -162,7 +173,7 @@ export async function servePack(repo: Repository, stream: Duplex, o: { hidden: s
   const reader = new Reader(stream);
   let file: string | null = null;
   try {
-    const ask = (await reader.frame()) as { want?: unknown; have?: unknown; thin?: unknown };
+    const ask = (await reader.frame()) as { want?: unknown; have?: unknown; thin?: unknown; leaveOut?: unknown };
     const want = Array.isArray(ask.want) ? ask.want.filter((w): w is string => typeof w === 'string' && /^refs\/[A-Za-z0-9._/-]*\/$/.test(w)).slice(0, MAX_WANTS) : [];
     const have = Array.isArray(ask.have) ? [...new Set(ask.have.filter((h): h is string => typeof h === 'string' && ID.test(h)))].slice(0, MAX_HAVES) : [];
     const refs: Ref[] = want.length ? (await repo.refs(...want)).filter((r) => !isHidden(r.name, o.hidden)) : [];
@@ -177,8 +188,16 @@ export async function servePack(repo: Repository, stream: Duplex, o: { hidden: s
     // The pack written to a file as it is made, then sent from it: never whole in memory, however large (a first
     // copy of a workspace). Its size is said first, as the asking end reads it.
     file = fresh.length ? await outgoing(repo) : null;
-    const size = file ? await repo.writePack(fresh, counted, file, ask.thin === false ? { thin: false } : {}) : 0;
-    stream.write(frame({ refs: Object.fromEntries(refs.map((r) => [r.name, r.oid])), size }));
+    // Past versions left out for a device that lets them go (0768), each named; else the pack as ever.
+    const leaveOut = typeof ask.leaveOut === 'number' && Number.isSafeInteger(ask.leaveOut) && ask.leaveOut > 0 ? ask.leaveOut : null;
+    let left: LeftOut[] = [];
+    let size = 0;
+    if (file && leaveOut !== null) {
+      const p = await repo.writePackLeaving(fresh, counted, file, { minBytes: leaveOut, most: MOST_LEFT });
+      left = await sayLeft(repo, refs, p.left);
+      size = p.bytes;
+    } else if (file) size = await repo.writePack(fresh, counted, file, ask.thin === false ? { thin: false } : {});
+    stream.write(frame({ refs: Object.fromEntries(refs.map((r) => [r.name, r.oid])), size, ...(left.length ? { left } : {}) }));
     // Done once sent (the asking end closes the stream once it has read it all).
     if (file && size) {
       // A device that stops reading, and holds its link open, is let go of after a while: the file is not kept for it.
@@ -207,6 +226,86 @@ export async function servePack(repo: Repository, stream: Duplex, o: { hidden: s
   } finally {
     if (file) await rm(file, { force: true }).catch(() => undefined);
   }
+}
+
+/** A past version a pack left out (0768), as its first frame names it: what a device that lets it go lists. */
+type LeftOut = { oid: string } & Omit<LetGoItem, 'type' | 'sealed'>;
+
+/**
+ * What a pack left out, said for the asker: each version's space (the one whose branch sent reaches its commit), a
+ * commit and path, its size, and challenges, worked out afresh from it here; one this device let go of too, as its
+ * list says it, with half the challenges it keeps (given up here, each asked once only), or none.
+ */
+async function sayLeft(repo: Repository, refs: Ref[], left: PackLeaving['left']): Promise<LeftOut[]> {
+  const list = letGoListFor(await repo.gitDir());
+  const bySpace = new Map<string, string[]>();
+  for (const r of refs) {
+    const space = r.name.startsWith('refs/heads/') ? '' : new RegExp(`^${SPACES}([0-9a-f]{32})/heads/`).exec(r.name)?.[1];
+    if (space !== undefined) bySpace.set(space, [...(bySpace.get(space) ?? []), r.oid]);
+  }
+  const spaceOf = new Map<string, string>();
+  const out: LeftOut[] = [];
+  for (const [oid, at] of left) {
+    const mine = at.size === null ? await list.get(oid) : undefined;
+    if (mine) {
+      out.push({ oid, space: mine.space, commit: mine.commit, path: mine.path, size: mine.size, challenges: await list.giveChallenges(oid) });
+      continue;
+    }
+    if (at.size === null) throw new Error(`git has no object ${oid} (${at.path})`);
+    let space = spaceOf.get(at.commit);
+    if (space === undefined) {
+      space = '';
+      for (const [s, tips] of bySpace) if ((await repo.mergeBases(at.commit, tips)).includes(at.commit)) space = s;
+      spaceOf.set(at.commit, space);
+    }
+    out.push({ oid, space, commit: at.commit, path: at.path, size: at.size, challenges: challengesFor(await repo.read(oid)) });
+  }
+  return out;
+}
+
+/** What a pack's first frame says it left out, as far as it reads as such; null where it does not. */
+function readLeft(v: unknown): LeftOut[] | null {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > MOST_LEFT * 2) return null;
+  const out: LeftOut[] = [];
+  for (const x of v as Record<string, unknown>[]) {
+    const { oid, space, commit, path, size, challenges } = x ?? {};
+    if (typeof oid !== 'string' || !ID.test(oid) || typeof commit !== 'string' || !ID.test(commit)) return null;
+    if (typeof space !== 'string' || !(space === '' || /^[0-9a-f]{32}$/.test(space)) || typeof path !== 'string' || !path || path.length > 4096) return null;
+    if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) return null;
+    if (!Array.isArray(challenges) || challenges.length > MOST_CHALLENGES) return null;
+    const c = challenges as { word?: unknown; proof?: unknown }[];
+    if (!c.every((w) => typeof w?.word === 'string' && HEX64.test(w.word) && typeof w.proof === 'string' && HEX64.test(w.proof))) return null;
+    out.push({ oid, space, commit, path, size, challenges: c.map((w) => ({ word: w.word as string, proof: w.proof as string })) });
+  }
+  return out;
+}
+
+/**
+ * The past versions a pack left out (0768), not here (in `held`, the quarantine, which sees `repo`'s objects too):
+ * each with challenges asked of a whole copy by its first, and those answered rightly to be listed as let go of (with
+ * the rest of their challenges); the others fetched whole from the whole copies into `repo` itself (a quarantine keeps
+ * only its packs), each checked against its id. Null where one cannot be had.
+ */
+async function takeLeft(held: Repository, repo: Repository, left: LeftOut[], copies: WholeCopies): Promise<Map<string, LetGoItem> | null> {
+  const missing: LeftOut[] = [];
+  for (const l of left) if (!(await held.has(l.oid))) missing.push(l);
+  const item = (l: LeftOut): LetGoItem => ({ type: 'blob', size: l.size, space: l.space, commit: l.commit, path: l.path });
+  const asked = missing.filter((l) => l.challenges?.length).map((l) => ({ oid: l.oid, item: item(l), word: l.challenges![0]!.word }));
+  const proofs = asked.length ? await copies.prove(asked) : new Map<string, string>();
+  const listed = new Map<string, LetGoItem>();
+  for (const l of missing) {
+    const [first, ...rest] = l.challenges ?? [];
+    if (first && proofs.get(l.oid) === first.proof) listed.set(l.oid, { ...item(l), challenges: rest });
+  }
+  const wanted = missing.filter((l) => !listed.has(l.oid)).map((l) => ({ oid: l.oid, item: item(l) }));
+  if (!wanted.length) return listed;
+  const got = await copies.get(wanted);
+  for (const w of wanted) {
+    const bytes = got.get(w.oid);
+    if (!bytes || (await repo.writeBlob(bytes)) !== w.oid) return null;
+  }
+  return listed;
 }
 
 /** How long a device may stop reading a pack being sent to it before its link is let go of. */
@@ -243,6 +342,12 @@ export interface PackFetch {
   onProgress?(said: string): void;
   /** No delta of a version this device has (0756: asked again where it let go of the one a thin pack named). */
   thin?: false;
+  /**
+   * This device lets past versions of files `minBytes` or larger go (0768): asked left out of the pack. Each the
+   * pack names is asked of `copies` by one of its challenges, and listed as let go of where answered rightly; else
+   * fetched whole from them before the refs are set, the fetch failing where one cannot be had.
+   */
+  leaveOut?: { minBytes: number; copies: WholeCopies };
 }
 
 /** Fetch from a device over `stream` (opened for PACK_SERVICE): its refs of the refspecs, and what they reach that is not here. */
@@ -265,9 +370,11 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
     // What this device has of theirs already, then its own branches: the commits it says it has.
     const mine = await repo.refs(...specs.map((s) => s.to), 'refs/heads/');
     const have = [...new Set(mine.map((r) => r.oid))].slice(0, MAX_HAVES);
-    stream.write(frame({ want: specs.map((s) => s.from), have, ...(o.thin === false ? { thin: false } : {}) }));
-    const said = (await reader.frame()) as { refs?: unknown; size?: unknown; error?: unknown };
+    stream.write(frame({ want: specs.map((s) => s.from), have, ...(o.thin === false ? { thin: false } : {}), ...(o.leaveOut ? { leaveOut: o.leaveOut.minBytes } : {}) }));
+    const said = (await reader.frame()) as { refs?: unknown; size?: unknown; error?: unknown; left?: unknown };
     if (typeof said.error === 'string') return { ok: false, said: `the other device said: ${said.error}` };
+    const left = o.leaveOut ? readLeft(said.left) : said.left === undefined ? [] : null;
+    if (!left) return { ok: false, said: 'the other device named what it left out wrongly' };
     const size = typeof said.size === 'number' && Number.isSafeInteger(said.size) && said.size >= 0 ? said.size : -1;
     if (size < 0 || !said.refs || typeof said.refs !== 'object') return { ok: false, said: 'the other device answered with no pack' };
     // Only refs of what was asked, each to a commit.
@@ -301,7 +408,11 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
         }
         const problem = await checkReached(held.repo, tips, known);
         if (problem) return { ok: false, said: `refused what the other device sent: ${problem}` };
+        const listed = left.length ? await takeLeft(held.repo, repo, left, o.leaveOut!.copies) : new Map<string, LetGoItem>();
+        if (!listed) return { ok: false, said: 'past versions the other device left out could not be had from a device that keeps the whole history' };
         await held.keep();
+        // Listed only once the commits that have them are kept (one listed and never come would be fetched for nothing).
+        if (listed.size) await letGoListFor(await repo.gitDir()).add(listed);
       } finally {
         await held.drop();
       }

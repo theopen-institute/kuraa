@@ -17,6 +17,7 @@ import { commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/obje
 import { fetchPack, isHidden, servePack } from '../src/peers/packs.js';
 import { rm } from 'node:fs/promises';
 import { whenLetGo } from '../src/heldFiles.js';
+import { challengesFor, letGoFile, letGoListFor, proofOf, type WholeCopies } from '../src/letGo.js';
 
 const lg = libgit();
 const dirs: string[] = [];
@@ -343,4 +344,91 @@ for (const [serverKind, server] of kinds) {
       });
     });
   }
+}
+
+if (lg) {
+  describe('a pack that leaves past versions out, for a device that lets them go (0768)', () => {
+    const libgit2 = (d: string) => new LibgitRepository(lg!, d, {}, GitProgram.at(d));
+    /** Bytes that do not pack smaller: a file's version as a picture's would be. */
+    const noise = (n: number) => randomBytes(n).toString('base64');
+
+    /** A history with a large file changed once: its first version now only a past one. */
+    function history() {
+      const a = repo();
+      const first = commitFile(a, 'paper.pdf', noise(3000));
+      const v1 = git(a, 'rev-parse', `${first}:paper.pdf`);
+      commitFile(a, 'notes.md', '# Notes\n');
+      const last = commitFile(a, 'paper.pdf', noise(3000));
+      const v2 = git(a, 'rev-parse', `${last}:paper.pdf`);
+      return { a, first, v1, last, v2 };
+    }
+
+    /** A whole copy over `dir`: what it answers for each challenge, and each version it gives, as it holds them. */
+    function wholeCopy(dir: string, o: { proves?: boolean; gives?: boolean } = {}): WholeCopies {
+      const read = (oid: string) => execFileSync('git', ['cat-file', 'blob', oid], { cwd: dir });
+      return {
+        prove: async (asked) => new Map(o.proves === false ? [] : asked.map((x) => [x.oid, proofOf(x.word, read(x.oid))])),
+        get: async (wanted) => new Map(o.gives === false ? [] : wanted.map((w) => [w.oid, read(w.oid)])),
+      };
+    }
+
+    async function leaving(from: Repository, to: Repository, copies: WholeCopies) {
+      const [asking, serving] = duplexPair();
+      asking.once('close', () => serving.destroy());
+      const served = servePack(from, serving, { hidden: [] });
+      const got = await fetchPack(to, asking, { refspecs: ['+refs/heads/*:refs/remotes/laptop/*'], maxBytes: 1e9, timeoutMs: 30_000, leaveOut: { minBytes: 1000, copies } });
+      await served;
+      return got;
+    }
+
+    it('leaves a past version out, and lists it as let go of once a whole copy proves it holds it', async () => {
+      const { a, v1, last, v2 } = history();
+      const b = repo();
+      expect(await leaving(open(libgit2, a), open(libgit2, b), wholeCopy(a))).toEqual({ ok: true, said: '' });
+      expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).toBe(last);
+      // The current version came, the past one did not: listed, with where a whole copy finds it and three challenges left.
+      expect(git(b, 'cat-file', '-e', v2)).toBe('');
+      expect(() => git(b, 'cat-file', '-e', v1)).toThrow();
+      const item = await letGoListFor(join(b, '.git')).get(v1);
+      expect(item).toMatchObject({ type: 'blob', space: '', path: 'paper.pdf', size: 4000 });
+      // A commit that has it there, as a whole copy is asked for it.
+      expect(git(b, 'rev-parse', `${item!.commit}:paper.pdf`)).toBe(v1);
+      expect(item!.challenges).toHaveLength(3);
+    });
+
+    it('fetches a past version left out whole where no whole copy proves it holds it', async () => {
+      const { a, v1 } = history();
+      const b = repo();
+      expect((await leaving(open(libgit2, a), open(libgit2, b), wholeCopy(a, { proves: false }))).ok).toBe(true);
+      expect(git(b, 'cat-file', '-e', v1)).toBe('');
+      expect(existsSync(letGoFile(join(b, '.git')))).toBe(false);
+    });
+
+    it('fails, setting no ref, where a version left out can be had from no whole copy', async () => {
+      const { a } = history();
+      const b = repo();
+      const r = await leaving(open(libgit2, a), open(libgit2, b), wholeCopy(a, { proves: false, gives: false }));
+      expect(r.ok).toBe(false);
+      expect(git(b, 'for-each-ref', 'refs/remotes/')).toBe('');
+    });
+
+    it('lets a device that let a version go serve its history to one that lets it go too, giving up half its challenges', async () => {
+      const { a, first, v1, last } = history();
+      // The serving device let the first version go, as housekeeping does (0756): listed, then taken out of its objects.
+      const served = repo();
+      git(served, 'fetch', '-q', '--update-head-ok', a, 'main:main');
+      const data = execFileSync('git', ['cat-file', 'blob', v1], { cwd: served });
+      await letGoListFor(join(served, '.git')).add(new Map([[v1, { type: 'blob' as const, size: data.length, space: '', commit: first, path: 'paper.pdf', challenges: challengesFor(data, 4) }]]));
+      const from = open(libgit2, served);
+      await from.dropVersions([v1]);
+      expect(() => git(served, 'cat-file', '-e', v1)).toThrow();
+      const b = repo();
+      expect(await leaving(from, open(libgit2, b), wholeCopy(a))).toEqual({ ok: true, said: '' });
+      expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).toBe(last);
+      expect(() => git(b, 'cat-file', '-e', v1)).toThrow();
+      // Two of its four challenges given: one asked as it was listed there, one kept; the serving device keeps two.
+      expect((await letGoListFor(join(b, '.git')).get(v1))!.challenges).toHaveLength(1);
+      expect((await letGoListFor(join(served, '.git')).get(v1))!.challenges).toHaveLength(2);
+    });
+  });
 }

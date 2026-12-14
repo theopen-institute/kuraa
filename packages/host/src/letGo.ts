@@ -192,6 +192,19 @@ export class LetGoList {
     return out;
   }
 
+  /**
+   * Half the challenges a version keeps (rounded down), taken off it, for another device that lets it go too (0768: a
+   * pack that leaves it out): each still asked once only, by one device or the other. None where it keeps fewer than two.
+   */
+  async giveChallenges(oid: string): Promise<{ word: string; proof: string }[]> {
+    const item = (await this.all()).get(oid);
+    const n = Math.floor((item?.challenges?.length ?? 0) / 2);
+    if (!n) return [];
+    const given = item!.challenges!.splice(0, n);
+    await this.save();
+    return given;
+  }
+
   /** Add versions let go of (housekeeping's, once a whole copy has confirmed each). */
   async add(items: Map<string, LetGoItem>): Promise<void> {
     const all = await this.all();

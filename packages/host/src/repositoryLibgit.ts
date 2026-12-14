@@ -27,7 +27,7 @@ import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, Remo
 import {
   NotHere, parseCommit,
   type Change, type Commit, type CommitFiles, type Entry, type LogOptions, type Login, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
-  type Repository, type Served, type Signature, type Status, type TreeEntry,
+  type PackLeaving, type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
@@ -1448,6 +1448,73 @@ export class LibgitRepository implements Repository {
     // to the file in the pieces libgit2 makes it in.
     pb.insertWalk(walk);
     return pb.writeFile(file);
+  }
+
+  async writePackLeaving(want: string[], have: string[], file: string, o: { minBytes?: number; most?: number } = {}): Promise<PackLeaving> {
+    await this.boundPacks();
+    const repo = await this.repo();
+    const odb = await this.odb();
+    const commits = await this.walk(want, have);
+    const walked = new Set(commits.map((c) => c.oid));
+    // What the receiver has: the trees of the commits it said it has, and of those the walk stopped at.
+    const known = new Set<string>();
+    const edges = new Set([...have, ...commits.flatMap((c) => c.parents.filter((p) => !walked.has(p)))]);
+    const roots = async (oids: Iterable<string>) => (await Promise.all([...oids].map((c) => this.treeAt(c)))).filter((t): t is string => !!t);
+    await this.eachInTrees(await roots(edges), known, () => true);
+    // What the commits sent have now: never left out.
+    const current = new Set<string>();
+    await this.eachInTrees(await roots(want), new Set(), (e) => {
+      if (!e.mode.startsWith('40')) current.add(e.oid);
+      return true;
+    });
+    const pb = repo.packBuilder();
+    for (const c of commits) pb.insert(c.oid);
+    const seen = new Set(known);
+    const left: PackLeaving['left'] = [];
+    for (const c of [...commits].reverse()) {
+      const root = await this.treeAt(c.oid);
+      if (!root || seen.has(root)) continue;
+      seen.add(root);
+      pb.insert(root);
+      await this.eachInTrees([root], seen, (e, path) => {
+        if (e.mode === '160000') return false;
+        if (e.mode.startsWith('40')) {
+          pb.insert(e.oid, path);
+          return true;
+        }
+        const here = odb.exists(e.oid);
+        const size = here ? Number(odb.readHeader(e.oid).size) : null;
+        // A past version not here (let go of), or one as large as asked (but `most` of those), is left out and named;
+        // any other sent.
+        const large = o.minBytes !== undefined && size! >= o.minBytes && left.length < (o.most ?? Infinity);
+        if (!current.has(e.oid) && (!here || large)) left.push([e.oid, { commit: c.oid, path, size }]);
+        else if (!here) throw new Error(`git has no object ${e.oid} (${path})`);
+        else pb.insert(e.oid, path);
+        return false;
+      });
+    }
+    return { bytes: pb.writeFile(file), left };
+  }
+
+  /**
+   * Each entry of the trees `roots` and the trees under them, a level at a time, but those in `seen` (to which each is
+   * added), with its path; `into` says whether to go into a tree.
+   */
+  private async eachInTrees(roots: string[], seen: Set<string>, into: (e: StoredEntry, path: string) => boolean): Promise<void> {
+    let level = roots.map((oid) => ({ oid, path: '' }));
+    for (const r of roots) seen.add(r);
+    while (level.length) {
+      const next: { oid: string; path: string }[] = [];
+      for (const t of level) {
+        for (const e of await this.tree(t.oid)) {
+          if (seen.has(e.oid)) continue;
+          seen.add(e.oid);
+          const path = t.path ? `${t.path}/${e.name}` : e.name;
+          if (into(e, path) && e.mode.startsWith('40')) next.push({ oid: e.oid, path });
+        }
+      }
+      level = next;
+    }
   }
 
   async takePack(chunks: AsyncIterable<Uint8Array>): Promise<void> {

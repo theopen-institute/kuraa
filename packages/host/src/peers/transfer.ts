@@ -15,7 +15,7 @@ import type { ControlMessage, PeerLink } from './link.js';
 import { dataRefspec } from './data.js';
 import { askVersions, MAX_ASKED, MAX_PROVED_BLOCKS, serveVersions, VERSIONS_SERVICE, VERSIONS_VERSION, type BlocksAsked, type VersionAnswer, type VersionAsked, type VersionsKind } from './pastVersions.js';
 import { blocksOf, type SealedPlace } from './sealedPacks.js';
-import { letGoFile, type LetGoItem, type WholeCopies } from '../letGo.js';
+import { LARGE_FILE_BYTES, letGoFile, type LetGoItem, type WholeCopies } from '../letGo.js';
 import { existsSync } from 'node:fs';
 
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
@@ -372,7 +372,12 @@ export class GitTransfer {
     const link = await this.packLink(remote);
     // Every object checked as git checks what it is handed where asked (0136): by git (gitProgram.ts,
     // CHECK_OBJECTS), or by Kuraa where it takes the pack itself (objectCheck.ts).
-    const packs = { refspecs, maxBytes: Math.max(0, Math.min(this.maxFetchBytes, free - MIN_FREE_BYTES)), ...timing };
+    // A device that lets past versions go asks for them left out (0768), where a whole copy can be reached to ask of them.
+    const copies = this.ctx.fullHistory?.() === false ? this.versionSource() : null;
+    const packs = {
+      refspecs, maxBytes: Math.max(0, Math.min(this.maxFetchBytes, free - MIN_FREE_BYTES)), ...timing,
+      ...(copies ? { leaveOut: { minBytes: LARGE_FILE_BYTES, copies } } : {}),
+    };
     let r = link
       ? await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), packs)
       : await this.ctx.git().fetch(remote, refspecs, { checkObjects: true, env: { PATH: gitPath(this.ctx.binDir()) }, ...timing }).catch((e: Error) => {

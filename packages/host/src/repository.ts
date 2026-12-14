@@ -377,6 +377,14 @@ export interface Repository {
    * pack, for a receiver that let go of the version a delta would name (0756).
    */
   writePack(want: string[], have: string[], file: string, o?: { thin?: boolean }): Promise<number>;
+  /**
+   * A pack as `writePack`'s, whole (no thin deltas), that leaves out past versions (0768): each file the commits
+   * `want` no longer have that is not here (let go of, 0756), and, given `minBytes`, each of that size or more. Each
+   * left out is named, with a commit that has it, its path there, and its size (null where it is not here); of those
+   * here, `most` at the most, the rest sent. A file the commits `want` have that is not here fails it, as `writePack`
+   * does.
+   */
+  writePackLeaving(want: string[], have: string[], file: string, o?: { minBytes?: number; most?: number }): Promise<PackLeaving>;
   /** A pack taken in as it comes: its objects stored and indexed, not checked (the caller checks what it reaches). */
   takePack(chunks: AsyncIterable<Uint8Array>): Promise<void>;
   /** A repository of its own to take a pack into and check it, seeing this one's objects too; kept, or dropped whole (quarantine.ts). */
@@ -401,6 +409,12 @@ export interface Repository {
   serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void>;
   /** git's smart HTTP, for one request (http-backend): pushes run the hooks in `hooks`. */
   serveHttp(env: Record<string, string>, o: { hooks: string }): Served;
+}
+
+/** A pack that left past versions out (writePackLeaving): its bytes, and each left out, where a commit has it. */
+export interface PackLeaving {
+  bytes: number;
+  left: [string, { commit: string; path: string; size: number | null }][];
 }
 
 /** Objects taken in, held apart until checked (quarantine.ts): its repository, then the objects kept among the workspace's, or dropped. */

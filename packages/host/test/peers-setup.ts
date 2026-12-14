@@ -150,7 +150,7 @@ export async function joinWorkspace(o: Omit<Parameters<typeof joinWorkspaceAs>[0
   return joinWorkspaceAs({ ...o, person, signing: o.signing ?? signingKeyFor(o.dir), keys: o.keys ?? deviceKeysFor(o.dir) });
 }
 
-type Net = Pick<PeerOptions, 'direct' | 'computer' | 'tunnelAfterMs' | 'lan' | 'peerPort' | 'publicAddress' | 'dhtPort' | 'spacesSealedOnly'>;
+type Net = Pick<PeerOptions, 'direct' | 'computer' | 'tunnelAfterMs' | 'lan' | 'peerPort' | 'publicAddress' | 'dhtPort' | 'spacesSealedOnly' | 'currentContent'>;
 
 export async function start(dir: string, extra: { types?: FormatType[]; person?: Person; invites?: object; run?: RunOptions; node?: PeerNode; dialMs?: number; lookupsMs?: number[]; bootstrap?: unknown[]; net?: Net; timings?: Partial<HostTimings>; features?: HostFeature[]; manifests?: readonly unknown[] } = {}): Promise<RunningHost> {
   const { person, node, dialMs, lookupsMs, bootstrap, net, timings, ...rest } = extra;

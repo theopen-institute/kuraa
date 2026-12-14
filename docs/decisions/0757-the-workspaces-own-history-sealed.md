@@ -17,7 +17,8 @@ say less (corrected with step 6).
 
 1. **The workspace's own history is a space whose audience is everyone in it**, sealed as any space is:
    - **Its id** is made from the workspace's (a hash with a label of its own, 32 hex digits, the shape a space's id
-     has), so every device knows it without a record, and nothing is added to the policy.
+     has), so every device knows it without a record, and nothing is added to the policy. Made by one exported
+     function, which 0756 uses for what it calls the workspace's own history (`''`).
    - **Its readers** are every person in the workspace (`Policy.persons`: no server). Its keys are epochs and lockboxes,
      sealed to every member's devices and backup keys, X-Wing where named
      ([0755](0755-sealed-to-devices-against-a-quantum-computer.md)). A new epoch before the next sealing whenever a
@@ -72,7 +73,9 @@ say less (corrected with step 6).
 
 1. **The everyone-space's keys and packs**, inert until step 2: its id; epochs and lockboxes for every member's devices
    (`spaceKeyring.ts`, with `audienceReaders` of the everyone-space being `persons()`); its packs of `refs/heads/*`
-   (`sealedPacks.ts`, now only `refs/spaces/<id>/heads/`); first packs that build on another log's snapshot.
+   (`sealedPacks.ts`, now only `refs/spaces/<id>/heads/`); first packs that build on another log's snapshot (where 0756
+   has a device that let versions go write no snapshot of its own, which this keeps: whichever merges second takes
+   this rule in `SealedPacks.pack`).
 2. **Servers carriers of it**: `mayRead(server, null)` false in a sealed workspace; no merges by servers there; the
    server's plain copy let go of (a carry); SEALED_PROTOCOL raised.
 3. **What a server served**, only as a person's device: a server device's copy made from the logs; browsers,
@@ -98,6 +101,7 @@ all sealed.
    everyone-space only (a link grants reading the workspace anyway; a space's readers still seal for the newcomer), and
    a new epoch once the link is used or lapses.
 4. **The partial clones thread's refinements** (0756), for its record, not this one: places in the everyone-space's
-   logs for past versions let go of; carriers never trimming a log below a device's places; which devices keep full
-   history said where the versions stream needs it; and what a device let go of fetched back before it stops reading
-   a space.
+   logs for past versions let go of; carriers never trimming a log below a device's places; and what a device let go
+   of fetched back before it stops reading a space. (Which devices keep full history needs no word of its own: an
+   asker tries servers, then every other device linked, and one that keeps current content refuses; built on 0756's
+   branch.)

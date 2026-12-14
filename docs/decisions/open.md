@@ -1572,7 +1572,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Personal backups: They are pushed every branch in plain (`backups.ts`), spaces only sealed (0073 step 4c).
 - Devices' data shelves (`refs/kuraa/data/…`: each device's newest state for each component, sent to every device, servers too, in plain).
 - The key in the link: 0073 offered that the link's maker put the current epoch's key in the part of the link no server receives (its fragment), so a newcomer reads at once, whoever is online.
-- The partial clones thread's refinements (0756), for its record, not this one: places in the everyone-space's logs for past versions let go of; carriers never trimming a log below a device's places; which devices keep…
+- The partial clones thread's refinements (0756), for its record, not this one: places in the everyone-space's logs for past versions let go of; carriers never trimming a log below a device's places; and what a device…
 
 ## Hosts, hubs and servers
 

@@ -130,15 +130,18 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     const away = page.getByTestId('away-sign-in');
     await expect(away).toContainText('Sign in as Ada', { timeout: 30_000 });
     await away.getByTestId('away-line').fill(`kuraa-id:${Buffer.from('{"name":"Ada"}').toString('base64url')}`);
-    await away.getByTestId('away-sign-in-button').click();
+    await away.getByTestId('away-check').click();
     await expect(away.getByTestId('away-error')).toContainText('no longer taken');
     const boFile = join(base, 'bo', 'person.json');
     await createPerson('Bo', boFile);
     await away.getByTestId('away-line').fill((await recoveryLine(boFile))!);
-    await away.getByTestId('away-sign-in-button').click();
+    await away.getByTestId('away-check').click();
     await expect(away.getByTestId('away-error')).toContainText('not Ada’s');
+    // Hers: the keys to keep shown first, as at every door that recovers (0753), then signed in.
     await away.getByTestId('away-line').fill(recovery);
-    await away.getByTestId('away-sign-in-button').click();
+    await away.getByTestId('away-check').click();
+    await expect(away.getByTestId('away-confirm')).toBeVisible();
+    await away.getByTestId('away-go').click();
     await expect(page.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
     await expect(away).toHaveCount(0);
     expect((await readPerson(people.personFileOf(adaF)))?.id).toBe(ada.id);

@@ -303,7 +303,6 @@ export class HostApi {
   /** What this device signed (0743, step 5); null where its signer keeps no list. */
   personSigned() { return this.json<{ signed: SignedLogInfo | null }>('/api/person/signed').then((r) => r.signed); }
   revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
-  personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
   personAgainHere() { return this.json('/api/person/again/here', { method: 'POST', body: '{}' }); }
   createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
   /** The device showing these words, asking to be yours (0454): what it is called and its key, for you to answer (0473 W4). */

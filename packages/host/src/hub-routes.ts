@@ -68,7 +68,8 @@ export interface HubOwn {
   shown(w: HubWorkspace): ShownWorkspace;
   deviceServers(): Promise<unknown>;
   keysHere(): Promise<unknown>;
-  signInAgain(line: string): Promise<unknown>;
+  signInAgain(line: string, o?: { keep?: readonly string[]; undo?: readonly string[] }): Promise<unknown>;
+  signInPreview(line: string): Promise<unknown>;
   log(m: string): void;
   gate(): RequestGate;
   pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void;
@@ -224,10 +225,18 @@ const peopleRoutes: HubRoute[] = [
     });
     return send(c.res, 200, await c.own.keysHere());
   }),
+  // Signing in again with a recovery key where your keys were deleted (0402, 0753): the keys to keep shown first, as at
+  // every door that recovers (preview), then kept as chosen (`keep`, `undo`), else those suggested.
+  route('POST', '/hub/api/people/sign-in/preview', 'owner', async (c) => {
+    if (!peopleOr404(c)) return;
+    const { line } = await readChecked(c.req, z.object({ line: z.string().trim().min(1) }, { error: 'Your recovery key (line)' }));
+    return send(c.res, 200, await c.own.signInPreview(line));
+  }),
   route('POST', '/hub/api/people/sign-in', 'owner', async (c) => {
     if (!peopleOr404(c)) return;
-    const { line } = await readChecked(c.req, z.object({ line: z.string().trim().min(1) }, { error: 'The words your other device shows, your identity’s line, or your recovery key (line)' }));
-    return send(c.res, 200, await c.own.signInAgain(line));
+    const key = z.string().regex(/^[0-9a-f]{64}$/);
+    const { line, keep, undo } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), keep: z.array(key).optional(), undo: z.array(key).optional() }, { error: 'Your recovery key (line), and the keys to keep as yours (keep, undo)' }));
+    return send(c.res, 200, await c.own.signInAgain(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }));
   }),
   route('POST', '/hub/api/people/forget', 'owner', async (c) => {
     const people = peopleOr404(c);

@@ -38,7 +38,8 @@ import { WORKSPACE } from './policy.js';
 import { changersFor } from './changers.js';
 import type { Person } from './person.js';
 import type { KeyPair } from '../keys.js';
-import { createPerson, PersonKeys, personFile, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, signingFile, signingKey } from './person.js';
+import { createPerson, PersonKeys, personFile, readPerson, recoveryLine, recoverySaved, recoveryState, signingFile, signingKey } from './person.js';
+import { recoverIdentity } from '../recovery.js';
 import { revokeKey } from './revoked.js';
 import { boxKeys } from '../boxKey.js';
 import { isHexKey } from './shapes.js';
@@ -109,6 +110,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       relay: { type: 'string', multiple: true },
       admin: { type: 'boolean', default: false },
       'read-only': { type: 'boolean', default: false },
+      keep: { type: 'string', multiple: true },
     },
   }, { program: 'kuraa-host', command: ALIASES[argv[0] ?? ''] ?? argv[0] ?? '', topics: hostTopics(), say: (m) => console.error(m.split('\n').map((l) => `[kuraa] ${l}`).join('\n')) });
   const [given, arg, ...more] = positionals;
@@ -328,17 +330,37 @@ export async function peerCommand(argv: string[]): Promise<void> {
         return say('\nKeep this somewhere safe (printed, or in a password manager): with it you can recover your identity on any computer if its key is lost or stolen. Then remove it from here: kuraa-host person recovery saved');
       }
       if (arg === 'recover') {
+        // As at every other door (0753: recovery.ts): the keys suggested kept, unless named (--keep); the keys offered said.
         const line = more.find((m) => m.startsWith('kuraa-recovery:'));
-        const drop = new Set(more.filter((m) => isHexKey(m)));
-        if (!line) throw new Error('Usage: kuraa-host person recover <recovery key> [<signing key to stop counting>…]');
-        // The person's keys this workspace knows of stay theirs, but those named.
+        if (!line || more.some((m) => isHexKey(m))) throw new Error('Usage: kuraa-host person recover <recovery key> [--keep <signing key>]...');
         const { id } = await identityAt(values.dir!);
-        const which = readRecoveryLine(line).id;
-        const known = (await id.people()).find((x) => x.key === which)?.keys ?? [];
-        const keep = known.filter((k) => !drop.has(k));
-        const p = await recoverPerson(line, keep, file);
-        say(`Recovered ${p.name}'s identity (${p.id}): its key is now the recovery key, and what the old key signs from now on is no one's.`);
-        if (keep.length) say(`Still yours: ${keep.map((k) => k.slice(0, 8)).join(', ')}.`);
+        const keys = new PersonKeys(file);
+        const here = await readPerson(file);
+        const r = await recoverIdentity({
+          from: {
+            // What this workspace alone knows of the identity's keys: no hub here to ask the others.
+            scope: {
+              identityLog: (pid) => id.identityEvents(pid),
+              knownKeys: async (pid) => (await id.people()).find((x) => x.key === pid)?.keys ?? [],
+              keysSeen: async (pid) => ({ keys: [], cut: [], revoked: (await id.keysOf(pid)).revoked }),
+              vouchesOf: (pid) => id.vouchesOf(pid),
+            },
+            recoveryJudged: keys.recoveryJudged,
+            readPerson: keys.readPerson,
+          },
+          recoverPerson: keys.recoverPerson,
+          forgetRevoked: keys.forgetRevoked,
+          // No host runs here: each copy starts again as it next opens, signing with the new key.
+          restart: async () => undefined,
+          settingsKeyAnew: async () => undefined,
+          serversTold: async () => undefined,
+          accountLeft: async () => undefined,
+          log: (m) => console.error(`[kuraa] ${m}`),
+        }, { line, ...(values.keep?.length ? { keep: values.keep } : {}), as: here ? { id: here.id, name: here.name } : null });
+        say(`Recovered ${r.name}'s identity (${r.id}): what its old key signs from now on is no one's.`);
+        say(r.kept.length ? `Still yours: ${r.kept.map((k) => k.slice(0, 8)).join(', ')}.` : 'None of your other computers\' keys is kept: add them again from this one.');
+        if (r.dropped.length) say(`Not kept (name them with --keep to keep them): ${r.dropped.join(', ')}.`);
+        say('Your settings\' key and your servers are told only by the app: open Kuraa on this computer, or recover there instead.');
         return say('A new recovery key was made: kuraa-host person recovery prints it, to keep somewhere safe. Your other computers follow it as they hear of it.');
       }
       if (arg === 'use') {

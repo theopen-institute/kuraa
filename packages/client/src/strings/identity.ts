@@ -123,9 +123,9 @@ export const identityStrings = {
     /** A device whose key your identity revoked, from another device of yours: it comes back by signing in again. */
     removedHere: 'This device was removed from your workspaces on another of your devices. Sign in again to use them here.',
     again: 'Sign in again',
-    againAbout: 'Type the four words shown here on the device holding your identity (Settings › You › Add a device…), or paste your recovery key.',
-    againPlaceholder: 'kuraa-recovery:…',
-    againLabel: 'Your recovery key',
+    againAbout: 'Type the four words shown here on the device holding your identity (Settings › You › Add a device…), or recover your identity with your recovery key.',
+    /** 0753: the recovery key in the one recovery panel, not a field of its own. */
+    againWithKey: 'I have my recovery key',
     againDone: 'Signed in again: your workspaces sync here again.',
     /** Out only as a device added before Kuraa 0.29 (0727): nothing removed it. */
     addedBeforeHere: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Sign in again to use them here.',

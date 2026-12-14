@@ -1,5 +1,6 @@
 // A hub's API (api.ts's): the host holding many workspaces (see the host's hub.ts), its list, adding and opening
 // them, its settings and yours, and each workspace's own API.
+import type { RecoveryChoiceShown } from './RecoveryPanel.vue';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { FeatureCategory, FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import type { ImportStanding, YouSettings } from './apiTypes.js';
@@ -934,9 +935,14 @@ export class HubApi extends HostApi {
     return this.json<KeysHere>('/hub/api/people/recovery/saved', { method: 'POST' });
   }
 
-  /** Signing in again where you deleted your keys: words, your identity's line, or your recovery key, yours alone. */
-  signInAgain(line: string): Promise<{ name: string }> {
-    return this.json<{ name: string }>('/hub/api/people/sign-in', { method: 'POST', body: JSON.stringify({ line }) });
+  /** Signing in again where you deleted your keys (0753): what your recovery key would keep as yours, shown first. */
+  signInPreview(line: string): Promise<RecoveryChoiceShown> {
+    return this.json<RecoveryChoiceShown>('/hub/api/people/sign-in/preview', { method: 'POST', body: JSON.stringify({ line }) });
+  }
+
+  /** Signing in again where you deleted your keys: your recovery key, yours alone, keeping the keys chosen. */
+  signInAgain(line: string, keep?: string[], undo?: string[]): Promise<{ name: string }> {
+    return this.json<{ name: string }>('/hub/api/people/sign-in', { method: 'POST', body: JSON.stringify({ line, ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }) });
   }
 
   /** Forget someone whose keys were deleted, with the workspaces kept for them; refused where one has work only here. */

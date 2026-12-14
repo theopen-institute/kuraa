@@ -253,6 +253,9 @@ export class SealedPacks {
 
   private open(): Promise<Corestore> {
     if (this.store) return Promise.resolve(this.store);
+    // Never made again once closed: a store opened as the host stops writes files in its folder (a server device's
+    // copy, then sealed, would lose them halfway: 0073, step 4b).
+    if (this.closed) return Promise.reject(new Error('closed'));
     this.opening ??= (async () => {
       await mkdir(this.dir, { recursive: true });
       const store = new Corestore(this.dir);
@@ -684,7 +687,8 @@ export class SealedPacks {
 
   async close(): Promise<void> {
     this.closed = true;
-    await Promise.allSettled([...this.reading.values(), this.opening]);
+    // A pack being appended finished first (those after it do nothing, closed), and the logs being read.
+    await Promise.allSettled([this.writing(async () => undefined), ...this.reading.values(), this.opening]);
     const store = this.store;
     this.store = null;
     await store?.close().catch(() => undefined);

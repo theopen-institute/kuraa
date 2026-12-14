@@ -36,6 +36,7 @@ import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, logGoe
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
+import type { RunCode } from './index.js';
 
 export interface ServerDeviceEntry {
   id: string;
@@ -140,6 +141,11 @@ export interface ServerDevicesOptions {
   credentials?: boolean;
   /** Where a person's passkeys are kept, where not in their server device's folder (0713: an account's), or null. */
   passkeysOf?: (person: string) => Promise<PasskeyStore | null>;
+  /**
+   * Code the server runs (0368), where its operator turned it on: each server device runs its own person's with the same
+   * engines, sandbox and limits (0073, step 4b), for their devices alone. None: server devices run no code.
+   */
+  runCode?: RunCode;
   /** Tests: how soon a server device's hub stops, and its hosts' timings. */
   idleMs?: number;
   timings?: Record<string, number>;
@@ -1002,8 +1008,8 @@ export class ServerDevices {
         if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
         return serverDeviceKey(join(dir, 'devices', `${workspace}.json`));
       },
-      // Formats and features to read with, and what renders (0427 §6: the features that run code, with no engine on: no
-      // code run on a server, 0099, so none for its server devices either). The kinds of device where server devices keep their people's
+      // Formats and features to read with, and what renders (0427 §6: the features that run code, their engines on
+      // only where the server runs code, 0368, for its person alone: 0073, step 4b). The kinds of device where server devices keep their people's
       // credentials (0385: a tablet's pairing, 0427 §4). The personal backup where server devices keep one (0382) is the core's
       // since 0422, on with deviceBackups above. Zotero and the voices are a computer's (0427): not a server device's.
       hosts: {
@@ -1014,7 +1020,16 @@ export class ServerDevices {
         manifests: [...standardManifests, ...codeManifests, ...(this.o.credentials ? deviceKindManifests : []), ...standardFormatManifests],
         languages: standardLanguages,
         ...(this.o.timings ? { timings: this.o.timings } : {}),
-        run: { engines: [] },
+        // Its person's code, where the server runs code (0073, step 4b): with its engines, sandboxed as it is, for their
+        // devices alone; none where it runs none.
+        run: this.o.runCode ? {
+          engines: this.o.runCode.engines,
+          runFor: 'own',
+          ...(this.o.runCode.environment ? { environment: this.o.runCode.environment } : {}),
+          ...(this.o.runCode.maxRunMinutes !== undefined ? { maxRunMs: this.o.runCode.maxRunMinutes * 60_000 } : {}),
+          ...(this.o.runCode.podman ? { options: { podman: { podman: this.o.runCode.podman } } } : {}),
+          ...(this.o.runCode.components ? { components: this.o.runCode.components } : {}),
+        } : { engines: [] },
       },
       peers: { ...this.o.peers, ...who, signing, lan: false, computer: `server-device:${id}` } as PeerOptions,
       // Its person's settings (0384): taken from the store their identity's word names.

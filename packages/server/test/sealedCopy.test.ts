@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync,
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createRequire } from 'node:module';
 import { isPlain, openCopy, SealedCopyDamaged, sealCopy } from '../src/sealedCopy.js';
 
 const dirs: string[] = [];
@@ -28,6 +29,13 @@ async function device(): Promise<string> {
 }
 
 const vault = randomBytes(32);
+
+/** Corestore as the host has it (its pack logs, the policy's base), from the host's own dependencies. */
+const Corestore = createRequire(join(__dirname, '../../host/package.json'))('corestore') as new (dir: string) => {
+  ready(): Promise<void>;
+  close(): Promise<void>;
+  get(o: { name: string }): { ready(): Promise<void>; append(b: Buffer): Promise<unknown>; get(i: number): Promise<Buffer | null>; length: number };
+};
 
 describe('a server device’s copy, sealed while its person is away (0073, step 4b)', () => {
   it('is sealed whole as it stops, nothing of it left plain, and opened as it was', async () => {
@@ -56,6 +64,26 @@ describe('a server device’s copy, sealed while its person is away (0073, step 
     await sealCopy(dir, 'dev1', vault);
     expect(await openCopy(dir, 'dev1', vault)).toBe('opened');
     expect(readFileSync(join(dir, 'workspaces', 'notes', 'plan.md'), 'utf8')).toContain('Friday');
+  });
+
+  it('keeps a Corestore in it usable as it is opened again, its device file made afresh', async () => {
+    // A store's device file is bound to its inode, which no copy keeps: carried, the store would be refused as moved.
+    const dir = await device();
+    const at = join(dir, 'workspaces', 'notes', '.kuraa-state', 'pack-logs');
+    let store = new Corestore(at);
+    let core = store.get({ name: 'packs/a' });
+    await core.ready();
+    await core.append(Buffer.from('first'));
+    await store.close();
+    await sealCopy(dir, 'dev1', vault);
+    expect(await openCopy(dir, 'dev1', vault)).toBe('opened');
+    store = new Corestore(at);
+    core = store.get({ name: 'packs/a' });
+    await core.ready();
+    await core.append(Buffer.from('second'));
+    expect(core.length).toBe(2);
+    expect((await core.get(0))?.toString()).toBe('first');
+    await store.close();
   });
 
   it('opens with its own vault key alone, for its own device alone, and is refused damaged or cut off, nothing deleted', async () => {

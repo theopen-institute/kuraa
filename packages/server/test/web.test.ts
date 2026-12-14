@@ -17,7 +17,10 @@ import { vouchFor } from '../../host/src/peers/person.js';
 import { askServer, type AddRequest } from '../../host/src/peers/serverAdd.js';
 import { boxKeys, openSealedTo } from '../../host/src/boxKey.js';
 import { serverAt } from '../../host/src/serverDevice.js';
-import { joinServer, startServer, type RunningServer } from '../src/index.js';
+import { joinServer, startServer, type RunCode, type RunningServer } from '../src/index.js';
+import { hashText } from '../../kernel/src/index.js';
+import { codeFeatures, codeManifests } from '@kuraa-writer/run-components';
+import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { sentWithPrf, SoftAuthenticator } from './softAuthenticator.js';
 import type { Mail } from '../src/mail.js';
 
@@ -66,7 +69,7 @@ const freePort = () => new Promise<number>((done) => {
 
 const timings = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 };
 
-async function desktop(name: string, invitation?: string): Promise<{ h: RunningHost; person: Person; file: string; signing: { publicKey: Buffer; secretKey: Buffer } }> {
+async function desktop(name: string, invitation?: string, features?: { features: unknown[]; manifests: readonly unknown[] }): Promise<{ h: RunningHost; person: Person; file: string; signing: { publicKey: Buffer; secretKey: Buffer } }> {
   const file = join(tmp('person'), 'person.json');
   const person = await (await personKeys()).createPerson(name, file);
   // Its keys beside its person's file, its box key among them (its statement as a device, 0702, 0712).
@@ -88,7 +91,7 @@ async function desktop(name: string, invitation?: string): Promise<{ h: RunningH
   const was = process.env.KURAA_PERSON;
   process.env.KURAA_PERSON = file;
   try {
-    const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person } });
+    const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person }, ...(features ? { features: features.features as never, manifests: features.manifests as never } : {}) });
     running.push(h);
     await h.host.peersForInvites();
     return { h, person, file, signing };
@@ -113,10 +116,11 @@ function webClient(): string {
   return d;
 }
 
-async function server(data = tmp('data'), more: { accounts?: { mailer: (m: Mail) => Promise<void> } } = {}): Promise<RunningServer & { origin: string }> {
+async function server(data = tmp('data'), o: { accounts?: { mailer: (m: Mail) => Promise<void> }; runCode?: RunCode } = {}): Promise<RunningServer & { origin: string }> {
+  const { runCode, ...more } = o;
   const port = await freePort();
   const s = await startServer({
-    data, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, log,
+    data, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, log, ...(runCode ? { runCode } : {}),
     // The accounts' key kept beside the data in a test, never in the user's config (0702).
     web: { domain: 'localhost', behindProxy: true, port, staticDir: webClient(), name: 'Test server', serverDeviceTimings: timings, ...more, ...(more.accounts ? { accounts: { ...more.accounts, keyFile: join(data, '..', 'accounts.key') } } : {}) },
   });
@@ -209,9 +213,12 @@ describe('a server’s web side (0170)', () => {
 
   it('signs in someone with the Kuraa app, who made the server one of their devices (0702), to a server device holding what they read', async () => {
     const { h: a, person: ada } = await desktop('Ada');
-    const s = await server();
+    // Code run with a test engine, for the server's own person: none, as a server has none; its server devices run their
+    // own person's (0073, step 4b).
+    const fixtures = join(import.meta.dirname, '../../host/test/fixtures');
+    const s = await server(undefined, { runCode: { engines: ['echo'], environment: 'fake', for: 'own', components: [join(fixtures, 'echo-engine'), join(fixtures, 'environments')] } });
     const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
-    const { h: c, person: cy, file: cyFile, signing: cySigning } = await desktop('Cy', await a.host.peers!.inviteLink({ hours: 24, once: true }));
+    const { h: c, person: cy, file: cyFile, signing: cySigning } = await desktop('Cy', await a.host.peers!.inviteLink({ hours: 24, once: true }), { features: [...standardFeatures, ...codeFeatures], manifests: [...standardManifests, ...codeManifests] });
     await until(async () => (await a.host.peers!.people()).people.length === 2, 20_000, 'Cy in');
     const api = (h: RunningHost, path: string, body?: unknown) => fetch(h.url + path, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
     expect((await api(a, '/api/files', { path: 'plan.md', content: '# Plan\n\nFriday.\n' })).status).toBe(201);
@@ -312,6 +319,17 @@ describe('a server’s web side (0170)', () => {
     await expect(ask({ t: 'device-open', vault: randomBytes(32).toString('hex') })).rejects.toThrow(/does not open/);
     expect(await ask({ t: 'device-open', vault: opened!.toString('hex') })).toMatchObject({ t: 'device-open' });
     expect(readFileSync(join(serverDeviceDir, 'workspaces', 'kept-sealed.txt'), 'utf8')).toBe('only in her copy');
+    // Opened, it runs her code with the server's engines (0073, step 4b), for her devices: her computer, which runs none,
+    // asks it, and has it done there.
+    await until(async () => (await c.host.peers!.runningFor('echo')).some((d) => d.own && d.online), 30_000, 'her server device’s offer to run echo heard');
+    expect((await api(c, '/api/files', { path: 'counts.Rmd', content: '# Counts\n\n```{echo count}\ncrabs\n```\n' })).status).toBe(201);
+    const ran = await api(c, '/api/runs', { path: 'counts.Rmd', engine: 'echo', code: 'crabs', chunk: { label: 'count', index: 0, codeHash: hashText('crabs') }, by: { name: 'Cy', color: '#336699' } });
+    expect(ran.status, ran.status === 202 ? '' : await ran.clone().text()).toBe(202);
+    const runId = ((await ran.json()) as { id: string }).id;
+    // Shown on her computer as run elsewhere (by the device's remote there), what the echo said with it.
+    const done = await until(async () => (((await (await api(c, '/api/runs?path=counts.Rmd')).json()) as { runs: { id: string; state: string; device?: string; outputs: { text?: string }[] }[] }).runs).find((r) => r.id === runId && r.state === 'done') ?? null, 30_000, 'Cy’s run done on her server device');
+    expect(done.device).toBeTruthy();
+    expect(done.outputs[0]?.text).toContain('echo crabs');
     await s.web!.serverDevices.open(serverDevice);
     await s.web!.serverDevices.stop(serverDevice);
     expect(existsSync(join(serverDeviceDir, 'workspaces'))).toBe(false);

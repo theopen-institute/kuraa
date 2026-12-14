@@ -61,6 +61,20 @@ export const SERVER_PORT = 4322;
  */
 export const PEER_PORT = 5872;
 
+/**
+ * Code run on a server (0221 step 9, 0368): the engines turned on (`r`), where code runs (`podman`; the only one loaded
+ * if none), whom for (`members` by default once on), the longest a run may take, in minutes, and folders of more
+ * components (engines among them). Its server devices run their own person's code with the same (0073, step 4b).
+ */
+export interface RunCode {
+  engines: string[];
+  environment?: string;
+  for?: 'own' | 'members';
+  maxRunMinutes?: number;
+  podman?: string;
+  components?: string[];
+}
+
 export interface ServerOptions {
   /** Its folder (default ~/.kuraa/server-data). */
   data?: string;
@@ -101,7 +115,7 @@ export interface ServerOptions {
    * the only one loaded if none), whom for (`members` by default once on), and the longest a run may take, in minutes.
    * None: no code runs here, as before.
    */
-  runCode?: { engines: string[]; environment?: string; for?: 'own' | 'members'; maxRunMinutes?: number; podman?: string };
+  runCode?: RunCode;
   /** Renders made for the members' devices that run no code (0368, step 4): none unless `members`, as a server has no person. */
   renderFor?: 'members';
 }
@@ -276,6 +290,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           runFor: o.runCode.for ?? 'members',
           ...(o.runCode.maxRunMinutes !== undefined ? { maxRunMs: o.runCode.maxRunMinutes * 60_000 } : {}),
           ...(o.runCode.podman ? { options: { podman: { podman: o.runCode.podman } } } : {}),
+          ...(o.runCode.components ? { components: o.runCode.components } : {}),
         } : {}),
       },
     },
@@ -369,7 +384,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (w.behindProxy && !isLoopback(host) && !w.trustProxy?.length) throw new Error('Behind a proxy on another computer, name it with --trust-proxy');
       const origin = webOrigin(w, port);
       const name = w.name ?? w.domain;
-      serverDevices = new ServerDevices({ data, server: hub.hub, staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, backups: w.deviceBackups !== false, credentials: w.deviceCredentials !== false,
+      serverDevices = new ServerDevices({ data, server: hub.hub, ...(o.runCode ? { runCode: o.runCode } : {}), staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, backups: w.deviceBackups !== false, credentials: w.deviceCredentials !== false,
         // This server, as each server device's person's Your servers shows it (0539): as its pairing words name it, and their role.
         here: (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person) }),
         // An account's person's passkeys are their account's (0713: one store), made below where accounts are on.

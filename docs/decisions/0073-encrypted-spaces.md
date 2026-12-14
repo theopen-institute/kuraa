@@ -560,8 +560,13 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
        cannot do that without its own key, which 0709 opens only while you are there. A workspace's servers carry
        instead (4a), and your device takes in what they carried as it opens.
      - A server device from before 0709, with no vault, is not sealed.
+     - **Mended with the work on it (below):** a copy opened again left its pack logs unwritable. Each Corestore keeps a
+       file bound to its own inode (`CORESTORE`), which no copy keeps, and refused the store as moved. The copy now
+       leaves that file out, and the store makes it afresh as it opens: the copy is a move, the plain store deleted. And
+       a pack log's store could open again as its device stopped, writing files in the folder being sealed, which then
+       failed; once closed, it opens no more, and its last pack is written first.
      - `sealedCopy.test.ts`: a copy sealed whole, nothing plain left, and opened as it was (a symbolic link, a large
-       object); refused with another vault key, for another device, a byte changed, or its last part cut off, nothing
+       object, a Corestore that takes more after); refused with another vault key, for another device, a byte changed, or its last part cut off, nothing
        deleted; a copy a crash left plain kept; what a sealing cut short left deleted. `web.test.ts`: Cy's server device
        seals her copy as it stops, holding nothing of the plan in plain, and opens it again at her next request.
      **4b, an ask from a device of yours** (*Decided*, 7), *built* for its opening (`device-vault` and `device-open`
@@ -578,8 +583,17 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
      - `POST /hub/api/servers/<key>/open` opens it from a computer. Nothing in the app asks yet.
      - `web.test.ts`: Cy's server device, stopped, is opened by her computer alone: its key as sealed to her box key,
        opened there, given back; another key refused; her copy opened, and sealed again as it stops.
-     **4b, work on your server device** (next): your server device running your code with the server's engines
-     (today a server device runs none), and work waiting for it asking for it to be opened.
+     **4b, work on your server device**, *built* (`ServerDevices`' `runCode`, `Identity.serverOfDevice`,
+     `Host.openServerDeviceFor`):
+     - A server that runs code (`runCode`) gives your server device its engines, environment, time limit and
+       components too, for your own code alone (`runFor: 'own'`), whatever the server's hub runs for its members:
+       your server device is you, and runs only what you send it. A server that runs no code gives it none, as before.
+     - A run you start that waits for a device of yours able to run it, where one of yours is a server device,
+       asks that server to open it (as above, from the computer keeping your servers), so that the run is taken
+       up as it comes online. Where the opening fails, the run waits as before, and the failure is said.
+     - `web.test.ts`: Cy's computer, which runs no code, has her server device, opened by it, run her echo chunk,
+       and shows the run done there with what it said. The opening asked for by a waiting run is not tried end to
+       end: the test's computers keep no servers.
    - Packs on `refs/kuraa/packs/<space>` in backups to git servers.
    - **The keys in a process of their own** (*Decided*, 8), built alongside, from a record of its own: how it is asked,
      and what it shows before signing.

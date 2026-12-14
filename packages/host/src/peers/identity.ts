@@ -477,6 +477,15 @@ export class Identity {
   }
 
   /** The devices whose latest word is that they sign with `key`, in the workspace or out of it (0433). */
+  /**
+   * The server a device runs on, where it is a person's server device (0702: their identity's statement for the key it
+   * signs with names the server, by its key); null where it is not one.
+   */
+  async serverOfDevice(device: string): Promise<string | null> {
+    const w = await this.who(await this.records());
+    return w.keyNames.get(w.signsWith.get(device) ?? device)?.server ?? null;
+  }
+
   async devicesSigningWith(key: string): Promise<string[]> {
     return [...(await this.who(await this.records())).signsWith].filter(([, k]) => k === key).map(([d]) => d);
   }

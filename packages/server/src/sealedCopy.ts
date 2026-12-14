@@ -15,7 +15,7 @@
 import { hkdfSync } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { open, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import sodium from 'sodium-universal';
@@ -23,6 +23,8 @@ import tar from 'tar-fs';
 
 /** What of a server device's folder is its person's work, sealed as they leave; the rest (its keys' public halves, its vouch, its sessions) is read before its vault is open. */
 export const SEALED_NAMES = ['workspaces', 'you', 'credentials', 'yours-listed.json'] as const;
+/** A Corestore's device file, bound to its inode: left out of a copy, and made again as the store opens. */
+const DEVICE_FILE = 'CORESTORE';
 
 export const SEALED_COPY = 'copy.sealed';
 const PLAIN = 'plain.json';
@@ -155,7 +157,10 @@ export async function sealCopy(dir: string, id: string, vault: Buffer): Promise<
   }
   const to = join(dir, SEALED_COPY);
   const writing = `${to}.new`;
-  await pipeline(tar.pack(dir, { entries: [...present] }), sealing(copyKey(vault, id)), createWriteStream(writing, { mode: 0o600 }));
+  // Without the Corestores' device files (`CORESTORE`: the file's inode and a mark on it, which no copy keeps): a store
+  // opened from a copy would be refused as moved unsafely, its pack logs and policy then never written again. This is a
+  // move, the plain store deleted once sealed, so each is made afresh as it opens.
+  await pipeline(tar.pack(dir, { entries: [...present], ignore: (name) => basename(name) === DEVICE_FILE }), sealing(copyKey(vault, id)), createWriteStream(writing, { mode: 0o600 }));
   const f = await open(writing, 'r');
   let size: number;
   try {

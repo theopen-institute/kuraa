@@ -10,6 +10,7 @@ import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
+import { recoveryKeyLine } from '../../kernel/src/recoveryKey.js';
 import { nextDigest } from '../../host/src/peers/kel.js';
 import { PersonKeys } from '../../host/src/peers/person.js';
 import { startHost, type RunningHost } from '../../host/test/kuraa-host.js';
@@ -134,14 +135,12 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     // Signing in, with no account yet: the page proves the address, makes the account, its passkey and its recovery key
     // (in the browser: shown to save, never the server's), and approves.
     const recoveryKey = crypto.keyPair();
-    let born: unknown[] = [];
     const first = await asked(laptop, 'sign-in', async (id) => {
       const shown = await browser.post<{ for: string; device: string }>('/ask/show', { ask: id });
       expect(shown).toMatchObject({ for: 'sign-in' });
       const { proof, account } = await browser.prove('Ada@Example.org');
       expect(account).toBe(false);
       const r = await browser.made<{ code: string; events: unknown[] }>(proof, 'Ada', { app: id, recovery: recoveryKey.publicKey.toString('hex') });
-      born = r.events;
       return r;
     }, s.server);
     // A grant typed wrong is refused; right, the device is signed in.
@@ -230,7 +229,7 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
 
     // Recovered with the recovery key the page made (it stays the person's, saved as the page showed it): the account,
     // whose key acts as no one now, deleted on the log that shows it; the laptop holds the identity, no longer the account's.
-    const recovery = `kuraa-recovery:${Buffer.from(JSON.stringify({ name: 'Ada', secretKey: recoveryKey.secretKey.toString('hex'), events: born })).toString('base64url')}`;
+    const recovery = recoveryKeyLine({ id: made!.id, name: 'Ada', seed: recoveryKey.secretKey.subarray(0, 32).toString('hex') });
     expect((await call(laptop, '/api/person/recover', { line: recovery })).status).toBe(200);
     expect((await identityOf(laptop))?.keyHere).toBeTruthy();
     expect(await json(await call(laptop, '/api/person/account'))).toEqual({ account: null });

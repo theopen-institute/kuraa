@@ -987,31 +987,6 @@ function setPersonFeatureHere(id: string, on: boolean | null) {
   else next[id] = on;
   fh.setPersonHere(next);
 }
-// TRANSITION(0657, until 0.30): whole-device feature overrides from before 0657 turned into this device's exceptions
-/**
- * Which features are on for you, set differently on this device as a whole before 0657: each that differs from your
- * default now an exception on this device, and the list as a whole yours again. Once your settings have come.
- */
-watch(() => [you.kept.value, you.here.value.personFeatures] as const, ([kept, whole]) => {
-  if (!kept || !whole) return;
-  const yours = you.everywhere.value.personFeatures ?? {};
-  const here = { ...fh.personHere.value };
-  for (const [id, on] of Object.entries(whole)) if (yours[id] !== on && !(id in here)) here[id] = on;
-  fh.setPersonHere(here);
-  you.setHere('personFeatures', false);
-}, { immediate: true });
-/**
- * Formatting as you type set differently on this device as a whole before 0662 (0486's menu): each format that differs
- * from your default now an exception on this device, and the list yours again. Once your settings have come.
- */
-watch(() => [you.kept.value, you.here.value.editorsOff] as const, ([kept, whole]) => {
-  if (!kept || !whole) return;
-  const yours = you.everywhere.value.editorsOff ?? [];
-  const here = { ...editingHere.value };
-  for (const id of new Set([...whole, ...yours])) if (whole.includes(id) !== yours.includes(id) && !(id in here)) here[id] = !whole.includes(id);
-  setEditingHere(here);
-  you.setHere('editorsOff', false);
-}, { immediate: true });
 
 function toggleHelp() {
   helpOpen.value = !helpOpen.value;

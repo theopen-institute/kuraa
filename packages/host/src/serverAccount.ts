@@ -82,7 +82,7 @@ export async function callAccount<T = Record<string, unknown>>(origin: string, c
  * The workspaces the server keeping your identity gives you (0698), as this device asks, signing with its key the server
  * vouched for: each a link bound to that key, or that you are in; with the answer's digest. Asked with `wait` and
  * `since` (the digest last had), the server holds its answer until there is something new, or the wait ends. Null from a
- * server before 0698 (no such call).
+ * server that keeps no accounts (now, or before 0698: no such call).
  */
 export async function givenFrom(
   origin: string, serverKey: string, email: string, signing: SigningKey,
@@ -98,7 +98,6 @@ export async function givenFrom(
     // With what it sets for you (0699); none from a server before it.
     return Array.isArray(r.given) ? { given: r.given, sets: setsOf(r.sets), digest: typeof r.digest === 'string' ? r.digest : '' } : null;
   } catch (e) {
-    // TRANSITION(0698, until 0.30): a server from before 0698 has no /given
     if (e instanceof HttpError && e.status === 404) return null;
     throw e;
   }

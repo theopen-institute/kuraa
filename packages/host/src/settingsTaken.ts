@@ -41,12 +41,6 @@ export interface Judge extends Said {
   gone: Set<string> | null;
 }
 
-/** Since when your computers sign: what they seal (0661), and every setting (0673); null where not known here. */
-export interface Since {
-  sealed: number | null;
-  all: number | null;
-}
-
 const verify = (message: Buffer, sig: string, key: string) => {
   try {
     return crypto.verify(message, Buffer.from(sig, 'hex'), Buffer.from(key, 'hex'));
@@ -90,7 +84,7 @@ export function verdictOf(name: string, k: Kept, j: Judge): Verdict {
     if (!e) return 'not';
     if (!e.by || !e.sig) return 'unsigned';
     // Its signature checked as 0661 checks it: by any key (judged next), so as to tell a forged one from an unknown one.
-    if (!entrySaid(name, e, { me: e.by, mine: null }, null)) return 'not';
+    if (!entrySaid(name, e, { me: e.by, mine: null })) return 'not';
     return ours(e.by, j) ? 'yours' : j.gone?.has(e.by) ? 'not' : 'unknown';
   }
   if (!k.by || !k.sig) return 'unsigned';
@@ -100,23 +94,15 @@ export function verdictOf(name: string, k: Kept, j: Judge): Verdict {
   return ours(k.by, j) ? 'yours' : j.gone?.has(k.by) ? 'not' : 'unknown';
 }
 
-// TRANSITION(0673, until 0.30): unsigned settings taken while no time your computers sign from is known here (0661 for sealed ones)
 /**
- * Whether a setting, unsigned, is taken as from before your computers signed it: only while no time they sign from is
- * known here (0661, 0673). Once one is, the first computer to say it signed again every one there was, and a server device could
- * date one of its own before it, under a name none of yours used: none is taken, whatever its date.
+ * Whether a setting is taken: signed by a key of yours; or, for a workspace and its holder, unsigned, as a server device
+ * says what it holds (0583): sealed by a browser of yours, never null (taken out). No other unsigned one, whatever its
+ * date (0673): a server device could date one of its own back, under a name none of yours used.
  */
-const before = (name: string, since: Since) => (settingKind(name) === 'sealed' ? since.sealed : since.all) === null;
-
-/**
- * Whether a setting is taken: signed by a key of yours; unsigned and from before; or, for a workspace and its holder,
- * unsigned, as a server device says what it holds (0583): sealed by a browser of yours, never null (taken out).
- */
-export function taken(name: string, k: Kept, j: Judge, since: Since): boolean {
+export function taken(name: string, k: Kept, j: Judge): boolean {
   const v = verdictOf(name, k, j);
   if (v === 'yours') return true;
-  if (v !== 'unsigned') return false;
-  return before(name, since) || (settingKind(name) === 'held' && k.value !== null);
+  return v === 'unsigned' && settingKind(name) === 'held' && k.value !== null;
 }
 
 const later = (a: Kept, b: Kept) => (a.at !== b.at ? (a.at > b.at ? a : b) : stable(a) >= stable(b) ? a : b);
@@ -138,7 +124,7 @@ export interface Taking {
  * Your store as this computer takes it (0673): each setting the later of the store's, where taken, and the one kept here,
  * where still taken; what to put back where the store lacks it; and what to keep.
  */
-export function take(text: string, keptHere: Record<string, Kept>, j: Judge, since: Since): Taking {
+export function take(text: string, keptHere: Record<string, Kept>, j: Judge): Taking {
   const store = readEntries(text);
   const out: Taking = { entries: {}, back: {}, signs: new Set(), kept: { ...keptHere } };
   for (const name of new Set([...Object.keys(store), ...Object.keys(keptHere)])) {
@@ -149,8 +135,8 @@ export function take(text: string, keptHere: Record<string, Kept>, j: Judge, sin
       continue;
     }
     const m = keptHere[name];
-    const sTaken = !!s && taken(name, s, j, since);
-    const mTaken = !!m && taken(name, m, j, since);
+    const sTaken = !!s && taken(name, s, j);
+    const mTaken = !!m && taken(name, m, j);
     let r = sTaken && mTaken ? later(s, m) : sTaken ? s : mTaken ? m : undefined;
     // Kept here, as the store still has it, signed by a key of yours since removed: signed again here, as it is.
     if (!r && m && same(s, m) && settingKind(name) !== 'sealed' && m.by && j.gone?.has(m.by)) {
@@ -169,19 +155,6 @@ export function take(text: string, keptHere: Record<string, Kept>, j: Judge, sin
   return out;
 }
 
-// TRANSITION(0673, until 0.30): what youStore's signAgain signs again in its first passes
-/**
- * The unsigned settings, to be signed again as they are, dated after them (0673; 0661 for sealed ones): once, as the time
- * your computers sign every setting from is first said, when all are from before.
- */
-export function unsignedSaid(text: string): Record<string, Kept> {
-  const out: Record<string, Kept> = {};
-  for (const [name, k] of Object.entries(readEntries(text))) {
-    const kind = settingKind(name);
-    if ((kind === 'said' || kind === 'held') && !k.sig) out[name] = k;
-  }
-  return out;
-}
 
 /**
  * The settings of `after` changed from `before`, unsigned, signed here (0673): every kind but the settings key's own and

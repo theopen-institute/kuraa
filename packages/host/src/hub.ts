@@ -72,7 +72,7 @@ import { HubYours } from './hub-yours.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
-import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, madeByKuraa, moveHistoryHome, moveOutIfFree, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
+import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, moveHistoryHome, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import type { ClaimShown } from './peers/members.js';
 import type { SecretPair } from './keys.js';
@@ -937,7 +937,6 @@ export class Hub {
         stated: () => this.person.yourBoxesNow(),
         xwings: () => this.person.yourXwingsNow(),
         cut: () => this.person.yourKeysCut(),
-        since: () => you.signedSince(),
         person: this.personFile,
         // The key changed here: what this computer opens, sealed again with it.
         changed: async () => {
@@ -1340,23 +1339,16 @@ export class Hub {
     }
   }
 
-  // TRANSITION(0700, until 0.30): git folders moved out of workspaces made before 0700; its second half (0705) until 0.31
+  // TRANSITION(0705, until 0.31): a history kept where everyone's were before 0705, moved into its person's folder
   /**
-   * A workspace made before 0700, its git folder still in its folder, moved beside it as it opens (step 4), where this
-   * hub keeps them so and nothing else on the computer shares its folders (KURAA_SHARE_FOLDERS, `pnpm try`). Said in
-   * the log only: nothing changes for the person. Left where it is, saying why, where the move fails. One kept where
-   * everyone's were before 0705, moved into its person's folder the same way.
+   * A git folder kept where everyone's were before 0705, moved into its person's folder as its workspace opens, where this
+   * hub keeps them beside and nothing else on the computer shares its folders (KURAA_SHARE_FOLDERS, `pnpm try`). Said in
+   * the log only: nothing changes for the person. Left where it is, saying why, where the move fails. (A workspace made
+   * before 0700, its git folder still in it, is no longer moved out since 0.31: it stays as it is, and works so.)
    */
-  private async repositoryMovedOut(e: Entry): Promise<void> {
+  private async historyMovedHome(e: Entry): Promise<void> {
     if (!this.apartFor() || process.env.KURAA_SHARE_FOLDERS === '1') return;
     try {
-      const to = await moveOutIfFree(e.dir, this.repositories);
-      if (to) this.log(`[${e.id}] its git folder moved beside it, to ${to}`);
-    } catch (err) {
-      this.log(`[${e.id}] its git folder stays in it: ${(err as Error).message}`);
-    }
-    try {
-      // TRANSITION(0705, until 0.31): a history kept where everyone's were before 0705, moved into its person's folder
       const to = await moveHistoryHome(e.dir, this.repositories);
       if (to) this.log(`[${e.id}] its git folder moved into its person's folder, to ${to}`);
     } catch (err) {
@@ -1386,18 +1378,14 @@ export class Hub {
 
   /**
    * Whether a folder is a listed workspace's, moved (0700 step 3): its history beside it records the workspace's old
-   * folder, or is the one its entry noted; or, made before 0700 (its git folder in it), it is a workspace Kuraa made,
-   * the same workspace where both say which.
+   * folder, or is the one its entry noted.
    */
   private async isItsFolder(e: Entry, dir: string): Promise<boolean> {
     const state = await repositoryState(dir, this.repositories);
     const noted = async (gitDir: string) => !!e.repository && (await realpath(gitDir).catch(() => gitDir)) === (await realpath(e.repository).catch(() => e.repository));
     if (state.kind === 'moved') return resolve(state.from) === resolve(e.dir) || (await noted(state.gitDir));
     if (state.kind === 'here') return noted(state.gitDir);
-    // TRANSITION(0700, until 0.30): a folder made before 0700, its git folder in it, found again as the workspace's
-    if (state.kind !== 'inside' || !(await madeByKuraa(dir))) return false;
-    const known = this.ownIds.get(e.id);
-    return !known || known === (await repositoryAt(dir).setting('kuraa.workspace').catch(() => null));
+    return false;
   }
 
   /**
@@ -1465,10 +1453,9 @@ export class Hub {
       steps.begin('finding its history');
       if (!init) await this.repositoryChecked(e);
       await this.claimFolder(e.dir);
-      // TRANSITION(0705, until 0.31): goes with repositoryMovedOut's last half (its 0700 half may go at 0.30)
-      // One made before 0700, its git folder still in it, moved beside it (step 4), once nothing here holds it.
+      // TRANSITION(0705, until 0.31): goes with historyMovedHome
       steps.begin('keeping its history beside it');
-      if (!init) await this.repositoryMovedOut(e);
+      if (!init) await this.historyMovedHome(e);
       // A server's settings for the folder (0099: its git's), before its host starts.
       steps.begin('readying its folder for a server');
       await this.o.server?.prepare(e.dir);

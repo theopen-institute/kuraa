@@ -124,9 +124,11 @@ export const CONTROL = 'kuraa/control/1';
  * they read everything; an older device would send them every space, and drop
  * the rule as unreadable: SEALED_PROTOCOL, there alone); 27: 0757 (the workspace's own history sealed: in a sealed
  * workspace a server is sent no branches, fetches none and merges nothing, and members merge as people do; an older
- * device would send a server its branches in plain, and wait for its merges: SEALED_PROTOCOL, there alone).
+ * device would send a server its branches in plain, and wait for its merges: SEALED_PROTOCOL, there alone); 28: 0761
+ * (invite links written compactly: an older device cannot read one, in a hello or handed to it, so it lets no one in by
+ * a link a newer device made, nor takes one to give; it is told a newer Kuraa is out, and syncs as before).
  */
-export const PROTOCOL = 27;
+export const PROTOCOL = 28;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where

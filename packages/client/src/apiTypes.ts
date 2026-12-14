@@ -297,6 +297,16 @@ export interface RulesInfo {
 }
 
 /** The workspace's people, by its policy (0066). */
+/**
+ * The lost identity this one took the place of on this device (0752): what was carried over from it, and its workspaces
+ * here, each with its place there (owner: to found again; in: to be invited back; yours: done; out, or null: nothing).
+ */
+export interface SucceedsInfo {
+  name: string;
+  carried: { at: number; settings: number; themes: number; credentials: number } | null;
+  workspaces: { id: string; name: string; dir: string; place: 'owner' | 'in' | 'out' | 'yours' | null }[];
+}
+
 export interface PeopleInfo {
   /** Whether the workspace has a policy yet (no: every member has the same say). */
   founded: boolean;

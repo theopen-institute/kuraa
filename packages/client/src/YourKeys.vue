@@ -31,6 +31,9 @@ import AccountPasskeys from './AccountPasskeys.vue';
 import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
+import type { SucceedsInfo } from './apiTypes.js';
+import { askConfirm } from './ask.js';
+import { switchPerson } from './people.js';
 import PairingCode from './PairingCode.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import ServerAccount from './ServerAccount.vue';
@@ -84,8 +87,16 @@ const localMap = (name: string): Record<string, string> => {
 const keptYou = async () => (props.hub ? await props.hub.you().catch(() => null) : null);
 /** The device keeping your identity, by its signing key, as your settings say (0454); null: not said. */
 const holder = ref<string | null>(null);
+/** The lost identity this one took the place of on this device (0752), its workspaces each with what to do. */
+const succeeds = shallowRef<SucceedsInfo | null>(null);
+/** Asked again until what is carried over is said (as your settings open, after the identity is made), for a minute. */
+async function loadSucceeds(tries = 30): Promise<void> {
+  succeeds.value = await props.api.succeeds().catch(() => succeeds.value);
+  if (succeeds.value && !succeeds.value.carried && tries > 0) setTimeout(() => void loadSucceeds(tries - 1), 2000);
+}
 const load = async () => {
   if (person.value) me.value = await person.value.get();
+  await loadSucceeds();
   // The server keeping your identity (0611), where one does.
   account.value = (await person.value?.account?.get()) ?? null;
   const you = await keptYou();
@@ -519,6 +530,32 @@ const recoveryLine = ref('');
 const lostDetails = ref<HTMLDetailsElement | null>(null);
 /** Renewing (0702, 3d): the recovery form opened, its key filled in where it is still on this device. */
 /** No recovery key to renew with (0736): asked no more, and what that means said once, with the workspaces you own alone. */
+/**
+ * Lost for good (0752): signed out, this identity kept here, to make a new one in its place, which takes what is yours
+ * from it (succession.ts). Only where the device keeps people, so that one can sign out.
+ */
+async function makeNewInPlace() {
+  const name = me.value?.identity?.name ?? '';
+  if (!props.hub || !(await askConfirm(S.account.makeNewInPlaceAsk(name), S.account.makeNewInPlaceButton, true))) return;
+  await switchPerson(props.hub, null, { succeed: true });
+}
+/** One of the lost identity's workspaces it owned, founded again from its folder here, this identity its owner (0738). */
+const founding = ref<string | null>(null);
+async function foundEarlier(w: SucceedsInfo['workspaces'][number]) {
+  if (!props.hub) return;
+  founding.value = w.id;
+  try {
+    await props.hub.openFolder(w.dir, false, 'found');
+    succeeds.value = await props.api.succeeds().catch(() => succeeds.value);
+  } catch (e) {
+    message.value = { ok: false, text: (e as Error).message };
+  } finally {
+    founding.value = null;
+  }
+}
+const earlierSays = (place: SucceedsInfo['workspaces'][number]['place']) =>
+  place === 'owner' ? S.account.earlierOwner : place === 'in' ? S.account.earlierIn : place === 'yours' ? S.account.earlierYours : place === 'out' ? S.account.earlierOut : S.account.earlierGone;
+
 async function renewDeclined() {
   if (!person.value) return;
   const alone = me.value?.identity?.ownedAlone ?? [];
@@ -792,6 +829,18 @@ const vouchedOn = (k: string) => {
             </div>
           </template>
         </div>
+        <!-- In the place of a lost identity, on this device (0752): what was taken from it, and its workspaces, each with
+             what to do there: found again what it owned, be invited back to the rest. -->
+        <div v-if="succeeds" class="pref-group subpanel-group" data-testid="account-succeeds">
+          <h4>{{ S.account.succeeds(succeeds.name) }}</h4>
+          <p class="menu-facts" data-testid="account-carried">{{ succeeds.carried ? S.account.carried(succeeds.carried.settings, succeeds.carried.themes, succeeds.carried.credentials) : S.account.carrying }}</p>
+          <ul v-if="succeeds.workspaces.length" class="person-keys" data-testid="account-earlier">
+            <li v-for="w in succeeds.workspaces" :key="w.id" :data-testid="`earlier:${w.name}`">
+              <strong>{{ w.name }}</strong> <span class="menu-facts">{{ earlierSays(w.place) }}</span>
+              <button v-if="w.place === 'owner' && hub" type="button" :disabled="founding !== null" :data-testid="`earlier-found:${w.name}`" @click="foundEarlier(w)">{{ S.account.foundAgainHere }}</button>
+            </li>
+          </ul>
+        </div>
         <!-- An emergency: what recovering costs said before the key is asked for. -->
         <details ref="lostDetails" data-testid="account-lost">
           <summary>{{ S.account.lost }}</summary>
@@ -821,8 +870,13 @@ const vouchedOn = (k: string) => {
               <div class="menu-actions"><button type="button" class="danger" data-testid="recover" @click="recover">{{ S.person.recover }}</button></div>
             </div>
           </form>
-          <!-- No recovery key either (0738): a new identity, which founds again what you owned and is invited back elsewhere. -->
-          <p class="menu-facts" data-testid="account-lost-start-again">{{ S.account.noRecoveryKey }}</p>
+        </details>
+        <!-- Lost for good (0738, 0752): apart from recovering, as it is another road. A new identity, made here in its
+             place, takes what is yours from it; it founds again what you owned and is invited back to the rest. -->
+        <details data-testid="account-lost-for-good">
+          <summary>{{ S.account.lostForGood }}</summary>
+          <p class="menu-facts">{{ S.account.lostForGoodAbout }}</p>
+          <div v-if="people && hub && me?.identity" class="menu-actions"><button type="button" class="danger" data-testid="make-new-in-place" @click="makeNewInPlace">{{ S.account.makeNewInPlace }}</button></div>
         </details>
         <!-- Being you from another device: the usual way is the welcome's (0386); here only where this device has no
              identity yet (0484): one that has is Add a device…'s other end, and moves its identity by Move your identity…. -->

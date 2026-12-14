@@ -975,6 +975,11 @@ const personRoutes: Route<PersonHere>[] = [
     if (!line) throw new HttpError(404, 'Your recovery key is not on this computer');
     send(res, 200, { line });
   }),
+  // The lost identity this one took the place of on this device (0752): what was carried over, and its workspaces.
+  route('GET', '/api/person/succeeds', async ({ host, res }) => {
+    await hostPerson(host);
+    send(res, 200, { succeeds: (await host.person.succeeds?.()) ?? null });
+  }),
   // Not having the recovery key to renew your identity with (0736): Settings › You asks no more, until a recovery.
   route('POST', '/api/person/renew/declined', async ({ host, res }) => {
     await hostPerson(host);

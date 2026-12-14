@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-248 not decided and 377 left for later, in 281 records.
+249 not decided and 377 left for later, in 282 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 73
-- [Identity, keys and permissions](#identity-keys-and-permissions): 46
+- [Identity, keys and permissions](#identity-keys-and-permissions): 47
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1517,7 +1517,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0738-a-lost-identity-succeeded.md#not-decided)):
 
-- Your own things: your settings, workspace list, credentials and servers are your identity's, and a new identity starts without them.
 - A copy for an owner who has none: an owner who lost every device and has no backup cannot found again; a member who founds it in their place may give them the owner's place once they are in (the `owner` operation).
 
 ### [0743](0743-the-keys-in-a-signer-of-their-own.md) The keys in a signer of their own
@@ -1544,6 +1543,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0748-pairing-words-found-when-typed.md#later)):
 
 - A relay for pairing words, where two computers cannot reach each other directly (a phone on mobile data and a strict router): the error now says so, and the same network works.
+
+### [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) A new identity made in the place of a lost one, and the ways back laid out by where you stand
+
+*Not decided* ([Not decided](0752-a-new-identity-made-in-place-of-a-lost-one.md#not-decided)):
+
+- A device that no longer has the lost identity (all lost) carries nothing: there is nothing to carry from.
+- Found again is open to anyone with a copy but its owner (0738), so whether its owner is really lost rests on the person's word, as the button's question says.
 
 ## Hosts, hubs and servers
 

@@ -352,11 +352,15 @@ export class YouKeeper {
     return aside;
   }
 
-  /** What a store put aside had, filled into this one where it has nothing yet. */
-  private async fillFrom(aside: string): Promise<void> {
+  /**
+   * What another store had (one put aside, or a lost identity's, 0752), filled into this one where it has nothing yet.
+   * How many settings it had to give.
+   */
+  async fillFrom(aside: string): Promise<number> {
     const before = await readFile(join(aside, YOU_FILE), 'utf8').catch(() => '');
     const kept = readYou(before);
     if (Object.keys(kept).length) await this.change(kept, { fill: true }).catch((e: Error) => this.o.log(`your settings: could not keep what was here: ${e.message}`));
+    return Object.keys(kept).length;
   }
 
   /** Your settings, or null where this host does not keep them. */

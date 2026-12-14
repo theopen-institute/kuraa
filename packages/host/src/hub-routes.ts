@@ -242,7 +242,8 @@ const peopleRoutes: HubRoute[] = [
     const { hub, own, req, res } = c;
     const people = peopleOr404(c);
     if (!people) return;
-    const b = await readChecked(req, z.object({ folder: z.string().nullable(), remove: z.boolean().optional(), force: z.boolean().optional(), deleteKeys: z.boolean().optional() }, { error: 'Whose folder to switch to (folder), or null to sign out; whether to remove your workspaces (remove) and your keys (deleteKeys) from this device' }));
+    const b = await readChecked(req, z.object({ folder: z.string().nullable(), remove: z.boolean().optional(), force: z.boolean().optional(), deleteKeys: z.boolean().optional(), succeed: z.boolean().optional() }, { error: 'Whose folder to switch to (folder), or null to sign out; whether to remove your workspaces (remove) and your keys (deleteKeys) from this device; or (succeed) to make a new identity in your place, all kept' }));
+    if (b.succeed && (b.folder !== null || b.remove || b.deleteKeys)) return send(res, 400, { error: 'A new identity in your place is made as you sign out, keeping everything of yours here' });
     const folder = b.folder;
     if (folder !== null && !(await people.list()).some((p) => p.folder === folder)) return send(res, 404, { error: 'No one by that folder is kept on this device' });
     // Your workspaces removed as you go only once their work is held elsewhere, unless you say so again (force).
@@ -256,7 +257,7 @@ const peopleRoutes: HubRoute[] = [
     const ownKey = holder?.inStore ? (await own.keys().signingKey()).publicKey.toString('hex') : null;
     const revocation = holder?.inStore && ownKey ? await identityAct('sign out and delete your keys from this device', () => own.keys().ownRevocation(), { t: 'remove', name: 'this device', key: ownKey }) : null;
     // Answered first: the switch closes this hub, and the page waits for the next and loads again.
-    res.once('finish', () => void people.switchTo(folder, { remove: b.remove === true, deleteKeys: b.deleteKeys === true, ...(revocation ? { revocation } : {}) }).catch((e: Error) => own.log(`could not switch: ${e.message}`)));
+    res.once('finish', () => void people.switchTo(folder, { remove: b.remove === true, deleteKeys: b.deleteKeys === true, ...(revocation ? { revocation } : {}), ...(b.succeed ? { succeed: true } : {}) }).catch((e: Error) => own.log(`could not switch: ${e.message}`)));
     return send(res, 202, { ok: true });
   }),
   // Anything else of theirs: the owner's still, and no route (said once it is known there are people here).

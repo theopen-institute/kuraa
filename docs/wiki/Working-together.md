@@ -157,9 +157,9 @@ an admin, **Block…** beside someone else's (blocking its key, for good), and
 new one and is recognised as its successor ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Their place as a
 member: on the lost identity's view, an admin sure it is them chooses **Lost their identity?** › **Invite back in their
 place…**, a link for one person whose holder takes the old one's place as they join: its groups, roles and what it
-could read and change, the old identity taken out, and the new one shown as *continues …*. Or the new identity is
-invited as anyone is, and on its view an admin gives it the old one's place (**Lost identity**, *Takes the place of*,
-**Give their place…**). The owner gives an admin's place; the owner's own is not given this way
+could read and change, the old identity taken out, and the new one shown as *continues …*. Where the new identity is
+in the workspace already, the same section gives it the place there and then (*Already here with their new identity?*,
+**Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). The owner gives an admin's place; the owner's own is not given this way
 ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): the workspace is founded again. **Found again…**,
 at the foot of Workspace settings, is for anyone with a copy but its owner: the owner's new identity, opening the
 workspace's folder (**Add a workspace… › An existing folder** offers **Found it again**), or someone in it, who leaves
@@ -274,7 +274,7 @@ workspace made before 0.29 that waits for you, its owner, to begin it again offe
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
-and you go on as a new identity: you found again the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)); if your identity was moved twice from one place (its key in two hands), the move
+and you go on as a new identity: you found again the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Settings › You says so apart from recovering, under **Lost your identity for good?**: on a device that still has the lost identity, **Make a new identity in its place…** signs out of it, keeping it there, and the new identity made then takes your settings, themes and credentials from it; You lists its workspaces, with **Found again** for each it owned and, for the others, to ask an admin to invite you back. Servers are paired again, and devices added again ([0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)); if your identity was moved twice from one place (its key in two hands), the move
 your recovery key was used after counts, and otherwise neither does, until you recover it
 ([0702](../decisions/0702-one-holder-and-devices.md)). One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,

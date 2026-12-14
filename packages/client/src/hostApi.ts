@@ -8,7 +8,7 @@ import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState } from './hubApi.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -328,6 +328,8 @@ export class HostApi {
   recoverySaved() { return this.json('/api/person/recovery/saved', { method: 'POST' }); }
   /** No recovery key to renew your identity with (0736): asked no more. */
   renewDeclined() { return this.json('/api/person/renew/declined', { method: 'POST' }); }
+  /** The lost identity this one took the place of here (0752), or null. */
+  succeeds() { return this.json<{ succeeds: SucceedsInfo | null }>('/api/person/succeeds').then((r) => r.succeeds); }
   previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[]; suggested?: string[]; vouched?: { key: string; by: string; at: number }[]; revoked?: { key: string; names: string[] }[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }
   recover(line: string, keep: string[], undo: string[] = []) { return this.json('/api/person/recover', { method: 'POST', body: JSON.stringify({ line, keep, undo }) }); }
   /** The credentials kept here, by component and account (0454): never the credential itself. */

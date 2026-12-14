@@ -2,7 +2,7 @@
 // settings' store (PersonScope, given each workspace's host, and PersonHere, for their identity's routes on the hub with
 // none open), their identity named as their settings name them (0292), what their workspaces know of their keys and
 // computers (0433, 0454, 0464), and their keys let go of, counted, and signed in with again (0402, step 3).
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
 import { WORDS_SHOWN_HERE } from './http.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
@@ -23,6 +23,7 @@ import type { ComputersKnown } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
 import type { YouKeeper } from './youStore.js';
 import { recoveryChoice } from './recoveryChoice.js';
+import { carryOver, earlierPlaces, readSucceeds, writeSucceeds, type SucceedsInfo } from './succession.js';
 
 /** What the hub's person is given of the hub. */
 export interface HubPersonPort {
@@ -62,10 +63,44 @@ export class HubPerson {
     const you = this.p.you();
     await Promise.all([...this.p.hosts.values(), ...(you?.host ? [you.host] : [])].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
     await this.p.you()?.personChanged().catch((e: Error) => this.p.log(`your settings: ${e.message}`));
+    // Made in a lost identity's place (0752): what is yours carried over now that the identity is here, where the store is open.
+    void this.carryOver();
     // A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known.
     this.p.rootFollowsPerson();
     // Whose this hub is, named or made (0479, step 5): the app's windows and menus say the name.
     this.p.o.people?.named?.();
+  }
+
+  /** Carrying over from a lost identity (carryOver), one run at a time. */
+  private carrying: Promise<void> | null = null;
+
+  /**
+   * What is yours carried over from the lost identity whose place this one took on this device (0752: succession.ts),
+   * once: as your settings' store opens or changes here, once your identity is made. Nothing where it took none's place.
+   */
+  carryOver(): Promise<void> {
+    return (this.carrying ??= (async () => {
+      try {
+        const dir = dirname(this.p.personFile);
+        const s = await readSucceeds(dir);
+        if (!s || s.carried) return;
+        const you = this.p.you();
+        if (!you?.host || !(await this.p.keys.readPerson())) return;
+        const carried = await carryOver(join(dirname(dir), s.folder), s.folder, { dir, fill: (from) => you.fillFrom(from), host: you.host.host, log: (m) => this.p.log(m) }, s.name);
+        await writeSucceeds(dir, { ...s, carried });
+        this.p.log(`carried over from ${s.name}: ${carried.settings} settings, ${carried.themes} themes, ${carried.credentials} credentials (0752)`);
+      } catch (e) {
+        this.p.log(`could not carry over from your earlier identity: ${(e as Error).message}`);
+      } finally {
+        this.carrying = null;
+      }
+    })());
+  }
+
+  /** The lost identity this one succeeds here (0752), for Settings › You; null where none. */
+  async succeeds(): Promise<SucceedsInfo | null> {
+    const s = await readSucceeds(dirname(this.p.personFile));
+    return s ? { name: s.name, carried: s.carried ?? null, workspaces: await earlierPlaces(s, (await this.p.keys.readPerson())?.id ?? null) } : null;
   }
 
   /**
@@ -120,6 +155,7 @@ export class HubPerson {
       return [...first.values()];
     },
     youSource: async () => (await this.p.you()?.source()) ?? null,
+    succeeds: () => this.succeeds(),
     youJoin: async (src) => this.p.you()?.join(src),
     deviceName: async () => (await this.p.deviceName()).name,
     accountServer: () => this.p.accountServer(),

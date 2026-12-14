@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-264 not decided and 389 left for later, in 294 records.
+265 not decided and 389 left for later, in 295 records.
 
 - [Writing in the editor](#writing-in-the-editor): 32
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 80
+- [Sync, history and backups](#sync-history-and-backups): 81
 - [Identity, keys and permissions](#identity-keys-and-permissions): 56
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1423,6 +1423,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md#not-decided)):
 
 - A phone back from the background shows its links as they were until they time out (15 seconds without word).
+
+### [0788](0788-a-workspace-from-a-repository.md) A workspace from a repository
+
+*Not decided* ([Not decided](0788-a-workspace-from-a-repository.md#not-decided)):
+
+- Offering, once it is copied, to keep the repository as the workspace's personal backup (with a token that may push).
 
 ## Identity, keys and permissions
 

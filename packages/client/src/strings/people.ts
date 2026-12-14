@@ -35,8 +35,8 @@ export const peopleStrings = {
     noExpiry: 'with no expiry',
     /** The link made, for someone to join whenever they like (0515). */
     later: 'To join later: send them this link',
-    laterAbout: (once: boolean, until: string) => `${once ? 'It lets one person in' : 'It lets in anyone who has it'}, ${until}. They paste it under Add a workspace… › Join from an invite link.`,
-    howToUse: 'They add it under Add a workspace… › Join from an invite link.',
+    laterAbout: (once: boolean, until: string) => `${once ? 'It lets one person in' : 'It lets in anyone who has it'}, ${until}. They paste it under Add a workspace… › Invite link.`,
+    howToUse: 'They add it under Add a workspace… › Invite link.',
     made: 'Links made here',
     /** On the row that opens them: how many still let people in. */
     stillWork: (n: number) => (n === 0 ? 'none still work' : n === 1 ? '1 still works' : `${n} still work`),
@@ -56,7 +56,7 @@ export const peopleStrings = {
     another: 'Make another',
     /** The same link as four words, shown as soon as it is made, for someone with Kuraa open now (0515). */
     now: 'To join right now: read them these words',
-    wordsAbout: 'While both computers have Kuraa open, they type these words under Add a workspace… › Join from an invite link.',
+    wordsAbout: 'While both computers have Kuraa open, they type these words under Add a workspace… › Invite link.',
     /** Once the words were stopped. */
     nowAbout: 'Four words to read out, for someone with Kuraa open now.',
     showWords: 'Show the words',

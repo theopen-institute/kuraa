@@ -324,6 +324,12 @@ const ownerRoutes: HubRoute[] = [
       throw e;
     }
   }),
+  // A workspace from a git repository by its address (0788): one of your backups, that workspace; else a copy of it.
+  route('POST', '/hub/api/workspaces/repository', ['owner', 'add'], async ({ hub, own, req, res }) => {
+    const b = await readChecked(req, body({ url: z.string().max(2000), progress: z.string().regex(JOIN_ID).optional().catch(undefined) }));
+    const { added, yours } = await hub.fromRepository(b.url, b.progress);
+    return send(res, 201, { workspace: own.shown(added), ...(yours ? { yours: true } : {}) });
+  }),
   route('GET', '/hub/api/folders', 'owner', async ({ hub, q, res }) => send(res, 200, await hub.folders(q.get('path'), q.get('hidden') === '1'))),
   route('GET', '/hub/api/settings', 'owner', async ({ hub, res }) => send(res, 200, await hub.settingsView())),
   route('GET', '/hub/api/acknowledgments', 'token', async ({ hub, res }) => send(res, 200, { acknowledgments: await hub.acknowledgments() })),

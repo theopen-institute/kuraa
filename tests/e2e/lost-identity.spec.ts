@@ -149,7 +149,7 @@ test('someone who lost their identity is invited back in their place by a link, 
     await expect(ada.getByTestId('member-invited-back')).toContainText('hasn’t been used yet', { timeout: 20_000 });
     await ada.getByTestId('member-back').click();
 
-    // Bea, in her own app: Add a workspace › Join from an invite link.
+    // Bea, in her own app: Add a workspace › Invite link.
     const bea = await (await browser.newContext()).newPage();
     await bea.goto(`${hub.url}/?token=${hub.token}&name=Bea`);
     await expect(bea.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
@@ -183,7 +183,7 @@ test('the owner’s new identity opens the old folder and reclaims the workspace
       const page = await (await browser.newContext()).newPage();
       await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
       await expect(page.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
-      // Add a workspace › An existing folder: the old one.
+      // Add a workspace › Existing folder: the old one.
       await page.getByTestId('add-workspace-button').click();
       await page.getByTestId('add-workspace-folder').click();
       await page.getByTestId('add-workspace-submit').click();

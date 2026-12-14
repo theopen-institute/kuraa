@@ -71,6 +71,7 @@ import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
+import { copyRepository, repositoryAddress, repositoryName } from './fromRepository.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
 import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, moveHistoryHome, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -90,7 +91,8 @@ import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper, type YouKeeperOptions } from './youStore.js';
-import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
+import { shownBackup, YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
+import { NON_INTERACTIVE } from './git.js';
 import { YourServers, type ServerShown } from './yourServers.js';
 import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf, whileIdentityHeld } from './peers/person.js';
 import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
@@ -2265,6 +2267,67 @@ export class Hub {
   /** One of your workspaces copied here (0376), from your computers that hold it, else from its personal backup (0445). */
   openYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
     return this.yourWorkspaces.openYours(workspace);
+  }
+
+  /**
+   * A workspace from a git repository, by its address (0788). One of your workspaces' personal backups: that workspace
+   * copied here (0445: from your computers that hold it, else the backup), the same workspace, `yours`. Any other: its
+   * files and history copied into a new folder in the hub's folder, with the token kept for its site (a private one),
+   * added as a folder that keeps versions is, and syncing from the start, as a workspace made here does.
+   */
+  async fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }> {
+    if (this.o.server || this.o.create === false) throw new HttpError(403, 'A server holds the workspaces shared with it: add one from a repository in the Kuraa app on your own computer');
+    this.mayAdd();
+    let url: string;
+    try {
+      url = repositoryAddress(raw);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    await this.opened();
+    const theirs = await this.yours?.byBackup(url);
+    if (theirs?.here) {
+      const held = this.list().find((w) => w.workspace === theirs.id);
+      throw new HttpError(409, `That repository is a backup of ${held?.name ?? 'a workspace'}, which is here already`);
+    }
+    if (theirs) return { added: (await this.openYours(theirs.id)).added, yours: true };
+    let label: string;
+    try {
+      label = cleanName(repositoryName(url));
+    } catch {
+      label = 'Repository';
+    }
+    const id = this.freeId(label);
+    const dir = join(this.root, id);
+    this.reserved.add(id);
+    try {
+      if (progress) this.joins.set(progress, { step: 'copying', slowNetwork: false, from: shownBackup(url) });
+      try {
+        await copyRepository({
+          dir, url, env: NON_INTERACTIVE, signal: this.stopping.signal, log: (m) => this.log(`[${id}] ${m}`),
+          login: (u) => backupSignIn(this.personFile, this.you ?? null, u), apart: this.apartFor(),
+        });
+      } catch (e) {
+        // Its history beside it (0700) taken back in first, so that nothing of the copy is left anywhere.
+        await bringRepositoryIn(dir).catch(() => undefined);
+        await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+        throw new HttpError(this.stopping.signal.aborted ? 503 : 400, (e as Error).message);
+      }
+      const added = await this.serial(async () => {
+        this.mayAdd();
+        return this.add({ id, name: label, dir, added: new Date().toISOString() });
+      });
+      // Where your settings are kept (0376): syncing from the start, so that your other computers can copy it.
+      const h = this.yours && this.hosts.get(added.id)?.host;
+      if (h) {
+        if (progress) this.joins.set(progress, { step: 'syncing', slowNetwork: false });
+        await h.peersForInvites().then(() => void this.yours?.note(), (e: Error) => this.log(`[${id}] could not turn syncing on for your other computers: ${e.message}`));
+      }
+      return { added: this.list().find((w) => w.id === added.id) ?? added, yours: false };
+    } finally {
+      this.reserved.delete(id);
+      if (progress) this.joins.delete(progress);
+    }
   }
 
   /**

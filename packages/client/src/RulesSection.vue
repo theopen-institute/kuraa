@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Settings › Workspace's groups and permissions (0066, 0069), a tile each: its
-// groups first (who is in each, as admin or member), then its permissions (a file or folder,
-// and who may read and change it: people, groups, or its admins), which name
-// the groups. Everyone sees them; admins change them. Where there is no policy
+// Settings › Workspace's permissions and groups (0066, 0069), a tile each: its
+// permissions first (who can change the whole workspace, ChangersSection; how it is read;
+// then a file or folder, and who may read and change it: people, groups, or its admins),
+// then the groups they name (who is in each, as admin or member). Everyone sees them; admins change them. Where there is no policy
 // yet (a workspace on this computer only), nothing is shown.
 //
 // Changes that did not count, in a tile of their own: refused where they fell in
@@ -114,39 +114,10 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
 
 <template>
   <template v-if="rules && people?.founded">
-  <ChangersSection :api="api" :people="people" @changed="load" />
-  <section class="menu-section" data-testid="groups">
-    <h3>{{ S.rules.groups }}<HelpTip :text="S.rules.groupsAbout" :about="S.rules.groups" /></h3>
-    <p v-if="!shownGroups.length" class="menu-facts">{{ S.rules.noGroups }}</p>
-    <div v-for="g in shownGroups" :key="g.name" class="rule-group" :data-testid="`group:${g.name}`">
-      <strong>{{ g.name }}</strong>
-      <ul class="menu-devices">
-        <li v-for="e in g.entries" :key="e.who">
-          <span class="device-who">{{ e.name ?? nameOf(e.who) }}</span>
-          <span class="device-tag">{{ e.role === 'admin' ? S.rules.admin : S.rules.member }}</span>
-          <button v-if="rules.admin" type="button" :disabled="busy" @click="inGroups(() => api.setGroupRole(g.name, e.who, null))">{{ S.rules.takeOut }}</button>
-        </li>
-      </ul>
-      <div v-if="rules.admin" class="person-row">
-        <select v-model="groupPerson[g.name]" :data-testid="`group-person:${g.name}`">
-          <option v-for="p in people.people" :key="p.id" :value="p.id">{{ p.name ?? `${p.id.slice(0, 8)}…` }}</option>
-        </select>
-        <button type="button" :disabled="busy" :data-testid="`group-add:${g.name}`" @click="addToGroup(g.name, groupPerson[g.name] ?? '', 'member')">{{ S.rules.addTo }}</button>
-      </div>
-    </div>
-    <form v-if="rules.admin" class="person-row rule-new-group" @submit.prevent="addToGroup(newGroup.trim(), groupPerson[''] ?? '', 'admin')">
-      <input v-model="newGroup" :placeholder="S.rules.newGroup" spellcheck="false" data-testid="new-group">
-      <select v-model="groupPerson['']" :aria-label="S.rules.newGroupWho" :title="S.rules.newGroupWho" data-testid="new-group-person">
-        <option value="" disabled>{{ S.rules.newGroupWho }}</option>
-        <option v-for="p in people.people" :key="p.id" :value="p.id">{{ p.name ?? `${p.id.slice(0, 8)}…` }}</option>
-      </select>
-      <button type="submit" :disabled="busy || !newGroup.trim()" data-testid="new-group-add">{{ S.rules.addTo }}</button>
-    </form>
-    <ErrorBanner v-if="error && errorIn === 'groups'" :error="error" inline />
-  </section>
-
   <section class="menu-section" data-testid="rules">
     <h3>{{ S.rules.title }}<HelpTip :text="S.rules.about" :about="S.rules.title" /></h3>
+    <!-- Who can change the whole workspace (0508), first: its say on editing, as the line beneath is on reading. -->
+    <ChangersSection :api="api" :people="people" @changed="load" />
     <!-- How it is read (0073, step 5): sealed or not; the owner's rule; what readers are asked. -->
     <div data-testid="reading">
       <p class="menu-facts" data-testid="reading-line">{{ people?.sealed ? S.rules.readingSealed : S.rules.readingOpen }}</p>
@@ -193,6 +164,37 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
       <input v-model="newPath" :placeholder="S.rules.pathHint" spellcheck="false" data-testid="rule-path">
       <button type="submit" :disabled="!newPath.trim()" data-testid="rule-open">{{ S.rules.setFor }}</button>
     </form>
+  </section>
+
+  <!-- The groups the permissions name, beneath them. -->
+  <section class="menu-section" data-testid="groups">
+    <h3>{{ S.rules.groups }}<HelpTip :text="S.rules.groupsAbout" :about="S.rules.groups" /></h3>
+    <p v-if="!shownGroups.length" class="menu-facts">{{ S.rules.noGroups }}</p>
+    <div v-for="g in shownGroups" :key="g.name" class="rule-group" :data-testid="`group:${g.name}`">
+      <strong>{{ g.name }}</strong>
+      <ul class="menu-devices">
+        <li v-for="e in g.entries" :key="e.who">
+          <span class="device-who">{{ e.name ?? nameOf(e.who) }}</span>
+          <span class="device-tag">{{ e.role === 'admin' ? S.rules.admin : S.rules.member }}</span>
+          <button v-if="rules.admin" type="button" :disabled="busy" @click="inGroups(() => api.setGroupRole(g.name, e.who, null))">{{ S.rules.takeOut }}</button>
+        </li>
+      </ul>
+      <div v-if="rules.admin" class="person-row">
+        <select v-model="groupPerson[g.name]" :data-testid="`group-person:${g.name}`">
+          <option v-for="p in people.people" :key="p.id" :value="p.id">{{ p.name ?? `${p.id.slice(0, 8)}…` }}</option>
+        </select>
+        <button type="button" :disabled="busy" :data-testid="`group-add:${g.name}`" @click="addToGroup(g.name, groupPerson[g.name] ?? '', 'member')">{{ S.rules.addTo }}</button>
+      </div>
+    </div>
+    <form v-if="rules.admin" class="person-row rule-new-group" @submit.prevent="addToGroup(newGroup.trim(), groupPerson[''] ?? '', 'admin')">
+      <input v-model="newGroup" :placeholder="S.rules.newGroup" spellcheck="false" data-testid="new-group">
+      <select v-model="groupPerson['']" :aria-label="S.rules.newGroupWho" :title="S.rules.newGroupWho" data-testid="new-group-person">
+        <option value="" disabled>{{ S.rules.newGroupWho }}</option>
+        <option v-for="p in people.people" :key="p.id" :value="p.id">{{ p.name ?? `${p.id.slice(0, 8)}…` }}</option>
+      </select>
+      <button type="submit" :disabled="busy || !newGroup.trim()" data-testid="new-group-add">{{ S.rules.addTo }}</button>
+    </form>
+    <ErrorBanner v-if="error && errorIn === 'groups'" :error="error" inline />
   </section>
 
   <!-- The owner's (0687): files whose readers leave them out, not in their file list, opened from here. -->

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Settings › Workspace › Permissions: who can change things (0508). Everyone in
+// Settings › Workspace › Permissions: who can change things (0508), its first row,
+// the whole workspace's say on editing, as the line beneath it is on reading. Everyone in
 // the workspace, or only the people chosen, each ticked or not; the others read
 // everything and comment, and whatever they change reaches no one else. Admins
 // always can (the permission names them), so theirs is ticked and fixed. Behind
@@ -36,15 +37,18 @@ function setChanges(p: PeopleInfo['people'][number], may: boolean) {
 </script>
 
 <template>
-  <section class="menu-section changers" data-testid="changers">
-    <h3>{{ S.rules.changers }}<HelpTip :text="S.rules.changersAbout" :about="S.rules.changers" /></h3>
+  <div class="changers" data-testid="changers">
     <p v-if="state === 'set'" class="menu-facts" data-testid="changers-set">{{ S.rules.changersSet }}</p>
     <template v-else>
-      <div v-if="people.admin" class="segmented" role="group" :aria-label="S.rules.changers">
-        <button type="button" :class="{ active: state === 'everyone' }" :aria-pressed="state === 'everyone'" :disabled="busy" data-testid="changers-everyone" @click="choose('everyone')">{{ S.rules.everyone }}</button>
-        <button type="button" :class="{ active: state === 'chosen' }" :aria-pressed="state === 'chosen'" :disabled="busy" data-testid="changers-chosen" @click="choose('chosen')">{{ S.rules.chosen }}</button>
+      <!-- A row of its own, the choice beside its name; read only where not an admin's to make. -->
+      <div class="changers-row">
+        <span>{{ S.rules.changers }}<HelpTip :text="S.rules.changersAbout" :about="S.rules.changers" /></span>
+        <div v-if="people.admin" class="segmented" role="group" :aria-label="S.rules.changers">
+          <button type="button" :class="{ active: state === 'everyone' }" :aria-pressed="state === 'everyone'" :disabled="busy" data-testid="changers-everyone" @click="choose('everyone')">{{ S.rules.everyone }}</button>
+          <button type="button" :class="{ active: state === 'chosen' }" :aria-pressed="state === 'chosen'" :disabled="busy" data-testid="changers-chosen" @click="choose('chosen')">{{ S.rules.chosen }}</button>
+        </div>
+        <span v-else class="device-state" data-testid="changers-anyone">{{ state === 'everyone' ? S.rules.everyone : S.rules.chosen }}</span>
       </div>
-      <p v-else-if="state === 'everyone'" class="menu-facts" data-testid="changers-anyone">{{ S.rules.anyone }}</p>
       <template v-if="state === 'chosen'">
         <ul class="menu-devices changers-list" data-testid="changers-list">
           <li v-for="p in people.people" :key="p.id" :data-testid="`changer:${p.name ?? p.id}`">
@@ -65,10 +69,12 @@ function setChanges(p: PeopleInfo['people'][number], may: boolean) {
       </template>
     </template>
     <ErrorBanner v-if="error" :error="error" inline />
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.changers .segmented { align-self: flex-start; justify-self: start; width: max-content; margin-bottom: var(--sp-8); }
+.changers { display: grid; gap: var(--sp-8); }
+.changers-row { display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; justify-content: space-between; }
+.changers .segmented { width: max-content; }
 .changers-list .check { display: flex; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); margin-left: auto; }
 </style>

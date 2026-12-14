@@ -49,7 +49,8 @@ nothing anywhere; merges are made again by every device that brings them in, so 
 change past the rules. How every device works the policy out, and how it travels between them, is in [The policy](Policy.md).
 
 **Who can change things** ([0508](../decisions/0508-people-who-only-read.md)): everyone in the workspace, or
-only the people an admin chooses, at the top of Workspace settings' **Permissions**. Choosing changes no
+only the people an admin chooses, the first row of Workspace settings' **Permissions** (the whole workspace's say on
+editing, beside the line on who reads it), with **Groups** beneath. Choosing changes no
 one's say at once (everyone in it then is ticked); an admin unticks whoever should only read, and an invite
 link says **Read and change** or **Only read** for whoever joins by it. Someone who only reads sees
 everything and comments, as theirs, but whatever they change reaches no one else; each document is marked
@@ -220,7 +221,8 @@ settings, **Leave this workspace…** takes you out (everyone is told, and the f
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
 blocked from here, as it signs with the same key. A computer removed from its workspace, or one waiting for its owner
-to begin it again, has **Join again…** beside the message in People: the new invite link it is sent goes there, a link
+to begin it again, has **Join again…** beside the message in People (not where the start it waits on was yours, as
+there People says Kuraa no longer counts you its owner and offers **Claim ownership…** alone): the new invite link it is sent goes there, a link
 for that workspace alone. It joins into a new folder, which takes the removed copy's place in the list, the old folder
 left where it is; a link for the workspace begun again goes on in the same folder, unless this copy was removed, which
 joins into a new folder all the same ([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way

@@ -29,8 +29,8 @@ export function seal(key: Buffer, value: unknown, name: string): string {
 }
 
 /**
- * What was sealed as `name`, or null where it cannot be opened with this key (another's, changed, sealed as something
- * else, or sealed before 0298 bound it to its name: `v1`, sealed again by the computer it was given to).
+ * What was sealed as `name`, or null where it cannot be opened with this key (another's, changed, or sealed as
+ * something else).
  */
 export function unseal(key: Buffer, text: string, name: string): unknown {
   const [v, iv, tag, sealed] = text.split('.');
@@ -55,6 +55,3 @@ export function unsealAny(keys: readonly Buffer[], text: string, name: string): 
   }
   return null;
 }
-
-/** Whether what is sealed was sealed before 0298, unbound to its name: to be sealed again. */
-export const sealedBefore = (text: string): boolean => text.startsWith('v1.');

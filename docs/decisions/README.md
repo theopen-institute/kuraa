@@ -672,7 +672,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0737](0737-a-start-not-to-follow-let-go.md) | A fresh start not to follow, let go of | done |
 | [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done; changed by [0740](0740-lost-identity-tidied.md) |
 | [0740](0740-lost-identity-tidied.md) | A lost identity, tidied: one Found again, no claim | done |
-| [0742](0742-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | proposed |
+| [0742](0742-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided |
 
 ## Hosts, hubs and servers
 
@@ -966,4 +966,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0601](0601-a-notes-app-on-kuraas-sync.md) | A notes app on Kuraa's sync | in progress |
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
 | [0635](0635-the-windows-shared-state-shellstate.md) | The window's shared state, `ShellState`, taken by composables one at a time | in progress |
-| [0742](0742-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | proposed |
+| [0742](0742-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided |

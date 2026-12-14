@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: decided
 area: people
 changes: [0073, 0576, 0578, 0709]
 ---
@@ -9,7 +9,7 @@ changes: [0073, 0576, 0578, 0709]
 release): *a small signer, apart from the host, holds a device's and an identity's keys (the space keys too) and signs
 or opens only what it is asked for, so that a fault in the host, a component or a runner cannot copy a key. How it is
 asked, and what it shows before signing, is for its step.* This record is that step's: where the signer runs, what it
-holds, how it is asked, what it shows. Proposed, for the owner to decide (*Not decided*, below).
+holds, how it is asked, what it shows. Decided by the owner, 2026-12-14, on the recommendations (*Decided*, below).
 
 ## Where it stands
 
@@ -96,29 +96,31 @@ signer refuses. So what it is asked, and what it shows before signing, are what 
    host's own, as now; a lint rule that no secret key is read outside it. Nothing changes in what Kuraa does.
 2. **The desktop app's signer**, in Rust: Ed25519, the box (X25519 sealed boxes), XChaCha20-Poly1305 and HKDF as
    libsodium makes them, checked against the host's by shared test vectors. The host stops reading keys from the store.
-3. **The servers' and the command line's signer**, a process of its own (*Not decided*, 1).
+3. **The servers' and the command line's signer**, a process of its own, the app's Rust built as a program (*Decided*, 1).
 4. **The iPhone's**, in the app's native code.
 5. **The identity's words** made by the signer, and the log of what the device signed in Settings › You.
 
 With 0073's release, as its *Decided* 8 says.
 
-## Not decided
+## Decided
 
-1. **The servers' signer in Rust or in Node.** Rust: the desktop app's own code, built as a program of its own for each
-   platform the server's archives already are ([0492](0492-smaller-downloads.md)); one implementation of every ask, small,
-   with no script engine to fault. Node: a child running only the signer's script, nothing new to build or ship, but a
-   second implementation beside the app's. *Recommended: Rust.*
-2. **The space keys inside the signer, or given to the host.** Inside, every block of every pack log crosses the pipe
-   (1 MiB at a time, on the same machine). Given to the host, a fault copies each epoch key, which then reads that
-   space's packs on every carrier until its next epoch, though the fault is mended. The files are plain on the device
-   either way, so it matters only for what comes after a fault, and that is what a signer is for. *Recommended: inside.*
-3. **Whether the device's asks are ever shown.** A burst of an unusual kind (many policy operations, say) could ask the
-   person first. *Recommended: not now; the log first, and a rule once it shows what a burst looks like.*
-4. **A signer inside the host where there is no app** (development and tests). *Recommended: yes, said to be one, as the
-   key store's absence is said today.*
+The owner, 2026-12-14, of the four questions the proposal left open: *"use those recommendations"*.
+
+1. **The servers' signer in Rust:** the desktop app's own code, built as a program of its own for each platform the
+   server's archives already are ([0492](0492-smaller-downloads.md)); one implementation of every ask, small, with no
+   script engine to fault. Not Node, which would have been a second implementation beside the app's.
+2. **The space keys inside the signer:** every block of every pack log is sealed and opened through it (1 MiB at a time,
+   on the same machine), so that a fault cannot copy an epoch key, which would read that space's packs on every carrier
+   until its next epoch, though the fault were mended.
+3. **The device's asks not shown, for now:** the log first, and a rule for a burst of an unusual kind once the log
+   shows what one looks like (*Later*).
+4. **A signer inside the host where there is no app** (development and tests), said to be one, as the key store's
+   absence is said today.
 
 ## Later
 
+- A rule for the device's asks: a burst of an unusual kind asking the person first, once the log shows what one looks
+  like (*Decided*, 3).
 - The settings keys and credentials in the signer, the host asking it to open each as it needs it.
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's
   secret stream.

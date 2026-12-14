@@ -187,14 +187,14 @@ test('makes a new identity in the place of one lost for good, which takes your c
     await page.goto(`${hub.url}/?token=tok&name=Ada`);
     await expect(page.getByTestId('no-workspace')).toBeVisible();
 
-    // Settings › You: something wrong with your identity, asked in turn (0753): no device keeping it, no recovery key.
+    // Settings › You: something wrong with your identity, asked in a dialog (0753, 0759): lost for good.
     await openYourSettings(page);
-    const trouble = page.getByTestId('account-lost');
-    await trouble.locator('summary').click();
-    await trouble.getByTestId('trouble-device-no').click();
-    await trouble.getByTestId('trouble-key-no').click();
-    await trouble.getByTestId('account-lost-for-good').getByTestId('make-new-in-place').click();
-    await page.getByTestId('ask').getByRole('button', { name: 'Sign out and make a new one' }).click();
+    await page.getByTestId('account-lost').click();
+    const trouble = page.getByTestId('trouble-dialog');
+    await trouble.getByTestId('trouble-lost').check();
+    await trouble.getByTestId('trouble-next').click();
+    await expect(trouble.getByTestId('account-lost-for-good')).toBeVisible();
+    await trouble.getByTestId('make-new-in-place').click();
 
     // The welcome, for the new identity; Ada kept.
     const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });

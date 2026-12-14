@@ -56,7 +56,7 @@ type Decided = { places?: [string, string, 'admin' | 'member'][]; keyName?: stri
 
 /**
  * Where to seal for one person (Identity.sealing): their devices' box keys and X-Wing keys as their identity named them,
- * what to seal to each device (its X-Wing key where named, else its box key: 0753), and their backup key.
+ * what to seal to each device (its X-Wing key where named, else its box key: 0755), and their backup key.
  */
 export interface Sealing {
   boxes: string[];
@@ -534,7 +534,7 @@ export class Identity {
   /**
    * Where to seal for each person (0073, step 2), by their identity's ID: the box key each of their signing keys is
    * stated with now (0702: a statement as a device names it, never the device's own word), the X-Wing key their identity
-   * named for it (0753), and for each key the one to seal to (`seals`: its X-Wing key where named, else its box key);
+   * named for it (0755), and for each key the one to seal to (`seals`: its X-Wing key where named, else its box key);
    * and the backup key their log names (backupKey.ts; null: none). And whose each signing key is now: a key cut or
    * revoked is no one's; what to seal to each key (`sealOfKey`), and the box key each is stated with (`boxOfKey`).
    */
@@ -686,12 +686,12 @@ export class Identity {
     return this.keyRecords.vouchFrom(v, key);
   }
 
-  /** Say, in this workspace, a device's X-Wing key as its identity named it (0753: keyRecords.ts). */
+  /** Say, in this workspace, a device's X-Wing key as its identity named it (0755: keyRecords.ts). */
   xwingNamed(statement: XwingStatement): Promise<void> {
     return this.keyRecords.xwingNamed(statement);
   }
 
-  /** The latest statement this workspace has naming `xwing` for `key` (0753: keyRecords.ts). */
+  /** The latest statement this workspace has naming `xwing` for `key` (0755: keyRecords.ts). */
   xwingSaid(key: string, xwing: string): Promise<XwingStatement | null> {
     return this.keyRecords.xwingSaid(key, xwing);
   }

@@ -133,13 +133,13 @@ export const statementText = (key: string, person: string, name: string, box: st
   signedText('kuraa-device-2', key, person, name, box, keyName ?? '', server ?? '', String(n));
 
 /**
- * What a computer's signing key signs to say its X-Wing key (0753: ML-KEM-768 with X25519, hex) is where to seal to it
+ * What a computer's signing key signs to say its X-Wing key (0755: ML-KEM-768 with X25519, hex) is where to seal to it
  * against a quantum computer: its own word, which alone names nothing (0708), carried in its identity's statement.
  */
 export const xwingKeyText = (key: string, xwing: string) => signedText('kuraa-xwing-key', key, xwing);
 
 /**
- * What a person's identity signs to name a device's X-Wing key (0753), as its statement names its box key (0708): the
+ * What a person's identity signs to name a device's X-Wing key (0755), as its statement names its box key (0708): the
  * device's signing key, the person, the X-Wing key, a number (`n`, as a statement's, 0713: the latest counts), and the
  * device's own word for it (xwingKeyText, its signature), which the identity's signer checks before it signs, so that it
  * names no X-Wing key the device did not say.

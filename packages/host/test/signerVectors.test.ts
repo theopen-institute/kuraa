@@ -46,7 +46,7 @@ describe('the signers’ shared vectors (0743, step 2)', () => {
     for (const o of v.opens) expect(s.open(v.keys.box.publicKey, b(o.sealed))?.toString('hex') ?? null).toBe(o.plain);
   });
 
-  it('opens what was sealed xwing-1 to its X-Wing key, and nothing else (0753)', () => {
+  it('opens what was sealed xwing-1 to its X-Wing key, and nothing else (0755)', () => {
     const s = held();
     for (const o of v.xwingOpens) expect(s.open(v.keys.xwing.publicKey, b(o.sealed))?.toString('hex') ?? null).toBe(o.plain);
     // Sealed here, as the host seals to another device: opened by its key alone, and a byte changed, not at all.
@@ -71,7 +71,7 @@ describe('the signers’ shared vectors (0743, step 2)', () => {
     const { workspace: w, space, later, earlier, block } = v.space;
     expect(s.lockboxOpen(v.keys.box.publicKey, b(later.lockbox), w, 'elsewhere', later.id)).toBe(false);
     expect(s.lockboxOpen(v.keys.box.publicKey, b(later.lockbox), w, space, later.id)).toBe(true);
-    // Sealed xwing-1 to the X-Wing key (0753): opened alike, and sealed so by the signer again.
+    // Sealed xwing-1 to the X-Wing key (0755): opened alike, and sealed so by the signer again.
     const x = held();
     expect(x.lockboxOpen(v.keys.xwing.publicKey, b(later.xwingLockbox), w, 'elsewhere', later.id)).toBe(false);
     expect(x.lockboxOpen(v.keys.xwing.publicKey, b(later.xwingLockbox), w, space, later.id)).toBe(true);

@@ -237,7 +237,7 @@ describe('records a device makes about itself', () => {
     expect((await id.records()).filter((r) => r.kind === 'key-event')).toHaveLength(1);
   });
 
-  it('a device’s X-Wing key named by its identity, with the device’s own word for it, and only so (0753)', async () => {
+  it('a device’s X-Wing key named by its identity, with the device’s own word for it, and only so (0755)', async () => {
     const made = await createPerson('Ada', join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json'));
     const { id } = repo();
     await id.found();

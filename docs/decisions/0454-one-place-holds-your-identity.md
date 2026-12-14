@@ -6,7 +6,7 @@ changes: [0035, 0171, 0206, 0376, 0433, 0435, 0442]
 # 0454 · One place holds your identity; every other device is vouched for
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0533](0533-a-server-and-its-browsers-one-row.md), [0550](0550-a-browser-named-in-its-vouch.md), [0655](0655-the-settings-key-said-by-your-computers.md), [0660](0660-the-settings-key-kept.md), [0702](0702-one-holder-and-devices.md), [0708](0708-four-holes-in-the-identity-closed.md), [0748](0748-pairing-words-found-when-typed.md) and [0753](0753-sealed-to-devices-against-a-quantum-computer.md).
+> Changed by [0533](0533-a-server-and-its-browsers-one-row.md), [0550](0550-a-browser-named-in-its-vouch.md), [0655](0655-the-settings-key-said-by-your-computers.md), [0660](0660-the-settings-key-kept.md), [0702](0702-one-holder-and-devices.md), [0708](0708-four-holes-in-the-identity-closed.md), [0748](0748-pairing-words-found-when-typed.md) and [0755](0755-sealed-to-devices-against-a-quantum-computer.md).
 <!-- /made -->
 
 Changes [0035](0035-identities-and-signing-keys.md) (the identity taken to another computer), [0171](0171-pairing-words.md)

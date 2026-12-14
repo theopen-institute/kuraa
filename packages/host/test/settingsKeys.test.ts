@@ -423,9 +423,9 @@ describe('the settings key among your computers', () => {
     expect(entry).toMatchObject({ box, by: hex(sa) });
   });
 
-  // 0753: sealed to box keys while a computer of yours says no X-Wing key (a Kuraa from before, which would seal it again
+  // 0755: sealed to box keys while a computer of yours says no X-Wing key (a Kuraa from before, which would seal it again
   // to the box); once each says one your identity named, made anew once and sealed to those alone; one not named yet waited for.
-  it('seals to X-Wing keys once every computer of yours says one named, made anew once to be (0753)', async () => {
+  it('seals to X-Wing keys once every computer of yours says one named, made anew once to be (0755)', async () => {
     const s = store();
     const [a, b] = [temp(), temp()];
     const [sa, sb] = [crypto.keyPair(), crypto.keyPair()];

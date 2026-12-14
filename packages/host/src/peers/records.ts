@@ -103,7 +103,7 @@ export interface MemberRecord {
    */
   n?: number;
   /**
-   * xwing (0753): the device's X-Wing key (ML-KEM-768 with X25519, hex), as its identity named it (`proof`:
+   * xwing (0755): the device's X-Wing key (ML-KEM-768 with X25519, hex), as its identity named it (`proof`:
    * xwingStatementMessage, numbered `n`) and the device said it (`keyProof`: xwingKeyMessage, by the key, `subject`).
    * Where to seal to it against a quantum computer; an older device knows no such kind, and seals as before.
    */
@@ -173,7 +173,7 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const keyName = r.keyName !== undefined ? ['keyName', r.keyName, r.server ?? '', r.keyNameProof ?? ''] : [];
   // A statement's or binding's number (0713), likewise.
   const n = r.n !== undefined ? ['n', r.n] : [];
-  // A device's X-Wing key (0753), likewise.
+  // A device's X-Wing key (0755), likewise.
   const xwing = r.xwing !== undefined ? ['xwing', r.xwing] : [];
   return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...box, ...lost, ...writer, ...encryption, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing));
 }
@@ -199,9 +199,9 @@ export const vouchMessage = (key: string, person: string, name: string, held = f
 /** A device's statement (0713): what a person's identity signs, numbered, to say a key is one of its person's devices, with its box key, key name and server device. */
 export const statementMessage = (key: string, person: string, name: string, box: string, keyName: string | undefined, server: string | undefined, n: number) =>
   Buffer.from(statementText(key, person, name, box, keyName, server, n));
-/** What a device's signing key signs to say its X-Wing key (0753). */
+/** What a device's signing key signs to say its X-Wing key (0755). */
 export const xwingKeyMessage = (key: string, xwing: string) => Buffer.from(xwingKeyText(key, xwing));
-/** What a person's identity signs to name a device's X-Wing key (0753), with the device's own word for it. */
+/** What a person's identity signs to name a device's X-Wing key (0755), with the device's own word for it. */
 export const xwingStatementMessage = (key: string, person: string, xwing: string, n: number, keyProof: string) => Buffer.from(xwingStatementText(key, person, xwing, n, keyProof));
 /**
  * What the identity's proof of a vouch signs (0713): its statement, where numbered; else 0702's statement or the vouch
@@ -277,7 +277,7 @@ export const shortKey = (r: MemberRecord) => hashing('sha256').update(recordKey(
 export const FUTURE_MS = 10 * 60_000;
 
 const linkId = z.string().regex(/^[0-9a-f]{16}$/);
-/** An X-Wing key (0753): its public half, 1216 bytes, hex. */
+/** An X-Wing key (0755): its public half, 1216 bytes, hex. */
 const xwingKey = z.string().regex(/^[0-9a-f]{2432}$/);
 const policyHeads = z.array(hexKey).max(1000);
 /**
@@ -309,7 +309,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: identityKey, proof: signature, name: freeField, keyProof: signature, held: z.literal(true).optional(), box: hexKey.optional(), keyName: freeField.optional(), server: hexKey.optional(), keyNameProof: signature.optional(), n: z.int().positive().optional() })
     .refine((r) => (r.server === undefined || r.keyName !== undefined) && !(r.held && r.box !== undefined)
       && (r.n !== undefined ? r.box !== undefined && r.keyNameProof === undefined : (r.keyName === undefined) === (r.keyNameProof === undefined))),
-  // A device's X-Wing key named by its identity (0753), with the device's own word for it.
+  // A device's X-Wing key named by its identity (0755), with the device's own word for it.
   anyRecord.extend({ kind: z.literal('xwing'), person: hexKey, personKey: identityKey, proof: signature, keyProof: signature, xwing: xwingKey, n: z.int().positive() }),
   anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional() }),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
@@ -347,7 +347,7 @@ export function readRecord(v: unknown): MemberRecord | null {
     if (!proven(vouchProofMessage(rec.subject, { ...rec, person: rec.person!, name: rec.name! }), rec.personKey!) || !proven(m, rec.subject, rec.keyProof)) return null;
     if (rec.n === undefined && rec.keyName !== undefined && !proven(keyNameMessage(rec.subject, rec.person!, rec.keyName, rec.server), rec.personKey!, rec.keyNameProof)) return null;
   }
-  // Named by the identity, said by the key itself (0753).
+  // Named by the identity, said by the key itself (0755).
   if (kind === 'xwing' && (!proven(xwingStatementMessage(rec.subject, rec.person!, rec.xwing!, rec.n!, rec.keyProof!), rec.personKey!) || !proven(xwingKeyMessage(rec.subject, rec.xwing!), rec.subject, rec.keyProof))) return null;
   if (kind === 'continues' && !proven(continuesMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
   if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!, rec.contests === true), rec.signer!)) return null;

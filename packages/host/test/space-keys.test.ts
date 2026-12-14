@@ -55,7 +55,7 @@ function policyWith(...ops: PolicyOp[]): Policy {
 
 /**
  * A device of a person (none: a server's): its signing key, its box key, its X-Wing key where its identity named one
- * (0753), whether it carries in a sealed workspace, and its keyring.
+ * (0755), whether it carries in a sealed workspace, and its keyring.
  */
 interface Device {
   of: ReturnType<typeof person> | null;
@@ -286,7 +286,7 @@ describe('a space’s keys', () => {
     expect(await bos.ring.open(SPACE, next.epoch)).toEqual(next.key);
   });
 
-  it('are sealed xwing-1 to a device whose X-Wing key its identity named, X25519 to one with none; each opens its own (0753)', async () => {
+  it('are sealed xwing-1 to a device whose X-Wing key its identity named, X25519 to one with none; each opens its own (0755)', async () => {
     world.devices = [];
     world.sealed = false;
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
@@ -315,7 +315,7 @@ describe('a space’s keys', () => {
     expect(await bos.ring.open(SPACE, next.epoch)).toEqual(next.key);
   });
 
-  it('kept by carriers in a sealed workspace: epochs and xwing-1 lockboxes, never X25519 ones, given back to a reader who missed them (0753)', async () => {
+  it('kept by carriers in a sealed workspace: epochs and xwing-1 lockboxes, never X25519 ones, given back to a reader who missed them (0755)', async () => {
     world.devices = [];
     world.sealed = true;
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });

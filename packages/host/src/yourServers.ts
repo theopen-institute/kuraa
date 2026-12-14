@@ -460,7 +460,7 @@ export class YourServers {
 
   /**
    * Your server device on a server of yours opened by this device (0073, step 4b; its Decided, 7): the server device's key
-   * as sealed for this device's box key asked for (to its X-Wing key, where its identity named one: 0753), opened here, and
+   * as sealed for this device's box key asked for (to its X-Wing key, where its identity named one: 0755), opened here, and
    * given back for it to start with, for a while; until when.
    */
   async openDevice(serverKey: string): Promise<{ until: number }> {

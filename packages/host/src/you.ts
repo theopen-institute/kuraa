@@ -692,7 +692,7 @@ export interface StoredKeys {
   sealedFor: Record<string, SealedFor>;
   /**
    * Each computer's box key, by its signing key, with that key's signature over it; and its X-Wing key with its word for
-   * it (0753: xwingKeyMessage), where it says one, which your identity's holder names (xwingNamed.ts). A Kuraa from
+   * it (0755: xwingKeyMessage), where it says one, which your identity's holder names (xwingNamed.ts). A Kuraa from
    * before reads the box alone.
    */
   boxes: Record<string, BoxSaid>;
@@ -705,7 +705,7 @@ export interface StoredKeys {
   anewAt: number;
 }
 
-/** A computer's box key in your settings, and its X-Wing key where it says one (0753). */
+/** A computer's box key in your settings, and its X-Wing key where it says one (0755). */
 export interface BoxSaid {
   box: string;
   proof: string;
@@ -715,7 +715,7 @@ export interface BoxSaid {
 
 const XWING_KEY = /^[0-9a-f]{2432}$/;
 
-/** What the settings key may be sealed to (SealedFor's box): a box key, or an X-Wing key (0753). */
+/** What the settings key may be sealed to (SealedFor's box): a box key, or an X-Wing key (0755). */
 const sealedToKey = (v: unknown): v is string => isHexKey(v) || (typeof v === 'string' && XWING_KEY.test(v));
 
 /** What the settings key sealed to a computer may be, as text: to an X-Wing key, about 1.6 KB. */
@@ -737,7 +737,7 @@ export interface AnewEntry {
 
 /**
  * The settings key sealed to one computer: its id and what was sealed; since 0655 the box it was sealed to, and the
- * signing key that sealed it with its signature (sealedForText). One from before has none of these three. Since 0753 the
+ * signing key that sealed it with its signature (sealedForText). One from before has none of these three. Since 0755 the
  * "box" may be the computer's X-Wing key (2432 hex), what is sealed `xwing-1`: a Kuraa from before reads none such.
  */
 export interface SealedFor {

@@ -14,7 +14,7 @@
 //   - `server-device`: a server made one of your devices (its requests, and the key it gives vouched for: not known
 //     before it is given);
 //   - `own` (any act that declares nothing more): nothing besides.
-// And in any act, a device of yours' X-Wing key named (0753: `kuraa-xwing`), where the statement carries that device's
+// And in any act, a device of yours' X-Wing key named (0755: `kuraa-xwing`), where the statement carries that device's
 // own word for it, its signing key's signature, which is checked here: the identity names no X-Wing key a device did
 // not say, so nothing but a device's own key gives it one.
 import crypto from 'hypercore-crypto';
@@ -35,7 +35,7 @@ const XWING = /^[0-9a-f]{2432}$/;
 const SIGNATURE = /^[0-9a-f]{128}$/;
 
 /**
- * Whether an X-Wing statement's fields (0753: kind, key, person, X-Wing key, number, the key's word) carry the device's
+ * Whether an X-Wing statement's fields (0755: kind, key, person, X-Wing key, number, the key's word) carry the device's
  * own word for its X-Wing key: its signing key's (Ed25519) signature over xwingKeyText.
  */
 export function xwingSaidByKey(f: readonly string[]): boolean {

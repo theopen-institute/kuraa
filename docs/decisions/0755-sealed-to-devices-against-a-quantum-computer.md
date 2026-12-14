@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0073, 0454, 0655]
 ---
-# 0753 · Sealed to devices against a quantum computer, so carriers can keep lockboxes
+# 0755 · Sealed to devices against a quantum computer, so carriers can keep lockboxes
 
 [0073](0073-encrypted-spaces.md)'s step 6 made every computer of a sealed workspace a carrier of the spaces it does not
 read. Building it showed a limit: a reader opens what a carrier holds only with the space's key, and that key reaches it

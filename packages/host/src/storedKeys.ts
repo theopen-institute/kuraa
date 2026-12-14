@@ -27,10 +27,10 @@ import { hold, signer, type HeldKey, type KeyKind, type SignerBackend } from './
 /** The name in the key store of a key kept in `file` (beside its person's): `<prefix><kind>/<id>`, or `<prefix><kind>`. */
 export const storeName = (file: string, kind: string, id?: string): string => `${keyStorePlace(file)?.prefix ?? ''}${kind}${id ? `/${storeId(id)}` : ''}`;
 
-/** A public key as a store names it: an X-Wing one (0753) by its first 64 hex digits, as the whole is longer than some stores take. */
+/** A public key as a store names it: an X-Wing one (0755) by its first 64 hex digits, as the whole is longer than some stores take. */
 const storeId = (pub: string): string => pub.slice(0, 64);
 
-/** A public half as a key file says it: 64 hex digits, or an X-Wing key's 2,432 (0753). */
+/** A public half as a key file says it: 64 hex digits, or an X-Wing key's 2,432 (0755). */
 const PUBLIC_TEXT = /^(?:[0-9a-f]{64}|[0-9a-f]{2432})$/;
 
 /** A short digest of what is kept, to tell one version of it from another without saying it. */
@@ -280,7 +280,7 @@ export async function forgetKeyFile(file: string): Promise<void> {
  */
 function heldBy(file: string, kind: KeyKind): { store: Required<Pick<KeyStoreService, 'hold' | 'make'>> & KeyStoreService; log: (m: string) => void } | null {
   if (signer().kind === 'in-host') return null;
-  // An X-Wing key where the store holds none (0753: before platform.keyStore 1.3, the iPhone's): kept as before 0743.
+  // An X-Wing key where the store holds none (0755: before platform.keyStore 1.3, the iPhone's): kept as before 0743.
   if (kind === 'xwing' && !keyStoreHoldsXwing()) return null;
   const ks = systemKeyStore(file);
   return ks?.store.hold && ks.store.make ? (ks as { store: Required<Pick<KeyStoreService, 'hold' | 'make'>> & KeyStoreService; log: (m: string) => void }) : null;

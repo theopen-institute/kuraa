@@ -174,7 +174,7 @@ export class KeyRecords {
   }
 
   /**
-   * Say, in this workspace, a device's X-Wing key as its identity named it (0753): any of its person's devices may, and
+   * Say, in this workspace, a device's X-Wing key as its identity named it (0755): any of its person's devices may, and
    * any member passes it on. Not where it has it, or a later statement by the same identity key.
    */
   async xwingNamed(s: XwingStatement): Promise<void> {
@@ -184,7 +184,7 @@ export class KeyRecords {
     await this.ctx.decide('xwing', s.key, { person: s.person, personKey: s.personKey, proof: s.proof, keyProof: s.keyProof, xwing: s.xwing, n: s.n });
   }
 
-  /** The latest statement this workspace has naming `xwing` for `key` (0753), by any identity key; null where none. */
+  /** The latest statement this workspace has naming `xwing` for `key` (0755), by any identity key; null where none. */
   async xwingSaid(key: string, xwing: string): Promise<XwingStatement | null> {
     if (!(await this.ctx.workspace())) return null;
     let best: XwingStatement | null = null;

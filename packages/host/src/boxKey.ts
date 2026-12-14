@@ -48,7 +48,7 @@ export async function boxKeys(person = personFile()): Promise<HeldKey> {
   return heldPair(boxFile(person), BOX, 'box', makeBox);
 }
 
-/** Where this computer's X-Wing key is kept (0753), beside its box key. */
+/** Where this computer's X-Wing key is kept (0755), beside its box key. */
 export const xwingFile = (person = personFile()) => join(dirname(person), 'xwing.json');
 
 /** An X-Wing key pair from its secret (a seed of 32 bytes, hex), its public half made from it; null where it is not one. */
@@ -62,7 +62,7 @@ function xwingFromSecret(secret: unknown): SecretPair | null {
 const XWING: StoredPair = { kind: 'xwing', pair: xwingFromSecret, damaged: 'replace' };
 
 /**
- * This computer's X-Wing key (0753: ML-KEM-768 with X25519, what is sealed to it safe from a quantum computer), made the
+ * This computer's X-Wing key (0755: ML-KEM-768 with X25519, what is sealed to it safe from a quantum computer), made the
  * first time it is asked for, held by the signer. Kept in the app's key store where it holds X-Wing keys (1.3), by the
  * signer program in its file on a server, else as box keys were before 0743 (its secret read here, given to the signer).
  */
@@ -89,7 +89,7 @@ export function sealTo(boxPublic: Buffer, plain: Buffer): string {
 }
 
 /**
- * `plain` sealed to a key (hex): a box key, as sealTo; an X-Wing key (0753), `xwing-1` (signerCore.ts, xwingSeal); as
+ * `plain` sealed to a key (hex): a box key, as sealTo; an X-Wing key (0755), `xwing-1` (signerCore.ts, xwingSeal); as
  * text either way. Opened by openSealedTo with the key's own pair, whichever it is.
  */
 export function sealToKey(key: string, plain: Buffer): string {

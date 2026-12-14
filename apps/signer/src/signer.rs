@@ -38,7 +38,7 @@ impl Role {
     }
 }
 
-/// What a key is for: signing (Ed25519), or opening what was sealed to it: an X25519 box key, or an X-Wing one (0753:
+/// What a key is for: signing (Ed25519), or opening what was sealed to it: an X25519 box key, or an X-Wing one (0755:
 /// ML-KEM-768 with X25519, against a quantum computer).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -76,14 +76,14 @@ pub const TAG: usize = 16;
 pub const KEY: usize = 32;
 pub const SEAL: usize = 48;
 
-/// X-Wing's sizes (0753): its public key, and its ciphertext; `xwing-1`'s overhead, the ciphertext, a nonce and a tag.
+/// X-Wing's sizes (0755): its public key, and its ciphertext; `xwing-1`'s overhead, the ciphertext, a nonce and a tag.
 pub const XWING_PUBLIC: usize = x_wing::ENCAPSULATION_KEY_SIZE;
 pub const XWING_CT: usize = x_wing::CIPHERTEXT_SIZE;
 pub const XWING_SEAL: usize = XWING_CT + NONCE + TAG;
 /// What `xwing-1` binds to what it seals (its associated data): the host's xwing.ts says the same.
 const XWING_AD: &[u8] = b"kuraa-xwing-1";
 
-/// `plain` sealed `xwing-1` to an X-Wing public key (0753): X-Wing's ciphertext, then a nonce, then `plain` sealed with
+/// `plain` sealed `xwing-1` to an X-Wing public key (0755): X-Wing's ciphertext, then a nonce, then `plain` sealed with
 /// XChaCha20-Poly1305 under the secret X-Wing gives both ends. As xwing.ts's xwingSeal.
 pub fn xwing_seal(public: &[u8], plain: &[u8]) -> Result<Vec<u8>, Refused> {
     let key = x_wing::EncapsulationKey::try_from(public).map_err(|_| Refused("Not sealed: not an X-Wing key.".into()))?;
@@ -332,7 +332,7 @@ impl Signer {
         self.signed.json()
     }
 
-    /// What was sealed to a box key, opened: None where it does not open. An X-Wing key's, sealed `xwing-1` (0753).
+    /// What was sealed to a box key, opened: None where it does not open. An X-Wing key's, sealed `xwing-1` (0755).
     pub fn open(&self, box_key: &str, sealed: &[u8]) -> Option<Vec<u8>> {
         if is_xwing(box_key) {
             return xwing_open(self.xwings.get(box_key)?, sealed);
@@ -380,7 +380,7 @@ impl Signer {
         self.held(workspace, space, earlier, &opened)
     }
 
-    /// An epoch's key sealed for a box key (hex): libsodium's sealed box; for an X-Wing key, `xwing-1` (0753).
+    /// An epoch's key sealed for a box key (hex): libsodium's sealed box; for an X-Wing key, `xwing-1` (0755).
     pub fn lockbox_seal(&self, epoch: &str, for_key: &str) -> Result<Vec<u8>, Refused> {
         let key = self.epoch(epoch)?;
         if is_xwing(for_key) {

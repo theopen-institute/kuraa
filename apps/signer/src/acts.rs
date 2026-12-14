@@ -8,7 +8,7 @@
 // the identity, its move to the key moved to; `remove` a device, its key's revocation and the server keeping the
 // identity told of it; `server`, a request to one of your servers as you; `server-device`, a server made one of your
 // devices (its requests, and the key it gives vouched for, not known before it is given); `own`, nothing besides. And in
-// any act, a device of yours' X-Wing key named (0753: `kuraa-xwing`), where the statement carries that device's own word
+// any act, a device of yours' X-Wing key named (0755: `kuraa-xwing`), where the statement carries that device's own word
 // for it, its signing key's signature, checked here: the identity names no X-Wing key a device did not say.
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde_json::Value;

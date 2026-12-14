@@ -3,7 +3,7 @@
 // Code that only carries what an older version made, or an older device says, across to how it is now (a record read in
 // its old form, a key made again, a statement asked for once) is marked where it begins, in a comment:
 //
-//   // TRANSITION(0753, until 0.32): devices from before 0.30 have their X-Wing keys named at the next act.
+//   // TRANSITION(0755, until 0.32): devices from before 0.30 have their X-Wing keys named at the next act.
 //
 // the record that made the change, and the version from which it may go (by default two minor versions after the one it
 // came in). Where a transition is more than one place, each place is marked; where it is a block, the marker is on its

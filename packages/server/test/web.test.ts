@@ -304,7 +304,7 @@ describe('a server’s web side (0170)', () => {
     expect(sealedCopy.includes('only in her copy')).toBe(false);
     await expect(s.web!.serverDevices.open(serverDevice)).rejects.toThrow(/sealed/);
     // Opened by a computer of hers, no browser (0073, step 4b): its key, sealed for her computer's box key as it stopped
-    // (to the X-Wing key her identity named for it: 0753), asked for as that computer, opened there, and given back for
+    // (to the X-Wing key her identity named for it: 0755), asked for as that computer, opened there, and given back for
     // it to start with.
     const cyBox = await boxKeys(cyFile);
     const sealedFor = (JSON.parse(readFileSync(join(serverDeviceDir, 'vault.json'), 'utf8')) as { devices?: Record<string, string> }).devices ?? {};

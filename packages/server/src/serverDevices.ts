@@ -903,7 +903,7 @@ export class ServerDevices {
   /**
    * Its vault key sealed for each box key its person's identity names for a device of theirs in its workspaces (0073,
    * step 4b), in place of those it was sealed to before: a device removed since is left out. Sealed to the X-Wing key
-   * their identity named for that device where it named one (0753), safe from a quantum computer; else to the box key.
+   * their identity named for that device where it named one (0755), safe from a quantum computer; else to the box key.
    * Kept by the box key either way, which the device asks by.
    */
   private async sealForDevices(id: string, hub: RunningHub, vault: Buffer): Promise<void> {

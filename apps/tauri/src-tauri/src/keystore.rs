@@ -72,7 +72,7 @@ fn is_recovery(name: &str) -> bool {
 }
 
 /// Whether a name is one of this device's keys the signer holds (`signing/<public key>`, `box/<public key>`, or
-/// `xwing/<its first 64 hex digits>`, 0753, alone or after a person's folder): given to the signer alone, never by `get`.
+/// `xwing/<its first 64 hex digits>`, 0755, alone or after a person's folder): given to the signer alone, never by `get`.
 fn is_held(name: &str) -> Option<Kind> {
     let mut parts = name.rsplit('/');
     let key = parts.next().unwrap_or_default();
@@ -134,7 +134,7 @@ fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presen
                 _ => return Err("Only this device’s signing, box and X-Wing keys are made so.".into()),
             };
             let (public, kept) = signer().lock().unwrap_or_else(|e| e.into_inner()).make(kind);
-            // An X-Wing key by its first 64 hex digits (0753): the whole is longer than some stores take a name.
+            // An X-Wing key by its first 64 hex digits (0755): the whole is longer than some stores take a name.
             let named = format!("{name}{}", public.get(..64).unwrap_or(&public));
             if let Err(e) = entry(&named).and_then(|en| en.set_password(&kept).map_err(|e| e.to_string())) {
                 signer().lock().unwrap_or_else(|e| e.into_inner()).forget(kind, &public);

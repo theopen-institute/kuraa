@@ -70,7 +70,7 @@ function appStore(s: SignerBackend) {
         secret = Buffer.alloc(32);
         sodium.crypto_box_keypair(pub, secret);
       }
-      // An X-Wing key by its first 64 hex digits, as the app's store names it (0753).
+      // An X-Wing key by its first 64 hex digits, as the app's store names it (0755).
       kept.set(`${prefix}${hex(pub).slice(0, 64)}`, hex(secret));
       s.adopt(kind, secret, pub);
       return hex(pub);
@@ -129,7 +129,7 @@ describe('this device’s keys held by the app’s signer (0743, step 2)', () =>
     expect(app.asked).toEqual(['make people/ada/signing/', 'make people/ada/box/']);
   });
 
-  it('makes an X-Wing key in the signer where the store holds them (0753), named by its first 64 hex digits; else kept as before', async () => {
+  it('makes an X-Wing key in the signer where the store holds them (0755), named by its first 64 hex digits; else kept as before', async () => {
     useKeyStore(app.store, () => undefined, true);
     const x = await xwingKeys();
     expect(x.secretKey).toBeUndefined();
@@ -196,7 +196,7 @@ describe('this device’s keys held by the app’s signer (0743, step 2)', () =>
     expect(() => sign('identity', { publicKey: p.publicKey }, 'kuraa-key-name\0x')).toThrow(/no key/);
   });
 
-  it('names X-Wing keys in any act, each with its device’s own word, which the signer checks; asks nothing of its own (0753)', async () => {
+  it('names X-Wing keys in any act, each with its device’s own word, which the signer checks; asks nothing of its own (0755)', async () => {
     const p = await createPerson('Ada');
     const own = hex((await signingKey()).publicKey);
     const ownXwing = hex((await xwingKeys()).publicKey);

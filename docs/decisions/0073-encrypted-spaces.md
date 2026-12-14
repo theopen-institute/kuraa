@@ -5,7 +5,7 @@ area: people
 # 0073 · Sealed spaces: kept and passed on by devices that cannot read them
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md) and [0753](0753-sealed-to-devices-against-a-quantum-computer.md).
+> Changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md) and [0755](0755-sealed-to-devices-against-a-quantum-computer.md).
 <!-- /made -->
 
 **Status: in progress (step 0 built); amended 2026-12-13 after [0702](0702-one-holder-and-devices.md), its questions decided by the
@@ -673,7 +673,7 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    - A reader reads through a carrier only with the space's key, which reaches it from a reader's device alone
      (lockboxes are never given to carriers): one who went away before its lockbox came, or after an epoch made while
      it was away, waits for a reader's device to meet it. The test asks this of its readers first.
-     Lifted by [0753](0753-sealed-to-devices-against-a-quantum-computer.md), built: carriers keep the epochs and the
+     Lifted by [0755](0755-sealed-to-devices-against-a-quantum-computer.md), built: carriers keep the epochs and the
      lockboxes sealed with X-Wing, and pass them on.
    - Nothing new on screen: what a carrier learns is said where servers are, and the cost is the rule's.
 7. **Rooms through a carrier.**
@@ -725,7 +725,7 @@ recommendations"*:
    one would keep nothing the link gives away. Each lockbox says how it is sealed, so that X25519 with ML-KEM can come
    beside it without a break, sealing only the current epoch's key again, as that opens those before. Looked at again
    once the link can be sealed so too.
-   *Changed by [0753](0753-sealed-to-devices-against-a-quantum-computer.md):* with carriers keeping lockboxes at rest
+   *Changed by [0755](0755-sealed-to-devices-against-a-quantum-computer.md):* with carriers keeping lockboxes at rest
    (step 6) and a server device's vault key already so, lockboxes and the rest sealed to devices are sealed with X-Wing
    too, and carriers keep them.
 10. **Your copy on a server that is your device: thrown away as you leave, rebuilt as you return**, from a snapshot

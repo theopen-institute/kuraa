@@ -21,7 +21,7 @@ function signingKey(label: string): { publicKey: Buffer; secretKey: Buffer } {
 }
 const ada = signingKey('ada');
 const device = signingKey('device');
-// Another device of Ada's, whose word names its X-Wing key (0753).
+// Another device of Ada's, whose word names its X-Wing key (0755).
 const phone = signingKey('phone');
 
 function signed(key: { secretKey: Buffer }, message: Buffer): string {
@@ -63,7 +63,7 @@ function sealedTo(publicKey: Buffer, plain: Buffer): Buffer {
   return out;
 }
 
-// An X-Wing key (0753), and what was sealed to it `xwing-1`, its randomness drawn once and kept.
+// An X-Wing key (0755), and what was sealed to it `xwing-1`, its randomness drawn once and kept.
 const xwingSecret = seeded('xwing');
 const xwingPublic = xwingPublicOf(xwingSecret);
 const xwingSealed = (publicKey: Buffer, plain: Buffer, label: string): Buffer =>
@@ -115,7 +115,7 @@ const messages = {
   rotation: nul('kuraa-identity', '1', 'rot', 'id', '2', 'prior', newKey, 'next', '', '0'),
   serverAs: Buffer.concat([Buffer.from('kuraa-server-add/1\0as\0'), seeded('handshake'), Buffer.from('Ada')]),
   policy: nul('kuraa-policy', 'x'),
-  // An X-Wing key named (0753): with the device's own word for it, in any act; with another key's word, in none.
+  // An X-Wing key named (0755): with the device's own word for it, in any act; with another key's word, in none.
   xwingSaid: nul('kuraa-xwing', hex(phone.publicKey), 'id', hex(xwingPublic), '1', signed(phone, nul('kuraa-xwing-key', hex(phone.publicKey), hex(xwingPublic)))),
   xwingNotSaid: nul('kuraa-xwing', hex(phone.publicKey), 'id', hex(xwingPublic), '1', signed(device, nul('kuraa-xwing-key', hex(phone.publicKey), hex(xwingPublic)))),
 };

@@ -121,7 +121,7 @@ describe('one place holds your identity (0454)', () => {
     await expect(moveHere(b)).rejects.toThrow('no key store');
   });
 
-  it('adds a device with its X-Wing key named in the same act, from the request it asks with (0753)', async () => {
+  it('adds a device with its X-Wing key named in the same act, from the request it asks with (0755)', async () => {
     const holder = await createPerson('Ada', a);
     const asked = await requestKey(b);
     const signing = asked.key.publicKey.toString('hex');

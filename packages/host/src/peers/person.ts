@@ -470,7 +470,7 @@ export async function identityKey(p: Person): Promise<SigningKey> {
 }
 
 /**
- * What else is said while the identity's key is held for an act, whatever the act (0753): your devices' X-Wing keys
+ * What else is said while the identity's key is held for an act, whatever the act (0755): your devices' X-Wing keys
  * named (hub-person.ts, nameXwings), which the signer signs only with each device's own word for its key. Each hub adds
  * its own, and takes it away as it closes.
  */
@@ -503,7 +503,7 @@ async function vouchOwn(p: Person, file: string): Promise<void> {
 }
 
 /**
- * This device's X-Wing key named by the identity it keeps in the key store (0753), as its own vouch is (vouchOwn): in any
+ * This device's X-Wing key named by the identity it keeps in the key store (0755), as its own vouch is (vouchOwn): in any
  * act, while the key is held for it; again where the identity's key changed. Said in each workspace (self.ts).
  */
 async function nameOwnXwing(p: Person, file: string): Promise<void> {

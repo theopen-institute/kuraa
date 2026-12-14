@@ -610,7 +610,7 @@ export class Hub {
       opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.sourceOf(e), copyHere: (w, name, copy) => this.copyHere(w, name, copy),
       copyFromDevices: (...a) => this.copyFromDevices(...a), log: (m) => this.log(m),
     });
-    // Your devices' X-Wing keys named in any act, while your identity's key is held for it (0753).
+    // Your devices' X-Wing keys named in any act, while your identity's key is held for it (0755).
     this.stopNamingXwings = whileIdentityHeld(async (p) => void (await this.person.nameXwings(p)));
     this.passing = new HubPass({
       o, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, errors: this.errors,
@@ -2069,7 +2069,7 @@ export class Hub {
 
   /**
    * The box keys of a person's devices, as their identity named them in its statements (0702), in the workspaces here,
-   * each with the key to seal to for it: the X-Wing key their identity named for that device (0753), else the box key.
+   * each with the key to seal to for it: the X-Wing key their identity named for that device (0755), else the box key.
    * Those a server device seals its vault key for, for an ask from a device of theirs (0073, step 4b).
    */
   async sealsOf(person: string): Promise<Map<string, string>> {

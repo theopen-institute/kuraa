@@ -1,4 +1,4 @@
-// A device's X-Wing key named by its identity (0753, step 2b), as its box key is in its statement (0708): the device
+// A device's X-Wing key named by its identity (0755, step 2b), as its box key is in its statement (0708): the device
 // says its X-Wing key with its signing key (xwingKeyMessage, its word), and its person's identity names it (xwingStatement:
 // the word inside what it signs, which its signer checks before signing). Only the statement counts (who.ts, xwings),
 // never the word alone. The statement for this device's own key is kept beside its person's file (`xwing-named.json`)
@@ -12,7 +12,7 @@ import { verifyHex } from './keyKinds.js';
 import { writePrivate } from '../keys.js';
 import { signHex, type SigningKey } from '../signer.js';
 
-/** A device's X-Wing key as its identity named it (0753): what a record of kind `xwing` carries. */
+/** A device's X-Wing key as its identity named it (0755): what a record of kind `xwing` carries. */
 export interface XwingStatement {
   /** The device's signing key. */
   key: string;

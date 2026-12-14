@@ -9,7 +9,7 @@
 // - **Passed only among readers' devices:** a device says to each device whose person reads a space a hash of what it
 //   holds of it, and sends its records where the other's differ (as gossip.ts does for the workspace's records); it
 //   takes them only from such a device.
-// - **Kept by carriers too, against a quantum computer** (0753): in a sealed workspace, epochs and lockboxes sealed
+// - **Kept by carriers too, against a quantum computer** (0755): in a sealed workspace, epochs and lockboxes sealed
 //   `xwing-1` (carriable) go to and from every device, as packs do (sealedPacks.ts, 0073 step 6): a carrier (a server, a
 //   computer of full history) keeps those of the spaces its person does not read, made by a reader's key, and passes
 //   them on; a reader takes them from it as from a reader, judged by who made them (SpaceKeys). So a reader whose
@@ -45,7 +45,7 @@ export interface KeyringContext {
   signingKeyNow(): Promise<SigningKey>;
   /** This device's box key (boxKey.ts). */
   box(): Promise<BoxPair>;
-  /** This device's X-Wing key (boxKey.ts, 0753); null where it has none. */
+  /** This device's X-Wing key (boxKey.ts, 0755); null where it has none. */
   xwing(): Promise<BoxPair | null>;
   /** Whether the workspace is sealed (0073), and whether this device carries in it (a server, a computer of full history). */
   sealed(): boolean;
@@ -115,7 +115,7 @@ export class SpaceKeyring {
 
   /**
    * The keys a space's key is sealed for, by what their lockboxes name them by (lockboxFor): each reader's devices' (an
-   * X-Wing key where named, 0753, else a box key), and each reader's backup key.
+   * X-Wing key where named, 0755, else a box key), and each reader's backup key.
    */
   private sealFor(r: Readers, space: string): Map<string, string> {
     const out = new Map<string, string>();
@@ -127,7 +127,7 @@ export class SpaceKeyring {
     return out;
   }
 
-  /** What opens a lockbox here: this device's box key, and its X-Wing key (0753). */
+  /** What opens a lockbox here: this device's box key, and its X-Wing key (0755). */
   private async mine(): Promise<BoxPair[]> {
     const [box, xwing] = await Promise.all([this.ctx.box(), this.ctx.xwing().catch(() => null)]);
     return xwing ? [box, xwing] : [box];
@@ -206,7 +206,7 @@ export class SpaceKeyring {
       const me = await this.ctx.signingKeyNow();
       const mine = r.personOfKey.get(me.publicKey.toString('hex'));
       const boxes = await this.mine();
-      // Sealed to what this device's statements name (its X-Wing key where named: 0753), else its box key.
+      // Sealed to what this device's statements name (its X-Wing key where named: 0755), else its box key.
       const mySeal = r.sealOfKey.get(me.publicKey.toString('hex')) ?? boxes[0]!.publicKey.toString('hex');
       const made: SpaceKeyRecord[] = [];
       let spaces = 0;
@@ -228,7 +228,7 @@ export class SpaceKeyring {
   }
 
   /**
-   * What this device and another share of each space (0753), by space: `true`, all of it, where both their persons read
+   * What this device and another share of each space (0755), by space: `true`, all of it, where both their persons read
    * it; `false`, what carriers keep (carriable), where in a sealed workspace one of the two does not (it may carry);
    * none where the workspace is not sealed and they do not both read it. Of the spaces this device holds keys of, or its
    * person reads (holding none yet: so that a device that has just learned of a space asks for what the other holds).
@@ -273,7 +273,7 @@ export class SpaceKeyring {
   /**
    * What a device said of space keys: records, kept where they are of a space this device's person reads, from a device
    * whose person reads it too (and so passed on among readers alone), or carriable ones from any device of a sealed
-   * workspace (0753); and carriable ones of the spaces it does not read where it carries, made by a reader's key. Then
+   * workspace (0755); and carriable ones of the spaces it does not read where it carries, made by a reader's key. Then
    * said to the others. And what it holds, answered with this device's records where they differ (what the two share),
    * and with what this one holds where it is not itself an answer.
    */

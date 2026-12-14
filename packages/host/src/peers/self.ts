@@ -59,7 +59,7 @@ export class Self {
   }
 
   /**
-   * This device's X-Wing key as its identity named it (0753): the statement kept here, or a later one this workspace
+   * This device's X-Wing key as its identity named it (0755): the statement kept here, or a later one this workspace
    * has by the identity's key now (named on the device holding it: kept here, for every workspace); where neither and
    * the identity's key is in hand here, named now. Null where none is, yet (named on the holder at its next act).
    */
@@ -222,7 +222,7 @@ export class Self {
     // The vouch kept beside its person's file, where this device has not their key: given again (0702: its statement,
     // as their identity's holder made it from your settings), it is said again.
     const kept = person && !identityInHand(person) ? await vouchedHere(this.file()) : null;
-    // Its X-Wing key as its identity named it (0753): said again where that changes.
+    // Its X-Wing key as its identity named it (0755): said again where that changes.
     const xwing = person ? await this.xwingNamed(person, key).catch((e: Error) => (this.ctx.log(`peers: this device’s X-Wing key not named: ${e.message}`), null)) : null;
     // Its name too (0332): renamed, it is said again, so the others call it by the new one.
     const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}:${kept?.proof ?? ''}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${xwing?.proof ?? ''}:${revokedStamp}`;

@@ -24,7 +24,7 @@ getrandom = "0.3"
 zeroize = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# X-Wing (0753): ML-KEM-768 with X25519, what is sealed to a device against a quantum computer. `hazmat` for its
+# X-Wing (0755): ML-KEM-768 with X25519, what is sealed to a device against a quantum computer. `hazmat` for its
 # encapsulation from randomness the signer draws itself (getrandom, as the rest).
 x-wing = { version = "0.1.1", default-features = false, features = ["zeroize", "hazmat"] }
 

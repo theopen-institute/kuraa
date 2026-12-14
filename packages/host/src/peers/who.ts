@@ -42,7 +42,7 @@ export interface Who {
   /** The box key a person's identity named for each of their keys (0702: its statement as a device), the latest; where it named one (0708). */
   boxes: Map<string, string>;
   /**
-   * The X-Wing key a person's identity named for each of their keys (0753), the latest under its latest key that counts
+   * The X-Wing key a person's identity named for each of their keys (0755), the latest under its latest key that counts
    * for it (as a vouch's); where it named one. Never one the device says alone (0708).
    */
   xwings: Map<string, string>;
@@ -163,7 +163,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     // Where to seal to it (0708): the box key its identity's latest statement for it named, never one the device says.
     const stated = vs.filter((x) => x.box !== undefined);
     if (stated.length) boxes.set(key, latestOf(stated).box!);
-    // Its X-Wing key (0753), as the same person's identity named it.
+    // Its X-Wing key (0755), as the same person's identity named it.
     const xs = xwingSaid.get(key)?.filter((x) => x.person === v.person);
     if (xs?.length) xwings.set(key, latestOf(xs).xwing!);
     // What it is, as the latest of those saying so says (0550); where the latest is a numbered statement (0713), as it

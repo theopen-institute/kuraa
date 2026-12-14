@@ -269,7 +269,7 @@ export class HubPerson {
   }
 
   /**
-   * The X-Wing key your identity named for each of your signing keys now (yourKeysNow; 0753: who.ts's xwings), as the
+   * The X-Wing key your identity named for each of your signing keys now (yourKeysNow; 0755: who.ts's xwings), as the
    * workspaces here have it; never one a device says of itself. Null without your identity.
    */
   async yourXwingsNow(): Promise<Map<string, string> | null> {
@@ -288,7 +288,7 @@ export class HubPerson {
   }
 
   /**
-   * Your other devices' X-Wing keys named by your identity (0753), its key held for the act in hand: each your settings
+   * Your other devices' X-Wing keys named by your identity (0755), its key held for the act in hand: each your settings
    * say with its device's word for it, for a device of yours whose box key your identity states as said there, and not
    * yet named by your identity's key now. Signed in the act, and said after it in every workspace here, your settings
    * among them, where each device finds its own (self.ts) and says it in its other workspaces. Whatever the act: the
@@ -313,7 +313,7 @@ export class HubPerson {
     // Said after: the act may hold a workspace's turn (its serial), which saying a record waits for.
     void (async () => {
       for (const s of named) await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.xwingNamed(s).catch((e: Error) => this.p.log(`a device’s X-Wing key: ${e.message}`))));
-      this.p.log(`your identity named ${named.length} device${named.length === 1 ? '’s' : 's’'} X-Wing key${named.length === 1 ? '' : 's'} (0753)`);
+      this.p.log(`your identity named ${named.length} device${named.length === 1 ? '’s' : 's’'} X-Wing key${named.length === 1 ? '' : 's'} (0755)`);
     })();
     return named.length;
   }

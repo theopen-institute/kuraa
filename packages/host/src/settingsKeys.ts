@@ -72,7 +72,7 @@ export function currentSaid(current: StoredKeys['current'], me: string, mine: Se
 
 /**
  * Whether what is sealed to `to` is the key `id`, sealed to `box` (the box `to` says now), or to `xwing` (the X-Wing key
- * your identity named for it: 0753), by a computer of yours (0655): signed by the computer that sealed it, this one or yours.
+ * your identity named for it: 0755), by a computer of yours (0655): signed by the computer that sealed it, this one or yours.
  */
 export function sealedBy(entry: SealedFor | undefined, to: string, box: string | undefined, id: string, me: string, mine: Set<string> | null, xwing?: string | null): boolean {
   if (!entry || !box || entry.id !== id || !entry.box || !(entry.box === box || (!!xwing && entry.box === xwing)) || !entry.by || !entry.sig) return false;
@@ -80,7 +80,7 @@ export function sealedBy(entry: SealedFor | undefined, to: string, box: string |
 }
 
 /**
- * Where the settings key is sealed to each computer of yours (0753). To the X-Wing key your identity named for it, safe
+ * Where the settings key is sealed to each computer of yours (0755). To the X-Wing key your identity named for it, safe
  * from a quantum computer, once every computer of yours says one in your store (`quantum`): until then a Kuraa from
  * before, which reads no key sealed so, is among them, and would seal it again to the box key. Then a computer whose
  * X-Wing key is not named yet waits (null), sealed to in your identity's next act. Else to its box key.
@@ -135,7 +135,7 @@ export interface SettingsKeysOptions {
    */
   stated: () => Promise<ReadonlyMap<string, ReadonlySet<string>> | null>;
   /**
-   * The X-Wing key your identity named for each of your signing keys (0753: who.ts's xwings), as the workspaces here have
+   * The X-Wing key your identity named for each of your signing keys (0755: who.ts's xwings), as the workspaces here have
    * it; never one a device says of itself. None: none known (sealed to box keys alone).
    */
   xwings?: () => Promise<ReadonlyMap<string, string> | null>;
@@ -261,7 +261,7 @@ export class SettingsKeys {
     const box = await boxKeys(this.o.person);
     const boxHex = box.publicKey.toString('hex');
     const change: KeysChange = {};
-    // Where to seal to this computer: its box key, and its X-Wing key with its word for it (0753), for your identity's
+    // Where to seal to this computer: its box key, and its X-Wing key with its word for it (0755), for your identity's
     // holder to name.
     const ownBox = await this.boxSaid(signing, stored.boxes[me]);
     if (ownBox) change.boxes = { [me]: ownBox };
@@ -307,7 +307,7 @@ export class SettingsKeys {
       key = await this.take(stored, me, box, mine);
     }
     const seals = await this.seals(stored, mine, me, boxHex, ownBox?.xwing ?? stored.boxes[me]?.xwing);
-    // TRANSITION(0753, until 0.32): the key sealed to box keys before every computer of yours could open what is sealed
+    // TRANSITION(0755, until 0.32): the key sealed to box keys before every computer of yours could open what is sealed
     // to an X-Wing key, made anew once they all can, so that no key in use was ever sealed but safe from a quantum computer.
     if (key && current && keyId(key) === current.id && this.toQuantum(stored, seals, current.id)) {
       this.o.log(`your settings' key: every computer of yours now opens what is sealed safe from a quantum computer; made anew, sealed so`);
@@ -328,7 +328,7 @@ export class SettingsKeys {
     return { id, by, at, sig: signHex('device', signing, keyNowMessage(id, by, at)) };
   }
 
-  /** The key `seal` sealed to `to`'s box (or its X-Wing key: 0753), signed by this computer (0655). */
+  /** The key `seal` sealed to `to`'s box (or its X-Wing key: 0755), signed by this computer (0655). */
   private sealedEntry(to: string, box: string, key: Buffer, signing: SigningKey): Required<SealedFor> {
     const id = keyId(key);
     const sealed = sealToKey(box, key);
@@ -339,7 +339,7 @@ export class SettingsKeys {
   private async take(stored: StoredKeys, me: string, box: Awaited<ReturnType<typeof boxKeys>>, mine: Set<string> | null): Promise<Buffer | null> {
     const id = stored.current!.id;
     const entry = stored.sealedFor[me];
-    // Sealed to this computer's box key, or to its X-Wing key (0753), whichever it is.
+    // Sealed to this computer's box key, or to its X-Wing key (0755), whichever it is.
     const xwing = await xwingKeys(this.o.person).catch(() => null);
     const xwingHex = xwing?.publicKey.toString('hex') ?? null;
     const to = entry?.box && entry.box === xwingHex ? xwing! : box;
@@ -356,7 +356,7 @@ export class SettingsKeys {
 
   /**
    * The key sealed to each box of yours that lacks it, as sealed by a computer of yours to the box it says now (this
-   * computer's too), or to the X-Wing key your identity named for it (0753); where it lacks it, sealed as `seals` says.
+   * computer's too), or to the X-Wing key your identity named for it (0755); where it lacks it, sealed as `seals` says.
    */
   private async sealedFor(stored: StoredKeys, key: Buffer, signing: SigningKey, myBox: string, mine: Set<string> | null, seals: Seals): Promise<Record<string, Required<SealedFor>>> {
     const me = signing.publicKey.toString('hex');
@@ -397,7 +397,7 @@ export class SettingsKeys {
   }
 
   /**
-   * Whether the key `id` is to be made anew to be sealed safe from a quantum computer (0753): every computer of yours
+   * Whether the key `id` is to be made anew to be sealed safe from a quantum computer (0755): every computer of yours
    * sealed to says an X-Wing key your identity named, and the key was sealed to a box key (to any, by anyone).
    */
   private toQuantum(stored: StoredKeys, seals: Seals, id: string): boolean {
@@ -454,7 +454,7 @@ export class SettingsKeys {
     for (const sig of Object.keys(stored.sealedFor)) sealedFor[sig] = null;
     const said = (await this.boxSaid(signing))!;
     const box = said.box;
-    // To each X-Wing key named, once every computer of yours says one (0753: seals); a computer whose key is not named
+    // To each X-Wing key named, once every computer of yours says one (0755: seals); a computer whose key is not named
     // yet is sealed to as it is.
     const seals = await this.seals(stored, mine, me, box, said.xwing);
     const to = (sig: string, b: string) => (seals.quantum ? seals.to.get(sig) : b);

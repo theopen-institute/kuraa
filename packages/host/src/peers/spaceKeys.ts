@@ -8,7 +8,7 @@
 // - A **lockbox** is an epoch's key sealed for one box key (libsodium's sealed box): a device's, as its person's
 //   statement for it names it, or a person's backup key (backupKey.ts), so that a recovery opens their spaces too. It
 //   says how it is sealed (`seal`), so that another way can come beside it without a break; one sealed a way not known
-//   here is kept and passed on, never opened. Against a quantum computer (0753): `xwing-1`, to a device's X-Wing key as
+//   here is kept and passed on, never opened. Against a quantum computer (0755): `xwing-1`, to a device's X-Wing key as
 //   its identity named it, the lockbox naming the key by a hash of it (lockboxFor: 64 hex digits, as a box key); such
 //   lockboxes, and epochs, carriers keep and pass on too (carriable), where X25519 ones go among readers' devices alone.
 import crypto from 'hypercore-crypto';
@@ -19,7 +19,7 @@ import { makeEpochKey, openBack as openSealedBack, openLockboxWith, sealBack, se
 
 /** How a lockbox is sealed here: libsodium's sealed box to an X25519 key. */
 export const SEAL = 'x25519-sealed-box';
-/** Or to an X-Wing key (0753): its ciphertext, a nonce, XChaCha20-Poly1305 under its secret (signerCore.ts, xwingSeal). */
+/** Or to an X-Wing key (0755): its ciphertext, a nonce, XChaCha20-Poly1305 under its secret (signerCore.ts, xwingSeal). */
 export const XWING_SEAL = 'xwing-1';
 
 /** An X-Wing key's public half, hex: 1216 bytes. */
@@ -28,7 +28,7 @@ const isXwingHex = (key: string) => key.length === 2432;
 /** What a lockbox for `key` names it by (`for`): a box key itself; an X-Wing key by a hash of it, as long as a box key. */
 export const lockboxFor = (key: string): string => (isXwingHex(key) ? hashing('sha256').update(`kuraa-xwing-for\0${key}`).digest('hex') : key);
 
-/** Whether a carrier keeps and passes on a record (0753): an epoch, or a lockbox sealed against a quantum computer. */
+/** Whether a carrier keeps and passes on a record (0755): an epoch, or a lockbox sealed against a quantum computer. */
 export const carriable = (r: SpaceKeyRecord): boolean => r.kind === 'epoch' || r.seal === XWING_SEAL;
 
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -102,7 +102,7 @@ export function makeEpoch(workspace: string, space: string, signer: KeyPair, ear
   return { epoch: { ...unsigned, sig: signHex('device', signer, epochText(unsigned)) }, key };
 }
 
-/** An epoch's key sealed for a box key or an X-Wing key (hex: 0753, `xwing-1`), signed by `signer`. */
+/** An epoch's key sealed for a box key or an X-Wing key (hex: 0755, `xwing-1`), signed by `signer`. */
 export function makeLockbox(workspace: string, space: string, epoch: string, key: EpochKey, forKey: string, signer: KeyPair): Lockbox {
   const sealed = sealLockbox(key, forKey).toString('base64url');
   const seal = isXwingHex(forKey) ? XWING_SEAL : SEAL;

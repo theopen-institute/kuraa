@@ -474,13 +474,13 @@ interface KeyStoreService {
      * Ed25519 secret key, its 64 bytes as hex) or a box key (an X25519 secret key, its 32 bytes as hex), whose public half
      * is `publicKey` (hex). True where it is held now; false where the key kept is not that public half's; null where none
      * is kept. The identity's key is not held this way (`unlockHold`). An X-Wing key (`xwing`, its seed of 32 bytes as hex,
-     * 0753) from 1.3.
+     * 0755) from 1.3.
      * @since platform.keyStore 1.2
      */
     hold?(name: string, kind: 'sign' | 'box' | 'xwing', publicKey: string): Promise<boolean | null>;
     /**
      * A new key made by the app's signer (0743, step 2), held there and kept as `prefix` then its public half (hex): its
-     * public half. An X-Wing key (`xwing`, 0753) from 1.3, kept as `prefix` then its public half's first 64 hex digits
+     * public half. An X-Wing key (`xwing`, 0755) from 1.3, kept as `prefix` then its public half's first 64 hex digits
      * (the whole would be longer than some stores take a name).
      * @since platform.keyStore 1.2
      */

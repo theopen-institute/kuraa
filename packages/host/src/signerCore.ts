@@ -136,7 +136,7 @@ export interface BlockSeal {
  * What a signer answers, wherever it runs. Each ask names a key by its public half (hex), or an epoch's by its name; a
  * key not held is refused. Answered at once: Hypercore seals a block without waiting (step 1b).
  */
-/** What a key is for: signing (Ed25519), or opening what was sealed to it: an X25519 box key, or an X-Wing one (0753). */
+/** What a key is for: signing (Ed25519), or opening what was sealed to it: an X25519 box key, or an X-Wing one (0755). */
 export type KeyKind = 'sign' | 'box' | 'xwing';
 
 export interface SignerBackend {
@@ -150,7 +150,7 @@ export interface SignerBackend {
   signed(): SignedLog | null;
   /** `message` signed by a key in a role, once read (SignRefused where the role signs no such message). */
   sign(role: Role, key: string, message: Buffer): Buffer;
-  /** What was sealed to a box key, opened: null where it does not open. To an X-Wing key, sealed `xwing-1` (0753). */
+  /** What was sealed to a box key, opened: null where it does not open. To an X-Wing key, sealed `xwing-1` (0755). */
   open(box: string, sealed: Buffer): Buffer | null;
   /** A new epoch's key for a space, made and held here: its name. */
   epochMake(workspace: string, space: string): string;
@@ -158,7 +158,7 @@ export interface SignerBackend {
   epochSealBack(later: string, earlier: string, ad: Buffer): Buffer;
   /** An earlier epoch's key opened from what a later one's sealed (`sealedBack`), held where it is that epoch's. */
   epochOpenBack(later: string, sealedBack: Buffer, ad: Buffer, workspace: string, space: string, earlier: string): boolean;
-  /** An epoch's key sealed for a box key (hex): libsodium's sealed box; for an X-Wing key, `xwing-1` (0753). */
+  /** An epoch's key sealed for a box key (hex): libsodium's sealed box; for an X-Wing key, `xwing-1` (0755). */
   lockboxSeal(epoch: string, forKey: string): Buffer;
   /** An epoch's key opened from a lockbox with a box key, held where it is that epoch's. */
   lockboxOpen(box: string, sealed: Buffer, workspace: string, space: string, epoch: string): boolean;
@@ -185,7 +185,7 @@ export class InHostSigner implements SignerBackend {
   readonly kind = 'in-host' as const;
   private readonly signing = new Map<string, Buffer>();
   private readonly boxes = new Map<string, { publicKey: Buffer; secretKey: Buffer }>();
-  /** X-Wing keys (0753): their seeds, by their public halves. */
+  /** X-Wing keys (0755): their seeds, by their public halves. */
   private readonly xwings = new Map<string, Buffer>();
   private readonly epochs = new Map<string, Buffer>();
   private readonly signings = new Signings();
@@ -341,7 +341,7 @@ export function p256Signer(secret = p256.utils.randomSecretKey()): { publicKey: 
   };
 }
 
-// Sealed to a device against a quantum computer (0753): X-Wing, ML-KEM-768 with X25519 (draft-connolly-cfrg-xwing-kem),
+// Sealed to a device against a quantum computer (0755): X-Wing, ML-KEM-768 with X25519 (draft-connolly-cfrg-xwing-kem),
 // so that what is sealed opens only with both. `xwing-1`: X-Wing's ciphertext, then a nonce, then what is sealed, sealed
 // with XChaCha20-Poly1305 under the secret X-Wing gives both ends, `kuraa-xwing-1` its associated data. The app's signer
 // (apps/signer, signer.rs) seals and opens the same, checked against this by the signers' shared vectors. Here, in the

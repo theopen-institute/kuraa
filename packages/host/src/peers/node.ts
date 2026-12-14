@@ -672,7 +672,7 @@ export class PeerNode {
       signingKeyNow: () => this.signingKeyNow(),
       box: () => boxKeys(this.o.keys.file),
       xwing: () => xwingKeys(this.o.keys.file),
-      // Carriers keep epochs and lockboxes sealed against a quantum computer (0753), as they keep packs (step 4, 6).
+      // Carriers keep epochs and lockboxes sealed against a quantum computer (0755), as they keep packs (step 4, 6).
       sealed: () => !!this.access.policy?.sealed,
       carries: () => !!this.access.policy?.sealed && (this.access.isServerDevice(this.myKey) || !(this.o.currentContent ?? !programsHere())),
       changed: () => this.sealedPacks.retry(),

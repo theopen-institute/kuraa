@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { entryMessage, keepSignedSince, readSignedSince, sealedSaid, serversSaid, signedSinceMessage, signer, sinceOf, unsignedSealed, type Said } from '../src/settingsSigned.js';
+import { entryMessage, keepSignedSince, readSignedSince, sealedSaid, serversSaid, signedSinceMessage, signer, sinceOf, type Said } from '../src/settingsSigned.js';
 import { changeSealed, changeServers, changeSettingsSigned, readSealedEntries } from '../src/you.js';
 
 const dirs: string[] = [];
@@ -33,21 +33,20 @@ describe('what is sealed in your settings, said by your computers (0661)', () =>
     let t = changeSealed('', { sealed: { 'online/a': 'sealed-a', 'online/b': 'sealed-b' } }, 1000, signer(sa));
     t = changeServers(t, { [SERVER]: 'sealed-server' }, 1000, signer(sb));
     t = changeSealed(t, { sealed: { 'online/b': null } }, 2000, signer(sb));
-    const since = 500;
-    expect(sealedSaid(t, said, since)).toMatchObject({ sealed: { 'online/a': 'sealed-a' }, out: ['online/b'] });
-    expect(serversSaid(t, said, since)).toEqual({ [SERVER]: 'sealed-server' });
+    expect(sealedSaid(t, said)).toMatchObject({ sealed: { 'online/a': 'sealed-a' }, out: ['online/b'] });
+    expect(serversSaid(t, said)).toEqual({ [SERVER]: 'sealed-server' });
     // Each entry signed with the date it is kept at.
     const e = readSealedEntries(t)['online/a']!;
     expect(crypto.verify(entryMessage('credential:online/a', 'sealed-a', hex(sa), e.at), Buffer.from(e.sig!, 'hex'), sa.publicKey)).toBe(true);
     // B no longer yours: what it alone signed is neither there nor taken out.
     const onlyA: Said = { me: hex(sa), mine: new Set([hex(sa)]) };
-    expect(sealedSaid(t, onlyA, since)).toMatchObject({ sealed: { 'online/a': 'sealed-a' }, out: [] });
-    expect(serversSaid(t, onlyA, since)).toEqual({});
+    expect(sealedSaid(t, onlyA)).toMatchObject({ sealed: { 'online/a': 'sealed-a' }, out: [] });
+    expect(serversSaid(t, onlyA)).toEqual({});
     // Your keys not known here: this computer's own only.
-    expect(sealedSaid(t, { me: hex(sa), mine: null }, since).sealed).toEqual({ 'online/a': 'sealed-a' });
+    expect(sealedSaid(t, { me: hex(sa), mine: null }).sealed).toEqual({ 'online/a': 'sealed-a' });
     // Signed by a server device's key: not taken.
     const theirs = changeSealed(t, { sealed: { 'online/c': 'sealed-c' } }, 3000, signer(serverDevice));
-    expect(sealedSaid(theirs, said, since).sealed).toEqual({ 'online/a': 'sealed-a' });
+    expect(sealedSaid(theirs, said).sealed).toEqual({ 'online/a': 'sealed-a' });
   });
 
   it('takes no old value put back, nor an entry taken out, by a server device', () => {
@@ -56,34 +55,24 @@ describe('what is sealed in your settings, said by your computers (0661)', () =>
     const now = changeSealed(t, { sealed: { 'online/a': 'second' } }, 2000, signer(sa));
     // The first value, signed as it was, put back with a later date (to win the merge): its signature no longer fits.
     const replayed = write(now, 'credential:online/a', old.value, 3000);
-    expect(sealedSaid(replayed, said, 500)).toMatchObject({ sealed: {}, out: [] });
+    expect(sealedSaid(replayed, said)).toMatchObject({ sealed: {}, out: [] });
     // Or with its own date: said by a computer of yours, but older, so it loses any merge with what your computers have.
-    expect(sealedSaid(write(now, 'credential:online/a', old.value, old.at), said, 500).sealed).toEqual({ 'online/a': 'first' });
+    expect(sealedSaid(write(now, 'credential:online/a', old.value, old.at), said).sealed).toEqual({ 'online/a': 'first' });
     // Taken out, unsigned, after your computers sign: neither there nor taken out (a computer that has it keeps it).
     const out = write(now, 'credential:online/a', null, 3000);
-    expect(sealedSaid(out, said, 500)).toMatchObject({ sealed: {}, out: [] });
+    expect(sealedSaid(out, said)).toMatchObject({ sealed: {}, out: [] });
     const gone = write(changeServers('', { [SERVER]: 'x' }, 1000, signer(sa)), `server:${SERVER}`, null, 3000);
-    expect(serversSaid(gone, said, 500)).toEqual({});
+    expect(serversSaid(gone, said)).toEqual({});
     // A server put back, unsigned, after: not taken.
-    expect(serversSaid(write('', `server:${SERVER}`, 'old', 3000), said, 500)).toEqual({});
+    expect(serversSaid(write('', `server:${SERVER}`, 'old', 3000), said)).toEqual({});
   });
 
-  it('takes an unsigned entry only while no time is known, and signs every one again as it is when the time is first said', () => {
+  it('takes no unsigned entry, whatever its date (0673: a server device’s, dated back, under a name not yet used)', () => {
     let t = write('', 'credential:online/a', 'legacy-a', 100);
     t = write(t, 'credential:online/b', null, 120);
     t = write(t, `server:${SERVER}`, 'legacy-server', 150);
-    // No time known yet: taken, as before.
-    expect(sealedSaid(t, said, null)).toMatchObject({ sealed: { 'online/a': 'legacy-a' }, out: ['online/b'] });
-    // A time known: none unsigned taken, whatever its date (0673: a server device's, dated before it, under a name not yet used).
-    expect(sealedSaid(t, said, 200)).toMatchObject({ sealed: {}, out: [] });
-    expect(serversSaid(t, said, 200)).toEqual({});
-    // Signed again, as it is, as the time is first said: every unsigned one.
-    const old = unsignedSealed(t);
-    expect(old).toEqual({ credentials: { 'online/a': 'legacy-a', 'online/b': null }, servers: { [SERVER]: 'legacy-server' } });
-    const again = changeServers(changeSealed(t, { sealed: old.credentials }, 300, signer(sa)), old.servers, 300, signer(sa));
-    expect(unsignedSealed(again)).toEqual({ credentials: {}, servers: {} });
-    expect(sealedSaid(again, said, 200)).toMatchObject({ sealed: { 'online/a': 'legacy-a' }, out: ['online/b'] });
-    expect(serversSaid(again, said, 200)).toEqual({ [SERVER]: 'legacy-server' });
+    expect(sealedSaid(t, said)).toMatchObject({ sealed: {}, out: [] });
+    expect(serversSaid(t, said)).toEqual({});
   });
 
   it('takes the time your computers sign from only where a computer of yours said it, the earliest kept here', async () => {

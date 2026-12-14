@@ -144,11 +144,6 @@ export interface SettingsKeysOptions {
    * server (a server device's), cut, revoked (0660: a server device's request for a new key is taken only for these). None: an empty set.
    */
   cut?: () => Promise<Set<string>>;
-  /**
-   * The time your computers sign what they write in your settings from (0661: YouKeeper's signedSince), or null where
-   * none is known: a key said unsigned from then on is no computer of yours', and is written over.
-   */
-  since?: () => Promise<number | null>;
   /** The key changed here: what this computer opens sealed again with it. */
   changed: () => Promise<void>;
   log: (m: string) => void;
@@ -274,18 +269,8 @@ export class SettingsKeys {
       if (key) change.current = this.keyNow(key, signing, stored);
     };
     if (!current) {
-      // None said yet (or none of its form): this computer's, where it has one (made as it first sealed, or before 0454's).
+      // None said yet (or none of its form: one unsigned, from before 0655, too): this computer's, where it has one.
       sayOurs();
-    } else if (!current.sig) {
-      // TRANSITION(0655, until 0.30): a `settings-key` said unsigned, before 0655: signed again, written over or waited on
-      // Said before 0655, unsigned: this computer's own signed again; another waited on, never taken on the store's word;
-      // written over where it is dated after your computers sign what they write (0661): a server device's, not a computer's.
-      const since = (await this.o.since?.()) ?? null;
-      if (key && keyId(key) === current.id) sayOurs();
-      else if (key && since !== null && current.at >= since) {
-        this.o.log(`your settings' key: the one said now is not signed, and said since your computers sign; this computer's said over it`);
-        sayOurs();
-      } else this.o.log(`your settings' key: the one said now is not signed; waiting for a computer of yours to say it`);
     } else if (!currentSaid(current, me, mine)) {
       // Said by no computer of yours this one knows: not taken. Written over where it is no computer's word (0661): its
       // signature not its signing key's, or that key known here to be no computer of yours (a server's, cut, revoked),

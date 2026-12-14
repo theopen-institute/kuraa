@@ -377,6 +377,7 @@ export function emailOf(v: unknown): string | null {
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1);
 
+// TRANSITION(0702, until 0.31): the words for a device from before statements; the refusal itself stays
 /** Said to a device that names no box key (0702): from before statements, which alone make a device since 0712. */
 const TOO_OLD = 'This device’s Kuraa is too old to be one of your devices: update it';
 
@@ -441,6 +442,7 @@ export class Accounts {
         const accounts = v.accounts ?? {};
         for (const a of Object.values(accounts)) {
           a.key = this.opened(a.key, `${a.person}\0key`);
+          // TRANSITION(0702, until 0.31): recovery keys a server kept for its accounts before 0702, dropped
           // A recovery key a server made and kept for an account before 0702: dropped, unread (the owner, 2026-12-13:
           // the recovery key is its person's alone, outside Kuraa), written so with the next save, made at once.
           if ('recovery' in a) {
@@ -835,6 +837,7 @@ export class Accounts {
 
   // --- The identity's key, opened by a passkey (0709) ------------------------
 
+  // TRANSITION(0709, until 0.31): an account's key kept before 0709, sealed by its first passkey with a PRF (check no account is still unsealed first)
   /**
    * An account's identity key, opened by one of its passkeys used now (`prf`: what that passkey's PRF gave), by the
    * vault key wrapped for it. One kept before 0709, in no vault yet, is put in one now by the first passkey with a PRF

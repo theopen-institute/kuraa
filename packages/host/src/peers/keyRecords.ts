@@ -63,6 +63,7 @@ export class KeyRecords {
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
     const name = await this.ctx.deviceName();
     const latest = latestBy('signs', self, await this.ctx.records());
+    // TRANSITION(0713, until 0.31): a binding from before they were numbered said again (the `latest.n !== undefined` clause goes)
     if (latest?.subject === key.publicKey.toString('hex') && latest.name === name && latest.n !== undefined) return;
     // With this device's name (0072): what the others call it; and its log in the base, as it said (0504).
     await this.bind(self, key, name, latest);
@@ -76,6 +77,7 @@ export class KeyRecords {
     if (!(await this.ctx.workspace())) return;
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
     const latest = latestBy('signs', self, await this.ctx.records());
+    // TRANSITION(0713, until 0.31): a binding from before they were numbered bound again (the `latest.n !== undefined` clause goes)
     if (!latest || (latest.writer === writer && latest.n !== undefined && latest.subject === key.publicKey.toString('hex'))) return;
     await this.bind(self, key, latest.name, latest, writer);
   }
@@ -164,6 +166,7 @@ export class KeyRecords {
     const held = v.held === true;
     const stated = v.n !== undefined && v.box !== undefined ? { n: v.n, ...(v.keyName !== undefined ? { keyName: v.keyName } : {}), ...(v.server !== undefined ? { server: v.server } : {}) } : {};
     const theirs = (await this.ctx.records()).filter((r) => r.kind === 'vouch' && r.person === v.id && r.personKey === v.personKey && r.subject === k);
+    // TRANSITION(0713, until 0.31): an unnumbered vouch from before taken as the same (the `v.n === undefined` clause goes)
     // The same statement (0713: by its proof, which covers its number), or, from before, one saying the same; and never
     // one older than a statement here (the record store would keep the later anyway).
     if (theirs.some((r) => r.proof === v.proof || (v.n === undefined && r.n === undefined && r.name === v.name && (r.held === true) === held && r.box === v.box))) return;

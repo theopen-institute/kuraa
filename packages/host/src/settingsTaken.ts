@@ -100,6 +100,7 @@ export function verdictOf(name: string, k: Kept, j: Judge): Verdict {
   return ours(k.by, j) ? 'yours' : j.gone?.has(k.by) ? 'not' : 'unknown';
 }
 
+// TRANSITION(0673, until 0.30): unsigned settings taken while no time your computers sign from is known here (0661 for sealed ones)
 /**
  * Whether a setting, unsigned, is taken as from before your computers signed it: only while no time they sign from is
  * known here (0661, 0673). Once one is, the first computer to say it signed again every one there was, and a server device could
@@ -168,6 +169,7 @@ export function take(text: string, keptHere: Record<string, Kept>, j: Judge, sin
   return out;
 }
 
+// TRANSITION(0673, until 0.30): what youStore's signAgain signs again in its first passes
 /**
  * The unsigned settings, to be signed again as they are, dated after them (0673; 0661 for sealed ones): once, as the time
  * your computers sign every setting from is first said, when all are from before.

@@ -536,6 +536,7 @@ export class YouKeeper {
       const sign = (m: Buffer) => signHex('device', s.signing, m);
       const [keptSince, keptAll] = [await readSignedSince(person), await readSignedSince(person, 'all')];
       const [there, thereAll] = [storeSince(before, s.said), storeAllSince(before, s.said)];
+      // TRANSITION(0673, until 0.30): the first passes, signing again the unsigned settings from before (0661's sealed ones too); taking and putting back stay
       // The first pass to say each time (none known here, none said by a computer of yours there): every unsigned entry
       // is from before, and is signed again, once. Never after, whatever its date: a server device's, dated back (0673).
       const [firstSealed, firstAll] = [keptSince === null && there === null, keptAll === null && thereAll === null];

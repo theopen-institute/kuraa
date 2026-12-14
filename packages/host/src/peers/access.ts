@@ -76,6 +76,14 @@ export class Access {
     return !!a?.policy.isServer(a.personOf.get(device) ?? null);
   }
 
+  /**
+   * Whether a device is withheld the workspace's own history (0757): a server that is no one's device, in a sealed
+   * workspace, which carries it sealed, as the everyone-space's packs. It is sent no branches and fetches none.
+   */
+  withholdsBranches(device: string): boolean {
+    return !!this.now?.policy.sealed && this.isServerDevice(device);
+  }
+
   /** What a device does by its kind (0121: Policy.can), as the records said when the members last changed. */
   can(device: string, cap: Capability): boolean {
     const a = this.now;
@@ -90,7 +98,8 @@ export class Access {
   /**
    * Refs a device may not fetch (0066): every space but those its person may
    * read, every other device's spaces as fetched here, and the pack logs kept
-   * for personal backups (0073, step 4c). Git sends nothing
+   * for personal backups (0073, step 4c); and to a server of a sealed workspace, the workspace's branches, what was
+   * fetched of others' and HEAD (0757: withholdsBranches). Git sends nothing
    * that only hidden refs reach, and takes no want for what it did not show.
    */
   hiddenRefs(device: string): string[] {
@@ -99,6 +108,7 @@ export class Access {
     if (!a) return hidden;
     const person = a.personOf.get(device) ?? null;
     for (const id of a.policy.spaces.keys()) if (a.policy.mayRead(person, id)) hidden.push(`!${SPACES}${id}/`);
+    if (this.withholdsBranches(device)) hidden.push('refs/heads/', 'refs/remotes/', 'refs/tags/', 'HEAD');
     return hidden;
   }
 
@@ -123,9 +133,12 @@ export class Access {
     return a.policy.mayRead(a.personOf.get(device) ?? null, space) ? 'read' : 'no';
   }
 
-  /** Whether a device's person may read a file of a space (null: the workspace's own, which anyone in it reads) (0066). */
+  /**
+   * Whether a device's person may read a file of a space (null: the workspace's own, which anyone in it reads, but a
+   * server of a sealed workspace: 0757) (0066).
+   */
   mayReadSpace(device: string, space: string | null): boolean {
-    if (space === null) return true;
+    if (space === null) return !this.withholdsBranches(device);
     const a = this.now;
     if (!a || !a.policy.founded) return false;
     return a.policy.mayRead(a.personOf.get(device) ?? null, space);

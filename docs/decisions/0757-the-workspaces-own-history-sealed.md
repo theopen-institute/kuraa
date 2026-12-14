@@ -40,7 +40,9 @@ say less (corrected with step 6).
      devices merge as people's do now, the lower key making a merge of work done apart. What a server did, a member's
      computer does when it next meets the other's packs.
    - **Its plain copy goes.** A server's copy of a sealed workspace's branches, from before, is let go of as it starts
-     with this step: a carry ([0754](0754-transitions-marked-to-go.md), `carries/`), said in its log.
+     with this step, said in its log. *As built:* not a carry ([0754](0754-transitions-marked-to-go.md)): a workspace
+     may be sealed at any time, not only across an update, so a server lets go of its branches wherever it lets go of
+     its spaces (0073 step 4), each time it reads the policy sealed.
    - **What it served from that copy it no longer serves**, but as a person's device, while that person is there (0073,
      *What a carrier cannot do*): browser sessions, publishing (`publications.ts`), work run or rendered (0368), live rooms
      of the workspace's documents (0073 step 7: they follow `mayRead`), and git over HTTP (`/git`).
@@ -108,7 +110,15 @@ say less (corrected with step 6).
    its first pack, not at its first snapshot. Tests: `sealed-packs` (0757, step 1). Not inert: members' devices pack
    the workspace's branches from now on in a sealed workspace, beside plain git, which still carries the same.
 2. **Servers carriers of it**: `mayRead(server, null)` false in a sealed workspace; no merges by servers there; the
-   server's plain copy let go of (a carry); SEALED_PROTOCOL raised.
+   server's plain copy let go of (a carry); SEALED_PROTOCOL raised. *Built:* `Access.withholdsBranches`: such a server
+   is told no branches (hello, `refs`), fetches none (`hiddenRefs`: branches, others' fetched, tags, HEAD; its own
+   fetch asks for none), brings none in, and reads no file of the workspace's own (`mayReadSpace`, so no work or room
+   of one either); `takesMergesOf` counts no server in a sealed workspace; the server lets go of its branches, their
+   files and the index (`SpaceMoves.dropBranches`) beside its spaces (`Peers.dropSpaces`), not by a carry (*What it
+   decides* 2); PROTOCOL and SEALED_PROTOCOL 27. Test: `servers-network` (0757, step 2): two members never online at
+   once, each taking the other's work from the server's sealed packs alone, the lower key merging, the server holding
+   no branch throughout. Until step 3 a server of a sealed workspace serves browsers nothing of its own history, and a
+   server device's copy cannot be made from it.
 3. **What a server served**, only as a person's device: a server device's copy made from the logs; browsers,
    publishing, work, `/git` and rooms refused to a server that is no one's device in a sealed workspace.
 4. **Backups and shelves** (*What it decides*, 6 and 7): shelves in the everyone-space's packs; a backup given the

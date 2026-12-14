@@ -695,11 +695,18 @@ export class Peers {
     return this.paths.agree(path);
   }
 
-  /** Let go of every space held, as a carrier (0073, step 4): their refs, what was fetched of them, and their files. */
+  /**
+   * Let go of every space held, as a carrier (0073, step 4): their refs, what was fetched of them, and their files; and
+   * of the workspace's branches and their files (0757). Each time the policy is read sealed here: a workspace may be
+   * sealed at any time, not only across an update, so this is no carry (0754).
+   */
   private async dropSpaces(): Promise<void> {
     try {
       const n = await this.host.serial(() => this.host.dropSpaces([PEER_SPACES]));
       if (n) this.host.log(`peers: the workspace is sealed, so this server let go of the ${n === 1 ? 'space' : `${n} spaces`} it held: it carries their sealed packs now`);
+      // And of the workspace's own history (0757), which it carries as the everyone-space's packs.
+      const b = await this.host.serial(() => this.host.dropBranches());
+      if (b) this.host.log(`peers: the workspace is sealed, so this server let go of its ${b === 1 ? 'branch' : `${b} branches`} and their files: it carries the workspace's history sealed now`);
     } catch (e) {
       this.host.log(`peers: could not let go of the spaces held here: ${(e as Error).message}`);
     }

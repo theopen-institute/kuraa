@@ -175,6 +175,8 @@ const MAX_UNACCEPTED = 64;
 
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
 const LET_GO_MS = 1000;
+/** How long a copy waits for the records of the device it came from before it may make a base (mayMakeBase). */
+const RECORDS_AWAITED_MS = 60_000;
 
 export interface NodeEvents {
   /** A device's hello was accepted: it can be fetched from, and talked to. */
@@ -1242,6 +1244,8 @@ export class PeerNode {
    * device was being let in are answered now, as a member.
    */
   async becomeMember(o: MemberOptions, events: NodeEvents): Promise<void> {
+    // A copy (0376) goes on making no base until it holds what the device it came from holds (mayMakeBase).
+    if (this.o.copying) this.awaitRecordsOf([...this.links.values()].filter((l) => l.accepted && !l.closed).map((l) => l.key));
     Object.assign(this.o, o, { joining: false, copying: false, ticket: undefined });
     this.events = events;
     await this.self.syncPerson();
@@ -1622,6 +1626,7 @@ export class PeerNode {
       void this.retopic();
       void this.membersChanged().catch((e: Error) => this.logUnlessClosing(e));
     }
+    if (this.recordsAwaited && this.recordsAwaited.keys.has(link.key) && typeof link.hello?.digest === 'string' && link.hello.digest === digestOf(await this.identity.records())) this.recordsAwaited.keys.clear();
     this.keepBase();
     await this.confirmHeld(link);
   }
@@ -1629,7 +1634,39 @@ export class PeerNode {
   /** The base opened, or made, and given the records it lacks (0504): after records taken or made here. */
   private keepBase(): void {
     // Not while joining, nor copying: the host that starts after opens it (one program at a time holds a base).
-    if (!this.closing && !this.o.joining && !this.o.copying) void this.keeping.ensure().catch((e: Error) => this.logUnlessClosing(e));
+    if (!this.closing && !this.o.joining && !this.o.copying) void this.keeping.ensure(this.mayMakeBase()).catch((e: Error) => this.logUnlessClosing(e));
+  }
+
+  /**
+   * The devices a copy came from (0376), whose records it waits for before it may make a base (0504), and until when.
+   * The copy is made from the records your settings listed, which may be from before the workspace's `base` record; and
+   * the device it came from sends its records only once the copy goes on as a member (becomeMember). An owner's device
+   * making a base then made a second one, beside the base the workspace already had (seen on CI, yourWorkspaces.test).
+   */
+  private recordsAwaited: { keys: Set<string>; timer: NodeJS.Timeout } | null = null;
+
+  private awaitRecordsOf(keys: string[]): void {
+    if (!keys.length) return;
+    const timer = setTimeout(() => {
+      this.recordsAwaited = null;
+      this.keepBase();
+    }, RECORDS_AWAITED_MS);
+    timer.unref?.();
+    this.recordsAwaited = { keys: new Set(keys), timer };
+  }
+
+  /**
+   * Whether a base may be made here, where the workspace names none: not by a copy until it holds the records of a
+   * device it came from (its hello's digest the same as this one's), unless all of them have gone, or a while has
+   * passed: then as any device of the owner's, so that a workspace is never left with no base.
+   */
+  private mayMakeBase(): boolean {
+    const w = this.recordsAwaited;
+    if (!w) return true;
+    if (w.keys.size && [...w.keys].some((k) => { const l = this.links.get(k); return !!l && l.accepted && !l.closed; })) return false;
+    clearTimeout(w.timer);
+    this.recordsAwaited = null;
+    return true;
   }
 
   /**
@@ -1759,6 +1796,7 @@ export class PeerNode {
 
   private async closeNow(): Promise<void> {
     this.closing = true;
+    if (this.recordsAwaited) clearTimeout(this.recordsAwaited.timer);
     this.unsetVersionSource();
     this.pastVersions.close();
     this.unsetKeepSaid();

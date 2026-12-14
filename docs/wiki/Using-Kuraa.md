@@ -821,7 +821,7 @@ folder are added to it as they are, a folder with everything in it; or copy them
 paste them (⌘V, Ctrl+V) on a folder or file of the list, to add them to that folder, or anywhere outside the text, to
 add them where **＋** would make a new document ([decision 0482](../decisions/0482-files-and-folders-pasted.md)). Right-click a file for
 **Document settings…** (any file's: its fields and, shared, its permissions), **Rename…** and **Delete**, or a folder
-for a new file or folder in it, **Rename…** (everything in it goes with it) and, shared, **Permissions…**. The list works from the keyboard as a tree: arrows move and open folders,
+for a new file or folder in it, **Rename…** (everything in it goes with it) and, shared, **Permissions…**. On a computer whose Kuraa keeps the workspace itself (not a server reached in a browser), **Show in Finder** (**Show in File Explorer** on Windows) on a file's, a folder's or the list's own menu shows where it is on the computer, chosen in its folder ([decision 0768](../decisions/0768-show-in-finder.md)). A file renamed or moved there is taken in as any change made outside, but links to it are not changed to follow it, as **Rename…** and **Move to…** change them. The list works from the keyboard as a tree: arrows move and open folders,
 typing a name's first letters goes to it, Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu
 ([decision 0512](../decisions/0512-the-file-tree-on-reka-ui.md)). A file is deleted at once, with **Undo** in the
 note that says so; where no text is typed, ⌘Z (Ctrl+Z) undoes the last delete, rename, move, new folder or order

@@ -12,7 +12,8 @@
 //   pnpm edge              build local main's edge and open it
 //   pnpm edge --no-open    build it only
 //   pnpm edge --attach     build it and run it in this terminal: the host's log, the shell's and the pages' consoles
-//                          (KURAA_PAGE_CONSOLE) said here; Ctrl-C quits it as Quit does (again: leaves it running)
+//                          (KURAA_PAGE_CONSOLE) said here; Ctrl-C quits it as Quit does (again: leaves it running),
+//                          r quits it the same way, builds local main again and runs the new build here
 //
 // KURAA_EDGE_DIR: the worktree (~/Library/Caches/kuraa-edge; its Rust build is kept there, so later builds are
 // quicker). KURAA_SIGN_IDENTITY: the certificate to sign with (the keychain's one Developer ID Application, if unset).
@@ -33,7 +34,7 @@ const { say, fail } = voice('edge');
 if (process.platform !== 'darwin') fail('builds and runs the Mac app: run it on a Mac (elsewhere, see docs/wiki/Desktop-app.md).');
 
 const dir = resolve(process.env.KURAA_EDGE_DIR || join(homedir(), 'Library/Caches/kuraa-edge'));
-const { main } = mainWorktree(dir, { say, fail, variable: 'KURAA_EDGE_DIR' });
+let { main } = mainWorktree(dir, { say, fail, variable: 'KURAA_EDGE_DIR' });
 
 // Signed as the downloaded app is, where this keychain has its certificate.
 function identity() {
@@ -61,14 +62,20 @@ env.CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '16';
 env.CARGO_PROFILE_RELEASE_INCREMENTAL = 'true';
 
 const inherit = { cwd: dir, env, stdio: 'inherit' };
-execFileSync('pnpm', ['install', '--frozen-lockfile'], inherit);
-// The app alone (--app): signed, without the release's downloads (the DMG, zip and tarball), which edge never opens.
-execFileSync('pnpm', ['--filter', '@kuraa-writer/tauri', 'run', 'gather'], inherit);
-execFileSync(process.execPath, ['scripts/build.mjs', '--app'], { ...inherit, cwd: join(dir, 'apps/tauri') });
-
 const app = join(dir, 'apps/tauri/src-tauri/target/release/bundle/macos/Kuraa.app');
-if (!existsSync(app)) fail(`the build made no ${app}`);
-say(`built ${app}${sign ? `, signed as ${sign}` : ', signed ad hoc'}`);
+function build() {
+  execFileSync('pnpm', ['install', '--frozen-lockfile'], inherit);
+  // The app alone (--app): signed, without the release's downloads (the DMG, zip and tarball), which edge never opens.
+  execFileSync('pnpm', ['--filter', '@kuraa-writer/tauri', 'run', 'gather'], inherit);
+  execFileSync(process.execPath, ['scripts/build.mjs', '--app'], { ...inherit, cwd: join(dir, 'apps/tauri') });
+  if (!existsSync(app)) throw new Error(`the build made no ${app}`);
+  say(`built ${app}${sign ? `, signed as ${sign}` : ', signed ad hoc'}`);
+}
+try {
+  build();
+} catch (e) {
+  fail(e.message);
+}
 if (!open) process.exit(0);
 
 // The Kuraa running quits as Quit does, writing and committing what is pending; never killed.
@@ -91,34 +98,99 @@ if (!attach) {
 // --attach: the app's program run from here, its output (the host's log, the shell's, and the pages' consoles, which
 // KURAA_PAGE_CONSOLE asks the pages to send: bridge.rs) on this terminal. In a process group of its own, so Ctrl-C
 // reaches this script alone, which quits the app as Quit does, letting it save and commit; it is never killed.
-const child = spawn(join(app, 'Contents/MacOS/Kuraa'), [], {
-  cwd: homedir(),
-  env: { ...process.env, KURAA_PAGE_CONSOLE: '1' },
-  stdio: ['ignore', 'inherit', 'inherit'],
-  detached: true,
-});
-say(`running the edge of main (${main.slice(0, 8)}) here; Ctrl-C quits it`);
+// Where this is a terminal, its keys are read one at a time (raw, so Ctrl-C comes as a key, not a signal, and does
+// the same): r quits the app the same way, builds main again, as it is then, and runs the new build here.
+const keyed = Boolean(process.stdin.isTTY);
+let child = null;
 let quitting = false;
+let rebuilding = false;
+const runningHere = () => child !== null && child.exitCode === null && child.signalCode === null;
+// Off while building, so the build's own Ctrl-C (a signal again) stops it and this script.
+const keys = (on) => {
+  if (!keyed) return;
+  process.stdin.setRawMode(on);
+  if (on) process.stdin.resume();
+  else process.stdin.pause();
+};
+const quitApp = () => execFile('osascript', ['-e', `tell application id "${BUNDLE_ID}" to quit`], () => undefined);
+
 const quit = () => {
+  if (!runningHere()) process.exit(130);
   if (quitting) {
     say('left running; its output is no longer said here (quit it from its menu)');
     process.exit(130);
   }
   quitting = true;
+  rebuilding = false;
   say('quitting Kuraa (it saves and commits first); Ctrl-C again leaves it running');
-  execFile('osascript', ['-e', `tell application id "${BUNDLE_ID}" to quit`], () => undefined);
+  quitApp();
 };
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, quit);
-child.on('error', (e) => fail(`could not run ${app}: ${e.message}`));
-child.on('exit', (code, signal) => {
-  say(signal ? `Kuraa stopped (${signal})` : `Kuraa quit${code ? ` (exit ${code})` : ''}; /Applications' Kuraa is the release again`);
-  process.exit(code ?? 1);
-});
+
+const rebuild = () => {
+  if (quitting || rebuilding) return;
+  rebuilding = true;
+  if (!runningHere()) return again(); // after a build that failed
+  say('rebuilding: quitting Kuraa (it saves and commits first), then building main again');
+  quitApp();
+};
+
+// Main built again, as it is now, and run here; a build that fails leaves r to try again.
+function again() {
+  keys(false);
+  try {
+    ({ main } = mainWorktree(dir, { say, fail, variable: 'KURAA_EDGE_DIR' }));
+    build();
+  } catch (e) {
+    rebuilding = false;
+    say(`the build failed (${e.message.split('\n')[0]}): r tries again, Ctrl-C leaves`);
+    keys(true);
+    return;
+  }
+  rebuilding = false;
+  start();
+}
+
+function start() {
+  const self = spawn(join(app, 'Contents/MacOS/Kuraa'), [], {
+    cwd: homedir(),
+    env: { ...process.env, KURAA_PAGE_CONSOLE: '1' },
+    stdio: ['ignore', 'inherit', 'inherit'],
+    detached: true,
+  });
+  child = self;
+  say(`running the edge of main (${main.slice(0, 8)}) here; ${keyed ? 'r rebuilds it, ' : ''}Ctrl-C quits it`);
+  self.on('error', (e) => fail(`could not run ${app}: ${e.message}`));
+  self.on('exit', (code, signal) => {
+    if (rebuilding) {
+      say('Kuraa quit; building main again');
+      again();
+      return;
+    }
+    say(signal ? `Kuraa stopped (${signal})` : `Kuraa quit${code ? ` (exit ${code})` : ''}; /Applications' Kuraa is the release again`);
+    process.exit(code ?? 1);
+  });
+  keys(true);
+  void forward(self);
+}
+
 // Started as a program rather than by `open`, it may come up behind this terminal: brought forward once running (and
 // only then: told to activate before, AppleScript would start another).
-for (const until = Date.now() + 30_000; Date.now() < until && !quitting && child.exitCode === null; await sleep(500)) {
-  if (running()) {
-    execFile('osascript', ['-e', `tell application id "${BUNDLE_ID}" to activate`], () => undefined);
-    break;
+async function forward(self) {
+  for (const until = Date.now() + 30_000; Date.now() < until && !quitting && self.exitCode === null; await sleep(500)) {
+    if (running()) {
+      execFile('osascript', ['-e', `tell application id "${BUNDLE_ID}" to activate`], () => undefined);
+      break;
+    }
   }
 }
+
+if (keyed) {
+  process.stdin.on('data', (data) => {
+    for (const key of data.toString()) {
+      if (key === '\x03') quit();
+      else if (key === 'r' || key === 'R') rebuild();
+    }
+  });
+}
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, quit);
+start();

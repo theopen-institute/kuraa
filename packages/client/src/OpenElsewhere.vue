@@ -6,7 +6,7 @@
 import { ref, watch } from 'vue';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import type { HostApi } from './api.js';
-import { isMac, isWindows } from './keys.js';
+import { showInLabel } from './openIn.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ api: HostApi; path: string; opensFiles: boolean; platform: Platform }>();
@@ -37,7 +37,7 @@ watch(() => [props.api, props.path, props.opensFiles, props.platform] as const, 
   );
 }, { immediate: true });
 
-const label = () => (how.value === 'app' ? S.openElsewhere.open : how.value === 'folder' ? S.openElsewhere.showIn(isMac() ? 'Finder' : isWindows() ? 'File Explorer' : null) : how.value === 'elsewhere' ? S.openElsewhere.openIn : S.openElsewhere.download);
+const label = () => (how.value === 'app' ? S.openElsewhere.open : how.value === 'folder' ? showInLabel() : how.value === 'elsewhere' ? S.openElsewhere.openIn : S.openElsewhere.download);
 const tip = () => (how.value === 'app' ? S.openElsewhere.openTip(name()) : how.value === 'folder' ? S.openElsewhere.runsTip(name()) : how.value === 'elsewhere' ? S.openElsewhere.openInTip(name()) : S.openElsewhere.downloadTip(name()));
 
 async function go() {

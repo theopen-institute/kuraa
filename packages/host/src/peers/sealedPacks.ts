@@ -41,7 +41,7 @@ import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { checkReached } from './objectCheck.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
-import { signHex } from '../signer.js';
+import { openBlock, sealBlock, signHex, type EpochKey, type SigningKey } from '../signer.js';
 
 /** Where the packs of another device's log are taken to: `<signing key>/<space>/heads/<branch>`. Hidden from every fetch. */
 export const SEALED_SPACES = 'refs/kuraa/sealed-spaces/';
@@ -84,9 +84,9 @@ export class NoKey extends Error {}
 
 /** A space's keys as Hypercore's encryption provider: `current` seals what is appended; any epoch this device opens, opens. */
 export class SpaceSealing implements Encryption {
-  current: { epoch: string; key: Buffer } | null = null;
+  current: { epoch: string; key: EpochKey } | null = null;
 
-  constructor(private readonly open: (epoch: string) => Promise<Buffer | null>) {}
+  constructor(private readonly open: (epoch: string) => Promise<EpochKey | null>) {}
 
   padding(): number {
     return EPOCH + NONCE() + TAG();
@@ -95,27 +95,19 @@ export class SpaceSealing implements Encryption {
   encrypt(index: number, block: Buffer, _fork: number, core: { key: Buffer | null }): void {
     if (!this.current) throw new Error('no epoch to seal under');
     const head = block.subarray(0, this.padding());
-    const body = block.subarray(this.padding());
+    const { nonce, tag } = sealBlock(this.current.key, placeOf(core, index), block.subarray(this.padding()));
     Buffer.from(this.current.epoch, 'hex').copy(head, 0);
-    const nonce = head.subarray(EPOCH, EPOCH + NONCE());
-    sodium.randombytes_buf(nonce);
-    sodium.crypto_aead_xchacha20poly1305_ietf_encrypt_detached(body, head.subarray(EPOCH + NONCE()), body, placeOf(core, index), null, nonce, this.current.key);
+    nonce.copy(head, EPOCH);
+    tag.copy(head, EPOCH + NONCE());
   }
 
   async decrypt(index: number, block: Buffer, core: { key: Buffer | null }): Promise<void> {
     const head = block.subarray(0, this.padding());
-    const body = block.subarray(this.padding());
     const epoch = head.subarray(0, EPOCH).toString('hex');
     const key = await this.open(epoch);
     if (!key) throw new NoKey(`no key here for epoch ${epoch.slice(0, 8)}…`);
-    // sodium-native throws where it does not open; a binding that answers false instead is taken as well.
-    let ok: boolean | undefined;
-    try {
-      ok = sodium.crypto_aead_xchacha20poly1305_ietf_decrypt_detached(body, null, body, head.subarray(EPOCH + NONCE()), placeOf(core, index), head.subarray(EPOCH, EPOCH + NONCE()), key);
-    } catch {
-      ok = false;
-    }
-    if (ok === false) throw new Error(`block ${index} does not open under its epoch`);
+    const seal = { nonce: head.subarray(EPOCH, EPOCH + NONCE()), tag: head.subarray(EPOCH + NONCE()) };
+    if (!openBlock(key, placeOf(core, index), block.subarray(this.padding()), seal)) throw new Error(`block ${index} does not open under its epoch`);
   }
 }
 
@@ -182,7 +174,7 @@ export interface SealedPacksContext {
   readonly keyring: SpaceKeyring;
   personOfDevice(device: string): string | null;
   links(): Iterable<PeerLink>;
-  signingKeyNow(): Promise<KeyPair>;
+  signingKeyNow(): Promise<SigningKey>;
   closing(): boolean;
   log(m: string): void;
   /** A pack taken in moved a device's refs of a space (`by`: the signing key its log is bound to): brought in (0073 step 3b). */

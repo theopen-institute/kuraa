@@ -723,3 +723,4 @@ A plain `git clone` of a carrier gets sealed blobs. A remote helper that opens p
 ## Not decided
 
 - **The keys' own process:** how it is asked, and what it shows before signing (step 4, a record of its own).
+  *Settled by [0743](0743-the-keys-in-a-signer-of-their-own.md).*

@@ -74,7 +74,7 @@ import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './wo
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
 import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, madeByKuraa, moveHistoryHome, moveOutIfFree, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
-import type { KeyPair } from './keys.js';
+import type { SecretPair } from './keys.js';
 import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/invite.js';
@@ -198,7 +198,7 @@ export interface HubOptions {
    * id, kept apart from the workspace's folder, so a join tried again (or the
    * workspace joined again) is the same device, not one more the others look for.
    */
-  deviceKeyFor?: (workspace: string) => Promise<KeyPair>;
+  deviceKeyFor?: (workspace: string) => Promise<SecretPair>;
   /** How long a copy of one of your workspaces waits for your computers that hold it before it comes from its backup (0445). */
   yoursReachMs?: number;
   /**
@@ -957,7 +957,7 @@ export class Hub {
         // Where your identity is kept on another device, this one asks as itself, vouched for (0473 W1).
         device: async () => {
           const vouched = await this.keys.vouchedHere();
-          return vouched && { secretKey: (await this.keys.signingKey()).secretKey, vouched };
+          return vouched && { key: await this.keys.signingKey(), vouched };
         },
         redeem: (typed) => redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'server'),
         // Your settings' store, for a server made your device to take (0702, 0384): never what is sealed.
@@ -1507,6 +1507,7 @@ export class Hub {
         // Your settings, for the features' parts for you (0417 §4).
         // With what the server keeping your identity sets for you laid over them (0699).
         yourSettings: () => this.yoursSet(),
+        settingsHeld: () => this.you?.held.list() ?? [],
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
         ...(this.o.settings && this.owner && !this.o.server ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
       });

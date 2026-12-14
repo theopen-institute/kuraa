@@ -14,7 +14,7 @@ import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
 import { SPACES } from '../spaces.js';
 import type { DeviceFor, Person } from './person.js';
-import type { KeyPair } from '../keys.js';
+import type { SecretPair } from '../keys.js';
 import type { Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import type { Ref, Repository } from '../repository.js';
@@ -58,6 +58,7 @@ import { SealedPacks } from './sealedPacks.js';
 import { boxKeys } from '../boxKey.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
+import type { SigningKey } from '../signer.js';
 
 export interface NodeOptions extends DeviceFor {
   /** The repository's working tree. */
@@ -205,7 +206,7 @@ export class PeerNode {
   /** Replaced when a joining node goes on as the workspace's device (becomeMember). */
   events: NodeEvents;
   ws!: WorkspaceIdentity;
-  key!: KeyPair;
+  key!: SecretPair;
   name = '';
   readonly links = new Map<string, PeerLink>();
   private swarm: Hyperswarm | null = null;
@@ -354,6 +355,7 @@ export class PeerNode {
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     }, o.wake?.() ?? null);
     this.identity = new Identity(o.git, o.stateDir, o.keys.file);
+    this.identity.log = (m) => this.o.log(m);
     // Whom this device is for and its signing key, and what they reach of this node (becomeMember replaces options).
     this.self = new Self({
       identity: this.identity,
@@ -863,7 +865,7 @@ export class PeerNode {
    * bans whomever its firewall refuses, for good: a device let go of when its link closes (unban). A member's key of
    * the week is judged as its device; one not known, by whose it says it is once connected (connected).
    */
-  private makeSwarm(dht: unknown, keyPair: KeyPair): Hyperswarm {
+  private makeSwarm(dht: unknown, keyPair: SecretPair): Hyperswarm {
     const swarm = new Hyperswarm({
       keyPair,
       dht,
@@ -909,7 +911,7 @@ export class PeerNode {
    * The key this device is under on the DHT (0677): a member's of the week, from the secret; a server's, or a device's
    * joining (it knows no secret yet), its device key.
    */
-  private swarmKey(): KeyPair {
+  private swarmKey(): SecretPair {
     if (!this.ws.secret || this.o.joining || this.isServerDevice(this.myKey)) return this.key;
     return weeklyKeyPair(this.ws.secret, this.myKey, weekOf());
   }
@@ -1202,7 +1204,7 @@ export class PeerNode {
   }
 
   /** This computer's signing key, for its person (self.ts, signingKeyNow). */
-  signingKeyNow(): Promise<KeyPair> {
+  signingKeyNow(): Promise<SigningKey> {
     return this.self.signingKeyNow();
   }
 
@@ -1211,7 +1213,7 @@ export class PeerNode {
    * signing key for its person, vouched for by their identity if this computer
    * keeps it. A host is one person, whoever edits through it.
    */
-  async signingKey(): Promise<KeyPair> {
+  async signingKey(): Promise<SigningKey> {
     if (await this.self.syncPerson()) void this.membersChanged().catch(() => undefined);
     return this.signingKeyNow();
   }

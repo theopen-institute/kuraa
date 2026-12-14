@@ -97,8 +97,25 @@ signer refuses. So what it is asked, and what it shows before signing, are what 
    *Half built:* every signature the host and the server make, and every sealed box they open, goes through
    `signer.ts`, which reads each message first (the kinds of signed text an identity's key and a device's sign, a
    device's key vouching for no key but its own) and refuses any other; lint refuses a signing or an opening anywhere
-   else. Still to come in it: the keys held behind it and asked for by a handle, not handed to it, and the space keys'
-   sealing and opening of pack blocks.
+   else. Still to come in it:
+   - **1b, the asks by key, answered at once.** The signer holds every key it is given and is asked by the key's
+     public half, never handed the secret again; its asks are a few named operations on bytes and strings, so that a
+     signer in another process answers the same ones. They are answered synchronously, as Hypercore seals a block
+     (its `encrypt` returns nothing to wait on): another process is asked over a pipe the host blocks on, each answer
+     a few microseconds away (1 MiB for a block). The space's epoch keys go in with them: made, sealed back, sealed for
+     a lockbox and opened from one inside the signer, which gives back only the epoch's name; each pack block is
+     sealed and opened there. *Built:* the signer is a `SignerBackend`, the one inside the host `signerCore.ts`; the
+     space code holds an epoch only by its name (`EpochKey`), and lint refuses the space ciphers anywhere else too.
+   - **1c, the keys read by the signer.** What reads a key today (the key store, a key's file, a new key made, a
+     server device's vault, the keys derived from the identity's for your servers and workspaces) asks the signer to
+     read, make or derive it, and gets back its public half; a lint rule refuses a secret key read anywhere else.
+     *First part built:* this device's signing and box keys are handed to the signer as they are read and kept by the
+     host as their public halves alone (`HeldKey`), a server device's let go of as it stops; a key to sign with is typed
+     as one, its secret only where the host still has it, and the keys the host keeps on purpose (each workspace's link
+     key) are typed apart (`SecretPair`). *Second part built:* the identity's key, read from the key store for an act you
+     start, is handed to the signer for that act alone and let go of as the last act holding it ends; what signs as
+     the identity in it names the key by its public half. Still to come: its recovery and backup keys and the keys
+     derived from them, and the reading itself moved into the signer, so that the app's reads the store (step 2).
 2. **The desktop app's signer**, in Rust: Ed25519, the box (X25519 sealed boxes), XChaCha20-Poly1305 and HKDF as
    libsodium makes them, checked against the host's by shared test vectors. The host stops reading keys from the store.
 3. **The servers' and the command line's signer**, a process of its own, the app's Rust built as a program (*Decided*, 1).

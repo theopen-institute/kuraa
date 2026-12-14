@@ -860,8 +860,13 @@ Settings are in one window of sections, each saying first who it applies to and 
 ([decision 0064](../decisions/0064-four-kinds-of-settings.md), [0169](../decisions/0169-settings-say-whose-and-where.md)): **You** (your name, email and
 colour, your key, and how each kind of document is edited for you; on this device), **Document**
 (the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
-workspace…**; packages, people and computers, its groups and permissions, which feature does what where several
-offer to, and removing it from the list; in the workspace) and **Host** ([0485](../decisions/0485-this-host.md):
+workspace…**; for its owner and admins, **Health** first: one line when all is well, else a line for each thing wrong,
+what the sync light warns of, changes to who is in it not settling, and its records growing unusually fast or put in
+their order twice; packages, people and computers, its groups and permissions, which feature does what where several
+offer to; for its owner and admins, **How it is kept**: its files, their history, its records, its people and rules,
+and how it syncs, each said in a sentence and counted, with the Kuraa each device runs side by side
+([0744](../decisions/0744-a-workspaces-health-in-settings-workspace.md)); and removing it from the list; in the
+workspace) and **Host** ([0485](../decisions/0485-this-host.md):
 first the features switched for this device alone, as popup menus and the menu bar, with their settings, and which
 navigation is drawn here where there is more than one, kept on this computer or in this browser; then the host's
 settings, which only its owner changes, read-only in a browser signed in to a server), then **Components** (every

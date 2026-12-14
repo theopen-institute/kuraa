@@ -54,6 +54,7 @@ import { errorBody } from './error-kinds.js';
 import { RepositoryNotDeleted } from './backups.js';
 import { create as contentDisposition } from 'content-disposition';
 import { SLOW_MS } from './serial.js';
+import { workspaceHealth } from './health.js';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 export const MAX_BODY = 64 * 1024 * 1024;
@@ -898,7 +899,7 @@ const personRoutes: Route<PersonHere>[] = [
     // Asked as Settings › You opens, not by the person: only where the key is in hand, never read from the key store (0578).
     const inHand = p && keys.identityInHand(p);
     if (!p || !inHand) throw new HttpError(409, p?.inStore ? 'Your identity’s key is read only for something you do yourself' : 'Your identity is not kept on this device');
-    const unlocked = { ...p, secretKey: inHand.secretKey };
+    const unlocked = p;
     let proof: string;
     try {
       proof = keys.keyNameFor(unlocked, key, name.trim(), server ?? null);
@@ -1297,7 +1298,11 @@ const pairingRoutes: Route<PersonHere>[] = [
 const peerRoutes: Route[] = [
   route('GET', '/api/peers', async ({ host, res }) => {
     const canInvite = !!host.options.invites;
-    send(res, 200, host.peers ? { enabled: true, canInvite, ...(await host.peers.status()) } : { enabled: false, canInvite });
+    if (!host.peers) return send(res, 200, { enabled: false, canInvite });
+    const status = await host.peers.status();
+    // Your settings' own held back too (0745): they are this computer's, said in each workspace's settings.
+    const settings = (host.options.settingsHeld?.() ?? []).map((h) => ({ ...h, settings: true as const }));
+    send(res, 200, { enabled: true, canInvite, ...status, writesHeld: [...status.writesHeld, ...settings] });
   }),
 
   route('GET', '/api/peers/links', async ({ host, res }) => {
@@ -1502,6 +1507,19 @@ const peerRoutes: Route[] = [
     if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
     const { path, id } = query(z.object({ path: z.string({ error: 'Say which file' }), id: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }) }), q);
     send(res, 200, await allowed(() => peers.unpublish(host.relPath(path), id)));
+  }),
+  // What the workspace is made of, counted (0744): its owner's and admins', who can do something about what it shows;
+  // anyone's where it has no policy yet (everyone has the same say) or does not sync.
+  route('GET', '/api/health', async ({ host, res }) => {
+    const peers = host.peers;
+    const people = peers ? await peers.people() : null;
+    if (people?.founded && !people.admin) throw new HttpError(403, 'A workspace’s health is for its owner and admins');
+    const id = peers?.node.identity;
+    send(res, 200, await workspaceHealth({
+      dir: host.dir,
+      repo: host.git,
+      peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), order: () => id.baseOrder() } : null,
+    }));
   }),
   route('GET', '/api/rules', async ({ host, res }) => {
     send(res, 200, host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] });

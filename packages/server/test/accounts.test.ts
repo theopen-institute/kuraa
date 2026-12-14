@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountYouMessage, resolveIdentity, revokeKeyMessage, statementMessage, verifyHex } from '@kuraa-writer/host';
+import { accountAskMessage, accountYouMessage, resolveIdentity, revokeKeyMessage, signHex, statementMessage, verifyHex } from '@kuraa-writer/host';
 import { createPerson, readPerson, signingFile, signingKey } from '../../host/src/peers/person.js';
 import { keepVouched, keysToTakeBack, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
 import { move, rotate } from '../../host/src/peers/kel.js';
@@ -215,7 +215,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const signing = laptop.asked.key;
     const asking = (what: 'passkeys' | 'passkey-link', key = signing) => {
       const at = x.clock.now;
-      return { email: account.email, key: key.publicKey.toString('hex'), at, sig: crypto.sign(accountAskMessage(SERVER, account.email, what, at), key.secretKey).toString('hex') };
+      return { email: account.email, key: key.publicKey.toString('hex'), at, sig: signHex('device', key, accountAskMessage(SERVER, account.email, what, at)) };
     };
     // A passcode to the address adds none: mailed so, with no passcode in it.
     x.clock.now += 61_000;
@@ -421,7 +421,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const first = await made(x);
     const firstKey = first.asked.key;
     const you = { workspace: { id: 'w1', secret: 's' }, from: { key: 'k', name: 'Laptop' }, seal: 'ab'.repeat(32) };
-    const sig = (body: unknown, key = firstKey, at = x.clock.now) => crypto.sign(accountYouMessage(SERVER, 'ada@example.org', JSON.stringify(body), at), key.secretKey).toString('hex');
+    const sig = (body: unknown, key = firstKey, at = x.clock.now) => signHex('device', key, accountYouMessage(SERVER, 'ada@example.org', JSON.stringify(body), at));
     const stranger = crypto.keyPair();
     await expect(x.a.keepYou({ email: 'ada@example.org', you, key: stranger.publicKey.toString('hex'), at: x.clock.now, sig: sig(you, stranger) })).rejects.toEqual(refusal(403));
     await expect(x.a.keepYou({ email: 'ada@example.org', you, key: firstKey.publicKey.toString('hex'), at: x.clock.now, sig: sig({ ...you, workspace: { id: 'w2' } }) })).rejects.toEqual(refusal(403));

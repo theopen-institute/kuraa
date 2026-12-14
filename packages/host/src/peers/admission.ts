@@ -2,12 +2,12 @@
 // while as it connects anew before its join comes; and weighing what a device not known to be in shows, at a pace,
 // as anyone can connect. What a hello says, and what is done with it, is the node's (node.ts, heard); this is what it
 // asks. Part of a workspace's node, which it reaches through AdmissionContext.
-import type { KeyPair } from '../keys.js';
 import type { Capability } from './policy.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { checkLink, decodeLink, holderProven, linkProven, type InviteLink } from './invite.js';
 import { SERVER_ONE_PERSON } from './inviting.js';
+import type { SigningKey } from '../signer.js';
 
 /** How long a device let in by an invite link is let in again, connecting anew, before its join comes (0072). */
 const LET_IN_MS = 10 * 60_000;
@@ -29,7 +29,7 @@ export interface AdmissionContext {
   /** What a device does by its kind (access.ts, can). */
   can(device: string, cap: Capability): boolean;
   /** This device's signing key now: what it says in the policy who it let in with (admit). */
-  signingKeyNow(): Promise<KeyPair>;
+  signingKeyNow(): Promise<SigningKey>;
   log(m: string): void;
   logUnlessClosing(e: Error): void;
 }

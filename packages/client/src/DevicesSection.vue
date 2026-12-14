@@ -59,6 +59,11 @@ async function foundAlone() {
   if (await askConfirm(S.devices.foundAloneAsk, S.devices.foundAloneButton, true)) await act(() => props.api.foundAgain());
 }
 
+/** Waiting, its last fresh start this person's and not followed (0747): founded again by them, from nothing, asked first. */
+async function foundAgainYours() {
+  if (await askConfirm(S.devices.foundAgainYoursAsk, S.devices.foundAgainYoursButton, true)) await act(() => props.api.foundAgain());
+}
+
 /** Never started (0712): begun again by its owner, from nothing, asked first. */
 async function beginAgain() {
   if (await askConfirm(S.devices.beginAgainAsk, S.devices.beginAgainButton, true)) await act(() => props.api.foundAgain());
@@ -136,12 +141,21 @@ const noContact = (i: Info) =>
       <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingOwner }}</p>
       <div class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="begin-again" @click="beginAgain">{{ S.devices.beginAgain }}</button></div>
     </template>
+    <!-- Its last fresh start yours, not followed (0747): founded again here, not waited for from anyone. -->
+    <template v-else-if="info.waiting?.startedBy?.you">
+      <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingYours }}</p>
+      <div class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="found-again-yours" @click="foundAgainYours">{{ S.devices.foundAgainYours }}</button></div>
+    </template>
+    <!-- Someone else's, by name (0747): their new link waited for. -->
+    <p v-else-if="info.waiting?.startedBy" class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingStartedBy(info.waiting.startedBy.name) }}</p>
     <!-- Yours, from before 0712 (0730): begun again once this device signs in again; else by a new link, Join again where offered. -->
     <p v-else-if="info.waiting" class="menu-facts warn" role="status" data-testid="waiting">{{ waitingSignIn(info) ? S.devices.waitingSignIn : rejoins(info) ? S.devices.waiting : S.devices.waitingLink }}</p>
     <!-- Out, or waiting for its owner (0730): joined again here by the new link they are sent, not from Add a workspace…. -->
     <div v-if="rejoins(info)" class="menu-actions"><button type="button" class="primary" data-testid="rejoin" @click="emit('rejoin')">{{ S.devices.rejoin }}</button></div>
     <p v-if="info.tooLarge" class="menu-facts warn" role="status" data-testid="policy-too-large">{{ S.devices.tooLarge }}</p>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
+    <!-- Written too often by itself lately, held back (0745): for anyone, as any device may. -->
+    <p v-for="h in info.writesHeld ?? []" :key="`${h.settings ? 's' : 'r'}:${h.kind}`" class="menu-facts warn" role="status" data-testid="writes-held">{{ S.devices.writesHeld(h.made, S.devices.writesHeldWhat(h.kind, !!h.settings)) }}</p>
     <template v-if="unsettled(info)">
       <p class="menu-facts warn" role="status" data-testid="unsettled">{{ info.people?.assignsAdmins ? S.devices.unsettledOwner(unsettled(info)!) : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
       <!-- Not begun again by itself: too often lately (0733), or a new base would not count this device either (0735). -->

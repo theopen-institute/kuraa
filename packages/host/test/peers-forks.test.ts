@@ -12,7 +12,7 @@ import { commitSigner } from '../src/signing.js';
 import { revokeKeyMessage } from '../src/peers/records.js';
 import { placesToGive } from '../src/peers/foundAgain.js';
 import { makeCopyOurs } from '../src/copiedFolder.js';
-import { createPerson, identityKeyOf, type Person } from '../src/peers/person.js';
+import { createPerson, type Person } from '../src/peers/person.js';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { ANOTHER_COPY_HERE } from '../src/peers/peers.js';
 import { decodeLink } from '../src/peers/invite.js';
@@ -167,8 +167,9 @@ describe('equal members, and forks', () => {
     const dirB = join(parent, 'notes');
     signingKeys.set(dirB, crypto.keyPair());
     await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dirB) });
-    expect(git(dirB, 'config', 'kuraa.genesis')).toBe(git(dirA, 'config', 'kuraa.genesis'));
     const b = await start(dirB, { person: bo });
+    // Where the policy begins, as each works it out from the records (0746): the same start on both.
+    expect(await b.host.peers!.node.identity.pin()).toBe(await a.host.peers!.node.identity.pin());
     const role = async (h: RunningHost, id: string) => (await h.host.peers!.people()).people.find((p) => p.id === id)?.role ?? null;
     await until(async () => (await role(a, bo.id)) === 'member' && (await role(b, bo.id)) === 'member', 15_000, 'Bo a member on both');
     // A member may not invite, nor remove a device, nor make himself an admin.
@@ -511,7 +512,7 @@ describe('equal members, and forks', () => {
       // identity is given, so Peers.revokeOwn, which reads it from its file, is done here by hand).
       const old = signingKeyFor(dirB).publicKey.toString('hex');
       const node = a.host.peers!.node;
-      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), identityKeyOf(ada).secretKey).toString('hex'), await node.branchTips());
+      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.branchTips());
       await node.membersChanged();
       await until(async () => (await b.host.peers!.status()).removed, 20_000, 'the phone takes its removal');
       return { ada, a, b, dirA, dirB, phone, old };

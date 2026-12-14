@@ -6,10 +6,11 @@
 // One process on a computer holds it (a lock beside it): the desktop app and `pnpm host` both keep it, so whichever
 // starts first does, and the other reads it as that one keeps it (0582), until it can take it. `pnpm dev` only ever
 // reads it (`readOnly`): its branch's code changes nothing your other computers take.
+import { HeldWrites, WriteCounter } from './selfWrites.js';
 import { readThemeFont, readThemes, removeTheme, saveTheme, type YourTheme } from './your-themes.js';
 import { existsSync, unwatchFile, watchFile } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { randomBytes } from './crypto.js';
 import { createTextType } from '@kuraa-writer/text-type';
 import type { DocumentType, FormatType } from '@kuraa-writer/kernel';
@@ -28,7 +29,7 @@ import type { KeyPair } from './keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, unsignedSealed, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, unsignedSaid, type Judge, type Since } from './settingsTaken.js';
 import { isHexKey } from './peers/shapes.js';
-import { signHex } from './signer.js';
+import { signHex, type SigningKey } from './signer.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -116,7 +117,7 @@ export interface YouKeeperOptions {
    * from is kept). What is sealed in the store is then taken only where a computer of yours said it. None: taken as kept.
    */
   said?: {
-    signing: () => Promise<KeyPair>;
+    signing: () => Promise<SigningKey>;
     mine: () => Promise<Set<string> | null>;
     person: string;
     /** Every setting taken only where a key of yours signed it (0673): the keys known here surely not yours now (held by a server, cut, revoked). */
@@ -136,6 +137,20 @@ export class YouKeeper {
   /** One opening at a time. */
   private opening: Promise<void> = Promise.resolve();
   private retry: ReturnType<typeof setInterval> | undefined;
+  /**
+   * What your settings commit by themselves (0745): which workspaces your computers hold (a thousand commits a minute
+   * once, 0737's day), what your computers write signed, a new key asked for; held back past the most in an hour.
+   */
+  readonly held = new HeldWrites((m) => this.o.log(`[${this.logAs}] ${m}`));
+  /**
+   * Whose settings a line of the log is about (0747): with several people on one computer, each person's lines said
+   * apart, by their folder (~/.kuraa/people/<folder>/you), as "your settings" alone could be anyone's.
+   */
+  private get logAs(): string {
+    const folder = basename(dirname(this.o.dir));
+    return /^[0-9a-f]{8,}$/.test(folder) ? `your settings, ${folder.slice(0, 8)}` : 'your settings';
+  }
+  private readonly byItself = new WriteCounter(this.held, 'your settings');
   /** The file as last read, to tell a change; and what stops watching the store's refs. */
   private lastText = '';
   private unwatch: (() => void) | null = null;
@@ -272,9 +287,11 @@ export class YouKeeper {
       token: randomBytes(24).toString('hex'), listens: false,
       peers: joined ? { ...peers, node: joined } : peers,
       ...(this.o.timings ? { timings: this.o.timings } : {}),
-      log: (m) => this.o.log(`[your settings] ${m}`),
+      log: (m) => this.o.log(`[${this.logAs}] ${m}`),
     });
     await this.running.host.git.setSetting(OWNER_KEY, person.id).catch(() => undefined);
+    // Waiting since the 0.29 releases (0712, step 5): started in place, you its one person (0750).
+    void this.running.host.peers?.startLate().catch((e: Error) => this.o.log(`[${this.logAs}] not started: ${e.message}`));
     this.lastText = await this.fileText();
     this.unwatch = this.running.host.onRefsChanged(() => void this.refsMoved().catch(() => undefined));
     // Opened (again): pages that asked meanwhile were answered from their own; they ask again.
@@ -361,13 +378,14 @@ export class YouKeeper {
    * A change written into your store and committed at once, where it changes anything: on a computer of yours, each
    * setting it changes signed by this computer (0673). Whether it changed anything.
    */
-  private async write(r: KeptHost, fn: (before: string) => string, message: string): Promise<boolean> {
+  private async write(r: KeptHost, fn: (before: string) => string, message: string, byItself?: string): Promise<boolean> {
     const signing = this.o.said && !this.o.serverDevice ? await this.o.said.signing() : null;
     return r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
       let after = fn(before);
       if (after === before) return false;
+      if (byItself) this.byItself.count(byItself);
       if (signing) after = entriesText(signChanged(before, after, signing));
       await writeAtomic(file, after);
       await r.host.commitPaths([YOU_FILE], message);
@@ -410,7 +428,7 @@ export class YouKeeper {
   }
 
   /** Who signs here and whose keys are yours (0661, 0673), and how this computer signs; null where nothing is said here. */
-  private async saying(): Promise<{ said: Said; judge: Judge; sign: SignEntry; signing: KeyPair } | null> {
+  private async saying(): Promise<{ said: Said; judge: Judge; sign: SignEntry; signing: SigningKey } | null> {
     const o = this.o.said;
     if (!o) return null;
     const signing = await o.signing();
@@ -468,7 +486,7 @@ export class YouKeeper {
     const r = this.running;
     if (!r) throw this.notKept();
     // On a server device, what it says of the workspaces it holds (0583), as it is: taken by your computers as a server device's word (0673).
-    await this.write(r, (before) => changeWorkspaces(before, change, Date.now()), 'Change which workspaces your computers know of');
+    await this.write(r, (before) => changeWorkspaces(before, change, Date.now()), 'Change which workspaces your computers know of', 'workspaces');
   }
 
   /** The servers paired with you (0442), sealed, by key; null where this host does not keep your settings. Only those a computer of yours said (0661). */
@@ -535,6 +553,7 @@ export class YouKeeper {
       }
       await keepTaken(t.kept, owner, person);
       if (after === before) return;
+      this.byItself.count('signing');
       await writeAtomic(file, after);
       await r.host.commitPaths([YOU_FILE], 'Sign what your computers write in your settings');
     });
@@ -566,6 +585,7 @@ export class YouKeeper {
       const k = readKeys(before);
       const was = k.anew && !(k.current && k.current.at > k.anew.at) ? k.anew.except : [];
       const at = Math.max(Date.now(), (k.anew?.at ?? 0) + 1);
+      this.byItself.count('key-asked');
       await writeAtomic(file, changeKeys(before, { anew: { except: [...new Set([...was, ...named])], at } }, at));
       await r.host.commitPaths([YOU_FILE], 'Ask your computers for a new settings key');
     });
@@ -713,7 +733,7 @@ export class YouKeeper {
     let copied;
     try {
       copied = await copyFromDevice({
-        signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[your settings] ${m}`),
+        signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[${this.logAs}] ${m}`),
         ...deviceFor(given, this.o.keys),
       });
     } catch (e) {

@@ -13,7 +13,7 @@ import { hostname } from 'node:os';
 import { join } from 'node:path';
 import type { Repository } from '../repository.js';
 import { makeFolderIn, reservedName } from '../files.js';
-import type { KeyPair } from '../keys.js';
+import type { SecretPair } from '../keys.js';
 import { deviceKeyPair } from '../storedKeys.js';
 import { personFile } from './person.js';
 import { isHexKey } from './shapes.js';
@@ -198,7 +198,7 @@ export class WorkspaceConfig {
    * copy from another computer: KeyNotHere). Its person: the one given, else this computer's one person; none where it
    * keeps several and none was given (a file alone, moved to the store when its person's host reads it).
    */
-  deviceKey(): Promise<KeyPair> {
+  deviceKey(): Promise<SecretPair> {
     return deviceKeyPair(this.stateDir, this.person ?? onePerson());
   }
 

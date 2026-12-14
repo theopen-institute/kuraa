@@ -13,12 +13,14 @@
 //   nothing asks in the app: until then they are made by the tests alone.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { writePrivate, type KeyPair } from '../keys.js';
+import { writePrivate } from '../keys.js';
 import { serialQueue } from '../serial.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import type { Policy } from './policy.js';
 import { makeEpoch, makeLockbox, readSpaceKeyRecord, spaceDigest, spaceKeyRecordKey, SpaceKeys, type BoxPair, type SpaceKeyRecord } from './spaceKeys.js';
+import type { EpochKey } from '../signer.js';
+import type { SigningKey } from '../signer.js';
 
 /** The most records taken from one message: a space's for some hundreds of epochs and devices. */
 export const MOST_SPACE_KEY_RECORDS = 20_000;
@@ -34,7 +36,7 @@ export interface KeyringContext {
   /** Whose a device is (its person's identity ID), as the records said when the members last changed. */
   personOfDevice(device: string): string | null;
   links(): Iterable<PeerLink>;
-  signingKeyNow(): Promise<KeyPair>;
+  signingKeyNow(): Promise<SigningKey>;
   /** This device's box key (boxKey.ts). */
   box(): Promise<BoxPair>;
   /** Records came or were made here: what waited for a key may open now (sealedPacks.ts). */
@@ -54,7 +56,7 @@ interface Readers {
 export class SpaceKeyring {
   private held: Map<string, SpaceKeyRecord> | null = null;
   /** Keys opened here, by epoch: never written down (0073: they open what is sealed, and are opened again in microseconds). */
-  private readonly opened = new Map<string, Buffer>();
+  private readonly opened = new Map<string, EpochKey>();
   private readonly serial = serialQueue();
 
   constructor(private readonly ctx: KeyringContext) {}
@@ -116,7 +118,7 @@ export class SpaceKeyring {
     return keys;
   }
 
-  private keyOf(keys: SpaceKeys, epoch: string, boxes: BoxPair[]): Buffer | null {
+  private keyOf(keys: SpaceKeys, epoch: string, boxes: BoxPair[]): EpochKey | null {
     const known = this.opened.get(epoch);
     if (known) return known;
     const key = keys.keyOf(epoch, boxes);
@@ -132,7 +134,7 @@ export class SpaceKeyring {
    * lockboxes for each box key that reads and has none of it. Null where this device's person does not read the space,
    * or none of the latest epochs opens here yet (its lockbox not come).
    */
-  prepare(space: string): Promise<{ epoch: string; key: Buffer } | null> {
+  prepare(space: string): Promise<{ epoch: string; key: EpochKey } | null> {
     return this.serial(async () => {
       const r = await this.readers();
       const me = await this.ctx.signingKeyNow();
@@ -143,7 +145,7 @@ export class SpaceKeyring {
       const keys = this.keysOf(r, space, await this.records(space));
       const heads = keys.heads();
       const tips = keys.tips();
-      const openAll = (list: { id: string }[]) => list.map((h) => ({ id: h.id, key: this.keyOf(keys, h.id, [box]) })).filter((h): h is { id: string; key: Buffer } => !!h.key);
+      const openAll = (list: { id: string }[]) => list.map((h) => ({ id: h.id, key: this.keyOf(keys, h.id, [box]) })).filter((h): h is { id: string; key: EpochKey } => !!h.key);
       const opened = openAll(heads);
       const openedTips = openAll(tips);
       // Its lockbox not come yet: waited for, not a new start that would leave the history behind.
@@ -151,7 +153,7 @@ export class SpaceKeyring {
       if (!heads.length && tips.length && !openedTips.length) return null;
       const fresh = opened.filter((h) => [...keys.sealedFor(h.id)].every((b) => want.has(b)));
       const made: SpaceKeyRecord[] = [];
-      let chosen: { id: string; key: Buffer; sealed: Set<string> };
+      let chosen: { id: string; key: EpochKey; sealed: Set<string> };
       if (!heads.length || !fresh.length || (heads.length > 1 && opened.length === heads.length)) {
         const earlier = [...new Map([...opened, ...openedTips].map((e) => [e.id, e])).values()];
         const { epoch, key } = makeEpoch(this.ctx.workspace(), space, me, earlier);
@@ -166,7 +168,7 @@ export class SpaceKeyring {
   }
 
   /** An epoch's key, opened with this device's box key (and `also`: a backup key in hand); null where none opens it. */
-  async open(space: string, epoch: string, also: BoxPair[] = []): Promise<Buffer | null> {
+  async open(space: string, epoch: string, also: BoxPair[] = []): Promise<EpochKey | null> {
     const known = this.opened.get(epoch);
     if (known) return known;
     const r = await this.readers();

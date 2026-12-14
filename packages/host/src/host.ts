@@ -1,4 +1,5 @@
 // The host: relay, bridge, committer and git peer for one workspace.
+import type { Held } from './selfWrites.js';
 import type { ComponentClient, ComponentInfo, HostLanguage, HostStyle, HostTheme } from './component-packages.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
@@ -374,6 +375,8 @@ export interface HostOptions {
    * 0417 §4): null where it keeps none. Told as they change through `yourSettingsChanged`.
    */
   yourSettings?: () => Promise<{ features?: { [id: string]: unknown }; personFeatures?: Record<string, boolean>; personFeaturesIn?: Record<string, Record<string, boolean>> } | null>;
+  /** What your settings held back of what they commit by themselves (0745: YouKeeper.held), for Settings to say. */
+  settingsHeld?: () => Held[];
   timings?: Partial<HostTimings>;
   log?: (msg: string) => void;
 }

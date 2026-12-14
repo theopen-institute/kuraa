@@ -6,7 +6,7 @@
 import { keyedHashing } from '../crypto.js';
 import { pipeline, type Duplex } from 'node:stream';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
-import type { KeyPair } from '../keys.js';
+import type { SecretPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Identity } from './identity.js';
 import type { PeerLink, TunnelAsk } from './link.js';
@@ -39,7 +39,7 @@ export interface TunnelsContext {
   /** Which computer the node is on (tests run several in one process). */
   computer(): string;
   myKey(): string;
-  key(): KeyPair;
+  key(): SecretPair;
   /** The node's workspace, once it has started. */
   ws(): WorkspaceIdentity | undefined;
   closing(): boolean;

@@ -149,17 +149,38 @@ export function letGoListFor(gitDir: string): LetGoList {
 /** The device's list of versions it let go of, for one repository. */
 export class LetGoList {
   private items: Map<string, LetGoItem> | null = null;
+  private readonly told = new Set<(holds: boolean) => void>();
 
   constructor(private readonly file: string) {}
 
+  /**
+   * `fn` told each time the device comes to have let some version go, or none any more (0771: it says so to the others,
+   * for the owner's Health); the returned function stops it.
+   */
+  onHolds(fn: (holds: boolean) => void): () => void {
+    this.told.add(fn);
+    return () => void this.told.delete(fn);
+  }
+
+  /** Whether any version is let go of. */
+  async holds(): Promise<boolean> {
+    return (await this.all()).size > 0;
+  }
+
+  private tellIf(before: number): void {
+    const now = this.items?.size ?? 0;
+    if (!before !== !now) for (const t of this.told) t(now > 0);
+  }
+
   /** Read again from the disk (after housekeeping let more go). */
   async load(): Promise<void> {
-    if (!existsSync(this.file)) {
-      this.items = new Map();
-      return;
+    const before = this.items?.size ?? 0;
+    if (!existsSync(this.file)) this.items = new Map();
+    else {
+      const kept = JSON.parse(await readFile(this.file, 'utf8')) as { version: 1; items: Record<string, LetGoItem> };
+      this.items = new Map(Object.entries(kept.items ?? {}));
     }
-    const kept = JSON.parse(await readFile(this.file, 'utf8')) as { version: 1; items: Record<string, LetGoItem> };
-    this.items = new Map(Object.entries(kept.items ?? {}));
+    this.tellIf(before);
   }
 
   private async all(): Promise<Map<string, LetGoItem>> {
@@ -208,8 +229,10 @@ export class LetGoList {
   /** Add versions let go of (housekeeping's, once a whole copy has confirmed each). */
   async add(items: Map<string, LetGoItem>): Promise<void> {
     const all = await this.all();
+    const before = all.size;
     for (const [oid, item] of items) all.set(oid, item);
     await this.save();
+    this.tellIf(before);
   }
 
   /**
@@ -218,11 +241,13 @@ export class LetGoList {
    */
   async remove(oids: string[]): Promise<void> {
     const all = await this.all();
+    const before = all.size;
     let changed = false;
     for (const o of oids) changed = all.delete(o) || changed;
     if (!changed) return;
     if (all.size) await this.save();
     else await rm(this.file, { force: true });
+    this.tellIf(before);
   }
 
   private async save(): Promise<void> {

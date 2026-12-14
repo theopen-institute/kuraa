@@ -61,7 +61,7 @@ import { xwingPublicOf } from '../signerCore.js';
 import { decodeLink } from './invite.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
-import { onPastVersionsChanged, pastVersionsFetched, PastVersionsKeeping, setVersionSource } from '../letGo.js';
+import { letGoListFor, onPastVersionsChanged, pastVersionsFetched, PastVersionsKeeping, setVersionSource } from '../letGo.js';
 import type { SigningKey } from '../signer.js';
 
 export interface NodeOptions extends DeviceFor {
@@ -256,6 +256,9 @@ export class PeerNode {
   private readonly pastVersions: PastVersionsKeeping;
   /** The setting no longer followed (close): what this device offers said again as it changes (`keep`, 0756). */
   private readonly unsetKeepSaid: () => void;
+  /** Whether this device let past versions go (0771), as its list says; told as that changes (`hearLetGo`). */
+  private letGoAny = false;
+  private unsetLetGoSaid: (() => void) | null = null;
   /** The work this device's host offers (0368, sayOffers), to which `keep` is added where it keeps the full history. */
   private workOffers: Offer[] = [];
   /** The app going to the background and coming back, and a round in the background (away.ts). */
@@ -364,9 +367,12 @@ export class PeerNode {
     this.saying.sayOffers(this.offersNow());
   }
 
-  /** What this device offers: the work its host does for others, and keeping the whole history where it does (0756). */
+  /**
+   * What this device offers: the work its host does for others, keeping the whole history where it does (0756), and
+   * that it let past versions go where it did (0771).
+   */
   private offersNow(): Offer[] {
-    return this.fullHistory() ? [...this.workOffers, { work: 'keep' }] : this.workOffers;
+    return [...this.workOffers, ...(this.fullHistory() ? [{ work: 'keep' } as const] : []), ...(this.letGoAny ? [{ work: 'letGo' } as const] : [])];
   }
 
   /**
@@ -374,17 +380,19 @@ export class PeerNode {
    * where it keeps the full history; its servers, by their kind; and each other device in it that last said it does
    * (`keep`), with when. `devices`: how many devices the workspace has, this one too.
    */
-  async wholeCopies(): Promise<{ devices: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] }> {
+  async wholeCopies(): Promise<{ devices: number; relying: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] }> {
     const members = (await this.identity.members()).filter((m) => !this.isOut(m.key));
     const known: { name: string; here: boolean; server: boolean; said: number | null }[] = [];
     if (this.fullHistory()) known.push({ name: this.name, here: true, server: this.isServerDevice(this.myKey), said: null });
+    let relying = this.letGoAny ? 1 : 0;
     for (const m of members) {
       const server = this.isServerDevice(m.key);
       const heard = this.saying.offersOf(m.key);
       const keeps = !!heard?.offers.some((o) => o.work === 'keep');
       if (server || keeps) known.push({ name: m.name, here: false, server, said: keeps ? heard!.at : null });
+      if (heard?.offers.some((o) => o.work === 'letGo')) relying++;
     }
-    return { devices: members.length + 1, known };
+    return { devices: members.length + 1, relying, known };
   }
 
   /** What another device of the workspace offers to do (0368), live or as it last said (saying.ts, offersOf). */
@@ -634,6 +642,7 @@ export class PeerNode {
     this.pastVersions = new PastVersionsKeeping({ repo: () => this.o.git, copies: () => this.transfer.versionSource(), log: (s) => this.o.log(`peers: ${s}`) });
     this.saying.sayOffers(this.offersNow());
     this.unsetKeepSaid = onPastVersionsChanged(() => this.saying.sayOffers(this.offersNow()));
+    void this.hearLetGo();
     // Going away and coming back, and a round in the background, and what they reach of this node.
     this.away = new Away({
       closing: () => this.closing,
@@ -1361,6 +1370,23 @@ export class PeerNode {
     return this.serverWord.serversLeftBehind(release);
   }
 
+  /** Whether it let past versions go (0771), said again to the others whenever that changes. */
+  private async hearLetGo(): Promise<void> {
+    try {
+      const list = letGoListFor(await this.o.git.gitDir());
+      if (this.closing) return;
+      const said = (holds: boolean) => {
+        if (holds === this.letGoAny) return;
+        this.letGoAny = holds;
+        this.saying.sayOffers(this.offersNow());
+      };
+      this.unsetLetGoSaid = list.onHolds(said);
+      said(await list.holds());
+    } catch (e) {
+      this.logUnlessClosing(e as Error);
+    }
+  }
+
   /** Whether this device keeps the full history (0073 step 6, 0756): its option, else the device's setting. */
   private fullHistory(): boolean {
     return !(this.o.currentContent ?? pastVersionsFetched());
@@ -1807,6 +1833,8 @@ export class PeerNode {
     this.unsetVersionSource();
     this.pastVersions.close();
     this.unsetKeepSaid();
+    this.unsetLetGoSaid?.();
+    this.unsetLetGoSaid = null;
     this.reaching.close();
     this.announcing.close();
     this.transfer.close();

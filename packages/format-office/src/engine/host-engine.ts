@@ -2,10 +2,16 @@
 // whole host process, started when a document is first opened and stopped when the host stops. Every workspace's
 // documents are open in it, each by an id the engine gives. If LibreOffice stops (it ran out of memory, say), every
 // request waiting is refused with why, and the next open starts it again.
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+//
+// The fonts documents need beyond LibreOffice's own (0763, fonts.ts) are given to it as it starts, where its fontconfig
+// looks; one asked for while it runs is carried in by a document of its own that embeds it (LibreOffice takes a
+// document's embedded fonts as it opens it, and lets them go when it closes it, so that one is never closed).
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Worker } from 'node:worker_threads';
+import { strToU8, zipSync } from 'fflate';
+import type { FontFile } from '../fonts.js';
 import { TILE_PX, headersOf, type Headers, type OfficeDocumentInfo, type OfficeEngine, type OfficeInput, type Thumbnail, type TileRequest } from './protocol.js';
 import { threadScript, WORKER } from './worker-script.js';
 
@@ -20,6 +26,13 @@ export class HostOfficeEngine implements OfficeEngine {
   private nextId = 1;
   private readonly listeners = new Set<Listener>();
   private readonly stoppedListeners = new Set<(why: string) => void>();
+
+  /** Every font asked for, by its path: each start gives LibreOffice all of them. */
+  private readonly fonts = new Map<string, FontFile>();
+  /** Those this run of LibreOffice has. */
+  private given = new Set<string>();
+  /** How many fonts documents of their own carried in, this run (each carried by a name of its own). */
+  private carried = 0;
 
   /** `dir`: where LibreOffice is (soffice.js, .wasm, .data and its metadata), asked each time it starts. */
   constructor(private readonly o: { dir: () => string | null; log: (m: string) => void }) {}
@@ -39,7 +52,10 @@ export class HostOfficeEngine implements OfficeEngine {
       return Promise.reject(e as Error);
     }
     this.threadFile = threadFile;
-    const worker = new Worker(WORKER, { eval: true, workerData: { dir, threadFile } });
+    const fonts = [...this.fonts.keys()];
+    this.given = new Set(fonts);
+    this.carried = 0;
+    const worker = new Worker(WORKER, { eval: true, workerData: { dir, threadFile, fonts } });
     this.worker = worker;
     worker.on('message', (m: { id?: number; ok?: boolean; value?: unknown; error?: string; event?: { doc: number; view: number; type: number; payload: string }; log?: string; fatal?: string }) => {
       if (m.log !== undefined) return this.o.log(m.log);
@@ -95,6 +111,27 @@ export class HostOfficeEngine implements OfficeEngine {
   private async call<T>(op: string, args: unknown[], transfer: ArrayBuffer[] = []): Promise<T> {
     await this.start();
     return this.send<T>(op, args, transfer);
+  }
+
+  /**
+   * Fonts a document is to be drawn with, beside LibreOffice's own: given as it starts, or now, while it runs, by a
+   * document of their own (one LibreOffice will not take as embedded, its maker allowing no editing with it, waits for
+   * its next start).
+   */
+  async useFonts(files: FontFile[]): Promise<void> {
+    for (const f of files) this.fonts.set(f.path, f);
+    if (this.starting) await this.starting.catch(() => undefined);
+    if (!this.worker) return;
+    const fresh = files.filter((f) => !this.given.has(f.path));
+    if (!fresh.length) return;
+    for (const f of fresh) this.given.add(f.path);
+    try {
+      const carrier = fontCarrier(fresh, this.carried);
+      this.carried += fresh.length;
+      await this.send('load', ['kuraa-fonts.odt', carrier], [carrier.buffer as ArrayBuffer]);
+    } catch (e) {
+      this.o.log(`could not give LibreOffice ${fresh.map((f) => f.family).join(', ')} while it runs: ${(e as Error).message}`);
+    }
   }
 
   async load(name: string, bytes: Uint8Array): Promise<{ doc: number; view: number; info: OfficeDocumentInfo }> {
@@ -175,4 +212,27 @@ export class HostOfficeEngine implements OfficeEngine {
     rmSync(dirname(this.threadFile), { recursive: true, force: true });
     this.threadFile = null;
   }
+}
+
+const ODF = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"';
+const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+/**
+ * An empty text document embedding these fonts, each a face of its own name, counted from `first`: LibreOffice keeps
+ * each embedded font by its family and that name.
+ */
+export function fontCarrier(files: FontFile[], first = 0): Uint8Array {
+  const parts: Record<string, Uint8Array> = { mimetype: strToU8('application/vnd.oasis.opendocument.text') };
+  const faces: string[] = [];
+  const entries: string[] = [];
+  files.forEach((f, i) => {
+    const name = `Fonts/${i}.${/\.(otf|ttc|otc)$/i.exec(f.path)?.[1]?.toLowerCase() ?? 'ttf'}`;
+    parts[name] = new Uint8Array(readFileSync(f.path));
+    faces.push(`<style:font-face style:name="kuraa-${first + i}" svg:font-family="${attr(f.family)}"><svg:font-face-src><svg:font-face-uri xlink:href="${name}" xlink:type="simple"><svg:font-face-format svg:string="truetype"/></svg:font-face-uri></svg:font-face-src></style:font-face>`);
+    entries.push(`<manifest:file-entry manifest:full-path="${name}" manifest:media-type="application/x-font-ttf"/>`);
+  });
+  parts['META-INF/manifest.xml'] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>${entries.join('')}</manifest:manifest>`);
+  parts['content.xml'] = strToU8(`<?xml version="1.0" encoding="UTF-8"?><office:document-content ${ODF} office:version="1.3"><office:font-face-decls>${faces.join('')}</office:font-face-decls><office:body><office:text><text:p/></office:text></office:body></office:document-content>`);
+  // Stored (ODF's mimetype must be; the fonts gain little from deflating).
+  return zipSync(parts, { level: 0 });
 }

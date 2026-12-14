@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: decided
 area: people
 changes: [0073, 0099, 0112]
 ---
@@ -47,12 +47,36 @@ say less (corrected with step 6).
 3. **A server device's copy is made from what it can open**, not from the server's plain copy, which is gone: from the
    everyone-space's logs and its person's spaces, opened with its person's key while they are there, as its copy is
    now rebuilt after being sealed (0073 step 4b). Today it is copied from the server's (`copyFromDevice`).
-4. **Joining while no member is online.** A server still admits by a link, but only a member's device can seal the
-   everyone-space's key for the newcomer, so the newcomer sees nothing until one comes online. A server device whose
-   person made the link seals for the newcomer while its person is there, as that person's word.
+4. **Joining while no member is online: the key in the link.** A server still admits by a link, and only a member's
+   device can seal a space's key for the newcomer. So the link's maker puts the everyone-space's current key in the
+   part of the link no server receives (its fragment, kept by the app), and the newcomer reads the workspace's own
+   history at once, whoever is online. Only that key: a space's readers still seal its key to the newcomer. A link
+   grants reading the workspace anyway; a new epoch is made at the next sealing once the link is used or lapses, so a
+   used or old link opens nothing written after it, and its packs are given by carriers to members alone. A server
+   device whose person made the link also seals for the newcomer while its person is there, as that person's word.
+   *The owner, 2026-12-14: "Key in link".*
 5. **By protocol, not a marker of its own.** Every sealed workspace (0073, *Decided* 15) is sealed so from this step:
    SEALED_PROTOCOL rises, so no device that would send its branches in plain to a server is synced with there. The
    owner is asked nothing again. A minor release (0.31), as 0.30 was for step 5.
+6. **Devices' data shelves sealed.** Each device's newest data for each component (`refs/kuraa/data/…`; run outputs,
+   tables and plots among them, which are content) goes to every device, servers too, in plain. It is carried in the
+   everyone-space's packs, sealed, so it still passes between devices never online at once, and a server reads none
+   of it. Shelves still go to no backup. *The owner, 2026-12-14: "Yes, sealed".* (The other way, sending servers no
+   shelves, was simpler, and lost outputs between devices never online at once.)
+7. **A personal backup is a copy of your device, plain where you read.** *The owner, 2026-12-14:* "Personal backup is
+   for personal use. Whatever is there should be stored unsealed, and it's the user's responsibility to keep it
+   secure. This is like any backup of the main directory. … This is like a plain file backup in time machine." So a
+   backup holds what its device holds (0073, *Decided* 16: a whole copy, plain where it reads, sealed where not):
+   - **The workspace's own history and the spaces you read, plain**, as branches (`refs/spaces/<id>/…` for spaces).
+     This undoes 0073 step 4c for spaces you read: they went sealed, as pack logs, and your other devices took them in
+     from those (`fromBackup`). Restoring now needs no key.
+   - **The spaces you do not read, sealed**: the logs a full-history device carries for others, pushed as 4c pushes
+     a log (`refs/kuraa/packs/<space>/<log>`). Only from a device that is itself full history; a phone carries none.
+     Their readers never fetch from your backup, which is yours: they are there so that a computer of yours restored
+     from it goes on carrying without fetching it all again. The cost: the backup holds every member's logs of those
+     spaces, and its site sees when they change, as colleagues' computers do (0073, *Decided* 16).
+   - **Said where a backup is added**: what you read in the workspace is kept there as it is, and whoever can read that
+     repository reads it, colleagues' work among it.
 
 ## What is left as it was
 
@@ -67,7 +91,8 @@ say less (corrected with step 6).
   lower key next takes the other's packs, from a carrier. Until then each sees the other's work only once it is merged.
 - **What a server did alone** for a workspace (publishing on its own, serving browsers of people who made it no device,
   git over HTTP, a copy to start a server device from) waits for a person whose device it is (0073, *Lost*).
-- **A newcomer joining while every member is away** waits for one (unless the link carries the key: *Not decided*, 3).
+- **A newcomer joining while every member is away** reads the workspace's own history from the key in the link, and
+  waits for a reader of each space for its key.
 
 ## Steps
 
@@ -80,28 +105,18 @@ say less (corrected with step 6).
    server's plain copy let go of (a carry); SEALED_PROTOCOL raised.
 3. **What a server served**, only as a person's device: a server device's copy made from the logs; browsers,
    publishing, work, `/git` and rooms refused to a server that is no one's device in a sealed workspace.
-4. **Backups and shelves**, as decided below (*Not decided*, 1 and 2).
+4. **Backups and shelves** (*What it decides*, 6 and 7): shelves in the everyone-space's packs; a backup given the
+   branches of spaces its person reads in plain, and the carried logs sealed from a full-history device; the key in
+   the link (4).
 5. **Said**: the server page and Permissions say *it knows who is in the workspace, never what is in it* once it holds;
    the wiki (*Servers*, *Keys and codes*, *Backups*); 0073's step 8 marked built.
 
 Then, a record of its own: the way before sealing taken away (0073, *Decided* 15), once the owner's own workspaces are
 all sealed.
 
-## Not decided
+## Later
 
-1. **Personal backups.** They are pushed every branch in plain (`backups.ts`), spaces only sealed (0073 step 4c). A
-   backup's site (GitHub, say) is a server no one made a device. *Recommended:* the everyone-space's logs there, as a
-   space's are (`refs/kuraa/packs/…`), and no plain branches: sealing is universal (0073, *Decided* 5). The cost: a
-   backup can no longer be read on its site, only brought back by Kuraa.
-2. **Devices' data shelves** (`refs/kuraa/data/…`: each device's newest state for each component, sent to every device,
-   servers too, in plain). *Recommended:* carried in the everyone-space's packs, sealed, so they still pass between
-   devices never online at once. The other way, not sending them to servers at all, is simpler, and loses that.
-3. **The key in the link.** 0073 offered that the link's maker put the current epoch's key in the part of the link no
-   server receives (its fragment), so a newcomer reads at once, whoever is online. *Recommended:* yes, for the
-   everyone-space only (a link grants reading the workspace anyway; a space's readers still seal for the newcomer), and
-   a new epoch once the link is used or lapses.
-4. **The partial clones thread's refinements** (0756), for its record, not this one: places in the everyone-space's
-   logs for past versions let go of; carriers never trimming a log below a device's places; and what a device let go
-   of fetched back before it stops reading a space. (Which devices keep full history needs no word of its own: an
-   asker tries servers, then every other device linked, and one that keeps current content refuses; built on 0756's
-   branch.)
+- **The partial clones thread's refinements** (0756), for its record, not this one: places in the everyone-space's logs
+  for past versions let go of; carriers never trimming a log below a device's places; and what a device let go of
+  fetched back before it stops reading a space. (Which devices keep full history needs no word of its own: an asker
+  tries servers, then every other device linked, and one that keeps current content refuses; built on 0756's branch.)

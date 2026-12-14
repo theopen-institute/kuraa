@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-252 not decided and 381 left for later, in 284 records.
+248 not decided and 382 left for later, in 284 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 73
-- [Identity, keys and permissions](#identity-keys-and-permissions): 54
+- [Identity, keys and permissions](#identity-keys-and-permissions): 51
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1567,11 +1567,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Members keep their copies plain: on their own devices, and sync plain among themselves, as readers of any space do.
 - The link stays X25519 (0755, What it does not do).
 
-*Not decided* ([Not decided](0757-the-workspaces-own-history-sealed.md#not-decided)):
+*Later* ([Later](0757-the-workspaces-own-history-sealed.md#later)):
 
-- Personal backups: They are pushed every branch in plain (`backups.ts`), spaces only sealed (0073 step 4c).
-- Devices' data shelves (`refs/kuraa/data/…`: each device's newest state for each component, sent to every device, servers too, in plain).
-- The key in the link: 0073 offered that the link's maker put the current epoch's key in the part of the link no server receives (its fragment), so a newcomer reads at once, whoever is online.
 - The partial clones thread's refinements (0756), for its record, not this one: places in the everyone-space's logs for past versions let go of; carriers never trimming a log below a device's places; and what a device…
 
 ## Hosts, hubs and servers

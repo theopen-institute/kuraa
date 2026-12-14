@@ -97,7 +97,7 @@ export const identityStrings = {
     /** Settings › You: who you are here, your recovery key and the keys (0484). */
     identityHead: 'Your identity',
     /** 0753, in a dialog since 0759: the button opening it. */
-    lost: 'Something wrong with your identity…',
+    lost: 'Recovery options…',
     worksHere: 'Your identity works on this device. Make a new one only if someone else may have it and you can’t recover it.',
     lostAbout: 'With your recovery key, recover it: your identity gets a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
     /** 0752: lost for good (no recovery key, no device or server keeping it), succeeded by a new identity (0738). */
@@ -214,9 +214,9 @@ export const identityStrings = {
   }, 'account'),
 
   /** Several people on one device (0402): signing out of it, and who is using it. */
-  /** Something wrong with your identity? (0753), asked in a dialog (0759): what happened, then what to do. */
+  /** Recovery options (0753, 0759), asked in a dialog: what happened, then what to do. */
   trouble: messages('core', {
-    title: 'Something wrong with your identity?',
+    title: 'Recovery options',
     whatAsk: 'What happened?',
     device: 'A device of mine is lost or stolen',
     deviceAbout: 'Remove it, so it can no longer act as you.',

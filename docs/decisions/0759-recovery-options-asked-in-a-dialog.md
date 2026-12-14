@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0753]
 ---
-# 0759 · Something wrong with your identity? asked in a dialog
+# 0759 · Recovery options, asked in a dialog
 
 **Status: decided by the owner (2026-12-14), from Settings › You as 0753 §4 built it; built.** The owner found the
 section *"pretty clunky and confusing, all these yes/no choices. They don't seem to do anything. The functionality
@@ -21,10 +21,11 @@ recovery key's state was itself two sentences, there at all times.
 ## Decided
 
 - **Settings › You says who you are and your recovery key's state, short**: *You keep your recovery key: Kuraa no longer
-  has it.*, with how it came to you and what it is for in its (?). Then a button, **Something wrong with your
-  identity…**.
+  has it.*, with how it came to you and what it is for in its (?). Then a button, **Recovery options…** (0753's
+  *Something wrong with your identity?* read as a diagnosis of the person: *"that's a terrible thing to say"*; not
+  *Manage identity*, as it holds only recovering from a loss).
 - **The button opens a dialog** (`IdentityTroubleDialog.vue`) of two steps, *Back* and *Cancel* on each:
-  1. **What happened?** One choice among three, each saying when it is yours, in place of 0753's questions in turn:
+  1. **What happened?** (the dialog titled *Recovery options*) One choice among three, each saying when it is yours, in place of 0753's questions in turn:
      *A device of mine is lost or stolen* (remove it, so it can no longer act as you); *Someone else may have my
      identity* (with your recovery key, a new key for it); *My identity is lost for good* (no device or server keeps it,
      no recovery key). **Next.**

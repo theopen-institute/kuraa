@@ -6,7 +6,7 @@ changes: [0138, 0686, 0688, 0689, 0708, 0712, 0738, 0740, 0752]
 # 0753 · Recovery made simple: one recovery, and ownership claimed by a fork
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0759](0759-something-wrong-with-your-identity-asked-in-a-dialog.md).
+> Changed by [0759](0759-recovery-options-asked-in-a-dialog.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-14), from a review of the code on main of how a lost identity is recovered

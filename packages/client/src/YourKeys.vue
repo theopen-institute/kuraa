@@ -12,7 +12,7 @@
 //   Sign out of this device… (0402) beneath them (0484), where the device keeps people (a section of its own where no
 //   devices are listed); who else is signed in here, and signing someone in beside you, not here (0690: the People menu);
 // - Your identity, beneath them (0484): whom you are signed in as, on which device, and your recovery key's state,
-//   saved from here; then Something wrong with your identity…, a dialog (0759: IdentityTroubleDialog) asking what
+//   saved from here; then Recovery options…, a dialog (0759: IdentityTroubleDialog) asking what
 //   happened and doing it; folded, signing in here as you from another device (only where this device has no identity
 //   yet), and the keys themselves.
 //
@@ -519,7 +519,7 @@ const hostName = (origin: string) => {
 // Recovering your identity with its recovery key (0066) -----------------------------
 
 /**
- * Something wrong with your identity? (0753), asked in a dialog (0759): open, at its first question or at the recovery
+ * Recovery options (0753), asked in a dialog (0759): open, at its first question or at the recovery
  * (from Renew… and the removed banner); null, closed.
  */
 const trouble = ref<'what' | 'recover' | null>(null);
@@ -834,7 +834,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <p class="menu-facts" data-testid="account-earlier-again">{{ S.account.earlierAgain }}</p>
           <ClaimOwnershipDialog v-if="claimingEarlier && hub" :api="hub.workspaceApi(claimingEarlier.id)" :workspace="claimingEarlier.name" reclaim @cancel="claimingEarlier = null" @claimed="claimedEarlier" />
         </div>
-        <!-- Something wrong with your identity? (0753): a dialog (0759), asking what happened, then doing it: a lost
+        <!-- Recovery options… (0753, 0759): a dialog, asking what happened, then doing it: a lost
              device removed, your identity recovered with its key, or a new identity made in its place. -->
         <div class="menu-actions account-trouble"><button type="button" data-testid="account-lost" @click="trouble = 'what'">{{ S.account.lost }}</button></div>
         <!-- Being you from another device: the usual way is the welcome's (0386); here only where this device has no

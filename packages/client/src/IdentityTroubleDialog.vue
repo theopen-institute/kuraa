@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Something wrong with your identity? (0753 §4, in a dialog since 0759): opened from Settings › You, so the page says
+// Recovery options (0753 §4, in a dialog since 0759): opened from Settings › You, so the page says
 // only who you are and your recovery key's state. It asks first what happened, as one choice among three, each saying
 // when it is yours; then one step that does it, with Back and Cancel:
 //

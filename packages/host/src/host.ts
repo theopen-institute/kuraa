@@ -137,7 +137,7 @@ export interface CloseOptions {
   /** Each step of a workspace's stopping as it begins, so the closing page shows what is under way (0412). */
   step?: (step: CloseStep) => void;
   /**
-   * The app is quitting (0773): this device's notices on the DHT are left to expire, not taken back one by one, which
+   * The app is quitting (0774): this device's notices on the DHT are left to expire, not taken back one by one, which
    * cost every workspace a second or two of quitting and kept nothing safe.
    */
   quitting?: boolean;
@@ -1037,7 +1037,7 @@ export class Host {
     });
     const savedIn = Date.now() - began;
     o.saved?.();
-    // What took the time after saving, said in the line below (0773): those steps may overlap.
+    // What took the time after saving, said in the line below (0774): those steps may overlap.
     const parts = new StopParts();
     const backedUp = !!this.backups && (await this.backups.names().catch(() => [])).length > 0;
     o.step?.({ phase: 'sending', online: backedUp, devices: !!this.peers });

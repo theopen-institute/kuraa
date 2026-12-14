@@ -2936,7 +2936,7 @@ export class Hub {
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
     const began = Date.now();
-    // What it waited for before its workspaces began stopping, and on them, said once it has stopped (0773).
+    // What it waited for before its workspaces began stopping, and on them, said once it has stopped (0774).
     const parts = new StopParts();
     this.holderCarries?.();
     this.holderCarries = null;

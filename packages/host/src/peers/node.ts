@@ -335,7 +335,7 @@ export class PeerNode {
       void this.retopic();
     },
     close: async () => {
-      // Quitting, the notices on the DHT are left to expire (0773); `force` leaves the shared DHT node alone (dht.ts).
+      // Quitting, the notices on the DHT are left to expire (0774); `force` leaves the shared DHT node alone (dht.ts).
       await this.swarm?.destroy(this.quitting ? { force: true } : undefined);
     },
   };
@@ -1829,7 +1829,7 @@ export class PeerNode {
   private closed: Promise<void> | null = null;
 
   /**
-   * The app is quitting (0773): the swarm destroyed without taking back this device's notices on the DHT one topic at
+   * The app is quitting (0774): the swarm destroyed without taking back this device's notices on the DHT one topic at
    * a time (a round trip to the nodes nearest each, a second or two for every workspace). Nothing rests on them: they
    * expire by themselves within the DHT's twenty minutes or so, as they do when a computer sleeps or loses its network,
    * and a device that finds one meanwhile tries this one, fails and goes on with the others.

@@ -3,7 +3,7 @@ status: done
 area: apps
 changes: [0131]
 ---
-# 0773 · Quitting leaves the DHT at once, and says what it waited for
+# 0774 · Quitting leaves the DHT at once, and says what it waited for
 
 **Status: asked for by the owner (2026-12-14); built.**
 

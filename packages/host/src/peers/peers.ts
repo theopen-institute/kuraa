@@ -941,8 +941,8 @@ export class Peers {
 
   /**
    * Stop. The write rules go on judging what syncs bring in until `judging` (a push to the online copies under way) is
-   * done. `quitting`: the app is quitting, this device's notices on the DHT left to expire (0773). `took`: each step's
-   * time, for the stop's line in the log (0773).
+   * done. `quitting`: the app is quitting, this device's notices on the DHT left to expire (0774). `took`: each step's
+   * time, for the stop's line in the log (0774).
    */
   async close(judging?: Promise<unknown>, o: { quitting?: boolean; took?: (step: string, ms: number) => void } = {}): Promise<void> {
     this.closed = true;

@@ -64,7 +64,7 @@ describe('a start’s slow steps said (slowSteps.ts)', () => {
   });
 });
 
-describe('the parts of a stop (0773)', () => {
+describe('the parts of a stop (0774)', () => {
   /** A part under way until `end()`. */
   const underWay = () => {
     let end!: () => void;

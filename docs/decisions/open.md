@@ -2065,9 +2065,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Files in a workspace's own `.kuraa` and the app's data folder are not covered by the guard: the first has 0208's, the second holds nothing a release has changed the form of yet.
 
-### [0773](0773-quitting-leaves-the-dht-at-once.md) Quitting leaves the DHT at once, and says what it waited for
+### [0774](0774-quitting-leaves-the-dht-at-once.md) Quitting leaves the DHT at once, and says what it waited for
 
-*Later* ([Later](0773-quitting-leaves-the-dht-at-once.md#later)):
+*Later* ([Later](0774-quitting-leaves-the-dht-at-once.md#later)):
 
 - The shell waits up to a second for the closing page to load before it tells the host to stop (shell.rs).
 

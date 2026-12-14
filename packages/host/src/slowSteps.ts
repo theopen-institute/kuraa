@@ -70,7 +70,7 @@ export function stepTimer(what: string, log: (m: string) => void, o: { slowMs?: 
 }
 
 /**
- * The parts of a stop, timed (0773): a workspace's stopping took two to seven seconds after everything was saved, and
+ * The parts of a stop, timed (0774): a workspace's stopping took two to seven seconds after everything was saved, and
  * its log said only the whole. Its parts may overlap (pushing to the online copies while the devices are let go of),
  * so each is said with its own time, not as a share of the whole; those under PART_MS are left out.
  */

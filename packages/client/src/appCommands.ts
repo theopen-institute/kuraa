@@ -34,6 +34,8 @@ export interface AppCommandsContext {
   path: () => string | null;
   type: () => DocumentType | undefined;
   viewing: () => unknown;
+  /** A file shown as it is is open (0198: a PDF, an image), which has Document settings too (0763). */
+  fileShown?: () => boolean;
   /** The open document, as its surface gives it (0423 §3). */
   document: () => OpenDocument | null;
   showSource: Ref<boolean>;
@@ -118,6 +120,9 @@ export function useAppCommands(ctx: AppCommandsContext) {
       out.push({ id: 'core:document-settings', label: S.menu.documentSettings, ...given('core:document-settings'), group: d, run: () => ctx.openSettings('document') });
       const copyLink = ctx.copyLink;
       if (copyLink) out.push({ id: 'core:copy-link', label: c.copyLink, ...given('core:copy-link'), group: d, run: () => copyLink() });
+    } else if (ctx.fileShown?.()) {
+      // A file shown as it is has settings too: its fields and its permissions (0763).
+      out.push({ id: 'core:document-settings', label: S.menu.documentSettings, ...given('core:document-settings'), group: S.commands.documentGroup, run: () => ctx.openSettings('document') });
     }
     out.push(
       // Settings: ⌘, (Ctrl+,), or ⌥⌘, where the browser keeps ⌘, for itself (0526: Safari).

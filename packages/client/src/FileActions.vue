@@ -29,7 +29,7 @@ const props = defineProps<{
   shown?: string[];
   /** The document types this client opens; offered when creating a file. */
   registry: TypeRegistry;
-  /** The workspace is shared with other people's devices: Permissions… is offered (0066, 0067), and New private file (0687). */
+  /** The workspace is shared with other people's devices: a folder's Permissions… is offered (0066, 0067), and New private file (0687). */
   shared?: boolean;
   /** This person owns the workspace (0110): New private file says nothing first, as it is theirs alone (0687). */
   youOwn?: boolean;
@@ -87,7 +87,7 @@ const emit = defineEmits<{
   removing: [path: string];
   /** A new document opened with no file yet (0097): made when there is first something in it. */
   draft: [path: string];
-  /** This file's permissions: who can read it, and who can change it (0066, 0067). */
+  /** This folder's permissions: who can read it, and who can change it (0066, 0067; a file's are in its settings, 0763). */
   permissions: [path: string];
   /** Images from the computer to add to this folder ('' the top), chosen in the system's dialog (0209). */
   addFiles: [folder: string];
@@ -814,9 +814,9 @@ function menuItems(path: string, plus = false, may = true): ContextItem[] {
         { label: S.common.delete, run: () => void remove(path), danger: true, testid: 'context:delete' },
       ],
       [
-        // A document's settings (its header); a file shown as it is (a PDF, an image: 0198, 0209) has none.
-        ...(file?.type && props.registry.get(file.type) ? [{ label: S.tree.documentSettings, run: () => emit('documentSettings', path), testid: 'context:document-settings' }] : []),
-        ...(props.shared ? [{ label: S.permissions.menu, run: () => emit('permissions', path), testid: 'context:permissions' }] : []),
+        // Every file's settings (0763): its fields, wherever it keeps them (a header, an Office file's properties, beside
+        // it), and in a shared workspace its permissions, said there with Change… (0646, 0691): not a menu item of their own.
+        { label: S.tree.documentSettings, run: () => emit('documentSettings', path), testid: 'context:document-settings' },
       ],
     ];
     return groups.filter((g) => g.length).flatMap((g, n) => g.map((item, i) => ({ ...item, divided: n > 0 && i === 0 })));

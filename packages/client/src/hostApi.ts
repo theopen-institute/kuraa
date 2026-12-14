@@ -8,7 +8,7 @@ import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, FileFieldsInfo, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
 import type { PairingOffer, PairingState } from './hubApi.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -91,6 +91,10 @@ export class HostApi {
   /** A document's header fields set, open or not (0096). */
   setHeader(path: string, fields: Record<string, unknown>, by: { name: string; email: string; color: string }) { return this.json<{ path: string; commit: string | null }>('/api/documents/header', { method: 'POST', body: JSON.stringify({ path, fields, by }) }); }
   setOrder(folder: string, names: string[]) { return this.json<{ folder: string; names: string[] }>('/api/order', { method: 'POST', body: JSON.stringify({ folder, names }) }); }
+  /** A file's fields wherever it keeps them (0763): its header's, its own properties, or beside it; as YAML. */
+  fields(path: string) { return this.json<FileFieldsInfo>(`/api/fields?path=${encodeURIComponent(path)}`); }
+  /** A file's fields set (`text`: YAML, null for none), every one it had replaced, where it keeps them (not a header's). */
+  setFields(path: string, text: string | null, by: { name: string; email: string; color: string } | null) { return this.json<{ path: string; changed: boolean }>('/api/fields', { method: 'POST', body: JSON.stringify({ path, text, ...(by ? { by } : {}) }) }); }
   /** A file's or folder's permissions (0069). */
   permissions(path: string) { return this.json<PermissionsInfo>(`/api/permissions?path=${encodeURIComponent(path)}`); }
   /** Say a file's or folder's permissions: who may change it, who reads it (null: as its folder says; omitted: as it is). */

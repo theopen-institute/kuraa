@@ -9,7 +9,7 @@ import type { MergeResult, MergeSide } from './merge.js';
 export { countMarkers, diff3, hunksBy, matches, matchesBy, mergeLines, mergeWords, ORIGINAL, wordTokens, type MergeChunk, type MergeHunk, type MergeKey, type MergeResult, type MergeSide, type WordMergeOptions } from './merge.js';
 export { sourceMapOf, type SourceMap } from './sourcemap.js';
 export { countWords, liveWords, proseWords, targetOf, wordChange } from './words.js';
-export { documentOfFiles, filesFolderOf, FILES_SUFFIX, isFormerLibraryChoice, isOwnFileName, movedBy, OWN_NAME, ownerOf, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
+export { documentOfFiles, fieldsFileOf, filesFolderOf, FILES_SUFFIX, isFormerLibraryChoice, isOwnFileName, movedBy, OWN_NAME, ownerOf, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
 export { charWidth, displayWidth } from './width.js';
 export { createdAt, createdStamp, folderName, pathForTitle, slugify, spokenDate, untitledName } from './filenames.js';
 export { APP_FOLDER, inAppFolder, isAppName, isAppPath, KEEP_FILE } from './app-files.js';
@@ -316,6 +316,29 @@ export interface ShownType {
    * of its type added to a folder, keeping the bytes as given where it fails. @since kuraa.format 4.7
    */
   kept?(bytes: Uint8Array): Promise<Uint8Array | null>;
+  /**
+   * Where its files keep fields of their own (0207, 0763: a Word or OpenDocument file's custom properties), read and
+   * written in the file. Without it, a file of this type keeps its fields beside it (`fieldsFileOf`). The host runs it;
+   * the client never does. @since kuraa.format 4.9
+   */
+  properties?: ShownProperties;
+}
+
+/**
+ * A shown type's fields kept in its files (`ShownType.properties`, 0763): each field one value (text, a number, true or
+ * false), by name.
+ */
+export interface ShownProperties {
+  /** Where they are kept, in a phrase for people: 'in the file, as its custom properties'. */
+  where: string;
+  /** The fields in one of its files' bytes ({} for none); null where the bytes are not a file it reads. Never throws. */
+  read(bytes: Uint8Array): Promise<Record<string, unknown> | null>;
+  /**
+   * The bytes with its fields these, every one it had before replaced; the rest of the file as it was. Throws, in
+   * words for people, where a value is not one it can keep (a list, fields within a field) or the bytes are not a file
+   * it reads.
+   */
+  write(bytes: Uint8Array, fields: Record<string, unknown>): Promise<Uint8Array>;
 }
 
 /**

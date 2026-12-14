@@ -1283,6 +1283,8 @@ const { shownAt, shownMountOf, revealMatch, shownView } = useShownFiles({
 });
 /** The open document's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
 const type = computed(() => typeAt(path.value));
+/** The file Settings › Document is of: the open document, or a file shown as it is (0763: its fields, its permissions). */
+const settingsPath = computed(() => (path.value && !viewing.value && !drafts.value.has(path.value) && (type.value || shownAt(path.value)) ? path.value : null));
 // The open document's own note beside the app's, one shown at a time; the document's going with it (notices.ts).
 const { shownNotice, dismissNotice } = useDocumentNotices({ notice, status: () => status.value, path: () => path.value });
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
@@ -1446,6 +1448,7 @@ const { commandList } = useAppCommands({
   path: () => path.value,
   type: () => type.value,
   viewing: () => viewing.value,
+  fileShown: () => !!(path.value && !type.value && shownAt(path.value)),
   document: () => activeDoc.value,
   showSource,
   formatBar,
@@ -1977,11 +1980,11 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :asked="settingsAsked"
       :can-change-settings="canChangeSettings"
       :owner-off="ownerOff"
-      :path="path && type && !viewing && !drafts.has(path) ? path : null"
-      :doc-name="path && type && !viewing && !drafts.has(path) ? fileName : null"
+      :path="settingsPath"
+      :doc-name="settingsPath ? fileName : null"
       :shared="sharedWithDevices"
       :header="header"
-      :opening="!!path && !drafts.has(path) && !activeView"
+      :opening="!!path && !!type && !drafts.has(path) && !activeView"
       :document-view="() => activeDoc?.view() ?? null"
       :document-header="() => activeDoc?.header() ?? null"
       :workspace="workspace"

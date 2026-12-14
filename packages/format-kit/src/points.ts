@@ -29,7 +29,9 @@ export const POINTS = Object.freeze({
   // kuraa.format 4.7 (0683): a shown type's files made fixed as they are added (`ShownType.kept`: an Office file's system
   // colours made the colours they stand for).
   // kuraa.format 4.8 (0693): places in a file edited as it is shown (`FilePlaces.live`: an Office document's, read aloud).
-  'kuraa.format': '4.8', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
+  // kuraa.format 4.9 (0763): a shown type's fields kept in its files (`ShownType.properties`, `ShownProperties`: a Word or
+  // OpenDocument file's custom properties).
+  'kuraa.format': '4.9', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
   // A block renderer: a drawing made of a code block's text (Mermaid's).
   // kuraa.block 1.2 (0475): what it needs fetched first (`needs`, given as `downloads`), and the block changed from its
   // drawing (`edit`).

@@ -43,6 +43,15 @@ export function filesFolderOf(doc: string): string {
 }
 
 /**
+ * Where a file keeps its fields when its format has no place for them (0763: a PDF, an image, a text file): YAML, in
+ * its own files' folder, `report.pdf` → `report.pdf.files/fields.yml`, so that they move, are copied, deleted and
+ * shared with it as its other own files are (0109).
+ */
+export function fieldsFileOf(path: string): string {
+  return `${filesFolderOf(path)}/fields.yml`;
+}
+
+/**
  * Whether a name a component gives one of a document's own files (a device's drawing, a note's image) keeps it in
  * that folder: a relative path of names, none empty, `.` or `..`, and no backslash or NUL. A name that would reach
  * another file of the workspace is refused, not written there.

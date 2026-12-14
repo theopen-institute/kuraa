@@ -4,11 +4,12 @@
 // has both through the service format-pandoc's page half offers (`format-pandoc.page`, 0426 step 6), drawn by this code.
 import type { DocumentType, FormatPage } from '@kuraa-writer/format-kit';
 import type { PandocPage } from '../editor-contract.js';
-import { mountHeaderForm } from './header-form/index.js';
+import { mountHeaderForm } from '@kuraa-writer/feature-ui/header-form';
+import { HEADER_WORDS } from './header-words.js';
 import { markdownSource } from './source.js';
 
 /** The header's form, of a type's header's fields (Pandoc's and an extension's), drawn into `element`. */
-const headerForm: PandocPage['headerForm'] = (type: DocumentType, element, ctx) => mountHeaderForm({ fields: type.header?.fields ?? [], required: type.header?.required }, element, ctx);
+const headerForm: PandocPage['headerForm'] = (type: DocumentType, element, ctx) => mountHeaderForm({ fields: type.header?.fields ?? [], required: type.header?.required }, element, ctx, HEADER_WORDS);
 
 /** The service format-pandoc's page half offers (`format-pandoc.page` 1.0): its header's form and its Source view's look. */
 export const pandocPageService: PandocPage = { headerForm, source: markdownSource };

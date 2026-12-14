@@ -8,10 +8,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-249 not decided and 380 left for later, in 284 records.
+249 not decided and 383 left for later, in 284 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
-- [Formats and files](#formats-and-files): 62
+- [Formats and files](#formats-and-files): 65
 - [Reading and research](#reading-and-research): 92
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
@@ -198,12 +198,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A date that is a range (`January 5, 2024 → January 8, 2024`), kept as text.
 - Notion's views of a database, beyond the set's one list.
 
-### [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) Metadata across formats, and Kuraa's own fields named `kuraa-`
-
-*Not decided* ([Not decided](0207-metadata-across-formats-and-kuraas-own-fields.md#not-decided)):
-
-- Formats other than Pandoc's, and the file beside a document: built with the first format that needs them, and with them the value kinds and where a type says its fields are kept.
-
 ### [0209](0209-images-a-format-shown-as-they-are.md) Images: a format shown as they are, added to a folder, opened from a document
 
 *Not decided* ([Not decided](0209-images-a-format-shown-as-they-are.md#not-decided)):
@@ -271,6 +265,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0683-word-files-in-fixed-colours-and-drawn-as-typed.md#not-done)):
 
 - A table with joined cells kept as a table: the editor's tables have no spans (0159).
+
+### [0763](0763-fields-and-settings-for-every-file.md) Fields and settings for every file
+
+*Not decided* ([Not decided](0763-fields-and-settings-for-every-file.md#not-decided)):
+
+- An Office file's built-in properties (its title, author, subject, keywords: `docProps/core.xml`, `meta.xml`'s Dublin Core) as the fields that mean the same everywhere: shown and set with its custom ones, or left to Word.
+
+*Later* ([Later](0763-fields-and-settings-for-every-file.md#later)):
+
+- Fields of a file without a header read by what reads a document's: the workspace's index (sets' columns, a status in the outline, a link to a PDF by its id) reads a document's header alone; a PDF's fields are kept…
+- A PDF's or an image's title from its fields, shown in the file list in place of its file's name, as a document's is.
+- Undo for a file's fields: set from Document settings, as a header's change is undone in its document (0063).
 
 ## Reading and research
 

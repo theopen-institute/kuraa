@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// Settings › Document (decision 0064): the open document's own settings, saved
-// in its file, for everyone who opens it: its header (a title, authors, a
+// Settings › Document (decision 0064): the open file's own settings, saved
+// with it, for everyone who opens it: a document's header (a title, authors, a
 // bibliography, …), in the form its format draws (its page half's `headerForm`,
 // 0428 §1; Pandoc's: the client's own until 0298), written as the window closes
-// (commit), as one edit that can be undone (0063). With no document open, or
-// one whose kind has no settings of its own, it says so. The document opened
+// (commit), as one edit that can be undone (0063). Any other file's fields (0763:
+// a PDF's, an image's, a text file's beside it, in its own files' folder; an Office
+// file's in it, as its custom properties), in the same form (feature-ui's), written
+// by the host as the window closes. With no file open, it says so. The document opened
 // again while the window is open (a feature turned on, its format's editing
 // turned off, its room started again) leaves the form as it is, what was
 // changed in it kept and written as the window closes, through the editor's
@@ -13,12 +15,13 @@
 // permissions (0646, 0656, 0691), whatever its kind: who can read it and who can
 // change it, and Change… (the Permissions dialog) where you may change them.
 import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
-import type { DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType, HeaderField } from '@kuraa-writer/kernel';
 import type { FormatPage, FormatPageContext, HeaderForm, OpenDocumentHeader } from '@kuraa-writer/format-kit';
+import { FIELDS_WORDS, mountHeaderForm, type FieldsSpec } from '@kuraa-writer/feature-ui/header-form';
 import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
 import { askConfirm, askText } from './ask.js';
-import type { HostApi, PeopleInfo, PermissionsInfo } from './api.js';
+import type { FileFieldsInfo, HostApi, PeopleInfo, PermissionsInfo } from './api.js';
 import { permissionNamer } from './permissionNames.js';
 
 type Header = { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; service: FormatPageContext['service']; version: number; hidden?: string[] };
@@ -34,8 +37,10 @@ const props = defineProps<{
   openHeader: () => OpenDocumentHeader | null;
   /** The workspace is shared with other people's devices: the document's Permissions… is offered (0646, 0656). */
   shared: boolean;
-  /** The host, for the document's permissions (0691). */
+  /** The host, for the document's permissions (0691) and a file's fields (0763). */
   api: HostApi;
+  /** Who changes a file's fields, for the commit (0763). */
+  person?: { name: string; email: string; color: string } | null;
 }>();
 const emit = defineEmits<{ permissions: [path: string] }>();
 
@@ -105,10 +110,68 @@ watch([mount, () => props.path, () => held.value?.form] as const, ([el, path, dr
 }, { flush: 'post' });
 onBeforeUnmount(() => form?.destroy());
 
+// A file's fields kept elsewhere than a header (0763): in it (an Office file's custom properties), or beside it (its own
+// files' folder's fields.yml), as the host says; shown and changed in the same form as a header's, as YAML.
+const fields = shallowRef<FileFieldsInfo | null>(null);
+/** The fields' YAML as last read or written here, for the form's `header().text()`. */
+let fieldsText: string | null = null;
+const fieldsListeners = new Set<() => void>();
+async function readFields(path: string) {
+  const info = await props.api.fields(path).catch(() => null);
+  if (path !== props.path) return;
+  fieldsText = info?.text ?? null;
+  fields.value = info;
+  for (const fn of [...fieldsListeners]) fn();
+}
+watch(() => props.path, (path) => {
+  fields.value = null;
+  if (path) void readFields(path);
+}, { immediate: true });
+
+/** The fields the form offers: those that mean the same everywhere (0207), as the place can keep them. */
+function fieldsSpec(place: FileFieldsInfo['place']): FieldsSpec {
+  const group = S.fields.group;
+  const f = (key: 'title' | 'author' | 'date' | 'status' | 'keywords' | 'abstract', kind: HeaderField['kind']): HeaderField => ({ key, kind, group, label: S.fields[key] });
+  // An Office file keeps one value a field, and its own title and author apart from these (Word's File › Properties).
+  if (place === 'properties') return { fields: [f('status', 'text'), f('date', 'date')] };
+  return { fields: [f('title', 'text'), f('author', 'list'), f('date', 'date'), f('status', 'text'), f('keywords', 'list'), f('abstract', 'paragraph')] };
+}
+
+const fieldsMount = useTemplateRef<HTMLElement>('fieldsMount');
+let fieldsForm: HeaderForm | null = null;
+let fieldsDrawn: readonly [HTMLElement | null, string | null] = [null, null];
+watch([fieldsMount, () => props.path, () => fields.value?.place] as const, ([el, path, place]) => {
+  if (fieldsForm && el === fieldsDrawn[0] && path === fieldsDrawn[1]) return;
+  fieldsDrawn = [el, path];
+  fieldsForm?.destroy();
+  fieldsForm = null;
+  const info = fields.value;
+  if (!el || !path || !info || place === 'header') return;
+  el.replaceChildren();
+  fieldsForm = mountHeaderForm(fieldsSpec(info.place), el, {
+    path,
+    header: () => ({
+      text: () => fieldsText,
+      write: async (text) => {
+        await props.api.setFields(path, text, props.person ?? null);
+        fieldsText = text;
+      },
+    }),
+    onChange: (fn) => {
+      fieldsListeners.add(fn);
+      return () => fieldsListeners.delete(fn);
+    },
+    hidden: [],
+    ui: { askText, askConfirm },
+    service: (() => null) as FormatPageContext['service'],
+  }, { ...FIELDS_WORDS, about: (name) => S.fields.about(name, info.where ?? '') });
+}, { flush: 'post' });
+onBeforeUnmount(() => fieldsForm?.destroy());
+
 /** Write what was changed, as the window closes: false to keep it open (HeaderForm.commit). */
-const commit = async () => !form || form.commit();
+const commit = async () => (!form || (await form.commit())) && (!fieldsForm || (await fieldsForm.commit()));
 /** Escape: out of adding a field, if it is adding one (true: it was). */
-const escape = () => !!form?.escape();
+const escape = () => !!form?.escape() || !!fieldsForm?.escape();
 defineExpose({ commit, escape });
 </script>
 
@@ -116,6 +179,9 @@ defineExpose({ commit, escape });
   <div data-testid="settings-document">
     <section v-if="path && held" :key="path" ref="mount" class="settings-part" />
     <p v-else-if="path && opening" class="muted">{{ S.common.loading }}</p>
+    <!-- Any other file's fields (0763): in it, or beside it. -->
+    <section v-else-if="path && fields && fields.place !== 'header'" :key="`fields:${path}`" ref="fieldsMount" class="settings-part" data-testid="settings-document-fields" />
+    <p v-else-if="path && !fields" class="muted">{{ S.common.loading }}</p>
     <p v-else class="pref-note settings-none" data-testid="settings-document-none">{{ path ? S.sections.documentNone : S.sections.noDocument }}</p>
     <section v-if="path && shared" class="settings-part" data-testid="settings-document-permissions">
       <h3>{{ S.permissions.documentHeading }}</h3>

@@ -268,6 +268,18 @@ export interface FileAccess {
   onlyReading?: string[];
 }
 
+/** A file's fields wherever it keeps them (0763), for Document settings (the host's file-fields.ts). */
+export interface FileFieldsInfo {
+  /** In its header (its format's form shows them), in the file (an Office file's properties), or beside it. */
+  place: 'header' | 'properties' | 'beside';
+  /** Where they are kept, in a phrase for people; null for a header's. */
+  where: string | null;
+  /** The fields, by name; null where they cannot be read. */
+  fields: Record<string, unknown> | null;
+  /** As YAML, to edit; null for none, and for a header's. */
+  text: string | null;
+}
+
 /** A file's or folder's permissions (0069), for its Permissions… dialog. */
 export interface PermissionsInfo {
   path: string;

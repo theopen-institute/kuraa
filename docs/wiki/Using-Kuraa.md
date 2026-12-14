@@ -804,8 +804,8 @@ In… sheet. The other app gets the file as it is, with what you just typed in i
 folder are added to it as they are, a folder with everything in it; or copy them in the Finder (File Explorer) and
 paste them (⌘V, Ctrl+V) on a folder or file of the list, to add them to that folder, or anywhere outside the text, to
 add them where **＋** would make a new document ([decision 0482](../decisions/0482-files-and-folders-pasted.md)). Right-click a file for
-**Document settings…**, **Rename…** and **Delete**, or a folder for a new file or folder in it and
-**Rename…** (everything in it goes with it). The list works from the keyboard as a tree: arrows move and open folders,
+**Document settings…** (any file's: its fields and, shared, its permissions), **Rename…** and **Delete**, or a folder
+for a new file or folder in it, **Rename…** (everything in it goes with it) and, shared, **Permissions…**. The list works from the keyboard as a tree: arrows move and open folders,
 typing a name's first letters goes to it, Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu
 ([decision 0512](../decisions/0512-the-file-tree-on-reka-ui.md)). A file is deleted at once, with **Undo** in the
 note that says so; where no text is typed, ⌘Z (Ctrl+Z) undoes the last delete, rename, move, new folder or order
@@ -823,6 +823,16 @@ In a workspace shared with others, a **Permissions** tile below them says who ca
 **Change…** where you may change them ([0646](../decisions/0646-a-documents-permissions-in-its-settings.md),
 [0656](../decisions/0656-a-documents-permissions-in-the-body-of-its-settings.md),
 [0691](../decisions/0691-a-documents-permissions-said-in-its-settings.md)).
+
+## A file's fields
+
+Any other file has **Document settings** too (its right-click menu, or ⌘, with it open): its **fields**, in the same
+form as a header's (fields to fill in, or YAML), and its permissions as a document's are said
+([decision 0763](../decisions/0763-fields-and-settings-for-every-file.md)). A Word, Excel, PowerPoint or OpenDocument
+file keeps them in itself, as its custom properties, where Word and LibreOffice show them (File › Properties): one
+value each, text, a number, or yes or no. Any other file (a PDF, an image, a text file) keeps them beside it, in its own
+files' folder, `report.pdf.files/fields.yml`, which moves, is copied and is deleted with it. They are saved as Settings
+closes.
 
 ## The document menu and Search
 

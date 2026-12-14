@@ -473,6 +473,28 @@ interface ShownType {
      * of its type added to a folder, keeping the bytes as given where it fails. @since kuraa.format 4.7
      */
     kept?(bytes: Uint8Array): Promise<Uint8Array | null>;
+    /**
+     * Where its files keep fields of their own (0207, 0763: a Word or OpenDocument file's custom properties), read and
+     * written in the file. Without it, a file of this type keeps its fields beside it (`fieldsFileOf`). The host runs it;
+     * the client never does. @since kuraa.format 4.9
+     */
+    properties?: ShownProperties;
+}
+/**
+ * A shown type's fields kept in its files (`ShownType.properties`, 0763): each field one value (text, a number, true or
+ * false), by name.
+ */
+interface ShownProperties {
+    /** Where they are kept, in a phrase for people: 'in the file, as its custom properties'. */
+    where: string;
+    /** The fields in one of its files' bytes ({} for none); null where the bytes are not a file it reads. Never throws. */
+    read(bytes: Uint8Array): Promise<Record<string, unknown> | null>;
+    /**
+     * The bytes with its fields these, every one it had before replaced; the rest of the file as it was. Throws, in
+     * words for people, where a value is not one it can keep (a list, fields within a field) or the bytes are not a file
+     * it reads.
+     */
+    write(bytes: Uint8Array, fields: Record<string, unknown>): Promise<Uint8Array>;
 }
 /**
  * A page of a shown file as its glyphs are drawn (ShownType.glyphs), in points from the page's top left, as
@@ -635,5 +657,5 @@ interface HeaderField {
     initial?: unknown;
 }
 
-export { workspacePath as A, IMAGE_DETAILS as I, MAX_IMAGE_BYTES as M, ORIGINAL as O, WORKSPACE_BIBLIOGRAPHY as W, IMAGE_MIME as h, diff3 as r, hunksBy as s, matches as t, matchesBy as u, mergeWords as v, relativeTarget as w, sniffImage as x, sourceMapOf as y, wordTokens as z };
-export type { CleanedImage as C, DocumentHeader as D, FormatType as F, HeaderField as H, NodeAttributes as N, ParsedDocument as P, Reference as R, ShownGlyph as S, DocumentHeaderBlock as a, DocumentHeaderFields as b, DocumentLines as c, DocumentSemantics as d, DocumentTitle as e, DocumentType as f, FileIcon as g, ImageDetail as i, ImageType as j, MergeResult as k, MergeSide as l, ShownGlyphPage as m, ShownPage as n, ShownText as o, ShownType as p, SourceMap as q };
+export { wordTokens as A, workspacePath as B, IMAGE_DETAILS as I, MAX_IMAGE_BYTES as M, ORIGINAL as O, WORKSPACE_BIBLIOGRAPHY as W, IMAGE_MIME as h, diff3 as s, hunksBy as t, matches as u, matchesBy as v, mergeWords as w, relativeTarget as x, sniffImage as y, sourceMapOf as z };
+export type { CleanedImage as C, DocumentHeader as D, FormatType as F, HeaderField as H, NodeAttributes as N, ParsedDocument as P, Reference as R, ShownGlyph as S, DocumentHeaderBlock as a, DocumentHeaderFields as b, DocumentLines as c, DocumentSemantics as d, DocumentTitle as e, DocumentType as f, FileIcon as g, ImageDetail as i, ImageType as j, MergeResult as k, MergeSide as l, ShownGlyphPage as m, ShownPage as n, ShownProperties as o, ShownText as p, ShownType as q, SourceMap as r };

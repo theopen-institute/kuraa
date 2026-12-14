@@ -21,6 +21,8 @@ function signingKey(label: string): { publicKey: Buffer; secretKey: Buffer } {
 }
 const ada = signingKey('ada');
 const device = signingKey('device');
+// Another device of Ada's, whose word names its X-Wing key (0753).
+const phone = signingKey('phone');
 
 function signed(key: { secretKey: Buffer }, message: Buffer): string {
   const sig = Buffer.alloc(64);
@@ -43,6 +45,10 @@ const signs = [
   { role: 'device', key: 'device', message: nul('kuraa-server-add/1', 'device', 'x'), ok: true },
   { role: 'device', key: 'device', message: Buffer.concat([Buffer.from('SSHSIG'), Buffer.from([0, 0, 0, 3]), Buffer.from('git')]), ok: true },
   { role: 'device', key: 'device', message: nul('kuraa-identity', 'icp'), ok: false },
+  { role: 'device', key: 'device', message: nul('kuraa-xwing-key', devicePub, 'x'), ok: true },
+  { role: 'device', key: 'device', message: nul('kuraa-xwing-key', hex(ada.publicKey), 'x'), ok: false },
+  { role: 'identity', key: 'ada', message: nul('kuraa-xwing', devicePub, 'id', 'x', '1', 'p'), ok: true },
+  { role: 'identity', key: 'ada', message: nul('kuraa-xwing-key', devicePub, 'x'), ok: false },
   { role: 'device', key: 'device', message: Buffer.alloc(0), ok: false },
   { role: 'device', key: 'device', message: Buffer.from([0xff, 0xfe, 0, 1]), ok: false },
 ].map((s) => ({ ...s, message: hex(s.message), signature: s.ok ? signed(s.key === 'ada' ? ada : device, s.message) : null }));
@@ -109,6 +115,9 @@ const messages = {
   rotation: nul('kuraa-identity', '1', 'rot', 'id', '2', 'prior', newKey, 'next', '', '0'),
   serverAs: Buffer.concat([Buffer.from('kuraa-server-add/1\0as\0'), seeded('handshake'), Buffer.from('Ada')]),
   policy: nul('kuraa-policy', 'x'),
+  // An X-Wing key named (0753): with the device's own word for it, in any act; with another key's word, in none.
+  xwingSaid: nul('kuraa-xwing', hex(phone.publicKey), 'id', hex(xwingPublic), '1', signed(phone, nul('kuraa-xwing-key', hex(phone.publicKey), hex(xwingPublic)))),
+  xwingNotSaid: nul('kuraa-xwing', hex(phone.publicKey), 'id', hex(xwingPublic), '1', signed(device, nul('kuraa-xwing-key', hex(phone.publicKey), hex(xwingPublic)))),
 };
 const own = (k: string) => k === devicePub;
 for (const a of acts) {

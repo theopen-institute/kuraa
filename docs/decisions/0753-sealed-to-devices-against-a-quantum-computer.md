@@ -33,18 +33,17 @@ seal to devices against a quantum computer, and then let carriers keep lockboxes
   shared vectors, and each against the draft's own.
 - **Named by your identity, as box keys are.** A device's word about its own key is not enough
   ([0708](0708-four-holes-in-the-identity-closed.md): whoever took a device's signing key could name a key of theirs).
-  So your identity's statement for each device names its X-Wing key too (`kuraa-device-3`), as it names its box key.
-  The holder states its own at once (0743's `own`). Your other devices say their X-Wing keys in your settings, as they
-  say their box keys, and the holder asks you once to confirm them all (the owner, 2026-12-14: one confirmation, *"1 is
-  good"*), so a faulty host cannot have your identity name a key of someone else's (0743). In Settings › You, among
-  your devices: **Stronger keys for your devices**: *MacBook, iPhone and kuraa.example have made stronger keys. They
-  keep files sealed for those devices safe even from the quantum computers expected in years to come. Confirm these
-  devices are yours to start using them.* **Confirm…**; the signer's dialog: *Kuraa is trying to give MacBook, iPhone
-  and kuraa.example stronger keys, so that files sealed for them stay safe from future quantum computers.* Until then,
-  each is sealed for the current way (said there), and its lockboxes stay off carriers. A new device asks with its
-  X-Wing key, so it is named as it is added, in the confirmation that adds it; a device that loses its keys is added
-  again. So the confirmation is for the change alone (the owner asked, 2026-12-14): it lists the devices from before
-  the release, and comes again only for one of them updated later, until every device of yours has an X-Wing key.
+  So your identity names each device's X-Wing key, in a statement of its own (a record of a new kind, `xwing`, which a
+  device from before ignores, where a changed `kuraa-device-2` would be refused by it). The statement carries the
+  device's own word for its key, signed by its signing key (`kuraa-xwing-key`), and your identity's signer checks that
+  word before it signs (both signers, in any act): so a faulty host can have your identity name no X-Wing key a device
+  did not say, and the statement asks nothing of you (0743's dialog not needed for it). The holder names its own in its
+  next act, as it renews its own vouch (vouchOwn), or at once where its identity's key is in hand; your other devices
+  say theirs in your settings, beside their box keys, and the holder names them in its next act, whatever the act is.
+  A new device asks with its X-Wing key and its word, so it is named in the act that adds it. *The owner (2026-12-14):
+  first one confirmation was chosen (Settings › You, and its own dialog); then, as it is a transition only, for code not
+  yet public, nothing asked of its own: "go ahead and just do it", 0708 standing.* Until a device is named, it is
+  sealed for the current way, and its lockboxes stay off carriers.
 - **A backup key against a quantum computer too.** An identity's backup key (0702) is made from its recovery key; an
   X-Wing one is made from it the same way (its own label), and named in the next event that commits to a recovery key
   (a new identity, or a recovery). An identity from before has none until its recovery key is next in hand.
@@ -81,16 +80,22 @@ In 0.30, with 0073's steps 5 and 6: PROTOCOL 26 is not released yet, so the new 
    `open`, `lockboxSeal` and `lockboxOpen` seal or open `xwing-1` where the key is an X-Wing one (told by its length),
    so the signer's channel gains no ask. The two give the same keys, ciphertexts and secrets from the same seed and
    randomness; the vectors hold an X-Wing key, what was sealed to it and a lockbox, opened by both.
-2. **Named:** each device's X-Wing key made and kept as its box key is (the app's key stores too); `kuraa-device-3`
-   naming it, read where box keys are (who.ts); a device's request carrying it; the holder's own stated at once; an act
-   (`keys`) confirming the others, its words in both signers; Settings › You's line; the backup key's X-Wing half, named
-   at inception and recovery.
+2. **Named:** each device's X-Wing key made and kept as its box key is (the app's key stores too); named by your
+   identity in a statement of its own (`xwing`), read where box keys are (who.ts); a device's request carrying it; the
+   holder's own and the others' named in its next act; the backup key's X-Wing half, named at inception and recovery.
    - **2a, the key made and kept.** *Built.* `xwingKeys()` (boxKey.ts), in `xwing.json` beside `box.json`: in the
      app's key store, made and held by its signer, where the store holds X-Wing keys (`platform.keyStore` 1.3, the
      desktop app), named `xwing/` and the key's first 64 hex digits, as the whole (2,432) is longer than some stores
      take a name; by the signer program in its file on a server; elsewhere as box keys were kept before 0743, its
      secret read by the host and given to the signer. That is the iPhone's for now: its store stays at 1.2, as its
      signer's C functions take keys of 64 hex digits, and there the host and signer are one process already.
+   - **2b, the statement.** *Built (its own device's).* `kuraa-xwing-key` (a device's word, its own key only) and
+     `kuraa-xwing` (your identity's, the word inside, checked by both signers in any act: the shared vectors hold a word
+     that holds and one that does not); records of kind `xwing`, read with both signatures, kept as a person's (the
+     latest of each identity key), taken from anyone; who.ts's `xwings`, the latest named under a key that counts for
+     the device. Each device keeps its own (`xwing-named.json`, xwingNamed.ts) and says it in each workspace (self.ts),
+     named at once where its identity's key is in hand, else in the holder's next act (nameOwnXwing), or found in a
+     workspace and kept.
 3. **Lockboxes:** `xwing-1` where named; carriers keep and pass on epochs and `xwing-1` lockboxes.
 4. **Your settings key and a server device's vault:** `xwing-1` where named.
 5. **Said:** the wiki's Keys and codes, and 0073's limit marked as lifted.

@@ -53,7 +53,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
 - [How Kuraa is made](#how-kuraa-is-made): 48 records
-- [Open](#open): 39 records proposed, decided or in progress
+- [Open](#open): 40 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -933,7 +933,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0704](0704-what-the-records-leave-open.md) | What the records leave open, in one list | done |
 | [0707](0707-kuraa-under-the-agpl.md) | Kuraa under the GNU AGPL, with a permission for app stores | done |
 | [0725](0725-a-release-on-main-not-tested-again.md) | A release on main not tested again | done |
-| [0754](0754-transitions-marked-to-go.md) | Transitions marked, to go after a version or two | done |
+| [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
 
 ## Open
 
@@ -980,3 +980,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0635](0635-the-windows-shared-state-shellstate.md) | The window's shared state, `ShellState`, taken by composables one at a time | in progress |
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided |
 | [0753](0753-sealed-to-devices-against-a-quantum-computer.md) | Sealed to devices against a quantum computer, so carriers can keep lockboxes | decided |
+| [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |

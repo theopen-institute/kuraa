@@ -6,7 +6,8 @@
 import { stat } from 'node:fs/promises';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
-import { boxKeys } from '../boxKey.js';
+import { boxKeys, xwingKeys } from '../boxKey.js';
+import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord, type XwingStatement } from './xwingNamed.js';
 import type { Identity } from './identity.js';
 import { adoptLog, movedWithout, newerLog } from './holder.js';
 import { RecoveryKeyUsed } from './keyRecords.js';
@@ -55,6 +56,29 @@ export class Self {
   /** This device's box key (0454), its public half: named in its statement as a device (0702). Kept beside its person's file. */
   private async box(): Promise<string> {
     return (await boxKeys(this.file())).publicKey.toString('hex');
+  }
+
+  /**
+   * This device's X-Wing key as its identity named it (0753): the statement kept here, or a later one this workspace
+   * has by the identity's key now (named on the device holding it: kept here, for every workspace); where neither and
+   * the identity's key is in hand here, named now. Null where none is, yet (named on the holder at its next act).
+   */
+  private async xwingNamed(person: Person, key: KeyPair): Promise<XwingStatement | null> {
+    const file = this.file();
+    const k = key.publicKey.toString('hex');
+    const xwing = (await xwingKeys(file)).publicKey.toString('hex');
+    const pk = person.publicKey.toString('hex');
+    let kept = await xwingNamedHere(k, xwing, file);
+    const found = await this.ctx.identity.xwingSaid(k, xwing);
+    if (found && found.person === person.id && found.personKey === pk && (!kept || kept.personKey !== pk || found.n > kept.n)) {
+      await keepXwingNamed(found, file);
+      kept = found;
+    }
+    if (kept?.person === person.id && kept.personKey === pk) return kept;
+    if (!identityInHand(person)) return kept?.person === person.id ? kept : null;
+    const named = nameXwing(person, k, xwing, xwingWord(key, xwing), kept?.n);
+    await keepXwingNamed(named, file);
+    return named;
   }
 
   /** This computer's person's key as last read (from its file, unless given). */
@@ -198,8 +222,10 @@ export class Self {
     // The vouch kept beside its person's file, where this device has not their key: given again (0702: its statement,
     // as their identity's holder made it from your settings), it is said again.
     const kept = person && !identityInHand(person) ? await vouchedHere(this.file()) : null;
+    // Its X-Wing key as its identity named it (0753): said again where that changes.
+    const xwing = person ? await this.xwingNamed(person, key).catch((e: Error) => (this.ctx.log(`peers: this device’s X-Wing key not named: ${e.message}`), null)) : null;
     // Its name too (0332): renamed, it is said again, so the others call it by the new one.
-    const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}:${kept?.proof ?? ''}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
+    const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}:${kept?.proof ?? ''}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${xwing?.proof ?? ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.ctx.identity.signsWith(key);
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
@@ -237,6 +263,7 @@ export class Self {
         if (!(e instanceof IdentityKeyNeeded)) throw e;
         this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');
       });
+      if (xwing) await this.ctx.identity.xwingNamed(xwing);
       // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
       const heads = await this.ctx.branchTips();
       // Revocations kept before identities had logs were signed by the identity's first key.

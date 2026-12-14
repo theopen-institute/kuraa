@@ -14,6 +14,7 @@
 //   link this device joined by: .git/kuraa/joined-link.
 // - Every record, signed by the device that made it: .git/kuraa/records.json
 //   (records.ts). The config above is what the records this device took say, applied.
+import type { XwingStatement } from './xwingNamed.js';
 import { hashing } from '../crypto.js';
 import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
@@ -660,6 +661,16 @@ export class Identity {
   /** Say, in this workspace, that a signing key is a person's whose identity is on another computer (0170: keyRecords.ts). */
   vouchFrom(v: Vouched, key: KeyPair): Promise<void> {
     return this.keyRecords.vouchFrom(v, key);
+  }
+
+  /** Say, in this workspace, a device's X-Wing key as its identity named it (0753: keyRecords.ts). */
+  xwingNamed(statement: XwingStatement): Promise<void> {
+    return this.keyRecords.xwingNamed(statement);
+  }
+
+  /** The latest statement this workspace has naming `xwing` for `key` (0753: keyRecords.ts). */
+  xwingSaid(key: string, xwing: string): Promise<XwingStatement | null> {
+    return this.keyRecords.xwingSaid(key, xwing);
   }
 
   /** Pass on a person's revocation of one of their signing keys, with its cutoff (0066: keyRecords.ts); `admin`, by an admin's device (0708). */

@@ -692,7 +692,9 @@ test('the welcome on a hub with no workspace shows its words for another device 
   const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-welcome-'));
   const was = process.env.KURAA_PERSON;
   process.env.KURAA_PERSON = join(base, 'kuraa', 'person.json');
-  const hub = await startHub({ root: join(base, 'workspaces'), token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  // Its words shown once they can be found (0748): on a network of the test's own, not the public one.
+  const testnet = await createTestnet(3);
+  const hub = await startHub({ root: join(base, 'workspaces'), token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS }, peers: { bootstrap: testnet.bootstrap as never } });
   try {
     await page.goto(`${hub.url}/?token=tok`);
     const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
@@ -706,6 +708,7 @@ test('the welcome on a hub with no workspace shows its words for another device 
     await expect(welcome.getByLabel('Your name')).toBeVisible();
   } finally {
     await hub.close();
+    await testnet.destroy();
     if (was === undefined) delete process.env.KURAA_PERSON;
     else process.env.KURAA_PERSON = was;
     rmSync(base, { recursive: true, force: true });

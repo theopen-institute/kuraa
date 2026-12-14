@@ -1184,6 +1184,8 @@ interface Offered { offer: import('./peers/pairing.js').PairOffer; state: 'waiti
 /** Offers standing or just ended, by id: ended ones kept a while for the app to hear how. */
 const offers = new Map<string, Offered>();
 const OFFER_KEPT_MS = 15 * 60_000;
+/** How long making an offer may take before it is given up (0748): announced on the network, from scratch on a computer new to it. */
+const OFFER_READY_MS = 60_000;
 
 /** The line a pairing code carries, fetched: refused if it is not of the kind wanted (the code is spent then). */
 export async function redeemed(host: Pick<PersonHere, 'options'> | import('./peers/pairing.js').PairOptions, typed: string, kind: import('./peers/pairing.js').PairKind): Promise<string> {
@@ -1263,6 +1265,19 @@ const pairingRoutes: Route<PersonHere>[] = [
     for (const [id, o] of offers) if (o.state !== 'waiting' && now - o.at > OFFER_KEPT_MS) offers.delete(id);
     const { OFFER_MS, offerPairing } = await pairing();
     const offer = offerPairing(kind, shown, { bootstrap: bootstrapOf(host), opaque: host.options.opaque, ...(answer ? { answer } : {}) });
+    // Shown only once it can be found by them (0748): words typed before the offer was announced found no one. Until
+    // then the page says it is making a code.
+    let late: NodeJS.Timeout | undefined;
+    const standing = await Promise.race([
+      offer.ready.then(() => 'ready' as const, (e: Error) => e),
+      offer.done.then(() => new Error('The code was called off')),
+      new Promise<Error>((resolve) => (late = setTimeout(() => resolve(new Error('This computer could not reach the network in time to offer a code: check that it is online, and try again')), OFFER_READY_MS))),
+    ]);
+    clearTimeout(late);
+    if (standing !== 'ready') {
+      await offer.cancel();
+      throw new HttpError(503, standing.message);
+    }
     const id = randomBytes(16).toString('base64url');
     const entry: Offered = { offer, state: 'waiting', at: now };
     offers.set(id, entry);

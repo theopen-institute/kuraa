@@ -112,6 +112,11 @@ describe("the key store's unlock (0578)", () => {
     expect(said).toEqual([['keyStore', 'unlock', 'identity/ab', 'add Ada’s iPhone to your devices']]);
     answer = null;
     expect(await store.unlock!('identity/ab', 'x')).toBeNull();
+    // Anything else neither a secret nor none (0748): thrown, never read as none, which would forget the key (0702, M7).
+    for (answer of [undefined, false, '', {}] as unknown[]) {
+      if (answer === '') expect(await store.unlock!('identity/ab', 'x')).toBe('');
+      else await expect(store.unlock!('identity/ab', 'x')).rejects.toThrow('neither a secret nor none');
+    }
     answer = { declined: true };
     await expect(store.unlock!('identity/ab', 'x')).rejects.toBeInstanceOf(PresenceDeclined);
     await expect(store.unlock!('identity/ab', 'x')).rejects.toMatchObject({ presenceDeclined: true });

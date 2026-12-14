@@ -43,10 +43,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 
 - [Writing in the editor](#writing-in-the-editor): 61 records, 1 replaced
 - [Formats and files](#formats-and-files): 40 records
-- [Reading and research](#reading-and-research): 55 records
-- [The window](#the-window): 168 records, 4 replaced
 - [Reading and research](#reading-and-research): 56 records
-- [The window](#the-window): 167 records, 4 replaced
+- [The window](#the-window): 168 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 99 records, 1 replaced

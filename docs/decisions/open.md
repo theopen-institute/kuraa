@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-256 not decided and 379 left for later, in 282 records.
+255 not decided and 380 left for later, in 282 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -1386,11 +1386,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - How long a fetched version is kept: Recommended: until housekeeping after 30 days without its being opened.
 - The online copy as a whole copy: A git server cannot confirm a version or answer a challenge, and whether libgit2 can fetch one blob by id from it was not tried.
 - Marking the repository as git's own partial clone, so the git program's housekeeping and serving work on a device that let go.
-- A fetch from a carrier in a sealed workspace: A carrier cannot read, so it cannot find a version by id.
 - Current files fetched when opened too: Not now (What is decided).
 
 *Later* ([Later](0745-past-versions-of-large-files-fetched-when-opened.md#later)):
 
+- With 0073's steps 6 and 8, before this merges (the owner: "We won't merge any of this … until that is fully in"; this branch is taken onto them and looked at again): - Full-history members' computers as whole copies:…
 - Packs that leave let-go versions out, for an asker that lets them go too: the pack names each it leaves out and where a whole copy has it, and the asker lists them as its own let-go versions without having had them.
 - Fetching ahead: past versions likely to be opened (a document's history being read back) fetched before they are asked for.
 

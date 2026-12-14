@@ -5,7 +5,8 @@ changes: [0401, 0108, 0073, 0222, 0227, 0248, 0256, 0724]
 ---
 # 0745 · Past versions of large files fetched when opened
 
-**Status: decided by the owner (2026-12-14); steps 1–4 and 5a built (4 not yet wired in).** Lifts the hold of
+**Status: decided by the owner (2026-12-14); steps 1–8 built on a branch (5b dropped), not merged: it waits for
+0073's steps 6 and 8, onto which it is to be taken and looked at again.** Lifts the hold of
 [0401](0401-memory-let-go-large-files-wait-for-libgit2.md) on large files on demand, for past versions only. Tried
 first in a spike ([spikes/large-files](../../spikes/large-files/README.md)).
 
@@ -52,9 +53,12 @@ owners responsibility, not something recorded in policy. … It seems simpler."*
 device's choice or stops the last whole copy leaving. What each device can check by itself, it does, before it lets
 anything go.
 
-1. **A whole copy is a server that reads the workspace**: servers keep every version, and the policy already says
-   which keys are servers. In a sealed workspace ([0073](0073-encrypted-spaces.md)) no server reads, so a carrier of a
-   space is to be its whole copy (step 8); until then a sealed workspace has none.
+1. **A whole copy is a full-history device** (*The setting*; 0073 step 6): of what it reads, in plain; of what it does
+   not, sealed, as a carrier. Built so far: a server that reads the workspace, as the policy says which keys are
+   servers (step 5a); in a sealed workspace ([0073](0073-encrypted-spaces.md)), a carrier, which proves and gives the
+   blocks of a device's own log that hold a version (step 8). A full-history member's computer answering for what it
+   reads is to come (*Later*): a reader missing a past version fetches it from another reader's full-history device,
+   and failing that reads it back from a carried log.
 2. **No whole copy in reach, no letting go.** A device lets go of a space's past versions only when a whole copy has
    just confirmed it holds them (3). Where the workspace has no server, the setting says that past versions are kept
    on this device, and why.
@@ -135,6 +139,13 @@ The spike found these. Each is built as a step of its own (*Order of work*).
 
 ## The setting
 
+**It chooses the device's mode, as [0073](0073-encrypted-spaces.md)'s step 6 has them** (the owner, through the
+sealed-spaces work, 2026-12-14): *"A full-history device is a whole copy of the workspace: in plain, of what it reads;
+sealed, of what it doesn't. A current-content device keeps only what it needs to work, and carries nothing for
+others."* *Kept on this device* is full history; *fetched when opened* is current content. 0073 step 6 comes first,
+with computers on full history and phones on current content; this setting then chooses, and 0073 step 6 reads it to
+know what a device carries. There is no other setting for it: no choice by file, no carrying budget.
+
 In **Settings › Host**, beside *Disk use* ([0742](0742-disk-use-in-settings-host.md)): *Past versions of large files:
 kept on this device / fetched when opened*, with how much it frees. One setting for the device, for all its
 workspaces. It is the same on every kind of device, phones included (no phone special cases, 0221), and the same
@@ -183,10 +194,26 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
    opened again), and under it each workspace where there is something to say: what was let go of, a workspace with
    no whole copy reached, or what is being fetched back. *Kept on this device* is the default until the default is
    decided (*Not decided*).
-8. **Sealed spaces**: carriers as whole copies, a fetch through a snapshot's blocks (*Not decided*), and snapshots only
-   from whole histories. Built with 0073's steps. *Snapshots only from whole histories built* (`sealedPacks.ts`): a
-   device whose list is there writes no snapshot, its packs building on the last, and leaves a log's first pack to
-   another. Not tried by a test: no device lets go in a sealed workspace until a carrier is its whole copy.
+8. **Sealed spaces**: carriers as the sealed form of a whole copy. Which devices carry, and what, is 0073 step 6's (a
+   full-history device carries every sealed space whole; a current-content device none); this step is how a device
+   that let go relies on them. *Built*, tried end to end with a server as the carrier
+   (`past-versions-network.test.ts`), but for what 0073's steps 6 and 8 bring (*Later*).
+   - **Snapshots only from whole histories.** A device whose list is there writes no snapshot, its packs building on
+     the last, and leaves a log's first pack to another.
+   - **8a.** Each pack says where it holds its large files whole: its envelope's `large`, each id with its entry's
+     offset and length in the pack, read from the pack's index as libgit2 makes it in a quarantine (on a phone too;
+     `packEntries.ts`). A device keeps the places in its own log while the pack is kept.
+   - **8b.** A version read from the few blocks its entry spans (`versionFrom`): fetched where they are not here,
+     opened by the space's keys, inflated and checked against its id.
+   - **8c.** A carrier proves blocks of a log it keeps: the versions stream's `blocks`, SHA-256 of a word and the
+     blocks as sealed, answered only from blocks it holds. A carrier serves nothing else of the stream.
+   - **8d.** A round in a sealed workspace: a version held in a pack of this device's own log is listed with that place
+     (`sealed`), its challenges about those blocks as sealed, asked of the carriers; fetched as those blocks. Only the
+     device's own log, which never rolls once it lets go (no snapshot).
+   - **8e.** A device that let go keeps none of its own logs' blocks a carrier proves it holds (runs of up to 4,096
+     blocks, each by a challenge; how far, `lent`). Its personal backup keeps them as they were. Kept again, it fetches
+     them back. *Departs from 0073 Decided 11* for such a device: it keeps not even the last two snapshots, which the
+     carriers keep.
 
 ## Not decided
 
@@ -206,13 +233,26 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
   must run the git program's housekeeping or serve `/git` ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md));
   whole copies, which keep everything, are where `/git` is served.
 - **A fetch from a carrier in a sealed workspace.** A carrier cannot read, so it cannot find a version by id.
-  Recommended: whoever writes a snapshot adds a sealed index of where each large version is (large files kept whole in
-  snapshots, not as deltas). A device that let go reads that index, then fetches only those blocks, as 0073 already
-  fetches large packs in part.
+  *Settled by step 8*: each pack's envelope says where its large files are whole, and a device fetches those blocks.
 - **Current files fetched when opened too.** Not now (*What is decided*). To look at again if devices run short with
   past versions let go of.
 
 ## Later
+
+- **With 0073's steps 6 and 8**, before this merges (the owner: *"We won't merge any of this … until that is fully
+  in"*; this branch is taken onto them and looked at again):
+  - *Full-history members' computers as whole copies*: the versions stream served by a device on full history for
+    what it reads, and asked of them before carriers; how a device says it is on full history (its hello, as servers'
+    health is said), as the policy names no device's choice.
+  - *The workspace's own history sealed* (0073 step 8): its branches a space read by everyone, so its past versions
+    are let go of by step 8's way too, and servers are whole copies of nothing in plain.
+  - *Places in others' logs*: a version only another reader's log holds, as this device writes no snapshot; their
+    places move as their snapshots roll, and a carrier keeps only the last two. Re-pointed when a challenge is next
+    asked, or listed only from logs that do not roll.
+  - *Blocks lent, audited*: 8e's blocks are proved once, as they are cleared; a carrier that later drops them is found
+    only through the versions let go of. Asked now and then, as those are.
+  - *The let-go device's own log*, which grows without snapshots: carriers keep all of it from its older snapshot on.
+  - *Health* for a carrier that answers wrongly or not at all (6b's log line now).
 
 - **Packs that leave let-go versions out**, for an asker that lets them go too: the pack names each it leaves out and
   where a whole copy has it, and the asker lists them as its own let-go versions without having had them.

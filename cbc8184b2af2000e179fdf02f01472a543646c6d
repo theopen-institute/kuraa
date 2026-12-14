@@ -1,0 +1,29 @@
+Kuraa-Release: v0.30.0
+
+## Before you update
+
+**Devices on 0.29 still sync with this version**, everywhere except in a sealed workspace, which needs Kuraa 0.30 or later on every device in it. Until a workspace is sealed, an older device misses nothing. Update every device when you can.
+
+## New
+
+- **Sealed workspaces** (0073). A workspace's owner can now seal it, with **Seal…** under Workspace settings › **Permissions**, which now says first how the workspace is read. In a sealed workspace each file is read only by its readers. The workspace's servers keep its files without being able to read them, and a new private file is yours alone. A sealed workspace stays sealed.
+- **The owner reads only what names them** in a sealed workspace, unless they turn on **I read everything in it, as its owner**. With that on, files made from then on are the owner's to read at once. For each file already there, its readers are asked under **Permissions** (**Yes**, **No**, or all at once), and the owner reads it once one of them says yes. When choosing who reads a file, **The workspace's owner** means whoever has the role.
+- **Invite links say how the workspace is read**: pasting one under **Add a workspace** tells you, before you join, whether it is sealed and whether its owner reads everything.
+- **Sync without a server, in a sealed workspace.** Every member's computer passes on, still sealed, the files it can't read. Two readers who are never online at the same time sync through any computer that meets them both. So a computer keeps a whole copy of the workspace: open where it reads, sealed where it doesn't. A phone keeps only what its person reads, and passes nothing on. What a colleague's computer learns of a file it can't read is what a server learns: that it changed, when, and by whom, never what is in it.
+- **Sealed against a future quantum computer** (0755). Each device now has a second sealing key (X-Wing). Once your identity names it, a space's key and your server device's key are sealed to it. Your settings key is too, once every computer of yours has one. The key is named the next time your identity signs anything, with nothing asked of you.
+- **Claim ownership…** (0753), in Workspace settings, for anyone with a copy of a workspace whose owner is gone. A claim doesn't change the workspace. It starts a new beginning of it, with you as its owner, and everyone else stays where they are unless they choose to join. It takes you through it in steps:
+  - what a claim is, who owns the workspace and when their devices were last seen, and any claims made already;
+  - whether you are the owner under a new identity (you **reclaim** it) or not (your claim **contests** the owner's, and is shown that way);
+  - what comes along, and what doesn't: invite links stop, and servers need adding again;
+  - and the workspace's name, typed to confirm.
+
+  Others join by an invite link from the claimant (**Join the claim**). Those who stay see each claim under People, with who has joined it, until they join one or **Dismiss** it. **Add a workspace… › An existing folder** also offers **Claim ownership…**, or **Make a copy…**: a workspace of your own with the files and history, never syncing.
+
+## Changed
+
+- **Something wrong with your identity?**, in Settings › You, now asks three questions in turn: whether a device or server of yours still keeps your identity, whether you have your recovery key, and, failing both, leads you to make a new identity in its place.
+- **Recovering your identity is the same wherever you do it** (0753): in Settings › You, when you remove a lost device, when you sign in again on a device that was removed, on a server, or with `kuraa-host person recover`. Each keeps the keys it suggests (or those you choose), makes your settings key anew and tells your servers. Signing in again on a removed device with your recovery key, and the command line, used to keep every key known and the old settings key.
+- **Found again…** is now **Claim ownership…**, everywhere it was offered.
+- **Health**, in Settings › This workspace, now also says when Kuraa couldn't bring something up to date after an update (0754). Below that, quietly, it lists what it did bring up to date since it started.
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.29.3...v0.30.0

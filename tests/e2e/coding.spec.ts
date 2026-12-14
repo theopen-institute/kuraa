@@ -21,8 +21,10 @@ const quoteOf = (c: Coding) => c.target.selector.find((s) => s.type === 'TextQuo
 const codebook = () => (existsSync(join(E2E.dir, '.kuraa/codebook.jsonld')) ? JSON.parse(readFileSync(join(E2E.dir, '.kuraa/codebook.jsonld'), 'utf8'))['@graph'] : []).filter((n: { type: string }) => n.type === 'Concept') as { id: string; prefLabel: string; color?: string }[];
 
 async function settingsSave(page: Page, testid: string, on: boolean, url: string) {
-  const saved = page.waitForResponse((r) => r.url().endsWith(url) && r.request().method() === 'PATCH');
   const box = page.getByTestId(testid);
+  // Annotations is on by default (0780): switched, and saved, only where it is not as asked.
+  if ((await box.isChecked()) === on) return;
+  const saved = page.waitForResponse((r) => r.url().endsWith(url) && r.request().method() === 'PATCH');
   if (on) await box.check();
   else await box.uncheck();
   expect((await saved).status()).toBe(200);

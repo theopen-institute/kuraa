@@ -545,25 +545,28 @@ dialog.modal-backdrop:focus { outline: none; }
   .panes.nav-drawer { grid-template-columns: minmax(0, 1fr) !important; isolation: isolate; }
   .panes.nav-drawer .pane-right { left: 0; }
   /* The drawer, its scrim and a peek (a sheet the window's width here) reach up under the clock and battery, their own
-     colour there (the drawer's and the peek's padding, not the page's strip above them), the strip dimmed with the page. */
+     colour there (the drawer's and the peek's padding, not the page's strip above them), the strip dimmed with the page.
+     Not with a banner above them (an error, offline): they would cover its second line (0780). */
+  .app { --reach-up: env(safe-area-inset-top); }
+  .app:has(> .banner) { --reach-up: 0px; }
   .panes.nav-drawer > .layout-area > * {
-    position: absolute; top: calc(-1 * env(safe-area-inset-top)); bottom: 0; left: 0; z-index: 40; width: min(320px, 86vw);
-    box-shadow: 6px 0 24px rgb(0 0 0 / 0.16); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+    position: absolute; top: calc(-1 * var(--reach-up)); bottom: 0; left: 0; z-index: 40; width: min(320px, 86vw);
+    box-shadow: 6px 0 24px rgb(0 0 0 / 0.16); padding-top: var(--reach-up); padding-bottom: env(safe-area-inset-bottom);
     transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
   }
   .panes.nav-drawer.nav-hidden > .layout-area > * { transform: translateX(-100%); box-shadow: none; transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 200ms; }
   .nav-scrim { position: absolute; inset: 0; z-index: 39; background: rgb(0 0 0 / 0.32); animation: nav-show-in 200ms ease-out; }
-  .nav-scrim, .peek-scrim { top: calc(-1 * env(safe-area-inset-top)); }
-  .peek.side { top: calc(-1 * env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+  .nav-scrim, .peek-scrim { top: calc(-1 * var(--reach-up)); }
+  .peek.side { top: calc(-1 * var(--reach-up)); padding-top: var(--reach-up); }
   /* …which the page's area, clipping what is wider than it, would cut off at its top. */
   .pane-centre { overflow: clip visible; }
   /* The page too: the strip its top's colour, the page's or, where its tabs are shown, theirs (painted only there). */
   .app .panes.nav-drawer .pane-group.active {
-    top: calc(-1 * env(safe-area-inset-top)) !important; padding-top: env(safe-area-inset-top);
-    background: linear-gradient(var(--surface) 0 0) top / 100% env(safe-area-inset-top) no-repeat;
+    top: calc(-1 * var(--reach-up)) !important; padding-top: var(--reach-up);
+    background: linear-gradient(var(--surface) 0 0) top / 100% var(--reach-up) no-repeat;
   }
   .app .panes.nav-drawer .pane-group.active.tabs-shown { background-image: linear-gradient(var(--panel) 0 0); }
-  .pane-group:not(.alone).active::before { top: env(safe-area-inset-top); }
+  .pane-group:not(.alone).active::before { top: var(--reach-up); }
   .panes.nav-drawer .nav-show {
     z-index: 26; width: 44px; height: 44px; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); opacity: 0.9;
     border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
@@ -884,7 +887,8 @@ button.device-tag:disabled { cursor: progress; }
 .add-workspace-servers .check { display: flex; gap: var(--sp-8); align-items: center; font-size: var(--fs-13); }
 .add-workspace-servers .naming-hint { margin: 0; }
 /* With no workspace open: what to do. */
-.no-workspace { display: grid; gap: var(--sp-12); justify-items: center; text-align: center; max-width: 380px; }
+/* Room at either side however narrow the window (0780: on a phone it ran to the screen's edges). */
+.no-workspace { display: grid; gap: var(--sp-12); justify-items: center; text-align: center; box-sizing: border-box; max-width: 420px; padding: 0 var(--sp-20); }
 .no-workspace p { margin: 0; color: var(--muted); }
 .no-workspace .actions { display: flex; gap: var(--sp-8); }
 .no-workspace .cannot-open { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-4); text-align: start; color: var(--muted); }
@@ -1431,6 +1435,9 @@ button.device-tag:disabled { cursor: progress; }
 .shown-selection-bar button:hover:not(:disabled), .shown-selection-bar button:focus-visible { background: var(--accent-soft); }
 
 /* The page alone (0120): the open document and nothing else; panels only at its foot. */
+/* What shows round the app (the strip a Mac's window is dragged by, where the app draws no row of its own: the desktop
+   app's bridge.ts) is the page's colour, not a band of another above it (0780). */
+html:has(.app.page-alone) body { background: var(--surface); }
 /* Warnings stay (offline, not saved, not kept): they matter more than the quiet. */
 .app.page-alone .layout-area, .app.page-alone .layout-none, .app.page-alone .fallback-nav, .app.page-alone .nav-show, .app.page-alone .side-panel, .app.page-alone .edge-panel,
 .app.page-alone .pane-right, .app.page-alone .feature-over, .app.page-alone .pane-divider, .app.page-alone .tab-strip, .app.page-alone .pane-group:not(.active) { display: none !important; }

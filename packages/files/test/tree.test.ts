@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NavigationFile as TreeFile } from '@kuraa-writer/page-kit';
 import { buildTree } from '@kuraa-writer/feature-kit/workspace';
-import { afterSections, choose, lineOf, openFolders, rowsOf, sectionsAbove, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
+import { afterLastRow, afterSections, choose, lineOf, openFolders, rowsOf, sectionsAbove, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
 
 describe('rows chosen together (0150)', () => {
   const order = ['notes/', 'notes/x.md', 'a.md', 'b.md', 'c.md'];
@@ -132,5 +132,22 @@ describe('sections (0685)', () => {
     // A section folded is its own end.
     const folded = [items[1]!, items[7]!];
     expect([...afterSections(folded, section)]).toEqual(['Maths']);
+  });
+});
+
+describe('a row dropped on the space below the rows (0780)', () => {
+  it('goes after the last row of its own folder, which a row there would not take', () => {
+    expect(afterLastRow(['a.md', 'b.md', 'c.md'], '', 'a.md', true)).toBe('c.md');
+    expect(afterLastRow(['a.md', 'b.md', 'c.md'], '', 'a.md', false)).toBe('c.md');
+  });
+  it('is after the one before it, where it is the last already', () => {
+    expect(afterLastRow(['a.md', 'b.md'], '', 'b.md', true)).toBe('a.md');
+  });
+  it('goes last into an arranged folder from elsewhere, not first', () => {
+    expect(afterLastRow(['a.md', 'b.md'], 'notes', 'x/y.md', true)).toBe('notes/b.md');
+  });
+  it('leaves a sorted folder to its sort when it comes from elsewhere, and an empty one to the folder', () => {
+    expect(afterLastRow(['a.md', 'b.md'], '', 'notes/y.md', false)).toBeNull();
+    expect(afterLastRow(['y.md'], 'notes', 'notes/y.md', true)).toBeNull();
   });
 });

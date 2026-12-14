@@ -32,11 +32,12 @@ const { selected, collapsed, dragging, over, tabStop, line, onto, chosen, naming
 const row = computed(() => props.item.value);
 /** Its depth, as drawn: 0 at the top, less by the sections it is in (0685), each listing what is in it at its own indent. */
 const depth = computed(() => props.item.level - 1 - t.sectionsAbove(row.value.path));
-const indent = computed(() => ({ paddingLeft: `${8 + depth.value * 14}px` }));
+// From where the rows start (`--files-tree-start`: further in on a touch screen, 0780), each level a step in.
+const indent = computed(() => ({ paddingLeft: `calc(var(--files-tree-start) + ${depth.value * 14}px)` }));
 /** The line a dragged row would land by (0093), drawn by this row: its side, and from the indent of the row it is beside. */
 const lineHere = computed(() => (line.value?.path === row.value.path ? line.value : null));
 const lineClass = computed(() => (lineHere.value ? `files-drop-${lineHere.value.side}` : ''));
-const lineAt = computed(() => (lineHere.value ? { '--drop-indent': `${8 + (lineHere.value.level - 1) * 14}px` } : undefined));
+const lineAt = computed(() => (lineHere.value ? { '--drop-indent': `calc(var(--files-tree-start) + ${(lineHere.value.level - 1) * 14}px)` } : undefined));
 /** In a folder: a drop into it shows on what is in it too, and what is dragged fades with all that is in it. */
 const inside = (folder: string | null) => !!folder && row.value.path.startsWith(`${folder}/`);
 const around = computed(() => ({ 'files-drop-inside': inside(over.value), 'files-dragging': dragging.value === row.value.path || inside(dragging.value) }));

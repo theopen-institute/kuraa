@@ -1,7 +1,7 @@
 // Which of a person's signing keys a recovery keeps as theirs (0702, H3; 0708). Whoever had the identity's key may have
 // vouched for keys of their own, so a recovery keeps only the keys it is told to, never every key the workspaces know:
-// by default those that count now and were vouched for by one of the identity's keys this device, or the recovery key's
-// own log, knew as the person's. The same choice for the preview the page shows, the recovery itself, and signing in
+// by default those that count now and were vouched for by one of the identity's keys this device knew as the person's,
+// or that the log had when the recovery key was made (0761). The same choice for the preview the page shows, the recovery itself, and signing in
 // again with a recovery key, where no page asks.
 import type { KeyEvent } from './peers/kel.js';
 import type { PersonScope } from './person-scope.js';
@@ -44,8 +44,8 @@ export function keysToKeep(c: Pick<RecoveryChoice, 'keys' | 'suggested'>, keep?:
 /** What working out a recovery's choice reads: the line, the person's keys here, and what the workspaces know. */
 export interface RecoveryChoiceFrom {
   scope: Pick<PersonScope, 'identityLog' | 'knownKeys' | 'keysSeen' | 'vouchesOf'>;
-  readRecoveryLine(line: string): { id: string; name: string; keys: string[] };
-  recoveryJudged(line: string, heard: readonly KeyEvent[]): Promise<{ state: { events: KeyEvent[] } }>;
+  readRecoveryLine(line: string): { id: string; name: string };
+  recoveryJudged(line: string, heard: readonly KeyEvent[]): Promise<{ state: { events: KeyEvent[] }; made: string[] }>;
   readPerson(): Promise<Person | null>;
 }
 
@@ -54,7 +54,8 @@ export async function recoveryChoice(from: RecoveryChoiceFrom, line: string): Pr
   const who = from.readRecoveryLine(line);
   const heard = await from.scope.identityLog(who.id);
   // Refused here where the log gathered shows the recovery key used already (0702, H2).
-  const chain = new Set((await from.recoveryJudged(line, heard)).state.events.map((e) => e.key));
+  const judged = await from.recoveryJudged(line, heard);
+  const chain = new Set(judged.state.events.map((e) => e.key));
   const p = await from.readPerson();
   const here = p && p.id === who.id ? p : null;
   // Keys revoked by the identity's key the recovery replaces (0454; 0453, H1), to take back, as whoever had that key may
@@ -63,8 +64,9 @@ export async function recoveryChoice(from: RecoveryChoiceFrom, line: string): Pr
   const revoked = ((await from.scope.keysSeen(who.id)).revoked ?? []).filter((r) => !current || r.by === current).map((r) => ({ key: r.key, names: r.names }));
   const counting = await from.scope.knownKeys(who.id);
   const vouches = (await from.scope.vouchesOf(who.id)).filter((v) => chain.has(v.by)).sort((a, b) => a.at - b.at);
-  // The person's for sure: the identity's keys as this device followed them, and as the recovery key's own log has them.
-  const trusted = new Set([...who.keys, ...(here?.events.map((e) => e.key) ?? [])]);
+  // The person's for sure: the identity's keys as this device followed them, and those up to the event that committed to
+  // the recovery key (0761: the log names that point, fixed when the key was made).
+  const trusted = new Set([...judged.made, ...(here?.events.map((e) => e.key) ?? [])]);
   const { keys, suggested } = chooseKeys({ counting, vouches, trusted, revoked: revoked.map((r) => r.key) });
   const vouched = keys.flatMap((k) => {
     const v = vouches.find((x) => x.key === k);

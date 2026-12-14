@@ -154,7 +154,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // A link carries no secret (0050): the members are found by its own topic, and by dialling the
   // devices it names; the secret comes with the welcome.
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
-  const joinAs = { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key, ...l.through], tcp: l.hints?.tcp ?? [] };
+  const joinAs = { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key], tcp: l.hints?.tcp ?? [] };
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
   const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
   let said = '';
@@ -409,6 +409,8 @@ async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, de
 
 /** Whom the copy is for (DeviceFor), as a join's (JoinOptions). */
 export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<DeviceFor, 'keys'> {
+  /** The workspace's branches by sealed packs alone (0757, a test's: NodeOptions.branchesSealedOnly). */
+  branchesSealedOnly?: boolean;
   /** Where the workspace goes: a folder that is empty or does not exist. */
   dir: string;
   /**
@@ -466,7 +468,8 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   await mkdir(dir, { recursive: true });
   if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: copy into a new folder`);
   let git = repositoryAt(dir);
-  await git.init();
+  // On the workspace's branch from the first: a sealed workspace's copy from a server may have none yet (below).
+  await git.init(o.workspace.branch);
   await git.setSetting('core.symlinks', 'false');
   // Its git folder beside the folder (0700), had again from where it is now.
   if (o.apart) {
@@ -477,6 +480,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
   const node = new PeerNode({
     dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log, copying: true,
+    ...(o.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
     ...deviceFor(o, o.keys),
     ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
   });
@@ -556,8 +560,15 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
       await new Promise((r) => setTimeout(r, 1000));
     }
     stopIf(o.signal);
-    await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
-    log(`copied: ${dir} on ${branch}, from ${fromName}`);
+    // From a server of a sealed workspace, which holds none of its history in the clear (0757): no branch fetched. The
+    // copy starts empty, on its branch, and its node brings the history in from the everyone-space's sealed packs, the
+    // server carrying them, once a member's device has sealed its key for this one (spaceKeyring.ts). Only kept.
+    if (o.keep && !(await git.commitAt(`refs/remotes/${remote}/${branch}`)) && (await node.identity.policy()).sealed) {
+      log(`copied: ${dir} on ${branch}, from ${fromName}, which carries the workspace sealed: its history comes from the sealed packs`);
+    } else {
+      await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
+      log(`copied: ${dir} on ${branch}, from ${fromName}`);
+    }
     kept = !!o.keep;
     if (kept) node.setMaxFetchBytes(2 * 1024 ** 3);
     return { dir, branch, inviter: remote, ...(kept ? { node } : {}) };

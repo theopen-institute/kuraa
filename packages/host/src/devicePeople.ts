@@ -33,6 +33,7 @@ import { dirname, join } from 'node:path';
 import { writeAtomic } from './files.js';
 import { readPerson } from './peers/person.js';
 import { keepRevoked, revokedFile, type Revoked } from './peers/revoked.js';
+import { readEvent, type KeyEvent } from './peers/kel.js';
 
 /**
  * The first person's folder before 0705, where the one person of a device always was: the device's folder itself. Still
@@ -67,6 +68,11 @@ export interface Away {
   id: string;
   /** The signing key this device had for them, revoked by their identity as they left. */
   revoked: Revoked[];
+  /**
+   * Their identity's log as it was when they left (0761): what their recovery key is judged by as they sign in again,
+   * as it carries no log, and their workspaces here are not open until they are back. None where kept before.
+   */
+  events: KeyEvent[];
 }
 
 /** What `people.json` keeps. */
@@ -93,7 +99,9 @@ function awayOf(v: unknown): Away | undefined {
   const a = v as Partial<Away> | null;
   if (!a || typeof a !== 'object' || typeof a.name !== 'string' || !a.name.trim() || typeof a.id !== 'string' || !a.id) return undefined;
   const revoked = (Array.isArray(a.revoked) ? a.revoked : []).filter((r): r is Revoked => !!r && isHex(r.key, 64) && isHex(r.proof, 128) && (r.by === undefined || isHex(r.by, 64)));
-  return { name: a.name, id: a.id, revoked };
+  // Each event read as any is, checked as the log is judged (recoveryJudged): one out of shape is left out.
+  const events = (Array.isArray(a.events) ? (a.events as unknown[]) : []).map(readEvent).filter((e): e is KeyEvent => !!e);
+  return { name: a.name, id: a.id, revoked, events };
 }
 
 /** Someone kept on the device, as the hub lists them. */

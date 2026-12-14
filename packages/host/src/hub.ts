@@ -373,6 +373,8 @@ export interface Entry {
 const CLOSING = 'Kuraa is closing: try again once it has started again';
 /** Why a listed workspace is not open, where its folder is not where the list has it (0151; 0700 step 3: asked after). */
 const GONE = 'Its folder is gone';
+/** A page published from a sealed workspace, asked of its server (0757): made by a reader's server device, while one runs. */
+const SEALED_PAGE = 'This page is shown while someone who reads it is signed in to this server. Try again later.';
 /** How long the other workspaces wait, at most, for the one shown last to open first (openShownFirst). */
 const SHOWN_FIRST_MS = 3000;
 
@@ -2115,15 +2117,23 @@ export class Hub {
   async publishedPage(id: string): Promise<PublishedPage | null> {
     if (!/^[0-9a-f]{32}$/.test(id)) return null;
     await this.opened();
+    let sealed = false;
     for (const e of this.entries) {
       const host = this.hosts.get(e.id)?.host;
       const node = host?.peers?.node;
       if (!host || !node || e.removedAt) continue;
       const { policy } = await node.policy();
       const pub = policy.publications.get(id);
-      if (pub) return publishedPage(host, policy.workspace, pub);
+      if (!pub) continue;
+      // A server of a sealed workspace holds nothing of it to make a page from (0757): a server device of someone who
+      // reads it makes it, while it runs (the server's web side asks them: ServerDevices.publishedPage).
+      if (node.withholdsBranches(node.myKey)) {
+        sealed = true;
+        continue;
+      }
+      return publishedPage(host, policy.workspace, pub);
     }
-    return null;
+    return sealed ? { waiting: SEALED_PAGE } : null;
   }
 
   /**
@@ -2260,6 +2270,7 @@ export class Hub {
     const copied = await copyFromDevice({
       signal: this.stopping.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}), ...(tell ? { progress: tell } : {}),
       ...deviceFor(given, this.keys), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
+      ...(given.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
       apart: this.apartFor(),
     });
     return copied.node;

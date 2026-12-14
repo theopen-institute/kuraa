@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-248 not decided and 382 left for later, in 284 records.
+249 not decided and 384 left for later, in 285 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 73
-- [Identity, keys and permissions](#identity-keys-and-permissions): 51
+- [Identity, keys and permissions](#identity-keys-and-permissions): 54
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1570,6 +1570,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0757-the-workspaces-own-history-sealed.md#later)):
 
 - The partial clones thread's refinements (0756), for its record, not this one: places in the everyone-space's logs for past versions let go of; carriers never trimming a log below a device's places; and what a device…
+
+### [0761](0761-a-recovery-key-of-fixed-length.md) A recovery key of fixed length, and invite links written compactly
+
+*Not decided* ([Not decided](0761-a-recovery-key-of-fixed-length.md#not-decided)):
+
+- Recovering on a device that knows nothing of the identity: No door does this today; a server's account page says the recovery key gets your identity back, in the Kuraa app, which holds where the app has signed in to…
+
+*Later* ([Later](0761-a-recovery-key-of-fixed-length.md#later)):
+
+- Devices keeping the log only from the last rotation on: What came before a rotation is settled; a device that has followed it could keep the identity's state there and the events after.
+- The backup key's X-Wing half (0755, Later): where the log names it, a hash of its 1,216-byte public key, not the key, so that each rotation stays short.
 
 ## Hosts, hubs and servers
 

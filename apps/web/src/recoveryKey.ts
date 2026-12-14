@@ -7,8 +7,8 @@ import { keygenAsync } from '@noble/ed25519';
 import { x25519 } from '@noble/curves/ed25519.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { BACKUP_KEY_INFO, type KeyEvent } from '@kuraa-writer/kernel';
-import { base64url, fromBase64url, hex, unhex } from './bytes.js';
+import { BACKUP_KEY_INFO, identityIdText, recoveryKeyLine, type KeyEvent } from '@kuraa-writer/kernel';
+import { hex, unhex } from './bytes.js';
 
 /** A key pair as the host keeps keys (libsodium's layout): the secret half is the seed and the public half, 64 bytes. */
 export interface RecoveryKey {
@@ -32,27 +32,13 @@ export async function newRecoveryKey(): Promise<RecoveryKey> {
   return { publicKey: hex(publicKey), secretKey: hex(secretKey) + hex(publicKey) };
 }
 
-/** base64url of UTF-8 text. */
-const textBase64url = (text: string): string => base64url(new TextEncoder().encode(text));
-
-/** UTF-8 text from base64url, as `textBase64url` and the host (Buffer's base64url) write it. */
-const textFromBase64url = (s: string): string => new TextDecoder('utf-8', { fatal: true }).decode(fromBase64url(s));
-
-/** The line to keep: whose identity, the key, and the identity's log (all a recovery needs, as on a computer). */
-export function recoveryLine(name: string, key: RecoveryKey, events: unknown[]): string {
-  return `kuraa-recovery:${textBase64url(JSON.stringify({ name, secretKey: key.secretKey, events }))}`;
-}
-
 /**
- * A recovery key's line, as made here or by the app on a computer (peers/person.ts): whose identity, the key, the
- * identity's log. Its text is UTF-8, so a name such as Zoë comes back as it went in, not as each byte a letter.
+ * The line to keep (0761), as the app on a computer makes it (peers/person.ts): whose identity (the ID its log's first
+ * event gives), its name, and the key's seed. The log is not in it: the app that recovers reads it from what it knows.
  */
-export function parseRecoveryLine(text: string): { name: string; secretKey: string; events: KeyEvent[] } {
-  const m = /^kuraa-recovery:([A-Za-z0-9_-]+)$/.exec(text.trim());
-  if (!m) throw new Error('Your recovery key starts with kuraa-recovery:');
-  try {
-    const v = JSON.parse(textFromBase64url(m[1]!)) as { name?: unknown; secretKey?: unknown; events?: unknown };
-    if (typeof v.name === 'string' && typeof v.secretKey === 'string' && Array.isArray(v.events) && v.events.length) return { name: v.name, secretKey: v.secretKey, events: v.events as KeyEvent[] };
-  } catch { /* below */ }
-  throw new Error('This recovery key is damaged');
+export function recoveryLine(name: string, key: RecoveryKey, events: unknown[]): string {
+  const icp = events[0] as KeyEvent | undefined;
+  if (icp?.t !== 'icp') throw new Error('The identity’s log does not start with its first event');
+  const id = hex(sha256(new TextEncoder().encode(identityIdText(icp))));
+  return recoveryKeyLine({ id, name, seed: key.secretKey.slice(0, 64) });
 }

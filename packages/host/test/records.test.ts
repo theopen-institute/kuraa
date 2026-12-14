@@ -497,7 +497,7 @@ describe('recovering an identity', () => {
     const line = await recoveryLine(f);
     expect(line).toMatch(/^kuraa-recovery:/);
     const p0 = (await readPerson(f))!;
-    expect(readRecoveryLine(line!)).toEqual({ id: p0.id, name: 'Ada', keys: p0.events.map((e) => e.key) });
+    expect(readRecoveryLine(line!)).toEqual({ id: p0.id, name: 'Ada' });
     await recoverySaved(f);
     expect(await recoveryState(f)).toBe('saved');
     expect(await recoveryLine(f)).toBeNull();
@@ -519,10 +519,10 @@ describe('recovering an identity', () => {
 
   it('keeps a recovery’s next key though it stops between writing the identity and putting the key in place (0453, M4)', async () => {
     const first = file();
-    await createPerson('Ada', first);
+    const made = await createPerson('Ada', first);
     const line = (await recoveryLine(first))!;
     const second = file();
-    const p = await recoverPerson(line, [], second);
+    const p = await recoverPerson(line, [], second, [], made.events);
     const recovery = join(dirname(second), 'recovery.json');
     // As if stopped before the next key took recovery.json's place: it waits beside it, and is found.
     renameSync(recovery, join(dirname(second), 'recovery.next.json'));
@@ -543,7 +543,8 @@ describe('recovering an identity', () => {
     const revokedHere = '22'.repeat(32);
     const takenBack = '33'.repeat(32);
     writeFileSync(join(dirname(second), 'revoked.json'), JSON.stringify([revokedHere, takenBack].map((key) => ({ key, proof: '00'.repeat(64) }))));
-    const p = await recoverPerson(line, [kept, revokedHere], second, [takenBack]);
+    // Its log heard from the workspaces (0761: the line carries none).
+    const p = await recoverPerson(line, [kept, revokedHere], second, [takenBack], made.events);
     expect(p.id).toBe(made.id);
     expect(p.name).toBe('Ada');
     expect(p.events).toHaveLength(3);

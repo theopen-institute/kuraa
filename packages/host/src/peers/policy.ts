@@ -153,8 +153,10 @@ const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
  * - `merge`: makes the merges, brings together work made apart (servers: 0099)
  * - `relay`: passes members' work on to each other; its word that it lacks operations not taken (servers: 0121)
  * - `exposed`: always on and open to all: lets in only by bound one-person links, waits less for hellos (servers: 0112)
+ * - `wholeCopy`: keeps the whole history, every version, and gives past versions to the devices that let them go
+ *   (servers, where they read the workspace: 0756; in a sealed workspace a carrier, step 8)
  */
-export type Capability = 'change' | 'readAll' | 'merge' | 'relay' | 'exposed';
+export type Capability = 'change' | 'readAll' | 'merge' | 'relay' | 'exposed' | 'wholeCopy';
 
 /** Whether a path is in a folder named as one beside a document is (`<document>.<suffix>/`): its last part has a dot past its start. */
 export function companionShaped(path: string): boolean {
@@ -331,6 +333,7 @@ export class Policy {
       case 'change': return !server;
       case 'readAll': return !this.sealed && (server || this.isOwner(id));
       case 'merge': case 'relay': case 'exposed': return server;
+      case 'wholeCopy': return server && !this.sealed;
     }
   }
 

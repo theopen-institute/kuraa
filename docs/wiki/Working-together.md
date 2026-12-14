@@ -30,7 +30,7 @@ who makes and unmakes admins; they hand the role to someone else with **Make own
 admin.
 Unless a permission says otherwise, everyone reads everything; only admins invite people, remove devices, make others admins or
 members or take them out, and say who may change a file or folder (Workspace settings' **Permissions**, below its **Groups**; a
-file's or folder's **Permissions…**, or `pnpm host rule chapters/ Ada group:editors`; `rules` lists
+file's **Document settings** or a folder's **Permissions…**, or `pnpm host rule chapters/ Ada group:editors`; `rules` lists
 them, `group` manages groups). Where nothing is said, anyone may change it. A document you may not
 change opens read only, marked **Read only** at its top right, its tooltip saying who may; you can still select its words and comment on them, as yours. A change by anyone else (made outside the app) is kept out
 where it comes in: every device's merge keeps its own version of the file, and the change stays in
@@ -49,7 +49,8 @@ nothing anywhere; merges are made again by every device that brings them in, so 
 change past the rules. How every device works the policy out, and how it travels between them, is in [The policy](Policy.md).
 
 **Who can change things** ([0508](../decisions/0508-people-who-only-read.md)): everyone in the workspace, or
-only the people an admin chooses, at the top of Workspace settings' **Permissions**. Choosing changes no
+only the people an admin chooses, the first row of Workspace settings' **Permissions** (the whole workspace's say on
+editing, beside the line on who reads it), with **Groups** beneath. Choosing changes no
 one's say at once (everyone in it then is ticked); an admin unticks whoever should only read, and an invite
 link says **Read and change** or **Only read** for whoever joins by it. Someone who only reads sees
 everything and comments, as theirs, but whatever they change reaches no one else; each document is marked
@@ -72,7 +73,7 @@ comes back by signing in again on it. Workspace settings list recent removals; e
 it so far and who not yet ([0503](../decisions/0503-people-said-by-their-dots.md)).
 
 **Permissions** are on files and folders ([0069](../decisions/0069-permissions-on-files-and-folders.md)):
-a file's or folder's **Permissions…** (its right-click menu, or a document's **Document settings**) say who can
+a file's **Document settings** (its right-click menu) or a folder's **Permissions…** (its right-click menu) say who can
 read it and who can change it, each its own or as the folder above says (the nearest up the tree
 counts). Who can change anything is the admins' to say; who reads a file, whoever may change it;
 who reads a folder (and so what is made in it, which goes straight to its readers), the admins'.
@@ -220,7 +221,8 @@ settings, **Leave this workspace…** takes you out (everyone is told, and the f
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
 blocked from here, as it signs with the same key. A computer removed from its workspace, or one waiting for its owner
-to begin it again, has **Join again…** beside the message in People: the new invite link it is sent goes there, a link
+to begin it again, has **Join again…** beside the message in People (not where the start it waits on was yours, as
+there People says Kuraa no longer counts you its owner and offers **Claim ownership…** alone): the new invite link it is sent goes there, a link
 for that workspace alone. It joins into a new folder, which takes the removed copy's place in the list, the old folder
 left where it is; a link for the workspace begun again goes on in the same folder, unless this copy was removed, which
 joins into a new folder all the same ([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way
@@ -261,7 +263,9 @@ yours lists it the same; a browser approved before that is named so by the devic
 opens Settings › You ([0550](../decisions/0550-a-browser-named-in-its-vouch.md)), unless its key is in the system's key
 store, which is read only for something you do (0578). Renamed in Settings › You, your workspaces show the new name
 once your identity signs it: **Confirm…** beside *Your workspaces still show your old name*, or the next thing you do
-with your identity. Removing the server's row signs out every browser there too. **Remove…** beside one of your devices asks first,
+with your identity. Each of your devices opens a view of its own from its row, as a person does in People: what is
+known of it, its signing key's first digits, the browsers signing in through a server, and for this device what it
+signed ([0767](../decisions/0767-your-devices-each-a-view.md)). Removing the server signs out every browser there too. **Remove…** in a device's view asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
@@ -274,9 +278,10 @@ once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
-stable ID whose key can change: You says under Your identity, as a warning, that its **recovery key** is on this device only
+stable ID whose key can change (its key's first digits in the (?) beside *Signed in as…*, [0767](../decisions/0767-your-devices-each-a-view.md)): You says under Your
+identity, as a warning, that its **recovery key** is on this device only
 and that losing the device loses it too, with **Save it…** (the welcome says so as well), until you say it is saved
-somewhere safe (then it is removed from the computer, the key store's copy too: while it waits it is kept in the
+somewhere safe (then it is removed from the computer, the key store's copy too, and the (?) says you keep it: while it waits it is kept in the
 system's key store where the app has one, [0577](../decisions/0577-the-recovery-key-in-the-key-store.md),
 [0760](../decisions/0760-the-recovery-key-said-under-your-identity.md)); where it
 was made here but is neither here nor said to be saved (lost in a crash), You says so, with **I have it
@@ -301,7 +306,7 @@ with **Stop the move**, which makes a move of its own at the same place, so neit
 cannot act as you, until you recover your identity with your recovery key, which outweighs any move
 ([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. Your
 devices added before Kuraa 0.29 are in none of your workspaces since 0.29.1, and say so in the list of your devices:
-remove one with its **Remove…**, then add it again with **Add a device…** and the words it shows. None is removed by
+remove one with **Remove…** in its view, then add it again with **Add a device…** and the words it shows. None is removed by
 being left ([0727](../decisions/0727-devices-of-before-removed-and-added-again.md)). The device you are on, if it was
 added before 0.29, says so in Settings › You and in each workspace's People (not that it was removed), and **Sign in
 again** brings it back: where your identity is kept on it, by confirming it is you; where a server keeps it, with your
@@ -314,8 +319,9 @@ and you go on as a new identity: you claim the workspaces you owned, and an admi
 your recovery key was used after counts, and otherwise neither does, until you recover it
 ([0702](../decisions/0702-one-holder-and-devices.md)). One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
-and the others say where it is. **Move your identity…** there takes the four words that **Keep your identity on this
-device…** shows on another of yours, says what that device is called, and once you say so moves it to a key made
+and the others say where it is. **Move your identity…**, under Your identity, is the one way it moves ([0767](../decisions/0767-your-devices-each-a-view.md)): there,
+choosing *Another computer or phone of yours*, it takes the four words that **Keep your identity on this
+device…** (the same link, on a device not keeping it) shows on another of yours, says what that device is called, and once you say so moves it to a key made
 there; the device it leaves goes on as one vouched
 for. An identity copied to several devices before is
 asked, on each, to be **kept only here**: the others let theirs go as they learn of it. **Sign in here
@@ -332,7 +338,7 @@ identity's key (removing a device, adding one, a new name), Kuraa asks you to co
 server's page, which names the act: the server signs that one act, and never gives the key out. Your passkeys are listed there too: **Add a passkey…** adds one from this device, and a passcode to your address adds one only if you chose that (whoever reads your mail could then act as you).
 **Change its address…**, beside the server's name, moves the account to another address of yours, proved by a
 passcode, and confirmed with your passkey.
-**Move your identity to a server account…** takes one held on this device there (your recovery key stays yours), and
+**Move your identity…**, choosing *An account on a server*, takes one held on this device there (your recovery key stays yours), and
 **Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted; so
 does recovering your identity with your recovery key, where the account kept it. From the command line, `pnpm host
 person [create | recovery [saved] | recover <recovery key> [--keep <key>]... | revoke <key>]` (a recovery keeps the keys it suggests, or those given with `--keep`, as Settings › You does, [0753](../decisions/0753-recovery-made-simple.md));

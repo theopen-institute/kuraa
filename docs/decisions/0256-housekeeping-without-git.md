@@ -4,6 +4,10 @@ area: sync
 ---
 # 0256 · Housekeeping without the git program
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md).
+<!-- /made -->
+
 [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s *What it takes*, item 2: a repository kept in order
 where there is no git program to do it, a phone's (and a computer's without git). Where there is one, git's own
 housekeeping does it (`gc --auto`), as 0248 says.

@@ -19,8 +19,9 @@
 // itself (what is drawn in it takes the pointer where it says so: drawing on it), the page's size in points, its scale
 // now, and its share of the selection; what it returns is called when the page is drawn again, let go, or the PDF
 // closed.
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch, type FunctionalComponent } from 'vue';
 import { PinchGesture } from '@use-gesture/vanilla';
+import { MoveHorizontal, Search, ZoomIn, ZoomOut, type IconNode } from 'lucide';
 import { pdfjsLib } from './pdfjs.js';
 // The viewer's module touches the page as it loads: loaded as a PDF is shown, so a module importing this one loads
 // without a page (a test under Node), and the viewer comes in its own chunk.
@@ -39,8 +40,7 @@ const S = {
   zoomOut: 'Smaller',
   zoomIn: 'Larger',
   fitWidth: 'Fit width',
-  openIn: 'Open in…',
-  openInTitle: 'Open this PDF in another app',
+  bar: 'PDF',
   pdfFailed: (why: string) => `The PDF could not be shown: ${why}`,
   find: 'Find',
   findIn: 'Find in this PDF',
@@ -63,8 +63,11 @@ const props = defineProps<{
   place?: unknown;
   /** Put over each page as it is drawn (FormatViewContext.layer): the page, an element over it, its size in points, its scale and its share of the selection; returns how to take it away. */
   layer?: (page: PageLayer) => (() => void) | void;
-  /** Open in… another app (FormatViewContext.openIn, 0527), where the device can. */
-  openIn?: () => void;
+  /**
+   * The pane's top band (FormatViewContext.top, 0764), where its bar goes, as a document's formatting bar does; without
+   * one (a file shown in a component's page), its bar over its own top, with its name.
+   */
+  top?: () => HTMLElement | null;
 }>();
 const emit = defineEmits<{
   /** Its text, read (with `places`): what places in it are counted in. */
@@ -78,6 +81,12 @@ const emit = defineEmits<{
   /** A click on its text that selected nothing: where in the text (with `places`; 0254, a click moving the reading). */
   point: [offset: number];
 }>();
+
+/** A Lucide icon, as the formatting bar draws its own (0396). */
+const Icon: FunctionalComponent<{ node: IconNode }> = (p) => h('svg', { class: 'format-pdf-bar-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, p.node.map(([tag, attrs]) => h(tag, attrs)));
+/** Where its bar is: the pane's band (0764), once it is mounted; else over its own top. */
+const band = shallowRef<HTMLElement | null>(null);
+onMounted(() => (band.value = props.top?.() ?? null));
 
 type TextContent = Awaited<ReturnType<Awaited<ReturnType<PDFDocumentProxy['getPage']>>['getTextContent']>>;
 /** What of a page's view (pdf.js's PDFPageView) is read here. */
@@ -714,15 +723,20 @@ const step = (by: number) => {
 
 <template>
   <div class="format-pdf-view" data-testid="pdf-view" @keydown="viewKey">
-    <div class="format-pdf-bar">
-      <span class="format-pdf-title" :title="title">{{ title }}</span>
-      <span class="muted" data-testid="pdf-pages">{{ pages ? S.pdfPages(pages) : S.loading }}</span>
-      <button type="button" :aria-label="S.zoomOut" @click="step(-0.25)">−</button>
-      <button type="button" :aria-label="S.zoomIn" @click="step(0.25)">+</button>
-      <button type="button" :aria-pressed="zoom === null" @click="zoom = null">{{ S.fitWidth }}</button>
-      <button type="button" :aria-expanded="finding" :title="`${S.findIn} (${SAID.find})`" data-testid="pdf-find" :disabled="!pages" @click="openFind">{{ S.find }}</button>
-      <button v-if="openIn" type="button" :title="S.openInTitle" data-testid="pdf-open-in" @click="openIn?.()">{{ S.openIn }}</button>
-    </div>
+    <!-- Its bar (0764): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
+         is: Lucide's icons, quiet until pointed at, each named in its tooltip; else over its own top, with its name. -->
+    <Teleport :to="band ?? 'body'" :disabled="!band">
+      <div :class="['format-pdf-bar', { 'format-pdf-bar-top': band }]" role="toolbar" :aria-label="S.bar" data-testid="pdf-bar">
+        <span v-if="!band" class="format-pdf-title" :title="title">{{ title }}</span>
+        <span class="format-pdf-bar-note" data-testid="pdf-pages">{{ pages ? S.pdfPages(pages) : S.loading }}</span>
+        <span class="format-pdf-bar-divider" aria-hidden="true" />
+        <button type="button" class="format-pdf-bar-button" :aria-label="S.zoomOut" :title="S.zoomOut" @click="step(-0.25)"><Icon :node="ZoomOut" /></button>
+        <button type="button" class="format-pdf-bar-button" :aria-label="S.zoomIn" :title="S.zoomIn" @click="step(0.25)"><Icon :node="ZoomIn" /></button>
+        <button type="button" :class="['format-pdf-bar-button', { 'format-pdf-bar-on': zoom === null }]" :aria-label="S.fitWidth" :title="S.fitWidth" :aria-pressed="zoom === null" @click="zoom = null"><Icon :node="MoveHorizontal" /></button>
+        <span class="format-pdf-bar-divider" aria-hidden="true" />
+        <button type="button" :class="['format-pdf-bar-button', { 'format-pdf-bar-on': finding }]" :aria-label="S.find" :aria-expanded="finding" :title="`${S.findIn} (${SAID.find})`" data-testid="pdf-find" :disabled="!pages" @click="openFind"><Icon :node="Search" /></button>
+      </div>
+    </Teleport>
     <div v-if="finding" class="format-pdf-bar format-pdf-find" role="search" :aria-label="S.findIn" data-testid="pdf-find-bar" @mousedown="keepFocus">
       <input ref="findInput" v-model="query" data-testid="pdf-find-input" :placeholder="S.findIn" :aria-label="S.findIn" spellcheck="false">
       <span class="format-pdf-find-count" data-testid="pdf-find-count" aria-live="polite">{{ !query ? '' : found.total ? S.of(found.current || '–', found.total) : found.pending ? '…' : S.none }}</span>

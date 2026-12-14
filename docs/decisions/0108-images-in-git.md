@@ -5,7 +5,7 @@ area: formats
 # 0108 · Images and other binary files: in git, cleaned on the way in, shown before they are kept
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0109](0109-a-documents-own-files.md).
+> Changed by [0109](0109-a-documents-own-files.md) and [0756](0756-past-versions-of-large-files-fetched-when-opened.md).
 <!-- /made -->
 
 *Since [0109](0109-a-documents-own-files.md): images are kept in the document's own folder,

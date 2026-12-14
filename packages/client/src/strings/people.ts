@@ -137,8 +137,12 @@ export const peopleStrings = {
     rejoin: 'Join again…',
     waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',
     /** 0747: waiting, and the fresh start not followed is this person's, or someone's by name. */
-    waitingYours: 'This workspace was made by an older Kuraa. You began it again as its owner, but that start can’t be followed: it was handed to you by another owner before, which this Kuraa no longer looks back at. Claim ownership to carry on as its owner. Your files and history stay, and the others join by a new invite link from you.',
-    waitingStartedBy: (name: string) => `This workspace was made by an older Kuraa. ${name} began it again, but that start can’t be followed: it was handed to them by another owner before, which this Kuraa no longer looks back at. Once ${name} claims ownership of it, open the new invite link they send you.`,
+    waitingYours: 'Kuraa no longer counts you as this workspace’s owner, so no one can be invited to it or removed from it. Your files and their history are fine.',
+    /** Beneath it: why, and what Claim ownership… does; doing nothing is the other choice. */
+    waitingYoursWhy: 'Ownership changed hands in an older version of Kuraa, and this version goes only by the owner it was first made with, listed below.',
+    waitingYoursClaim: 'Claim ownership… makes you its owner, from a new beginning: your files and history stay, and you invite the others again by a new link. Until then, it stays as it is.',
+    waitingStartedBy: (name: string) => `Kuraa no longer counts ${name} as this workspace’s owner, so no one can be invited to it or removed from it. Your files and their history are fine.`,
+    waitingStartedByWhy: (name: string, rejoin: boolean) => `Ownership changed hands in an older version of Kuraa, and this version goes only by the owner it was first made with. Once ${name} claims ownership, they send you a new invite link${rejoin ? ': choose Join again and paste it there.' : '.'}`,
     /** 0504: changes to who is in it and what they may do, not settled for long. */
     unsettled: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. They still count, but a late change from a device that was offline could still come before them.`,
     unsettledOwner: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. If the devices that settle them are gone for good, begin settling again from here.`,
@@ -250,7 +254,7 @@ export const peopleStrings = {
     folderReadAboutSealed: 'Only those chosen get this folder’s files on their devices, sealed for them: the workspace’s servers keep them but can’t read them. Whoever is added later gets them with their history; whoever is taken out keeps what they had.',
     asAbove: 'As the folder above says',
     readFromRule: (path: string, who: string[]) => `${list(who)}, as ${path} says`,
-    anyoneChoice: 'Anyone in the workspace',
+    anyoneChoice: 'Everyone in the workspace',
     cannotRead: (names: string[]) => `${list(names)} could change it but not read it: let them read it too, or leave them out.`,
     saved: 'Permissions saved.',
     everything: 'everything in the workspace',

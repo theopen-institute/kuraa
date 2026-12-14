@@ -8,15 +8,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-249 not decided and 380 left for later, in 284 records.
+258 not decided and 386 left for later, in 287 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
-- [Formats and files](#formats-and-files): 62
+- [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 92
-- [The window](#the-window): 136
+- [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 73
+- [Sync, history and backups](#sync-history-and-backups): 80
 - [Identity, keys and permissions](#identity-keys-and-permissions): 53
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 67
@@ -198,12 +198,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A date that is a range (`January 5, 2024 → January 8, 2024`), kept as text.
 - Notion's views of a database, beyond the set's one list.
 
-### [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) Metadata across formats, and Kuraa's own fields named `kuraa-`
-
-*Not decided* ([Not decided](0207-metadata-across-formats-and-kuraas-own-fields.md#not-decided)):
-
-- Formats other than Pandoc's, and the file beside a document: built with the first format that needs them, and with them the value kinds and where a type says its fields are kept.
-
 ### [0209](0209-images-a-format-shown-as-they-are.md) Images: a format shown as they are, added to a folder, opened from a document
 
 *Not decided* ([Not decided](0209-images-a-format-shown-as-they-are.md#not-decided)):
@@ -271,6 +265,25 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0683-word-files-in-fixed-colours-and-drawn-as-typed.md#not-done)):
 
 - A table with joined cells kept as a table: the editor's tables have no spans (0159).
+
+### [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) Office documents drawn as printed, in their own fonts
+
+*Not decided* ([Not decided](0765-office-documents-drawn-as-printed-in-their-own-fonts.md#not-decided)):
+
+- Whether a person may turn the fetching from Google Fonts off.
+- Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here.
+
+### [0766](0766-fields-and-settings-for-every-file.md) Fields and settings for every file
+
+*Not decided* ([Not decided](0766-fields-and-settings-for-every-file.md#not-decided)):
+
+- An Office file's built-in properties (its title, author, subject, keywords: `docProps/core.xml`, `meta.xml`'s Dublin Core) as the fields that mean the same everywhere: shown and set with its custom ones, or left to Word.
+
+*Later* ([Later](0766-fields-and-settings-for-every-file.md#later)):
+
+- Fields of a file without a header read by what reads a document's: the workspace's index (sets' columns, a status in the outline, a link to a PDF by its id) reads a document's header alone; a PDF's fields are kept…
+- A PDF's or an image's title from its fields, shown in the file list in place of its file's name, as a document's is.
+- Undo for a file's fields: set from Document settings, as a header's change is undone in its document (0063).
 
 ## Reading and research
 
@@ -1030,6 +1043,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Tried on a phone: the bar under the keyboard, and the blank page on coming back, as the tester saw them.
 
+### [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) A shown file's bar where the formatting bar is
+
+*Not decided* ([Not decided](0764-a-shown-files-bar-where-the-formatting-bar-is.md#not-decided)):
+
+- Whether a shown file's bar fades while typing in it (an office document), as the formatting bar does where the person keeps it so (0525): that setting is the editor's own, which the shell does not read.
+- The features' entries in a shown file's ⋯ menu (Read aloud's panel beside a PDF, 0254): `shell.menus` gives an entry a document's context; a file's would be an addition to that point.
+- The way back to a set or a folder (0167, 0574) over a shown file, as a document has it.
+
 ## Rendering, export and publishing
 
 ### [0093](0093-order-and-compile-over-folders.md) Order and Compile over folders
@@ -1365,6 +1386,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0745-what-kuraa-writes-by-itself.md#later)):
 
 - A test of two devices that disagree (one pinned where the other is not, one counted out where the other counts it in), failing where either keeps writing: the two-device test of 0731 is one such case.
+
+### [0756](0756-past-versions-of-large-files-fetched-when-opened.md) Past versions of large files fetched when opened
+
+*Not decided* ([Not decided](0756-past-versions-of-large-files-fetched-when-opened.md#not-decided)):
+
+- A computer as a whole copy, and the last one kept by the policy: Set aside by the owner for now: a choice of each device's in the policy, signed by its person, would name computers that keep everything, and let the…
+- The online copy as a whole copy: A git server cannot confirm a version or answer a challenge, and whether libgit2 can fetch one blob by id from it was not tried.
+- Marking the repository as git's own partial clone, so the git program's housekeeping and serving work on a device that let go.
+- Current files fetched when opened too: Not now (What is decided).
+
+*Later* ([Later](0756-past-versions-of-large-files-fetched-when-opened.md#later)):
+
+- Clearing the fetched versions kept, an option to let them go at once, and how long they are kept as a setting (the owner: "we can later add an option to clear these caches").
+- Packs that leave let-go versions out, for an asker that lets them go too: the pack names each it leaves out and where a whole copy has it, and the asker lists them as its own let-go versions without having had them.
+- Fetching ahead: past versions likely to be opened (a document's history being read back) fetched before they are asked for.
 
 ## Identity, keys and permissions
 

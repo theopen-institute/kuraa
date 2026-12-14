@@ -2,7 +2,7 @@
 // written back without disturbing the rest of it.
 import { describe, expect, it } from 'vitest';
 import { pandocMarkdown as md } from '../src/index.js';
-import { entryFor, mergeHeader, readEntries, type Entry, type FieldsSpec } from '../src/editor/header-form/fields.js';
+import { entryFor, mergeHeader, readEntries, type Entry, type FieldsSpec } from '@kuraa-writer/feature-ui/header-form';
 
 // What the form is given: the type's header's fields and those every document has (0428 §2).
 const spec: FieldsSpec = { fields: md.header!.fields!, required: md.header!.required };
@@ -104,7 +104,7 @@ describe('writing the header back', () => {
 
 describe('the title every document has', () => {
   it('is added first, empty, when the header has none, and saved first', async () => {
-    const { withRequired, emptyRequired } = await import('../src/editor/header-form/fields.js');
+    const { withRequired, emptyRequired } = await import('@kuraa-writer/feature-ui/header-form');
     const list = withRequired(entries('author: Ada\nlang: fr'), spec);
     expect(list.map((e) => e.key)).toEqual(['title', 'author', 'lang']);
     expect(emptyRequired(list, spec)).toEqual(['title']);

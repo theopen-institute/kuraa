@@ -24,17 +24,24 @@ export const identityStrings = {
     /** Once you said you saved it (0066, 0577): Kuraa has removed its copy, so it is wherever you put it. */
     recoverySaved: 'You keep your recovery key: Kuraa no longer has it.',
     recoverySavedHelp: 'It was given to you when you made your identity, to keep somewhere safe. With it, you can take your identity back if someone else may have it.',
+    /** In Your identity's (?) (0767): its key's first digits, beside what it does. */
+    identityKey: (start: string) => `Your identity’s key begins ${start}. It vouches for the signing key of each of your devices.`,
     /** Where this device keeps your identity's key (0454). */
     identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes, and this device’s other keys are kept in files, readable by your account. Keep your recovery key safe: it brings your identity back.',
     /** A device with no key store that does not hold your identity: its own keys in files (0576). */
     keysInFiles: 'This device has no key store, so its keys are kept in files, readable by your account.',
     identityKeyElsewhere: (holder: string | null) => `Your identity is kept on ${holder ?? 'another device of yours'}. Adding or removing a device is done there.`,
     /** Your settings say this device keeps your identity, but it has not the key (0748): moved, and not yet said, or gone from its key store. */
-    identityKeyGone: 'This device kept your identity, but no longer has its key: it was moved to another device of yours, or is gone from this device’s key store. If another device of yours keeps it, adding or removing a device is done there. If none does, recover your identity with your recovery key, under Lost a device, or someone has your identity?',
+    identityKeyGone: 'This device kept your identity, but no longer has its key: it was moved to another device of yours, or is gone from this device’s key store. If another device of yours keeps it, adding or removing a device is done there. If none does, recover your identity with your recovery key, under Recovery options…',
     /** The device keeping your identity, in its row (0454). */
     keeps: 'keeps your identity',
     move: 'Move your identity…',
     moveTitle: 'Move your identity',
+    /** Where it goes, chosen in Move your identity… where both are open (0767): as Add a device…'s choice. */
+    moveKind: 'Where your identity goes',
+    moveToDevice: 'Another computer or phone of yours',
+    moveToDeviceAbout: 'It shows four words; you type them here.',
+    moveToServer: 'An account on a server',
     moveAbout: 'On the device that is to keep your identity, open Settings › You and choose Keep your identity on this device…, then type the four words it shows here. This device then goes on as one of your devices, vouched for.',
     moveLabel: 'The four words the other device shows',
     movePlaceholder: 'four words',
@@ -70,6 +77,10 @@ export const identityStrings = {
     seen: (ago: string) => `seen ${ago}`,
     serverDevice: 'browser on a server',
     remove: 'Remove…',
+    /** A device's own view (0767), opened from its row: its signing key's first digits, in full when pointed at. */
+    deviceKeyTitle: (key: string) => `Its signing key, vouched for by your identity: ${key}`,
+    hereKeyTitle: (key: string) => `This device’s signing key, made here; it never leaves: ${key}`,
+    browsers: 'Browsers signing in there',
     removeTitle: (name: string) => `Stop ${name} syncing your workspaces`,
     add: 'Add a device…',
     /** What kind of device, chosen in Add a device…: the steps differ (0435). */
@@ -120,7 +131,6 @@ export const identityStrings = {
     signInHereAbout: 'Show four words here and type them on the device holding your identity (Settings › You › Add a device…).',
     replaceAsk: (name: string) => `This device stops working as ${name}. To let someone else use Kuraa here, sign out instead.`,
     replace: 'Replace it',
-    keys: 'Keys',
     /** A device whose key your identity revoked, from another device of yours: it comes back by signing in again. */
     removedHere: 'This device was removed from your workspaces on another of your devices. Sign in again to use them here.',
     again: 'Sign in again',
@@ -179,8 +189,8 @@ export const identityStrings = {
     removed: (name: string) => `${name} is removed. It can come back by signing in again on it.`,
     // 0727: a device vouched for before statements (0702), in none of your workspaces since 0712: removed and added again.
     addedBefore: 'Added before Kuraa 0.29: remove it, then add it again.',
-    /** What this device signed (0743, step 5): its signer's log, under your devices. */
-    signed: 'What this device signed…',
+    addedBeforeTag: 'added before 0.29',
+    /** What this device signed (0743, step 5): its signer's log, in this device's own view (0767). */
     signedTitle: 'What this device signed',
     signedAbout: 'Kuraa does not ask before each: see what it signed, and what it refused.',
     signedLoading: 'Reading what this device signed…',
@@ -338,7 +348,6 @@ export const identityStrings = {
     approveNotCode: 'The code is the eight digits the page shows.',
     /** Under Your identity, where a server keeps it. */
     kept: (server: string, email: string) => `Your identity is kept by ${server}, for ${email}.`,
-    moveIn: 'Move your identity to a server account…',
     moveInAbout: 'Sign in on any device with a passkey',
     moveInTitle: 'Move your identity to a server account',
     moveInExplain: 'The server keeps your identity from then on, and you sign in on any device with a passkey made on its page. Your recovery key stays yours: with it, you can always take your identity back.',
@@ -372,10 +381,6 @@ export const identityStrings = {
   person: messages('core', {
     notManagedHere: 'Your identity is managed only on the computer running this host, while it is not open to the network',
     markedHelp: 'What you save on this computer is marked as yours.',
-    signing: 'This computer’s signing key, for you: ',
-    signingAbout: '. It was made here and never leaves.',
-    identity: 'Your identity ',
-    identityAbout: ' vouches for your signing keys on each of your computers.',
     serverIntro: 'Make a server one of your devices, to use Kuraa there from any browser, signed in with a passkey. Its address, as its sign-in page shows it:',
     serverAddress: 'The server’s address',
     serverAddressPlaceholder: 'https://kuraa.example.org',
@@ -444,7 +449,7 @@ export const identityStrings = {
     pair: 'Pair a server…',
     pairAbout: 'Run kuraa server pair on the server, or ask its owner for words, and type the four words. The first to pair becomes its owner.',
     words: 'Four words',
-    wordsPlaceholder: 'maple guitar sunset',
+    wordsPlaceholder: 'maple guitar sunset ocean',
     pairing: 'Pairing…',
     pairButton: 'Pair',
     paired: (name: string, role: 'owner' | 'admin') => (role === 'owner' ? `You are now the owner of ${name}.` : `You are now an admin of ${name}.`),

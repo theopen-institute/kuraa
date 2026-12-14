@@ -401,6 +401,10 @@ describe('past versions held only in another reader’s log (0756)', () => {
     await until(() => adaLog().snapshots!.at(-1)!.at > first, 30_000, 'a new snapshot of Ada’s log');
     const next = adaLog().snapshots!.at(-1)!.at;
     await until(async () => (await list.get(version))?.sealed?.at === next, 45_000, 'the take followed into Ada’s new snapshot');
+    // And the space on Bo's device where hers is (Done): followed as her snapshot is read, before its branch is set. Until
+    // then Take 4 is on a branch here, kept by his round below, and his snapshot, holding it, cannot leave out what it
+    // carries in its stead (the cover, packed as a change of another).
+    await until(() => tip(dirB) === tip(dirA), 45_000, 'Ada’s last change on Bo’s device');
     expect((await list.get(version))!.challenges).toHaveLength(4);
     await carriedWhole();
     expect(await audit(b.host.git, copies!)).toBe(true);

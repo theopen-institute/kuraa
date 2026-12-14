@@ -71,7 +71,8 @@ test('an admin says who can change a document; to someone else it is read only, 
     await openSettings(ada);
     await ada.getByTestId('settings-tab-workspace').click();
     const rules = ada.getByTestId('rules');
-    await expect(rules.getByTestId('permission:*')).toContainText('Anyone in the workspace can change it');
+    await expect(rules.getByTestId('changers-everyone')).toHaveAttribute('aria-pressed', 'true');
+    await expect(rules.getByTestId('permission-list')).toHaveCount(0);
     await expect.poll(async () => (await a.host.peers!.people()).people.length, { timeout: 15_000 }).toBe(2);
     // Another file's permissions, from the overview: the same dialog as a document's.
     await rules.getByTestId('rule-path').fill('notes.md');

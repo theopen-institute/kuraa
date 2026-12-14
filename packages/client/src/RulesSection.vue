@@ -64,14 +64,10 @@ const choices = computed(() => [
 const nameOf = (w: string) => choices.value.find((c) => c.value === w)?.label ?? (w.startsWith('group:') ? w.slice(6) : `${w.slice(0, 8)}…`);
 
 const newPath = ref('');
-/** The permissions to list: every file's and folder's, but the whole workspace's (its own row). */
+/** The permissions to list: every file's and folder's. The whole workspace's is Who can change things, above (0508). */
 const listed = computed(() => (rules.value?.permissions ?? []).filter((p) => p.path !== ''));
-/** What the whole workspace's permission says (who may change anything; anyone, where it says nothing). */
-const everythingWords = computed(() => {
-  const own = rules.value?.permissions?.find((p) => p.path === '');
-  if (changersGroup.value) return S.rules.everythingChosen;
-  return own?.write ? S.rules.says(null, own.write.map(nameOf)) : S.rules.anyone;
-});
+/** Who the whole workspace's permission names, where it names them in a way of its own (not the people chosen: 0508). */
+const setWords = computed(() => S.rules.by(rules.value?.permissions?.find((p) => p.path === '')?.write?.map(nameOf) ?? []));
 
 /** Whether you are the workspace's owner, who seals it and says whether they read everything (0073). */
 const youOwn = computed(() => !!people.value?.owner && people.value.people.some((p) => p.you && p.id === people.value!.owner));
@@ -117,7 +113,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
   <section class="menu-section" data-testid="rules">
     <h3>{{ S.rules.title }}<HelpTip :text="S.rules.about" :about="S.rules.title" /></h3>
     <!-- Who can change the whole workspace (0508), first: its say on editing, as the line beneath is on reading. -->
-    <ChangersSection :api="api" :people="people" @changed="load" />
+    <ChangersSection :api="api" :people="people" :set-words="setWords" @changed="load" @change-set="emit('permissions', '')" />
     <!-- How it is read (0073, step 5): sealed or not; the owner's rule; what readers are asked. -->
     <div data-testid="reading">
       <p class="menu-facts" data-testid="reading-line">{{ people?.sealed ? S.rules.readingSealed : S.rules.readingOpen }}</p>
@@ -145,13 +141,8 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
       </template>
       <ErrorBanner v-if="error && errorIn === 'reading'" :error="error" inline />
     </div>
-    <!-- Every permission (0069): the whole workspace's first, then by path; each changed in its Permissions… -->
-    <ul class="menu-devices permissions-list" data-testid="permission-list">
-      <li data-testid="permission:*">
-        <span class="device-who">{{ S.rules.everything }}</span>
-        <span class="device-state">{{ everythingWords }}</span>
-        <button type="button" data-testid="change:*" @click="emit('permissions', '')">{{ S.rules.change }}</button>
-      </li>
+    <!-- Every file's and folder's permission (0069), by path; each changed in its Permissions… The whole workspace's is Who can change things. -->
+    <ul v-if="listed.length" class="menu-devices permissions-list" data-testid="permission-list">
       <li v-for="(p, i) in listed" :key="p.path ?? `private-${i}`" :data-testid="`permission:${p.path ?? 'private'}`">
         <code v-if="p.path" class="device-who">{{ p.path }}</code>
         <span v-else class="device-who muted">{{ S.rules.private }}</span>

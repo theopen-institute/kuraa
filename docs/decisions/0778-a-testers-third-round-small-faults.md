@@ -18,6 +18,9 @@ a server) are for records of their own.
   default too, as 0299 meant (it draws nothing of its own). A workspace that has said nothing of it has it on; one that
   turned it on keeps it. And turning a component on now turns on with it what it needs that the workspace has off, so
   the waiting line is not a dead end: turning Comments on turns Annotations on. Turning one off turns nothing else off.
+  With Comments working from the start, a document open as it is sent to a tablet asks for the tablet's marks before
+  the send, and was answered from what the host had kept of the tablet for a minute; a send now lets go of that, so
+  the document sent is known at once.
 - **A row dropped below the last row goes last.** The space below the file tree's rows took no row already at the top
   level, and one from a folder it put at the top of an arranged workspace (0306's place for what is new there), so the
   last place could not be reached by dropping. Now the space below the rows means after the last of them: for a row of

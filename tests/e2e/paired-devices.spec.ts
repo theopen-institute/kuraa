@@ -329,11 +329,9 @@ test('marks made on the device shown as your own layer: a highlight kept as your
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await page.getByTestId('file:paper.md').click();
   await expect(page.getByTestId('status')).toContainText('Connected');
-  // Comments on for the workspace.
+  // Comments on for the workspace: Annotations, its base, on by default (0778).
   await openComponents(page, 'workspace');
-  const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/annotations') && r.request().method() === 'PATCH');
-  await page.getByTestId('feature-annotations').check();
-  expect((await saved).status()).toBe(200);
+  await expect(page.getByTestId('feature-annotations')).toBeChecked();
   await page.getByTestId('settings-close').click();
   const editor = page.getByTestId('editor');
   // Each mark underlined (a mark over an italic word is drawn in pieces: counted once).

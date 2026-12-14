@@ -14,7 +14,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { DevicePeople, FIRST, type Away, type PersonHere } from './devicePeople.js';
-import { deleteKeys, personFile, severalPeople } from './peers/person.js';
+import { deleteKeys, personFile, readPerson, severalPeople } from './peers/person.js';
+import { writeSucceeds } from './succession.js';
 import { onlyHereAt } from './peers/onlyHere.js';
 import { removeWithHistory } from './repositoryHome.js';
 import type { CloseOptions } from './host.js';
@@ -85,6 +86,11 @@ export interface SwitchOptions {
    * where the key store keeps the identity), for Hub.leave to say, not signed in the background.
    */
   revocation?: import('./peers/revoked.js').Revoked;
+  /**
+   * Signed out to make a new identity in this one's place (0752: succession.ts), its folder kept: the new folder told
+   * whose place it takes, for what is theirs to be carried over once it is made. Not with `remove` or `deleteKeys`.
+   */
+  succeed?: boolean;
 }
 
 /** What the person leaving left (Hub.leave): folders to delete once the hub has closed, and, keys deleted, who they were. */
@@ -279,8 +285,11 @@ export class DeviceHub {
       this.running = null;
       if (leaving) await this.letGo(leaving, from, o);
       if (folder !== null) await this.closeOther(folder);
-      if (folder === null) this.o.log(`signed out: ${await people.signOut()} as on a first run`);
-      else {
+      if (folder === null) {
+        const to = await people.signOut();
+        this.o.log(`signed out: ${to} as on a first run`);
+        if (o.succeed) await this.succession(from, to);
+      } else {
         await people.signIn(folder);
         this.o.log(`signed in: ${folder || 'the first person'}`);
       }
@@ -288,6 +297,19 @@ export class DeviceHub {
       this.tellChanged();
       return h;
     });
+  }
+
+  /**
+   * A new identity to be made in `from`'s place (0752), in the folder `to` signed in to: told whose place it takes, by
+   * their folder, ID and name, and the workspaces they had here, each where it is.
+   */
+  private async succession(from: string, to: string): Promise<void> {
+    const people = this.o.people!;
+    const was = await readPerson(people.personFileOf(from)).catch(() => null);
+    if (!was) throw new Error('There is no identity here to make a new one in the place of');
+    const registry = this.o.registryOf?.(DevicePeople.dataOf(this.o.data, from));
+    await writeSucceeds(people.folderOf(to), { folder: from, person: was.id, name: was.name, workspaces: registry ? listed(registry) : [] });
+    this.o.log(`a new identity to be made in ${to}, in the place of ${was.name} (${from || 'the first person'})`);
   }
 
   /**
@@ -461,6 +483,8 @@ export class DeviceHub {
         ? async (to, o) => {
             await this.signOutAlso(folder, o);
             if (to !== null && to !== folder) await this.signInAlso(to);
+            // A new identity in this one's place (0752): someone new beside the others, told whose.
+            else if (to === null && o?.succeed) await this.succession(folder, (await this.signInNew()).folder);
           }
         : async (to, o) => void (await this.switchTo(to, o)),
       signInAlso: async (to) => {

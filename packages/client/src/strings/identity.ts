@@ -95,9 +95,26 @@ export const identityStrings = {
     /** Settings › You: who you are here, your recovery key and the keys (0484). */
     identityHead: 'Your identity',
     lost: 'Lost a device, or someone has your identity?',
-    lostAbout: 'Recovering gives your identity a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
-    // 0738: lost with its recovery key, succeeded by a new identity.
-    noRecoveryKey: 'No recovery key either? Then your identity can’t be taken back: sign out, and make a new one as you sign in. Open the folders of the workspaces you owned and found them again as your new identity; whoever else is in them chooses whether to continue with you. For the others, ask an admin to invite you back in your place.',
+    lostAbout: 'With your recovery key, recover it: your identity gets a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
+    /** 0752: lost for good (no recovery key, no device or server keeping it), succeeded by a new identity (0738). */
+    lostForGood: 'Lost your identity for good?',
+    lostForGoodAbout: 'Without your recovery key, and with no device or server of yours keeping your identity, it can’t be taken back. Make a new identity instead: it takes your settings, themes and credentials from this device. Found again the workspaces you owned, and ask an admin of each of the others to invite you back in your place.',
+    makeNewInPlace: 'Make a new identity in its place…',
+    makeNewInPlaceAsk: (name: string) => `Sign out of ${name} and make a new identity in its place? ${name} stays on this device, with its workspaces. Your settings, themes and credentials are taken over by the new one once it is made.`,
+    makeNewInPlaceButton: 'Sign out and make a new one',
+    /** The new identity, on the device where it took a lost one's place (0752). */
+    succeeds: (name: string) => `In the place of ${name}`,
+    carried: (settings: number, themes: number, credentials: number) => {
+      const what = [settings ? `${settings} setting${settings === 1 ? '' : 's'}` : '', themes ? `${themes} theme${themes === 1 ? '' : 's'}` : '', credentials ? `${credentials} credential${credentials === 1 ? '' : 's'}` : ''].filter(Boolean);
+      return `${what.length ? `Taken from it: ${list(what)}.` : 'Nothing of yours was left to take from it.'} Pair your servers again, and add your other devices.`;
+    },
+    carrying: 'Your settings, themes and credentials are taken from it as your settings open.',
+    earlierOwner: 'You owned it: found it again, as its owner.',
+    earlierIn: 'Ask an admin of it to invite you back in your place.',
+    earlierYours: 'You are in it again.',
+    earlierOut: 'You were no longer in it.',
+    earlierGone: 'Its folder is no longer here.',
+    foundAgainHere: 'Found again',
     signInHere: 'Sign in here as you from another device',
     signInHereAbout: 'Show four words here and type them on the device holding your identity (Settings › You › Add a device…).',
     replaceAsk: (name: string) => `This device stops working as ${name}. To let someone else use Kuraa here, sign out instead.`,

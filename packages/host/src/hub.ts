@@ -901,6 +901,8 @@ export class Hub {
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
           // Only read here (0582): what follows changes things, which the process keeping your settings does.
           if (!this.you?.host) return;
+          // A lost identity's place taken on this device (0752): what is yours carried over from it, once.
+          void this.person.carryOver();
           // The credentials you share among your computers (0206), taken in as they change: here, or from another.
           for (const h of this.hosts.values()) void takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`));
           // Your name, changed here or on another computer of yours: your identity's too (0292).

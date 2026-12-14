@@ -946,7 +946,7 @@ export class HubApi extends HostApi {
     }
   }
 
-  async switchPerson(folder: string | null, o: { remove?: boolean; force?: boolean; deleteKeys?: boolean } = {}): Promise<{ onlyHere: OnlyHere[] } | null> {
+  async switchPerson(folder: string | null, o: { remove?: boolean; force?: boolean; deleteKeys?: boolean; succeed?: boolean } = {}): Promise<{ onlyHere: OnlyHere[] } | null> {
     try {
       await this.json('/hub/api/people/switch', { method: 'POST', body: JSON.stringify({ folder, ...o }) });
       return null;

@@ -50,6 +50,11 @@ export interface PersonScope {
   /** What this device is called (its hub's name for it), for a request to be vouched for (0454). */
   deviceName(): Promise<string>;
   /**
+   * The lost identity whose place this one took on this device (0752: succession.ts), what was carried over from it,
+   * and its workspaces here with its place in each; null where it took none. None on a host on its own.
+   */
+  succeeds?(): Promise<import('./succession.js').SucceedsInfo | null>;
+  /**
    * The server keeping your identity kept among your servers, where it keeps your workspaces too, and handed those you
    * own (0697), in the background. None on a host on its own, which keeps no servers of yours.
    */

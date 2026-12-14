@@ -2,12 +2,13 @@
 // uses it next, and signing back in by choosing yourself under Use an identity already on this computer. The device's
 // hub is the app's own (DeviceHub), started here as the desktop app starts it.
 import { expect, test } from '@playwright/test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DeviceHub, DevicePeople, FIRST, startHub } from '../../packages/host/test/kuraa-host.js';
 import { createPerson, readPerson, recoveryLine, severalPeople } from '../../packages/host/src/peers/person.js';
+import { youDir } from '../../packages/host/src/youStore.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openYourSettings } from './sidebar.js';
 
@@ -145,6 +146,70 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
   } finally {
     await device.stop();
     // The process keeps one person again (0479): the worker's next specs start hosts without a person's file.
+    severalPeople(false);
+    if (was === undefined) delete process.env.KURAA_PERSON;
+    else process.env.KURAA_PERSON = was;
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+// 0752: lost for good, a new identity made in the place of the old one, on a device that still has it: the old one kept,
+// what is the person's own (here a credential) carried over to the new one, and You saying whose place it took.
+test('makes a new identity in the place of one lost for good, which takes your credentials from it', async ({ page }) => {
+  test.setTimeout(120_000);
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-succeed-'));
+  const was = process.env.KURAA_PERSON;
+  const data = join(base, 'data');
+  const people = new DevicePeople(join(base, 'kuraa', 'people.json'), [data]);
+  await createPerson('Ada', people.personFileOf(FIRST));
+  let port = 0;
+  const device = new DeviceHub({
+    people,
+    data,
+    registryOf: (d) => join(d, 'workspaces.json'),
+    start: async (p) => {
+      // Your settings kept where the app keeps them, in the person's folder (deviceEntry).
+      const h = await startHub({ root: join(base, `workspaces-${p.folder || 'first'}`), personFile: p.file, registry: join(p.data, 'workspaces.json'), you: { dir: youDir(p.file) }, port, token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, ...(p.people ? { people: p.people } : {}) });
+      port = Number(new URL(h.url).port);
+      return h;
+    },
+    log: () => undefined,
+  });
+  try {
+    const hub = await device.ensure();
+    const adaF = people.signedIn();
+    // A credential of Ada's kept on this device (a reference library's key), kept to it.
+    mkdirSync(join(people.folderOf(adaF), 'features.references-zotero'), { recursive: true });
+    writeFileSync(join(people.folderOf(adaF), 'features.references-zotero', 'key.json'), JSON.stringify({ credential: 'zk-1', account: { name: 'ada@example.org' } }));
+    await page.goto(`${hub.url}/?token=tok&name=Ada`);
+    await expect(page.getByTestId('no-workspace')).toBeVisible();
+
+    // Settings › You: lost for good, apart from recovering.
+    await openYourSettings(page);
+    const lost = page.getByTestId('account-lost-for-good');
+    await lost.locator('summary').click();
+    await lost.getByTestId('make-new-in-place').click();
+    await page.getByTestId('ask').getByRole('button', { name: 'Sign out and make a new one' }).click();
+
+    // The welcome, for the new identity; Ada kept.
+    const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
+    await expect(welcome).toBeVisible({ timeout: 30_000 });
+    const folder = people.signedIn();
+    expect(folder).not.toBe(adaF);
+    await page.evaluate(() => localStorage.removeItem('kuraa:settings'));
+    await welcome.getByLabel('Your name').fill('Ada Lovelace');
+    await welcome.getByRole('button', { name: 'Start writing' }).click();
+    await expect(welcome).toHaveCount(0);
+    await expect.poll(async () => (await readPerson(people.personFileOf(folder)))?.name ?? null, { timeout: 30_000 }).toBe('Ada Lovelace');
+    expect((await readPerson(people.personFileOf(adaF)))?.name).toBe('Ada');
+
+    // You says whose place it took, and that her credential came with it.
+    await openYourSettings(page);
+    const succeeds = page.getByTestId('account-succeeds');
+    await expect(succeeds).toContainText('In the place of Ada', { timeout: 30_000 });
+    await expect(succeeds.getByTestId('account-carried')).toContainText('1 credential', { timeout: 30_000 });
+  } finally {
+    await device.stop();
     severalPeople(false);
     if (was === undefined) delete process.env.KURAA_PERSON;
     else process.env.KURAA_PERSON = was;

@@ -49,7 +49,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 90 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 95 records, 7 replaced
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 47 records, 4 replaced
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 48 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
 - [How Kuraa is made](#how-kuraa-is-made): 47 records
@@ -735,6 +735,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0710](0710-work-on-your-server-runs-to-its-end.md) | Work on your server runs to its end | done |
 | [0718](0718-a-server-added-to-several-workspaces.md) | A server added to several workspaces at once | done |
 | [0726](0726-workspaces-opened-in-turn.md) | Workspaces opened in turn, the one asked for first | withdrawn |
+| [0742](0742-disk-use-in-settings-host.md) | Disk use in Settings › Host | done |
 
 ## Components and the core
 

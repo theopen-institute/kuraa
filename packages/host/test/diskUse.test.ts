@@ -1,0 +1,85 @@
+// What the workspaces here take on the disk (docs/decisions/0742-disk-use-in-settings-host.md): each workspace's folder,
+// its history beside it without Kuraa's records, and those records, each counted; a folder gone, its history still.
+import { afterAll, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DiskUseReader, taken, workspaceDiskUse } from '../src/diskUse.js';
+
+const dirs: string[] = [];
+afterAll(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+function temp(): string {
+  const d = realpathSync(mkdtempSync(join(tmpdir(), 'kuraa-disk-')));
+  dirs.push(d);
+  return d;
+}
+const git = (dir: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' });
+
+/** A workspace as Kuraa makes one (0700): its git folder beside it, two versions, and three records in Kuraa's folder. */
+function workspace(): { dir: string; gitDir: string } {
+  const top = temp();
+  const dir = join(top, 'w');
+  const gitDir = join(top, 'w.git');
+  mkdirSync(dir);
+  git(top, 'init', '-q', `--separate-git-dir=${gitDir}`, dir);
+  writeFileSync(join(dir, 'a.md'), 'x'.repeat(5000));
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-qm', 'one');
+  mkdirSync(join(dir, 'notes'));
+  writeFileSync(join(dir, 'notes', 'b.md'), 'y'.repeat(3000));
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-qm', 'two');
+  mkdirSync(join(gitDir, 'kuraa', 'base'), { recursive: true });
+  writeFileSync(join(gitDir, 'kuraa', 'records.json'), JSON.stringify([{ kind: 'a' }, { kind: 'b' }, { kind: 'c' }]));
+  writeFileSync(join(gitDir, 'kuraa', 'base', 'log'), 'z'.repeat(20000));
+  return { dir, gitDir };
+}
+
+describe('disk use', () => {
+  it('says what the folder, its history and its records take, each counted', async () => {
+    const { dir, gitDir } = workspace();
+    const u = await workspaceDiskUse({ id: 'w', name: 'W', dir });
+    // The folder: its two files (and the folder they are in), not the pointer to its history.
+    expect(u.folder).toMatchObject({ files: 2 });
+    expect(u.folder!.bytes).toBeGreaterThanOrEqual(8000);
+    expect(u.history).toMatchObject({ versions: 2 });
+    // Kuraa's folder is the records', not the history's.
+    expect(u.records).toMatchObject({ records: 3 });
+    expect(u.records!.bytes).toBeGreaterThanOrEqual(20000);
+    // Between them, the whole git folder, but for the entry of Kuraa's folder itself.
+    const whole = (await taken(gitDir))!.bytes;
+    expect(whole - u.history!.bytes - u.records!.bytes).toBeGreaterThanOrEqual(0);
+    expect(whole - u.history!.bytes - u.records!.bytes).toBeLessThanOrEqual(8192);
+  });
+
+  it('says a folder gone is not there, and its history still, where the list had it', async () => {
+    const { dir, gitDir } = workspace();
+    rmSync(dir, { recursive: true });
+    const u = await workspaceDiskUse({ id: 'w', name: 'W', dir, repository: gitDir });
+    expect(u.folder).toBeNull();
+    expect(u.history).toMatchObject({ versions: null });
+    expect(u.records).toMatchObject({ records: 3 });
+  });
+
+  it('reads them all once while asked twice, a workspace taken out left off, and says what the disk has free', async () => {
+    const a = workspace();
+    const b = workspace();
+    const reader = new DiskUseReader({
+      root: () => a.dir,
+      entries: () => [
+        { id: 'a', name: 'A', dir: a.dir },
+        { id: 'b', name: 'B', dir: b.dir, removedAt: new Date().toISOString() },
+      ],
+    });
+    const first = reader.read();
+    expect(reader.read()).toBe(first);
+    const u = await first;
+    expect(u.workspaces.map((w) => w.id)).toEqual(['a']);
+    expect(u.disk!.free).toBeGreaterThan(0);
+    expect(u.disk!.size).toBeGreaterThanOrEqual(u.disk!.free);
+  });
+});

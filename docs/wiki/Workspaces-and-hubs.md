@@ -64,8 +64,10 @@ You › Your workspaces (under *On your other devices*), in Add a workspace and 
 device connected now if one is, else from the one heard from latest; a device removed in Settings › You is not
 named, and neither is one not heard from in two weeks while another has been, such as the old copy of the app on a
 phone where it was deleted and installed again ([0464](../decisions/0464-offered-from-devices-still-about.md)). One shows once this computer's settings have synced with a computer that holds it:
-under the list, a line says when your settings are still coming from another device, or which of your
-devices are connected, or when one last was. In the menu, a workspace whose devices are all offline has a
+in Add a workspace and on the page with no workspace, a line under the list says when your settings are still
+coming from another device, or which of your devices are connected, or when one last was. Settings › You says
+neither, and shows *On your other devices* only while there is a workspace to copy
+([0763](../decisions/0763-settings-says-your-other-devices-only-with-one-to-copy.md)). In the menu, a workspace whose devices are all offline has a
 small offline icon after its name instead, saying which and when one was last connected
 ([0480](../decisions/0480-offline-said-by-an-icon.md)). A workspace made on one computer can take a few minutes to
 show on another; one opened from a folder and never shared shows once it syncs (someone invited to it).

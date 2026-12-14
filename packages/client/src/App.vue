@@ -1268,8 +1268,6 @@ const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, tre
 });
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
 const { shownAt, shownMountOf, revealMatch, shownView } = useShownFiles({
-  // Open in… from a shown file's own bar (0527: a PDF's, an image's, a book's).
-  openIn: (p) => (openInWayOf(p) ? () => void openInApp(p) : null),
   api: () => api.value,
   shownTypes,
   views: () => allViews.value,
@@ -1921,11 +1919,11 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     />
 
     <DocumentMenu
-      v-if="docMenu && path && type && !viewing"
+      v-if="docMenu && path && (type || shownAt(path)) && !viewing"
       :anchor="docMenu.anchor"
       :read-only="readOnly"
       :name="fileName"
-      :type="type"
+      :type="type ?? null"
       :status="status"
       :show-source="showSource"
       :format-bar="formatBar"

@@ -26,14 +26,23 @@ test('a PDF of the workspace opens from the file list and is shown, not edited',
   await row.click();
   const shown = page.getByTestId('shown-file');
   const pdf = shown.getByTestId('pdf-view');
-  await expect(pdf.getByTestId('pdf-pages')).toHaveText('1 page');
-  await expect(pdf.locator('.format-pdf-title')).toHaveText(path.slice(path.lastIndexOf('/') + 1));
+  // Its bar in the pane's band (0764), as a document's formatting bar is: its pages, no name of its own (the tab says it).
+  await expect(shown.getByTestId('shown-file-band').getByTestId('pdf-bar')).toBeVisible();
+  await expect(shown.getByTestId('pdf-pages')).toHaveText('1 page');
+  await expect(shown.locator('.format-pdf-title')).toHaveCount(0);
   await expect(pdf.getByTestId('pdf-page:1').locator('canvas')).toBeVisible();
   await expect(pdf.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('Tidal flats in winter');
-  // Shown, not edited: no editor, no document menu, no word of a kind of file it does not know.
+  // Shown, not edited: no editor, no word of a kind of file it does not know; its ⋯ menu a file's (0764), without a
+  // document's Source or settings.
   await expect(page.getByTestId('editor')).toHaveCount(0);
-  await expect(page.getByTestId('document-menu-button')).toHaveCount(0);
   await expect(page.getByText('Kuraa cannot open')).toHaveCount(0);
+  await page.getByTestId('document-menu-button').click();
+  const menu = page.getByTestId('document-menu');
+  await expect(menu.getByTestId('menu-help')).toBeVisible();
+  await expect(menu.getByTestId('toggle-source')).toHaveCount(0);
+  await expect(menu.getByTestId('menu-document')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
 
   // A document made beside it on disk, with only the PDF open (no room to hear of it through): listed.
   const note = `sources/note-${Date.now().toString(36)}.txt`;
@@ -65,7 +74,7 @@ test('a long PDF lets go of the pictures of pages far out of view, and draws the
   await page.goto(`/?token=${E2E.token}&name=Reader&email=reader%40example.org`);
   await page.getByTestId(`file:${path}`).click({ timeout: 15_000 });
   const pdf = page.getByTestId('shown-file').getByTestId('pdf-view');
-  await expect(pdf.getByTestId('pdf-pages')).toHaveText('40 pages');
+  await expect(page.getByTestId('shown-file').getByTestId('pdf-pages')).toHaveText('40 pages');
   const first = pdf.getByTestId('pdf-page:1');
   // A page's picture's width: -1 once its canvas is taken away (evaluateAll, as evaluate would wait for one).
   const width = (n: number) =>
@@ -111,7 +120,7 @@ test('a PDF’s links are followed: to a page of it, brought into view; outside 
   await page.goto(`/?token=${E2E.token}&name=Reader&email=reader%40example.org`);
   await page.getByTestId(`file:${path}`).click({ timeout: 15_000 });
   const pdf = page.getByTestId('shown-file').getByTestId('pdf-view');
-  await expect(pdf.getByTestId('pdf-pages')).toHaveText('3 pages');
+  await expect(page.getByTestId('shown-file').getByTestId('pdf-pages')).toHaveText('3 pages');
   const links = pdf.getByTestId('pdf-page:1').locator('.annotationLayer a');
   await expect(links).toHaveCount(2);
 

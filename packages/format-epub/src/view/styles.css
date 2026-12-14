@@ -1,11 +1,27 @@
 /* The EPUB format's look (0460, 0428 §5): its view's, its page half's `styles`; every class format-epub-…. */
 .format-epub-file { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
-/* One line of a height of its own, whatever is on it: the book under it is not laid out again as its controls come. */
-.format-epub-bar { display: flex; align-items: center; gap: var(--sp-8); height: 36px; box-sizing: border-box; flex: none; padding: 0 var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
-.format-epub-title { flex: 1; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.format-epub-contents { max-width: 16em; font-size: var(--fs-12); }
-.format-epub-where { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
-.format-epub-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
+/* Its bar (0764), drawn as the formatting bar over a document's text is (0396): Lucide's icons, quiet until pointed at,
+   dividers between their groups, the contents a list as the text's styles are there. One line of a height of its own,
+   whatever is on it: the book under it is not laid out again as its controls come. Over its own top, with the book's
+   title, where it has no band; in the pane's band (FormatViewContext.top) as the formatting bar is there: centred on the
+   surface, clear of Back, Forward and ⋯ (--format-bar-start, --format-bar-end). */
+.format-epub-bar { display: flex; align-items: center; height: 42px; box-sizing: border-box; flex: none; padding: 0 var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none; }
+.format-epub-bar.format-epub-bar-top { justify-content: safe center; padding: 0 var(--format-bar-end, var(--sp-48)) 0 var(--format-bar-start, var(--sp-48)); border-bottom: 0; background: var(--surface); }
+.format-epub-title { flex: 1; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--fs-13); }
+.format-epub-bar-button { flex: none; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: var(--muted); cursor: pointer; }
+.format-epub-bar-button:hover:not(:disabled) { color: var(--text); background: var(--selected); }
+.format-epub-bar-button:disabled { opacity: 0.35; cursor: default; }
+.format-epub-bar-text { font-size: var(--fs-13); }
+.format-epub-bar-icon { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.875; stroke-linecap: round; stroke-linejoin: round; }
+.format-epub-bar-divider { flex: none; width: 1px; height: 18px; margin: 0 var(--sp-4); background: var(--border); }
+.format-epub-bar-note { flex: none; padding: 0 var(--sp-6); color: var(--muted); font-size: var(--fs-13); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.format-epub-where { min-width: 3em; text-align: center; }
+.format-epub-choice { flex: none; position: relative; display: flex; align-items: center; color: var(--muted); }
+.format-epub-contents { height: 30px; max-width: 14rem; padding: 0 calc(var(--sp-6) + 16px) 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: inherit; font: 13px var(--font); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.format-epub-contents:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.format-epub-choice .format-epub-bar-icon { position: absolute; right: var(--sp-6); width: 14px; height: 14px; pointer-events: none; }
+.format-epub-choice:hover { color: var(--text); }
+.format-epub-choice:hover .format-epub-contents { background: var(--selected); }
 .format-epub-failed { margin: 0; padding: var(--sp-12) var(--sp-16); font-size: var(--fs-13); color: var(--warn, #b45309); }
 .format-epub-failed p { margin: 0 0 8px; }
 .format-epub-pane { flex: 1; min-height: 0; position: relative; outline: none; }

@@ -65,8 +65,9 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   await expect(row.locator('svg.file-icon path')).toHaveCount(3);
   await row.click();
 
-  const view = page.getByTestId('shown-file').getByTestId('epub-file');
-  await expect(view.getByTestId('epub-file-title')).toHaveText('The Test Voyage', { timeout: 15_000 });
+  // The book and its bar, which is in the pane's band (0764): the book's title said by the book itself.
+  const view = page.getByTestId('shown-file');
+  await expect(view.getByTestId('epub-file-book')).toHaveAttribute('aria-label', 'The Test Voyage', { timeout: 15_000 });
   await expect.poll(() => chapterWith(page, 'The Outward Passage').then(Boolean), { timeout: 15_000 }).toBe(true);
   await expect(view.getByTestId('epub-file-flow')).toHaveText('Pages');
   const contents = view.getByTestId('epub-file-contents');
@@ -120,15 +121,15 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   // Nor was anything on the web fetched.
   expect(outside).toEqual([]);
 
-  // Shown, not edited: no editor, no document menu.
+  // Shown, not edited: no editor; its ⋯ menu a file's (0764).
   await expect(page.getByTestId('editor')).toHaveCount(0);
-  await expect(page.getByTestId('document-menu-button')).toHaveCount(0);
+  await expect(page.getByTestId('document-menu-button')).toBeVisible();
 
   // A document opened in its place, then the book again: back where it was left, scrolled, its type as large.
   await page.getByTestId(`file:${note}`).click();
   await expect(page.getByTestId('editor')).toBeVisible();
   await page.getByTestId(`file:${path}`).click();
-  const again = page.getByTestId('shown-file').getByTestId('epub-file');
+  const again = page.getByTestId('shown-file');
   await expect(again.getByTestId('epub-file-flow')).toHaveText('Scroll', { timeout: 15_000 });
   await expect(again.getByTestId('epub-file-contents')).toHaveValue(/c1\.xhtml$/);
 

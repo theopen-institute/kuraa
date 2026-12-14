@@ -341,7 +341,13 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       disk: await statfs(data).then((f) => ({ free: f.bavail * f.bsize, total: f.blocks * f.bsize }), () => null),
       workspaces: await part.status(),
     }),
-    leave: async (workspace) => void (await hub.hub.remove(workspace)),
+    // Its folder too (0783): a server holds its copies alone, and a folder left would be taken up again at its next
+    // start as a join cut short.
+    leave: async (workspace) => {
+      const dir = hub.hub.list().find((w) => w.id === workspace)?.path;
+      await hub.hub.remove(workspace);
+      if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch((e: Error) => o.log?.(`[${workspace}] let go of; could not delete its folder: ${e.message}`));
+    },
     data,
     signing,
     name: pairedName,
@@ -668,7 +674,7 @@ export interface ServerStatus {
   started: number;
   /** The git it runs, as `git --version` says it (0151); null from a server that does not say. */
   git: string | null;
-  workspaces: { id: string; name: string; in: boolean; out?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
+  workspaces: { id: string; name: string; in: boolean; out?: string; opening?: boolean; error?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
 }
 
 export async function statusServer(data = defaultServerData()): Promise<ServerStatus> {

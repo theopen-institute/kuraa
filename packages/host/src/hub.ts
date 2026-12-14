@@ -2060,7 +2060,8 @@ export class Hub {
     for (const e of this.entries) {
       // One whose folder is gone holds nothing (0151): listed, with why, but git cannot run there, and no join waits on it.
       if (!existsSync(e.dir)) continue;
-      const id = ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? '');
+      // An open one by its devices' id (0783): a copy whose settings cannot be read just now is still the one held.
+      const id = this.hosts.get(e.id)?.host.peers?.node.ws.id ?? ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? '');
       if (id === workspace) return e;
     }
     return null;

@@ -621,7 +621,9 @@ export const identityStrings = {
     noWorkspaces: 'It holds no workspaces.',
     workspaceLine: (online: number, devices: number, last: string | null, size: string | null) =>
       [`${online} of ${devices} device${devices === 1 ? '' : 's'} connected`, last ? `last work ${last}` : null, size].filter(Boolean).join(' · '),
-    takenOut: (why: string | null) => (why ? 'Taken out: its copy goes within the minute' : 'Joining'),
+    /** A workspace it holds and is not in (0783): taken out, opening, not opening (why), or waiting to be let in. */
+    notIn: (w: { out?: string; opening?: boolean; error?: string }) =>
+      w.out ? 'Taken out: its copy goes within the minute' : w.opening ? 'Opening…' : w.error ? `Could not open: ${w.error}` : 'Waiting for a member’s device to let it in',
     /** Its accounts (0642): those made, those invited, and Add a person…. */
     people: 'People with accounts',
     accountsOff: 'Accounts are not on as it runs. Turn them on above, and restart it.',

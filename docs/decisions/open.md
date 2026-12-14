@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-246 not decided and 366 left for later, in 278 records.
+250 not decided and 369 left for later, in 279 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 68
-- [Identity, keys and permissions](#identity-keys-and-permissions): 40
+- [Identity, keys and permissions](#identity-keys-and-permissions): 47
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1520,6 +1520,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Your own things: your settings, workspace list, credentials and servers are your identity's, and a new identity starts without them.
 - A copy for an owner who has none: an owner who lost every device and has no backup cannot found again; a member who founds it in their place may give them the owner's place once they are in (the `owner` operation).
+
+### [0742](0742-the-keys-in-a-signer-of-their-own.md) The keys in a signer of their own
+
+*Not decided* ([Not decided](0742-the-keys-in-a-signer-of-their-own.md#not-decided)):
+
+- The servers' signer in Rust or in Node: Rust: the desktop app's own code, built as a program of its own for each platform the server's archives already are (0492); one implementation of every ask, small, with no…
+- The space keys inside the signer, or given to the host: Inside, every block of every pack log crosses the pipe (1 MiB at a time, on the same machine).
+- Whether the device's asks are ever shown: A burst of an unusual kind (many policy operations, say) could ask the person first.
+- A signer inside the host where there is no app (development and tests).
+
+*Later* ([Later](0742-the-keys-in-a-signer-of-their-own.md#later)):
+
+- The settings keys and credentials in the signer, the host asking it to open each as it needs it.
+- The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
+- The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
 
 ## Hosts, hubs and servers
 

@@ -5,7 +5,7 @@ area: people
 # 0073 · Sealed spaces: kept and passed on by devices that cannot read them
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md) and [0710](0710-work-on-your-server-runs-to-its-end.md).
+> Changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md) and [0742](0742-the-keys-in-a-signer-of-their-own.md).
 <!-- /made -->
 
 **Status: in progress (step 0 built); amended 2026-12-13 after [0702](0702-one-holder-and-devices.md), its questions decided by the
@@ -615,7 +615,7 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
        blob holds the plan, its commit or a branch's name; Bo's device, back with no device of the space online, takes
        it in from the backup alone.
    - **The keys in a process of their own** (*Decided*, 8), built alongside, from a record of its own: how it is asked,
-     and what it shows before signing.
+     and what it shows before signing. Proposed in [0742](0742-the-keys-in-a-signer-of-their-own.md).
 5. **Readers only:** the owner reads what they are a reader of, and servers read only as people's devices (0110 and
    0687 replaced), said where readers and servers are said: *Kept sealed on* server, and the owner no longer named among
    every file's readers. With it, *the owner reads everything* as a workspace's rule: shown before anyone joins and in

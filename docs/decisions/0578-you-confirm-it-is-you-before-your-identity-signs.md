@@ -4,6 +4,10 @@ area: people
 ---
 # 0578 · You confirm it is you before your identity signs
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0742](0742-the-keys-in-a-signer-of-their-own.md).
+<!-- /made -->
+
 Builds what [0454](0454-one-place-holds-your-identity.md) decided and its step 4 left (*"Touch ID asked for when the
 identity signs"*); adds to [0391](0391-the-platform-for-the-host.md)'s key store (`platform.keyStore` 1.1). Leaves
 [0575](0575-pnpm-dev-reads-the-keychain.md) as it says.

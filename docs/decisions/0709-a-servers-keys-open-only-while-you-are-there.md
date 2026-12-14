@@ -6,7 +6,7 @@ changes: [0073, 0170, 0174, 0611, 0643, 0702]
 # 0709 · A server's keys open only while you are there
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0710](0710-work-on-your-server-runs-to-its-end.md) and [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md).
+> Changed by [0710](0710-work-on-your-server-runs-to-its-end.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) and [0742](0742-the-keys-in-a-signer-of-their-own.md).
 <!-- /made -->
 
 > Changes [0073](0073-encrypted-spaces.md), whose item 6 (*a server that is your device reads only while you are there*)

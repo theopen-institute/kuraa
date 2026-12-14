@@ -103,7 +103,7 @@ describe('records of who people are, taken', () => {
     for (const [i, d] of devices.entries()) {
       for (let n = 0; n < 6; n++) {
         const k = keys[(i + n) % keys.length]!;
-        offered.push(signRecord({ kind: 'signs', workspace: ws, subject: hex(k), proof: sign(signsMessage(hex(d)), k), name: `d${i}-${n}`, at: 1000 + (n % 3) }, d));
+        offered.push(signRecord({ kind: 'signs', workspace: ws, subject: hex(k), proof: sign(signsMessage(hex(d)), k, 'device'), name: `d${i}-${n}`, at: 1000 + (n % 3) }, d));
       }
     }
     // People vouch for keys under names that change, and their events are passed on by several devices.
@@ -113,7 +113,7 @@ describe('records of who people are, taken', () => {
         const k = keys[(i + n) % keys.length]!;
         const name = `p${i}-${n}`;
         const m = vouchMessage(hex(k), p.id, name);
-        offered.push(signRecord({ kind: 'vouch', workspace: ws, subject: hex(k), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, k), at: 2000 + (n % 2) }, devices[n % devices.length]!));
+        offered.push(signRecord({ kind: 'vouch', workspace: ws, subject: hex(k), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key, 'identity'), keyProof: sign(m, k, 'device'), at: 2000 + (n % 2) }, devices[n % devices.length]!));
       }
     }
     const order = shuffled([...offered, ...offered.slice(0, 10)], 7);

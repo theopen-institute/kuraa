@@ -33,6 +33,7 @@ import { writePrivate, type KeyPair } from './keys.js';
 import { personFile } from './peers/person.js';
 import { entrySaid, type Said } from './settingsSigned.js';
 import { readEntries, readSettingsAllSigned, sealedEntryOf, settingKind, type Kept } from './you.js';
+import { signHex } from './signer.js';
 
 /** Who judges here (0661's `Said`), and, of keys not yours now, those known here surely not to be (held, cut, revoked). */
 export interface Judge extends Said {
@@ -72,7 +73,7 @@ export function signKept(name: string, k: Kept, signing: KeyPair): Kept {
   const hash = settingHash(name, k);
   if (!hash) return k;
   const { batch: _b, by: _by, sig: _s, ...plain } = k;
-  return { ...plain, by, sig: crypto.sign(saidMessage(by, [hash]), signing.secretKey).toString('hex') };
+  return { ...plain, by, sig: signHex('device', signing, saidMessage(by, [hash])) };
 }
 
 /**

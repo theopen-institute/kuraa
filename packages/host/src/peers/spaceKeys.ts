@@ -14,6 +14,7 @@ import sodium from 'sodium-universal';
 import { signedList, spaceEpochText, spaceLockboxText } from '@kuraa-writer/kernel/signed';
 import { hashing } from '../crypto.js';
 import type { KeyPair } from '../keys.js';
+import { openSealed, signHex } from '../signer.js';
 
 /** How a lockbox is sealed here: libsodium's sealed box to an X25519 key. */
 export const SEAL = 'x25519-sealed-box';
@@ -111,7 +112,7 @@ export function makeEpoch(workspace: string, space: string, signer: KeyPair, ear
     back: sorted.map((e) => ({ epoch: e.id, sealed: sealBack(workspace, space, id, key, e) })),
     by: signer.publicKey.toString('hex'),
   };
-  return { epoch: { ...unsigned, sig: crypto.sign(epochText(unsigned), signer.secretKey).toString('hex') }, key };
+  return { epoch: { ...unsigned, sig: signHex('device', signer, epochText(unsigned)) }, key };
 }
 
 /** An epoch's key sealed for a box key (hex), signed by `signer`. */
@@ -119,7 +120,7 @@ export function makeLockbox(workspace: string, space: string, epoch: string, key
   const out = Buffer.alloc(key.length + sodium.crypto_box_SEALBYTES);
   sodium.crypto_box_seal(out, key, Buffer.from(forKey, 'hex'));
   const unsigned: Omit<Lockbox, 'sig'> = { v: 1, kind: 'lockbox', workspace, space, epoch, for: forKey, seal: SEAL, sealed: out.toString('base64url'), by: signer.publicKey.toString('hex') };
-  return { ...unsigned, sig: crypto.sign(lockboxText(unsigned), signer.secretKey).toString('hex') };
+  return { ...unsigned, sig: signHex('device', signer, lockboxText(unsigned)) };
 }
 
 /** An epoch's key from a lockbox, with the box key it is for; null where it is sealed otherwise, does not open, or is not the epoch's. */
@@ -127,8 +128,8 @@ export function openLockbox(l: Lockbox, box: BoxPair): Buffer | null {
   if (l.seal !== SEAL || l.for !== box.publicKey.toString('hex')) return null;
   const sealed = Buffer.from(l.sealed, 'base64url');
   if (sealed.length !== 32 + sodium.crypto_box_SEALBYTES) return null;
-  const out = Buffer.alloc(32);
-  if (!sodium.crypto_box_seal_open(out, sealed, box.publicKey, box.secretKey)) return null;
+  const out = openSealed(box, sealed);
+  if (!out) return null;
   return epochId(l.workspace, l.space, out) === l.epoch ? out : null;
 }
 

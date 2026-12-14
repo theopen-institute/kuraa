@@ -15,6 +15,13 @@ const merge = (...rules) => {
   const patterns = rules.flatMap((r) => r['no-restricted-imports'][1].patterns);
   return { 'no-restricted-imports': ['error', { patterns }] };
 };
+// The browser's own storage, reached as a property (0173).
+const BROWSER_STORAGE = ['globalThis', 'window', 'self'].flatMap((object) => ['localStorage', 'sessionStorage', 'indexedDB'].map((property) => ({ object, property, message: 'Keep things in the browser through browserStorage() (@kuraa-writer/feature-kit/storage: decision 0173).' })));
+// A secret key used to sign or to open a sealed box, by the names the host and the server give those libraries (0742).
+const SECRET_KEY_USE = [
+  ...['crypto', 'hcrypto', 'hypercoreCrypto', 'p256', 'ed25519'].map((object) => ({ object, property: 'sign' })),
+  ...['crypto_sign', 'crypto_sign_detached', 'crypto_box_seal_open', 'crypto_box_open', 'crypto_box_open_easy'].map((property) => ({ object: 'sodium', property })),
+].map((r) => ({ ...r, message: 'A secret key signs, or opens what was sealed to it, only in signer.ts (sign, signHex, openSealed: decision 0742), which reads what it signs.' }));
 // A format's package (0428: format-kit, the format contract, is no format: `@kuraa-writer/format-*` but format-kit).
 const restrictRegex = (regex, message) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex, message }] }] });
 const FORMAT_PACKAGE = '^@kuraa-writer/format-(?!kit(/|$))';
@@ -478,8 +485,15 @@ export default tseslint.config(
     ignores: ['packages/feature-kit/src/storage.ts', 'packages/session/src/client.ts', 'packages/client/src/themeFonts.ts'],
     rules: {
       'no-restricted-globals': ['error', ...['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({ name, message: 'Keep things in the browser through browserStorage() (@kuraa-writer/feature-kit/storage: decision 0173), so each person’s are their own.' }))],
-      'no-restricted-properties': ['error', ...['globalThis', 'window', 'self'].flatMap((object) => ['localStorage', 'sessionStorage', 'indexedDB'].map((property) => ({ object, property, message: 'Keep things in the browser through browserStorage() (@kuraa-writer/feature-kit/storage: decision 0173).' })))],
+      'no-restricted-properties': ['error', ...BROWSER_STORAGE],
     },
+  },
+  {
+    // The one place a secret key signs or opens what was sealed to it (0742, step 1): signer.ts, which reads each
+    // message before it signs it, and which the later steps move out of the host's process. With the rule above.
+    files: ['packages/host/src/**', 'packages/server/src/**'],
+    ignores: ['packages/host/src/signer.ts'],
+    rules: { 'no-restricted-properties': ['error', ...BROWSER_STORAGE, ...SECRET_KEY_USE] },
   },
   {
     // Points of two kinds (0468): Kuraa's own code asks for a service by its service point's token and offers one with

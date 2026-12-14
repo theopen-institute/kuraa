@@ -35,6 +35,7 @@ import { HttpError } from '../errors.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from '../newerData.js';
 import { isHexKey } from './shapes.js';
 import { lineOf, readLine } from './lines.js';
+import { signHex } from '../signer.js';
 
 export interface Person {
   name: string;
@@ -857,7 +858,7 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   await takeNextRecovery(file);
   if (oldKey) {
     // The old key's revocation, by the identity's key now: kept, and said in each workspace as it syncs; then a new key.
-    await keepRevoked({ key: oldKey, proof: crypto.sign(revokeKeyMessage(oldKey), here.secretKey).toString('hex'), by: here.publicKey.toString('hex') }, revokedFile(file));
+    await keepRevoked({ key: oldKey, proof: signHex('identity', here, revokeKeyMessage(oldKey)), by: here.publicKey.toString('hex') }, revokedFile(file));
     await forget(signing);
     await signingKey(signing);
     // The new signing key vouched for, as the old one was (write).
@@ -935,12 +936,12 @@ export function vouchFor(p: Person, key: string, name = p.name, o: { held?: bool
   const held = o.held === true && o.box === undefined;
   const pk = p.publicKey.toString('hex');
   if (o.box === undefined) {
-    const proof = crypto.sign(vouchMessage(key, p.id, name, held), identityKeyOf(p).secretKey).toString('hex');
+    const proof = signHex('identity', identityKeyOf(p), vouchMessage(key, p.id, name, held));
     return { id: p.id, name, personKey: pk, events: p.events, proof, ...(held ? { held: true as const } : {}) };
   }
   const n = statementNumber(o.after);
   const keyName = o.keyName, server = keyName !== undefined ? o.server : undefined;
-  const proof = crypto.sign(statementMessage(key, p.id, name, o.box, keyName, server, n), identityKeyOf(p).secretKey).toString('hex');
+  const proof = signHex('identity', identityKeyOf(p), statementMessage(key, p.id, name, o.box, keyName, server, n));
   return { id: p.id, name, personKey: pk, events: p.events, proof, box: o.box, n, ...(keyName !== undefined ? { keyName } : {}), ...(server !== undefined ? { server } : {}) };
 }
 
@@ -951,7 +952,7 @@ export function vouchFor(p: Person, key: string, name = p.name, o: { held?: bool
 export function keyNameFor(p: Person, key: string, name: string, server: string | null = null): string {
   if (!isHexKey(key) || (server !== null && !isHexKey(server))) throw new Error('Not a key');
   if (!name.trim() || name.includes('\0') || name.length > 200) throw new Error('Not a name');
-  return crypto.sign(keyNameMessage(key, p.id, name, server ?? ''), identityKeyOf(p).secretKey).toString('hex');
+  return signHex('identity', identityKeyOf(p), keyNameMessage(key, p.id, name, server ?? ''));
 }
 
 /** Where a device vouched for keeps its vouch, beside its person's file. */
@@ -1127,7 +1128,7 @@ export async function ownRevocation(file = personFile()): Promise<Revoked | null
   const p = await readPerson(file);
   if (!p) return null;
   const key = (await signingKey(signingFile(file))).publicKey.toString('hex');
-  return { key, proof: crypto.sign(revokeKeyMessage(key), (await identityKey(p)).secretKey).toString('hex'), by: p.publicKey.toString('hex') };
+  return { key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex') };
 }
 
 /** Delete the keys kept beside `file` (KEY_FILES, and their copies kept aside, and any half written). Their names. */

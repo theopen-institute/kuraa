@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 97 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 110 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 111 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 49 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
@@ -603,7 +603,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md) |
 | [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | done; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md), [0769](0769-packs-that-leave-past-versions-out.md) |
 | [0078](0078-restrictive-wins.md) | Restrictive wins, clashes shown, workspaces from before founded again, and four features gone | done; changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md) |
-| [0110](0110-the-owner-reads-everything.md) | The owner, and the workspace's servers, read everything | done; changed by [0687](0687-new-private-file.md) |
+| [0110](0110-the-owner-reads-everything.md) | The owner, and the workspace's servers, read everything | done; changed by [0687](0687-new-private-file.md), [0775](0775-only-you-to-read-and-no-default-row.md) |
 | [0111](0111-people-first.md) | People, each with a view of their own | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0503](0503-people-said-by-their-dots.md) |
 | [0138](0138-a-blocked-computer-starts-afresh.md) | A blocked computer starts afresh | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md) |
 | [0163](0163-legacy-gone-and-libraries.md) | Workspaces from before 0078 no longer read; shapes by zod; small helpers from libraries | done |
@@ -632,7 +632,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0500](0500-people-out-of-the-workspace-picker.md) | The people signed in: not in the workspace picker, in Settings › You | done; changed by [0690](0690-people-on-a-device-not-in-settings.md) |
 | [0503](0503-people-said-by-their-dots.md) | People said by their dots; each removal its own view; This device | done |
 | [0504](0504-the-policy-settled.md) | The policy settled, on Autobase | done; changed by [0517](0517-the-secret-by-the-order.md), [0616](0616-one-evaluator-where-there-is-no-base.md), [0708](0708-four-holes-in-the-identity-closed.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0749](0749-a-base-begun-again-chosen-by-its-key.md), [0751](0751-a-device-that-settles-writes-once.md) |
-| [0508](0508-people-who-only-read.md) | People who only read, from a group and the Default permission | done; changed by [0729](0729-a-change-link-keeps-its-word.md) |
+| [0508](0508-people-who-only-read.md) | People who only read, from a group and the Default permission | done; changed by [0729](0729-a-change-link-keeps-its-word.md), [0775](0775-only-you-to-read-and-no-default-row.md) |
 | [0515](0515-invite-words-at-once.md) | An invite's words at once, each way said | done; changed by [0518](0518-a-join-copied-from-another.md) |
 | [0517](0517-the-secret-by-the-order.md) | The workspace's secret chosen by the base's order | done |
 | [0550](0550-a-browser-named-in-its-vouch.md) | A browser named in its vouch, for every device of yours | done; changed by [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
@@ -660,7 +660,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0676](0676-every-open-link-closed-on-a-removal.md) | Every open link closed on a removal, where asked | done |
 | [0677](0677-a-device-key-of-the-week.md) | A device key of the week | done |
 | [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md) |
-| [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done |
+| [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done; changed by [0775](0775-only-you-to-read-and-no-default-row.md) |
 | [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0753](0753-recovery-made-simple.md) |
 | [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md) |
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
@@ -699,6 +699,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0761](0761-a-recovery-key-of-fixed-length.md) | A recovery key of fixed length, and invite links written compactly | done |
 | [0767](0767-your-devices-each-a-view.md) | Your devices each a view, and one Move your identity… | done; changed by [0772](0772-your-identity-says-where-it-is-kept.md) |
 | [0772](0772-your-identity-says-where-it-is-kept.md) | Your identity key, and where it is kept; settings' heads simpler | done |
+| [0775](0775-only-you-to-read-and-no-default-row.md) | Only you, to read as to change; no Default row | done |
 
 ## Hosts, hubs and servers
 

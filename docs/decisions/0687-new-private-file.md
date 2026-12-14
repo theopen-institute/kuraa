@@ -5,6 +5,10 @@ changes: [0110]
 ---
 # 0687 · New private file, and the owner's list by audience
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0775](0775-only-you-to-read-and-no-default-row.md).
+<!-- /made -->
+
 > Changes [0110](0110-the-owner-reads-everything.md)'s *No Only you*: a file may be read by its maker alone (and, as
 > before, the owner and the workspace's servers, who read everything). Adds to [0069](0069-permissions-on-files-and-folders.md)
 > (a new file's space) and to what the owner's file list shows. Who reads what, and who changes a space's readers, as

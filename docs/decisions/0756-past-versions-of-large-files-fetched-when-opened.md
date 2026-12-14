@@ -255,9 +255,11 @@ workspace has no whole copy, the setting says so for that workspace.
 
 - **With 0073's steps 6 and 8**, before this merges (the owner: *"We won't merge any of this … until that is fully
   in"*; this branch is taken onto them and looked at again):
-  - *The workspace's own history sealed* (0757, proposed on its own branch, 0073's step
-    8): its branches the everyone-space, whose id is made from the workspace's; the round and `whereIs` take `''` as
-    it. Its first packs that build on another log's snapshot replace step 8's *a log's first pack left to another*.
+  - *The workspace's own history sealed* ([0757](0757-the-workspaces-own-history-sealed.md), its step 1): its
+    branches the everyone-space, whose id is made from the workspace's; `whereIs` takes `''` as it (built, with main
+    merged in). Its first packs that build on another log's snapshot replace step 8's *a log's first pack left to
+    another*: a device that let versions go writes no snapshot, so it writes no first pack of a space until it has
+    taken another reader's log of it to build on (built).
   - *Places in others' logs*: a version only another reader's log holds, as this device writes no snapshot; their
     places move as their snapshots roll, and a carrier keeps only the last two. Re-pointed when a challenge is next
     asked, or listed only from logs that do not roll.

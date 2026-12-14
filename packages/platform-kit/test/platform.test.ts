@@ -123,6 +123,27 @@ describe("the key store's unlock (0578)", () => {
   });
 });
 
+describe("the key store's asks of the app's signer (0743)", () => {
+  it('holds, makes and holds for an act, never reading an answer it does not know as none', async () => {
+    const said: unknown[][] = [];
+    let answer: unknown = true;
+    const store = makePlatform({ keyStore: '1.2' }, async (service, method, args) => (said.push([service, method, ...args]), answer)).get('keyStore')!;
+    expect(await store.hold!('signing/ab', 'sign', 'ab')).toBe(true);
+    answer = null;
+    expect(await store.hold!('signing/ab', 'sign', 'ab')).toBeNull();
+    for (answer of [undefined, 'secret', {}] as unknown[]) await expect(store.hold!('signing/ab', 'sign', 'ab')).rejects.toThrow('neither held nor none');
+    answer = { declined: true };
+    await expect(store.unlockHold!('identity/ab', 'x', 'ab')).rejects.toBeInstanceOf(PresenceDeclined);
+    answer = false;
+    expect(await store.unlockHold!('identity/ab', 'x', 'ab')).toBe(false);
+    answer = 'ab'.repeat(32);
+    expect(await store.make!('signing/', 'sign')).toBe('ab'.repeat(32));
+    answer = 'not a key';
+    await expect(store.make!('signing/', 'sign')).rejects.toThrow('No key was made');
+    expect(said[0]).toEqual(['keyStore', 'hold', 'signing/ab', 'sign', 'ab']);
+  });
+});
+
 describe("the app's menu bar (0369, step 4)", () => {
   it('is set by a call and told of by the app; none where the app cannot tell the page what was chosen', async () => {
     const said: unknown[][] = [];

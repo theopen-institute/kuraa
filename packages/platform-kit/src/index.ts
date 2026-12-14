@@ -494,6 +494,12 @@ function secretOrNone(v: unknown): string | null {
   throw new Error('The system’s key store gave an answer that is neither a secret nor none');
 }
 
+/** A key store's answer to `hold` (0743): held or not (a boolean), or none where it said none (null); anything else thrown, as secretOrNone. */
+function heldOrNone(v: unknown): boolean | null {
+  if (typeof v === 'boolean' || v === null) return v;
+  throw new Error('The system’s key store gave an answer that is neither held nor none');
+}
+
 /**
  * The system's Trash (0541: the Trash on a Mac, the Recycle Bin on Windows, the freedesktop trash on Linux), the app's
  * own: a file or folder moved there, for the person to take back from it as they take back anything else. The host's
@@ -849,7 +855,7 @@ const FROM_CALLS: {
         if ((v as { declined?: unknown } | null)?.declined === true) throw new PresenceDeclined();
         return secretOrNone(v);
       }),
-    hold: (name, kind, publicKey) => call('hold', String(name), String(kind), String(publicKey)).then((v) => (typeof v === 'boolean' ? v : null)),
+    hold: (name, kind, publicKey) => call('hold', String(name), String(kind), String(publicKey)).then(heldOrNone),
     make: (prefix, kind) =>
       call('make', String(prefix), String(kind)).then((v) => {
         if (typeof v !== 'string' || !/^[0-9a-f]{64}$/.test(v)) throw new Error('No key was made');
@@ -858,7 +864,7 @@ const FROM_CALLS: {
     unlockHold: (name, reason, publicKey) =>
       call('unlockHold', String(name), String(reason), String(publicKey)).then((v) => {
         if ((v as { declined?: unknown } | null)?.declined === true) throw new PresenceDeclined();
-        return typeof v === 'boolean' ? v : null;
+        return heldOrNone(v);
       }),
   }),
   wake: (call) => ({

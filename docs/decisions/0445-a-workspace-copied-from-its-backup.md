@@ -5,7 +5,7 @@ area: sync
 # 0445 · A workspace copied from its backup
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0781](0781-what-a-copy-and-a-backup-say-of-how-they-stand.md).
+> Changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-06), after [0440](0440-credentials-on-all-your-computers-by-default.md): *"investigate

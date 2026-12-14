@@ -151,7 +151,7 @@ describe('how a workspace syncs, as facts (0417 §6: kuraa.sync-state)', () => {
   });
 });
 
-describe('a backup failure tried again before it is said to fail (0781)', () => {
+describe('a backup failure tried again before it is said to fail (0782)', () => {
   const unreached = { error: 'fatal: unable to access: Could not resolve host: github.com', errorKind: 'remote-unreachable' };
   const lightOf = (t: Partial<SyncTargetInfo>) => healthOf(syncStateOf(null, [target(t)], NOW), NOW);
   it('is yellow while one that may pass is tried again: the site not reached, or of no kind known', () => {

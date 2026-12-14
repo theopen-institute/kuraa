@@ -514,7 +514,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     o.progress?.(p);
   };
   // While waiting to be let in: whether one of them has connected yet (one of them, not another of the workspace's
-  // devices, a server say, which it is not copied from: 0781), and what is known of the network.
+  // devices, a server say, which it is not copied from: 0782), and what is known of the network.
   const wanted = new Set(candidates.map((d) => d.key));
   const watch = setInterval(() => tell({ step: [...node.links.keys()].some((k) => wanted.has(k)) ? 'letting-in' : 'looking', slowNetwork: node.slowNetwork }), 500);
   let kept = false;

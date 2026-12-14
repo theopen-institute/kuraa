@@ -53,7 +53,7 @@ export interface BackupStanding {
   /** What kind of error that is (0325: a sign-in refused, the server not reached …), where it is one the page has words for. */
   errorKind?: ErrorKind;
   /**
-   * Failing: since when its syncs have failed (ms since 1970), and how many in a row (0781), so the page can tell a
+   * Failing: since when its syncs have failed (ms since 1970), and how many in a row (0782), so the page can tell a
    * failure being tried again from one that lasts.
    */
   failingSince?: number;
@@ -428,7 +428,7 @@ export class Backups {
     const s = this.status.get(name) ?? { lastSync: null, error: null, busy: false };
     const fail = (why: string) => {
       s.error = why;
-      // Since when, and how many in a row (0781): a failure tried again is told apart from one that lasts.
+      // Since when, and how many in a row (0782): a failure tried again is told apart from one that lasts.
       s.failingSince ??= Date.now();
       s.failures = (s.failures ?? 0) + 1;
       this.status.set(name, s);

@@ -26,7 +26,7 @@ import { signHex } from './signer.js';
 /** How long a copy of one of your workspaces waits for a computer of yours to answer, where a backup is there to fall back on (0445). */
 const YOURS_REACH_MS = 15_000;
 /**
- * The same where none of the computers that hold it has been seen in the last minute (0781): most likely off, so the
+ * The same where none of the computers that hold it has been seen in the last minute (0782): most likely off, so the
  * backup is not kept waiting for them; a moment still, for one that has only just come online.
  */
 const YOURS_UNSEEN_MS = 5_000;

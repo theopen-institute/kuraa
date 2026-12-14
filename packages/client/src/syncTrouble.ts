@@ -34,23 +34,23 @@ function deviceStanding(d: Device): SyncStanding {
 }
 
 /**
- * The kinds of failure that pass by themselves (0781): the site not reached or too slow, the copy moved on while this
+ * The kinds of failure that pass by themselves (0782): the site not reached or too slow, the copy moved on while this
  * device synced, git busy here; and one of no kind known (a site's passing 502, say). The others (a sign-in refused,
  * the copy not found, no permission, the disk full) need someone to do something, and are said at once.
  */
 const PASSING = new Set(['remote-unreachable', 'timeout', 'remote-ahead', 'git-busy']);
-/** How long a failure that may pass is tried again before it is said to fail (0781): ten minutes, over two tries at least. */
+/** How long a failure that may pass is tried again before it is said to fail (0782): ten minutes, over two tries at least. */
 export const RETRIED_MS = 10 * 60_000;
 export const RETRIED_TRIES = 2;
 
-/** Whether an online copy's failure is one being tried again, not yet one that lasts (0781). */
+/** Whether an online copy's failure is one being tried again, not yet one that lasts (0782). */
 export function retrying(t: Pick<SyncTargetInfo, 'error' | 'errorKind' | 'failingSince' | 'failures'>, now = Date.now()): boolean {
   // Since when not said (a host from before): failing, as it was.
   if (!t.error || t.failingSince === undefined || (t.errorKind && !PASSING.has(t.errorKind))) return false;
   return now - t.failingSince < RETRIED_MS || (t.failures ?? 1) < RETRIED_TRIES;
 }
 
-/** How an online copy stands: failing, or behind while a failure that may pass is tried again (0781). */
+/** How an online copy stands: failing, or behind while a failure that may pass is tried again (0782). */
 function onlineStanding(t: SyncTargetInfo & { kind: string }, now: number): SyncStanding {
   const base = { kind: 'online' as const, id: `${t.kind}:${t.name}`, name: t.name, ...(t.pending ? { pending: t.pending } : {}) };
   if (t.error) return { ...base, level: retrying(t, now) ? 'behind' : 'failing', why: { reason: 'error', detail: firstLine(t.error, t.errorKind) }, ...(t.failingSince ? { since: t.failingSince } : {}) };
@@ -91,7 +91,7 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now()): Troub
   if (!state) return [];
   const out: TroubleLine[] = [];
   const failing = (text: string) => out.push({ level: 'failing', text });
-  // An online copy's failure: failing where it lasts or needs someone to act; tried again meanwhile, delayed (0781).
+  // An online copy's failure: failing where it lasts or needs someone to act; tried again meanwhile, delayed (0782).
   if (!state.offline) {
     for (const s of state.standings) {
       if (s.kind !== 'online' || s.why?.reason !== 'error') continue;

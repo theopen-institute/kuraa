@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0445, 0666]
 ---
-# 0781 · What a copy and a backup say of how they stand
+# 0782 · What a copy and a backup say of how they stand
 
 **Status: asked for by the owner (2026-12-14), from a tester's reports; built.** Two reports from the tester's third
 round, both of the app saying more than it knew: a workspace copied here *"from Mateo's Mac"* while that Mac was off,

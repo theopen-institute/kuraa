@@ -902,7 +902,7 @@ export class Peers {
         key: m.key,
         person: (await id.personOf(m.key))?.name ?? null,
         server: await id.isServerDevice(m.key),
-        // Connected: let in, and not closed since (0781: a link closing, not yet taken off the list, said it was).
+        // Connected: let in, and not closed since (0782: a link closing, not yet taken off the list, said it was).
         online: !!link?.accepted && !link.closed,
         through: this.node.through(m.key).map((l) => l.key),
         otherVersion: this.node.mergesDiffer(m.key),

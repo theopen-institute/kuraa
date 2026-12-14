@@ -17,7 +17,7 @@ export type SyncLevel = 'up-to-date' | 'behind' | 'failing';
  *
  * - `sending`: an online copy lacks saves on their way (`pending`), or is syncing now;
  * - `error`: an online copy's last sync failed (`detail`, its error's first line): `behind` while a failure that may
- *   pass is tried again, since `since` (0781), `failing` once it lasts or where someone must act;
+ *   pass is tried again, since `since` (0782), `failing` once it lasts or where someone must act;
  * - `away`: a device not connected now;
  * - `lacks-yours`: a server, connected, that has not taken in this device's latest work (since `since`);
  * - `newer-kuraa`, `older-kuraa`: a device on a Kuraa that does not sync with this one until one is updated;

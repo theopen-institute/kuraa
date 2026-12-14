@@ -200,7 +200,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     for (const w of list) {
       const source = w.on[0] ?? (w.backups?.[0] ? `your backup at ${w.backups[0]}` : '');
       const backup = w.backups?.[0];
-      // A computer of yours looked for first, not said to be copied from until it answers (0781): it may be off.
+      // A computer of yours looked for first, not said to be copied from until it answers (0782): it may be off.
       const saying = { kind: 'info' as const, text: w.on[0] ? S.workspaceSwitcher.copyingStep(w.name, w.on[0], 'looking', null, backup) : S.workspaceSwitcher.copying(w.name, source) };
       notice.value = saying;
       // As the list says how its copy goes (read every second meanwhile): finding your device, connecting, how far.

@@ -295,7 +295,7 @@ export function entryOf(key: Keys, stored: Record<string, StoredWorkspace>, id: 
 
 /**
  * What a workspace in your store is copied by: its entry, and the computers of yours to copy it from, the latest first;
- * and whether one of them is connected now, as far as this computer can tell (0781: false where none has been seen in
+ * and whether one of them is connected now, as far as this computer can tell (0782: false where none has been seen in
  * the last minute; true where it cannot tell, without `known`).
  */
 export function copySource(key: Keys, stored: Record<string, StoredWorkspace>, id: string, known?: ComputersKnown): { src: DeviceSource; also: { key: string; name: string }[]; connected: boolean } | null {

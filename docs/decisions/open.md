@@ -1406,9 +1406,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - How long fetched versions are kept, as a setting, if asked for: 30 days for now.
 
-### [0781](0781-what-a-copy-and-a-backup-say-of-how-they-stand.md) What a copy and a backup say of how they stand
+### [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md) What a copy and a backup say of how they stand
 
-*Not decided* ([Not decided](0781-what-a-copy-and-a-backup-say-of-how-they-stand.md#not-decided)):
+*Not decided* ([Not decided](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md#not-decided)):
 
 - A phone back from the background shows its links as they were until they time out (15 seconds without word).
 

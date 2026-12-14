@@ -6,7 +6,7 @@ changes: [0206, 0454]
 # 0655 · The settings key said by your computers, not by the store
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0661](0661-what-a-seat-writes-said-by-your-computers.md).
+> Changed by [0661](0661-what-a-seat-writes-said-by-your-computers.md) and [0753](0753-sealed-to-devices-against-a-quantum-computer.md).
 <!-- /made -->
 
 > Amends [0454](0454-one-place-holds-your-identity.md)'s settings key (which key is sealed with now, and the key sealed

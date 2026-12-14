@@ -13,7 +13,7 @@
 // path, and a version is given only where a branch of that space the asking person may read (not hidden from them,
 // as packs hide) reaches the commit, and the commit's tree has that version at that path.
 import type { Duplex } from 'node:stream';
-import { proofOf } from '../letGo.js';
+import { proofOf, WORD_BYTES } from '../letGo.js';
 import type { Repository } from '../repository.js';
 import { SPACES } from '../spaces.js';
 import { frame, isHidden, Reader } from './packs.js';
@@ -23,7 +23,7 @@ export const VERSIONS_VERSION = 'past=1';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const SPACE = /^[A-Za-z0-9_-]{0,128}$/;
-const WORD = /^[0-9a-f]{64}$/;
+const WORD = new RegExp(`^[0-9a-f]{${WORD_BYTES * 2}}$`);
 /** The most versions asked at once. */
 export const MAX_ASKED = 64;
 

@@ -22,6 +22,8 @@ const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 export const LARGE_FILE_BYTES = 1 << 20;
 /** Challenges worked out for each version before it is let go of: one asked then, the rest kept for later. */
 const CHALLENGES = 4;
+/** A challenge's word, in bytes (said as hex): a whole copy answers only a word of this length. */
+export const WORD_BYTES = 32;
 /** Versions read, proved and let go of at a time. */
 const BATCH = 64;
 
@@ -383,7 +385,7 @@ export async function letGoRound(repo: Repository, copies: WholeCopies, o: { min
     for (const [oid, item] of all.slice(at, at + BATCH)) {
       const data = await repo.read(oid);
       item.challenges = Array.from({ length: CHALLENGES }, () => {
-        const word = randomBytes(16).toString('hex');
+        const word = randomBytes(WORD_BYTES).toString('hex');
         return { word, proof: proofOf(word, data) };
       });
       asked.push({ oid, item, word: item.challenges[0]!.word });

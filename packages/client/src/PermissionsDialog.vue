@@ -13,9 +13,12 @@
 //   the owner, too, unnamed. A group's readers are its admins' to say.
 // - Who can change: its own (only you, or people, groups, admins), or as its
 //   folder says; the workspace's admins say. Anyone else sees who can, and why.
+//   Only someone who reads it has it to change (0775): where fewer than everyone
+//   read it, "anyone" is anyone who can read it, and those named who can't are
+//   left out of who can change it now.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { HostApi, PeopleInfo, PermissionsInfo, RulesInfo } from './api.js';
-import { permissionNamer } from './permissionNames.js';
+import { changersInFact, permissionNamer } from './permissionNames.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import ModalDialog from './ModalDialog.vue';
@@ -88,7 +91,9 @@ const choices = computed(() => [
   ...(people.value?.people ?? []).map((p) => ({ value: p.id, label: nameOf(p.id), group: false })),
 ]);
 
-const writeFromAbove = computed(() => (info.value?.fromAbove.write ? S.permissions.fromRule(info.value.fromAbove.write.path, info.value.fromAbove.write.by.map(nameOf)) : S.permissions.anyone));
+/** Fewer than everyone read it, as chosen here (or, a folder's, as the folder above says): only they have it to change (0775). */
+const readLimited = computed(() => !everything.value && (read.value.mode === 'chosen' || (folder.value && !!info.value?.fromAbove.read)));
+const writeFromAbove = computed(() => (info.value?.fromAbove.write ? S.permissions.fromRule(info.value.fromAbove.write.path, info.value.fromAbove.write.by.map(nameOf)) : readLimited.value ? S.permissions.anyoneReading : S.permissions.anyone));
 const readFromAbove = computed(() => (info.value?.fromAbove.read ? S.permissions.readFromRule(info.value.fromAbove.read.path, info.value.fromAbove.read.audience.map(nameOf)) : S.readers.everyone.toLowerCase()));
 const canRead = computed(() => (folder.value ? !!info.value?.admin : !!info.value?.canWrite) && !everything.value && !info.value?.readersLocked);
 /**
@@ -117,11 +122,14 @@ async function answer(yes: boolean) {
   }
 }
 const canRule = computed(() => !!info.value?.admin);
-/** Who can change it now, for someone who may not say. */
+/** Who can change it now, for someone who may not say: in fact, of those who read it (0775). */
 const writersNow = computed(() => {
-  const own = info.value?.own?.write;
-  if (own) return S.permissions.fromRule(props.path, own.map(nameOf));
-  return writeFromAbove.value;
+  const p = info.value;
+  if (!p) return '';
+  const rule = p.own?.write ? { path: props.path, by: p.own.write } : p.fromAbove.write;
+  const writers = changersInFact(rule?.by ?? null, folder.value ? null : p.readers, people.value);
+  if (writers && !writers.length) return S.permissions.noOne;
+  return rule && writers ? S.permissions.fromRule(rule.path, writers.map(nameOf)) : writeFromAbove.value;
 });
 
 /** People who could change it but not read it (as chosen here): to say so before saving. */

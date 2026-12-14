@@ -13,7 +13,8 @@
 // view as it is by then. Another document open, the form is that one's. In a
 // workspace shared with others, a tile after it says the document's
 // permissions (0646, 0656, 0691), whatever its kind: who can read it and who can
-// change it, and Change… (the Permissions dialog) where you may change them.
+// change it (in fact, of those who read it: 0775), and Change… (the Permissions
+// dialog) where you may change them.
 import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
 import type { DocumentType, HeaderField } from '@kuraa-writer/kernel';
 import type { FormatPage, FormatPageContext, HeaderForm, OpenDocumentHeader } from '@kuraa-writer/format-kit';
@@ -22,7 +23,7 @@ import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
 import { askConfirm, askText } from './ask.js';
 import type { FileFieldsInfo, HostApi, PeopleInfo, PermissionsInfo } from './api.js';
-import { permissionNamer } from './permissionNames.js';
+import { changersInFact, permissionNamer } from './permissionNames.js';
 
 type Header = { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; service: FormatPageContext['service']; version: number; hidden?: string[] };
 const props = defineProps<{
@@ -57,7 +58,12 @@ watch(() => [props.path, props.shared] as const, async ([path, shared]) => {
 function said(people: PeopleInfo | null, p: PermissionsInfo) {
   const nameOf = permissionNamer(people);
   const above = p.fromAbove.write;
-  const write = p.own?.write ? S.permissions.who(p.own.write.map(nameOf)) : above ? S.permissions.fromRule(above.path, above.by.map(nameOf)) : S.permissions.anyoneChoice;
+  // Who can change it in fact (0775): of those who may, whoever reads it.
+  const writers = changersInFact(p.own?.write ?? above?.by ?? null, p.readers, people);
+  const write = !writers ? S.permissions.anyoneChoice
+    : !writers.length ? S.permissions.noOne
+      : !p.own?.write && above ? S.permissions.fromRule(above.path, writers.map(nameOf))
+        : S.permissions.who(writers.map(nameOf));
   const me = people?.people.find((x) => x.you)?.id ?? null;
   return {
     read: p.readers ? S.permissions.who(p.readers.map(nameOf)) : S.readers.everyone,

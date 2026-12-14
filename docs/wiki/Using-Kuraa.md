@@ -31,6 +31,10 @@ with them, committing pending edits first, at the same address and access code, 
 A flag given at start wins over its setting, and the window says so. The desktop app keeps them in
 `preferences.json` with its data, `pnpm host` in `settings.json`, `pnpm dev` in
 `.dev-workspaces/settings.json` ([decision 0047](../decisions/0047-browser-equals-desktop.md)).
+At its foot, **Disk use**, for the host's owner: what each workspace takes on this computer's disk, its folder (with how
+many files), its history (with how many versions) and Kuraa's records for it (with how many records), the whole, and how
+much is free on the disk; added up from the disk each time Settings opens
+([0742](../decisions/0742-disk-use-in-settings-host.md)).
 
 ## Writing
 

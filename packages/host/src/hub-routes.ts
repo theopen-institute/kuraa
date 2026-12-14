@@ -269,6 +269,8 @@ const deviceRoutes: HubRoute[] = [
   route('GET', '/hub/api/device', 'token', async ({ hub, res }) => send(res, 200, await hub.deviceName())),
   route('PUT', '/hub/api/device', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name))),
   route('GET', '/hub/api/saving', 'token', ({ hub, res }) => send(res, 200, hub.saveChoices())),
+  // What the workspaces here take on the disk (0742): the owner's, as their folders are (0047).
+  route('GET', '/hub/api/disk', 'owner', async ({ hub, res }) => send(res, 200, await hub.diskUse())),
   route('PUT', '/hub/api/saving', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setSaveChoices(await readChecked(req, z.unknown())))),
   // The features for you and for this device, with no workspace open (0417 §10); this device's choices of its own.
   route('GET', '/hub/api/features', 'token', ({ hub, res }) => send(res, 200, { features: hub.scopedFeatures() })),

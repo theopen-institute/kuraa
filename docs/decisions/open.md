@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-246 not decided and 366 left for later, in 278 records.
+247 not decided and 367 left for later, in 279 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -18,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 68
 - [Identity, keys and permissions](#identity-keys-and-permissions): 40
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
 - [How Kuraa is made](#how-kuraa-is-made): 30
@@ -1682,6 +1682,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a workspace is served before it starts syncing with its devices (the 1.1 s), which a document opened meanwhile would then join live editing without: to measure on the phone with the steps' times first.
 - Two workspaces on the owner's iPhone began settling in a new base and stopped for good, again and again every second or two (`peers: settling begun again … stopped for good`), work that never ends while the app runs:…
+
+### [0742](0742-disk-use-in-settings-host.md) Disk use in Settings › Host
+
+*Not decided* ([Not decided](0742-disk-use-in-settings-host.md#not-decided)):
+
+- What else Kuraa keeps on the computer besides its workspaces (the packages and tools folder, a person's folder in `~/.kuraa`, caches) is not counted here.
+
+*Later* ([Later](0742-disk-use-in-settings-host.md#later)):
+
+- A way to make a large history smaller from here (git's own tidying), or to say which files make it large.
 
 ## Components and the core
 

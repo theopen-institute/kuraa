@@ -47,10 +47,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 163 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
-- [Sync, history and backups](#sync-history-and-backups): 90 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 97 records, 7 replaced
 - [Sync, history and backups](#sync-history-and-backups): 93 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 100 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 101 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 48 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
@@ -678,9 +676,9 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done; changed by [0740](0740-lost-identity-tidied.md) |
 | [0740](0740-lost-identity-tidied.md) | A lost identity, tidied: one Found again, no claim | done |
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided |
-| [0748](0748-pairing-words-found-when-typed.md) | Pairing words found when typed, and where your identity is said once | done |
 | [0746](0746-where-the-policy-begins-the-records-say.md) | Where the policy begins, the records say | done; changed by [0749](0749-a-base-begun-again-chosen-by-its-key.md) |
 | [0747](0747-left-behind-by-the-break-said-and-mended.md) | What the break left behind, said plainly and mended where it can be | done; changed by [0750](0750-your-settings-started-late-in-place.md) |
+| [0748](0748-pairing-words-found-when-typed.md) | Pairing words found when typed, and where your identity is said once | done |
 | [0749](0749-a-base-begun-again-chosen-by-its-key.md) | A base begun again chosen by its key, not a clock | done |
 | [0750](0750-your-settings-started-late-in-place.md) | Your settings, waiting since the break, started in place | done |
 

@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-248 not decided and 372 left for later, in 281 records.
-247 not decided and 376 left for later, in 280 records.
+248 not decided and 377 left for later, in 281 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,10 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 68
-- [Identity, keys and permissions](#identity-keys-and-permissions): 46
 - [Sync, history and backups](#sync-history-and-backups): 73
-- [Identity, keys and permissions](#identity-keys-and-permissions): 44
+- [Identity, keys and permissions](#identity-keys-and-permissions): 46
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1532,6 +1529,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
 
+### [0747](0747-left-behind-by-the-break-said-and-mended.md) What the break left behind, said plainly and mended where it can be
+
+*Not decided* ([Not decided](0747-left-behind-by-the-break-said-and-mended.md#not-decided)):
+
+- A workspace's owner, as the old rules had it, carried into its founding again (its people, groups and spaces as they were), from a fresh start on record that names them: turned down in 0712 (only the old judging…
+
 ### [0748](0748-pairing-words-found-when-typed.md) Pairing words found when typed, and where your identity is said once
 
 *Not decided* ([Not decided](0748-pairing-words-found-when-typed.md#not-decided)):
@@ -1541,11 +1544,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0748-pairing-words-found-when-typed.md#later)):
 
 - A relay for pairing words, where two computers cannot reach each other directly (a phone on mobile data and a strict router): the error now says so, and the same network works.
-### [0747](0747-left-behind-by-the-break-said-and-mended.md) What the break left behind, said plainly and mended where it can be
-
-*Not decided* ([Not decided](0747-left-behind-by-the-break-said-and-mended.md#not-decided)):
-
-- A workspace's owner, as the old rules had it, carried into its founding again (its people, groups and spaces as they were), from a fresh start on record that names them: turned down in 0712 (only the old judging…
 
 ## Hosts, hubs and servers
 

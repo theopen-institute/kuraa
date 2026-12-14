@@ -59,6 +59,7 @@ import type { FeatureStatus } from '@kuraa-writer/feature-kit';
 import type { Notices } from './notices.js';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
+import { DiskUseReader, type DiskUse } from './diskUse.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { AccountServer, type GivenToYou, type WorkspaceHeld } from './hub-accountServer.js';
@@ -1176,6 +1177,12 @@ export class Hub {
   /** Change what this device saves (0389). */
   setSaveChoices(given: unknown): Promise<SaveChoices> {
     return this.device.setSaveChoices(given);
+  }
+
+  /** What the workspaces here take on the disk (0742), for Settings › Host. */
+  private readonly diskReader = new DiskUseReader({ root: () => this.root, entries: () => this.entries });
+  diskUse(): Promise<DiskUse> {
+    return this.diskReader.read();
   }
 
   /** How each person's and device's feature stands with no workspace open (0417 §10). */

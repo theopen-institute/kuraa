@@ -21,6 +21,7 @@ import { useForApi } from './forApi.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FolderPicker from './FolderPicker.vue';
 import HelpTip from './HelpTip.vue';
+import SettingsDiskUse from './SettingsDiskUse.vue';
 import { useBudget } from './budget.js';
 import { linksAllowed, setLinksAllowed } from './appLinks.js';
 import { usePlatform } from './webPlatform.js';
@@ -256,6 +257,8 @@ defineExpose({ picking });
             </details>
           </fieldset>
         </template>
+        <!-- What the workspaces here take on the disk (0742): read as Settings opens, the owner's, as the folders are. -->
+        <SettingsDiskUse v-if="canChangeSettings" :hub="hub" />
       </div>
     </form>
     <FolderPicker v-if="picking" :hub="hub" :title="picking.title" :start="picking.start" @chosen="(p) => chosen(picking!.purpose, p)" @cancel="picking = null" />

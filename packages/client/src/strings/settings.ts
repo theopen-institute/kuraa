@@ -234,6 +234,29 @@ export const settingsStrings = {
     whereData: 'Where packages and tools are kept',
   }, 'preferences'),
 
+  /** Settings › Host, Disk use (0742): what each workspace here takes on this computer's disk. */
+  diskUse: messages('core', {
+    legend: 'Disk use',
+    hint: 'What each workspace takes on this computer’s disk: its folder, with your files; its history, every version saved; and Kuraa’s records, who is in it and what this device keeps for it.',
+    working: 'Adding it up…',
+    failed: message('Could not add it up: {why}', 'why'),
+    inAll: message('{size} in all, for {count, plural, one {# workspace} other {# workspaces}}.', 'size', 'count'),
+    free: message('{free} free of {size} on this disk.', 'free', 'size'),
+    each: message('Each of the {count} workspaces', 'count'),
+    workspace: 'Workspace',
+    folder: 'Folder',
+    folderHint: 'The workspace’s folder: your documents and files.',
+    history: 'History',
+    historyHint: 'Every version saved of the workspace, kept beside its folder.',
+    records: 'Records',
+    recordsHint: 'Kuraa’s records for the workspace: who is in it, their keys and their order, and what this device keeps for it.',
+    total: 'Total',
+    none: '—',
+    files: message('{count, plural, one {# file} other {# files}}', 'count'),
+    versions: message('{count, plural, one {# version} other {# versions}}', 'count'),
+    recordCount: message('{count, plural, one {# record} other {# records}}', 'count'),
+  }, 'diskUse'),
+
   components: messages('core', {
     /** Settings › Components (decisions 0083, 0084, 0095): every component, by kind, with a column for each level it is switched at. */
     title: 'Components',

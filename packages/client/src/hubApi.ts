@@ -31,6 +31,30 @@ export interface HubWorkspace {
   copy?: JoinStatus;
 }
 
+/** What a folder takes on the disk (0742): bytes, and how many files. */
+export interface DiskTaken {
+  bytes: number;
+  files: number;
+}
+
+/** What one workspace here takes on the disk (0742); a part null where it is not to be found. */
+export interface WorkspaceDiskUse {
+  id: string;
+  name: string;
+  /** Its folder: your files. */
+  folder: DiskTaken | null;
+  /** Its history (its git folder, without Kuraa's records); `versions`: those its history holds. */
+  history: (DiskTaken & { versions: number | null }) | null;
+  /** Kuraa's records for it; `records`: how many this device holds. */
+  records: (DiskTaken & { records: number | null }) | null;
+}
+
+/** What the workspaces here take on the disk, and what is free on the disk new ones go to (0742). */
+export interface DiskUse {
+  workspaces: WorkspaceDiskUse[];
+  disk: { free: number; size: number } | null;
+}
+
 /** A workspace you are in, held by another computer of yours and not by this one (0376): offered in the workspaces' menu. */
 /** A server you are paired with (0442, 0456), as the hub shows it. */
 export interface YourServer {
@@ -796,6 +820,15 @@ export class HubApi extends HostApi {
   async saveChoices(): Promise<SaveChoices | null> {
     try {
       return await this.json<SaveChoices>('/hub/api/saving');
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /** What the workspaces here take on the disk (0742); null where the hub does not say (an older one) or the page is not its owner's. */
+  async diskUse(): Promise<DiskUse | null> {
+    try {
+      return await this.json<DiskUse>('/hub/api/disk');
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;

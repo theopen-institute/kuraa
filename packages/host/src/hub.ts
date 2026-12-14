@@ -935,7 +935,6 @@ export class Hub {
         stated: () => this.person.yourBoxesNow(),
         xwings: () => this.person.yourXwingsNow(),
         cut: () => this.person.yourKeysCut(),
-        since: () => you.signedSince(),
         person: this.personFile,
         // The key changed here: what this computer opens, sealed again with it.
         changed: async () => {

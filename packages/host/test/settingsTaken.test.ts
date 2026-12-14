@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { boxMessage } from '../src/settingsKeys.js';
 import { signer } from '../src/settingsSigned.js';
-import { keepTaken, readTaken, saidMessage, settingHash, signChanged, take, unsignedSaid, type Judge, type Since } from '../src/settingsTaken.js';
+import { keepTaken, readTaken, saidMessage, settingHash, signChanged, take, type Judge } from '../src/settingsTaken.js';
 import { changeKeys, changeSealed, changeWorkspaces, changeYou, entriesText, readEntries, readSealed, readWorkspaces, readYou, type Kept } from '../src/you.js';
 
 const dirs: string[] = [];
@@ -30,8 +30,7 @@ describe('your settings, taken by your computers only from you (0673)', () => {
   const [laptop, desk, serverDevice, browser, removed] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
   // The laptop judges: the desk and the browser's present key are yours; the server device's key is held by its server; one removed.
   const judge: Judge = { me: hex(laptop), mine: new Set([hex(laptop), hex(desk), hex(browser)]), gone: new Set([hex(serverDevice), hex(removed)]) };
-  const since: Since = { sealed: 500, all: 500 };
-  const taken = (text: string, kept: Record<string, Kept> = {}) => take(text, kept, judge, since);
+  const taken = (text: string, kept: Record<string, Kept> = {}) => take(text, kept, judge);
   /** A change made on a computer, signed by it, as YouKeeper writes it. */
   const onComputer = (before: string, change: Parameters<typeof changeYou>[1], at: number, key = laptop) => entriesText(signChanged(before, changeYou(before, change, at), key));
 
@@ -114,13 +113,9 @@ describe('your settings, taken by your computers only from you (0673)', () => {
     expect(rolled.back.name).toEqual(readEntries(newer).name);
   });
 
-  it('takes unsigned settings only while no time your computers sign every setting from is known', () => {
+  it('takes no unsigned setting, whatever its date (a server device’s dated back; a Kuraa’s from before 0673)', () => {
     let t = write('', 'name', { value: 'Ada', at: 100 });
     t = write(t, 'theme', { value: { from: 'app' }, at: 600 });
-    // No time known yet: every one taken, as before; all of them signed again as the time is first said.
-    expect(readYou(entriesText(take(t, {}, judge, { sealed: null, all: null }).entries))).toEqual({ name: 'Ada', theme: { from: 'app' } });
-    expect(Object.keys(unsignedSaid(t))).toEqual(['name', 'theme']);
-    // A time known: none, whatever its date (a server device's dated before it; a Kuraa's from before 0673).
     expect(readYou(entriesText(taken(t).entries))).toEqual({});
   });
 
@@ -128,7 +123,7 @@ describe('your settings, taken by your computers only from you (0673)', () => {
     const t = onComputer('', { name: 'Ada' }, 1000, removed);
     // Taken while it was yours.
     const before: Judge = { ...judge, mine: new Set([...judge.mine!, hex(removed)]) };
-    const kept = take(t, {}, before, since).kept;
+    const kept = take(t, {}, before).kept;
     expect(kept.name).toBeDefined();
     // Removed: the store's is not taken alone; what was kept, the same, is, and is signed again here.
     expect(taken(t).entries.name).toBeUndefined();

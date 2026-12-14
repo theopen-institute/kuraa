@@ -220,12 +220,11 @@ describe('the settings key among your computers', () => {
 
   // 0661: a key said by a key known to be no computer of yours (a server's, cut, revoked), or signed by none, would hold
   // every computer of yours to a key none has; written over. One unknown here is still waited on.
-  it('writes over a key said by a server’s key, by no key, or unsigned since your computers sign (0661)', async () => {
+  it('writes over a key said by a server’s key, by no key, or unsigned (0661; 0655: unsigned, none of its form)', async () => {
     const { s, b, sb, sc, yours, kb, first } = await yoursAndAServerDevice();
     const theirs = keyId(crypto.randomBytes(32));
     const far = Date.now() + 10 * 365 * 24 * 3600_000;
-    let since: number | null = null;
-    const held = new SettingsKeys({ store: () => s, signing: async () => sb, mine: async () => yours, stated: statedIn(s), cut: async () => new Set([hex(sc)]), since: async () => since, changed: async () => undefined, log: () => undefined });
+    const held = new SettingsKeys({ store: () => s, signing: async () => sb, mine: async () => yours, stated: statedIn(s), cut: async () => new Set([hex(sc)]), changed: async () => undefined, log: () => undefined });
     as(b);
     s.write('settings-key', { id: theirs, by: hex(sc), sig: sign(keyNowMessage(theirs, hex(sc), far), sc) }, far);
     // Not known here to be a server's: waited on.
@@ -240,11 +239,9 @@ describe('the settings key among your computers', () => {
     s.write('settings-key', { id: theirs, by: stranger, sig: sign(keyNowMessage(theirs, stranger, far + 10), crypto.keyPair()) }, far + 10);
     await kb.sync();
     expect(readKeys(s.text()).current).toMatchObject({ id: keyId(first), by: hex(sb) });
-    // Unsigned: waited on before your computers sign (it may be a computer of yours from before 0655), written over after.
+    // Unsigned (as before 0655): none of its form, so written over.
     s.write('settings-key', { id: theirs, by: stranger }, far + 20);
-    await held.sync();
-    expect(readKeys(s.text()).current?.id).toBe(theirs);
-    since = Date.now();
+    expect(readKeys(s.text()).current).toBeNull();
     await held.sync();
     expect(readKeys(s.text()).current).toMatchObject({ id: keyId(first), by: hex(sb) });
     expect((await readSealKey())!.equals(first)).toBe(true);
@@ -269,10 +266,10 @@ describe('the settings key among your computers', () => {
     expect((await readSealKey())!.equals(first)).toBe(true);
   });
 
-  it('signs again a key said unsigned before 0655 where it is its own', async () => {
+  it('says its own key, signed, over one said unsigned, as before 0655: none of its form', async () => {
     const { s, a, sa, ka, first } = await yoursAndAServerDevice();
     s.write('settings-key', { id: keyId(first), by: hex(sa) }, readKeys(s.text()).currentAt + 1);
-    expect(readKeys(s.text()).current?.sig).toBeUndefined();
+    expect(readKeys(s.text()).current).toBeNull();
     as(a);
     await ka.sync();
     const now = readKeys(s.text()).current!;

@@ -21,6 +21,8 @@ export const workspacesStrings = {
     folder: 'An existing folder',
     newAbout: 'A new folder, saved as you work, with every version kept.',
     joinAbout: 'Paste the invite link someone gave you, or type the four words they read out.',
+    /** How the workspace a link is for is read (0073, step 5), said before joining. */
+    reading: { open: 'Its owner, and its servers, read everything in it.', readers: 'It is sealed: each file is read only by those chosen to read it, not by its owner or its servers.', owner: 'It is sealed, but its owner reads everything in it, by its rule. Its servers read none of it.' } as Record<'open' | 'readers' | 'owner', string>,
     /** Opened from a workspace's People to join it again (0730): only a link for it is taken. */
     rejoinTitle: (name: string) => `Join ${name} again`,
     rejoinAbout: 'Paste the new invite link you were sent, or type the four words read out to you. If this device was removed, the copy you join takes this one’s place in your list, and this one’s folder stays where it is.',

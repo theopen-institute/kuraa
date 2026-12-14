@@ -641,8 +641,22 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
      - PROTOCOL 26, SEALED_PROTOCOL 26: a device of 0.29 would send the owner every space of a sealed workspace, and
        drop the rule as unreadable, so it is not synced with there; elsewhere nothing changes. The first release with
        it is a minor one (0.30), with 5b.
-   - **5b, the app.** The owner's Seal and its rule, said before anyone joins; readers asked about what is proposed,
-     each file or all at once; *Kept sealed on* server where servers are said.
+   - **5b, the app.** *Built.*
+     - Workspace settings' **Permissions** says first how the workspace is read: the owner and its servers reading
+       everything, or sealed. The owner seals it there (**Seal…**, asked first: it stays sealed, and everyone needs the
+       release that seals to go on syncing), and says whether they read everything (**I read everything in it, as its
+       owner**); everyone else is told where they do.
+     - Readers are asked there, by a file of each space that proposes someone they have not agreed to (**Yes**, **No**,
+       or all at once; `RulesInfo.asked`), and in a file's **Permissions…** (`readers.asked`).
+     - The Permissions dialog offers **The workspace's owner** (`owner`) among whom to choose, in a sealed workspace,
+       and says who else reads: no one, or the owner by the rule. New private file says nothing first where it is
+       yours alone.
+     - Said before anyone joins: an invite link says how its workspace is read (`s:r`, readers only; `s:o`, the owner
+       too), unsigned as its maker's name is, as once in the policy says it; **Add a workspace** says it as a link is
+       pasted (`POST /hub/api/invite-about`).
+     - Where servers are said, in a sealed workspace: *it knows who is in the workspace, never what is in it*.
+     - The owner's **Not in your file list** stays, for what they kept from before the workspace was sealed: said as
+       no longer reaching them, as whoever is taken out of a space keeps what they had (0072).
 6. **Any device a carrier:** budgets, the defaults (*Decided*, 12), and each space's readers choosing how widely it is
    carried.
 7. **Rooms through a carrier.**

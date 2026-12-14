@@ -28,7 +28,8 @@ export interface FileAccess {
   /** This person (identity ID). */
   you: string | null;
   /** Who reads it: null for everyone in the workspace; else its space's audience, and that in words (0066). */
-  readers: { audience: string[]; words: string } | null;
+  /** Sealed (0073, step 2b): `proposed`, whom it names that no reader agreed to yet; `asked`, yours to say yes or no to, as you read it. */
+  readers: { audience: string[]; words: string; proposed?: string[]; asked?: true } | null;
   /** This person's changes to it that were not kept (0072: they could not change it), newest first: to tell them, once. */
   notKept: { commit: string; date: string }[];
   /**
@@ -102,6 +103,12 @@ export interface RulesInfo {
    * the one that lost again (an admin, as the change needs).
    */
   clashes: ClashInfo[];
+  /**
+   * Sealed (0073, step 5): the spaces this person reads whose audience proposes someone they have not agreed to (the owner,
+   * by the rule; someone added by one who does not read it), each by one of its files: how many it holds, who reads it
+   * now and who is proposed, in words. Theirs to say yes or no to.
+   */
+  asked?: { path: string; files: number; readers: string; proposed: string }[];
 }
 
 /** A file's pages published (0268), for its Publish dialog: the feature contract's (0328). */
@@ -164,7 +171,7 @@ export class PathRules {
       you: me,
       // Who reads it: everyone in the workspace (null), or a space's audience (0066).
       // Of them, in a sealed workspace, whom someone who did not read it added, not agreed to by a reader yet (0073, 2b).
-      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(readAudience(policy, space), me, names, policy), ...(policy.proposed(space).size ? { proposed: [...policy.proposed(space)] } : {}) } : null,
+      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(readAudience(policy, space), me, names, policy), ...(policy.proposed(space).size ? { proposed: [...policy.proposed(space)], ...(me && policy.spaceHolds(space, me) ? { asked: true as const } : {}) } : {}) } : null,
       notKept: await this.notKeptOf(path, me),
     };
   }
@@ -626,7 +633,25 @@ export class PathRules {
       clashes: await clashWords(policy, await id.policyEntries(), (key) => id.personOfKey(key), names, me, shown),
       // The owner's: what their file list leaves out (0687), to open from here.
       ...(policy.founded && me && policy.owner === me ? { notListed: await this.notListedInWords(known.files, names, policy, me) } : {}),
+      ...(policy.founded && policy.sealed && me ? { asked: this.asked(known.files, names, policy, me) } : {}),
     };
+  }
+
+  /** The spaces this person reads that propose someone (RulesInfo.asked), sorted by the path they are named by. */
+  private asked(files: string[], names: Map<string, string>, policy: Policy, me: string): NonNullable<RulesInfo['asked']> {
+    const by = new Map<string, string[]>();
+    for (const path of files) {
+      const space = this.host.spaceOf(path);
+      if (!space || path.endsWith('/.gitkeep') || !policy.spaceHolds(space, me) || !policy.proposed(space).size) continue;
+      by.set(space, [...(by.get(space) ?? []), path]);
+    }
+    return [...by].map(([space, paths]) => {
+      const proposed = [...policy.proposed(space)];
+      const s = policy.spaces.get(space)!;
+      // The owner proposed by the rule, said as the owner; anyone else by name.
+      const who = proposed.map((id) => (id === policy.owner && s.audience.includes('owner') && !s.audience.includes(id) ? 'owner' : id));
+      return { path: [...paths].sort()[0]!, files: paths.length, readers: readersWords(readAudience(policy, space), me, names, policy), proposed: audienceWords(who, me, names, policy.owner) };
+    }).sort((a, b) => (a.path < b.path ? -1 : 1));
   }
 
   /** The files left out of this person's list (notListed), sorted, each with who reads it in words. */

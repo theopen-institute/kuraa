@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { api, dirs, git, hosts, pair, start, until } from './peers-setup.js';
 import { memoryBackups, withBackups } from './backupStore.js';
 import type { RunningHost } from './kuraa-host.js';
+import { decodeLink } from '../src/peers/invite.js';
 
 /** A ref's commit, or '' where there is none. */
 const refOr = (dir: string, ref: string) => {
@@ -219,8 +220,12 @@ describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
     expect((await api(b, '/api/workspace/owner-reads', { method: 'POST', body: JSON.stringify({ on: true }) })).status).toBe(403);
     expect((await api(a, '/api/workspace/owner-reads', { method: 'POST', body: JSON.stringify({ on: true }) })).status).toBe(200);
     await until(async () => (await policyOf(b)).ownerReads, 30_000, 'the rule on Bo’s device');
-    const access = (await (await api(b, '/api/access?path=plan.md')).json()) as { readers: { words: string; proposed?: string[] } };
-    expect(access.readers).toMatchObject({ words: 'Only you', proposed: [ada] });
+    const access = (await (await api(b, '/api/access?path=plan.md')).json()) as { readers: { words: string; proposed?: string[]; asked?: true } };
+    expect(access.readers).toMatchObject({ words: 'Only you', proposed: [ada], asked: true });
+    const rules = (await (await api(b, '/api/rules')).json()) as { asked?: unknown[] };
+    expect(rules.asked).toEqual([{ path: 'plan.md', files: 1, readers: 'Only you', proposed: 'the owner' }]);
+    // Said to whoever is invited, before they join.
+    expect(decodeLink(await a.host.peers!.inviteLink({ hours: 1, once: true })).reading).toBe('owner');
 
     // Bo says no: nothing proposed, the owner still reads nothing of it.
     expect((await api(b, '/api/audience/decline', { method: 'POST', body: JSON.stringify({ path: 'plan.md' }) })).status).toBe(200);

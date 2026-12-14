@@ -211,7 +211,7 @@ async function rename(current: string) {
         <span :class="['device-dot', 'member-dot', memberState(i, m).dot]" aria-hidden="true" />
         <span class="member-state" data-testid="member-state">{{ memberState(i, m).text }}</span>
       </div>
-      <p class="menu-facts">{{ m.kind === 'server' ? S.servers.about : m.p.role === 'owner' ? S.people.ownerTitle : m.p.role === 'admin' ? S.people.adminTitle : S.people.memberTitle }}</p>
+      <p class="menu-facts">{{ m.kind === 'server' ? (i.people?.sealed ? S.servers.aboutSealed : S.servers.about) : m.p.role === 'owner' ? S.people.ownerTitle : m.p.role === 'admin' ? S.people.adminTitle : S.people.memberTitle }}</p>
       <!-- Whether it holds your latest work (0112): taking it in for a moment (0459), behind after that. -->
       <p v-if="m.kind === 'server' && holding" :class="['menu-facts', { warn: holding.state === 'behind' }]" data-testid="server-holding">{{ holding.state === 'holds' ? S.servers.holdsMine : holding.state === 'taking' ? S.servers.takingMine : S.servers.behind(time(new Date(holding.since).toISOString())) }}</p>
       <!-- And how it says it stands (0121): room on its disk, when it last took in work. -->

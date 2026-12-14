@@ -11,7 +11,7 @@
 import { InHostSigner, type BlockSeal, type Role, type SignerBackend } from './signerCore.js';
 import { signerGiven } from './signerPipe.js';
 
-export { epochId, p256Signer, refusal, SignRefused, type BlockSeal, type Role, type SignerBackend } from './signerCore.js';
+export { epochId, p256Signer, refusal, SignRefused, type BlockSeal, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
 export { SignerGone } from './signerPipe.js';
 
 let backend: SignerBackend = (globalThis.process?.env ? signerGiven(globalThis.process.env) : null) ?? new InHostSigner();

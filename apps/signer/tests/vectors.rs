@@ -29,7 +29,7 @@ fn held() -> (Signer, Value) {
 
 #[test]
 fn signs_as_libsodium_and_refuses_what_its_role_does_not_sign() {
-    let (s, v) = held();
+    let (mut s, v) = held();
     for ask in v["signs"].as_array().unwrap() {
         let role = Role::named(ask["role"].as_str().unwrap()).unwrap();
         let key = v["keys"][ask["key"].as_str().unwrap()]["publicKey"].as_str().unwrap();

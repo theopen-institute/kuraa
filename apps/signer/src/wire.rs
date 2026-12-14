@@ -34,6 +34,8 @@ pub mod op {
     pub const HOLD_FILE: u8 = 13;
     /// A new key made and written to a file: its public half; NO where a file is there already and is not to be replaced.
     pub const MAKE_FILE: u8 = 14;
+    /// What was asked to be signed since the signer started (step 5): its log, as JSON.
+    pub const SIGNED: u8 = 15;
 }
 
 /// The longest frame taken: a pack block (at most a few MiB) and its fields, with room.
@@ -185,6 +187,10 @@ fn answered(signer: &Mutex<Signer>, op: u8, f: &[&[u8]]) -> Result<Vec<u8>, Refu
                 Some(public) => answer_of(OK, &[public.as_bytes()]),
                 None => yes_no(false),
             }
+        }
+        op::SIGNED => {
+            want(f, 0)?;
+            answer_of(OK, &[s.signed().to_string().as_bytes()])
         }
         _ => return Err(Refused(format!("Not answered: no ask {op}."))),
     })

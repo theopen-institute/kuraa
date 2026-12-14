@@ -22,6 +22,7 @@ import { z } from 'zod';
 import { hexKey } from './peers/shapes.js';
 import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
 import { MERGE_AUTHOR } from './merging.js';
+import { signer } from './signer.js';
 import { oneLine } from './messages.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { hasGitProgram } from './repositoryLibgit.js';
@@ -756,6 +757,14 @@ const personRoutes: Route<PersonHere>[] = [
   // Asked by every page as it opens: where the identity is not this host's to manage, none (null), not a refusal (an
   // error in the page's console each time); what is done to it is refused there as before.
   route('GET', '/api/person', async ({ host, res }) => send(res, 200, { person: host.options.managePerson ? await hostPerson(host) : null })),
+  // What this device signed (0743, step 5): the signer's log, of this device's signing key and your identity's alone
+  // (another person's on the same device is theirs to see); null where its signer keeps none (an app from before).
+  route('GET', '/api/person/signed', async ({ host, res }) => {
+    const info = await hostPerson(host);
+    const yours = new Set([info.signing, ...(info.identity ? [info.identity.key] : [])]);
+    const log = signer().signed();
+    send(res, 200, { signed: log && { since: log.since, counts: log.counts.filter((c) => yours.has(c.key)), recent: log.recent.filter((e) => yours.has(e.key)) } });
+  }),
   route('POST', '/api/person', async ({ host, req, res }) => {
     await hostPerson(host);
     const { name } = await readChecked(req, body({ name: given('name') }));

@@ -54,6 +54,73 @@ export function refusal(role: Role, message: Buffer, key: string): string | null
   return null;
 }
 
+/** One signature asked of a signer, as its log keeps it (0743, step 5): when, in which role, of what kind, by which key; why not, where refused. */
+export interface SignedEntry {
+  at: number;
+  role: Role;
+  kind: string;
+  key: string;
+  refused?: string;
+}
+
+/** Signatures asked of one key in one role, of one kind, since the signer started: made, and refused. */
+export interface SignedCount {
+  role: Role;
+  kind: string;
+  key: string;
+  signed: number;
+  refused: number;
+}
+
+/** What a signer was asked to sign since it started (`since`, ms): counted, and the last few hundred asks (`recent`). */
+export interface SignedLog {
+  since: number;
+  counts: SignedCount[];
+  recent: SignedEntry[];
+}
+
+/** How many of the last asks a signer keeps. */
+export const SIGNED_KEPT = 300;
+/** How many role, kind and key together are counted apart; those after, together as "other". */
+const COUNTED = 1000;
+
+/** A message's kind as the log says it: its first field's printable characters, at most 40, or "unnamed" (as apps/signer's roles.rs). */
+export function kindSaid(message: Buffer): string {
+  const [kind] = fields(message);
+  return (kind ?? '').replace(/[^\x21-\x7e]/g, '').slice(0, 40) || 'unnamed';
+}
+
+/** The signatures asked of a signer since it started (apps/signer's signed.rs, the same). */
+export class Signings {
+  private readonly since = Date.now();
+  private readonly recent: SignedEntry[] = [];
+  private readonly counts = new Map<string, SignedCount>();
+
+  /** A signature asked of `key` in `role`: made, or refused and why. */
+  add(role: Role, message: Buffer, key: string, refused?: string): void {
+    const kind = kindSaid(message);
+    const k = key.slice(0, 66);
+    let id = `${role}\0${kind}\0${k}`;
+    let c = this.counts.get(id);
+    if (!c && this.counts.size >= COUNTED) {
+      id = `${role}\0other\0`;
+      c = this.counts.get(id);
+    }
+    if (!c) {
+      c = this.counts.size >= COUNTED ? { role, kind: 'other', key: '', signed: 0, refused: 0 } : { role, kind, key: k, signed: 0, refused: 0 };
+      this.counts.set(id, c);
+    }
+    if (refused) c.refused++;
+    else c.signed++;
+    this.recent.push({ at: Date.now(), role, kind, key: k, ...(refused ? { refused } : {}) });
+    if (this.recent.length > SIGNED_KEPT) this.recent.shift();
+  }
+
+  log(): SignedLog {
+    return { since: this.since, counts: [...this.counts.values()].map((c) => ({ ...c })), recent: this.recent.map((e) => ({ ...e })) };
+  }
+}
+
 /** An epoch's name: its key, its workspace and its space, hashed (0073, step 2), so a key opened is told to be the epoch's. */
 export const epochId = (workspace: string, space: string, key: Buffer): string =>
   hashing('sha256').update(`kuraa-space-epoch-id\0${workspace}\0${space}\0`).update(key).digest('hex');
@@ -75,6 +142,8 @@ export interface SignerBackend {
   adopt(kind: 'sign' | 'box', secret: Buffer, publicKey?: Buffer): string;
   /** A key let go of (0709: a server device stopped, its keys held no longer). */
   forget(kind: 'sign' | 'box', key: string): void;
+  /** What it was asked to sign since it started (step 5); null from a signer that does not keep it (an app from before). */
+  signed(): SignedLog | null;
   /** `message` signed by a key in a role, once read (SignRefused where the role signs no such message). */
   sign(role: Role, key: string, message: Buffer): Buffer;
   /** What was sealed to a box key, opened: null where it does not open. */
@@ -113,6 +182,11 @@ export class InHostSigner implements SignerBackend {
   private readonly signing = new Map<string, Buffer>();
   private readonly boxes = new Map<string, { publicKey: Buffer; secretKey: Buffer }>();
   private readonly epochs = new Map<string, Buffer>();
+  private readonly signings = new Signings();
+
+  signed(): SignedLog {
+    return this.signings.log();
+  }
 
   adopt(kind: 'sign' | 'box', secret: Buffer, publicKey?: Buffer): string {
     if (kind === 'sign') {
@@ -141,9 +215,9 @@ export class InHostSigner implements SignerBackend {
 
   sign(role: Role, key: string, message: Buffer): Buffer {
     const secret = this.signing.get(key);
-    if (!secret) throw new SignRefused(`Not signed: no key ${key.slice(0, 8)}… is held here.`);
-    const refused = refusal(role, message, key);
-    if (refused) throw new SignRefused(`Not signed: ${refused}.`);
+    const refused = secret ? refusal(role, message, key) : `no key ${key.slice(0, 8)}… is held here`;
+    this.signings.add(role, message, key, refused ?? undefined);
+    if (refused || !secret) throw new SignRefused(`Not signed: ${refused}.`);
     return crypto.sign(message, secret);
   }
 

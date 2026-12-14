@@ -620,6 +620,12 @@ describe('this computer’s person’s key, through the host', () => {
       const { person } = (await (await call(own, '/api/person')).json()) as { person: { signing: string; identity: { name: string } } };
       expect(person.identity.name).toBe('Ada Lovelace');
       expect(person.signing).toBe(before.signing);
+      // What this device signed (0743, step 5): by this device's key and the identity's alone, the identity's making among it.
+      const made = ((await (await call(own, '/api/person')).json()) as { person: { signing: string; identity: { key: string } } }).person;
+      const { signed } = (await (await call(own, '/api/person/signed')).json()) as { signed: { counts: { role: string; key: string; signed: number }[]; recent: { key: string }[] } };
+      expect(signed.counts.some((c) => c.role === 'identity' && c.key === made.identity.key && c.signed > 0)).toBe(true);
+      expect([...signed.counts, ...signed.recent].every((c) => c.key === made.signing || c.key === made.identity.key)).toBe(true);
+      expect((await call(shared, '/api/person/signed')).status).toBe(404);
       // This computer's own key is not one to revoke here.
       expect((await call(own, '/api/person/revoke', { method: 'POST', body: JSON.stringify({ key: before.signing }) })).status).toBe(400);
       expect((await call(own, '/api/person/export')).status).toBe(404);

@@ -195,7 +195,7 @@ test('your workspaces on your other devices are offered with none here and in Ad
     await dialog.getByTestId('add-workspace-yours:f00dfeedf00dfeed').click();
     await expect(dialog).toHaveCount(0);
     const ask = page.getByTestId('ask');
-    await expect(ask).toContainText('“Grant” is not on this device yet. It will be downloaded from MacBook, which must be on.');
+    await expect(ask).toContainText('“Grant” is not on this device yet. It will be downloaded from MacBook, or from the workspace’s server if it is not on.');
     await ask.getByRole('button', { name: 'Cancel' }).click();
     await expect(ask).toHaveCount(0);
   } finally {

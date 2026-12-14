@@ -149,18 +149,25 @@ export const workspacesStrings = {
     elsewhere: (on: string[], backups: string[] = []) => `Not on this device: on ${on.length ? either(on) : `your backup at ${backups[0] ?? ''}`}`,
     /** Its icon's words, where every computer of yours holding it is offline (0480, in place of 0461's line under them). */
     holdersOffline: (on: string[], ago: string | null) => `${list(on)} ${on.length > 1 ? 'are' : 'is'} offline${ago ? ` (last connected ${ago})` : ''}.`,
-    /** Where none of your computers holding it answers, or none holds it, it comes from its backup (0445). */
+    /**
+     * Where none of your computers holding it answers, or none holds it, it comes from its servers (0789), then from its
+     * backup (0445).
+     */
     openHereAsk: (name: string, on: string[], backups: string[] = []) => {
       const what = `${quote(name)} is not on this device yet. It will be downloaded`;
       if (!on.length) return `${what} from your backup at ${backups[0] ?? ''}.`;
       const from = either(on);
-      if (backups.length) return `${what} from ${from}, or from your backup at ${backups[0]} if ${on.length > 1 ? 'none of them is' : 'it is not'} on.`;
-      return `${what} from ${from}, which must be on.`;
+      const off = on.length > 1 ? 'none of them is' : 'it is not';
+      if (backups.length) return `${what} from ${from}, or from your backup at ${backups[0]} if ${off} on.`;
+      return `${what} from ${from}, or from the workspace’s server if ${off} on.`;
     },
     openHere: 'Download',
     copying: (name: string, from: string) => `Downloading ${quote(name)} from ${from}…`,
     /** The same, once the copy says how it is going: asking your devices (on a server, as you confirm), connecting, how far. */
-    copyingStep: (name: string, from: string, step: string | null, howFar: string | null, backup?: string) => {
+    copyingStep: (name: string, from: string, step: string | null, howFar: string | null, backup?: string, servers?: string) => {
+      // Your computers not answering, its servers looked for (0789).
+      if (servers && step === 'looking') return `Downloading ${quote(name)}: ${from} is not on, so from the workspace’s server, ${servers}…`;
+      if (servers && step === 'letting-in') return `Downloading ${quote(name)}: connecting to ${servers}…`;
       // Looking for your computer, not yet copying from it (0782): what it comes from instead where it is off.
       if (step === 'looking') return backup ? `Downloading ${quote(name)}: looking for ${from}, else from your backup at ${backup}…` : `Downloading ${quote(name)}: looking for ${from}… It needs Kuraa open.`;
       if (step === 'letting-in') return `Downloading ${quote(name)}: connecting to ${from}…`;
@@ -168,9 +175,12 @@ export const workspacesStrings = {
       if (step === 'opening') return `Opening ${quote(name)}…`;
       return `Downloading ${quote(name)} from ${from}…`;
     },
-    copied: (name: string, backup?: string) => (backup
+    /** `waiting`: copied from a server that carries it sealed (0757, 0789), its files still to come. */
+    copied: (name: string, backup?: string, waiting?: boolean) => (backup
       ? `${quote(name)} is on this device now, copied from your backup at ${backup}.`
-      : `${quote(name)} is on this device now, and syncs here.`),
+      : waiting
+        ? `${quote(name)} is on this device now, from its server. Its files arrive once another device of yours, or of someone in it, is on.`
+        : `${quote(name)} is on this device now, and syncs here.`),
   }, 'workspaceSwitcher'),
 
   /** What keeps a workspace from syncing as it should (0377): the light beside its name, and its row in the workspaces' menu. */

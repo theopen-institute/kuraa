@@ -318,6 +318,8 @@ export interface JoinStatus {
   step: 'pairing' | 'waiting' | 'looking' | 'letting-in' | 'copying' | 'opening' | 'making' | 'syncing' | 'server' | 'backup';
   slowNetwork: boolean;
   from?: string;
+  /** Looked for among its servers (0789): their names. */
+  servers?: string;
   copied?: string;
 }
 
@@ -617,10 +619,13 @@ export class HubApi extends HostApi {
   async askYours(): Promise<YoursNow> {
     return yoursNowOf(await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours/ask', { method: 'POST' }));
   }
-  /** One of your workspaces copied here (0376); `backup`: the backup it was copied from, where it was (0445). */
-  async openYours(id: string): Promise<HubWorkspace & { backup?: string }> {
-    const r = await this.json<{ workspace: HubWorkspace; backup?: string }>(`/hub/api/yours/${encodeURIComponent(id)}`, { method: 'POST' });
-    return r.backup ? { ...r.workspace, backup: r.backup } : r.workspace;
+  /**
+   * One of your workspaces copied here (0376); `backup`: the backup it was copied from, where it was (0445); `waiting`:
+   * copied sealed from a server, its files still to come (0789).
+   */
+  async openYours(id: string): Promise<HubWorkspace & { backup?: string; waiting?: true }> {
+    const r = await this.json<{ workspace: HubWorkspace; backup?: string; waiting?: true }>(`/hub/api/yours/${encodeURIComponent(id)}`, { method: 'POST' });
+    return { ...r.workspace, ...(r.backup ? { backup: r.backup } : {}), ...(r.waiting ? { waiting: true as const } : {}) };
   }
 
   /**

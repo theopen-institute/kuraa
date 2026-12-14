@@ -77,7 +77,7 @@ import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, moveHi
 import type { PeerOptions, Peers } from './peers/peers.js';
 import type { ClaimShown } from './peers/members.js';
 import type { SecretPair } from './keys.js';
-import type { JoinProgress } from './peers/join.js';
+import type { JoinProgress, ServersToCopyFrom } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type KeptHost } from './index.js';
@@ -205,6 +205,8 @@ export interface HubOptions {
   deviceKeyFor?: (workspace: string) => Promise<SecretPair>;
   /** How long a copy of one of your workspaces waits for your computers that hold it before it comes from its backup (0445). */
   yoursReachMs?: number;
+  /** How long it waits for one of its servers, where none of your computers answered (0789). */
+  serversReachMs?: number;
   /**
    * false: no owner's features, though it listens on this computer alone (0170:
    * a server device, used from a browser through its server, whose settings, folders and
@@ -413,8 +415,24 @@ export interface JoinStatus {
   step: 'pairing' | 'waiting' | JoinProgress['step'] | 'opening' | 'making' | 'syncing' | 'server' | 'backup';
   slowNetwork: boolean;
   from?: string;
+  /** Looked for among its servers (0789): their names. */
+  servers?: string;
   /** Copying: how far, as git says it. */
   copied?: string;
+}
+
+/** A copy made for copyHere: the node it kept, the backup it came from, whether its history is still to come (0789). */
+export interface Copied {
+  node?: PeerNode | undefined;
+  backup?: string;
+  waiting?: boolean;
+}
+
+/** A workspace copied here (copyHere): where it came from, where a backup; its history still to come (0789). */
+export interface CopiedHere {
+  added: HubWorkspace;
+  backup: string | null;
+  waiting?: true;
 }
 
 export interface HubWorkspace {
@@ -2265,7 +2283,7 @@ export class Hub {
   }
 
   /** One of your workspaces copied here (0376), from your computers that hold it, else from its personal backup (0445). */
-  openYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
+  openYours(workspace: string): Promise<CopiedHere> {
     return this.yourWorkspaces.openYours(workspace);
   }
 
@@ -2337,21 +2355,26 @@ export class Hub {
    * connection the copy made. Held already: that one.
    */
   async copyFrom(src: DeviceSource, also: { key: string; name: string }[] = []): Promise<HubWorkspace> {
-    return (await this.copyHere(src.workspace, src.name, async (dir, id, tell) => ({ node: await this.copyFromDevices(dir, id, src, also, undefined, tell) }))).added;
+    return (await this.copyHere(src.workspace, src.name, async (dir, id, tell) => ({ node: (await this.copyFromDevices(dir, id, src, also, undefined, tell)).node }))).added;
   }
 
-  /** A copy from a device of it (copyFromDevice), its node kept for the host; `reachMs`: how long to wait for one to answer. */
-  private async copyFromDevices(dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void): Promise<PeerNode | undefined> {
+  /**
+   * A copy from a device of it (copyFromDevice), its node kept for the host; `reachMs`: how long to wait for one to answer.
+   * `servers`: from the workspace's servers instead (0789), and whether it waits for its sealed history (`sealedWait`).
+   */
+  private async copyFromDevices(
+    dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void, servers?: ServersToCopyFrom,
+  ): Promise<{ node: PeerNode | undefined; sealedWait: boolean }> {
     const given = this.peerOptions();
     const { bootstrap, relays, lan } = given;
     const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(src.workspace.id) : undefined;
     const copied = await copyFromDevice({
       signal: this.stopping.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}), ...(tell ? { progress: tell } : {}),
       ...deviceFor(given, this.keys), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
-      ...(given.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
+      ...(given.branchesSealedOnly ? { branchesSealedOnly: true } : {}), ...(servers ? { servers } : {}),
       apart: this.apartFor(),
     });
-    return copied.node;
+    return { node: copied.node, sealedWait: !!copied.sealedWait };
   }
 
   /**
@@ -2362,8 +2385,8 @@ export class Hub {
   private copyHere(
     workspace: DeviceSource['workspace'],
     name: string,
-    copy: (dir: string, id: string, tell: (p: JoinStatus) => void) => Promise<{ node?: PeerNode | undefined; backup?: string }>,
-  ): Promise<{ added: HubWorkspace; backup: string | null }> {
+    copy: (dir: string, id: string, tell: (p: JoinStatus) => void) => Promise<Copied>,
+  ): Promise<CopiedHere> {
     const under = this.copiesUnderWay.get(workspace.id);
     if (under) return under;
     const copied = this.keptUnderWay(this.copyHereNow(workspace, name, copy)).finally(() => this.copiesUnderWay.delete(workspace.id));
@@ -2371,13 +2394,13 @@ export class Hub {
     return copied;
   }
   /** The copies here under way (copyHere), by workspace. */
-  private readonly copiesUnderWay = new Map<string, Promise<{ added: HubWorkspace; backup: string | null }>>();
+  private readonly copiesUnderWay = new Map<string, Promise<CopiedHere>>();
 
   private async copyHereNow(
     workspace: DeviceSource['workspace'],
     name: string,
-    copy: (dir: string, id: string, tell: (p: JoinStatus) => void) => Promise<{ node?: PeerNode | undefined; backup?: string }>,
-  ): Promise<{ added: HubWorkspace; backup: string | null }> {
+    copy: (dir: string, id: string, tell: (p: JoinStatus) => void) => Promise<Copied>,
+  ): Promise<CopiedHere> {
     let arrived!: () => void;
     const done = new Promise<void>((r) => (arrived = r));
     const prep = await this.serial(async (): Promise<{ held: HubWorkspace } | { id: string; dir: string }> => {
@@ -2398,7 +2421,7 @@ export class Hub {
       if (c) c.status = p;
     };
     try {
-      let copied: { node?: PeerNode | undefined; backup?: string };
+      let copied: Copied;
       try {
         copied = await copy(dir, id, tell);
       } catch (err) {
@@ -2419,7 +2442,7 @@ export class Hub {
           throw err;
         }
       });
-      return { added, backup: copied.backup ?? null };
+      return { added, backup: copied.backup ?? null, ...(copied.waiting ? { waiting: true as const } : {}) };
     } finally {
       this.reserved.delete(id);
       this.copying.delete(id);

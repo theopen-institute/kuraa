@@ -34,6 +34,13 @@ const ring = (k: Keys): readonly Buffer[] => (Buffer.isBuffer(k) ? [k] : k);
 export interface YourWorkspace {
   workspace: DeviceSource['workspace'];
   name: string;
+  /**
+   * The servers that hold it, as its records say (0789): a copy comes from one where none of your computers answers.
+   * Said here, as its records are written again only as this changes (sameEntry). None: none, or written before.
+   */
+  servers?: { key: string; name: string }[];
+  /** Sealed to its servers (0757): a copy from one starts empty (0789). */
+  sealed?: boolean;
 }
 
 /** A workspace this computer holds, as the hub tells it: its entry, this device's key and name in it, and whether you are in it. */
@@ -197,9 +204,13 @@ function holderBy(keys: Keys, id: string, h: StoredWorkspace['holders'][number])
   return v && isString(v.name) ? { name: v.name, ...(isString(v.signer) ? { signer: v.signer } : {}), now: o!.by === 0 } : null;
 }
 
-/** The same workspace, as far as a copy goes: its records are taken again only as the rest changes. */
+/** Its servers, as compared (0789): by key, in order. */
+const serversOf = (w: YourWorkspace) => (Array.isArray(w.servers) ? w.servers.map((s) => s.key).sort().join(',') : '');
+
+/** The same workspace, as far as a copy goes: its records are taken again only as the rest changes (its servers too: 0789). */
 const sameEntry = (a: YourWorkspace, b: YourWorkspace) =>
-  a.name === b.name && a.workspace.secret === b.workspace.secret && a.workspace.branch === b.workspace.branch && a.workspace.genesis === b.workspace.genesis && a.workspace.forkedFrom === b.workspace.forkedFrom;
+  a.name === b.name && a.workspace.secret === b.workspace.secret && a.workspace.branch === b.workspace.branch && a.workspace.genesis === b.workspace.genesis && a.workspace.forkedFrom === b.workspace.forkedFrom
+  && serversOf(a) === serversOf(b) && !!a.sealed === !!b.sealed;
 
 /**
 /**
@@ -238,7 +249,7 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
     }
     const key = ring(keys)[0]!;
     const now = openedBy(keys, id, s);
-    if (!now || !now.now || !sameEntry(now.entry, h)) workspaces[id] = seal(key, { workspace: h.workspace, name: h.name } satisfies YourWorkspace, workspaceSetting(id));
+    if (!now || !now.now || !sameEntry(now.entry, h)) workspaces[id] = seal(key, { workspace: h.workspace, name: h.name, ...(h.servers?.length ? { servers: h.servers } : {}), ...(h.sealed ? { sealed: true } : {}) } satisfies YourWorkspace, workspaceSetting(id));
     const says = mine ? holderBy(keys, id, mine) : null;
     if (!mine || !says || !says.now || says.name !== h.device || says.signer !== h.signer || at - mine.at >= HOLDER_REFRESH_MS) {
       holders.push({ id, key: h.key, sealed: seal(key, { name: h.device, ...(h.signer ? { signer: h.signer } : {}) } satisfies HolderSays, holderSetting(id, h.key)) });

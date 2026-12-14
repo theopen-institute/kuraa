@@ -84,6 +84,13 @@ then *Opening…*. Chosen, it opens once ready. The notice at the foot of the wi
 [0562](../decisions/0562-a-workspace-not-ready-greyed-with-a-sync-icon.md)). A large workspace takes as long as it takes: its
 copy stops only once nothing has come for five minutes.
 
+Where none of your computers that hold it answers (it is off), it comes from a server that holds the workspace
+instead, as its records name them, and the notice says so (*Mateo's Mac is not on, so from the workspace's server,
+kuraa.mateo.lol…*); then from its personal backup, where it has one
+([0789](../decisions/0789-one-of-your-workspaces-from-its-server.md)). A workspace sealed to its servers comes from
+one only where there is no backup: its files arrive once another device of yours, or of someone in it, is on, as the
+notice says.
+
 In a browser signed in to a server ([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)),
 the server cannot see that list: it is sealed with a key only your computers and phones hold, never a server, even
 one that is a device of yours. There, **Ask your other devices…** (under *Your workspaces* in Add a workspace, and on

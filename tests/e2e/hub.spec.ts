@@ -293,7 +293,7 @@ test('an invite link shown as words, typed in another app’s Add workspace, whi
     await expect(invite.getByTestId('pairing-state')).toHaveAttribute('data-state', 'waiting');
     const code = (await words.textContent())!;
 
-    // Bo, in their own app: Add a workspace › Join from an invite link, the words typed there.
+    // Bo, in their own app: Add a workspace › Invite link, the words typed there.
     const bo = await (await browser.newContext()).newPage();
     await bo.goto(`${theirs.url}/?token=${theirs.token}&name=Bo`);
     await bo.getByTestId('add-workspace-button').click();

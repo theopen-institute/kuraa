@@ -333,6 +333,9 @@ export interface YourWorkspacesOptions {
 }
 
 /** A backup's address as the list shows it: the site and path, with no scheme, password or `.git`. */
+/** An address as two of one repository compare (0788): shown (no scheme, sign-in or `.git`), ssh's `user@host:path` as `host/path`, any case. */
+export const sameAddress = (url: string): string => shownBackup(url.trim().replace(/^[\w.-]+@([\w.-]+):(?!\/)/, '$1/')).replace(/\/+$/, '').toLowerCase();
+
 export const shownBackup = (url: string): string => url.replace(/^[a-z+]+:\/\/(?:[^@/]*@)?/i, '').replace(/\.git$/, '');
 
 /** The hub's side: the store kept saying what this computer holds, and what it does not offered. */
@@ -439,6 +442,19 @@ export class YourWorkspaces {
     const backups = new Map<string, string[]>();
     for (const b of await this.backups(store)) backups.set(b.workspace, [...(backups.get(b.workspace) ?? []), shownBackup(b.url)]);
     return offered(key, stored, await this.o.heldIds(), backups, await this.known());
+  }
+
+  /**
+   * Which of your workspaces a repository's address is a personal backup of (0788), told apart as an address is shown
+   * (no sign-in, no `.git`, any case): its id, and whether it is here already. Null where it is none of them, or your
+   * list is not kept here.
+   */
+  async byBackup(url: string): Promise<{ id: string; here: boolean } | null> {
+    const store = this.o.store();
+    if (!store) return null;
+    const want = sameAddress(url);
+    const found = (await this.backups(store)).find((b) => sameAddress(b.url) === want);
+    return found ? { id: found.workspace, here: (await this.o.heldIds()).has(found.workspace) } : null;
   }
 
   /**

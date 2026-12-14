@@ -623,6 +623,15 @@ export class HubApi extends HostApi {
     return r.backup ? { ...r.workspace, backup: r.backup } : r.workspace;
   }
 
+  /**
+   * A workspace from a git repository by its address (0788): one of your workspaces where it is one of its backups
+   * (`yours`), else a copy of it. `progress`: an id joinStatus is asked by while it copies.
+   */
+  async fromRepository(url: string, progress?: string): Promise<HubWorkspace & { yours?: boolean }> {
+    const r = await this.json<{ workspace: HubWorkspace; yours?: boolean }>('/hub/api/workspaces/repository', { method: 'POST', body: JSON.stringify({ url, ...(progress ? { progress } : {}) }) });
+    return r.yours ? { ...r.workspace, yours: true } : r.workspace;
+  }
+
   /** The servers paired with you (0442); null where this host keeps no settings of yours. */
   /** In a browser signed in to a server (0539): what it may know of your servers; null anywhere else. */
   async deviceServers(): Promise<DeviceServers | null> {

@@ -194,7 +194,7 @@ identity (they **reclaim** it: wherever a permission or space named the owner, i
 spaces that come along only once one of their readers joins; invite links that stop; servers to add again); and the
 workspace's name typed to confirm. The owner's page under People says the same for anyone else (**Lost their
 identity?**), and People suggests it where a copy can take part no more. The owner's new identity claims it from the
-workspace's folder (**Add a workspace… › An existing folder** offers **Claim ownership…** or **Make a copy…**, a
+workspace's folder (**Add a workspace… › Existing folder** offers **Claim ownership…** or **Make a copy…**, a
 separate workspace of one's own with the files and history, never syncing). The others open an invite link from the
 claimant and choose **Join the claim** (*Join Ana's claim?*, with what the claim says): their copy goes on in it, their
 places given back ([0688](../decisions/0688-a-workspace-founded-again.md)): by the claimant's computer, or by any other
@@ -210,7 +210,7 @@ annotations by the lost identity name it *(now …)* ([0689](../decisions/0689-c
 **Invite people…**, at the foot of People, which makes
 invite links: a link made is offered two ways, *To join later*, the link to send (**Share…**, **Copy**), and *To
 join right now*, the same link as four words to read out while both computers have Kuraa open, typed under Add a
-workspace… › Join from an invite link
+workspace… › Invite link
 ([0171](../decisions/0171-pairing-words.md), [0515](../decisions/0515-invite-words-at-once.md)). Once they are typed,
 the words give way to *They have the link*, and then to the person's name once they are let in, while their computer
 copies the workspace; it copies from whichever device of the workspace let it in, another if that copy stops

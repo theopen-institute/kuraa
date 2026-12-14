@@ -128,7 +128,7 @@ test('Open a folder… in the browser: chosen in the folder picker, asked before
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
-    // Add a workspace… → An existing folder → Choose a folder…
+    // Add a workspace… → Existing folder → Choose a folder…
     await page.getByTestId('workspace-switcher').click();
     await page.getByTestId('workspace-add').click();
     await page.getByTestId('add-workspace-folder').click();

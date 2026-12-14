@@ -5,6 +5,10 @@ changes: [0369]
 ---
 # 0487 · File › Add a workspace…, in place of Your Workspaces and Open Folder…
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0788](0788-a-workspace-from-a-repository.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-08); built.** It changes the desktop app's File menu as
 [0369](0369-what-the-platform-offers.md) (its step 4) has it, which the app carried over from the Electron app
 ([0127](0127-a-tauri-shell.md)).

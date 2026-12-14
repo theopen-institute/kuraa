@@ -16,9 +16,11 @@ export const workspacesStrings = {
   addWorkspace: messages('core', {
     title: 'Add a workspace',
     how: 'How',
-    newFolder: 'A new folder',
-    join: 'Join from an invite link',
-    folder: 'An existing folder',
+    newFolder: 'New folder',
+    join: 'Invite link',
+    folder: 'Existing folder',
+    /** A git repository by its address (0788): one of your backups brings that workspace back; any other, a copy. */
+    repository: 'Repository',
     newAbout: 'A new folder, saved as you work, with every version kept.',
     joinAbout: 'Paste the invite link someone gave you, or type the four words they read out.',
     /** How the workspace a link is for is read (0073, step 5), said before joining. */
@@ -27,6 +29,12 @@ export const workspacesStrings = {
     rejoinTitle: (name: string) => `Join ${name} again`,
     rejoinAbout: 'Paste the new invite link you were sent, or type the four words read out to you. If this device was removed, the copy you join takes this one’s place in your list, and this one’s folder stays where it is.',
     folderAbout: 'A folder already on this computer. Its files stay as they are, and every version is kept from now on.',
+    repositoryAbout: 'A git repository on GitHub, GitLab or any git server: its files and history copied into a new folder. If it is a backup of one of your workspaces, that workspace comes back instead. A private repository needs the token you gave Kuraa for its site (Settings › Components › Personal backup).',
+    repositoryAddress: 'Address',
+    repositoryPlaceholder: 'https://github.com/you/notes',
+    needsAddress: 'Paste the address of a git repository.',
+    copyButton: 'Copy',
+    copyingButton: 'Copying…',
     /** A link for a workspace this computer has a copy of, founded again (0688): whether that copy continues there. */
     goOnAsk: (name: string) => `This link is for a claim of ownership of ${name}: a new beginning of it, usually because its owner lost their identity key. Join it? Your copy here leaves the old workspace for good and becomes part of the claim, with your place offered back. Do this only if you trust who sent you the link.`,
     /** 0753: the claim's notice is here, so it is named. */

@@ -17,7 +17,13 @@ words**) for someone with Kuraa open now to type in Add a workspace
 it shows the words, typed in Settings › You › Add a device… on the device holding your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)). The desktop app works this way by itself:
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
-any folder on the computer. A folder that is a copy of a workspace that syncs (copied from another computer, sent by
+any folder on the computer. **Add a workspace › Repository** copies a git repository by its address
+(`https://github.com/you/notes`, or an SSH address) into a new folder there, its history with it, on its `main` branch
+(else `master`, else its only one): a private one with the token you gave Kuraa for its site (Settings › Components ›
+Personal backup), or your own git sign-in for an SSH address. Its address stays its remote `origin`, which Kuraa
+neither pushes to nor fetches from by itself. An address that is the personal backup of one of your workspaces brings
+that workspace back instead, the same workspace, as **Your workspaces** does
+([0788](../decisions/0788-a-workspace-from-a-repository.md)). A folder that is a copy of a workspace that syncs (copied from another computer, sent by
 someone, or a duplicate of one on your list) is never opened as the device it was copied from: Kuraa asks first, and
 opens it as this computer's own copy where you are in that workspace, else as a workspace of your own that syncs with
 no one ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)). A workspace Kuraa makes, joins or copies

@@ -881,7 +881,7 @@ button.device-tag:disabled { cursor: progress; }
 .naming-hint p { margin: 0; }
 .naming-hint p + p { margin-top: 4px; }
 .add-workspace textarea { font: 12px var(--mono); font-variation-settings: var(--mono-axes); resize: vertical; }
-.add-workspace .segmented { justify-self: start; }
+.add-workspace .segmented { justify-self: start; flex-wrap: wrap; }
 /* Your servers (0442): a box for each, under the name. */
 .add-workspace-servers { display: grid; gap: var(--sp-4); margin: 0; padding: 0; border: 0; }
 .add-workspace-servers .check { display: flex; gap: var(--sp-8); align-items: center; font-size: var(--fs-13); }

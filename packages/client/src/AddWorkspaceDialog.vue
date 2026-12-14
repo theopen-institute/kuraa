@@ -5,7 +5,7 @@
 // called what it calls itself (0061), or the four words of a pairing code
 // read out from a computer showing the link (0171); or, where the host can open folders of
 // its computer, a folder already there (chosen with the folder dialog: App's
-// openFolder). Above them, your workspaces on your other devices and not on this one (0376, 0461), each copied here
+// openFolder), or a repository by its address, copied here (0788: one of your backups brings that workspace back). Above them, your workspaces on your other devices and not on this one (0376, 0461), each copied here
 // by the app's Open here…, which asks first. Under a new one's name, your servers to hand it to (0442), and a repository
 // to make for its backup where a token for a site that makes them is kept (0466: GitHub's), each ticked at first.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
@@ -34,8 +34,10 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ added: [workspace: HubWorkspace]; cancel: []; openFolder: []; openYours: [w: YourWorkspace] }>();
 
-const mode = ref<'new' | 'join' | 'folder'>(props.rejoin ? 'join' : 'new');
+const mode = ref<'new' | 'join' | 'folder' | 'repository'>(props.rejoin ? 'join' : 'new');
 const name = ref('');
+/** A repository's address (0788). */
+const address = ref('');
 const invitation = ref('');
 const busy = ref(false);
 const error = shallowRef<unknown>(null);
@@ -123,13 +125,13 @@ const stepText = computed(() => {
     case 'syncing': return p.syncing;
     case 'server': return p.server(s.from ?? '');
     case 'backup': return p.backup(s.from ?? '');
-    default: return mode.value === 'new' ? p.making : p.looking;
+    default: return mode.value === 'new' ? p.making : mode.value === 'repository' ? p.copying() : p.looking;
   }
 });
 /** How long the step shown has taken, once more than a few seconds; a new workspace's alone (a join says why it waits). */
 const stepTime = computed(() => {
   const n = seconds.value - stepSince.value;
-  return mode.value === 'new' && n >= 3 ? S.addWorkspace.progress.seconds(n) : '';
+  return (mode.value === 'new' || mode.value === 'repository') && n >= 3 ? S.addWorkspace.progress.seconds(n) : '';
 });
 /** A word on why it is taking a while: the network, or no computer of the workspace found yet. */
 const slowText = computed(() => {
@@ -159,6 +161,10 @@ async function submit() {
     error.value = S.addWorkspace.needsLink;
     return;
   }
+  if (mode.value === 'repository' && !address.value.trim()) {
+    error.value = S.addWorkspace.needsAddress;
+    return;
+  }
   busy.value = true;
   try {
     let w: HubWorkspace;
@@ -179,6 +185,12 @@ async function submit() {
         made.value = { workspace: w, failed, unbacked };
         return;
       }
+    }
+    else if (mode.value === 'repository') {
+      // Followed as it goes, as a join is: copying it, then getting it ready to sync with your other devices.
+      const id = joinId();
+      follow(id);
+      w = await props.hub.fromRepository(address.value.trim(), id);
     }
     else {
       const id = joinId();
@@ -215,10 +227,12 @@ async function submit() {
         <button type="button" :class="{ active: mode === 'new' }" :aria-pressed="mode === 'new'" data-testid="add-workspace-new" :disabled="busy || !!made" @click="mode = 'new'; error = null">{{ S.addWorkspace.newFolder }}</button>
         <button type="button" :class="{ active: mode === 'join' }" :aria-pressed="mode === 'join'" data-testid="add-workspace-join" :disabled="busy || !!made" @click="mode = 'join'; error = null">{{ S.addWorkspace.join }}</button>
         <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'folder' }" :aria-pressed="mode === 'folder'" data-testid="add-workspace-folder" :disabled="busy || !!made" @click="mode = 'folder'; error = null">{{ S.addWorkspace.folder }}</button>
+        <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'repository' }" :aria-pressed="mode === 'repository'" data-testid="add-workspace-repository" :disabled="busy || !!made" @click="mode = 'repository'; error = null">{{ S.addWorkspace.repository }}</button>
       </div>
       <p class="naming-hint">
         <template v-if="mode === 'new'">{{ S.addWorkspace.newAbout }}</template>
         <template v-else-if="mode === 'join'">{{ rejoin ? S.addWorkspace.rejoinAbout : S.addWorkspace.joinAbout }}</template>
+        <template v-else-if="mode === 'repository'">{{ S.addWorkspace.repositoryAbout }}</template>
         <template v-else>{{ S.addWorkspace.folderAbout }}</template>
       </p>
       <label v-if="mode === 'join'" class="field">
@@ -238,6 +252,22 @@ async function submit() {
         />
       </label>
       <p v-if="mode === 'join' && reading" class="naming-hint" data-testid="add-workspace-reading">{{ S.addWorkspace.reading[reading] }}</p>
+      <label v-if="mode === 'repository'" class="field">
+        <span>{{ S.addWorkspace.repositoryAddress }}</span>
+        <input
+          v-model="address"
+          v-focus
+          name="address"
+          inputmode="url"
+          spellcheck="false"
+          autocapitalize="off"
+          autocorrect="off"
+          :placeholder="S.addWorkspace.repositoryPlaceholder"
+          data-testid="add-workspace-repository-address"
+          :disabled="busy"
+          @input="error = null"
+        >
+      </label>
       <!-- A workspace joined is called what it calls itself, the same for everyone (0061): only a new one is named here. -->
       <label v-if="mode === 'new'" class="field">
         <span>{{ S.addWorkspace.name }}</span>
@@ -294,7 +324,7 @@ async function submit() {
       <div v-else class="modal-actions">
         <button type="button" :disabled="busy" @click="emit('cancel')">{{ S.common.cancel }}</button>
         <button type="submit" class="primary" data-testid="add-workspace-submit" :disabled="busy">
-          {{ busy ? (mode === 'new' ? S.addWorkspace.creating : S.addWorkspace.joining) : mode === 'new' ? S.addWorkspace.create : mode === 'join' ? S.addWorkspace.joinButton : S.addWorkspace.chooseFolder }}
+          {{ busy ? (mode === 'new' ? S.addWorkspace.creating : mode === 'repository' ? S.addWorkspace.copyingButton : S.addWorkspace.joining) : mode === 'new' ? S.addWorkspace.create : mode === 'join' ? S.addWorkspace.joinButton : mode === 'repository' ? S.addWorkspace.copyButton : S.addWorkspace.chooseFolder }}
         </button>
       </div>
     </form>

@@ -18,7 +18,7 @@ import { computed, h, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, 
 import { TreeRoot } from 'reka-ui';
 import { droppedItems, droppedTree, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type FileMark, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
 import { buildTree, nudgeName, placeName } from '@kuraa-writer/feature-kit/workspace';
-import { afterSections, choose, folderOf, lineOf, openFolders, ROWS, rowsOf, sectionsAbove, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
+import { afterLastRow, afterSections, choose, folderOf, lineOf, openFolders, ROWS, rowsOf, sectionsAbove, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
 import { S } from './strings.js';
 import { firstShown, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
 import TreeRow from './TreeRow.vue';
@@ -270,7 +270,12 @@ function landing(from: string | null, at: DropAt, where: DropPlace, pointerY: nu
 }
 function landingOn(from: string | null, at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
   const { folder, row } = at;
-  if (!row) return canDrop(from, folder) ? { folder, beside: null } : null;
+  if (!row) {
+    // The space below the rows (0780): after the last of them (afterLastRow), not at the top as a folder's row takes it.
+    const after = from ? afterLastRow(namesIn(folder), folder, from, !!nav.order(folder)) : null;
+    if (after && canDrop(from, folder, true)) return { folder, beside: { path: after, side: 'after' } };
+    return canDrop(from, folder) ? { folder, beside: null } : null;
+  }
   // Nowhere in what is dragged.
   if (from && row.path.startsWith(`${from}/`)) return null;
   // The tree-item hitbox (`hitboxOf`): a quarter at the top above the row, a quarter at the bottom below it, the middle

@@ -37,9 +37,10 @@
 //   for nothing a removal did not.
 import crypto from 'hypercore-crypto';
 import { boxText, sealedForText, settingsKeyAnewText, settingsKeyNowText } from '@kuraa-writer/kernel/signed';
-import { boxKeys, openSealedTo, sealTo } from './boxKey.js';
+import { boxKeys, openSealedTo, sealTo, xwingKeys } from './boxKey.js';
+import { xwingWord } from './peers/xwingNamed.js';
 import { ensureSealKey, forgetAnew, keepAnew, keepSealKey, keyId, newSealKey, readAnew, readSealKey, sealKeys } from './settingsRing.js';
-import type { AnewEntry, KeysChange, SealedFor, StoredKeys } from './you.js';
+import type { AnewEntry, BoxSaid, KeysChange, SealedFor, StoredKeys } from './you.js';
 import { signHex, type SigningKey } from './signer.js';
 
 /** What a computer's signing key signs to say its box key is where to seal to it. */
@@ -238,8 +239,10 @@ export class SettingsKeys {
     const box = await boxKeys(this.o.person);
     const boxHex = box.publicKey.toString('hex');
     const change: KeysChange = {};
-    // Where to seal to this computer.
-    if (stored.boxes[me]?.box !== boxHex) change.boxes = { [me]: { box: boxHex, proof: signHex('device', signing, boxMessage(boxHex)) } };
+    // Where to seal to this computer: its box key, and its X-Wing key with its word for it (0753), for your identity's
+    // holder to name.
+    const ownBox = await this.boxSaid(signing, stored.boxes[me]);
+    if (ownBox) change.boxes = { [me]: ownBox };
     const ring = await sealKeys(this.o.person);
     let key = (await readSealKey(this.o.person)) ?? null;
     const replaced = new Set(ring.slice(key ? 1 : 0).map((k) => keyId(k)));
@@ -354,6 +357,21 @@ export class SettingsKeys {
     return this.made;
   }
 
+  /**
+   * This computer's box entry as it is to be said (its box key, and its X-Wing key with its word), or null where `now`
+   * says it already. Where the X-Wing key cannot be had here, the box alone.
+   */
+  private async boxSaid(signing: SigningKey, now?: BoxSaid): Promise<BoxSaid | null> {
+    const box = (await boxKeys(this.o.person)).publicKey.toString('hex');
+    const xwing = await xwingKeys(this.o.person).then((k) => k.publicKey.toString('hex'), (e: Error) => (this.o.log(`your settings' key: no X-Wing key here: ${e.message}`), null));
+    if (now?.box === box && (xwing === null || now.xwing === xwing)) return null;
+    return {
+      box,
+      proof: now?.box === box ? now.proof : signHex('device', signing, boxMessage(box)),
+      ...(xwing !== null ? { xwing, xwingProof: now?.xwing === xwing && now.xwingProof ? now.xwingProof : xwingWord(signing, xwing) } : {}),
+    };
+  }
+
   private async makeAnew(store: KeyStore, stored: StoredKeys, except: readonly string[], signing: SigningKey, mineNow: Set<string> | null): Promise<string> {
     const me = signing.publicKey.toString('hex');
     const key = await newSealKey(this.o.person);
@@ -362,11 +380,12 @@ export class SettingsKeys {
     const sealedFor: Record<string, Required<SealedFor> | null> = {};
     // Every copy sealed with the key before taken away: the one removed has it, and the rest have this one.
     for (const sig of Object.keys(stored.sealedFor)) sealedFor[sig] = null;
-    const box = (await boxKeys(this.o.person)).publicKey.toString('hex');
+    const said = (await this.boxSaid(signing))!;
+    const box = said.box;
     sealedFor[me] = this.sealedEntry(me, box, key, signing);
     for (const [sig, b] of this.boxesOf(stored, mine, await this.o.stated(), me, new Set(except))) sealedFor[sig] = this.sealedEntry(sig, b, key, signing);
     // And the boxes of the devices removed (0660): no computer seals to them again, whatever its list of yours says.
-    const boxes: Record<string, { box: string; proof: string } | null> = { [me]: { box, proof: signHex('device', signing, boxMessage(box)) } };
+    const boxes: Record<string, BoxSaid | null> = { [me]: said };
     for (const sig of except) if (sig !== me && stored.boxes[sig]) boxes[sig] = null;
     await store.changeKeys({ current: this.keyNow(key, signing, stored), sealedFor, boxes });
     this.o.log(`your settings' key: made anew (${id}), sealed to ${Object.values(sealedFor).filter(Boolean).length} computer${Object.values(sealedFor).filter(Boolean).length === 1 ? '' : 's'} of yours`);

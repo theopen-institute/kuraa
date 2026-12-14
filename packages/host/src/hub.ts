@@ -91,7 +91,7 @@ import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf } from './peers/person.js';
+import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf, whileIdentityHeld } from './peers/person.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
@@ -609,6 +609,8 @@ export class Hub {
       opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.sourceOf(e), copyHere: (w, name, copy) => this.copyHere(w, name, copy),
       copyFromDevices: (...a) => this.copyFromDevices(...a), log: (m) => this.log(m),
     });
+    // Your devices' X-Wing keys named in any act, while your identity's key is held for it (0753).
+    this.stopNamingXwings = whileIdentityHeld(async (p) => void (await this.person.nameXwings(p)));
     this.passing = new HubPass({
       o, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, errors: this.errors,
       entries: () => this.entries, openingWait: (id) => this.openingWait(id), closing: () => this.closing,
@@ -2897,6 +2899,9 @@ export class Hub {
     return { dirs, ...(away ? { away } : {}) };
   }
 
+  /** No longer naming your devices' X-Wing keys in acts (constructor). */
+  private readonly stopNamingXwings: () => void;
+
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
     // Each open workspace's row on the closing page at once (0412): its host says `saving` only once what is under way
@@ -2907,6 +2912,7 @@ export class Hub {
     this.services.close();
     this.across.close();
     this.stopMemoryWatch?.();
+    this.stopNamingXwings();
     this.renderPage?.close();
     this.components.close();
     this.o.server?.stop();

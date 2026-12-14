@@ -690,8 +690,12 @@ export interface StoredKeys {
   currentAt: number;
   /** The key sealed to each computer's box key, by its signing key. */
   sealedFor: Record<string, SealedFor>;
-  /** Each computer's box key, by its signing key, with that key's signature over it. */
-  boxes: Record<string, { box: string; proof: string }>;
+  /**
+   * Each computer's box key, by its signing key, with that key's signature over it; and its X-Wing key with its word for
+   * it (0753: xwingKeyMessage), where it says one, which your identity's holder names (xwingNamed.ts). A Kuraa from
+   * before reads the box alone.
+   */
+  boxes: Record<string, BoxSaid>;
   /**
    * A new key asked for (0660): the keys of the devices removed, when, and where a computer of yours asked it, its
    * signing key and signature (settingsKeyAnewText); a server device asks unsigned. Done once the key now is said after it.
@@ -700,6 +704,22 @@ export interface StoredKeys {
   /** When `settings-key-anew` is dated, whatever it holds (0 where there is none): a request written again is dated after it. */
   anewAt: number;
 }
+
+/** A computer's box key in your settings, and its X-Wing key where it says one (0753). */
+export interface BoxSaid {
+  box: string;
+  proof: string;
+  xwing?: string;
+  xwingProof?: string;
+}
+
+const XWING_KEY = /^[0-9a-f]{2432}$/;
+/** A box entry as kept: its X-Wing key only with its word, both of their form. */
+const boxSaid = (v: { box: string; proof: string; xwing?: unknown; xwingProof?: unknown }): BoxSaid => ({
+  box: v.box,
+  proof: v.proof,
+  ...(typeof v.xwing === 'string' && XWING_KEY.test(v.xwing) && isSignature(v.xwingProof) ? { xwing: v.xwing, xwingProof: v.xwingProof } : {}),
+});
 
 /** A request for a new settings key, as kept (0660). */
 export interface AnewEntry {
@@ -738,7 +758,7 @@ export function readKeys(textOf: string): StoredKeys {
       }
     } else if (k.startsWith(BOX_PREFIX)) {
       const sig = k.slice(BOX_PREFIX.length);
-      if (isHexKey(sig) && isObj(v) && isHexKey(v.box) && isSignature(v.proof)) out.boxes[sig] = { box: v.box, proof: v.proof };
+      if (isHexKey(sig) && isObj(v) && isHexKey(v.box) && isSignature(v.proof)) out.boxes[sig] = boxSaid({ ...v, box: v.box, proof: v.proof });
     } else if (k === KEY_ANEW) {
       out.anewAt = x.at;
       if (isObj(v) && Array.isArray(v.except) && v.except.length <= ANEW_MOST && v.except.every(isHexKey)) {
@@ -754,7 +774,7 @@ export interface KeysChange {
   /** Dated by `at` as it is signed (`sig`, settingsKeyNowText): kept only where that is after what the file has. */
   current?: { id: string; by: string; at: number; sig: string };
   sealedFor?: Record<string, Required<SealedFor> | null>;
-  boxes?: Record<string, { box: string; proof: string } | null>;
+  boxes?: Record<string, BoxSaid | null>;
   /** A new key asked for (0660), dated by `at` as it is signed (or, from a server device, unsigned): kept only where that is after what the file has. */
   anew?: AnewEntry;
 }
@@ -772,7 +792,7 @@ export function changeKeys(textOf: string, change: KeysChange, at: number): stri
   for (const [sig, v] of Object.entries(change.sealedFor ?? {})) {
     if (isHexKey(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) && isHexKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { id: v.id, sealed: v.sealed, box: v.box, by: v.by, sig: v.sig } : null);
   }
-  for (const [sig, v] of Object.entries(change.boxes ?? {})) if (isHexKey(sig)) set(`${BOX_PREFIX}${sig}`, v && isHexKey(v.box) ? { box: v.box, proof: v.proof } : null);
+  for (const [sig, v] of Object.entries(change.boxes ?? {})) if (isHexKey(sig)) set(`${BOX_PREFIX}${sig}`, v && isHexKey(v.box) ? boxSaid(v) : null);
   const a = change.anew;
   if (a && a.except.length <= ANEW_MOST && a.except.every(isHexKey) && Number.isSafeInteger(a.at) && a.at > (e[KEY_ANEW]?.at ?? 0)) {
     e[KEY_ANEW] = { value: { except: [...a.except].sort(), ...(a.by && a.sig && isHexKey(a.by) && isSignature(a.sig) ? { by: a.by, sig: a.sig } : {}) }, at: a.at };

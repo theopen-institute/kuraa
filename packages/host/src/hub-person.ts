@@ -7,7 +7,8 @@ import { HttpError } from './errors.js';
 import { WORDS_SHOWN_HERE } from './http.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
 import { isPairCode } from './peers/words.js';
-import { keysTogether, LINE_RETIRED, readRecoveryLine, type KeysKnown, type PersonKeys } from './peers/person.js';
+import { keysTogether, LINE_RETIRED, readRecoveryLine, type KeysKnown, type Person, type PersonKeys } from './peers/person.js';
+import { nameXwing, xwingWordHolds, type XwingStatement } from './peers/xwingNamed.js';
 import { revokedFile, revokedKeys } from './peers/revoked.js';
 import { eventHash } from './peers/kel.js';
 import type { KeyNaming } from './peers/keyRecords.js';
@@ -264,6 +265,37 @@ export class HubPerson {
     const out = new Map<string, ReadonlySet<string>>();
     for (const k of (await this.keysSeen(p.id)).keys) if (mine.has(k.key) && k.boxes?.length) out.set(k.key, new Set(k.boxes));
     return out;
+  }
+
+  /**
+   * Your other devices' X-Wing keys named by your identity (0753), its key held for the act in hand: each your settings
+   * say with its device's word for it, for a device of yours whose box key your identity states as said there, and not
+   * yet named by your identity's key now. Signed in the act, and said after it in every workspace here, your settings
+   * among them, where each device finds its own (self.ts) and says it in its other workspaces. Whatever the act: the
+   * signer signs each only with the device's word inside, so it asks nothing of its own. How many were named.
+   */
+  async nameXwings(p: Person): Promise<number> {
+    const given = this.p.peerOptions().person;
+    if (given === null || p.id !== (given ?? (await this.p.keys.readPerson()))?.id) return 0;
+    const stored = await this.p.you()?.keys().catch(() => null);
+    if (!stored) return 0;
+    const [mine, stated] = await Promise.all([this.yourKeysNow(), this.yourBoxesNow()]);
+    const self = (await this.p.keys.signingKey()).publicKey.toString('hex');
+    const pk = p.publicKey.toString('hex');
+    const named: XwingStatement[] = [];
+    for (const [key, b] of Object.entries(stored.boxes)) {
+      if (key === self || !b.xwing || !b.xwingProof || !mine?.has(key) || !stated?.get(key)?.has(b.box) || !xwingWordHolds(key, b.xwing, b.xwingProof)) continue;
+      const had = (await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.xwingSaid(key, b.xwing!).catch(() => null) ?? null))).filter((s) => s?.person === p.id);
+      if (had.some((s) => s!.personKey === pk)) continue;
+      named.push(nameXwing(p, key, b.xwing, b.xwingProof, Math.max(0, ...had.map((s) => s!.n))));
+    }
+    if (!named.length) return 0;
+    // Said after: the act may hold a workspace's turn (its serial), which saying a record waits for.
+    void (async () => {
+      for (const s of named) await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.xwingNamed(s).catch((e: Error) => this.p.log(`a device’s X-Wing key: ${e.message}`))));
+      this.p.log(`your identity named ${named.length} device${named.length === 1 ? '’s' : 's’'} X-Wing key${named.length === 1 ? '' : 's'} (0753)`);
+    })();
+    return named.length;
   }
 
   /**

@@ -465,7 +465,19 @@ export async function identityKey(p: Person): Promise<SigningKey> {
   // This device's own vouch made as the identity is now (its key, its name), while the key is held for the act (vouchOwn).
   await vouchOwn(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s own vouch not kept: ${e.message}`));
   await nameOwnXwing(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s X-Wing key not named: ${e.message}`));
+  for (const named of whileHeld) await named(p).catch((e: Error) => ks.log(`identity: devices’ X-Wing keys not named: ${e.message}`));
   return { publicKey: p.publicKey };
+}
+
+/**
+ * What else is said while the identity's key is held for an act, whatever the act (0753): your devices' X-Wing keys
+ * named (hub-person.ts, nameXwings), which the signer signs only with each device's own word for its key. Each hub adds
+ * its own, and takes it away as it closes.
+ */
+const whileHeld = new Set<(p: Person) => Promise<void>>();
+export function whileIdentityHeld(f: (p: Person) => Promise<void>): () => void {
+  whileHeld.add(f);
+  return () => whileHeld.delete(f);
 }
 
 /** `p`, its key in hand for the act in hand (identityKey: held by the signer for it), for what signs at once (vouchFor, moveOffer…). */

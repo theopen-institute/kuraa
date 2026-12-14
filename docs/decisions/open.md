@@ -8,10 +8,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-252 not decided and 380 left for later, in 285 records.
+254 not decided and 380 left for later, in 286 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
-- [Formats and files](#formats-and-files): 62
+- [Formats and files](#formats-and-files): 64
 - [Reading and research](#reading-and-research): 92
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
@@ -271,6 +271,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0683-word-files-in-fixed-colours-and-drawn-as-typed.md#not-done)):
 
 - A table with joined cells kept as a table: the editor's tables have no spans (0159).
+
+### [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) Office documents drawn as printed, in their own fonts
+
+*Not decided* ([Not decided](0765-office-documents-drawn-as-printed-in-their-own-fonts.md#not-decided)):
+
+- Whether a person may turn the fetching from Google Fonts off.
+- Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here.
 
 ## Reading and research
 

@@ -278,6 +278,8 @@ export const settingsStrings = {
     fetched: 'Fetched when opened',
     letGo: message('{name}: {count, plural, one {# past version} other {# past versions}} ({size}) fetched when opened', 'name', 'count', 'size'),
     comingBack: message('{name}: {count, plural, one {# past version} other {# past versions}} ({size}) being fetched back', 'name', 'count', 'size'),
+    opened: message('{name}: {count, plural, one {# past version} other {# past versions}} you opened lately ({size}) kept here, each for 30 days after you last opened it', 'name', 'count', 'size'),
+    letGoOpened: 'Let them go now',
     failed: message('Could not change it: {why}', 'why'),
   }, 'pastVersions'),
 

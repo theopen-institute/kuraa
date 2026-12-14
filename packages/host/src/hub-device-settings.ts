@@ -13,14 +13,17 @@ import type { SerialQueue } from './serial.js';
 import type { HubOptions } from './hub.js';
 import type { KeptHost } from './index.js';
 import type { YouKeeper } from './youStore.js';
-import { letGoListFor, setPastVersionsFetched } from './letGo.js';
+import { letGoListFor, openedListFor, setPastVersionsFetched } from './letGo.js';
 
 /** Past versions of large files on this device (0756), as Settings › Host shows them. */
 export interface PastVersions {
   /** Fetched when opened (let go of where a whole copy proves it holds them); else kept on this device. */
   fetched: boolean;
-  /** Each workspace open: what this device let go of (whole copies are said in its Health alone, 0756). */
-  workspaces: { id: string; name: string; versions: number; bytes: number }[];
+  /**
+   * Each workspace open: what this device let go of (whole copies are said in its Health alone, 0756), and what it
+   * fetched when opened and keeps as in a cache (`opened`, 0769).
+   */
+  workspaces: { id: string; name: string; versions: number; bytes: number; opened: { versions: number; bytes: number } }[];
 }
 
 /** What a device's settings are given of the hub that keeps them. */
@@ -53,8 +56,10 @@ export class DeviceSettings {
   async pastVersions(): Promise<PastVersions> {
     const workspaces: PastVersions['workspaces'] = [];
     for (const [id, { host }] of this.p.hosts) {
-      const all = await letGoListFor(await host.git.gitDir()).entries().catch(() => []);
-      workspaces.push({ id, name: host.name, versions: all.length, bytes: all.reduce((n, [, item]) => n + item.size, 0) });
+      const gitDir = await host.git.gitDir();
+      const all = await letGoListFor(gitDir).entries().catch(() => []);
+      const opened = await openedListFor(gitDir).held().catch(() => ({ versions: 0, bytes: 0 }));
+      workspaces.push({ id, name: host.name, versions: all.length, bytes: all.reduce((n, [, item]) => n + item.size, 0), opened });
     }
     return { fetched: this.fetched(), workspaces };
   }
@@ -67,6 +72,20 @@ export class DeviceSettings {
     const store = this.p.o.settings;
     await this.p.serial(() => store.save({ ...store.saved, pastVersions: parsed.data.fetched ? 'fetched' : 'kept' }));
     setPastVersionsFetched(parsed.data.fetched);
+    return this.pastVersions();
+  }
+
+  /**
+   * The versions a workspace fetched when they were opened let go of now (0769), not 30 days after each was last
+   * opened: none kept as opened, and a round of letting go run at once (a version no whole copy proves it holds stays).
+   */
+  async letGoOpened(given: unknown): Promise<PastVersions> {
+    const parsed = z.object({ workspace: z.string().max(200) }).safeParse(given);
+    if (!parsed.success) throw new HttpError(400, 'Say which workspace.');
+    const kept = this.p.hosts.get(parsed.data.workspace);
+    if (!kept) throw new HttpError(404, 'That workspace is not open on this device.');
+    await openedListFor(await kept.host.git.gitDir()).clear();
+    await kept.host.peers?.node.pastVersionsRound();
     return this.pastVersions();
   }
 

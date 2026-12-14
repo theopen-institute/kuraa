@@ -156,6 +156,8 @@ export class GitTransfer {
    * other refs, so the two never touch the same ones.
    */
   fetchData(remote: string): Promise<boolean> {
+    // None on a server of a sealed workspace, which carries them sealed (0757).
+    if (this.ctx.branchesWithheld()) return Promise.resolve(true);
     return this.queueFetch(remote, [dataRefspec(remote)]);
   }
 

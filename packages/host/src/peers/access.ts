@@ -8,6 +8,7 @@ import { SPACES } from '../spaces.js';
 import type { Capability, Policy } from './policy.js';
 import type { Identity } from './identity.js';
 import { PEER_SPACES } from './transfer.js';
+import { DATA } from './data.js';
 import { BACKUP_PACKS, PACKS, SEALED_SPACES } from './sealedPacks.js';
 
 /** What the access cache reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
@@ -99,7 +100,7 @@ export class Access {
    * Refs a device may not fetch (0066): every space but those its person may
    * read, every other device's spaces as fetched here, and the pack logs kept
    * for personal backups (0073, step 4c); and to a server of a sealed workspace, the workspace's branches, what was
-   * fetched of others' and HEAD (0757: withholdsBranches). Git sends nothing
+   * fetched of others', HEAD and the devices' shelves (0757: withholdsBranches). Git sends nothing
    * that only hidden refs reach, and takes no want for what it did not show.
    */
   hiddenRefs(device: string): string[] {
@@ -108,7 +109,7 @@ export class Access {
     if (!a) return hidden;
     const person = a.personOf.get(device) ?? null;
     for (const id of a.policy.spaces.keys()) if (a.policy.mayRead(person, id)) hidden.push(`!${SPACES}${id}/`);
-    if (this.withholdsBranches(device)) hidden.push('refs/heads/', 'refs/remotes/', 'refs/tags/', 'HEAD');
+    if (this.withholdsBranches(device)) hidden.push('refs/heads/', 'refs/remotes/', 'refs/tags/', 'HEAD', DATA);
     return hidden;
   }
 

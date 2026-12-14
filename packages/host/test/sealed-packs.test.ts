@@ -190,6 +190,31 @@ describe('the workspace’s own history sealed (0757, step 1)', () => {
     expect(taken.taken).toBeGreaterThan(0);
   }, 150_000);
 
+  it('in a sealed workspace each device’s shelf goes in its log of the everyone-space, and the others take it from there, not fetched in the clear (step 4)', async () => {
+    // Neither branches nor shelves fetched by plain git: they come by the sealed packs or not at all.
+    const sealedOnly = { net: { spacesSealedOnly: true, branchesSealedOnly: true } };
+    const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
+    const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await until(async () => (await policyOf(b)).sealed, 30_000, 'the workspace sealed on Bo’s device');
+    const everyone = (await policyOf(a)).everyone;
+    const heron = a.host.shelves.shelf('heron', 1024 * 1024);
+    b.host.shelves.shelf('heron', 1024 * 1024);
+    const adaKey = a.host.peers!.node.myKey;
+    const ref = `refs/kuraa/data/heron/${adaKey}`;
+
+    // Ada's device publishes to its shelf: in her next pack of the everyone-space, sealed.
+    expect(await heron.publish([{ path: 'seen.txt', content: Buffer.from('The heron came back at dusk.\n') }])).toBeTruthy();
+    const packed = () => (logsOf(dirA).mine[everyone] as { data?: Record<string, string> } | undefined)?.data?.[`heron/${adaKey}`];
+    await until(() => !!refOr(dirA, ref) && packed() === refOr(dirA, ref), 30_000, 'Ada’s shelf in her log of the everyone-space');
+    // Bo's device takes it from there: the same commit, read as hers; nothing of it fetched in the clear.
+    await until(() => refOr(dirB, ref) === refOr(dirA, ref), 30_000, 'Ada’s shelf on Bo’s device, from her sealed packs');
+    expect(git(dirB, 'show', `${ref}:seen.txt`)).toContain('heron');
+    expect(git(dirB, 'for-each-ref', 'refs/kuraa/fetched/')).toBe('');
+    const store = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs');
+    expect(holds(store, Buffer.from('heron came back'))).toBe(false);
+  }, 150_000);
+
   it('in a sealed workspace each member’s device seals the workspace’s branches in a log of the everyone-space, which the others take in', async () => {
     const { a, b, dirA, dirB } = await pair();
     const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();

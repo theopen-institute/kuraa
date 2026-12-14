@@ -704,6 +704,7 @@ export class PeerNode {
       // And any person's device that keeps the full history, of the spaces its person does not read (step 6).
       carriesForOthers: () => !!this.access.policy?.sealed && !this.access.isServerDevice(this.myKey) && !(this.o.currentContent ?? !programsHere()),
       signingKeyOf: (device) => this.identity.signingKeyOf(device),
+      myKey: () => this.myKey,
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({
@@ -1601,8 +1602,9 @@ export class PeerNode {
         this.refsUnsaid.add(link);
         continue;
       }
-      // No branches to a server of a sealed workspace, which carries them sealed (0757).
-      if (link.accepted) link.send({ type: 'refs', heads: this.access.withholdsBranches(link.key) ? {} : heads, data, spaces: await this.access.spaceHeads(link.key, listed) });
+      // No branches nor shelves to a server of a sealed workspace, which carries them sealed (0757).
+      const withheld = this.access.withholdsBranches(link.key);
+      if (link.accepted) link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.access.spaceHeads(link.key, listed) });
       else if (!link.closed) this.refsUnsaid.add(link);
     }
     // Phones away that lack them, woken (0400): not one connected now (told just now), nor one out of the workspace.
@@ -1621,7 +1623,8 @@ export class PeerNode {
     await link.said;
     const [heads, data] = await Promise.all([this.heads(), this.dataRefs()]);
     if (link.closed || this.removedKeys.has(link.key)) return;
-    link.send({ type: 'refs', heads: this.access.withholdsBranches(link.key) ? {} : heads, data, spaces: await this.access.spaceHeads(link.key) });
+    const withheld = this.access.withholdsBranches(link.key);
+    link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.access.spaceHeads(link.key) });
   }
 
   /** Tell every connected device something. */

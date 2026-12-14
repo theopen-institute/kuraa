@@ -11,6 +11,7 @@
 // trust: between two devices that merge differently (another version of
 // kuraa), only the one with the lower key makes the merges, and the other
 // takes them.
+import type { Held } from '../selfWrites.js';
 import type { WakeAddress } from './wake.js';
 // Of the host, its type alone (0601): what it passes on is taken where it is made, so the peer layer brings nothing of
 // the host's own (its formats, session server, HTTP server, hub) with it.
@@ -210,6 +211,8 @@ export interface PeersStatus {
   tooLarge?: string;
   /** How far the workspace's policy has settled here (0504); null with no base yet. */
   settling: Settling | null;
+  /** Records this device made too many of lately, by kind, held back (0745: selfWrites.ts). */
+  writesHeld: Held[];
 }
 
 /** A device's kuraa beside this one's, from the protocol it speaks; null: the same, or not known. */
@@ -864,6 +867,7 @@ export class Peers {
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
       settling: this.node.settling,
+      writesHeld: this.node.identity.writes.list(),
     };
   }
 

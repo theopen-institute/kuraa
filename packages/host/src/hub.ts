@@ -1507,6 +1507,7 @@ export class Hub {
         // Your settings, for the features' parts for you (0417 §4).
         // With what the server keeping your identity sets for you laid over them (0699).
         yourSettings: () => this.yoursSet(),
+        settingsHeld: () => this.you?.held.list() ?? [],
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
         ...(this.o.settings && this.owner && !this.o.server ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
       });

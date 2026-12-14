@@ -6,6 +6,7 @@
 // One process on a computer holds it (a lock beside it): the desktop app and `pnpm host` both keep it, so whichever
 // starts first does, and the other reads it as that one keeps it (0582), until it can take it. `pnpm dev` only ever
 // reads it (`readOnly`): its branch's code changes nothing your other computers take.
+import { HeldWrites, WriteCounter } from './selfWrites.js';
 import { readThemeFont, readThemes, removeTheme, saveTheme, type YourTheme } from './your-themes.js';
 import { existsSync, unwatchFile, watchFile } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
@@ -136,6 +137,12 @@ export class YouKeeper {
   /** One opening at a time. */
   private opening: Promise<void> = Promise.resolve();
   private retry: ReturnType<typeof setInterval> | undefined;
+  /**
+   * What your settings commit by themselves (0745): which workspaces your computers hold (a thousand commits a minute
+   * once, 0737's day), what your computers write signed, a new key asked for; held back past the most in an hour.
+   */
+  readonly held = new HeldWrites((m) => this.o.log(m));
+  private readonly byItself = new WriteCounter(this.held, 'your settings');
   /** The file as last read, to tell a change; and what stops watching the store's refs. */
   private lastText = '';
   private unwatch: (() => void) | null = null;
@@ -361,13 +368,14 @@ export class YouKeeper {
    * A change written into your store and committed at once, where it changes anything: on a computer of yours, each
    * setting it changes signed by this computer (0673). Whether it changed anything.
    */
-  private async write(r: KeptHost, fn: (before: string) => string, message: string): Promise<boolean> {
+  private async write(r: KeptHost, fn: (before: string) => string, message: string, byItself?: string): Promise<boolean> {
     const signing = this.o.said && !this.o.serverDevice ? await this.o.said.signing() : null;
     return r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
       let after = fn(before);
       if (after === before) return false;
+      if (byItself) this.byItself.count(byItself);
       if (signing) after = entriesText(signChanged(before, after, signing));
       await writeAtomic(file, after);
       await r.host.commitPaths([YOU_FILE], message);
@@ -468,7 +476,7 @@ export class YouKeeper {
     const r = this.running;
     if (!r) throw this.notKept();
     // On a server device, what it says of the workspaces it holds (0583), as it is: taken by your computers as a server device's word (0673).
-    await this.write(r, (before) => changeWorkspaces(before, change, Date.now()), 'Change which workspaces your computers know of');
+    await this.write(r, (before) => changeWorkspaces(before, change, Date.now()), 'Change which workspaces your computers know of', 'workspaces');
   }
 
   /** The servers paired with you (0442), sealed, by key; null where this host does not keep your settings. Only those a computer of yours said (0661). */
@@ -535,6 +543,7 @@ export class YouKeeper {
       }
       await keepTaken(t.kept, owner, person);
       if (after === before) return;
+      this.byItself.count('signing');
       await writeAtomic(file, after);
       await r.host.commitPaths([YOU_FILE], 'Sign what your computers write in your settings');
     });
@@ -566,6 +575,7 @@ export class YouKeeper {
       const k = readKeys(before);
       const was = k.anew && !(k.current && k.current.at > k.anew.at) ? k.anew.except : [];
       const at = Math.max(Date.now(), (k.anew?.at ?? 0) + 1);
+      this.byItself.count('key-asked');
       await writeAtomic(file, changeKeys(before, { anew: { except: [...new Set([...was, ...named])], at } }, at));
       await r.host.commitPaths([YOU_FILE], 'Ask your computers for a new settings key');
     });

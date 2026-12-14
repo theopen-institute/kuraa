@@ -19,6 +19,7 @@ import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
+import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import { foundedState } from './start.js';
 import { together, type Cut } from './cuts.js';
 import { policyEntry, readRecord, recordKey, signRecord, type MemberRecord, type RecordKind } from './records.js';
@@ -1184,12 +1185,29 @@ export class Identity {
     return this.serial(() => this.decideNow(kind, subject, extra));
   }
 
-  /** decide, in turn already (serial). */
+  /**
+   * decide, in turn already (serial). Every record this device makes comes through here, those it makes by itself as
+   * much as those its person asks for, so the rules for writing by itself are kept here (0745): a record saying just
+   * what this device's latest of its kind says is not made again (the one there returned); and past the most of its
+   * kind in an hour (selfWrites.ts), counted from the records, none is made, said once (HeldBack). A write made because
+   * of what this device works out must also take its own reason away, or the next reading makes it again: that is for
+   * each place that writes, which the limit only stops.
+   */
   private async decideNow(kind: RecordKind, subject: string, extra: Decided = {}): Promise<MemberRecord> {
     const ws = await this.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     if (this.unapplied) await this.reconcileNow();
-    const r = signRecord({ kind, workspace: ws.id, subject, ...extra }, await this.deviceKey());
+    const key = await this.deviceKey();
+    const self = key.publicKey.toString('hex');
+    const ours = (await this.records()).filter((r) => r.workspace === ws.id && r.by === self);
+    const mine = ours.filter((r) => r.kind === kind);
+    const last = (list: MemberRecord[]) => list.reduce<MemberRecord | null>((a, r) => (!a || r.at > a.at ? r : a), null);
+    const latest = last(mine);
+    // Nothing else said of it since (a vouch, its key revoked, vouched for again: the last one counts).
+    if (latest && sameSaying(latest, { kind, workspace: ws.id, subject, ...extra }) && last(ours.filter((r) => r.subject === subject)) === latest) return latest;
+    const since = Date.now() - WITHIN_MS;
+    this.writes.check(kind, mine.filter((r) => r.at >= since).length, 'peers');
+    const r = signRecord({ kind, workspace: ws.id, subject, ...extra }, key);
     await this.store.keepRecord(r);
     await this.applyOrLater(r, { rethrow: true });
     const order = this.baseWriter && BASE_KINDS.has(kind) ? await this.baseWriter([r]) : null;
@@ -1197,6 +1215,12 @@ export class Identity {
     await this.syncRemotesOrLater();
     return r;
   }
+
+  /** Kinds of record this device made too many of lately, held back (0745): what Settings says. */
+  readonly writes = new HeldWrites((m) => this.log?.(m));
+
+  /** Where what this device holds back is said: the node's log, once it is started. */
+  log: ((message: string) => void) | null = null;
 
   /** Records from another device, each taken as records.ts (judge) says, until no more can be; those taken (intake.ts). */
   takeRecords(list: unknown[]): Promise<MemberRecord[]> {
@@ -1323,3 +1347,14 @@ export class Identity {
     return this.settings.setHeldBack(keys);
   }
 }
+
+/** What a record says, apart from who signed it, when, and its signature: canonical JSON, keys sorted, nothing undefined. */
+function saying(r: Record<string, unknown>): string {
+  const skip = new Set(['v', 'by', 'at', 'sig']);
+  const canon = (v: unknown): unknown => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, canon(x)])) : v);
+  return JSON.stringify(canon(Object.fromEntries(Object.entries(r).filter(([k]) => !skip.has(k)))));
+}
+
+/** Whether a record made now would say just what `r` says (0745). */
+const sameSaying = (r: MemberRecord, now: Record<string, unknown>): boolean => saying(r as unknown as Record<string, unknown>) === saying(now);
+

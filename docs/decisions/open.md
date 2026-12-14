@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-247 not decided and 371 left for later, in 280 records.
+247 not decided and 373 left for later, in 282 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 68
+- [Sync, history and backups](#sync-history-and-backups): 70
 - [Identity, keys and permissions](#identity-keys-and-permissions): 44
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
@@ -1360,6 +1360,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0741-the-workspace-shown-opened-first.md#later)):
 
 - The half second before the page is drawn: the app's start and the host's (not yet measured), the page's own code.
+
+### [0744](0744-a-device-that-settles-writes-once.md) A device that settles writes once, not each time it opens
+
+*Later* ([Later](0744-a-device-that-settles-writes-once.md#later)):
+
+- The copies already in the bases stay, as the loops' bases do (0731): letting go of what the order holds twice is for every device at once, by a rule on record (0747).
+
+### [0745](0745-what-kuraa-writes-by-itself.md) What Kuraa writes by itself, held to one set of rules
+
+*Later* ([Later](0745-what-kuraa-writes-by-itself.md#later)):
+
+- A test of two devices that disagree (one pinned where the other is not, one counted out where the other counts it in), failing where either keeps writing: the two-device test of 0731 is one such case.
 
 ## Identity, keys and permissions
 

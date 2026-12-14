@@ -212,6 +212,11 @@ export type PeersInfo =
        * (ms since 1970) nothing more has (null: all have), and whether it has stopped for good. Null with none yet.
        */
       settling?: { settled: number; of: number; unmovedSince: number | null; stopped: boolean; heldBack?: 'often' | 'uncounted' } | null;
+      /**
+       * What this computer made too much of by itself lately, and holds back (0745): of this workspace's shared records,
+       * by kind, or of your settings (`settings`); how many in the hour before, and since when (ms since 1970).
+       */
+      writesHeld?: { kind: string; made: number; since: number; settings?: true }[];
     };
 
 /** Who may change a file (0066): whether you may, and the rule that says so. */

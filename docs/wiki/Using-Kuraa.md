@@ -774,7 +774,7 @@ drawn by pdf.js, its text there to select and copy; it is shown, never changed
 width, Find) are in a bar at the top of its pane, where a document's formatting bar is, between Back and Forward and its
 ⋯ menu, drawn as that bar is; an image's, a book's and an office document's are there too, the same way, and each has the
 ⋯ menu a document has, with what applies to a file: **Open in…**, the shortcuts, Delete
-([decision 0763](../decisions/0763-a-shown-files-bar-where-the-formatting-bar-is.md)). Where comments are on, text selected in it is
+([decision 0764](../decisions/0764-a-shown-files-bar-where-the-formatting-bar-is.md)). Where comments are on, text selected in it is
 **highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
 ([decision 0202](../decisions/0202-highlights-and-comments-on-pdfs.md)); the speech bubble at its foot opens the Comments panel,

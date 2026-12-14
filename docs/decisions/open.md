@@ -1030,9 +1030,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Tried on a phone: the bar under the keyboard, and the blank page on coming back, as the tester saw them.
 
-### [0763](0763-a-shown-files-bar-where-the-formatting-bar-is.md) A shown file's bar where the formatting bar is
+### [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) A shown file's bar where the formatting bar is
 
-*Not decided* ([Not decided](0763-a-shown-files-bar-where-the-formatting-bar-is.md#not-decided)):
+*Not decided* ([Not decided](0764-a-shown-files-bar-where-the-formatting-bar-is.md#not-decided)):
 
 - Whether a shown file's bar fades while typing in it (an office document), as the formatting bar does where the person keeps it so (0525): that setting is the editor's own, which the shell does not read.
 - The features' entries in a shown file's ⋯ menu (Read aloud's panel beside a PDF, 0254): `shell.menus` gives an entry a document's context; a file's would be an addition to that point.

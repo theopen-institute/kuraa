@@ -43,7 +43,7 @@ test('an office document offers to download LibreOffice where it is not on this 
   const doc = page.getByTestId('shown-file');
   await expect(doc.getByTestId('office-download')).toBeVisible();
   await expect(doc.getByTestId('office-download')).toHaveText(/Download LibreOffice \(about \d+ MB\)/);
-  // Shown, not opened as text: no editor; its ⋯ menu a file's (0763).
+  // Shown, not opened as text: no editor; its ⋯ menu a file's (0764).
   await expect(page.getByTestId('editor')).toHaveCount(0);
   await expect(page.getByTestId('document-menu-button')).toBeVisible();
   expect(readFileSync(join(E2E.dir, path)).equals(tinyDocx('The harbour at low tide'))).toBe(true);

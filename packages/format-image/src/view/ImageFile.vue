@@ -33,7 +33,7 @@ const props = defineProps<{ ctx: FormatViewContext }>();
 
 /** A Lucide icon, as the formatting bar draws its own (0396). */
 const Icon: FunctionalComponent<{ node: IconNode }> = (p) => make('svg', { class: 'format-image-bar-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, p.node.map(([tag, attrs]) => make(tag, attrs)));
-/** Where its bar is (0763): the pane's band, as a document's formatting bar is; else over its own top, with its name. */
+/** Where its bar is (0764): the pane's band, as a document's formatting bar is; else over its own top, with its name. */
 const band = shallowRef<HTMLElement | null>(null);
 onMounted(() => (band.value = props.ctx.top?.() ?? null));
 
@@ -162,7 +162,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="format-image-file" data-testid="image-file">
-    <!-- Its bar (0763): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
+    <!-- Its bar (0764): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
          is; else over its own top, with its name. -->
     <Teleport :to="band ?? 'body'" :disabled="!band">
     <div :class="['format-image-bar', { 'format-image-bar-top': band }]" role="toolbar" :aria-label="S.bar" data-testid="image-file-bar">

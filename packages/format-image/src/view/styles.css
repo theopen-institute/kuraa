@@ -1,6 +1,6 @@
 /* The image format's look (0426 step 6, 0428 §5): its view's, its page half's `styles`; every class format-image-…. */
 .format-image-file { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
-/* Its bar (0763), drawn as the formatting bar over a document's text is (0396): Lucide's icons, quiet until pointed at,
+/* Its bar (0764), drawn as the formatting bar over a document's text is (0396): Lucide's icons, quiet until pointed at,
    the zoom that is chosen shaded, dividers between their groups. Over its own top, with its name, where it has no band;
    in the pane's band (FormatViewContext.top) as the formatting bar is there: centred on the surface, clear of Back,
    Forward and ⋯ (--format-bar-start, --format-bar-end), wrapping where the pane is narrow. */

@@ -86,7 +86,7 @@ export function useShownFiles(ctx: ShownFilesContext) {
       const view = ctx.views()[t.id]!;
       const host = ctx.api();
       m = (element) => {
-        // The pane's top band (0763), where the view puts its bar as the editor puts the formatting bar (0396); the view's
+        // The pane's top band (0764), where the view puts its bar as the editor puts the formatting bar (0396); the view's
         // own element under it, and over that a layer for features to draw in (0202: a bar by the selection).
         const band = document.createElement('div');
         band.className = 'format-bar-place shown-file-band';
@@ -109,7 +109,7 @@ export function useShownFiles(ctx: ShownFilesContext) {
           request: (method, route, o) => host.formatRequest(t.id, method, route, { ...o, by: ctx.person() }),
           // Where its tab left it (0214: a PDF's page and zoom), and where it is now, kept with the tab.
           ...(tab ? { place: ctx.placeOf(tab), keep: (place: unknown) => ctx.keepPlace(tab, place) } : {}),
-          // Its bar in the pane's band (0763). Open in… (0527) is the ⋯ menu's now, as a document's is: not given.
+          // Its bar in the pane's band (0764). Open in… (0527) is the ⋯ menu's now, as a document's is: not given.
           top: () => band,
           // Its places, once it names them: each feature in use that acts on such a file started on it.
           offer: (places) => {

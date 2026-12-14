@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0527]
 ---
-# 0763 · A shown file's bar where the formatting bar is
+# 0764 · A shown file's bar where the formatting bar is
 
 > Asked by the owner (2026-12-14), of a PDF open in its pane: *"PDF top bars are interfering with the standard display,
 > and we lose the ... menu. Is this necessary? Is there a way to keep pdf-specific viewer functionality while

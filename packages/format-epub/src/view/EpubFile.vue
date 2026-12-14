@@ -44,7 +44,7 @@ const props = defineProps<{ ctx: FormatViewContext }>();
 
 /** A Lucide icon, as the formatting bar draws its own (0396). */
 const Icon: FunctionalComponent<{ node: IconNode }> = (p) => make('svg', { class: 'format-epub-bar-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, p.node.map(([tag, attrs]) => make(tag, attrs)));
-/** Where its bar is (0763): the pane's band, as a document's formatting bar is; else over its own top, with its title. */
+/** Where its bar is (0764): the pane's band, as a document's formatting bar is; else over its own top, with its title. */
 const band = shallowRef<HTMLElement | null>(null);
 onMounted(() => (band.value = props.ctx.top?.() ?? null));
 
@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="root" class="format-epub-file" data-testid="epub-file" :data-scheme="scheme" :data-marked="marked" @keydown="key">
-    <!-- Its bar (0763): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
+    <!-- Its bar (0764): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
          is; else over its own top, with the book's title. -->
     <Teleport :to="band ?? 'body'" :disabled="!band">
     <div :class="['format-epub-bar', { 'format-epub-bar-top': band }]" role="toolbar" :aria-label="S.bar" data-testid="epub-file-bar">

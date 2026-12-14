@@ -7,7 +7,7 @@
 // Export…, the code session's: 0082, 0092; Publish…: 0328); Save version; and the way to its
 // settings (Settings › Document, where its permissions are too: 0646), Open in… another app (0527) and the Markdown
 // and shortcuts sheet; Delete… last, apart (0374: also in the file tree's menu, and not offered
-// to someone who may not change it); below them, its words and when it was last saved. A file shown as it is (0763: a
+// to someone who may not change it); below them, its words and when it was last saved. A file shown as it is (0764: a
 // PDF, an office document) has the same menu with what is a file's: Open in…, the shortcuts, Delete…. What is done at a
 // place in its text (Find, a table, the next conflict, a split) is not here but
 // at its keys, and the structure of documents in the file tree's menus (0192). Each item says its
@@ -29,7 +29,7 @@ import type { MenuLine } from './commands.js';
 const props = defineProps<{
   /** What the open file is called: its title, or its filename. */
   name: string | null;
-  /** The document's type; null for a file shown as it is (0763: a PDF), whose menu has what is a file's alone. */
+  /** The document's type; null for a file shown as it is (0764: a PDF), whose menu has what is a file's alone. */
   type: DocumentType | null;
   status: RoomStatus | null;
   showSource: boolean;
@@ -117,7 +117,7 @@ const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)
  */
 const groups = computed<Item[][]>(() => {
   const view: Item[] = [];
-  // A file shown as it is (0763) is seen one way, by its own view: no Source, no formatting bar.
+  // A file shown as it is (0764) is seen one way, by its own view: no Source, no formatting bar.
   if (props.type && !layout.value) view.push({ label: S.menu.source, checked: props.showSource, testid: 'toggle-source', run: () => then(() => emit('toggleSource')) });
   // The formatting bar over the text (0396), on a computer: a touch screen has its own at the foot while typing.
   if (props.type && !layout.value && !coarse) view.push({ label: S.menu.formatBar, checked: !!props.formatBar, testid: 'toggle-format-bar', run: () => then(() => emit('toggleFormatBar')) });

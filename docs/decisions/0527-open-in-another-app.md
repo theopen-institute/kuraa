@@ -5,7 +5,7 @@ area: interface
 # 0527 · Open in another app
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0763](0763-a-shown-files-bar-where-the-formatting-bar-is.md).
+> Changed by [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-08): *"can we create "open in" dialogs for documents being viewed (on both desktop and

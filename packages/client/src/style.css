@@ -1417,7 +1417,7 @@ button.device-tag:disabled { cursor: progress; }
 .folder-view-pane > .folder-view { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
 /* A file shown as it is (0198: a PDF), by its format's view: the whole pane, the view scrolling itself. */
 .shown-file-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
-/* Its band (0763), where its view puts its bar as the editor puts the formatting bar (FormatViewContext.top): a row high
+/* Its band (0764), where its view puts its bar as the editor puts the formatting bar (FormatViewContext.top): a row high
    even before the view has put it there (or where a view puts none), so Back, Forward and ⋯ are never over the file. */
 .shown-file > .shown-file-band { min-height: var(--row-h); }
 .app.page-alone .shown-file > .shown-file-band { min-height: 0; }

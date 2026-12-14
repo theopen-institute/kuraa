@@ -61,7 +61,7 @@ const props = defineProps<{ ctx: FormatViewContext }>();
 
 /** A Lucide icon, as the formatting bar draws its own (0396). */
 const Icon: FunctionalComponent<{ node: IconNode }> = (p) => make('svg', { class: 'format-office-bar-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, p.node.map(([tag, attrs]) => make(tag, attrs)));
-/** Where its bar is (0763): the pane's band, as a document's formatting bar is; else over its own top. */
+/** Where its bar is (0764): the pane's band, as a document's formatting bar is; else over its own top. */
 const band = shallowRef<HTMLElement | null>(null);
 onMounted(() => (band.value = props.ctx.top?.() ?? null));
 
@@ -916,7 +916,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="format-office-document" data-testid="office-document">
     <template v-if="phase === 'open'">
-    <!-- Its bar (0763): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
+    <!-- Its bar (0764): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
          is (Lucide's icons, quiet until pointed at, each named in its tooltip); whether it is saved last, quietly. -->
     <Teleport :to="band ?? 'body'" :disabled="!band">
     <div :class="['format-office-bar', { 'format-office-bar-top': band }]" role="toolbar" :aria-label="S.bar" data-testid="office-bar">

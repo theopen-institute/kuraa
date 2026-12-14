@@ -26,13 +26,13 @@ test('a PDF of the workspace opens from the file list and is shown, not edited',
   await row.click();
   const shown = page.getByTestId('shown-file');
   const pdf = shown.getByTestId('pdf-view');
-  // Its bar in the pane's band (0763), as a document's formatting bar is: its pages, no name of its own (the tab says it).
+  // Its bar in the pane's band (0764), as a document's formatting bar is: its pages, no name of its own (the tab says it).
   await expect(shown.getByTestId('shown-file-band').getByTestId('pdf-bar')).toBeVisible();
   await expect(shown.getByTestId('pdf-pages')).toHaveText('1 page');
   await expect(shown.locator('.format-pdf-title')).toHaveCount(0);
   await expect(pdf.getByTestId('pdf-page:1').locator('canvas')).toBeVisible();
   await expect(pdf.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('Tidal flats in winter');
-  // Shown, not edited: no editor, no word of a kind of file it does not know; its ⋯ menu a file's (0763), without a
+  // Shown, not edited: no editor, no word of a kind of file it does not know; its ⋯ menu a file's (0764), without a
   // document's Source or settings.
   await expect(page.getByTestId('editor')).toHaveCount(0);
   await expect(page.getByText('Kuraa cannot open')).toHaveCount(0);

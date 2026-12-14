@@ -64,7 +64,7 @@ const props = defineProps<{
   /** Put over each page as it is drawn (FormatViewContext.layer): the page, an element over it, its size in points, its scale and its share of the selection; returns how to take it away. */
   layer?: (page: PageLayer) => (() => void) | void;
   /**
-   * The pane's top band (FormatViewContext.top, 0763), where its bar goes, as a document's formatting bar does; without
+   * The pane's top band (FormatViewContext.top, 0764), where its bar goes, as a document's formatting bar does; without
    * one (a file shown in a component's page), its bar over its own top, with its name.
    */
   top?: () => HTMLElement | null;
@@ -84,7 +84,7 @@ const emit = defineEmits<{
 
 /** A Lucide icon, as the formatting bar draws its own (0396). */
 const Icon: FunctionalComponent<{ node: IconNode }> = (p) => h('svg', { class: 'format-pdf-bar-icon', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, p.node.map(([tag, attrs]) => h(tag, attrs)));
-/** Where its bar is: the pane's band (0763), once it is mounted; else over its own top. */
+/** Where its bar is: the pane's band (0764), once it is mounted; else over its own top. */
 const band = shallowRef<HTMLElement | null>(null);
 onMounted(() => (band.value = props.top?.() ?? null));
 
@@ -723,7 +723,7 @@ const step = (by: number) => {
 
 <template>
   <div class="format-pdf-view" data-testid="pdf-view" @keydown="viewKey">
-    <!-- Its bar (0763): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
+    <!-- Its bar (0764): in the pane's band where it has one, as a document's formatting bar is (0396), and drawn as that
          is: Lucide's icons, quiet until pointed at, each named in its tooltip; else over its own top, with its name. -->
     <Teleport :to="band ?? 'body'" :disabled="!band">
       <div :class="['format-pdf-bar', { 'format-pdf-bar-top': band }]" role="toolbar" :aria-label="S.bar" data-testid="pdf-bar">

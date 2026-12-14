@@ -102,7 +102,7 @@ export function useWindowRow(o: WindowRowOptions) {
     if (!w) return null;
     return w.kind === 'ready' ? { label: S.app.updateReadySign, title: S.app.updateReadySignTip(w.version) } : { label: S.app.updateHeldSign, title: S.app.updateHeldSignTip(w.version) };
   });
-  /** The only pane's document, or file shown as it is (0763), where the row has its ⋯ (0564): whether its menu is open. */
+  /** The only pane's document, or file shown as it is (0764), where the row has its ⋯ (0564): whether its menu is open. */
   const rowMenu = computed(() => {
     const v = rowPane.value;
     return v && v.path && (v.type ? !v.mismatch : !!v.shownMount) && !editingSettings.value && !v.pane.viewing ? { open: v.active && !!docMenu.value } : null;

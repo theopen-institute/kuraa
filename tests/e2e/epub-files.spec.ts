@@ -65,7 +65,7 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   await expect(row.locator('svg.file-icon path')).toHaveCount(3);
   await row.click();
 
-  // The book and its bar, which is in the pane's band (0763): the book's title said by the book itself.
+  // The book and its bar, which is in the pane's band (0764): the book's title said by the book itself.
   const view = page.getByTestId('shown-file');
   await expect(view.getByTestId('epub-file-book')).toHaveAttribute('aria-label', 'The Test Voyage', { timeout: 15_000 });
   await expect.poll(() => chapterWith(page, 'The Outward Passage').then(Boolean), { timeout: 15_000 }).toBe(true);
@@ -121,7 +121,7 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   // Nor was anything on the web fetched.
   expect(outside).toEqual([]);
 
-  // Shown, not edited: no editor; its ⋯ menu a file's (0763).
+  // Shown, not edited: no editor; its ⋯ menu a file's (0764).
   await expect(page.getByTestId('editor')).toHaveCount(0);
   await expect(page.getByTestId('document-menu-button')).toBeVisible();
 

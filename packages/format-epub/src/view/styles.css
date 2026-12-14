@@ -1,6 +1,6 @@
 /* The EPUB format's look (0460, 0428 §5): its view's, its page half's `styles`; every class format-epub-…. */
 .format-epub-file { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
-/* Its bar (0763), drawn as the formatting bar over a document's text is (0396): Lucide's icons, quiet until pointed at,
+/* Its bar (0764), drawn as the formatting bar over a document's text is (0396): Lucide's icons, quiet until pointed at,
    dividers between their groups, the contents a list as the text's styles are there. One line of a height of its own,
    whatever is on it: the book under it is not laid out again as its controls come. Over its own top, with the book's
    title, where it has no band; in the pane's band (FormatViewContext.top) as the formatting bar is there: centred on the

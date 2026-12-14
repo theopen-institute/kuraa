@@ -79,7 +79,7 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   await row.click();
   const view = page.getByTestId('shown-file');
   await expect(view.getByTestId('image-file-info')).toHaveText(`3000 × 200 · PNG · ${(bytes.length / 1024).toFixed(1)} KB`);
-  // Its bar in the pane's band (0763), as a document's formatting bar is: no name of its own there (its tab says it).
+  // Its bar in the pane's band (0764), as a document's formatting bar is: no name of its own there (its tab says it).
   await expect(view.getByTestId('shown-file-band').getByTestId('image-file-bar')).toBeVisible();
   await expect(view.locator('.format-image-title')).toHaveCount(0);
   const img = view.getByTestId('image-file-img');
@@ -108,7 +108,7 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   await expect(view.getByTestId('image-file-fit')).toHaveAttribute('aria-pressed', 'true');
   await expect(view.getByTestId('image-file-zoom')).toHaveText(`${fitted}%`);
 
-  // Shown, not edited: no editor; its ⋯ menu a file's (0763); nor a document's settings in its menu.
+  // Shown, not edited: no editor; its ⋯ menu a file's (0764); nor a document's settings in its menu.
   await expect(page.getByTestId('editor')).toHaveCount(0);
   await expect(page.getByTestId('document-menu-button')).toBeVisible();
   await row.click({ button: 'right' });
@@ -178,7 +178,7 @@ test('a document’s own image opens from its bar in a tab, to be seen whole', a
 
   const view = page.getByTestId('shown-file');
   await expect(view.getByTestId('image-file-info')).toContainText('64 × 48 · PNG');
-  // Its bar in the pane's band (0763), as a document's formatting bar is: no name of its own there (its tab says it).
+  // Its bar in the pane's band (0764), as a document's formatting bar is: no name of its own there (its tab says it).
   await expect(view.getByTestId('shown-file-band').getByTestId('image-file-bar')).toBeVisible();
   await expect(view.locator('.format-image-title')).toHaveCount(0);
   // Still the document's: not listed on its own.

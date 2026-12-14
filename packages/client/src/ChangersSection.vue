@@ -6,8 +6,8 @@
 // always can (the permission names them), so theirs is ticked and fixed. Behind
 // it, an ordinary group and the whole workspace's permission naming it and the
 // admins (the host's changers.ts); the group is never shown by its name. Where the
-// Default permission says who changes the workspace in a way of its own, this
-// says so and leaves it to that.
+// whole workspace's permission says who changes it in a way of its own, this says
+// whom, with Change… opening that permission (no Default row of its own beside it).
 import { computed } from 'vue';
 import type { HostApi, PeopleInfo } from './api.js';
 import { askConfirm } from './ask.js';
@@ -16,8 +16,8 @@ import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
 
-const props = defineProps<{ api: HostApi; people: PeopleInfo }>();
-const emit = defineEmits<{ changed: [] }>();
+const props = defineProps<{ api: HostApi; people: PeopleInfo; /** Whom the workspace's permission names, where set in a way of its own. */ setWords: string }>();
+const emit = defineEmits<{ changed: []; changeSet: [] }>();
 const { busy, error, act } = useAction(async () => emit('changed'));
 
 const state = computed(() => props.people.changers ?? 'everyone');
@@ -38,7 +38,11 @@ function setChanges(p: PeopleInfo['people'][number], may: boolean) {
 
 <template>
   <div class="changers" data-testid="changers">
-    <p v-if="state === 'set'" class="menu-facts" data-testid="changers-set">{{ S.rules.changersSet }}</p>
+    <div v-if="state === 'set'" class="changers-row">
+      <span>{{ S.rules.changers }}<HelpTip :text="S.rules.changersSetAbout" :about="S.rules.changers" /></span>
+      <span class="device-state" data-testid="changers-set">{{ setWords }}</span>
+      <button v-if="people.admin" type="button" data-testid="changers-change" @click="emit('changeSet')">{{ S.rules.change }}</button>
+    </div>
     <template v-else>
       <!-- A row of its own, the choice beside its name; read only where not an admin's to make. -->
       <div class="changers-row">

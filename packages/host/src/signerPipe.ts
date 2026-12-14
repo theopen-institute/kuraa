@@ -3,6 +3,7 @@
 // sent. The host blocks on it (fs.readSync): Hypercore seals a block without waiting, and each answer is a few
 // microseconds away. The asks and their frames are apps/signer/src/wire.rs's.
 import { closeSync, openSync, readSync, writeSync } from 'node:fs';
+import { programsHere } from './programs.js';
 import { SignRefused, type BlockSeal, type Role, type SignerBackend } from './signerCore.js';
 
 const OK = 0;
@@ -15,10 +16,8 @@ const OP = { adopt: 1, forget: 2, sign: 3, open: 4, epochMake: 5, epochSealBack:
 export class SignerGone extends Error {}
 
 /** A moment's wait, where a channel would block (EAGAIN): the host's thread has nothing else to do until it answers. */
-const pause = (() => {
-  const cell = new Int32Array(new SharedArrayBuffer(4));
-  return () => Atomics.wait(cell, 0, 0, 1);
-})();
+let cell: Int32Array | undefined;
+const pause = () => Atomics.wait((cell ??= new Int32Array(new SharedArrayBuffer(4))), 0, 0, 1);
 
 const again = (e: unknown) => (e as { code?: string }).code === 'EAGAIN';
 
@@ -49,7 +48,8 @@ export class PipeSigner implements SignerBackend {
     for (let at = 0; at < n;) {
       let got: number;
       try {
-        got = readSync(this.read, b, at, n - at, null);
+        // From where it is: -1, as Node and Bare both take it (Bare's takes no null).
+        got = readSync(this.read, b, at, n - at, -1);
       } catch (e) {
         if (!again(e)) throw new SignerGone(`The signer did not answer: ${(e as Error).message}`, { cause: e });
         pause();
@@ -163,7 +163,7 @@ export class PipeSigner implements SignerBackend {
 
 /**
  * The signer this host was started with, from its environment (channel.rs): the two fds of a Mac's or Linux's, opened
- * again here so that nothing the host starts has them; Windows' named pipe and its token. Null where it was started
+ * again here so that nothing the host starts has them (an iPhone's, as they are); Windows' named pipe and its token. Null where it was started
  * with none (the signer inside the host then answers). Its environment's names are taken out, for what it starts.
  */
 export function signerGiven(env: Record<string, string | undefined> = process.env): PipeSigner | null {
@@ -184,6 +184,9 @@ export function signerGiven(env: Record<string, string | undefined> = process.en
   const [read, write] = fds.split(',').map(Number);
   if (!Number.isInteger(read) || !Number.isInteger(write)) throw new SignerGone(`The signer's channel is not two fds: ${fds}`);
   const again = (fd: number, flags: 'r' | 'w'): number => {
+    // Where no program starts (an iPhone's host, in a thread of the app's: step 4), none could be given them: kept as
+    // they are, the app's to close as the host goes.
+    if (!programsHere()) return fd;
     for (const at of [`/dev/fd/${fd}`, `/proc/self/fd/${fd}`]) {
       try {
         const opened = openSync(at, flags);

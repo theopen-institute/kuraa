@@ -61,6 +61,8 @@ trash = "5"
 # The iOS app's own (src/mobile.rs, 0399): its Swift, as a plugin (apps/ios/plugin).
 [target.'cfg(target_os = "ios")'.dependencies]
 tauri-plugin-kuraa-ios = { path = "../../ios/plugin" }
+# The app's signer (src/signer_ios.rs, decision 0743, step 4), as a computer's.
+kuraa-signer = { path = "../../signer" }
 objc2-avf-audio = { version = "0.3", default-features = false, features = ["AVAudioSession", "AVAudioSessionTypes", "AVAudioSessionRoute"] }
 
 # A Mac's and an iPhone's alike: the system's voices (src/speech.rs, 0254) and the app's player for reading aloud

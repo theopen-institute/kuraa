@@ -71,3 +71,5 @@ pub(crate) use desktop::{failed_to_start, plain};
 // Android, when it is built (0221's step 11), has an entry of its own.
 #[cfg(target_os = "ios")]
 mod mobile;
+#[cfg(target_os = "ios")]
+mod signer_ios;

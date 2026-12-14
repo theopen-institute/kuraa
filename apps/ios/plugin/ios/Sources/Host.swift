@@ -6,6 +6,7 @@
 // system wakes the app for a while to sync (0327), and for longer while it is charging (0400).
 import BackgroundTasks
 import BareKit
+import KuraaSignerC
 import OSLog
 import UIKit
 
@@ -42,6 +43,8 @@ final class KuraaHost {
   private var footprints: [String] = []
   private var worklet: Worklet?
   private var ipc: IPC?
+  /** The host's ends of its channel to the app's signer (0743, step 4: signer_ios.rs), closed once it is gone. */
+  private var signerFds: [Int32] = []
   /** The device's facts told the host as they change (0389, step 3), while this is kept. */
   private var deviceWatching: DeviceWatch.Token?
   /** Where the host serves its page, once it says (asked again on coming back). */
@@ -104,6 +107,14 @@ final class KuraaHost {
         try files.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: folder.path)
       }
       guard let resources = Bundle.main.resourceURL else { throw KuraaError("the app's resources are not there") }
+      // The app's signer (0743, step 4): the host asks it over two pipes, as a computer's host asks the desktop app's,
+      // and never reads this device's keys itself. Where none is made, the host signs itself, as before.
+      var fds: [Int32] = [-1, -1]
+      if kuraa_signer_channel(&fds) == 0 {
+        signerFds = fds
+      } else {
+        appLog.error("No channel to the app's signer: the host holds its keys itself")
+      }
       let worklet = try Worklet()
       let ipc = try IPC(worklet: worklet)
       try worklet.start(resources.appendingPathComponent("host.bundle"), arguments: [
@@ -122,7 +133,8 @@ final class KuraaHost {
         "KURAA_DEVICE_NAME=\(UIDevice.current.name)",
         // What the app offers its host of the platform (0391): the host takes those its side has, and asks them here.
         "KURAA_PLATFORM=\(PlatformServices.reportJson)",
-      ] + CommandLine.arguments.dropFirst().filter { $0.hasPrefix("KURAA_") && $0.contains("=") })
+      ] + (signerFds.isEmpty ? [] : ["KURAA_SIGNER_FDS=\(signerFds[0]),\(signerFds[1])"])
+        + CommandLine.arguments.dropFirst().filter { $0.hasPrefix("KURAA_") && $0.contains("=") })
       // (And any NAME=value it was launched with: trying it from a computer, KURAA_BOOTSTRAP or KURAA_HOST_TOKEN, say.)
       self.worklet = worklet
       self.ipc = ipc
@@ -140,6 +152,7 @@ final class KuraaHost {
         MainActor.assumeIsolated { self?.tellDevice(facts) }
       }
     } catch {
+      closeSigner()
       appLog.error("host could not start: \(String(describing: error), privacy: .public)")
       failed = "\(error)"
       say(.failed("\(error)"))
@@ -378,7 +391,14 @@ final class KuraaHost {
     await worklet.wait()
     self.worklet = nil
     self.ipc = nil
+    closeSigner()
     start()
+  }
+
+  /** The host's ends of its channel to the signer closed, once it is gone: the thread answering them ends. */
+  private func closeSigner() {
+    for fd in signerFds { Darwin.close(fd) }
+    signerFds = []
   }
 
   /** Whether anything answers at the host's address, soon. */

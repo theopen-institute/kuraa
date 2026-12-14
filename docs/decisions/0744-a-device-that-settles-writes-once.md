@@ -31,4 +31,4 @@ settings.
 ## Later
 
 - The copies already in the bases stay, as the loops' bases do (0731): letting go of what the order holds twice is for
-  every device at once, by a rule on record (0747).
+  every device at once, by a rule on record. *Settled by [0747](0747-left-behind-by-the-break-said-and-mended.md): the order read carries each once; the base's log keeps them.*

@@ -6,7 +6,7 @@ import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Me
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
-import { membersOf, movingOrder, policyOf } from '../src/peers/policyOrder.js';
+import { membersOf, movingOrder, policyOf, recordsIn } from '../src/peers/policyOrder.js';
 import { startAfter } from './policyOf.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -109,5 +109,17 @@ describe('a workspace from before, moved into its base (0504)', () => {
     expect(order.length).toBe(held.length);
     expect(order.slice(0, 3).map((r) => r.kind)).toEqual(['key-event', 'signs', 'vouch']);
     expect(order.slice(3).map((r) => r.subject)).toEqual(h.ops.map((e) => e.id));
+  });
+});
+
+// 0747: a device that settled appended its own `signs` again each time its base opened (0744); the order read carries
+// each record once, in the place it first came.
+describe('the order as read (recordsIn)', () => {
+  it('carries each record once, where it first came', () => {
+    const key = crypto.keyPair();
+    const a = signRecord({ kind: 'rekey', workspace: WS, subject: 'aa'.repeat(32) }, key);
+    const b = signRecord({ kind: 'rekey', workspace: WS, subject: 'bb'.repeat(32) }, key);
+    const order = [a, b, a, a, b].map((entry) => ({ entry: entry as unknown as Record<string, unknown>, writer: 'w' }));
+    expect(recordsIn(order, WS).map((r) => r.subject)).toEqual([a.subject, b.subject]);
   });
 });

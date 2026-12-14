@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-247 not decided and 370 left for later, in 280 records.
+248 not decided and 370 left for later, in 281 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 66
-- [Identity, keys and permissions](#identity-keys-and-permissions): 45
+- [Identity, keys and permissions](#identity-keys-and-permissions): 46
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1525,6 +1525,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0746-where-the-policy-begins-the-records-say.md#not-decided)):
 
 - Which base comes next, by the clock: A base begun again carries on from the one before; of two begun from the same one (the owner's computer and phone, three minutes apart, 2026-12-13), the earlier by its maker's…
+
+### [0747](0747-left-behind-by-the-break-said-and-mended.md) What the break left behind, said plainly and mended where it can be
+
+*Not decided* ([Not decided](0747-left-behind-by-the-break-said-and-mended.md#not-decided)):
+
+- A workspace's owner, as the old rules had it, carried into its founding again (its people, groups and spaces as they were), from a fresh start on record that names them: turned down in 0712 (only the old judging…
 
 ## Hosts, hubs and servers
 

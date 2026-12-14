@@ -860,7 +860,7 @@ export class Peers {
       devices,
       removed,
       mayFoundAlone: removed && (await this.mayFoundAlone()),
-      ...((await this.node.policy()).policy.waiting ? { waiting: { mayBegin: await this.mayFoundAlone() } } : {}),
+      ...((await this.node.policy()).policy.waiting ? { waiting: await this.waiting() } : {}),
       mayComeBack: removed && (await this.mayComeBack()),
       ...(removed && (await id.addedBefore()) ? { addedBefore: true as const } : {}),
       people: await this.people(),
@@ -869,6 +869,22 @@ export class Peers {
       settling: this.node.settling,
       writesHeld: this.node.identity.writes.list(),
     };
+  }
+
+  /**
+   * A workspace waiting for its owner (0712, step 5): whether this person may begin it again, and whose fresh start of it
+   * is on record and not followed (0747), naming this person its owner (`you`) or someone else, by name: the start of
+   * the least ID, as every device would follow it.
+   */
+  private async waiting(): Promise<{ mayBegin: boolean; startedBy?: { you: boolean; name: string } }> {
+    const id = this.node.identity;
+    const owner = await id.startNotFollowed();
+    const mayBegin = await this.mayFoundAlone();
+    if (!owner) return { mayBegin };
+    const { me } = await this.node.policy();
+    if (owner === me) return { mayBegin, startedBy: { you: true, name: '' } };
+    const name = (await id.people()).find((p) => p.key === owner)?.name;
+    return { mayBegin, startedBy: { you: false, name: name || `${owner.slice(0, 8)}…` } };
   }
 
   /** Stop. The write rules go on judging what syncs bring in until `judging` (a push to the online copies under way) is done. */

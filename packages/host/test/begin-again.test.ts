@@ -149,6 +149,8 @@ describe('a workspace never started (0712, step 5)', () => {
     expect(await id.followStart((m) => said.push(m))).toBe(false);
     expect(await id.pin()).toBe(genesis.id);
     expect(said.filter((m) => m.includes('not followed') && m.includes('not signed by the owner'))).toHaveLength(1);
+    // Whose start it was, for Settings to say (0747): Bo's, naming him its owner.
+    expect(await id.startNotFollowed()).toBe(bo.id);
     await id.followStart((m) => said.push(m));
     expect(said).toHaveLength(1);
     const p = await id.policy();

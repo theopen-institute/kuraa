@@ -1334,6 +1334,20 @@ export class Identity {
     return pin !== before;
   }
 
+  /**
+   * Whose a fresh start of this workspace on record but not followed names its owner (0747): of those from where the
+   * policy begins (its genesis, as it waits), the least ID's, as every device would follow it. Null: none.
+   */
+  async startNotFollowed(): Promise<string | null> {
+    const ws = await this.workspace();
+    const pin = await this.pin();
+    if (!ws || !pin) return null;
+    const start = (await this.records())
+      .filter((r) => r.kind === 'policy' && r.workspace === ws.id && r.op?.t === 'start' && r.op.from === pin)
+      .sort((a, b) => (a.subject < b.subject ? -1 : 1))[0];
+    return start?.op?.t === 'start' ? start.op.state.owner || null : null;
+  }
+
   /** Where the policy began when followStart or setPin last said (undefined: neither yet, so as kept); the starts not followed, said. */
   private pinSaid: string | undefined = undefined;
   private readonly notFollowedSaid = new Set<string>();

@@ -140,6 +140,12 @@ export const peopleStrings = {
     rejoin: 'Join again…',
     waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',
     beginAgain: 'Begin again…',
+    /** 0747: waiting, and the fresh start not followed is this person's, or someone's by name. */
+    waitingYours: 'This workspace was made by an older Kuraa. You began it again as its owner, but that start can’t be followed: it was handed to you by another owner before, which this Kuraa no longer looks back at. Found it again to carry on as its owner. Your files and history stay, and the others come back by a new invite link from you.',
+    waitingStartedBy: (name: string) => `This workspace was made by an older Kuraa. ${name} began it again, but that start can’t be followed: it was handed to them by another owner before, which this Kuraa no longer looks back at. Once ${name} founds it again, open the new invite link they send you.`,
+    foundAgainYours: 'Found again…',
+    foundAgainYoursAsk: 'Found this workspace again, as its owner? Your files and history stay. No one else is in it until they open an invite link from you; their copies keep the old one until then.',
+    foundAgainYoursButton: 'Found again',
     beginAgainAsk: 'Begin this workspace again? Your files and history stay, and you are its owner. No one else is in it until you invite them again.',
     beginAgainButton: 'Begin again',
     /** 0504: changes to who is in it and what they may do, not settled for long. */

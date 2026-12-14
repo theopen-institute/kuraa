@@ -10,7 +10,7 @@ import { HeldWrites, WriteCounter } from './selfWrites.js';
 import { readThemeFont, readThemes, removeTheme, saveTheme, type YourTheme } from './your-themes.js';
 import { existsSync, unwatchFile, watchFile } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { randomBytes } from './crypto.js';
 import { createTextType } from '@kuraa-writer/text-type';
 import type { DocumentType, FormatType } from '@kuraa-writer/kernel';
@@ -141,7 +141,15 @@ export class YouKeeper {
    * What your settings commit by themselves (0745): which workspaces your computers hold (a thousand commits a minute
    * once, 0737's day), what your computers write signed, a new key asked for; held back past the most in an hour.
    */
-  readonly held = new HeldWrites((m) => this.o.log(m));
+  readonly held = new HeldWrites((m) => this.o.log(`[${this.logAs}] ${m}`));
+  /**
+   * Whose settings a line of the log is about (0747): with several people on one computer, each person's lines said
+   * apart, by their folder (~/.kuraa/people/<folder>/you), as "your settings" alone could be anyone's.
+   */
+  private get logAs(): string {
+    const folder = basename(dirname(this.o.dir));
+    return /^[0-9a-f]{8,}$/.test(folder) ? `your settings, ${folder.slice(0, 8)}` : 'your settings';
+  }
   private readonly byItself = new WriteCounter(this.held, 'your settings');
   /** The file as last read, to tell a change; and what stops watching the store's refs. */
   private lastText = '';
@@ -279,7 +287,7 @@ export class YouKeeper {
       token: randomBytes(24).toString('hex'), listens: false,
       peers: joined ? { ...peers, node: joined } : peers,
       ...(this.o.timings ? { timings: this.o.timings } : {}),
-      log: (m) => this.o.log(`[your settings] ${m}`),
+      log: (m) => this.o.log(`[${this.logAs}] ${m}`),
     });
     await this.running.host.git.setSetting(OWNER_KEY, person.id).catch(() => undefined);
     this.lastText = await this.fileText();
@@ -723,7 +731,7 @@ export class YouKeeper {
     let copied;
     try {
       copied = await copyFromDevice({
-        signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[your settings] ${m}`),
+        signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[${this.logAs}] ${m}`),
         ...deviceFor(given, this.o.keys),
       });
     } catch (e) {

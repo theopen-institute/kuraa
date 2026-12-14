@@ -196,7 +196,12 @@ export type PeersInfo =
       /** Removed, with no way back in (0138): this copy may be founded again alone (0740), a workspace of its own. */
       mayFoundAlone?: boolean;
       /** Never started (0712): made by an older Kuraa, it waits for its owner to begin it again; `mayBegin`: you are its owner. */
-      waiting?: { mayBegin: boolean };
+      /**
+       * Waiting for its owner (0712): `mayBegin`, this person may begin it again; `startedBy`, whose fresh start of it is on
+       * record and not followed (0747: an owner who changed hands before it, which only the old rules could tell), `you`
+       * where the start names this person its owner.
+       */
+      waiting?: { mayBegin: boolean; startedBy?: { you: boolean; name: string } };
       /** Removed only because your identity revoked this device's key, from another device of yours (0433): signing in again brings it back. */
       mayComeBack?: boolean;
       /** Out only as a device added before Kuraa 0.29 (0727), not removed by anyone: signing in again brings it back. */

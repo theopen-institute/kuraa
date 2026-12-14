@@ -33,6 +33,11 @@ the records did not follow). 0737 mends that disagreement once it is seen; nothi
 - `followStart` no longer pins: it keeps the genesis alone, says each start not followed and why once (it said so at
   each announcement), and says whether where the policy begins moved since it last asked, for the members and topics to
   be taken again.
+- **A start whose key was taken away later is still one to follow.** The base's rules asked whether its signer was still
+  a member's key when the records were read; a revoke-key after the start (0072: Bo, an admin, losing a device once
+  founded again) left the start unfollowed and the workspace waiting. The signer is now known as of the start, as
+  [0708](0708-four-holes-in-the-identity-closed.md) has it for an op of a revoked key (`opCounts`): what was signed before the key
+  was cut stands.
 
 ## Not decided
 

@@ -5,7 +5,7 @@ area: people
 # 0737 · A fresh start not to follow, let go of
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0746](0746-where-the-policy-begins-the-records-say.md).
+> Changed by [0746](0746-where-the-policy-begins-the-records-say.md) and [0747](0747-left-behind-by-the-break-said-and-mended.md).
 <!-- /made -->
 
 Interprets [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md)'s fresh start; settles what

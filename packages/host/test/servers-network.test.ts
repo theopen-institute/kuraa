@@ -15,7 +15,7 @@ import { createPerson, type Person } from '../src/peers/person.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { MIN_PROTOCOL, PROTOCOL } from '../src/peers/link.js';
 import { decodeLink, withoutSecret } from '../src/peers/invite.js';
-import { lockboxFor } from '../src/peers/spaceKeys.js';
+import { carriable, lockboxFor, spaceKeyRecordKey } from '../src/peers/spaceKeys.js';
 import { xwingPublicOf } from '../src/signerCore.js';
 import { setKuraaVersion, setUpdatesItself } from '../src/peers/versions.js';
 
@@ -51,18 +51,28 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what =
 }
 
 /**
- * The writer of a space and its reader agree on the epoch the writer seals the space's next pack under, each holding
- * its key (0073). Two devices that make a space's first epoch at once leave two heads, which the next sealing joins in a
- * new epoch; made while the reader is away, its key reaches the reader only from another reader (lockboxes not sealed
- * `xwing-1` go among readers alone), which is not what these tests ask: settled before the reader goes, the writer's
- * next sealing keeps to the epoch the reader holds.
+ * The writer of a space has the reader's X-Wing key as its identity named it (0755). From then on what the writer seals
+ * to the reader, and what it sealed before to the reader's box key (0774), carriers keep: a key made while the reader
+ * is away (two first epochs, made at once, joined in a new one at the next sealing) reaches it from the server. Before
+ * then, only from another reader's device.
  */
-async function keysSettled(space: string, writer: RunningHost, reader: RunningHost): Promise<void> {
+/**
+ * Whether a carrier holds what a writer holds of a space's keys that carriers keep (0755: epochs, `xwing-1` lockboxes):
+ * they reach it in messages of their own, beside the packs, and a reader takes its key from it only once they have.
+ */
+async function keysCarried(space: string, writer: RunningHost, carrier: RunningHost): Promise<boolean> {
+  const held = new Set((await carrier.host.peers!.node.spaceKeys.records(space)).map(spaceKeyRecordKey));
+  return (await writer.host.peers!.node.spaceKeys.records(space)).filter(carriable).every((r) => held.has(spaceKeyRecordKey(r)));
+}
+
+async function xwingHeard(writer: RunningHost, reader: RunningHost): Promise<void> {
+  // Its signing key, by which its identity's statements name its keys.
+  const k = (await reader.host.peers!.node.signingKeyNow()).publicKey.toString('hex');
   await until(async () => {
-    const w = await writer.host.peers!.node.spaceKeys.prepare(space);
-    if (!w || !(await reader.host.peers!.node.spaceKeys.open(space, w.epoch))) return false;
-    return (await reader.host.peers!.node.spaceKeys.prepare(space))?.epoch === w.epoch;
-  }, 20_000, 'one epoch of the space, held by its writer and its reader');
+    const s = await writer.host.peers!.node.identity.sealing();
+    const seal = s.sealOfKey.get(k);
+    return !!seal && seal !== s.boxOfKey.get(k);
+  }, 20_000, 'the reader’s X-Wing key, as the writer has it');
 }
 
 const tmp = (name: string) => {
@@ -287,7 +297,7 @@ describe('a server in a workspace (0099)', () => {
     // Cy has read Bo's log, and so holds the space's key as sealing made it anew: what this test asks is the server
     // carrying the packs, not a lockbox given back to a reader away when the key changed (space-keys.test, 0755).
     await until(() => (packLogs(dirC).theirs[core]?.taken ?? 0) > 0, 20_000, 'Bo’s pack log read on Cy’s device');
-    await keysSettled(space, b, c);
+    await xwingHeard(b, c);
 
     // Cy and the owner go away; Bo changes it: his sealed pack log of the space, kept whole on the server, unread.
     await stop(c);
@@ -298,8 +308,8 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => {
       const mine = await b.host.peers!.node.sealedPacks.held(core);
       const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
-    }, 30_000, 'Bo’s pack log carried whole by the server');
+      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(space, b, s));
+    }, 30_000, 'Bo’s pack log carried whole by the server, and its keys');
     expect(spacesIn(dirS)).toBe('');
     expect(read(dirS, 'plan.md')).toBeNull();
     // Nothing of it in the clear where the server keeps it.
@@ -343,10 +353,10 @@ describe('a server in a workspace (0099)', () => {
     const carriedWhole = async (h: RunningHost, core: string) => {
       const mine = await h.host.peers!.node.sealedPacks.held(core);
       const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
+      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(everyone, h, s));
     };
 
-    await keysSettled(everyone, a, b);
+    await xwingHeard(a, b);
 
     // Bo goes away; Ada writes: her pack, kept whole on the server, which holds no branch.
     await stop(b);
@@ -415,7 +425,7 @@ describe('a server in a workspace (0099)', () => {
     const core = bosLog().binding.core;
     // Cy has read Bo's log, and so holds the space's key: lockboxes pass among readers' devices alone, never by a carrier.
     await until(() => (packLogs(dirC).theirs[core]?.taken ?? 0) > 0, 20_000, 'Bo’s pack log read on Cy’s device');
-    await keysSettled(space, b, c);
+    await xwingHeard(b, c);
 
     // Cy goes away; Bo changes it: his sealed pack log of the space, carried whole by Ada's computer, unread there.
     await stop(c);
@@ -428,8 +438,8 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => {
       const mine = await b.host.peers!.node.sealedPacks.held(core);
       const carried = await a.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
-    }, 30_000, 'Bo’s pack log carried whole by Ada’s computer');
+      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(space, b, a));
+    }, 30_000, 'Bo’s pack log carried whole by Ada’s computer, and its keys');
     expect(read(dirA, 'plan.md')).toBeNull();
     expect(await d.host.peers!.node.sealedPacks.carriedHeld(core)).toBeNull();
 

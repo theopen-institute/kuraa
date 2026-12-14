@@ -63,6 +63,8 @@ interface Readers {
   people: Map<string, Sealing>;
   personOfKey: Map<string, string>;
   sealOfKey: Map<string, string>;
+  /** Each device's box key, by its signing key: what it was sealed to before its X-Wing key was named (0755). */
+  boxOfKey: Map<string, string>;
 }
 
 export class SpaceKeyring {
@@ -185,6 +187,53 @@ export class SpaceKeyring {
       for (const [id, b] of want) if (!chosen.sealed.has(id)) made.push(makeLockbox(this.ctx.workspace(), space, chosen.id, chosen.key, b, me));
       if ((await this.keep(made)).length) this.sayAll();
       return { epoch: chosen.id, key: chosen.key };
+    });
+  }
+
+  /** Whether a pass of sealToNamed waits its turn: asked again meanwhile, it is that one. */
+  private sealingToNamed = false;
+
+  /**
+   * Each epoch this device opens, of each space its person reads, sealed `xwing-1` to a reader's device whose X-Wing
+   * key was named after the epoch was sealed to it (0774): sealed then to its box key, a lockbox carriers do not keep
+   * (0755), so that while that device was away its key could come only from another reader. Now carriers keep it, and a
+   * reader who was away takes its key from any of them. Done as the members change (one of them may name a key); how
+   * many lockboxes were made.
+   */
+  async sealToNamed(): Promise<number> {
+    if (this.sealingToNamed) return 0;
+    this.sealingToNamed = true;
+    return this.serial(async () => {
+      this.sealingToNamed = false;
+      const r = await this.readers();
+      const me = await this.ctx.signingKeyNow();
+      const mine = r.personOfKey.get(me.publicKey.toString('hex'));
+      if (!mine) return 0;
+      // The devices sealed to an X-Wing key now: what each was sealed to before, and what now.
+      const named: { before: string; now: string }[] = [];
+      for (const [device, seal] of r.sealOfKey) {
+        const box = r.boxOfKey.get(device);
+        if (box && seal !== box) named.push({ before: lockboxFor(box), now: seal });
+      }
+      if (!named.length) return 0;
+      const boxes = await this.mine();
+      const made: SpaceKeyRecord[] = [];
+      for (const space of new Set((await this.records()).map((x) => x.space))) {
+        if (!r.policy.audienceReaders(space).has(mine)) continue;
+        const want = this.sealFor(r, space);
+        const keys = this.keysOf(r, space, await this.records(space));
+        for (const e of keys.allEpochs()) {
+          const sealed = keys.sealedFor(e.id);
+          // Only to a device that reads the space still, and was sealed this epoch before (it read it then).
+          const lacking = named.filter((d) => sealed.has(d.before) && !sealed.has(lockboxFor(d.now)) && want.has(lockboxFor(d.now)));
+          if (!lacking.length) continue;
+          const key = this.keyOf(keys, e.id, boxes);
+          if (!key) continue;
+          for (const d of lacking) made.push(makeLockbox(this.ctx.workspace(), space, e.id, key, d.now, me));
+        }
+      }
+      if ((await this.keep(made)).length) this.sayAll();
+      return made.length;
     });
   }
 

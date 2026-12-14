@@ -72,6 +72,12 @@ describe('what keeps a workspace from syncing', () => {
     expect(syncTrouble(peers([device({ name: 'srv', online: false, server: true })], offline), [target({ error: 'fatal: unable to access' })], NOW)).toEqual([]);
   });
 
+  it('says work shared with you that has waited a while for its key, not for a moment (0774)', () => {
+    expect(syncTrouble(peers([device({ name: 'srv', server: true })], { keyAwaitedSince: NOW - 2 * MIN }), [], NOW)).toEqual([]);
+    expect(syncTrouble(peers([device({ name: 'srv', server: true })], { keyAwaitedSince: NOW - 20 * MIN }), [], NOW)).toEqual([S.syncTrouble.keyAwaited]);
+    expect(healthOf(syncStateOf(peers([device({ name: 'srv', server: true })], { keyAwaitedSince: NOW - 20 * MIN }), []), NOW)).toBe('delayed');
+  });
+
   it('says a device removed, and nothing of its devices then', () => {
     expect(syncTrouble(peers([device({ name: 'desk', kuraa: 'newer' })], { removed: true }), [], NOW)).toEqual(['This device was removed from the workspace, so it no longer syncs with the others.']);
   });

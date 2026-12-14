@@ -1400,6 +1400,7 @@
       "syncHealth.failing": "Syncing is failing.",
       "syncHealth.good": "Syncing: all is well.",
       "syncHealth.offline": "This computer is offline: your work syncs once it is back online.",
+      "syncTrouble.keyAwaited": "Some work shared with you has not opened on this device yet: its key comes from the device of another person it is shared with. It opens once one of them is online.",
       "syncTrouble.more": "Click to try again and see more.",
       "syncTrouble.open": "Click to open it.",
       "syncTrouble.removed": "This device was removed from the workspace, so it no longer syncs with the others.",

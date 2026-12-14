@@ -50,7 +50,7 @@ export function syncStateOf(peers: PeersInfo | null, backups: (SyncTargetInfo & 
   if (!peers?.enabled) return { removed: false, offline: false, noContactSince: null, standings: online };
   const i: Info = peers;
   const devices = i.devices.filter((d) => !d.related).map(deviceStanding);
-  return { removed: !!i.removed, offline: i.network?.kind === 'unreachable', noContactSince: i.noContactSince ?? null, standings: [...online, ...devices] };
+  return { removed: !!i.removed, offline: i.network?.kind === 'unreachable', noContactSince: i.noContactSince ?? null, keyAwaitedSince: i.keyAwaitedSince ?? null, standings: [...online, ...devices] };
 }
 
 /**
@@ -96,6 +96,8 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now()): Troub
   // A server is always on: none connected for long, while online, is something wrong (this device removed while it was away, say).
   if (!state.offline && devices.some((d) => d.server) && !devices.some((d) => d.connected) && state.noContactSince && now - state.noContactSince >= NO_CONTACT_MS)
     out.push({ level: 'delayed', text: S.syncTrouble.noServer(time(new Date(state.noContactSince).toISOString())) });
+  // Work shared with you whose key only another reader's device passes on (0774): said once it has waited a while.
+  if (state.keyAwaitedSince && now - state.keyAwaitedSince >= LONG_BEHIND_MS) out.push({ level: 'delayed', text: S.syncTrouble.keyAwaited });
   return out;
 }
 

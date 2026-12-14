@@ -740,6 +740,12 @@ interface SyncState {
     offline: boolean;
     /** Since when no other device has been connected here (ms since 1970); null while one is, or there are none. */
     noContactSince: number | null;
+    /**
+     * Since when some work shared with this device's person has waited here for its key (ms since 1970): sealed while this
+     * device was away, its key passed on only by another reader's device. Null or absent where none waits.
+     * @since kuraa.sync-state 1.1
+     */
+    keyAwaitedSince?: number | null;
     /** Each other device and online copy. */
     standings: SyncStanding[];
 }
@@ -2263,7 +2269,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.tools': "1.0";
     readonly 'kuraa.code': "1.1";
     readonly 'kuraa.publications': "1.0";
-    readonly 'kuraa.sync-state': "1.0";
+    readonly 'kuraa.sync-state': "1.1";
     readonly 'kuraa.rooms': "2.0";
     readonly 'kuraa.formats': "2.0";
     readonly 'kuraa.blocks': "1.2";

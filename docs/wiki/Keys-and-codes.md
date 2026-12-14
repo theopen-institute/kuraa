@@ -113,7 +113,10 @@ each sealing the one before; **lockboxes** holding it for every reader's devices
 else their box keys) and backup keys; and, on a server that is your device, **your key there** sealed by your passkey
 and for your devices, opened while you are there. In a sealed workspace, carriers (servers, and computers that keep
 full history) keep the lockboxes sealed with X-Wing and pass them on, so a reader away when its key changed takes the
-new one from any of them ([0755](../decisions/0755-sealed-to-devices-against-a-quantum-computer.md)).
+new one from any of them ([0755](../decisions/0755-sealed-to-devices-against-a-quantum-computer.md)). A device whose
+X-Wing key is named later is sealed to it then for each key a reader's device holds, not only from the next change
+([0774](../decisions/0774-a-readers-key-carried-once-its-x-wing-key-is-named.md)). Work whose key has not reached a
+device after ten minutes is said by the sync light: its key comes from another reader's device, once one is online.
 
 The **workspace's own history** is sealed the same way, as a space everyone in the workspace reads (the
 *everyone-space*), its key's lockboxes for every member's devices, so a server knows who is in the workspace, never

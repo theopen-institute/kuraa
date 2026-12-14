@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-259 not decided and 385 left for later, in 289 records.
-258 not decided and 386 left for later, in 289 records.
+259 not decided and 386 left for later, in 290 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 67
@@ -1622,9 +1621,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Devices keeping the log only from the last rotation on: What came before a rotation is settled; a device that has followed it could keep the identity's state there and the events after.
 - The backup key's X-Wing half (0755, Later): where the log names it, a hash of its 1,216-byte public key, not the key, so that each rotation stays short.
 
-### [0774](0774-a-readers-key-carried-once-its-x-wing-key-is-named.md) A reader's key carried once its X-Wing key is named, and a key long awaited said
+### [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md) A reader's key carried once its X-Wing key is named, and a key long awaited said
 
-*Not decided* ([Not decided](0774-a-readers-key-carried-once-its-x-wing-key-is-named.md#not-decided)):
+*Not decided* ([Not decided](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md#not-decided)):
 
 - A device's X-Wing key named with the device: 0755 names a new device's key in the act that adds it, and the holder's own at once where its identity's key is in hand; other devices of a person wait for the holder's…
 

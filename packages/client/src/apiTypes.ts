@@ -207,7 +207,7 @@ export type PeersInfo =
       addedBefore?: boolean;
       /** Since when no other device has been connected here (ms since 1970); null while one is, or if there are none. */
       noContactSince?: number | null;
-      /** Since when some work shared with this device's person has waited here for its key (0774); null where none waits. */
+      /** Since when some work shared with this device's person has waited here for its key (0777); null where none waits. */
       keyAwaitedSince?: number | null;
       /** Why the workspace's records are no longer taken on the host's device, if they are not (0136). */
       tooLarge?: string;

@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0755, 0073]
 ---
-# 0774 · A reader's key carried once its X-Wing key is named, and a key long awaited said
+# 0777 · A reader's key carried once its X-Wing key is named, and a key long awaited said
 
 **Status: built.**
 

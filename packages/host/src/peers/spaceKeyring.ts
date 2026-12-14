@@ -195,7 +195,7 @@ export class SpaceKeyring {
 
   /**
    * Each epoch this device opens, of each space its person reads, sealed `xwing-1` to a reader's device whose X-Wing
-   * key was named after the epoch was sealed to it (0774): sealed then to its box key, a lockbox carriers do not keep
+   * key was named after the epoch was sealed to it (0777): sealed then to its box key, a lockbox carriers do not keep
    * (0755), so that while that device was away its key could come only from another reader. Now carriers keep it, and a
    * reader who was away takes its key from any of them. Done as the members change (one of them may name a key); how
    * many lockboxes were made.

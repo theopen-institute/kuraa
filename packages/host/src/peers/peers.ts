@@ -211,7 +211,7 @@ export interface PeersStatus {
    */
   noContactSince: number | null;
   /**
-   * Since when (ms since 1970) some work of a space this device's person reads has waited here for its key (0774): sealed
+   * Since when (ms since 1970) some work of a space this device's person reads has waited here for its key (0777): sealed
    * while this device was away, to a key only another reader's device passes on. Null where none waits.
    */
   keyAwaitedSince: number | null;

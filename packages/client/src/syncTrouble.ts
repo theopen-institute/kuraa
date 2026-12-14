@@ -96,7 +96,7 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now()): Troub
   // A server is always on: none connected for long, while online, is something wrong (this device removed while it was away, say).
   if (!state.offline && devices.some((d) => d.server) && !devices.some((d) => d.connected) && state.noContactSince && now - state.noContactSince >= NO_CONTACT_MS)
     out.push({ level: 'delayed', text: S.syncTrouble.noServer(time(new Date(state.noContactSince).toISOString())) });
-  // Work shared with you whose key only another reader's device passes on (0774): said once it has waited a while.
+  // Work shared with you whose key only another reader's device passes on (0777): said once it has waited a while.
   if (state.keyAwaitedSince && now - state.keyAwaitedSince >= LONG_BEHIND_MS) out.push({ level: 'delayed', text: S.syncTrouble.keyAwaited });
   return out;
 }

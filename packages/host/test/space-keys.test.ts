@@ -355,7 +355,7 @@ describe('a space’s keys', () => {
     expect((await server.ring.records(SPACE)).some((r) => r.kind === 'epoch' && r.id === theirs.epoch.id)).toBe(false);
   });
 
-  it('sealed anew to a reader’s X-Wing key named after them, so that carriers give a reader who was away what was sealed to its box key (0774)', async () => {
+  it('sealed anew to a reader’s X-Wing key named after them, so that carriers give a reader who was away what was sealed to its box key (0777)', async () => {
     world.devices = [];
     world.sealed = true;
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });

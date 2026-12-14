@@ -52,7 +52,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what =
 
 /**
  * The writer of a space has the reader's X-Wing key as its identity named it (0755). From then on what the writer seals
- * to the reader, and what it sealed before to the reader's box key (0774), carriers keep: a key made while the reader
+ * to the reader, and what it sealed before to the reader's box key (0777), carriers keep: a key made while the reader
  * is away (two first epochs, made at once, joined in a new one at the next sealing) reaches it from the server. Before
  * then, only from another reader's device.
  */

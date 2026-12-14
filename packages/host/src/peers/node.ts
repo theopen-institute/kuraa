@@ -1713,7 +1713,7 @@ export class PeerNode {
     void this.historyFromLink();
     // Who reads a space may have changed: what this device holds of each said again to those who read it now.
     this.spaceKeys.sayAll();
-    // A device's X-Wing key named since: the epochs sealed to its box key sealed to it too, for carriers to keep (0774).
+    // A device's X-Wing key named since: the epochs sealed to its box key sealed to it too, for carriers to keep (0777).
     void this.spaceKeys.sealToNamed().catch((e: Error) => this.logUnlessClosing(e));
     this.sealedPacks.sayAll();
     void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.logUnlessClosing(e));

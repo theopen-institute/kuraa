@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { changeWorkspaces, mergeYouFile, readWorkspaces } from '../src/you.js';
-import { copySource, deletedHeld, deleting, HOLDER_REFRESH_MS, HOLDER_STALE_MS, noting, offered, workspacesKey, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
+import { copySource, deletedHeld, deleting, HOLDER_REFRESH_MS, HOLDER_STALE_MS, noting, offered, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import type { YouKeeper } from '../src/youStore.js';
@@ -36,8 +36,8 @@ const held = (o: Partial<HeldHere> = {}): HeldHere => ({
 const apply = (text: string, change: ReturnType<typeof noting>, at: number) => (change ? changeWorkspaces(text, change, at) : text);
 
 describe('the entries (0376)', () => {
-  const key = workspacesKey({ secretKey: Buffer.alloc(64, 7) });
-  const other = workspacesKey({ secretKey: Buffer.alloc(64, 8) });
+  const key = Buffer.alloc(32, 7);
+  const other = Buffer.alloc(32, 8);
 
   it('are written for what a computer holds, sealed, and offered elsewhere with whom to copy from', () => {
     const text = apply('', noting(key, readWorkspaces(''), [held()]), 1000);
@@ -100,7 +100,7 @@ describe('the entries (0376)', () => {
 });
 
 describe('the devices offered from (0464)', () => {
-  const key = workspacesKey({ secretKey: Buffer.alloc(64, 7) });
+  const key = Buffer.alloc(32, 7);
   const DAY = 24 * 60 * 60 * 1000;
   const MAC_SIGNS = 'aa'.repeat(32);
   const OLD_PHONE_SIGNS = 'bb'.repeat(32);

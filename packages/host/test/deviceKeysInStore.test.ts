@@ -104,11 +104,11 @@ describe('this device’s own keys in the key store (0576)', () => {
     expect(hex((await readSealKey())!)).toBe(hex(next));
   });
 
-  it('moves keys kept in files from before into the store as they are first read, the key file from before 0454 too', async () => {
+  it('moves keys kept in files from before into the store as they are first read', async () => {
     const signing = await signingKey();
     const box = await boxKeys();
     const old = 'cd'.repeat(32);
-    writeFileSync(join(dir, 'you-seal.key'), old);
+    writeFileSync(sealKeyFile(), `${JSON.stringify({ current: old, before: [], format: 1 })}\n`);
     expect(secretOf(signing, onFile(signingFile()).secretKey)).toBe(true);
     const { kept } = underApp();
     expect(hex((await signingKey()).publicKey)).toBe(hex(signing.publicKey));
@@ -117,7 +117,6 @@ describe('this device’s own keys in the key store (0576)', () => {
     expect(onFile(signingFile())).toEqual({ publicKey: hex(signing.publicKey), keyStore: `signing/${hex(signing.publicKey)}`, format: 1 });
     expect(onFile(boxFile())).not.toHaveProperty('secretKey');
     expect(onFile(sealKeyFile())).not.toHaveProperty('current');
-    expect(existsSync(join(dir, 'you-seal.key'))).toBe(false);
     expect(secretOf(signing, kept.get(`signing/${hex(signing.publicKey)}`))).toBe(true);
     expect(secretOf(box, kept.get(`box/${hex(box.publicKey)}`))).toBe(true);
     expect(JSON.parse(kept.get('settings-key')!)).toEqual({ current: old, before: [] });

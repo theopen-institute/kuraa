@@ -37,15 +37,14 @@ afterAll(() => {
 });
 
 describe('the settings key on one computer', () => {
-  it('takes in the key file from before 0454, and keeps the keys a new one replaced, to open what they sealed', async () => {
+  it('keeps the keys a new one replaced, to open what they sealed; the key file from before 0454 read no more', async () => {
     const d = temp();
     as(d);
-    const old = 'ab'.repeat(32);
-    writeFileSync(join(d, 'you-seal.key'), old);
-    expect((await readSealKey())!.toString('hex')).toBe(old);
+    writeFileSync(join(d, 'you-seal.key'), 'cd'.repeat(32));
+    expect(await readSealKey()).toBeNull();
+    const old = (await newSealKey()).toString('hex');
     const sealed = seal(Buffer.from(old, 'hex'), { a: 1 }, 'thing');
     const next = await newSealKey();
-    expect(existsSync(join(d, 'you-seal.key'))).toBe(false);
     expect(JSON.parse(readFileSync(join(d, 'settings-key.json'), 'utf8'))).toEqual({ current: next.toString('hex'), before: [old], format: 1 });
     // Opened by the key before, said to be: to be sealed again with the one now.
     expect(unsealAny(await sealKeys(), sealed, 'thing')).toEqual({ value: { a: 1 }, by: 1 });

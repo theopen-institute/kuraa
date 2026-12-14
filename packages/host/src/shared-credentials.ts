@@ -24,7 +24,7 @@
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, keptSurely, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
-import { readSealKey, seal, sealedBefore, sealKeys, unsealAny } from './sealing.js';
+import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 
 /** What your settings' store holds of credentials. */
 interface Held {
@@ -150,9 +150,7 @@ export async function keptChanged(host: Host, n: Named): Promise<void> {
  * Your store as it is now, taken in (at the start, and as it changes). First, each credential given here that goes to
  * all your computers and that the store has never held (one given before 0440) sealed into it. Then each sealed there
  * that this computer can open taken as its own where it differs; each this computer took from there, and that is no
- * longer there, forgotten. One only where it travels, and you allow it where it asks. One sealed before 0298 bound it
- * to its name is sealed again, bound, by the computer it was given to (which keeps it, not from the store); the
- * others wait.
+ * longer there, forgotten. One only where it travels, and you allow it where it asks.
  */
 export async function takeShared(host: Host): Promise<void> {
   if (!host.options.managePerson) return;
@@ -177,13 +175,6 @@ export async function takeShared(host: Host): Promise<void> {
           await n.asker.keeper.remove(n.id);
           credentialChanged(n.name);
           host.log(`${label}: taken off this computer, as it was off your others`);
-        }
-        continue;
-      }
-      if (sealedBefore(sealed)) {
-        if (key && local && !local.fromStore) {
-          await storeAt.changeSealed({ sealed: { [n.name]: sealedOf(key, n, local) } });
-          host.log(`${label}: sealed again for your other computers, bound to what it is`);
         }
         continue;
       }
@@ -250,6 +241,6 @@ export async function backupSignIn(person: string, store: CredentialStore | null
   if (kept) return { username: kept.account.name, password: kept.credential };
   const name = `${BACKUP_TOKENS}/${site}`;
   const sealed = (await store?.sealed().catch(() => null))?.sealed[name];
-  const v = sealed && !sealedBefore(sealed) ? unsealAny(await sealKeys(person), sealed, name)?.value : null;
+  const v = sealed ? unsealAny(await sealKeys(person), sealed, name)?.value : null;
   return isTravelled(v) ? { username: v.account.name, password: v.credential } : null;
 }

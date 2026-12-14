@@ -83,6 +83,8 @@ export interface WorkspaceHealth {
 export interface WholeCopiesHealth {
   /** How many devices the workspace has, this one too. */
   devices: number;
+  /** How many of them let past versions go (0771), relying on a whole copy: this one by its list, others by what they said. */
+  relying: number;
   /** Each whole copy: its name; whether it is this device, a server; when it last said it keeps the whole history. */
   known: { name: string; here: boolean; server: boolean; said: number | null }[];
 }

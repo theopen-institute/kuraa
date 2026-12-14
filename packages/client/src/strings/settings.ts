@@ -291,7 +291,7 @@ export const settingsStrings = {
     pastWrong: message('A device that keeps the whole history answered wrongly, at {at}, for past versions of large files this device let go of. They are being fetched back.', 'at'),
     pastUnanswered: message('No device that keeps the whole history answered, at {at}, for {count, plural, one {# past version} other {# past versions}} of large files this device let go of. They are fetched back while one can be.', 'count', 'at'),
     pastLacking: message('{count, plural, one {# past version} other {# past versions}} of large files this device let go of could not be fetched back, at {at}: no device reached has {count, plural, one {it} other {them}} now.', 'count', 'at'),
-    noWholeCopy: 'No device is known to keep the whole history of this workspace. Past versions of large files are then only on the devices that have not let them go: a server, or a device whose past versions are kept on it, keeps them all.',
+    noWholeCopy: 'Devices let go of past versions of large files, but no device is known to keep the whole history of this workspace now. They fetch those versions back from any device that still has them. A server, or a device whose past versions are kept on it, keeps them all.',
     wholeKept: message('whole history kept on {names}', 'names'),
     thisDevice: 'this device',
   }, 'health'),

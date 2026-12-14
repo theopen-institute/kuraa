@@ -226,12 +226,12 @@ async function adaAndBo() {
 
 describe('a member’s computer of full history as the whole copy (0756, 0073 step 6)', () => {
   it('with no server, lets a version go once Bo’s computer proves it holds it, and fetches it back from his', async () => {
-    const { a, dirA, dirB } = await adaAndBo();
+    const { a, b, dirA, dirB } = await adaAndBo();
     // Each says it keeps the whole history (`keep`): Ada's Health knows of her device and of Bo's (*Whole copies* 9).
-    type Whole = { wholeCopies: { devices: number; known: { here: boolean; server: boolean; said: number | null }[] } | null };
+    type Whole = { wholeCopies: { devices: number; relying: number; known: { here: boolean; server: boolean; said: number | null }[] } | null };
     const whole = async () => ((await (await api(a, '/api/health')).json()) as Whole).wholeCopies;
     await until(async () => (await whole())?.known.length === 2, 20_000, 'Bo’s computer saying it keeps the whole history');
-    expect(await whole()).toMatchObject({ devices: 2, known: [{ here: true, server: false, said: null }, { here: false, server: false, said: expect.any(Number) }] });
+    expect(await whole()).toMatchObject({ devices: 2, relying: 0, known: [{ here: true, server: false, said: null }, { here: false, server: false, said: expect.any(Number) }] });
     const chapter = `# Chapter\n\n${'The tide was out, and the boats lay on their sides. '.repeat(60)}\n`;
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'chapter.md', content: chapter }) })).status).toBe(201);
     const made = git(dirA, 'log', '-1', '--format=%H', '--', 'chapter.md');
@@ -244,6 +244,10 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
     expect(copies).not.toBeNull();
     expect(await letGoRound(a.host.git, copies!, { minBytes: 1000 })).toEqual({ versions: 1, bytes: chapter.length });
     expect(here(dirA, version)).toBe(false);
+    // Ada's device says it let a version go (`letGo`, 0773): her Health counts it at once, Bo's device once she says it
+    // (his Health is the owner's and admins', so asked of his device).
+    expect((await whole())?.relying).toBe(1);
+    await until(async () => (await b.host.peers!.node.wholeCopies()).relying === 1, 20_000, 'Ada’s device saying it let a version go');
     expect((await a.host.git.fileAt(made, 'chapter.md'))?.toString()).toBe(chapter);
     expect(here(dirA, version)).toBe(true);
   }, 120_000);

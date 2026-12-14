@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Settings › Host, beside Disk use (0756): past versions of large files kept on this device, or fetched when opened,
 // one choice for the device, kept at once by its hub (nothing opened again). Under it, each workspace where it says
-// something: what this device let go of, a workspace no whole copy of which is reached (its past versions stay here),
-// or what is being fetched back. The owner's alone, as the folders are (0047).
+// something: what this device let go of, or what is being fetched back. No warning here: whole copies are the
+// workspace owner's to keep, and said in its Health alone (0756, *Whole copies* 9). The owner's alone, as the folders
+// are (0047).
 import { shallowRef, watch } from 'vue';
 import type { HubApi, PastVersions } from './hubApi.js';
 import { S } from './strings.js';
@@ -30,10 +31,9 @@ async function choose(fetched: boolean): Promise<void> {
 
 /** What is said of a workspace, or nothing where there is nothing to say. */
 function line(w: PastVersions['workspaces'][number], fetched: boolean): string {
+  if (!w.versions) return '';
   const size = S.images.bytes(w.bytes);
-  if (w.versions && !fetched) return S.pastVersions.comingBack(w.name, w.versions, size);
-  if (w.versions) return S.pastVersions.letGo(w.name, w.versions, size);
-  return fetched && !w.wholeCopy ? S.pastVersions.noWholeCopy(w.name) : '';
+  return fetched ? S.pastVersions.letGo(w.name, w.versions, size) : S.pastVersions.comingBack(w.name, w.versions, size);
 }
 </script>
 

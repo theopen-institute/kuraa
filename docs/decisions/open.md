@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-255 not decided and 385 left for later, in 285 records.
+252 not decided and 386 left for later, in 285 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 83
+- [Sync, history and backups](#sync-history-and-backups): 81
 - [Identity, keys and permissions](#identity-keys-and-permissions): 51
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
@@ -1370,16 +1370,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0756-past-versions-of-large-files-fetched-when-opened.md#not-decided)):
 
-- The default: Recommended: fetched when opened on every device of a workspace that has a whole copy, so a workspace stays light without anyone choosing it; whole copies keep everything.
-- How many whole copies: The owner's to keep (Whole copies).
 - A computer as a whole copy, and the last one kept by the policy: Set aside by the owner for now: a choice of each device's in the policy, signed by its person, would name computers that keep everything, and let the…
-- How long a fetched version is kept: Recommended: until housekeeping after 30 days without its being opened.
 - The online copy as a whole copy: A git server cannot confirm a version or answer a challenge, and whether libgit2 can fetch one blob by id from it was not tried.
 - Marking the repository as git's own partial clone, so the git program's housekeeping and serving work on a device that let go.
 - Current files fetched when opened too: Not now (What is decided).
 
 *Later* ([Later](0756-past-versions-of-large-files-fetched-when-opened.md#later)):
 
+- Clearing the fetched versions kept, an option to let them go at once, and how long they are kept as a setting (the owner: "we can later add an option to clear these caches").
 - With 0073's steps 6 and 8, before this merges (the owner: "We won't merge any of this … until that is fully in"; this branch is taken onto them and looked at again): - The workspace's own history sealed (0757, its…
 - Packs that leave let-go versions out, for an asker that lets them go too: the pack names each it leaves out and where a whole copy has it, and the asker lists them as its own let-go versions without having had them.
 - Fetching ahead: past versions likely to be opened (a document's history being read back) fetched before they are asked for.

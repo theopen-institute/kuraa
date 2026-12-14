@@ -6,7 +6,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { audit, fetchBack, fetchingFirst, letGoFile, letGoListFor, letGoRound, NotOnDevice, pastVersionsHealth, PastVersionsKeeping, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/letGo.js';
+import { audit, fetchBack, fetchingFirst, KEPT_OPENED_MS, letGoFile, letGoListFor, letGoRound, NotOnDevice, openedFile, openedListFor, pastVersionsHealth, PastVersionsKeeping, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/letGo.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import type { Repository } from '../src/repository.js';
 import { whenLetGo } from '../src/heldFiles.js';
@@ -228,6 +228,30 @@ describe('a round of letting go', () => {
     const repo = fetchingFirst(h.inner, () => h.copies.get);
     expect((await repo.fileAt(h.c1, 'paper.pdf'))!.subarray(0, 10).toString()).toBe('%PDF-1.7 1');
     expect(here(h.dir, p1)).toBe(true);
+  });
+
+  it('keeps a version fetched when opened until 30 days after it was last opened, as in a cache, then lets it go again', async () => {
+    const h = history();
+    await letGoRound(h.inner, h.copies, { minBytes: 1000 });
+    const p1 = h.id(`${h.c1}:paper.pdf`);
+    const gitDir = join(h.dir, '.git');
+    const repo = fetchingFirst(h.inner, () => h.copies.get);
+    expect((await repo.fileAt(h.c1, 'paper.pdf'))!.subarray(0, 10).toString()).toBe('%PDF-1.7 1');
+    expect(here(h.dir, p1)).toBe(true);
+    const at = (JSON.parse(readFileSync(openedFile(gitDir), 'utf8')) as { opened: Record<string, number> }).opened[p1]!;
+    expect(Math.abs(Date.now() - at)).toBeLessThan(60_000);
+    // Opened within the 30 days: the round leaves it here, though a whole copy has it; the other stays let go of.
+    expect(await letGoRound(h.inner, h.copies, { minBytes: 1000 })).toEqual({ versions: 0, bytes: 0 });
+    expect(here(h.dir, p1)).toBe(true);
+    // Read again two days on: kept 30 days from then.
+    await openedListFor(gitDir).opened([p1], { now: at + 2 * 86_400_000 });
+    expect(await openedListFor(gitDir).kept(at + KEPT_OPENED_MS + 86_400_000)).toEqual(new Set([p1]));
+    // Not opened for longer: let go of again, a whole copy having it, and no longer kept as opened.
+    expect(await letGoRound(h.inner, h.copies, { minBytes: 1000, now: at + 2 * 86_400_000 + KEPT_OPENED_MS })).toEqual({ versions: 1, bytes: 5011 });
+    expect(here(h.dir, p1)).toBe(false);
+    expect(existsSync(openedFile(gitDir))).toBe(false);
+    // A version this device let go of, the list's file still says, apart from what was opened.
+    expect(existsSync(letGoFile(gitDir))).toBe(true);
   });
 
   it('fetches back every version let go of when the device keeps them again, and the list goes with the last', async () => {

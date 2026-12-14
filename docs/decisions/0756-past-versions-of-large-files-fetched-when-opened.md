@@ -57,18 +57,20 @@ anything go.
    not, sealed, as a carrier. *Built*: a server that reads the workspace, as the policy says which keys are servers
    (step 5a), and a person's device of full history, for what it reads; in a sealed workspace
    ([0073](0073-encrypted-spaces.md)), a carrier, a server or a full-history person's device (0073 step 6), which
-   proves and gives the blocks of a device's own log that hold a version (step 8). A device's mode is its own to know,
-   not said to others: an asker asks the servers first, then the other devices it is linked to, and one of current
-   content, or one that let go of some itself, refuses (passed over, not said in the log).
+   proves and gives the blocks of a device's own log that hold a version (step 8). An asker asks the servers first,
+   then the other devices it is linked to, and one of current content, or one that let go of some itself, refuses
+   (passed over, not said in the log). Each device says in its hello that it keeps the whole history (the offer
+   `keep`, beside the work it offers, [0368](0368-work-sent-to-a-device-that-can-do-it.md)), for the owner's Health (9).
 2. **No whole copy in reach, no letting go.** A device lets go of a space's past versions only when a whole copy has
-   just confirmed it holds them (3). Where the workspace has no server, the setting says that past versions are kept
-   on this device, and why.
+   just confirmed it holds them (3). Said nowhere but the owner's Health (9): a device with no whole copy in reach
+   keeps its versions, quietly.
 3. **Let go of version by version, each once a whole copy has confirmed it holds that version.** Not because the
    workspace has a server somewhere.
 4. **The last whole copy is the owner's to keep.** Taking a server out of a workspace, or switching it off for good,
    is not stopped. Where devices have let versions go, those versions are then wherever another whole copy or a device
    that never let them go has them. *Was: the last whole copy kept by the policy while devices relied on it; set aside
-   by the owner for now (*Not decided*).*
+   by the owner for now (*Not decided*).* The owner, 2026-12-14: *"It's always the owner's responsibility to maintain
+   the existence of a full copy. Put all diagnostics and warnings there only."*
 5. **Whole copies show that they hold what they say.** Before letting a version go, a device works out a few answers
    to challenges about it (a hash of a random word and the version), and keeps them. Now and then it asks a whole copy
    one of them. A whole copy that answers wrongly, or not at all, is said to the workspace's Health
@@ -84,6 +86,11 @@ anything go.
 8. **A fetch is checked as a pack is** ([0227](0227-libgit2-in-the-host.md), [0071](0071-network-review.md): nothing
    is fetched by a bare id). The asker names a space, a commit and a path. The whole copy gives the version only if
    the asker may read that space, the commit is in the space's history, and the path there is that version.
+9. **Every diagnostic and warning in the workspace's Health, its owner's** ([0744](0744-a-workspaces-health-in-settings-workspace.md);
+   the owner and admins see it). Beside how whole copies answered (5) and what could not come back (6): the whole
+   copies the device knows of, servers by their kind and other devices by their `keep`, this one by its setting.
+   None, it is failing; one, while the workspace has other devices, which rely on it, it is a warning. Nothing of it in
+   Settings › Host, nor anywhere else.
 
 ## How a device lets go and fetches (as the spike found)
 
@@ -152,9 +159,15 @@ know what a device carries. There is no other setting for it: no choice by file,
 
 In **Settings › Host**, beside *Disk use* ([0742](0742-disk-use-in-settings-host.md)): *Past versions of large files:
 kept on this device / fetched when opened*, with how much it frees. One setting for the device, for all its
-workspaces. It is the same on every kind of device, phones included (no phone special cases, 0221). Unset, it is
-0073 step 6's: a computer keeps the full history, a phone (a device that runs no programs) the current content. Where a
-workspace has no whole copy, the setting says so for that workspace.
+workspaces. It is the same on every kind of device, phones included (no phone special cases, 0221). **Unset, it is
+full history on every device** (the owner, 2026-12-14: *"Default setting is full for everyone."*), phones included:
+*fetched when opened* only where a device's person chooses it. Departs from 0073 step 6's phones of current content.
+
+**A version fetched when opened is kept as in a cache** (the owner, 2026-12-14: *"Yes, use it like a cache. 30 days
+is good as a default"*): on the device until 30 days after it was last opened (`KEPT_OPENED_MS`; each reading of it
+renews it, a day at most), when housekeeping lets it go again, once a whole copy confirms it, as before. Kept in
+`<gitDir>/kuraa/opened.json`, apart from the list of what was let go of, whose file says the device let go (no
+snapshot, nothing served whole).
 
 ## Order of work
 
@@ -202,9 +215,8 @@ workspace has no whole copy, the setting says so for that workspace.
 7. **The setting.** *Built.* Settings › Host, above *Disk use*: *Past versions of large files*, kept on this device
    or fetched when opened (`pastVersions` in the hub's settings, kept at once by `PUT /hub/api/past-versions`, nothing
    opened again), and under it each workspace where there is something to say: what was let go of, a workspace with
-   no whole copy reached, or what is being fetched back. Unset, as 0073 step 6 has it (*The setting*), until the
-   default is decided (*Not decided*). The node's mode, which carrying (0073 step 6) and whole copies follow, is this
-   setting (`fullHistory`).
+   is being fetched back. Unset, full history (*The setting*). The node's mode, which carrying (0073 step 6) and
+   whole copies follow, is this setting (`fullHistory`).
 8. **Sealed spaces**: carriers as the sealed form of a whole copy. Which devices carry, and what, is 0073 step 6's (a
    full-history device carries every sealed space whole; a current-content device none); this step is how a device
    that let go relies on them. *Built*, tried end to end with a server as the carrier
@@ -231,14 +243,14 @@ workspace has no whole copy, the setting says so for that workspace.
 
 ## Not decided
 
-- **The default.** Recommended: *fetched when opened* on every device of a workspace that has a whole copy, so a
-  workspace stays light without anyone choosing it; whole copies keep everything.
-- **How many whole copies.** The owner's to keep (*Whole copies*). Recommended: the owner's Health says when the
-  workspace has no server, or one, while past versions are let go of on this device.
+- **The default.** *Settled by the owner, 2026-12-14*: full history on every device (*The setting*).
+- **How many whole copies.** The owner's to keep (*Whole copies*). *Settled by the owner, 2026-12-14*: said in the
+  owner's Health alone, which warns at one and fails at none (*Whole copies* 9).
 - **A computer as a whole copy, and the last one kept by the policy.** Set aside by the owner for now: a choice of each
   device's in the policy, signed by its person, would name computers that keep everything, and let the policy refuse
   to take out the last whole copy while devices rely on it.
-- **How long a fetched version is kept.** Recommended: until housekeeping after 30 days without its being opened.
+- **How long a fetched version is kept.** *Settled by the owner, 2026-12-14*: as a cache, 30 days after it was last
+  opened (*The setting*).
 - **The online copy as a whole copy.** A git server cannot confirm a version or answer a challenge, and whether
   libgit2 can fetch one blob by id from it was not tried. Recommended: not a whole copy. Whole copies are Kuraa devices
   (servers and computers).
@@ -252,6 +264,9 @@ workspace has no whole copy, the setting says so for that workspace.
   past versions let go of.
 
 ## Later
+
+- **Clearing the fetched versions kept**, an option to let them go at once, and how long they are kept as a setting
+  (the owner: *"we can later add an option to clear these caches"*).
 
 - **With 0073's steps 6 and 8**, before this merges (the owner: *"We won't merge any of this … until that is fully
   in"*; this branch is taken onto them and looked at again):

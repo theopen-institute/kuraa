@@ -59,7 +59,7 @@ import { SealedPacks } from './sealedPacks.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
-import { pastVersionsFetched, PastVersionsKeeping, setVersionSource } from '../letGo.js';
+import { onPastVersionsChanged, pastVersionsFetched, PastVersionsKeeping, setVersionSource } from '../letGo.js';
 import type { SigningKey } from '../signer.js';
 
 export interface NodeOptions extends DeviceFor {
@@ -111,7 +111,7 @@ export interface NodeOptions extends DeviceFor {
   /**
    * Whether this device keeps the current content alone, not the full history (0073, step 6): it carries nothing for
    * others in a sealed workspace, and lets go of past versions of large files (0756). Default: as the device's setting
-   * says (Settings › Host, `pastVersions`; unset, a phone keeps the current content, a computer the full history).
+   * says (Settings › Host, `pastVersions`; unset, the full history, on every device: 0756).
    */
   currentContent?: boolean;
   /** Whether it keeps components' device data (Peers given data): false, it reads and announces none (0601). Not said: it does. */
@@ -245,6 +245,10 @@ export class PeerNode {
   private readonly unsetVersionSource: () => void;
   /** Past versions kept as the device's setting says (0756). */
   private readonly pastVersions: PastVersionsKeeping;
+  /** The setting no longer followed (close): what this device offers said again as it changes (`keep`, 0756). */
+  private readonly unsetKeepSaid: () => void;
+  /** The work this device's host offers (0368, sayOffers), to which `keep` is added where it keeps the full history. */
+  private workOffers: Offer[] = [];
   /** The app going to the background and coming back, and a round in the background (away.ts). */
   private readonly away: Away;
   /** What the workspace's servers say of themselves: health, web sides, and which a release would leave behind (serverWord.ts). */
@@ -347,7 +351,31 @@ export class PeerNode {
 
   /** What this device offers changed (0368): said again to every device it is paired with, if it differs (saying.ts, sayOffers). */
   sayOffers(offers: Offer[]): void {
-    this.saying.sayOffers(offers);
+    this.workOffers = offers;
+    this.saying.sayOffers(this.offersNow());
+  }
+
+  /** What this device offers: the work its host does for others, and keeping the whole history where it does (0756). */
+  private offersNow(): Offer[] {
+    return this.fullHistory() ? [...this.workOffers, { work: 'keep' }] : this.workOffers;
+  }
+
+  /**
+   * The whole copies of the workspace this device knows of (0756, *Whole copies* 9), for its owner's Health: this one
+   * where it keeps the full history; its servers, by their kind; and each other device in it that last said it does
+   * (`keep`), with when. `devices`: how many devices the workspace has, this one too.
+   */
+  async wholeCopies(): Promise<{ devices: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] }> {
+    const members = (await this.identity.members()).filter((m) => !this.isOut(m.key));
+    const known: { name: string; here: boolean; server: boolean; said: number | null }[] = [];
+    if (this.fullHistory()) known.push({ name: this.name, here: true, server: this.isServerDevice(this.myKey), said: null });
+    for (const m of members) {
+      const server = this.isServerDevice(m.key);
+      const heard = this.saying.offersOf(m.key);
+      const keeps = !!heard?.offers.some((o) => o.work === 'keep');
+      if (server || keeps) known.push({ name: m.name, here: false, server, said: keeps ? heard!.at : null });
+    }
+    return { devices: members.length + 1, known };
   }
 
   /** What another device of the workspace offers to do (0368), live or as it last said (saying.ts, offersOf). */
@@ -591,6 +619,8 @@ export class PeerNode {
     // Past versions this device let go of fetched from the whole copies it is linked to (0756).
     this.unsetVersionSource = setVersionSource(this.o.dir, () => this.transfer.versionSource());
     this.pastVersions = new PastVersionsKeeping({ repo: () => this.o.git, copies: () => this.transfer.versionSource(), log: (s) => this.o.log(`peers: ${s}`) });
+    this.saying.sayOffers(this.offersNow());
+    this.unsetKeepSaid = onPastVersionsChanged(() => this.saying.sayOffers(this.offersNow()));
     // Going away and coming back, and a round in the background, and what they reach of this node.
     this.away = new Away({
       closing: () => this.closing,
@@ -1665,6 +1695,7 @@ export class PeerNode {
     this.closing = true;
     this.unsetVersionSource();
     this.pastVersions.close();
+    this.unsetKeepSaid();
     this.reaching.close();
     this.announcing.close();
     this.transfer.close();

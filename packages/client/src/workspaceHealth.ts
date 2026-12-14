@@ -4,7 +4,8 @@
 // (syncTrouble.ts, 0666), said here as there; the rest is what People says where it is, and what only the counts show:
 // records growing unusually fast, or put in the order again; what could not carry it to this version (0754); and past
 // versions of large files this device let go of that the devices keeping the whole history did not answer for, or that
-// could not come back (0756). Nothing here is kept or watched: read again as asked.
+// could not come back, and whole copies, which are the owner's to keep: none known, or one that other devices rely on
+// (0756: said here alone). Nothing here is kept or watched: read again as asked.
 import { shallowRef, type ShallowRef } from 'vue';
 import type { HostApi, PeersInfo, RulesInfo, SyncTargetInfo, WorkspaceHealthInfo } from './api.js';
 import { time } from './labels.js';
@@ -81,6 +82,12 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   if (past?.checked?.wrong) out.push({ level: 'failing', text: S.health.pastWrong(at(past.checked.at)) });
   else if (past?.checked?.unanswered) out.push({ level: 'delayed', text: S.health.pastUnanswered(past.checked.unanswered, at(past.checked.at)) });
   if (past?.lacking) out.push({ level: 'failing', text: S.health.pastLacking(past.lacking.versions, at(past.lacking.at)) });
+  const whole = f.counted?.wholeCopies;
+  if (whole && !whole.known.length) out.push({ level: 'failing', text: S.health.noWholeCopy });
+  else if (whole?.known.length === 1 && whole.devices > 1) {
+    const only = whole.known[0]!;
+    out.push({ level: 'delayed', text: only.here ? S.health.oneWholeCopyHere : S.health.oneWholeCopy(only.name) });
+  }
   // What could not carry it to how this version has it (0754): tried again as it next opens.
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));

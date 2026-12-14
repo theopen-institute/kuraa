@@ -35,13 +35,15 @@ At its foot, **Disk use**, for the host's owner: what each workspace takes on th
 many files), its history (with how many versions) and Kuraa's records for it (with how many records), the whole, and how
 much is free on the disk; added up from the disk each time Settings opens
 ([0742](../decisions/0742-disk-use-in-settings-host.md)). Above it, **Past versions of large files**: *kept on this
-device* (the full history: a computer's default), or *fetched when opened* (the current content: a phone's). Kept, the
-device is a whole copy of what it reads, and in a sealed workspace carries, sealed, what others read. Fetched when
+device* (the full history: every device's default, phones too), or *fetched when opened* (the current content). Kept,
+the device is a whole copy of what it reads, and in a sealed workspace carries, sealed, what others read. Fetched when
 opened, it lets go of earlier versions of files of 1 MB or more once a device that keeps the whole history (a server, or
-someone's computer) has shown it holds them, fetches one back when it is opened, and carries nothing for others; the
-files as they are now, and the history itself, always stay. Changed back to *kept*, it fetches them all back, as it does
-at once for a space it no longer reads. A workspace with no such device reached keeps its past versions, and says so;
-one that answered wrongly for them, or what could not be fetched back, is said in the workspace's Health
+someone's computer) has shown it holds them, fetches one back when it is opened and keeps it for 30 days after it was
+last opened, and carries nothing for others; the files as they are now, and the history itself, always stay. Changed
+back to *kept*, it fetches them all back, as it does at once for a space it no longer reads. With no such device
+reached, it keeps its past versions. Keeping a whole copy is the workspace owner's to see to: the workspace's Health
+alone says when no device is known to keep the whole history, or only one that other devices rely on, when one answered
+wrongly for what it holds, and what could not be fetched back
 ([0756](../decisions/0756-past-versions-of-large-files-fetched-when-opened.md)).
 
 ## Writing

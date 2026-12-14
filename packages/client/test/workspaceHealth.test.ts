@@ -94,6 +94,22 @@ describe('a workspace’s health', () => {
     expect(healthLines(facts(), NOW)).toEqual([]);
   });
 
+  it('says no whole copy known as failing, and one other devices rely on as a warning, the owner’s to keep (0756)', () => {
+    type Whole = NonNullable<WorkspaceHealthInfo['wholeCopies']>;
+    const whole = (w: Whole) => healthLines(facts({ counted: { ...counted(), wholeCopies: w } }), NOW);
+    const laptop = { name: 'Laptop', here: false, server: false, said: NOW };
+    const here = { name: 'This one', here: true, server: false, said: null };
+    const none = whole({ devices: 2, known: [] });
+    expect(none.map((l) => l.level)).toEqual(['failing']);
+    const one = whole({ devices: 3, known: [laptop] });
+    expect(one.map((l) => l.level)).toEqual(['delayed']);
+    expect(one[0]!.text).toContain('Laptop');
+    expect(whole({ devices: 2, known: [here] })[0]!.text).toContain('this device');
+    // One device alone, which keeps it, relies on nobody; two whole copies, all is well.
+    expect(whole({ devices: 1, known: [here] })).toEqual([]);
+    expect(whole({ devices: 3, known: [here, { ...laptop, server: true }] })).toEqual([]);
+  });
+
   it('is seen by the owner and admins, and by anyone where there is no policy or no syncing', () => {
     expect(seesHealth(peers())).toBe(true);
     expect(seesHealth(peers({ people: { founded: true, admin: false, people: [] } }))).toBe(false);

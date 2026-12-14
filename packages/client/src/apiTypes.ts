@@ -262,6 +262,11 @@ export interface WorkspaceHealthInfo {
     checked: { at: number; asked: number; wrong: number; unanswered: number } | null;
     lacking: { at: number; versions: number } | null;
   } | null;
+  /**
+   * The whole copies of it the host knows of (0756), the owner's to keep: itself where it keeps the full history, the
+   * servers, and the devices that said they keep it; with how many devices the workspace has. None from a host before.
+   */
+  wholeCopies?: { devices: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] } | null;
 }
 
 /** Who may change a file (0066): whether you may, and the rule that says so. */

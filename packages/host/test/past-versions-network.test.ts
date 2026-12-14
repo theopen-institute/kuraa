@@ -10,7 +10,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson } from '../src/peers/person.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
-import { fetchBack, letGoFile, letGoListFor, letGoRound, versionSourceFor } from '../src/letGo.js';
+import { fetchBack, KEPT_OPENED_MS, letGoFile, letGoListFor, letGoRound, versionSourceFor } from '../src/letGo.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -113,8 +113,10 @@ describe('past versions let go of, with a server as the whole copy (0756)', () =
     expect(here(dirA, version)).toBe(true);
     expect(existsSync(letGoFile(gitDir))).toBe(false);
 
-    // Let go of again, and Ada works on: her device syncs with the server by its own packs.
-    expect((await letGoRound(a.host.git, copies!, { minBytes: 1000 })).versions).toBe(1);
+    // Kept as opened (a cache) for 30 days; not opened again since, let go of again, and Ada works on: her device syncs
+    // with the server by its own packs.
+    expect((await letGoRound(a.host.git, copies!, { minBytes: 1000 })).versions).toBe(0);
+    expect((await letGoRound(a.host.git, copies!, { minBytes: 1000, now: Date.now() + KEPT_OPENED_MS })).versions).toBe(1);
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'later.md', content: '# Later\n' }) })).status).toBe(201);
     await until(() => read(dirS, 'later.md') === '# Later\n', 30_000, 'Ada’s later file on the server');
     expect(here(dirA, version)).toBe(false);
@@ -225,6 +227,11 @@ async function adaAndBo() {
 describe('a member’s computer of full history as the whole copy (0756, 0073 step 6)', () => {
   it('with no server, lets a version go once Bo’s computer proves it holds it, and fetches it back from his', async () => {
     const { a, dirA, dirB } = await adaAndBo();
+    // Each says it keeps the whole history (`keep`): Ada's Health knows of her device and of Bo's (*Whole copies* 9).
+    type Whole = { wholeCopies: { devices: number; known: { here: boolean; server: boolean; said: number | null }[] } | null };
+    const whole = async () => ((await (await api(a, '/api/health')).json()) as Whole).wholeCopies;
+    await until(async () => (await whole())?.known.length === 2, 20_000, 'Bo’s computer saying it keeps the whole history');
+    expect(await whole()).toMatchObject({ devices: 2, known: [{ here: true, server: false, said: null }, { here: false, server: false, said: expect.any(Number) }] });
     const chapter = `# Chapter\n\n${'The tide was out, and the boats lay on their sides. '.repeat(60)}\n`;
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'chapter.md', content: chapter }) })).status).toBe(201);
     const made = git(dirA, 'log', '-1', '--format=%H', '--', 'chapter.md');

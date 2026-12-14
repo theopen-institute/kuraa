@@ -59,8 +59,8 @@ export interface DiskUse {
 /** Past versions of large files on this device (0756): kept here, or fetched when opened; each workspace open, as it stands. */
 export interface PastVersions {
   fetched: boolean;
-  /** `wholeCopy`: a server that keeps its whole history is reached now; `versions`, `bytes`: what this device let go of. */
-  workspaces: { id: string; name: string; wholeCopy: boolean; versions: number; bytes: number }[];
+  /** `versions`, `bytes`: what this device let go of. */
+  workspaces: { id: string; name: string; versions: number; bytes: number }[];
 }
 
 /** A workspace you are in, held by another computer of yours and not by this one (0376): offered in the workspaces' menu. */

@@ -72,6 +72,19 @@ export interface WorkspaceHealth {
   carries: Carried[];
   /** Its past versions of large files (0756): what this device let go of, and how whole copies last answered for it. */
   pastVersions: PastVersionsHealth | null;
+  /**
+   * The whole copies of it this device knows of (0756, *Whole copies* 9): the owner's to keep, said here alone. Null
+   * where it does not sync.
+   */
+  wholeCopies: WholeCopiesHealth | null;
+}
+
+/** The whole copies a device knows of (0756): itself, by its setting; servers, by their kind; others, by what they said. */
+export interface WholeCopiesHealth {
+  /** How many devices the workspace has, this one too. */
+  devices: number;
+  /** Each whole copy: its name; whether it is this device, a server; when it last said it keeps the whole history. */
+  known: { name: string; here: boolean; server: boolean; said: number | null }[];
 }
 
 /** The records of a workspace counted, as this device holds them and as its base's order does. */
@@ -210,16 +223,17 @@ export async function workspaceHealth(o: {
   dir: string;
   repo: Repository;
   /** Its records and base, where it syncs. */
-  peers: { workspace: string; records: () => Promise<MemberRecord[]>; order: () => Promise<BaseOrder | null> } | null;
+  peers: { workspace: string; records: () => Promise<MemberRecord[]>; order: () => Promise<BaseOrder | null>; wholeCopies?: () => Promise<WholeCopiesHealth> } | null;
   now?: number;
 }): Promise<WorkspaceHealth> {
   const now = o.now ?? Date.now();
   const p = o.peers;
-  const [records, history, files, pastVersions] = await Promise.all([
+  const [records, history, files, pastVersions, wholeCopies] = await Promise.all([
     p ? Promise.all([p.records(), p.order()]).then(([all, order]) => recordsHealth(all, order, p.workspace, now)) : null,
     historyHealth(o.repo, now),
     filesHealth(o.dir),
     pastVersionsHealth(o.repo).catch(() => null),
+    p?.wholeCopies ? p.wholeCopies().catch(() => null) : null,
   ]);
-  return { records, history, files, carries: carriedIn(o.dir), pastVersions };
+  return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies };
 }

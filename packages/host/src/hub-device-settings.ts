@@ -13,15 +13,14 @@ import type { SerialQueue } from './serial.js';
 import type { HubOptions } from './hub.js';
 import type { KeptHost } from './index.js';
 import type { YouKeeper } from './youStore.js';
-import { letGoListFor, setPastVersionsFetched, versionSourceFor } from './letGo.js';
-import { programsHere } from './programs.js';
+import { letGoListFor, setPastVersionsFetched } from './letGo.js';
 
 /** Past versions of large files on this device (0756), as Settings › Host shows them. */
 export interface PastVersions {
   /** Fetched when opened (let go of where a whole copy proves it holds them); else kept on this device. */
   fetched: boolean;
-  /** Each workspace open: whether a whole copy of it is reached now, and what this device let go of. */
-  workspaces: { id: string; name: string; wholeCopy: boolean; versions: number; bytes: number }[];
+  /** Each workspace open: what this device let go of (whole copies are said in its Health alone, 0756). */
+  workspaces: { id: string; name: string; versions: number; bytes: number }[];
 }
 
 /** What a device's settings are given of the hub that keeps them. */
@@ -45,10 +44,9 @@ export class DeviceSettings {
     setPastVersionsFetched(this.fetched());
   }
 
-  /** The device's mode (0073, step 6): as it is set, or, unset, current content where it runs no programs (a phone). */
+  /** The device's mode (0073, step 6): current content where its person chose it; else, as unset, full history (0756). */
   private fetched(): boolean {
-    const set = this.p.o.settings?.current.pastVersions;
-    return set ? set === 'fetched' : !programsHere();
+    return this.p.o.settings?.current.pastVersions === 'fetched';
   }
 
   /** Past versions of large files (0756): the device's choice, and how each workspace open stands. */
@@ -56,7 +54,7 @@ export class DeviceSettings {
     const workspaces: PastVersions['workspaces'] = [];
     for (const [id, { host }] of this.p.hosts) {
       const all = await letGoListFor(await host.git.gitDir()).entries().catch(() => []);
-      workspaces.push({ id, name: host.name, wholeCopy: versionSourceFor(host.dir) !== null, versions: all.length, bytes: all.reduce((n, [, item]) => n + item.size, 0) });
+      workspaces.push({ id, name: host.name, versions: all.length, bytes: all.reduce((n, [, item]) => n + item.size, 0) });
     }
     return { fetched: this.fetched(), workspaces };
   }

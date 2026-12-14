@@ -629,8 +629,8 @@ describe('a hub', () => {
     running.push(h);
     await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
     const past = async () => (await (await call(h, '/hub/api/past-versions')).json()) as { fetched: boolean; workspaces: unknown[] };
-    // Kept here by default; a workspace with no server reached, nothing let go of.
-    expect(await past()).toEqual({ fetched: false, workspaces: [{ id: 'thesis', name: 'Thesis', wholeCopy: false, versions: 0, bytes: 0 }] });
+    // Kept here by default, on every device (the owner, 2026-12-14); nothing let go of, and nothing said of whole copies.
+    expect(await past()).toEqual({ fetched: false, workspaces: [{ id: 'thesis', name: 'Thesis', versions: 0, bytes: 0 }] });
     expect(pastVersionsFetched()).toBe(false);
     const view = (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown> };
     const put = await call(h, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: true }) });

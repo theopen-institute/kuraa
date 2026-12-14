@@ -2,8 +2,8 @@
 // host-cli.ts, cli.ts and release.ts, each with topics of its own).
 //
 // A topic is one command: what it is for in a line (the index), how it is typed, what it does, its options, examples,
-// and the commands that go with it. `kuraa-host help` lists the topics by group; `kuraa-host help <command>`, or
-// `kuraa-host <command> --help`, shows one. A word or flag not known is answered with the nearest one known, if one
+// and the commands that go with it. `kuraa help` lists the topics by group; `kuraa help <command>`, or
+// `kuraa <command> --help`, shows one. A word or flag not known is answered with the nearest one known, if one
 // is near, and where to read more; a flag of another command says whose it is.
 
 import { parseArgs, type ParseArgsConfig } from 'node:util';
@@ -279,7 +279,7 @@ export function startTip(e: unknown, ports: Record<string, string> = {}): string
   const port = err.port ?? Number(/:(\d+)\s*$/.exec(err.message ?? '')?.[1]);
   const flag = Object.entries(ports).find(([, p]) => Number(p) === port)?.[0];
   if (err.code === 'EADDRINUSE') {
-    return `Port ${port} is taken by something else on this computer: another kuraa-host or server, the desktop app, or another program. Stop it, or give another port${flag ? ` (${flag} <port>)` : ''}. To see what holds it: lsof -i :${port} (macOS, Linux) or netstat -ano | findstr :${port} (Windows).`;
+    return `Port ${port} is taken by something else on this computer: another kuraa host or server, the desktop app, or another program. Stop it, or give another port${flag ? ` (${flag} <port>)` : ''}. To see what holds it: lsof -i :${port} (macOS, Linux) or netstat -ano | findstr :${port} (Windows).`;
   }
   if (err.code === 'EACCES' && Number.isFinite(port)) {
     return `Port ${port} needs leave to be used, as ports below 1024 do on most systems. Use a port of 1024 or more${flag ? ` (${flag} <port>)` : ''}, put a proxy in front, or on Linux let ordinary users have them (sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80; docs/wiki/Servers.md).`;

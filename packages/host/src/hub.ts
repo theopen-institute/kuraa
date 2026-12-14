@@ -1,7 +1,7 @@
 // A hub: one server, one address and token, for workspaces (see
 // docs/decisions/0029-hub.md and 0030-one-kind-of-server.md). Every server is
-// one: `kuraa-host --workspaces <folder>` holds many and lets people add more;
-// `kuraa-host --dir <folder>` holds that one folder, and nothing is added.
+// one: `kuraa --workspaces <folder>` holds many and lets people add more;
+// `kuraa --dir <folder>` holds that one folder, and nothing is added.
 //
 // The hub runs a host for each of its workspaces, inside this process, each on
 // a loopback port of its own, and passes `/w/<id>/…` to it (HTTP and the

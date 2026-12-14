@@ -158,7 +158,7 @@ export class Members {
   }
 
   /**
-   * Make an invite link (CLI: kuraa-host invite): for one person (`once`: the
+   * Make an invite link (CLI: kuraa invite): for one person (`once`: the
    * first device it lets in uses it up) or anyone with it, until it expires
    * (`hours`; null: never) or is revoked.
    */

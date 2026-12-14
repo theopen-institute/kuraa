@@ -285,7 +285,7 @@ saved**; and with it
 ([0753](../decisions/0753-recovery-made-simple.md), [0759](../decisions/0759-recovery-options-asked-in-a-dialog.md)),
 then does it there: a device lost or stolen (your other devices listed, where **Remove…** blocks it and recovers your
 identity in one go); someone else may have your identity (the recovery, below, with your recovery key, the same wherever
-it is done: here, signing in on a device removed, or `kuraa-host person recover`); or lost for good, with no device or
+it is done: here, signing in on a device removed, or `kuraa person recover`); or lost for good, with no device or
 server keeping it and no recovery key (a new identity in its place, below). Recovering what the old key
 signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). It first gathers your
 identity's log from your workspaces, and refuses a recovery key that was used before (use the one saved after it); it

@@ -637,7 +637,7 @@ export class HubApi extends HostApi {
     }
   }
 
-  /** A server paired by the words it shows (kuraa-host server pair). */
+  /** A server paired by the words it shows (kuraa server pair). */
   async pairYourServer(code: string): Promise<YourServer> {
     return (await this.json<{ server: YourServer }>('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code }) })).server;
   }

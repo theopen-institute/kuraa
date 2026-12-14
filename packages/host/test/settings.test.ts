@@ -104,7 +104,7 @@ describe('settings', () => {
     [{ dataDir: 'here' }, "The folder for packages and tools should be a whole path, starting from the top of the computer's folders, not “here”.", { dataDir: null }],
     [{ workspaces: './w' }, "The folder for new workspaces should be a whole path, starting from the top of the computer's folders, not “./w”.", { workspaces: null }],
     [{ bootstrap: ['a.b:1', 'a.b:99999'] }, '“a.b:99999” is not an address; write it as host:port, such as node.example.org:49737.', { bootstrap: ['a.b:1'] }],
-    [{ relays: ['f'.repeat(63)] }, `“${'f'.repeat(63)}” is not a relay's key: it is 64 letters and digits, as kuraa-host relay prints it.`, { relays: [] }],
+    [{ relays: ['f'.repeat(63)] }, `“${'f'.repeat(63)}” is not a relay's key: it is 64 letters and digits, as kuraa relay prints it.`, { relays: [] }],
   ];
   it.each(wrong)('%j: refused saying so when saved, the default when read', (given, message, lenient) => {
     expect(() => settingsFrom(given, true)).toThrow(message);

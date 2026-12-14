@@ -3,7 +3,7 @@
 // dialog. First your own servers (paired with you, Settings › You › Your servers): each not in the workspace yet has
 // Add, which hands it the workspace, and it joins by itself; Pair a server… takes the four words of one not paired
 // yet, which is then offered here too. Then any other server: an invite link for one server, made as the dialog opens,
-// for a week, to give to `kuraa-host server join` on it. The owner's, as adding a server always was.
+// for a week, to give to `kuraa server join` on it. The owner's, as adding a server always was.
 import { onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, HubApi, YourServer } from './api.js';
 import ErrorBanner from './ErrorBanner.vue';

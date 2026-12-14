@@ -1,4 +1,4 @@
-// The host's command line (host-cli.ts: `pnpm host`, and a release's kuraa-host with no `server`), run as a program.
+// The host's command line (host-cli.ts: `pnpm host`, and a release's kuraa with no `server`), run as a program.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

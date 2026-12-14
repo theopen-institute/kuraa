@@ -5,6 +5,10 @@ changes: [0044, 0064]
 ---
 # 0079 · Host, not server
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0762](0762-the-command-is-kuraa.md).
+<!-- /made -->
+
 > Changes the words of [0064](0064-four-kinds-of-settings.md) (Settings' fourth section) and
 > [0044](0044-polish.md) (the app talks to a *server* with an *access code*).
 

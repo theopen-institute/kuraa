@@ -25,7 +25,7 @@ afterAll(() => {
   for (const d of made) rmSync(d, { recursive: true, force: true });
 });
 
-/** What `kuraa-host invite …` prints, its lines. */
+/** What `kuraa invite …` prints, its lines. */
 async function invite(dir: string, ...args: string[]): Promise<string[]> {
   const lines: string[] = [];
   const said = vi.spyOn(console, 'log').mockImplementation((m: unknown) => void lines.push(String(m)));
@@ -37,7 +37,7 @@ async function invite(dir: string, ...args: string[]): Promise<string[]> {
   return lines;
 }
 
-describe('kuraa-host invite (0508)', () => {
+describe('kuraa invite (0508)', () => {
   it('lets whoever joins change things, or only read with --read-only, the people chosen first', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-cli-invite-'));
     made.push(dir);

@@ -3,7 +3,7 @@
 // server device, server or backup does; a recovery leaves it as it was, so your servers stay: 0453, M3). Each holds the server's line (its name,
 // where to reach it), your role there, and whether new workspaces go to it.
 //
-// - Paired by the words `kuraa-host server pair` (or its owner's Add an admin…) shows, typed here: the claim they carry
+// - Paired by the words `kuraa server pair` (or its owner's Add an admin…) shows, typed here: the claim they carry
 //   honoured, as your identity, making you its owner where it has none, else an admin (0456); the line kept.
 // - Every request says who you are (signed over its connection): a workspace added to one is an invite link for a
 //   server made there (the owner's, for one), handed to the server over the DHT (serverAdd.ts); the server joins by

@@ -147,12 +147,12 @@ export class ServerPart implements ServerRole {
       send(res, 200, { workspaces: await this.listing() });
       return true;
     }
-    // Its key given up (kuraa-host server new-key, 0112): blocked by itself in every workspace it is in, so no owner need.
+    // Its key given up (kuraa server new-key, 0112): blocked by itself in every workspace it is in, so no owner need.
     if (route === 'POST /hub/api/server/retire-key') {
       send(res, 200, { workspaces: await this.retireKey() });
       return true;
     }
-    // How it stands (kuraa-host server status, 0112): since when it runs, and each workspace's members, latest work and size.
+    // How it stands (kuraa server status, 0112): since when it runs, and each workspace's members, latest work and size.
     if (route === 'GET /hub/api/server/status') {
       send(res, 200, { started: this.started, git: gitInUse(), workspaces: await this.status() });
       return true;

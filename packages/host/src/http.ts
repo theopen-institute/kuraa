@@ -1208,7 +1208,7 @@ export const WORDS_SHOWN_HERE = 'Words are shown here now: on the device holding
 /** Words typed where another kind of code was wanted (the code is spent then): where to type them instead. */
 function wrongPlace(got: import('./peers/pairing.js').PairKind, wanted: import('./peers/pairing.js').PairKind): string {
   if (got === 'server') return 'Those words carried a server, to pair with you: type them under Settings › You › Your servers › Pair a server…';
-  if (wanted === 'server') return 'Those words did not come from a server: on the server, run kuraa-host server pair, and type the words it shows';
+  if (wanted === 'server') return 'Those words did not come from a server: on the server, run kuraa server pair, and type the words it shows';
   if (got === 'device') return 'Those words come from a device asking to be yours: type them under Settings › You › Add a device…, on the device that holds your identity';
   if (got === 'move') return 'Those words come from a device asking to hold your identity: type them under Settings › You › Move…, on the device that holds it now';
   return 'Those words carried an invite link: type a code for a link in Add workspace › Join';

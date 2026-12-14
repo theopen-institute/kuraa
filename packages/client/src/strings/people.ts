@@ -185,7 +185,7 @@ export const peopleStrings = {
     byLink: 'Any other server',
     making: 'Making a link…',
     linkFor: 'An invite link for one server, for a week:',
-    howToUse: 'On the server, run kuraa-host server join with this link.',
+    howToUse: 'On the server, run kuraa server join with this link.',
     copyLink: 'Copy link',
     copied: 'Copied',
     youAre: 'This computer is a server here.',

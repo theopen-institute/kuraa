@@ -3,10 +3,15 @@ status: proposed
 area: people
 changes: [0138, 0686, 0688, 0689, 0708, 0712, 0738, 0740, 0752]
 ---
-# 0753 · Recovery made simple: one recovery, an heir for the owner, one way to start over
+# 0753 · Recovery made simple: one recovery, founding again as a fork
 
 **Status: proposed (2026-12-14), from a review of the code on main of how a lost identity is recovered from.** The
 owner asked for *"comprehensive functionality with less complexity"*: clean mechanisms in the code, a less cluttered UI.
+On the owner's place they decided: *"If the owner becomes unavailable, the correct path forward is to refound the
+workspace. Each participant can choose to join or not join based on their own understanding of the situation"*; no rule
+in the code names who carries on (an heir was proposed and declined as *"too much like voting, embedding social dynamics
+into the code"*). And of founding again: *"From a git standpoint, it's basically forking … We can have UI support … but
+I want the underlying mechanism clear."*
 
 ## Why
 
@@ -17,10 +22,9 @@ What the code does today, by need:
   choice of the keys kept (recoveryChoice.ts, 0708) and what follows it (a new settings key, servers told, a server
   account that kept the identity deleted).
 - **C. The identity lost for good.** A member's place given to the new identity by an admin (`recognise`, 0686, by a
-  place link, 0738); the owner's place taken by founding the workspace again (0688), which forks it: a `founded` record
-  announced, the old workspace left, a new genesis, places given back as each member follows by link (`goOnIn`,
-  `placesToGive`). Settings, themes and credentials carried over on the same computer (succession.ts, 0752).
-- **D. A copy that cannot take part.** Found again alone (0138, 0712, 0740).
+  place link, 0738); the owner's place taken by founding the workspace again (0688), which forks it. Settings, themes
+  and credentials carried over on the same computer (succession.ts, 0752).
+- **D. A copy that cannot take part.** Found again alone (0138, 0712, 0740): the same fork, in no one's place.
 
 What the review found:
 
@@ -37,25 +41,31 @@ What the review found:
    The banner and the command line open again the hole 0708 closed: they keep keys whoever had the identity's key may
    have vouched for, and leave them the old settings key. `recoverPersonFor` (person.ts) has no caller. Two functions
    are called `signInAgain`, with different rules.
-2. **Losing the owner always forks the workspace**, even where it has admins: `mayGivePlace` refuses the owner's place,
-   and only the owner gives ownership (`owner`, 0070). Every member then follows a link to go on. That fork carries most
-   of C's machinery (foundAgain.ts's `founding`, `foundedRecords`, `placesToGive`; Members' `announceFounding`,
-   `giveBackPlaces`; Host's `goOnIn`; the hub's `FoundedAgainHere`; Identity's `leaveFor`; the `founded` record), and
-   its claim, *founded again in Y's place*, is shown to every member though anyone with a copy may make it, unchecked.
-3. **One operation, `Host.foundAgain()`, behind five buttons in four places with three meanings**: the owner's place
-   taken (Settings › Workspace, the succession list, Open a folder… › *found*), alone for a copy out with no way back
-   (People › *Found again…*), and a workspace waiting for its owner (People › *Begin again*, *Found again…*). The one in
-   Settings › Workspace is offered to everyone always, and which of the two it does is worked out where no one sees it.
+2. **Founding again is a fork, but the code does not say so.** Underneath, it keeps the copy's files, history and who
+   signs with which key, lets go of the policy, links, secrets and base, and begins a new policy under a new genesis
+   whose start copies the permissions and spaces, the founder its owner (Identity's `beginAgain`, start.ts's
+   `foundedState`); the workspace's ID stays, and the genesis pinned tells the two apart, so they never sync again
+   ([0688](0688-a-workspace-founded-again.md)). Around that, conveniences are built into the primitive:
+   - **who may fork is gated by state**, three ways (`mayFoundAgain`: anyone but the owner, and only in the owner's
+     place; `mayFoundAlone`: a copy out with no way back, or waiting for its owner; `mayBeginAgain`), so one act has
+     two modes chosen by a rule no one sees (`Members.founding` null or not);
+   - **continuity is fused in**: in the owner's place, every permission and space naming the owner is given to the
+     founder (`foundedState`'s `swap`), always the owner, never a choice;
+   - **the notice is fused in, and worded as fact**: the `founded` record, made only in the owner's place, is shown
+     to those who stay as *founded again by X in the place of Y*, the latest one alone (`foundedRecords`), though anyone
+     with a copy may make it.
+3. **One act, five buttons, three meanings**: in the owner's place (Settings › Workspace, the succession list, Open a
+   folder… › *found*), alone for a copy out with no way back (People › *Found again…*), and a workspace waiting for its
+   owner (People › *Begin again*, *Found again…*). Which one the button in Settings › Workspace does is worked out
+   where no one sees it.
 4. **The person tells B from C themselves**, between *Lost a device…*, *Lost your identity for good?*, a device's
-   *Remove…* and the removed banner; and *Make a new identity in its place…* is offered whatever the state, even with the
-   recovery key on this device.
+   *Remove…* and the removed banner; and *Make a new identity in its place…* is offered whatever the state, even with
+   the recovery key on this device.
 5. **Lost for good on a new computer** (the usual way an identity is lost: with its computer) gets nothing: no list of
    the workspaces it had, nothing carried, nothing saying whom to ask. And the succession note leaves out the servers to
    pair again and the devices to add again.
 
 ## Proposed
-
-Three needs, three mechanisms, each with one door in the code and one place in the UI.
 
 ### 1. One recovery (B)
 
@@ -67,61 +77,80 @@ Three needs, three mechanisms, each with one door in the code and one place in t
   that kept the identity (`serverLeft`). What it returns says what was kept and dropped, and the credentials the lost
   keys had.
 - **Every door calls it**: `POST /api/person/recover`, the hub's away sign-in, and the command line
-  (`kuraa-host person recover <key> [--keep <key>…]`: suggested by default, the keys offered printed). The removed
-  banner's key field goes (below). Gone: person.ts `signInAgain` and `recoverPersonFor`, the key path of
-  `POST /api/person/again` (the route itself, as it takes nothing else: words are shown on this device, not typed).
+  (`kuraa-host person recover <key> [--keep <key>…]`: suggested by default, the keys offered printed). Gone: person.ts
+  `signInAgain` and `recoverPersonFor`, and `POST /api/person/again` (it takes only a recovery key now: words are shown
+  on this device, not typed; `/api/person/again/here` stays).
 - **One panel in the UI** (`RecoveryPanel.vue`): the key pasted (or filled in where it is on this device), the keys to
   keep ticked as suggested, the revoked keys to take back, *Recover*, then the new recovery key to save and the
   credentials to change. Opened from Settings › You, from the remove dialog's *Block and recover*, from the away
-  sign-in, and by *Renew…* (0736) and *Stop the move* (0702) after their own step. The preview route serves the away
-  sign-in too, so no door recovers without showing the choice.
+  sign-in, from the removed banner's *I have my recovery key*, and by *Renew…* (0736) and *Stop the move* (0702) after
+  their own step. The preview route serves the away sign-in too, so no door recovers without showing the choice.
 
-### 2. An heir for the owner (C, the owner's place)
+### 2. Founding again is a fork (C for the owner, and D)
 
-The owner's place passes inside the workspace, as a member's does, instead of by forking it.
+The owner's place passes only by founding the workspace again, and founding again is a fork: one primitive, open to
+anyone with a copy, and four layers on it, each a convenience that can be left out without changing what a fork is.
+No rule decides who carries on; each person decides whether to follow, by the link they are sent.
 
-- **Heirs in the policy.** A new operation, the owner's alone: `{ t: 'heir', who: string[] }`, the people who may take
-  the owner's place (each in the workspace; anyone taken out drops from it). **Where the owner never named any, the
-  workspace's admins are its heirs**: nothing to set, nothing to migrate, and a workspace with admins has heirs from the
-  day this lands. The owner may name others (a member too) or none. Permissions shows the heirs; the workspace's health
-  says when there are none and others are in it (*no one can take your place if you lose your identity*).
-- **Taking the place.** An heir's operation `{ t: 'succeed' }` makes them the owner. The one replaced stays an admin, as
-  `owner` leaves the giver (0070); sealed spaces follow as they do for `owner` (0073: the readers' yes for the
-  owner-reads rule). In the UI: on the owner's page under People, *Lost their identity?* (today shown for anyone but the
-  owner) offers an heir **Take their place as owner…**, asked: *only if they have lost their identity; if they have
-  not, they can take it back.*
-- **Taking it back.** The owner a succession replaced may take the place back by an `owner` naming themselves, whoever
-  owns it by then; judging.ts's `owner` case allows it for them. Their devices say a succession they did not expect at
-  the top of People, with **Take it back**. Nothing is taken back by itself.
-- **The replaced owner stays in.** No one takes them out of the workspace, except by giving their place to their new
-  identity (`recognise`): an heir who meant ill cannot remove the one person who can undo it. Their devices can still be
-  blocked as any device can.
-- **The owner's new identity** comes back as any member's does: the new owner invites it back in its place or gives
-  its place to it already in (`recognise`, below), and gives ownership back with the same act (a box, ticked, where
-  the place given is one a succession took).
+**The primitive: `fork`** (Identity, in place of `foundAgain`/`beginAgain`; Host's `fork` in place of `foundAgain`;
+`POST /api/peers/fork`).
 
-### 3. A member's place: one primitive (C, unchanged in substance)
+- **What it does**, as today: this copy, if in the workspace, leaves it on record (a copy follows one genesis); its
+  policy, links, secrets and base are let go of; a new secret; a new genesis, pinned, whose start names this person its
+  owner and only member, with the permissions and spaces as this copy judges them (sealed spaces as 0740 has them: the
+  key sealed to the founder once a reader who follows agrees). Files, history, who signs with which key and the
+  workspace's ID stay. A workspace waiting for its owner (0712) has no policy judged, so its start names the founder
+  alone.
+- **Who may: anyone with a copy and an identity here.** No state gates it: a fork is the founder's own copy going its
+  own way, and reaches no one unless they follow. What only reaches others (the notice, layer 2) is what is checked.
+  `mayFoundAgain`, `mayFoundAlone` and `mayBeginAgain` stop gating it; the states they read only say where the UI
+  suggests it.
+- **One mode.** *In the owner's place* and *alone* are the same act with or without layer 1.
 
-`recognise` (continuity.ts) stays the one way a new identity takes a lost one's place: by a place link (0738), or
-chosen among those already in (0686), both on the lost identity's page (0752). Two changes: it is offered for a replaced
-owner too (2, above), and *Proposals* keeps only spaces carried over (0689), as places to give back go with founding.
+**Layer 1: continuity, a claim.** The founder may say whom they continue (`continues`: a person in the copied policy,
+the owner where they lost their identity). Then each permission and space naming that person names the founder
+instead (`foundedState`'s `swap`, now chosen, not implied), and the fork's start and its notice say it. Nothing checks
+it: it is the founder's word, shown as theirs. Not given, nothing is swapped.
 
-### 4. One way to start over (D)
+**Layer 2: the notice.** Made in the workspace before the copy leaves it (the `founded` record, 0689): the new genesis,
+who founded it, whom they say they continue, the places offered. It reaches only those still in it, and counts only as
+signed by a key of someone in it when made; a founder not in it (a lost owner's new identity) makes none, and those
+who stay hear of the fork by its link. People shows **every** notice that counts, each worded as a claim: *Ana started
+a new founding of this workspace on 14 December, and says she continues Bo.* Several foundings are several offers;
+none is *the* workspace. Nothing to press: one follows by the founder's link.
 
-- **Found again in the owner's place goes** (0688, 0689, 0738's owner rule): the heir replaces it. With it go
-  `founding`, `foundedRecords`, `placesToGive`, `mayFoundAgain`'s owner branch, `announceFounding`, `founded`,
-  `giveBackPlaces`, `goOnIn`, `FoundedAgainHere` and the hub's `goOn` join, `leaveFor`, the `founded` record kind
-  (dropped as unknown, as any kind a device does not know), `people.foundedAgain` and its notice, Open a folder…'s
-  *found*, and the succession list's *Found again*. Identity.foundAgain keeps only its alone form.
-- **What is left is a fork, named as one: Make this copy my own…** One label wherever it is offered, and offered only
-  where it applies, in People's state at the top: a copy out with no way back (0138), a workspace waiting for its owner
-  (0712, 0747), and a workspace whose owner is lost with no heir left (the owner's page, beside *Lost their
-  identity?*, for anyone in it). Asked: *Everything here stays and you become its owner; it never syncs with the
-  workspace it was again; others join it only by your links.* Settings › Workspace's always-there *Found again…* goes.
-- **A lost owner of a workspace they had alone** opens its folder (Open a folder… › *Open as my own*, 0696), as today
-  for any copy not theirs: there is no one to follow, so nothing is lost by its being a new workspace.
+**Layer 3: places offered.** The roles the copied policy had (`founding`'s roles, kept with the fork as the notice
+carries them) are given back to each person as they come by the founder's link (`placesToGive`), as far as whoever
+gives them may. On unless the founder says not; each person's place is theirs to accept by coming, as before.
 
-### 5. Settings › You: one section, three questions
+**Layer 4: going on in place.** Joining a fork with a copy of the workspace here keeps the copy: the old policy let go
+of, the new genesis pinned, let in by the link (`goOnIn`, `leaveFor`; the hub's `FoundedAgainHere` asks first, now
+showing the notice's words where this copy has one). Work done in the old workspace since the fork comes along with the
+copy, as its history is the same.
+
+**In the code**, the primitive lives where it is (Identity, start.ts) and the layers in one module of their own
+(`founding.ts`, from foundAgain.ts and Members' `announceFounding`, `founded`, `giveBackPlaces`): continuity,
+the notice, places offered. `Members.founding`'s null-or-not goes; so do `foundedRecords`' *latest one, in the owner's
+place* rules and `people.foundedAgain`'s single founding (a list now).
+
+**In the UI**, one act, one name, one dialog: **Found again…**. The dialog says what a fork is (*your copy becomes a new
+founding of this workspace, with you its owner; it never syncs with this one again; others join it only by your
+links*), offers *I continue …* (a person, chosen; preset where the app knows whom, as below) and *Offer everyone their
+places back* (ticked). It is reached from:
+
+- Settings › Workspace, for anyone, always: no longer a danger button, as it changes only this copy;
+- People's state at the top, suggested where this copy cannot take part: out with no way back (0138), or waiting for
+  its owner (0712, 0747);
+- the list of a lost identity's workspaces in Settings › You (0752), with *I continue* the lost identity;
+- Open a folder… for a copy of a workspace this identity is not in (0738), beside *Open as my own*.
+
+### 3. A member's place: one primitive (C, unchanged)
+
+`recognise` (continuity.ts) stays the one way a new identity takes a lost one's place inside a workspace, by an admin
+on their own judgment with the authority they have: by a place link (0738), or chosen among those already in (0686),
+both on the lost identity's page (0752). An owner's place is never given this way: a fork is how it passes.
+
+### 4. Settings › You: one section, three questions
 
 *Lost a device…* and *Lost your identity for good?* become one section, **Something wrong with your identity?**, which
 asks in turn and shows only what the answer leads to:
@@ -133,55 +162,50 @@ asks in turn and shows only what the answer leads to:
    first: *your identity works here; make a new one only if someone else may have it.*
 
 The removed banner keeps its words (shown here, typed on the device keeping your identity) and gives *I have my
-recovery key* to this section's panel instead of a field of its own.
+recovery key* to the recovery panel instead of a field of its own.
 
-**After a new identity** (0752's note), the list says, for each workspace the lost one had, who can let you back
-(*ask an admin: Ana, Bo*; *ask an heir: Ana*; *you had it alone: open its folder as your own*), and lists the servers
-to pair again and the devices to add again. **On a computer without the lost one's folder**, the section's third answer
-says the same in general: ask an admin of each workspace for a link back in your place, and for a workspace you owned
-alone, open a copy of its folder as your own.
+**After a new identity** (0752's note), the list says, for each workspace the lost one had, what is open to you: *you
+owned it: Found again…* (continuing the lost identity), or *ask an admin to invite you back in your place: Ana, Bo*;
+and it lists the servers to pair again and the devices to add again. **On a computer without the lost one's folder**,
+the section's third answer says the same in general: ask an admin of each workspace for a link back in your place; for
+a workspace you owned, get a copy of its folder from anyone in it (*Send a copy…*, 0700), open it, and found it again.
 
 ## What it comes to
 
 | | Before | After |
 |---|---|---|
 | Doors to a rotation | 5, three rules | 1 (`recoverIdentity`), one rule |
-| Ways the owner's place passes | fork, announce, follow by link, places given back | `succeed`, taken back by `owner` |
-| Records of who continues whom | `continues`, `founded`, `succeeds.json` | `continues`, `succeeds.json` (local) |
-| Found again / Begin again buttons | 5 in 4 places, 3 meanings | *Take their place as owner…* (heirs) and *Make this copy my own…*, each where it applies |
+| Founding again | two modes, gated by state, in the owner's place implied | one `fork`, open to anyone with a copy; continuity, notice, places and going on as layers |
+| What those who stay see | the latest founding, as fact | every founding, as its founder's claim |
+| Found again / Begin again buttons | 5 in 4 places, 3 meanings | *Found again…*, one dialog, reached where it applies |
 | Settings › You sections for trouble | 2, self-diagnosed | 1, asked |
 
-New: two policy operations (`heir`, `succeed`), one widening of `owner`, one rule that a replaced owner is taken out only
-by `recognise`. Everything else is removal or a door joined to another.
+Nothing new in the policy's rules. New: a recovery module, a recovery panel, a founding module and dialog; gone: five
+doors' own recoveries, three gates and a mode.
 
 ## Steps
 
-1. `recoverIdentity`; every door calls it; `signInAgain` (person.ts), `recoverPersonFor` and the key path of
-   `POST /api/person/again` removed; the command line's `--keep`.
+1. `recoverIdentity`; every door calls it; person.ts `signInAgain`, `recoverPersonFor` and `POST /api/person/again`
+   removed; the command line's `--keep`.
 2. `RecoveryPanel.vue`, opened from each door; the away sign-in shows the choice (the preview route on the hub).
-3. Heirs: `heir` and `succeed` in policyOps.ts and judging.ts (admins where none named; `owner` widened for the
-   replaced owner; the replaced owner taken out only by `recognise`); Permissions shows and sets them; Health says when
-   there are none.
-4. In People: *Take their place as owner…* on the owner's page for an heir; *Take it back* on the replaced owner's
-   devices; `recognise` for a replaced owner, giving ownership back where ticked.
-5. Found again in the owner's place removed (the list under *4*); *Make this copy my own…* the one fork, offered where
-   it applies; Settings › Workspace's button and Open a folder…'s *found* gone; the browser tests that founded again
-   (peers-forks, 0740's) made heir tests.
-6. Settings › You's one section with three questions; the guard on *Make a new identity in its place…*; the succession
-   list saying whom to ask, and the servers and devices to add again.
-7. The wiki: Keys-and-codes, Policy, Working-together, Using-Kuraa, Known-limits.
+3. `fork`: one primitive in Identity and Host, ungated, continuity an argument; `POST /api/peers/fork` in place of
+   `found-again`; the layers moved into `founding.ts`; the notice made with or without continuity, and every notice
+   that counts listed.
+4. The *Found again…* dialog, reached from the four places above; *Begin again* and the second *Found again…* in People
+   made it; People's notices listed and worded as claims; `FoundedAgainHere` showing the notice.
+5. Settings › You's one section with three questions; the guard on *Make a new identity in its place…*; the succession
+   list saying what is open for each workspace, and the servers and devices to add again.
+6. The wiki: Keys-and-codes, Policy, Working-together, Using-Kuraa, Known-limits.
 
 Steps 1–2 stand alone and close the 0708 hole: worth doing first whatever is decided of the rest.
 
 ## Not decided
 
-- **Default heirs: the admins (proposed), or none until the owner names some.** The admins cover every workspace with
-  one without anyone doing anything, and they hold most of the owner's power already; none is safer but leaves most
-  workspaces as they are today, to fork.
-- **Whether a replaced owner's identity, itself stolen and with no recovery key, may keep taking the place back.**
-  Then the heir and whoever has the identity could take it in turn; the remedy proposed is the fork (*Make this copy my
-  own…*). A limit (taken back only once, or only before the heir names new heirs) would close it at a rule's cost.
-- **Whether `succeed` should wait** (an heir's taking counted only after a while, for the owner's devices to object):
-  time is not judged in the policy's order, so this is proposed without; *Take it back* stands in for it.
-- **Whether *Make this copy my own…* should keep the workspace's ID** (as Found again alone does, 0740) or make a new
-  one (as Open as my own does, 0696): one of the two would do for both.
+- **Its name in the UI**: *Found again…* (kept, as it is known) or *Start a new founding…* (says a fork is one of
+  possibly several).
+- **Whom continuity may name**: anyone in the copied policy (proposed: it is a claim, and swaps only what named them),
+  or only its owner.
+- **Whether *Open as my own* (0696) stays beside *Found again…*** for a copy not this identity's: a new workspace with
+  a new ID, that no one can go on in. A fork without continuity, notice or places offered is nearly the same.
+- **How long notices are shown** to those who stay: until they follow one, until they dismiss it, or always under
+  People's history.

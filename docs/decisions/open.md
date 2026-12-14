@@ -1551,14 +1551,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A device that no longer has the lost identity (all lost) carries nothing: there is nothing to carry from.
 - Found again is open to anyone with a copy but its owner (0738), so whether its owner is really lost rests on the person's word, as the button's question says.
 
-### [0753](0753-recovery-made-simple.md) Recovery made simple: one recovery, an heir for the owner, one way to start over
+### [0753](0753-recovery-made-simple.md) Recovery made simple: one recovery, founding again as a fork
 
 *Not decided* ([Not decided](0753-recovery-made-simple.md#not-decided)):
 
-- Default heirs: the admins (proposed), or none until the owner names some: The admins cover every workspace with one without anyone doing anything, and they hold most of the owner's power already; none is safer but…
-- Whether a replaced owner's identity, itself stolen and with no recovery key, may keep taking the place back: Then the heir and whoever has the identity could take it in turn; the remedy proposed is the fork (Make…
-- Whether `succeed` should wait (an heir's taking counted only after a while, for the owner's devices to object): time is not judged in the policy's order, so this is proposed without; Take it back stands in for it.
-- Whether Make this copy my own… should keep the workspace's ID (as Found again alone does, 0740) or make a new one (as Open as my own does, 0696): one of the two would do for both.
+- Its name in the UI: Found again… (kept, as it is known) or Start a new founding… (says a fork is one of possibly several).
+- Whom continuity may name: anyone in the copied policy (proposed: it is a claim, and swaps only what named them), or only its owner.
+- Whether Open as my own (0696) stays beside Found again…:  for a copy not this identity's: a new workspace with a new ID, that no one can go on in.
+- How long notices are shown: to those who stay: until they follow one, until they dismiss it, or always under People's history.
 
 ## Hosts, hubs and servers
 

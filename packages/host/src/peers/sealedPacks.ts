@@ -496,6 +496,10 @@ export class SealedPacks {
         if (latest !== undefined && latest > known.taken && latest > (known.latest ?? -1) && (fromCarrier || r.reads(sender, b.space))) {
           known.latest = latest;
           added = true;
+        } else if (latest !== undefined && latest > known.taken && latest > (known.latest ?? -1)) {
+          // Said, so that a reader back that never takes a carried change can be told apart in a log (a reader waited for
+          // one on CI, once, with nothing here to say why): the device saying it was not known as a carrier, nor a reader.
+          this.ctx.log(`peers: a newer snapshot of pack log ${b.core.slice(0, 8)}… said by ${link.key.slice(0, 8)}… not taken: not known here as a carrier, nor as reading its space`);
         }
         continue;
       }

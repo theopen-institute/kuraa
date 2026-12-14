@@ -444,7 +444,7 @@ export const identityStrings = {
     pair: 'Pair a server…',
     pairAbout: 'Run kuraa server pair on the server, or ask its owner for words, and type the four words. The first to pair becomes its owner.',
     words: 'Four words',
-    wordsPlaceholder: 'maple guitar sunset',
+    wordsPlaceholder: 'maple guitar sunset ocean',
     pairing: 'Pairing…',
     pairButton: 'Pair',
     paired: (name: string, role: 'owner' | 'admin') => (role === 'owner' ? `You are now the owner of ${name}.` : `You are now an admin of ${name}.`),

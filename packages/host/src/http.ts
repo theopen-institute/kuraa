@@ -21,6 +21,7 @@ import { isoTime } from './repository.js';
 import { z } from 'zod';
 import { hexKey } from './peers/shapes.js';
 import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
+import { readFileFields, writeFileFields } from './file-fields.js';
 import { MERGE_AUTHOR } from './merging.js';
 import { signer } from './signer.js';
 import { oneLine } from './messages.js';
@@ -454,6 +455,19 @@ const fileRoutes: Route[] = [
     // Committed with the header changes asked for while it waited its turn (0540): boxes ticked one after another.
     const commit = await host.setHeaderCommitted(path, fields, personOf(b.by));
     send(res, 200, { path, commit });
+  }),
+
+  // A file's fields wherever it keeps them (0766): its header's, its own properties (an Office file's), or beside it
+  // (`report.pdf.files/fields.yml`); as YAML, for Document settings to show and change.
+  route('GET', '/api/fields', async ({ host, res, q }) => {
+    send(res, 200, await readFileFields(host, host.relPath(query(PathIn, q).path)));
+  }),
+  // A file's fields set, every one it had replaced (`text`: YAML, null for none), where it keeps them (not a header's);
+  // committed, credited to whoever asked.
+  route('POST', '/api/fields', async ({ host, req, res }) => {
+    const b = await readChecked(req, body({ path: given('path'), text: z.string().nullable(), by: opaque }));
+    const path = host.relPath(b.path);
+    send(res, 200, { path, changed: await writeFileFields(host, path, b.text, personOf(b.by)) });
   }),
 
   // A folder's order (0093): the names of its files and folders, in the order

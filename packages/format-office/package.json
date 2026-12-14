@@ -14,7 +14,7 @@
       "formats": ["office"]
     },
     "requires": {
-      "kuraa.format": "4.8"
+      "kuraa.format": "4.9"
     },
     "uses": {
       "shown.view": "1.3"

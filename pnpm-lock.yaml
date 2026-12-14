@@ -1112,7 +1112,13 @@ importers:
       lucide:
         specifier: ^1.87.0
         version: 1.87.0
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
     devDependencies:
+      '@kuraa-writer/format-kit':
+        specifier: workspace:*
+        version: link:../format-kit
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel

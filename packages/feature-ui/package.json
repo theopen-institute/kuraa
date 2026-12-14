@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/feature-ui",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "license": "AGPL-3.0-or-later",
   "description": "What Kuraa's components draw with: file icons, documents' icons and form fields, in Vue, as the app draws them, the page's common classes, boxes placed by what they are beside, and what a part reads of the host, kept as the page keeps it.",
   "private": true,
@@ -13,7 +13,8 @@
     "./ErrorBanner.vue": "./src/ErrorBanner.vue",
     "./FeatureMount.vue": "./src/FeatureMount.vue",
     "./icons": "./src/icons.ts",
-    "./queries": "./src/page-queries.ts"
+    "./queries": "./src/page-queries.ts",
+    "./header-form": "./src/header-form/index.ts"
   },
   "files": [
     "dist"
@@ -49,6 +50,10 @@
         "types": "./dist/icons.d.ts",
         "import": "./dist/icons.js"
       },
+      "./header-form": {
+        "types": "./dist/header-form/index.d.ts",
+        "import": "./dist/header-form.js"
+      },
       "./style.css": "./dist/style.css"
     }
   },
@@ -59,6 +64,7 @@
     "vue": "^3.5.45"
   },
   "devDependencies": {
+    "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",
     "@vitejs/plugin-vue": "^6.0.11",
     "vite": "^8.3.8",
@@ -67,6 +73,7 @@
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
     "@tanstack/vue-query": "^5.108.4",
-    "lucide": "^1.87.0"
+    "lucide": "^1.87.0",
+    "yaml": "^2.9.1"
   }
 }

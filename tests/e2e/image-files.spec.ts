@@ -6,7 +6,7 @@
 // image opens from its bar; one dragged
 // from the file list onto a document's text with ⌥ held is shown there.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { E2E } from './env.js';
@@ -108,13 +108,24 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   await expect(view.getByTestId('image-file-fit')).toHaveAttribute('aria-pressed', 'true');
   await expect(view.getByTestId('image-file-zoom')).toHaveText(`${fitted}%`);
 
-  // Shown, not edited: no editor; its ⋯ menu a file's (0764); nor a document's settings in its menu.
+  // Shown, not edited: no editor; its ⋯ menu a file's (0764).
   await expect(page.getByTestId('editor')).toHaveCount(0);
   await expect(page.getByTestId('document-menu-button')).toBeVisible();
+  // Its settings, from its menu (0766): its fields, kept beside it in its own files' folder, saved as Settings closes.
   await row.click({ button: 'right' });
   await expect(page.getByTestId('context:rename')).toBeVisible();
-  await expect(page.getByTestId('context:document-settings')).toHaveCount(0);
+  await expect(page.getByTestId('context:permissions')).toHaveCount(0);
+  await page.getByTestId('context:document-settings').click();
+  const fields = page.getByTestId('settings-document-fields');
+  await expect(fields).toContainText(`kept in ${path}.files/fields.yml`);
+  await fields.getByTestId('header-add').click();
+  await fields.getByTestId('header-add:status').click();
+  await expect(fields.getByTestId('header-field:status').locator('input')).toBeFocused();
+  await page.keyboard.type('Checked');
   await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+  const kept = join(E2E.dir, `${path}.files/fields.yml`);
+  await expect.poll(() => (existsSync(kept) ? readFileSync(kept, 'utf8') : null)).toBe('status: Checked\n');
 
   // A document opened in its place, then the image again: drawn again.
   await page.getByTestId(`file:${note}`).click();

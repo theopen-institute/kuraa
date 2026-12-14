@@ -42,7 +42,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 ## Areas
 
 - [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
-- [Formats and files](#formats-and-files): 39 records
+- [Formats and files](#formats-and-files): 40 records
 - [Reading and research](#reading-and-research): 55 records
 - [The window](#the-window): 164 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
@@ -148,7 +148,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0198](0198-pdfs-a-format-shown-as-it-is.md) | PDFs: a format shown as it is | done; changed by [0330](0330-a-pdfs-pictures-let-go-out-of-view.md), [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md) |
 | [0199](0199-word-comments-imported.md) | A Word document's comments imported | done |
 | [0200](0200-notion-markdown-and-csv.md) | Notion's Markdown & CSV export imported | done |
-| [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress |
+| [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress; changed by [0766](0766-fields-and-settings-for-every-file.md) |
 | [0209](0209-images-a-format-shown-as-they-are.md) | Images: a format shown as they are, added to a folder, opened from a document | done; changed by [0297](0297-any-file-dropped-on-the-file-list.md) |
 | [0213](0213-search-finds-text-in-pdfs.md) | Search finds text in PDFs | done |
 | [0215](0215-quoting-a-pdf.md) | Quoting a PDF | done |
@@ -172,6 +172,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0664](0664-the-pdf-viewer-loaded-when-a-pdf-is-shown.md) | The PDF viewer loaded when a PDF is shown | done |
 | [0683](0683-word-files-in-fixed-colours-and-drawn-as-typed.md) | Word files in fixed colours, drawn as typed, their layout tables read | done |
 | [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) | Office documents drawn as printed, in their own fonts | done |
+| [0766](0766-fields-and-settings-for-every-file.md) | Fields and settings for every file | done |
 
 ## Reading and research
 
@@ -406,7 +407,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0717](0717-the-phones-bar-keyboard-and-page.md) | The phone's bar, its keyboard, and its page on coming back | done |
 | [0722](0722-settings-in-parts-under-headings.md) | Settings in parts, each under a heading | done |
 | [0728](0728-the-sidebars-button-back-at-its-foot.md) | The sidebar's button back at its foot | done |
-| [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) | A shown file's bar where the formatting bar is | done |
+| [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) | A shown file's bar where the formatting bar is | done; changed by [0766](0766-fields-and-settings-for-every-file.md) |
 
 ## Rendering, export and publishing
 
@@ -642,7 +643,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0637](0637-someone-new-starts-afresh.md) | Someone new starts afresh: no folder given to another, no identity made from a name kept, one made as they say who they are | done |
 | [0640](0640-the-welcome-says-what-kuraa-is.md) | The welcome says what Kuraa is, why your email is asked, and a server's account as a way of its own | done; changed by [0672](0672-a-quieter-welcome.md) |
 | [0643](0643-passkeys-not-passwords.md) | Passkeys, not passwords: an account approved on its server's page; no vaults | done; changed by [0694](0694-six-digit-codes.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
-| [0646](0646-a-documents-permissions-in-its-settings.md) | A document's permissions in its settings | done; changed by [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md) |
+| [0646](0646-a-documents-permissions-in-its-settings.md) | A document's permissions in its settings | done; changed by [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md), [0766](0766-fields-and-settings-for-every-file.md) |
 | [0655](0655-the-settings-key-said-by-your-computers.md) | The settings key said by your computers, not by the store | done; changed by [0661](0661-what-a-seat-writes-said-by-your-computers.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md) |
 | [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md) | A document's permissions in the body of its settings | done; changed by [0691](0691-a-documents-permissions-said-in-its-settings.md) |
 | [0659](0659-links-after-a-removal.md) | Links after a removal | done; changed by [0670](0670-the-removals-gaps.md) |
@@ -961,7 +962,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md) |
 | [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md) |
 | [0205](0205-your-settings-kept-in-step.md) | Your settings kept in step: a workspace of your own | in progress; changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md) |
-| [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress |
+| [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress; changed by [0766](0766-fields-and-settings-for-every-file.md) |
 | [0211](0211-templates.md) | Templates | in progress |
 | [0221](0221-a-host-on-phones.md) | A host on phones | in progress |
 | [0225](0225-what-an-audit-of-the-core-found.md) | What an audit of the core found, and what changed first | in progress |

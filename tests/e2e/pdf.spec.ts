@@ -33,14 +33,14 @@ test('a PDF of the workspace opens from the file list and is shown, not edited',
   await expect(pdf.getByTestId('pdf-page:1').locator('canvas')).toBeVisible();
   await expect(pdf.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('Tidal flats in winter');
   // Shown, not edited: no editor, no word of a kind of file it does not know; its ⋯ menu a file's (0764), without a
-  // document's Source or settings.
+  // document's Source; with its settings, as every file has (0766: its fields, its permissions).
   await expect(page.getByTestId('editor')).toHaveCount(0);
   await expect(page.getByText('Kuraa cannot open')).toHaveCount(0);
   await page.getByTestId('document-menu-button').click();
   const menu = page.getByTestId('document-menu');
   await expect(menu.getByTestId('menu-help')).toBeVisible();
   await expect(menu.getByTestId('toggle-source')).toHaveCount(0);
-  await expect(menu.getByTestId('menu-document')).toHaveCount(0);
+  await expect(menu.getByTestId('menu-document')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 

@@ -2,7 +2,7 @@
 // markdown for a construct turns it into that construct (Backspace straight
 // afterwards turns it back); key bindings for marks, headings and lists;
 // footnotes as a word processor has them (./notes.ts). The title, the YAML header kept out of the page and the open
-// document's header are the editor's, made from the type's header (0428 §2); the header's form (./header-form) and the
+// document's header are the editor's, made from the type's header (0428 §2); the header's form (feature-ui's, 0766) and the
 // Source view's look (./source.ts) are the format's page half's (./component.ts), for any surface.
 //
 // `createPandocEditor` is the extension point, as `createPandocType` is for the

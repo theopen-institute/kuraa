@@ -20,6 +20,7 @@ import { OfficeFonts } from './fonts.js';
 import { encodePng } from './png.js';
 import { officeFormatOf } from './index.js';
 import { Reading } from './reading.js';
+import { contentParts, withPropertiesOf } from './properties.js';
 
 /** How long after the last change a document is saved, and how often at most. */
 const SAVE_AFTER_MS = 4000;
@@ -61,7 +62,10 @@ interface OpenDocument {
   format: string;
   doc: number;
   viewers: Map<string, Viewer>;
-  /** The file's bytes' sha256 when it was read, or last saved here: a file that is not these was changed elsewhere. */
+  /**
+   * What the file held when it was read, or last saved here, but for its custom properties (`contentHash`): a file that
+   * is not this was changed elsewhere. Its properties alone changed (set from Document settings, 0766) is not.
+   */
   hash: string;
   modified: boolean;
   lastSaved: number;
@@ -72,7 +76,12 @@ interface OpenDocument {
   by: { name: string; email: string } | null;
 }
 
-const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+/** What a file holds besides its custom properties (0766), as a hash: the same for two files whose properties alone differ. */
+const contentHash = (b: Uint8Array) => {
+  const h = createHash('sha256');
+  for (const part of contentParts(b)) h.update(part);
+  return h.digest('hex');
+};
 const today = () => new Date().toISOString().slice(0, 10);
 
 let engine: HostOfficeEngine | null = null;
@@ -294,7 +303,7 @@ class OfficeSession implements FormatServiceSession {
           this.ctx.log(`the fonts ${path} names were not looked for: ${(e as Error).message}`);
         }
         const { doc, view } = await this.engine.load(path.slice(path.lastIndexOf('/') + 1), bytes);
-        const d: OpenDocument = { path, format, doc, viewers: new Map(), hash: sha256(bytes), modified: false, lastSaved: 0, saveTimer: null, closeTimer: null, saving: Promise.resolve(), by: null };
+        const d: OpenDocument = { path, format, doc, viewers: new Map(), hash: contentHash(bytes), modified: false, lastSaved: 0, saveTimer: null, closeTimer: null, saving: Promise.resolve(), by: null };
         // The first view, made with the document, is kept for the first viewer.
         this.firstViews.set(doc, view);
         this.docs.set(path, d);
@@ -355,10 +364,14 @@ class OfficeSession implements FormatServiceSession {
       if (!d.modified && !always) return;
       if (!this.docs.has(d.path)) return;
       try {
-        const bytes = await this.engine.save(d.doc, d.format);
+        const saved = await this.engine.save(d.doc, d.format);
         d.modified = false;
         d.lastSaved = Date.now();
-        const now = await this.ctx.read(d.path).then(sha256, () => null);
+        const disk = await this.ctx.read(d.path).catch(() => null);
+        const now = disk && contentHash(disk);
+        // Its custom properties as the disk has them (0766): set from Document settings while it was open, which
+        // LibreOffice, holding those it read, would otherwise write over.
+        const bytes = disk ? withPropertiesOf(saved, disk) : saved;
         const name = d.path.slice(d.path.lastIndexOf('/') + 1);
         if (now !== null && now !== d.hash) {
           // Changed elsewhere since it was read: what was typed goes beside it, never over it.
@@ -369,7 +382,7 @@ class OfficeSession implements FormatServiceSession {
           return;
         }
         await this.ctx.write(d.path, bytes, { message: `Edit ${name}`, by: d.by });
-        d.hash = sha256(bytes);
+        d.hash = contentHash(bytes);
         this.sayAll(d, SAID.SAVED, { path: d.path, copy: null });
       } catch (e) {
         const why = (e as Error).message;

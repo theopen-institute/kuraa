@@ -1,5 +1,5 @@
 import { F as FormatType } from './shared-index.d.js';
-export { C as CleanedImage, D as DocumentHeader, a as DocumentHeaderBlock, b as DocumentHeaderFields, c as DocumentLines, d as DocumentSemantics, e as DocumentTitle, f as DocumentType, g as FileIcon, H as HeaderField, I as IMAGE_DETAILS, h as IMAGE_MIME, i as ImageDetail, j as ImageType, M as MAX_IMAGE_BYTES, k as MergeResult, l as MergeSide, N as NodeAttributes, O as ORIGINAL, P as ParsedDocument, R as Reference, S as ShownGlyph, m as ShownGlyphPage, n as ShownPage, o as ShownText, p as ShownType, q as SourceMap, W as WORKSPACE_BIBLIOGRAPHY, r as diff3, s as hunksBy, t as matches, u as matchesBy, v as mergeWords, w as relativeTarget, x as sniffImage, y as sourceMapOf, z as wordTokens, A as workspacePath } from './shared-index.d.js';
+export { C as CleanedImage, D as DocumentHeader, a as DocumentHeaderBlock, b as DocumentHeaderFields, c as DocumentLines, d as DocumentSemantics, e as DocumentTitle, f as DocumentType, g as FileIcon, H as HeaderField, I as IMAGE_DETAILS, h as IMAGE_MIME, i as ImageDetail, j as ImageType, M as MAX_IMAGE_BYTES, k as MergeResult, l as MergeSide, N as NodeAttributes, O as ORIGINAL, P as ParsedDocument, R as Reference, S as ShownGlyph, m as ShownGlyphPage, n as ShownPage, o as ShownProperties, p as ShownText, q as ShownType, r as SourceMap, W as WORKSPACE_BIBLIOGRAPHY, s as diff3, t as hunksBy, u as matches, v as matchesBy, w as mergeWords, x as relativeTarget, y as sniffImage, z as sourceMapOf, A as wordTokens, B as workspacePath } from './shared-index.d.js';
 import 'prosemirror-model';
 
 /** The words in plain text. */
@@ -71,7 +71,7 @@ declare const iconValue: (icon: DocumentIcon) => string;
 type PointVersion = `${number}.${number}`;
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.8";
+    readonly 'kuraa.format': "4.9";
     readonly 'kuraa.block': "1.2";
 }>;
 /**

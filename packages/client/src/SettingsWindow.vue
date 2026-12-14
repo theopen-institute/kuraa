@@ -377,6 +377,7 @@ function onEscape() {
             :open-header="documentHeader"
             :shared="shared ?? false"
             :api="api"
+            :person="{ name: settings.name, email: settings.email, color: settings.color }"
             @permissions="(p) => thenClose(() => emit('permissions', p))"
           />
           <!-- Read again for each workspace opened while the window is (0552). -->

@@ -71,9 +71,10 @@ and by everyone else's devices the same way once it reaches them. It is not a wa
 people: a backup two people share lets each act as the other. To meet people whose computers cannot
 reach yours, give the workspace a server ([Running a server](../running-a-server.md)).
 
-**Keep it private.** On GitHub or GitLab, make the repository private and add no collaborators.
-Whoever can read it reads every file in the workspace but those in spaces, whatever the workspace lets
-them read (the spaces you read go there only sealed, which neither the git server nor anyone reading it
-can open, and your other computers take them from it as from a computer of yours:
-[0073](../decisions/0073-encrypted-spaces.md), step 4c); whoever can push to it can change whatever you may change,
-as you. A public repository publishes the workspace.
+**Keep it private.** A backup is a copy of your computer's, as a backup of a folder on your disk is: everything you
+read in the workspace is kept there as it is, plain, even where the workspace is sealed, files only some people read
+included where you are among them, colleagues' work among it; what you do not read is not there
+([0757](../decisions/0757-the-workspaces-own-history-sealed.md)). Restoring from it needs no key, and keeping it safe is
+yours. On GitHub or GitLab, make the repository private and add no collaborators: whoever can read it reads all that,
+whatever the workspace lets them read, and whoever can push to it can change whatever you may change, as you. A public
+repository publishes the workspace.

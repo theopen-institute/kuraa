@@ -9,6 +9,7 @@ import { HttpError } from './errors.js';
 import { present, readNoFollow, TREE_READ_MOST, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import type { Host } from './host.js';
+import { DATA } from './peers/data.js';
 import { besideName, movedTrailer, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import { leads, type RoomRecord } from './room-records.js';
@@ -116,7 +117,8 @@ export class SpaceMoves {
    */
   async dropBranches(): Promise<number> {
     const own = await this.host.git.refs('refs/heads/');
-    const refs = [...own, ...(await this.host.git.refs('refs/remotes/'))];
+    // And the devices' shelves, theirs and what was fetched of them: carried sealed too (0757).
+    const refs = [...own, ...(await this.host.git.refs('refs/remotes/')), ...(await this.host.git.refs(DATA)), ...(await this.host.git.refs('refs/kuraa/fetched/'))];
     if (!refs.length) return 0;
     const head = await this.host.git.commitAt('HEAD');
     const files = head ? (await this.host.git.list(head, { recursive: true })).filter((f) => f.type === 'blob').map((f) => f.path) : [];

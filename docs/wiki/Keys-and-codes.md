@@ -70,7 +70,7 @@ In `.git/kuraa/` (see above).
 | **Workspace secret** | git config, `kuraa.secret` | Finding the workspace's devices on the network, and the base's encryption. Handed to someone joining with their welcome, never in a link ([0050](../decisions/0050-networking-review.md)); made anew after someone is removed |
 | **The base's key** | Made from the workspace secret (HKDF), never kept | Encrypts the base ([0504](../decisions/0504-the-policy-settled.md)): the ordered record of who is in and what each may do |
 | **The base's own keys** (its store's primary key, and this device's log key) | In the base's database, `base/` | Writing this device's entries in the base. They stay in its database, which Hypercore and Corestore write them into: a [known limit](../decisions/0696-a-copied-folder-is-not-that-device.md#known-limit-kept-the-bases-own-keys-stay-in-base), as only someone with a copy of `~/.kuraa` who is also let in could use them, and nothing they wrote would count |
-| **Invite links** (`kuraa-invite:`, written compactly since [0761](../decisions/0761-a-recovery-key-of-fixed-length.md); an older Kuraa can't read one) | Given to people; the device that made them keeps only their ids (`links.json`) | Letting someone in: a link carries a key of its own and a grant signed by the device that made it, and whoever joins by it proves they hold its key. A link may be for one person, or bound to one device's key |
+| **Invite links** (`kuraa-invite:`, written compactly since [0761](../decisions/0761-a-recovery-key-of-fixed-length.md); an older Kuraa can't read one) | Given to people; the device that made them keeps only their ids (`links.json`) | Letting someone in: a link carries a key of its own and a grant signed by the device that made it, and whoever joins by it proves they hold its key. A link may be for one person, or bound to one device's key. In a sealed workspace it also carries the key to the workspace's history (*Sealed spaces*) |
 
 ## Codes between devices and people
 
@@ -114,3 +114,13 @@ else their box keys) and backup keys; and, on a server that is your device, **yo
 and for your devices, opened while you are there. In a sealed workspace, carriers (servers, and computers that keep
 full history) keep the lockboxes sealed with X-Wing and pass them on, so a reader away when its key changed takes the
 new one from any of them ([0755](../decisions/0755-sealed-to-devices-against-a-quantum-computer.md)).
+
+The **workspace's own history** is sealed the same way, as a space everyone in the workspace reads (the
+*everyone-space*), its key's lockboxes for every member's devices, so a server knows who is in the workspace, never
+what is in it ([0757](../decisions/0757-the-workspaces-own-history-sealed.md)). Each device's own data for each
+component (run outputs, tables and plots among them) goes in it too. To let someone in while no member is online, an
+**invite link** made in a sealed workspace carries the seed of an X-Wing key of its own, and its maker seals the
+workspace's key to it in a lockbox the carriers keep: the newcomer opens it with the link, seals the key for its own
+devices, and reads the history at once. The seed is the link's holder's alone, as the link's own key is: never in a
+link shown to another device, nor given to a server. As that key was sealed for someone not yet a member, the next
+change of readers makes it anew.

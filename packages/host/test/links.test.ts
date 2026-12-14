@@ -1,7 +1,7 @@
 // Invite links: signed by the device that made them, checked by any member; written compactly (0761).
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { checkLink, decodeLink, encodeLink, linkMessage, TOO_OLD, type InviteLink } from '../src/peers/invite.js';
+import { checkLink, decodeLink, encodeLink, linkMessage, TOO_OLD, withoutSecret, type InviteLink } from '../src/peers/invite.js';
 
 const issuer = crypto.keyPair();
 const ws = { id: 'ab'.repeat(16), secret: 'cd'.repeat(32), forkedFrom: null };
@@ -78,6 +78,10 @@ describe('invite links', () => {
     void _;
     const bound: InviteLink = { ...rest, bound: { signer: 'de'.repeat(32), proof: 'f0'.repeat(64) }, reading: 'owner' };
     expect(decodeLink(encodeLink(bound))).toEqual(bound);
+    // The key to a sealed workspace's own history (0757), its holder's alone: never in the link shown to another device.
+    const keyed: InviteLink = { ...link, historyKey: '5a'.repeat(32) };
+    expect(decodeLink(encodeLink(keyed))).toEqual(keyed);
+    expect(decodeLink(withoutSecret(encodeLink(keyed)))).toEqual(rest);
     // Cut short, or a field out of shape: damaged.
     expect(() => decodeLink(code.slice(0, -10))).toThrow('damaged');
   });

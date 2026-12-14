@@ -197,6 +197,51 @@ export class SpaceKeyring {
   }
 
   /**
+   * A space's key sealed for an invite link's own key (0757: the everyone-space's, a link's `historyKey`): the epoch to
+   * seal under now, ready as for a pack, given a lockbox for `forKey` (an X-Wing key, so that carriers keep it and pass it
+   * on). The next sealing makes a new epoch, as one is sealed for a key that reads nothing (prepare): what is written
+   * after the link is not opened by it. Whether it was sealed (this device's person reads the space, and its key is here).
+   */
+  async sealForLink(space: string, forKey: string): Promise<boolean> {
+    const ready = await this.prepare(space);
+    if (!ready) return false;
+    return this.serial(async () => {
+      const made = [makeLockbox(this.ctx.workspace(), space, ready.epoch, ready.key, forKey, await this.ctx.signingKeyNow())];
+      if ((await this.keep(made)).length) this.sayAll();
+      return true;
+    });
+  }
+
+  /**
+   * A space's key taken from an invite link's own key (0757): each epoch sealed for `link` opened with it, and sealed for
+   * this device (its X-Wing key where its statements name one, else its box key), so that it opens them, and all before
+   * them, from then on, as a reader's device does. Whether any opened.
+   */
+  fromLink(space: string, link: BoxPair): Promise<boolean> {
+    return this.serial(async () => {
+      const r = await this.readers();
+      const me = await this.ctx.signingKeyNow();
+      const mine = r.personOfKey.get(me.publicKey.toString('hex'));
+      if (!mine || !r.policy.audienceReaders(space).has(mine)) return false;
+      const boxes = await this.mine();
+      const mySeal = r.sealOfKey.get(me.publicKey.toString('hex')) ?? boxes[0]!.publicKey.toString('hex');
+      const keys = this.keysOf(r, space, await this.records(space));
+      const forLink = lockboxFor(link.publicKey.toString('hex'));
+      const made: SpaceKeyRecord[] = [];
+      let any = false;
+      for (const e of keys.allEpochs()) {
+        if (!keys.sealedFor(e.id).has(forLink)) continue;
+        const key = this.keyOf(keys, e.id, [link]);
+        if (!key) continue;
+        any = true;
+        if (!keys.sealedFor(e.id).has(lockboxFor(mySeal))) made.push(makeLockbox(this.ctx.workspace(), space, e.id, key, mySeal, me));
+      }
+      if ((await this.keep(made)).length) this.sayAll();
+      return any;
+    });
+  }
+
+  /**
    * After a recovery (0073: the backup key): each space's heads opened with the backup key in hand, and sealed for this
    * device's box key where its person reads, so that it opens them, and all before them, from then on. How many spaces.
    */

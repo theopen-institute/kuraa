@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-249 not decided and 384 left for later, in 285 records.
+249 not decided and 385 left for later, in 285 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 73
-- [Identity, keys and permissions](#identity-keys-and-permissions): 54
+- [Identity, keys and permissions](#identity-keys-and-permissions): 55
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1569,6 +1569,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0757-the-workspaces-own-history-sealed.md#later)):
 
+- The logs a full-history device carries, on its person's backup (What it decides 7).
 - The partial clones thread's refinements (0756), for its record, not this one: places in the everyone-space's logs for past versions let go of; carriers never trimming a log below a device's places; and what a device…
 
 ### [0761](0761-a-recovery-key-of-fixed-length.md) A recovery key of fixed length, and invite links written compactly

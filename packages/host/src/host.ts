@@ -766,10 +766,10 @@ export class Host {
         log: (m) => this.log(m),
         serial: (fn) => this.serial(fn),
         bringIn: (remote) => this.bringInFrom(remote),
-        // Spaces sealed (0073, step 4c): the pack logs of those its person reads, put on each backup and taken from it.
+        // Spaces sealed on a backup before 0757 (0073, step 4c): the pack logs of those its person reads, taken from it.
         packs: () => {
           const packs = this.peers?.node.sealedPacks;
-          return packs ? { put: () => packs.backupRefs(), take: (remote) => packs.fromBackup(remote) } : null;
+          return packs ? { take: (remote) => packs.fromBackup(remote) } : null;
         },
         // A repository Kuraa made, deleted with its backup where asked (0544): with the site's token, on a computer of
         // the person's own (not a server device's, on a server).

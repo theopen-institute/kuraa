@@ -215,14 +215,15 @@ export class DeviceData implements PeerData {
    * each member's, for each shelf here, the newest, if signed with that
    * member's signing key (or, if it has not said which, fetched from that
    * member itself) and no larger than the shelf allows. Its component is told.
+   * `at`: where they are, if not where a fetch puts them (0757: taken from a
+   * device's sealed packs of the everyone-space).
    */
-  adopt(remote: string, from: string): Promise<void> {
-    return this.serial(() => this.adoptNow(remote, from));
+  adopt(remote: string, from: string, at?: string): Promise<void> {
+    return this.serial(() => this.adoptNow(remote, from, at ?? fetchedFrom(remote)));
   }
 
-  private async adoptNow(remote: string, from: string): Promise<void> {
+  private async adoptNow(remote: string, from: string, prefix: string): Promise<void> {
     const git = this.d.git;
-    const prefix = fetchedFrom(remote);
     const members = new Map((await this.d.members()).map((m) => [m.key, m.name]));
     let changed = false;
     for (const { name: ref, oid } of await git.refs(prefix)) {

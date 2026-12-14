@@ -635,6 +635,10 @@ export class Bringing {
     // The workspace's own history, sealed as a space (0757): its packs brought into the workspace's branches, as a
     // device's fetched branches are.
     const everyone = (await this.node.identity.policy()).everyone === space;
+    // Its device's shelves, packed beside them (0757): taken as a fetch's are, checked by who signed them.
+    if (everyone && this.port.data()) {
+      await this.port.data()!.adopt(from.name, device, `${SEALED_SPACES}${by}/${space}/data/`).catch((e: Error) => this.host.log(`peers: ${from.name}’s device data not taken: ${e.message}`));
+    }
     for (const { name, oid } of await this.host.git.refs(prefix)) {
       const branch = name.slice(prefix.length);
       try {

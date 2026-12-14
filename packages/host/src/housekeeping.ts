@@ -149,6 +149,77 @@ export function gather(o: Gathering): Gathered | null {
   return { packed: holds.size, looseRemoved, packsRemoved };
 }
 
+export interface Dropping {
+  /** The repository's objects folder (`.git/objects`). */
+  objects: string;
+  /** The objects to take away: past versions a whole copy has confirmed it holds, in the device's list (0745). */
+  drop: ReadonlySet<string>;
+  /** A pack of these objects, as git writes one (deltas found); an id it cannot read, left out. */
+  build(ids: string[]): Buffer;
+  /** A pack taken in: checked and indexed, as a fetched one is. */
+  take(pack: Buffer): void;
+}
+
+/**
+ * Objects taken away (0745: past versions let go of), the only housekeeping that removes what nothing else holds. A
+ * loose one's file removed; a pack that holds one written again without it, and taken away only once the new pack
+ * holds every other object it held (as `gather` takes packs away). Packs kept (`.keep`) are left as they are. How many
+ * of `drop` are no longer here, and how many packs were written again.
+ */
+export function dropObjects(o: Dropping): { dropped: number; packsRewritten: number } {
+  const gone = new Set<string>();
+  const emptied = new Set<string>();
+  for (const id of looseIds(o.objects)) {
+    if (!o.drop.has(id)) continue;
+    rmSync(join(o.objects, id.slice(0, 2), id.slice(2)), { force: true });
+    emptied.add(id.slice(0, 2));
+    gone.add(id);
+  }
+  for (const dir of emptied) {
+    try {
+      rmdirSync(join(o.objects, dir));
+    } catch { /* not empty */ }
+  }
+  const packDir = join(o.objects, 'pack');
+  let packsRewritten = 0;
+  const stillIn = new Set<string>();
+  for (const p of packsIn(o.objects)) {
+    const ids = indexIds(join(packDir, `${p.name}.idx`));
+    const dropping = ids.filter((id) => o.drop.has(id));
+    if (!dropping.length) continue;
+    if (p.kept) {
+      for (const id of dropping) stillIn.add(id);
+      continue;
+    }
+    const keep = ids.filter((id) => !o.drop.has(id));
+    if (keep.length) {
+      const named = new Set(packsIn(o.objects).map((x) => x.name));
+      o.take(o.build(keep));
+      const made = packsIn(o.objects).find((x) => !named.has(x.name));
+      const holds = new Set(made ? indexIds(join(packDir, `${made.name}.idx`)) : []);
+      // Not all of the rest in it (one not to be read): the old pack left as it is.
+      if (!made || !keep.every((id) => holds.has(id))) {
+        for (const id of dropping) stillIn.add(id);
+        continue;
+      }
+      for (const ext of ['pack', 'idx']) durable(join(packDir, `${made.name}.${ext}`));
+      durable(packDir);
+    }
+    for (const ext of ['idx', 'pack', 'rev', 'bitmap', 'mtimes']) {
+      try {
+        rmSync(join(packDir, `${p.name}.${ext}`), { force: true });
+      } catch { /* in use (Windows): left, and written again later */ }
+    }
+    if (existsSync(join(packDir, `${p.name}.pack`))) for (const id of dropping) stillIn.add(id);
+    else {
+      packsRewritten++;
+      for (const id of dropping) gone.add(id);
+    }
+  }
+  for (const id of stillIn) gone.delete(id);
+  return { dropped: gone.size, packsRewritten };
+}
+
 /** A file or folder written to the disk itself, not only to the system's cache. */
 function durable(path: string): void {
   let fd: number | null = null;

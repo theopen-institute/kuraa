@@ -31,7 +31,7 @@ import {
 } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
-import { gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
+import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
 import { readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
 import { existsExactly, type Folder, nestedRepos } from './worktree-paths.js';
@@ -1485,11 +1485,29 @@ export class LibgitRepository implements Repository {
       const n = Number.parseInt((await this.setting(key)) ?? '', 10);
       return Number.isFinite(n) && n >= 0 ? n : otherwise;
     };
-    const repo = await this.repo();
     const done = gather({
       objects: join(await this.gitDir(), 'objects'),
       looseLimit: await limit('gc.auto', LOOSE_LIMIT),
       packLimit: await limit('gc.autoPackLimit', PACK_LIMIT),
+      ...(await this.packing()),
+    });
+    // Opened again where packs were taken away: libgit2 keeps the packs it found open.
+    if (done?.packsRemoved) this.reopen();
+    return !!done?.packsRemoved;
+  }
+
+  async dropVersions(ids: string[]): Promise<number> {
+    if (!ids.length) return 0;
+    await this.boundPacks();
+    const done = dropObjects({ objects: join(await this.gitDir(), 'objects'), drop: new Set(ids), ...(await this.packing()) });
+    if (done.packsRewritten) this.reopen();
+    return done.dropped;
+  }
+
+  /** Housekeeping's pack made of objects, and taken in (0256). */
+  private async packing(): Promise<{ build(ids: string[]): Buffer; take(pack: Buffer): void }> {
+    const repo = await this.repo();
+    return {
       build: (ids) => {
         const builder = repo.packBuilder();
         for (const id of ids) {
@@ -1504,10 +1522,7 @@ export class LibgitRepository implements Repository {
         writer.append(pack);
         writer.commit();
       },
-    });
-    // Opened again where packs were taken away: libgit2 keeps the packs it found open.
-    if (done?.packsRemoved) this.reopen();
-    return !!done?.packsRemoved;
+    };
   }
 
   async letGo(): Promise<void> {

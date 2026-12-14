@@ -387,6 +387,12 @@ export interface Repository {
    */
   tidy(): Promise<boolean>;
   /**
+   * Past versions let go of (0745): taken out of the history's objects, loose and packed, and nothing else with them
+   * (housekeeping.ts, `dropObjects`); how many are no longer here. Only versions a whole copy has confirmed, put in the
+   * device's list first (letGo.ts).
+   */
+  dropVersions(ids: string[]): Promise<number>;
+  /**
    * A pack's objects (`ids`, as its index lists them) stored here each as its own (loose), as git's fetch keeps a small
    * one (quarantine.ts): the pack is in `from`, a quarantine of this repository's.
    */

@@ -52,7 +52,7 @@ export interface Opened {
 }
 
 /** The calls that may take long (seconds, on a large workspace): made on a worker of their own. */
-const LONG = new Set(['writePack', 'takePack', 'tidy', 'zip', 'unpack']);
+const LONG = new Set(['writePack', 'takePack', 'tidy', 'dropVersions', 'zip', 'unpack']);
 
 // —— The workers ——
 
@@ -370,7 +370,7 @@ export class ThreadedRepository {
     const done = (long ? threads.long : this.thread).call(this.handle, method, args, (v) => this.wrap(v));
     // Packs housekeeping took away on the long calls' thread are let go of on the other too, which holds them open
     // till its next reopening, some 5,000 calls on (0613 L21).
-    if (!long || method !== 'tidy') return done;
+    if (!long || (method !== 'tidy' && method !== 'dropVersions')) return done;
     return done.then(async (gone) => {
       if (gone) await this.thread.call(this.handle, 'letGo', [], (v) => v).catch(() => undefined);
       return gone;
@@ -428,7 +428,7 @@ let longFailed = false;
 export function longOnThread(repo: LibgitRepository, env: Record<string, string>): Repository {
   const h = nextHandle++;
   const opened = { t: 'open', h, dir: repo.dir, env, program: repo.program !== null } satisfies FromHost;
-  const onThread = new Set(['writePack', 'tidy', 'zip']);
+  const onThread = new Set(['writePack', 'tidy', 'dropVersions', 'zip']);
   const wrapped = new Proxy(repo, {
     get: (target, key, receiver) => {
       if (key === 'close') return () => (threads.long.close(h), target.close());
@@ -439,8 +439,9 @@ export function longOnThread(repo: LibgitRepository, env: Record<string, string>
         try {
           threads.long.open(opened);
           const done = await threads.long.call(h, key, args, (v) => v);
-          // Packs housekeeping took away there, let go of here too (0613 L21).
-          if (key === 'tidy' && done) await target.letGo();
+          // Packs housekeeping took away there, let go of here too (0613 L21); and those written again without what
+          // was let go of (0745).
+          if ((key === 'tidy' || key === 'dropVersions') && done) await target.letGo();
           return done;
         } catch (e) {
           // libgit2's failure, said by the worker, is the call's; the worker's own (it did not start, or stopped) is

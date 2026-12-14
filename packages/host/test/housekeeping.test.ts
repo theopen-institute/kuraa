@@ -3,11 +3,12 @@
 // built here (node packages/git-native/build/build-es-git.mjs).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { gather, indexIds, looseIds, packsIn } from '../src/housekeeping.js';
+import { dropObjects, gather, indexIds, looseIds, packsIn } from '../src/housekeeping.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { rm } from 'node:fs/promises';
@@ -157,6 +158,48 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect(looseIds(objects)).toEqual(['abcdef0123456789abcdef0123456789abcdef01']);
     rmSync(broken);
     expect(everything(dir)).toEqual(before);
+  });
+
+  it('takes away past versions let go of, loose and packed, and nothing else with them (0745)', async () => {
+    const { dir, objects, repo } = repository();
+    const version = () => {
+      writeFileSync(join(dir, 'paper.pdf'), randomBytes(20_000));
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', 'Paper');
+      return git(dir, 'rev-parse', 'HEAD:paper.pdf');
+    };
+    const first = version();
+    git(dir, 'repack', '-q', '-a', '-d');
+    const second = version();
+    const now = version();
+    const [packed] = packsIn(objects);
+    const before = everything(dir);
+    expect(await repo.dropVersions([first, second])).toBe(2);
+    // Exactly those two gone; the pack that held the first written again without it.
+    expect(everything(dir)).toEqual(before.filter((l) => !l.startsWith(first) && !l.startsWith(second)));
+    expect(packsIn(objects).map((p) => p.name)).not.toContain(packed!.name);
+    expect(() => git(dir, 'cat-file', '-e', first)).toThrow();
+    expect(() => git(dir, 'cat-file', '-e', second)).toThrow();
+    // The current version, and the history, read through libgit2 after its pack went: opened again.
+    expect((await repo.read(now)).length).toBe(20_000);
+    expect(await repo.commitAt('HEAD~3')).toBe(git(dir, 'rev-parse', 'HEAD~3'));
+    // Asked again: none left to take away.
+    expect(await repo.dropVersions([first, second])).toBe(0);
+  });
+
+  it('leaves a kept pack as it is, and says that what it holds is still here (0745)', async () => {
+    const { dir, objects, repo } = repository();
+    writeFileSync(join(dir, 'paper.pdf'), randomBytes(20_000));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Paper');
+    const paper = git(dir, 'rev-parse', 'HEAD:paper.pdf');
+    git(dir, 'repack', '-q', '-a', '-d');
+    const [pack] = packsIn(objects);
+    writeFileSync(join(objects, 'pack', `${pack!.name}.keep`), '');
+    const before = everything(dir);
+    expect(dropObjects({ objects, drop: new Set([paper]), build: () => { throw new Error('nothing to build'); }, take: () => undefined })).toEqual({ dropped: 0, packsRewritten: 0 });
+    expect(everything(dir)).toEqual(before);
+    void repo;
   });
 
   it('does nothing where neither limit is passed, or where they are 0', () => {

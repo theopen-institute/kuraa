@@ -80,9 +80,12 @@ async function server(): Promise<RunningServer> {
   return s;
 }
 
-/** A server device: a hub of its own, for one person, no owner's features, making no workspace (0170). */
+/**
+ * A server device: a hub of its own, for one person, no owner's features, making no workspace (0170). Sealing nothing
+ * by the carry (0778), as the desktops here: the owner's device as it is, it would seal the workspaces tested unsealed.
+ */
 async function serverDevice(name: string, peers: Record<string, unknown>, o: { deviceKey?: ReturnType<typeof crypto.keyPair> } = {}): Promise<RunningHub> {
-  const h = await startHub({ root: tmp(`server-device-${name}`), owner: false, create: false, deviceName: `${name}'s server device`, hosts: { timings }, ...(o.deviceKey ? { deviceKeyFor: async () => o.deviceKey! } : {}), ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[server-device-${name}] ${m}`) } : {}), peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: `server-device-${name}`, ...peers } as never });
+  const h = await startHub({ root: tmp(`server-device-${name}`), owner: false, create: false, deviceName: `${name}'s server device`, hosts: { timings }, ...(o.deviceKey ? { deviceKeyFor: async () => o.deviceKey! } : {}), ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[server-device-${name}] ${m}`) } : {}), peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: `server-device-${name}`, unsealed: true, ...peers } as never });
   running.push(h);
   return h;
 }

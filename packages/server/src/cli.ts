@@ -221,7 +221,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       if (st.git) console.log(`git: ${st.git}`);
       if (!st.workspaces.length) console.log(`no workspaces yet: ${name} join <invite link>`);
       for (const w of st.workspaces) {
-        const state = w.out === 'blocked' ? 'blocked by its owner: deleting its copy' : w.out === 'removed' ? 'taken out by its owner: its copy kept a while, then deleted' : w.out === 'retired' ? 'its key given up (new-key): kept until new-key finishes' : w.in ? 'in' : 'not taken in yet';
+        const state = w.out === 'blocked' ? 'blocked by its owner: deleting its copy' : w.out === 'removed' ? 'taken out by its owner: its copy kept a while, then deleted' : w.out === 'retired' ? 'its key given up (new-key): kept until new-key finishes' : w.in ? 'in' : w.opening ? 'opening' : w.error ? `could not open: ${w.error}` : 'waiting to be let in, by a member’s device';
         console.log(`${w.id}  ${w.name}  ${state}; members' devices online ${w.online} of ${w.devices}; work last brought in ${w.lastBrought ? ago(w.lastBrought) : 'not since it started'}; ${size(w.bytes)}`);
       }
       process.exit(0);

@@ -5,7 +5,7 @@ area: servers
 # 0099 · Servers: always-on devices with no person
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md) and [0757](0757-the-workspaces-own-history-sealed.md).
+> Changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md), [0757](0757-the-workspaces-own-history-sealed.md) and [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md).
 <!-- /made -->
 
 **Status: built (the first part).** It adds to the policy ([docs/policy.md](../policy.md)), to which

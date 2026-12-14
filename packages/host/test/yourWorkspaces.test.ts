@@ -131,6 +131,11 @@ describe('the devices offered from (0464)', () => {
     const online = known(30 * DAY + 1000, { seen: new Map([[OLD_PHONE_SIGNS, 30 * DAY + 1000]]) });
     expect(offered(key, readWorkspaces(text), new Set(), new Map(), online)[0]!.on).toEqual(['iPhone', 'Mateo’s Mac']);
     expect(copySource(key, readWorkspaces(text), ID, online)!.src.from).toEqual({ key: PHONE, name: 'iPhone' });
+    // Whether one is connected now (0782), so a copy waits less for computers that are likely off; where this
+    // computer cannot tell, as if one were.
+    expect(copySource(key, readWorkspaces(text), ID, online)!.connected).toBe(true);
+    expect(copySource(key, readWorkspaces(text), ID, known(30 * DAY + 1000))!.connected).toBe(false);
+    expect(copySource(key, readWorkspaces(text), ID)!.connected).toBe(true);
   });
 
   it('leaves out a device your identity removed, and takes its holders off as another computer writes its own', () => {

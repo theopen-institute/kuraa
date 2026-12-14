@@ -52,6 +52,12 @@ export interface BackupStanding {
   error: string | null;
   /** What kind of error that is (0325: a sign-in refused, the server not reached …), where it is one the page has words for. */
   errorKind?: ErrorKind;
+  /**
+   * Failing: since when its syncs have failed (ms since 1970), and how many in a row (0782), so the page can tell a
+   * failure being tried again from one that lasts.
+   */
+  failingSince?: number;
+  failures?: number;
   /** Syncing with it now. */
   busy: boolean;
   /** Commits here it does not have yet, as far as this device knows (from its last fetch or push); null if unknown. */
@@ -129,7 +135,7 @@ interface Target {
 }
 
 export class Backups {
-  private readonly status = new Map<string, { lastSync: string | null; error: string | null; busy: boolean }>();
+  private readonly status = new Map<string, { lastSync: string | null; error: string | null; busy: boolean; failingSince?: number; failures?: number }>();
   /** One sync per backup at a time. */
   private readonly running = new Map<string, Promise<string | null>>();
   /** The backups as last read, by name; made again as the settings change. */
@@ -422,6 +428,9 @@ export class Backups {
     const s = this.status.get(name) ?? { lastSync: null, error: null, busy: false };
     const fail = (why: string) => {
       s.error = why;
+      // Since when, and how many in a row (0782): a failure tried again is told apart from one that lasts.
+      s.failingSince ??= Date.now();
+      s.failures = (s.failures ?? 0) + 1;
       this.status.set(name, s);
       this.o.log(`backup ${name}: ${why}`);
       return null;
@@ -460,6 +469,8 @@ export class Backups {
         if (p.ok && !rejected.length) {
           s.lastSync = new Date().toISOString();
           s.error = null;
+          delete s.failingSince;
+          delete s.failures;
           return `Synced with ${name}${said}`;
         }
         // Moved since this device last fetched: fetch, merge and push again.

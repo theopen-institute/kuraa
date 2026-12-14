@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 262 not decided and 389 left for later, in 292 records.
+263 not decided and 386 left for later, in 293 records.
 
 - [Writing in the editor](#writing-in-the-editor): 32
 - [Formats and files](#formats-and-files): 67
@@ -16,9 +17,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 79
+- [Sync, history and backups](#sync-history-and-backups): 80
 - [Identity, keys and permissions](#identity-keys-and-permissions): 56
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
 - [How Kuraa is made](#how-kuraa-is-made): 30
@@ -1418,6 +1419,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - How long fetched versions are kept, as a setting, if asked for: 30 days for now.
 
+### [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md) What a copy and a backup say of how they stand
+
+*Not decided* ([Not decided](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md#not-decided)):
+
+- A phone back from the background shows its links as they were until they time out (15 seconds without word).
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -1640,11 +1647,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - 0670 under load: Whether anything else of a device held back's work reaches it in a sealed workspace when devices are slow: the test that failed once, above, to be run under load with the peers' log before 0.33.
 - Your settings' store: It is founded unsealed still (`YouStore`, `unsealed`), as before: it has one reader, you, and no Permissions to seal it from, and servers that keep it for a browser may read it.
 
-### [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) An X-Wing key named as each device is added
+### [0781](0781-a-server-devices-own-keys.md) A server device's own keys
 
-*Not decided* ([Not decided](0779-an-x-wing-key-named-as-each-device-is-added.md#not-decided)):
+*Not decided* ([Not decided](0781-a-server-devices-own-keys.md#not-decided)):
 
-- A server device's hub reads its keys from its own folder?: Its statement names the box key kept in its folder, and now the X-Wing key there too, but its hub is started with no person file of its own, so its node…
+- The server's own hub: reads the server process's default person file too: a server is no one's device, and holds no key a reader seals to, so nothing is known to depend on it.
 
 ## Hosts, hubs and servers
 
@@ -1809,6 +1816,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0742-disk-use-in-settings-host.md#later)):
 
 - A way to make a large history smaller from here (git's own tidying), or to say which files make it large.
+
+### [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md) A server holds a workspace once, and says why one is not in
+
+*Not decided* ([Not decided](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md#not-decided)):
+
+- Two copies of one workspace both open and in (no way known to make them now): which to keep.
 
 ## Components and the core
 

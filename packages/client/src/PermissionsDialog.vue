@@ -4,8 +4,8 @@
 // can change it, in one place. Each is either its own, or what the folder it is
 // in (or the whole workspace) says: the nearest up the tree counts.
 //
-// - Who can read: a file's is who it is sent to (its space): everyone, or
-//   people and groups, always with you, or you alone (0687); whoever may change
+// - Who can read: a file's is who it is sent to (its space): everyone, only
+//   you (0687), or people and groups, always with you; whoever may change
 //   it says, and once it has readers of its own, whoever chose them or the owner
 //   (0110). A folder's is who reads what is made in it, and its files that
 //   followed it; the workspace's admins say. The owner reads everything
@@ -37,7 +37,7 @@ const me = computed(() => people.value?.people.find((p) => p.you)?.id ?? null);
 const folder = computed(() => !!info.value?.folder);
 const everything = computed(() => props.path === '');
 
-/** 'all': a file read by everyone, or (a folder's, or changing) as the folder above says; 'me' (who changes it only); 'chosen'. */
+/** 'all': a file read by everyone, or (a folder's, or changing) as the folder above says; 'me': only you; 'chosen'. */
 type Mode = 'all' | 'me' | 'chosen';
 const read = ref<{ mode: Mode; chosen: string[] }>({ mode: 'all', chosen: [] });
 const write = ref<{ mode: Mode; chosen: string[] }>({ mode: 'all', chosen: [] });
@@ -45,8 +45,8 @@ let readWas = '';
 let writeWas = '';
 const key = (x: { mode: Mode; chosen: string[] }) => `${x.mode}:${[...x.chosen].sort().join(',')}`;
 const modeOf = (list: string[] | null) => (!list ? { mode: 'all' as Mode, chosen: [] } : list.length === 1 && list[0] === me.value ? { mode: 'me' as Mode, chosen: [] } : { mode: 'chosen' as Mode, chosen: list });
-/** Who reads it: everyone (as above), or those chosen (you alone among them, 0687: a private file). */
-const readModeOf = (list: string[] | null) => (!list ? { mode: 'all' as Mode, chosen: [] } : { mode: 'chosen' as Mode, chosen: list });
+/** Who reads it: everyone (as above), only you (0687: a private file, offered as for who changes it), or those chosen. */
+const readModeOf = modeOf;
 
 onMounted(async () => {
   try {
@@ -95,10 +95,10 @@ const canRead = computed(() => (folder.value ? !!info.value?.admin : !!info.valu
  * Who reads everything besides (0110): the owner (and the workspace's servers, which work for the owner: not named).
  * Sealed (0073, step 5): no one, or the owner by the workspace's rule.
  */
-const readsEverything = computed(() => {
-  const youOwn = !!people.value?.owner && people.value.owner === me.value;
-  return people.value?.sealed ? S.readers.readsSealed(youOwn, people.value.sealed.ownerReads) : S.readers.readsEverything(youOwn);
-});
+const youOwn = computed(() => !!people.value?.owner && people.value.owner === me.value);
+const readsEverything = computed(() => (people.value?.sealed ? S.readers.readsSealed(youOwn.value, people.value.sealed.ownerReads) : S.readers.readsEverything(youOwn.value)));
+/** Only you, as reading it: with the owner where they read everything (0110) and it is not theirs. */
+const onlyYouRead = computed(() => (youOwn.value || (people.value?.sealed && !people.value.sealed.ownerReads) ? S.readers.onlyMe : S.readers.onlyMeAndOwner));
 
 async function answer(yes: boolean) {
   busy.value = true;
@@ -127,7 +127,7 @@ const writersNow = computed(() => {
 /** People who could change it but not read it (as chosen here): to say so before saving. */
 const cannotRead = computed(() => {
   if (read.value.mode === 'all' || write.value.mode === 'all') return [];
-  const readers = new Set(read.value.chosen);
+  const readers = new Set(read.value.mode === 'me' ? [me.value] : read.value.chosen);
   const writers = write.value.mode === 'me' ? [me.value!] : write.value.chosen;
   return writers.filter((w) => w && !readers.has(w) && !w.startsWith('group:') && w !== 'admins');
 });
@@ -144,8 +144,8 @@ async function save() {
     change.write = write.value.mode === 'all' ? null : write.value.mode === 'me' ? [you] : [...new Set(write.value.chosen)];
   }
   if (canRead.value && key(read.value) !== readWas) {
-    const chosen = [...new Set(folder.value ? read.value.chosen : [you, ...read.value.chosen])];
-    // You alone may be chosen (0687): kept out of the owner's file list, though the owner reads it (0110).
+    // You alone (0687): kept out of the owner's file list, though the owner reads it (0110).
+    const chosen = read.value.mode === 'me' ? [you] : [...new Set(folder.value ? read.value.chosen : [you, ...read.value.chosen])];
     if (read.value.mode === 'chosen' && !chosen.length) {
       error.value = new Error(S.permissions.chooseSomeone);
       return;
@@ -179,6 +179,7 @@ async function save() {
           <legend>{{ S.permissions.read }}</legend>
           <p class="naming-hint">{{ folder ? (people.sealed ? S.permissions.folderReadAboutSealed : S.permissions.folderReadAbout) : canRead ? (people.sealed ? S.readers.aboutSealed : S.readers.about) : S.permissions.readOnlyRead }}</p>
           <label class="check"><input v-model="read.mode" type="radio" value="all" data-testid="read-everyone"> {{ folder ? S.permissions.asAbove : S.readers.everyone }} <span v-if="folder" class="muted">({{ readFromAbove }})</span></label>
+          <label class="check"><input v-model="read.mode" type="radio" value="me" data-testid="read-me"> {{ onlyYouRead }}</label>
           <label class="check"><input v-model="read.mode" type="radio" value="chosen" data-testid="read-chosen"> {{ S.readers.chosen }}</label>
           <div v-if="read.mode === 'chosen'" class="readers-who">
             <label v-for="c in choices" :key="c.value" class="check">

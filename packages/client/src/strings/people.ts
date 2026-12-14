@@ -268,6 +268,8 @@ export const peopleStrings = {
     aboutSealed: 'Only those chosen get this file on their devices, sealed for them: the workspace’s servers keep it but can’t read it. Whoever is added later gets its history too; whoever is taken out keeps what they had.',
     everyone: 'Everyone in the workspace',
     onlyMe: 'Only you',
+    /** Only you, where the owner reads everything and it is not you (0110, 0687). */
+    onlyMeAndOwner: 'Only you and the workspace’s owner',
     /** Who reads everything in the workspace besides each file's readers (0110). */
     readsEverything: (youOwn: boolean) => (youOwn ? 'As the workspace’s owner, you read everything in it.' : 'The workspace’s owner reads everything in it.'),
     /** Sealed (0073, step 5): the owner reads only what names them, unless they read everything by the workspace's rule. */

@@ -789,7 +789,7 @@ const personRoutes: Route<PersonHere>[] = [
       reply: (r) => keys.identityAct(`add ${r.name} to your devices`, async () => {
         const you = await youSource(host);
         return JSON.stringify({ vouched: keys.vouchFor(await keys.unlocked(p), r.signing, p.name, { box: r.box }), ...(you ? { you } : {}) });
-      }),
+      }, { t: 'add', name: r.name, key: r.signing }),
       finish: async (r) => {
         await personChanged(host);
         return { key: r.signing, name: r.name };
@@ -810,7 +810,7 @@ const personRoutes: Route<PersonHere>[] = [
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
     await askByWords(host, res, typed, 'move', {
       read: (line) => keys.readMoveRequest(line),
-      reply: (r) => keys.identityAct(`move your identity to ${r.name}`, async () => JSON.stringify(await keys.moveOffer(await keys.unlocked(p), r.key, await keysKept(host, p.id, [r.signing])))),
+      reply: (r) => keys.identityAct(`move your identity to ${r.name}`, async () => JSON.stringify(await keys.moveOffer(await keys.unlocked(p), r.key, await keysKept(host, p.id, [r.signing]))), { t: 'move', name: r.name, key: r.key }),
       finish: async (to, last) => {
         if (last === undefined) throw new HttpError(400, wrongPlace('device', 'move'));
         await keysDo(async () => void (await keys.movedAway((JSON.parse(last) as { event?: unknown }).event, to.key)));
@@ -880,12 +880,16 @@ const personRoutes: Route<PersonHere>[] = [
       const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true });
       if (!r?.revoked || r.revoked.key !== key) throw new HttpError(502, 'Your server did not sign the removal');
       await keysDo(async () => keys.keepRevoked(r.revoked!));
-    } else await keys.identityAct('remove a device from yours', () => keysDo(async () => {
-      await keys.revokeKey(key, { lost: elsewhere === true });
-      // The server keeping your identity told too (0611), by the key in hand for this act.
-      const p = await keys.readPerson();
-      if (p) await tellDeviceGone(host.keys.file, p.id, key, await keys.identityKey(p), (m) => host.log(m));
-    }));
+    } else {
+      // The device as your workspaces name it, for the dialog (0743, step 5), its key with it.
+      const name = (held && (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0]) || 'a device of yours';
+      await keys.identityAct('remove a device from yours', () => keysDo(async () => {
+        await keys.revokeKey(key, { lost: elsewhere === true });
+        // The server keeping your identity told too (0611), by the key in hand for this act.
+        const p = await keys.readPerson();
+        if (p) await tellDeviceGone(host.keys.file, p.id, key, await keys.identityKey(p), (m) => host.log(m));
+      }), { t: 'remove', name, key });
+    }
     // Said first (the device is out, and so never sent the secret), then, if it may be in someone else's hands
     // (0433), each workspace it is in made a secret anew, so it can no longer find the others.
     await personChanged(host);
@@ -1042,7 +1046,7 @@ const personRoutes: Route<PersonHere>[] = [
     const line = await serverAt(address);
     // Your settings' store (0384), for the server to take from this computer: never what is sealed.
     const you = forServerDevice(await youSource(host));
-    const made = await keys.identityAct(`make ${line.name} (${serverName(address)}) one of your devices`, async () => makeServerDevice(line, await keys.unlocked(p), you, bootstrapOf(host)));
+    const made = await keys.identityAct(`make ${line.name} (${serverName(address)}) one of your devices`, async () => makeServerDevice(line, await keys.unlocked(p), you, bootstrapOf(host)), { t: 'server-device', server: `${line.name} (${serverName(address)})` });
     host.log(`${line.name} made one of your devices (0702)`);
     // Kept among your servers, for each computer of yours to ask it to open while you are away (0073, step 4b).
     await host.person.keepServerDevice?.(line).catch((e: Error) => host.log(`${line.name} not kept among your servers: ${e.message}`));

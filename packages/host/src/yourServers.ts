@@ -17,6 +17,7 @@
 //   no role, marked `account`, without words; your workspaces handed to it (hub-accountServer.ts), each once (`handed`),
 //   so one whose owner took it out is not handed again.
 import { hkdf } from './crypto.js';
+import type { ActSaid } from './signerActs.js';
 import { HttpError } from './errors.js';
 import type { Person, PersonKeys, Vouched } from './peers/person.js';
 import type { AddAnswer, AddRequest, ComponentSet, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
@@ -31,7 +32,9 @@ import type { SigningKey } from './signer.js';
 const talk = () => import('./peers/serverAdd.js');
 
 /** An act you started, in which your identity's key may be read, asking for your presence (0578: person.ts, identityAct). */
-const asYou = async <T>(reason: string, act: () => Promise<T>): Promise<T> => (await import('./peers/person.js')).identityAct(reason, act);
+const asYou = async <T>(reason: string, act: () => Promise<T>, said?: ActSaid): Promise<T> => (await import('./peers/person.js')).identityAct(reason, act, said);
+/** A request to one of your servers, as you (0743, step 5): the dialog names the server. */
+const toServer = (server: string, what: string): ActSaid => ({ t: 'server', server, what });
 
 /** The key the entries were sealed with before 0454: made from your identity's secret key. Read, never sealed with. */
 export function serversKey(person: { secretKey: Buffer }): Buffer {
@@ -717,13 +720,13 @@ export class YourServers {
       this.o.log(`your servers: ${s.name} made one of your devices`);
       await this.keepDevice(s).catch((e: Error) => this.o.log(`your servers: ${s.name} not kept as one of your devices: ${e.message}`));
       return made;
-    });
+    }, { t: 'server-device', server: s.name });
   }
 
   /** Words making whoever types them an admin of a server of yours (0451): its owner's, to pass on. */
   async adminWords(serverKey: string): Promise<{ code: string; expires: number }> {
     const { s, person } = await this.one(serverKey);
-    const a = await asYou(`make words for a new admin of ${s.name}`, () => this.ask(s, person, { t: 'admin-words' }));
+    const a = await asYou(`make words for a new admin of ${s.name}`, () => this.ask(s, person, { t: 'admin-words' }), toServer(s.name, 'make words for a new admin'));
     if (a.t !== 'words') throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
     return { code: a.code, expires: a.expires };
   }
@@ -732,7 +735,7 @@ export class YourServers {
   async removeAdmin(serverKey: string, id: string): Promise<void> {
     if (!isHexKey(id)) throw new HttpError(400, 'Not an identity’s id');
     const o = await this.one(serverKey);
-    await asYou(`take an admin off ${o.s.name}`, () => this.ask(o.s, o.person, { t: 'remove-admin', id }));
+    await asYou(`take an admin off ${o.s.name}`, () => this.ask(o.s, o.person, { t: 'remove-admin', id }), toServer(o.s.name, 'take an admin off'));
     if (id === o.person.id) await this.keepRole(o, o.s, null);
   }
 
@@ -740,7 +743,7 @@ export class YourServers {
   async makeOwner(serverKey: string, id: string): Promise<void> {
     if (!isHexKey(id)) throw new HttpError(400, 'Not an identity’s id');
     const o = await this.one(serverKey);
-    await asYou(`hand ${o.s.name} on to a new owner`, () => this.ask(o.s, o.person, { t: 'owner', id }));
+    await asYou(`hand ${o.s.name} on to a new owner`, () => this.ask(o.s, o.person, { t: 'owner', id }), toServer(o.s.name, 'hand it on to a new owner'));
     if (id !== o.person.id) await this.keepRole(o, o.s, 'admin');
   }
 
@@ -761,7 +764,7 @@ export class YourServers {
   /** A server's settings changed (0638): its owner's, as their identity; in effect once it starts again. */
   async setSettings(serverKey: string, change: ServerSettingsChange): Promise<ServerSettingsShown> {
     const o = await this.one(serverKey);
-    const a = await asYou(`change the settings of ${o.s.name}`, () => this.ask(o.s, o.person, { t: 'set-settings', change }));
+    const a = await asYou(`change the settings of ${o.s.name}`, () => this.ask(o.s, o.person, { t: 'set-settings', change }), toServer(o.s.name, 'change its settings'));
     if (a.t !== 'settings') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
     return a.settings;
   }
@@ -792,7 +795,7 @@ export class YourServers {
   async leave(serverKey: string, workspace: string): Promise<void> {
     if (!/^[a-z0-9][a-z0-9-]{0,99}$/.test(workspace)) throw new HttpError(400, 'Not a workspace’s id on a server');
     const o = await this.one(serverKey);
-    await asYou(`have ${o.s.name} let go of a workspace`, () => this.ask(o.s, o.person, { t: 'leave', workspace }));
+    await asYou(`have ${o.s.name} let go of a workspace`, () => this.ask(o.s, o.person, { t: 'leave', workspace }), toServer(o.s.name, 'let go of a workspace'));
   }
 
   /** A server's accounts and invitations (0642), as its owner and admins may see them. */
@@ -806,7 +809,7 @@ export class YourServers {
   /** Someone invited to make an account on a server (0642): its owner's, as their identity; the invitation mailed. */
   async invite(serverKey: string, email: string, name: string, workspaces: string[] = []): Promise<ServerInvitationShown> {
     const o = await this.one(serverKey);
-    const a = await asYou(`invite ${email} to ${o.s.name}`, () => this.ask(o.s, o.person, { t: 'invite', email, name, ...(workspaces.length ? { workspaces } : {}) }));
+    const a = await asYou(`invite ${email} to ${o.s.name}`, () => this.ask(o.s, o.person, { t: 'invite', email, name, ...(workspaces.length ? { workspaces } : {}) }), toServer(o.s.name, `invite ${email}`));
     if (a.t !== 'invited') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
     return a.invitation;
   }
@@ -814,7 +817,7 @@ export class YourServers {
   /** An invitation sent again, with a new link (0642): its owner's, as their identity. */
   async resendInvitation(serverKey: string, email: string): Promise<ServerInvitationShown> {
     const o = await this.one(serverKey);
-    const a = await asYou(`invite ${email} to ${o.s.name} again`, () => this.ask(o.s, o.person, { t: 'resend-invite', email }));
+    const a = await asYou(`invite ${email} to ${o.s.name} again`, () => this.ask(o.s, o.person, { t: 'resend-invite', email }), toServer(o.s.name, `invite ${email} again`));
     if (a.t !== 'invited') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
     return a.invitation;
   }

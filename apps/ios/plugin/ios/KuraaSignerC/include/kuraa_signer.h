@@ -17,6 +17,13 @@ int32_t kuraa_signer_hold(int32_t kind, const uint8_t *secret, size_t secret_len
 /// bytes; that secret's length, or -1.
 intptr_t kuraa_signer_make(int32_t kind, uint8_t *public_key, uint8_t *kept, size_t cap);
 
+/// What the dialog says of an act the host declared (JSON): its words (UTF-8) at out, of at most cap bytes; their
+/// length, or -1 where it is not an act.
+intptr_t kuraa_signer_act_words(const uint8_t *act, size_t act_len, uint8_t *out, size_t cap);
+
+/// The identity's key kept in the Keychain (its secret, hex) held for the act declared (JSON): 1 held, 0 not.
+int32_t kuraa_signer_hold_for_act(const uint8_t *secret, size_t secret_len, const uint8_t *public_key, size_t public_len, const uint8_t *act, size_t act_len);
+
 /// The key public_key (64 bytes) names let go of.
 void kuraa_signer_forget(int32_t kind, const uint8_t *public_key);
 

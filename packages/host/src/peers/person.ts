@@ -30,12 +30,13 @@ import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type Se
 import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
 import { folderStoreOf } from '../folderStores.js';
-import { createPairOnly, forgetKeyFile, outOfStore, readPair, signingPair, storedPair, writePair, type StoredPair } from '../storedKeys.js';
+import { createPairOnly, forgetKeyFile, outOfStore, ownSigningKeys, readPair, signingPair, storedPair, writePair, type StoredPair } from '../storedKeys.js';
 import { HttpError } from '../errors.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from '../newerData.js';
 import { isHexKey } from './shapes.js';
 import { lineOf, readLine } from './lines.js';
-import { hold, signer, signHex, type HeldKey, type SigningKey } from '../signer.js';
+import { checkActs, hold, signer, signHex, type HeldKey, type SigningKey } from '../signer.js';
+import { actPermits, actWords, type ActSaid } from '../signerActs.js';
 
 export interface Person {
   name: string;
@@ -319,7 +320,23 @@ interface Act {
   reason: string;
   held: Set<string>;
   over: boolean;
+  /** What it is, declared (0743, step 5): the dialog's words made from it, and what the identity's key signs in it. */
+  said?: ActSaid;
+  /** The identity's keys read for it from the key store (identityKey), which sign only what it signs. */
+  read: Set<string>;
 }
+
+/** An act as declared: what it said, else this device's own word alone, in the host's words. */
+const saidOf = (a: Act): ActSaid => a.said ?? { t: 'own', what: a.reason };
+
+// What a key read for an act signs, checked here as the app's signer checks it (signerActs.ts), whichever signer
+// answers: an act declared wrongly is refused in development and the tests, not first by a person's app.
+checkActs((key, message) => {
+  const a = actNow();
+  if (!a?.read.has(key)) return null;
+  const said = saidOf(a);
+  return actPermits(said, message, (k) => ownSigningKeys.has(k)) ? null : `your identity's key was read to ${actWords(said)}, which signs no such message`;
+});
 const acting = new AsyncLocalStorage<Act>();
 
 /** How many acts in hand hold each key the signer holds for acts: let go of as the last of them ends. */
@@ -340,8 +357,8 @@ function holdForAct(a: Act, key: SecretPair | HeldKey): void {
  * Whatever was read is let go of as it ends, never kept for another (0702, low: keys lent from one request to the next
  * went with the approvals that lent them).
  */
-export async function identityAct<T>(reason: string, act: () => Promise<T>): Promise<T> {
-  const a: Act = { reason, held: new Set(), over: false };
+export async function identityAct<T>(reason: string, act: () => Promise<T>, said?: ActSaid): Promise<T> {
+  const a: Act = { reason, held: new Set(), over: false, read: new Set(), ...(said ? { said } : {}) };
   try {
     return await acting.run(a, act);
   } finally {
@@ -356,6 +373,15 @@ export async function identityAct<T>(reason: string, act: () => Promise<T>): Pro
     }
     a.held.clear();
   }
+}
+
+/**
+ * What the act in hand is, said where it is known only once the act has begun (a key made for it): before the
+ * identity's key is read for it, which is then held for what it says.
+ */
+export function declareAct(said: ActSaid): void {
+  const a = actNow();
+  if (a && !a.read.size) a.said = said;
 }
 
 /** The act in hand, if any and not over. */
@@ -412,11 +438,14 @@ export async function identityKey(p: Person): Promise<SigningKey> {
   if (!ks) throw new IdentityKeyNeeded();
   // Read into the app's signer, never given to the host (0743, step 2), where the app's is the signer this host asks.
   const intoSigner = signer().kind !== 'in-host' && ks.store.unlockHold ? ks.store.unlockHold.bind(ks.store) : null;
+  // The act declared (0743, step 5): the app's signer words its dialog from it, and signs with the key only what it
+  // signs; where the host reads the key itself, its dialog says the same words.
+  const said = saidOf(a);
   let text: string | boolean | null;
   try {
     text = intoSigner
-      ? await intoSigner(p.inStore.name, a.reason, p.publicKey.toString('hex'))
-      : ks.store.unlock ? await ks.store.unlock(p.inStore.name, a.reason) : await ks.store.get(p.inStore.name);
+      ? await intoSigner(p.inStore.name, a.reason, p.publicKey.toString('hex'), JSON.stringify(said))
+      : ks.store.unlock ? await ks.store.unlock(p.inStore.name, actWords(said)) : await ks.store.get(p.inStore.name);
   } catch (e) {
     if ((e as { presenceDeclined?: unknown }).presenceDeclined === true) throw new IdentityNotConfirmed();
     ks.log(`identity: the key store did not give its key: ${(e as Error).message}`);
@@ -431,6 +460,7 @@ export async function identityKey(p: Person): Promise<SigningKey> {
   const k = text === true ? { publicKey: p.publicKey } : keyFromSecret(text);
   if (!k || !k.publicKey.equals(p.publicKey)) throw new HttpError(500, 'The system’s key store does not have your identity’s key as this device knows it');
   holdForAct(a, k);
+  a.read.add(p.publicKey.toString('hex'));
   // This device's own vouch made as the identity is now (its key, its name), while the key is held for the act (vouchOwn).
   await vouchOwn(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s own vouch not kept: ${e.message}`));
   return { publicKey: p.publicKey };

@@ -203,7 +203,7 @@ export const accountRoutes: Route<PersonHere>[] = [
     if (keys.behindLog(p, await host.person.identityLog(p.id))) throw new HttpError(409, 'Your identity changed on another device: wait for this one to catch up, then move it');
     const start = await callAccount<{ id: string; key: string; email: string }>(origin, '/move-in/start', { grant });
     if (typeof start.id !== 'string' || !isHexKey(start.key) || typeof start.email !== 'string') throw new HttpError(502, `${origin} did not make a key to move your identity to`);
-    const offer = await keys.identityAct(`move your identity to ${new URL(origin).hostname}`, async () => keys.moveOffer(await keys.unlocked(p), start.key, await keysKept(host, p.id)));
+    const offer = await keys.identityAct(`move your identity to ${new URL(origin).hostname}`, async () => keys.moveOffer(await keys.unlocked(p), start.key, await keysKept(host, p.id)), { t: 'move', name: new URL(origin).hostname, key: start.key });
     const m: MoveInPending = { server: origin, id: start.id, key: start.key, email: start.email, offer };
     // Kept before the server is asked, so that a lost answer is asked for again.
     await keys.keepMoveInPending(m);

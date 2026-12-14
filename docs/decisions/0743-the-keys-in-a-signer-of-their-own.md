@@ -152,7 +152,20 @@ signer refuses. So what it is asked, and what it shows before signing, are what 
    kind and key since it started, and keeps the last 300, refused or not, and why (`signed.rs`, `Signings` in
    `signerCore.ts`; the ask `signed`). Settings › You › What this device signed… shows it, of this device's key and your
    identity's alone, in words by what each kind is, with what was refused lately (`GET /api/person/signed`). An app from
-   before keeps none, and the page says so. *Not built:* the dialog's words made from the act.
+   before keeps none, and the page says so. *Built, the words* (the owner, 2026-12-14: the act declared, and held to):
+   an act you start is declared with the ask for your identity's key (`keyStore.unlockHold`'s `act`: `add` a device,
+   `move` the identity, `remove` a device, each with its name and key; `server`, a request to one of your servers;
+   `server-device`, a server made one of your devices; `own`, where an act declares nothing more). The app's signer
+   words the dialog from it (`add “Bo’s iPhone” (cdcdcdcd…) to your devices`), never from the host's words, and the key
+   read for it signs only what it signs: a statement, vouch or key's name for the key added, or for one of this
+   device's own signing keys (any act may renew this device's own word); the move to the key named; the revocation of
+   the key removed, and the server keeping the identity told of it; a request's proof to a server. Anything else is
+   refused, in any role the host names, and said why; the key is let go of as the act ends, or after fifteen minutes
+   where a host does not let it go. The rules are `acts.rs` and the host's `signerActs.ts`, checked against each other
+   by the shared vectors; the host checks every signature of a key read for an act by them too, whichever signer
+   answers, so that an act declared wrongly is found in its tests. A server made one of your devices is vouched for by
+   the key it gives, which is not known before it is given: that act vouches for any key. Changes 0578: its dialog's
+   words came from the host.
 
 With 0073's release, as its *Decided* 8 says.
 

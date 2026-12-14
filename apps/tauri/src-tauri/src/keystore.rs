@@ -143,10 +143,21 @@ fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presen
                 return Err("Only your identity’s key is held so.".into());
             }
             entry(name)?;
-            let reason = args.get(1).and_then(Value::as_str).unwrap_or_default();
-            match ask(reason) {
+            // The act it is read for (0743, step 5): the dialog worded from it, and the key, held, signing only what it
+            // signs. A host from before declares none: its words, as before.
+            let act = args.get(3).and_then(Value::as_str).map(kuraa_signer::Act::parse).transpose().map_err(|e| e.to_string())?;
+            let reason = act.as_ref().map(kuraa_signer::Act::words).unwrap_or_else(|| args.get(1).and_then(Value::as_str).unwrap_or_default().to_string());
+            let public = args.get(2).and_then(Value::as_str).unwrap_or_default();
+            match ask(&reason) {
                 crate::presence::Presence::Declined => Ok(json!({ "declined": true })),
-                crate::presence::Presence::Confirmed | crate::presence::Presence::Unavailable => hold(name, Kind::Sign, args.get(2).and_then(Value::as_str).unwrap_or_default()),
+                crate::presence::Presence::Confirmed | crate::presence::Presence::Unavailable => match act {
+                    Some(act) => {
+                        let Value::String(secret) = read(name)? else { return Ok(Value::Null) };
+                        let secret = zeroize::Zeroizing::new(secret);
+                        Ok(json!(signer().lock().unwrap_or_else(|e| e.into_inner()).hold_for_act(&secret, public, act)))
+                    }
+                    None => hold(name, Kind::Sign, public),
+                },
             }
         }
         "unlock" => {
@@ -242,5 +253,23 @@ mod tests {
             assert_eq!(declined.unwrap(), json!({ "declined": true }));
             assert_eq!(*asked.borrow(), "add Ada’s iPhone to your devices");
         }
+    }
+
+    #[test]
+    fn an_act_is_asked_in_the_signers_words_not_the_hosts() {
+        let key = "ab".repeat(32);
+        let name = format!("identity/{key}");
+        let act = json!({ "t": "add", "name": "Ada’s iPhone", "key": "cd".repeat(32) }).to_string();
+        let asked = std::cell::RefCell::new(String::new());
+        let declined = answer_with("unlockHold", &[json!(name), json!("do something else entirely"), json!(key), json!(act)], |r| {
+            *asked.borrow_mut() = r.to_string();
+            crate::presence::Presence::Declined
+        });
+        if keyring::Entry::store_status().is_ok() {
+            assert_eq!(declined.unwrap(), json!({ "declined": true }));
+            assert_eq!(*asked.borrow(), "add “Ada’s iPhone” (cdcdcdcd…) to your devices");
+        }
+        // Not an act: refused before anything is asked.
+        assert!(answer_with("unlockHold", &[json!(name), json!("x"), json!(key), json!(r#"{"t":"steal"}"#)], |_| unreachable!()).is_err());
     }
 }

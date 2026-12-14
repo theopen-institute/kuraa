@@ -6,6 +6,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import sodium from 'sodium-universal';
+import { actPermits, actWords, type ActSaid } from '../src/signerActs.js';
 
 const hex = (b: Uint8Array): string => Buffer.from(b).toString('hex');
 const seeded = (label: string, n = 32): Buffer => createHash('sha256').update(`kuraa-signer-vectors\0${label}`).digest().subarray(0, n);
@@ -76,6 +77,38 @@ const body = Buffer.from(plainBody);
 const tag = Buffer.alloc(sodium.crypto_aead_xchacha20poly1305_ietf_ABYTES);
 sodium.crypto_aead_xchacha20poly1305_ietf_encrypt_detached(body, tag, plainBody, place, null, blockNonce, earlier);
 
+// The identity's acts (step 5): what each says in its dialog, and whether its key signs a message for it, `own` the
+// device's own signing keys (the signer's: those it holds that no act holds).
+const other = hex(seeded('another device'));
+const newKey = hex(seeded('a new key'));
+const acts: { act: ActSaid; words?: string; checks: { message: string; permits: boolean }[] }[] = [
+  { act: { t: 'own', what: 'say your name, Ada, in your workspaces' }, checks: [] },
+  { act: { t: 'add', name: 'Ada’s\u0007 iPhone', key: other }, checks: [] },
+  { act: { t: 'move', name: 'kuraa.example', key: newKey }, checks: [] },
+  { act: { t: 'remove', name: 'old laptop', key: other }, checks: [] },
+  { act: { t: 'server', server: 'kuraa.example', what: 'invite cy@example.org' }, checks: [] },
+  { act: { t: 'server-device', server: 'kuraa.example' }, checks: [] },
+];
+const messages = {
+  ownStatement: nul('kuraa-device-2', devicePub, 'id', 'Ada', 'box', '', '', '1'),
+  otherStatement: nul('kuraa-device-2', other, 'id', 'Ada', 'box', '', '', '1'),
+  otherVouch: nul('kuraa-vouch', other, 'id', 'Ada'),
+  otherName: nul('kuraa-key-name', other, 'id', 'Ada’s iPhone', ''),
+  revokeOther: nul('kuraa-revoke-key', other),
+  revokeOwn: nul('kuraa-revoke-key', devicePub),
+  goneOther: nul('kuraa-account-gone', 'server', 'id', other),
+  moveToNew: nul('kuraa-identity', '1', 'mov', 'id', '2', 'prior', hex(ada.publicKey), newKey, 'next', '', '0'),
+  moveElsewhere: nul('kuraa-identity', '1', 'mov', 'id', '2', 'prior', hex(ada.publicKey), other, 'next', '', '0'),
+  rotation: nul('kuraa-identity', '1', 'rot', 'id', '2', 'prior', newKey, 'next', '', '0'),
+  serverAs: Buffer.concat([Buffer.from('kuraa-server-add/1\0as\0'), seeded('handshake'), Buffer.from('Ada')]),
+  policy: nul('kuraa-policy', 'x'),
+};
+const own = (k: string) => k === devicePub;
+for (const a of acts) {
+  a.words = actWords(a.act);
+  a.checks = Object.values(messages).map((m) => ({ message: hex(m), permits: actPermits(a.act, m, own) }));
+}
+
 const vectors = {
   $comment: 'Made by packages/host/scripts/signer-vectors.ts (0743): the asks each signer answers as libsodium does. Not to be edited by hand.',
   keys: {
@@ -84,6 +117,7 @@ const vectors = {
     box: { secretKey: hex(boxSecret), publicKey: hex(boxPublic) },
   },
   signs,
+  acts,
   opens: [
     { sealed: hex(sealedTo(boxPublic, Buffer.from('a secret, sealed to the box key'))), plain: hex(Buffer.from('a secret, sealed to the box key')) },
     { sealed: hex(sealedTo(seeded('another box'), Buffer.from('sealed to another'))), plain: null },

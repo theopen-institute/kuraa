@@ -126,12 +126,21 @@ enum PlatformServices {
             // The identity's key read into the app's signer for an act you start, once you say it is you (0578).
             guard KeyStore.isIdentity(name) else { return done(nil, "Only your identity’s key is held so.") }
             let publicKey = args.dropFirst(2).first as? String ?? ""
-            Presence.ask(secret ?? "") { said in
+            // The act it is read for (0743, step 5): the dialog worded by the signer from it, and the key held for it
+            // alone. A host from before declares none: its words, as before.
+            let act = args.dropFirst(3).first as? String
+            var words = secret ?? ""
+            if let act {
+              guard let said = KeyStore.actWords(act) else { return done(nil, "Not held: the act is not one.") }
+              words = said
+            }
+            Presence.ask(words) { said in
               DispatchQueue.global(qos: .userInitiated).async {
                 do {
                   switch said {
                   case .declined: done(["declined": true], nil)
-                  case .confirmed, .unavailable: done(try KeyStore.hold(name, 0, publicKey) ?? NSNull(), nil)
+                  case .confirmed, .unavailable:
+                    if let act { done(try KeyStore.holdForAct(name, publicKey, act) ?? NSNull(), nil) } else { done(try KeyStore.hold(name, 0, publicKey) ?? NSNull(), nil) }
                   }
                 } catch {
                   done(nil, error.localizedDescription)
@@ -483,6 +492,30 @@ enum KeyStore {
     let held = secret.withUnsafeBytes { s in
       named.withUnsafeBufferPointer { p in
         kuraa_signer_hold(kind, s.bindMemory(to: UInt8.self).baseAddress, s.count, p.baseAddress, p.count)
+      }
+    }
+    return held == 1
+  }
+
+  /** What the dialog says of an act the host declared (0743, step 5): the signer's words, or nil where it is not one. */
+  static func actWords(_ act: String) -> String? {
+    let given = Array(act.utf8)
+    var out = [UInt8](repeating: 0, count: 1024)
+    let n = given.withUnsafeBufferPointer { a in kuraa_signer_act_words(a.baseAddress, a.count, &out, out.count) }
+    return n < 0 ? nil : String(decoding: out[0..<n], as: UTF8.self)
+  }
+
+  /** The identity's key kept by `name` held by the app's signer for the act declared alone: as `hold`. */
+  static func holdForAct(_ name: String, _ publicKey: String, _ act: String) throws -> Bool? {
+    guard var secret = try read(name) else { return nil }
+    defer { secret.resetBytes(in: 0..<secret.count) }
+    let named = Array(publicKey.utf8)
+    let given = Array(act.utf8)
+    let held = secret.withUnsafeBytes { s in
+      named.withUnsafeBufferPointer { p in
+        given.withUnsafeBufferPointer { a in
+          kuraa_signer_hold_for_act(s.bindMemory(to: UInt8.self).baseAddress, s.count, p.baseAddress, p.count, a.baseAddress, a.count)
+        }
       }
     }
     return held == 1

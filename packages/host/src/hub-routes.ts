@@ -253,7 +253,8 @@ const peopleRoutes: HubRoute[] = [
     // Your keys deleted: this device's key revoked by your identity first, as you ask, your presence asked where the key
     // store keeps it (0578); declined, nothing is done.
     const holder = b.deleteKeys ? await own.keys().readPerson() : null;
-    const revocation = holder?.inStore ? await identityAct('sign out and delete your keys from this device', () => own.keys().ownRevocation()) : null;
+    const ownKey = holder?.inStore ? (await own.keys().signingKey()).publicKey.toString('hex') : null;
+    const revocation = holder?.inStore && ownKey ? await identityAct('sign out and delete your keys from this device', () => own.keys().ownRevocation(), { t: 'remove', name: 'this device', key: ownKey }) : null;
     // Answered first: the switch closes this hub, and the page waits for the next and loads again.
     res.once('finish', () => void people.switchTo(folder, { remove: b.remove === true, deleteKeys: b.deleteKeys === true, ...(revocation ? { revocation } : {}) }).catch((e: Error) => own.log(`could not switch: ${e.message}`)));
     return send(res, 202, { ok: true });

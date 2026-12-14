@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { E2E, KEYS, NOTES } from './env.js';
+import { openYourSettings } from './sidebar.js';
 
 const MAC = process.platform === 'darwin';
 
@@ -270,8 +271,7 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
   });
 
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
-  await page.getByTestId('workspace-switcher').click();
-  await page.getByTestId('context-menu').getByTestId('workspace-settings').click();
+  await openYourSettings(page);
   await page.getByTestId('settings-tab-you').click();
   // A device added before 0.29 said so, with what to do; the others not (0727).
   await expect(page.getByTestId('device-before:Old laptop')).toHaveText('Added before Kuraa 0.29: remove it, then add it again.');
@@ -332,8 +332,7 @@ test('a device lost or stolen, its recovery key still on this device: used witho
     return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys } } });
   });
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
-  await page.getByTestId('workspace-switcher').click();
-  await page.getByTestId('context-menu').getByTestId('workspace-settings').click();
+  await openYourSettings(page);
   await page.getByTestId('settings-tab-you').click();
   await page.getByTestId('remove-device:Ada’s iPhone').click();
   const dialog = page.getByTestId('remove-device-dialog');
@@ -370,8 +369,7 @@ test('a device lost or stolen: devices your identity vouched for by a key this d
     return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys } } });
   });
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
-  await page.getByTestId('workspace-switcher').click();
-  await page.getByTestId('context-menu').getByTestId('workspace-settings').click();
+  await openYourSettings(page);
   await page.getByTestId('settings-tab-you').click();
   await page.getByTestId('remove-device:Ada’s iPhone').click();
   const dialog = page.getByTestId('remove-device-dialog');
@@ -410,8 +408,7 @@ test('a device lost or stolen that never held your identity: removed, with no re
     return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys } } });
   });
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
-  await page.getByTestId('workspace-switcher').click();
-  await page.getByTestId('context-menu').getByTestId('workspace-settings').click();
+  await openYourSettings(page);
   await page.getByTestId('settings-tab-you').click();
   await page.getByTestId('remove-device:Ada’s iPhone').click();
   const dialog = page.getByTestId('remove-device-dialog');

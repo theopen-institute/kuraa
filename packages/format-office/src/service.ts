@@ -13,9 +13,10 @@
 // asked for and let go with the viewer, gives its text, where stretches of it are, and where a point is in it.
 import { createHash, randomBytes } from 'node:crypto';
 import type { FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession } from '@kuraa-writer/format-kit/host';
-import { libreofficeDir, libreofficeDownload, fetchLibreoffice, fetchProgress } from './download.js';
+import { fontsDir, libreofficeDir, libreofficeDownload, fetchLibreoffice, fetchProgress } from './download.js';
 import { HostOfficeEngine } from './engine/host-engine.js';
 import { KEY, LOK, TILE_PX, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from './engine/protocol.js';
+import { OfficeFonts } from './fonts.js';
 import { encodePng } from './png.js';
 import { officeFormatOf } from './index.js';
 import { Reading } from './reading.js';
@@ -79,6 +80,13 @@ let engine: HostOfficeEngine | null = null;
 function sharedEngine(log: (m: string) => void): HostOfficeEngine {
   engine ??= new HostOfficeEngine({ dir: libreofficeDir, log: (m) => log(m) });
   return engine;
+}
+
+let fonts: OfficeFonts | null = null;
+/** The fonts documents name beyond LibreOffice's own (0765), found and fetched for the whole host process. */
+function sharedFonts(log: (m: string) => void): OfficeFonts {
+  fonts ??= new OfficeFonts({ libreoffice: libreofficeDir, cache: fontsDir(), log: (m) => log(m) });
+  return fonts;
 }
 
 class OfficeSession implements FormatServiceSession {
@@ -279,6 +287,12 @@ class OfficeSession implements FormatServiceSession {
     if (!p) {
       p = (async () => {
         const bytes = await this.ctx.read(path);
+        // Its fonts first, so it is laid out in them from the start.
+        try {
+          await this.engine.useFonts(await sharedFonts((m) => this.ctx.log(m)).forDocument(bytes));
+        } catch (e) {
+          this.ctx.log(`the fonts ${path} names were not looked for: ${(e as Error).message}`);
+        }
         const { doc, view } = await this.engine.load(path.slice(path.lastIndexOf('/') + 1), bytes);
         const d: OpenDocument = { path, format, doc, viewers: new Map(), hash: sha256(bytes), modified: false, lastSaved: 0, saveTimer: null, closeTimer: null, saving: Promise.resolve(), by: null };
         // The first view, made with the document, is kept for the first viewer.

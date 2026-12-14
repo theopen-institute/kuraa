@@ -33,7 +33,7 @@ export const workspacesStrings = {
     joinClaimAsk: (claimant: string, claim: string) => `Join ${claimant}’s claim? ${claim} Your copy here leaves the old workspace for good and becomes part of the claim, with your place offered back. Do this only if you trust who sent you the link.`,
     goOnButton: 'Join the claim',
     link: 'Invite link, or four words',
-    linkPlaceholder: 'kuraa-invite:…  or  maple guitar sunset',
+    linkPlaceholder: 'kuraa-invite:…  or  maple guitar sunset ocean',
     name: 'Name',
     namePlaceholder: 'Field notes',
     progress: {

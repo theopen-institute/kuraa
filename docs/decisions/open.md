@@ -9,11 +9,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 253 not decided and 383 left for later, in 285 records.
+254 not decided and 380 left for later, in 286 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
-- [Formats and files](#formats-and-files): 62
+- [Formats and files](#formats-and-files): 64
 - [Reading and research](#reading-and-research): 92
-- [The window](#the-window): 136
+- [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 80
@@ -271,6 +272,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0683-word-files-in-fixed-colours-and-drawn-as-typed.md#not-done)):
 
 - A table with joined cells kept as a table: the editor's tables have no spans (0159).
+
+### [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) Office documents drawn as printed, in their own fonts
+
+*Not decided* ([Not decided](0765-office-documents-drawn-as-printed-in-their-own-fonts.md#not-decided)):
+
+- Whether a person may turn the fetching from Google Fonts off.
+- Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here.
 
 ## Reading and research
 
@@ -1029,6 +1037,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0717-the-phones-bar-keyboard-and-page.md#later)):
 
 - Tried on a phone: the bar under the keyboard, and the blank page on coming back, as the tester saw them.
+
+### [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) A shown file's bar where the formatting bar is
+
+*Not decided* ([Not decided](0764-a-shown-files-bar-where-the-formatting-bar-is.md#not-decided)):
+
+- Whether a shown file's bar fades while typing in it (an office document), as the formatting bar does where the person keeps it so (0525): that setting is the editor's own, which the shell does not read.
+- The features' entries in a shown file's ⋯ menu (Read aloud's panel beside a PDF, 0254): `shell.menus` gives an entry a document's context; a file's would be an addition to that point.
+- The way back to a set or a folder (0167, 0574) over a shown file, as a document has it.
 
 ## Rendering, export and publishing
 

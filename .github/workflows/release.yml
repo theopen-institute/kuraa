@@ -559,7 +559,7 @@ jobs:
             const fs = require("node:fs");
             const key = createPrivateKey(process.env.SERVER_SIGNING_KEY);
             const files = fs.readdirSync("server").filter((f) => f.endsWith(".tar.gz"));
-            if (files.length !== 7) throw new Error("expected seven archives, found " + files.length);
+            if (files.length !== 6) throw new Error("expected six archives, one for each platform (0492), found " + files.length);
             for (const f of files) fs.writeFileSync("server/" + f + ".sig", sign(null, fs.readFileSync("server/" + f), key).toString("base64") + "\n");
           '
       - name: Add it to the draft

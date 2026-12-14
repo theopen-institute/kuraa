@@ -69,7 +69,6 @@ export const settingsStrings = {
     yoursOn: (on: string[], backups: string[] = []) => (on.length ? `from ${either(on)}` : `from your backup at ${backups[0] ?? ''}`),
     /** The same list in Settings › You, each with its own Copy here… (0376). */
     yoursHereAbout: 'On your other devices or backups, but not on this one. A workspace shows here once this device has synced with one that holds it. One opened from a folder and never shared shows once it syncs.',
-    yoursNone: 'Every workspace your devices hold is on this one too.',
     yoursCopy: 'Copy here…',
     /** How far this device has heard from your others (0461), under the list: why one may be missing. */
     yoursArriving: 'Your settings are still coming from your other device. Your workspaces show here once they arrive.',

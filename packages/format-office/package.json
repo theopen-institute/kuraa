@@ -16,6 +16,9 @@
     "requires": {
       "kuraa.format": "4.8"
     },
+    "uses": {
+      "shown.view": "1.3"
+    },
     "may": ["workspace.edit", "network"]
   },
   "exports": {
@@ -28,8 +31,10 @@
     "./page-half": "./src/view/component.ts"
   },
   "dependencies": {
+    "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/format-kit": "workspace:*",
     "fflate": "^0.8.3",
+    "lucide": "^1.87.0",
     "vue": "^3.5.45"
   },
   "devDependencies": {

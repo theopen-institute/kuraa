@@ -75,10 +75,10 @@ export interface SealedVersions {
   /** Whether another device may carry: any in a sealed workspace (step 6), each by its mode. */
   mayCarry(device: string): boolean;
   /** Where a version is held whole in this device's own log, newest first; null where it is not. */
-  whereIs(space: string, oid: string, o?: { own?: boolean }): Promise<SealedPlace | null>;
+  whereIs(space: string, oid: string): Promise<SealedPlace | null>;
   /** The blocks a place spans, as sealed, here; null where one is not. */
   rawBlocks(place: SealedPlace): Promise<Buffer | null>;
-  lendOwn(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<number>;
+  lendLogs(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<number>;
   auditLent(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<{ asked: number; wrong: number; unanswered: number }>;
   versionFrom(place: SealedPlace, oid: string): Promise<Buffer | null>;
   proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null>;
@@ -245,10 +245,11 @@ export class GitTransfer {
       },
       ...(sealed && carriers
         ? {
-            lend: () => sealed.lendOwn(async (asked) => new Map(proved(await this.askCarriers(asked)))),
+            lend: () => sealed.lendLogs(async (asked) => new Map(proved(await this.askCarriers(asked)))),
             auditLent: () => sealed.auditLent(async (asked) => new Map(proved(await this.askCarriers(asked)))),
             sealed: async (space: string, oid: string) => {
-              const place = await sealed.whereIs(space, oid, { own: true });
+              // Where it is held, in this device's own log or another reader's it holds (repointed as that one rolls).
+              const place = await sealed.whereIs(space, oid);
               if (!place) return null;
               const [first, last] = blocksOf(place);
               if (last - first >= MAX_PROVED_BLOCKS) return null;

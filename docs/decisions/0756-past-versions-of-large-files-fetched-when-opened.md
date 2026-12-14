@@ -231,15 +231,26 @@ snapshot, nothing served whole).
      opened by the space's keys, inflated and checked against its id.
    - **8c.** A carrier proves blocks of a log it keeps: the versions stream's `blocks`, SHA-256 of a word and the
      blocks as sealed, answered only from blocks it holds. A carrier serves nothing else of the stream.
-   - **8d.** A round in a sealed workspace: a version held in a pack of this device's own log is listed with that place
-     (`sealed`), its challenges about those blocks as sealed, asked of the carriers; fetched as those blocks. Only the
-     device's own log, which never rolls once it lets go (no snapshot).
-   - **8e.** A device that let go keeps none of its own logs' blocks a carrier proves it holds (runs of up to 4,096
-     blocks, each by a challenge; how far, `lent`). Its personal backup keeps them as they were. Kept again, it fetches
-     them back. *Departs from 0073 Decided 11* for such a device: it keeps not even the last two snapshots, which the
-     carriers keep. Three more challenges kept for each run as it is cleared, and two asked each round (`auditLent`): a
-     log a carrier answers for wrongly, or none does, has its blocks fetched back, and is lent again only to a carrier
-     that proves them.
+   - **8d.** A round in a sealed workspace: a version held in a pack of a log here is listed with that place
+     (`sealed`), its challenges about those blocks as sealed, asked of the carriers; fetched as those blocks. This
+     device's own log first, which never rolls once it lets go (no snapshot); else another reader's, its newest
+     snapshot that holds it, else a pack of it its log keeps still (`theirs[…].large`, every pack's places, as its
+     own are). Only what came before the device's first pack of a space is in others' logs alone: that pack builds on
+     what it took of theirs (0757), each after it on its own last, so what it takes in after is in its own too.
+   - **8e.** A device that let go keeps none of the blocks a carrier proves it holds (runs of up to 4,096 blocks, each
+     by a challenge; how far, `lent`): of its own logs, and of others' it has taken in (`lendLogs`), as their last two
+     snapshots would otherwise keep every large file twice over here. Its personal backup keeps its own as they were.
+     Kept again, it fetches them back. *Departs from 0073 Decided 11* for such a device: it keeps not even the last two
+     snapshots, which the carriers keep. Three more challenges kept for each run as it is cleared, and two asked each
+     round (`auditLent`): a log a carrier answers for wrongly, or none does, has its blocks fetched back, and is lent
+     again only to a carrier that proves them.
+   - **8f.** *Built.* **Followed as their logs roll.** As another reader's log takes a snapshot, the versions this
+     device let go of that were in that log, or in one that keeps their place no more, are moved to where the snapshot
+     holds them (`repoint`), their challenges worked out afresh over its blocks as sealed, here as it was just read:
+     before the packs between its two snapshots are cleared, here and by the carriers. A device of full history proves
+     the blocks of the logs it reads and writes, as of those it carries. Tried end to end: a version Ada made before
+     Bo read her space, let go of on his device, followed into her next snapshot, and read back
+     (`past-versions-network.test.ts`).
 
 ## Not decided
 
@@ -275,9 +286,8 @@ snapshot, nothing served whole).
     merged in). Its first packs that build on another log's snapshot replace step 8's *a log's first pack left to
     another*: a device that let versions go writes no snapshot, so it writes no first pack of a space until it has
     taken another reader's log of it to build on (built).
-  - *Places in others' logs*: a version only another reader's log holds, as this device writes no snapshot; their
-    places move as their snapshots roll, and a carrier keeps only the last two. Re-pointed when a challenge is next
-    asked, or listed only from logs that do not roll.
+  - *Places in others' logs*: *Done in 8d and 8f*: listed where another's log holds them, and followed into its
+    next snapshot as it rolls.
   - *The let-go device's own log*, which grows without snapshots: carriers keep all of it from its older snapshot on.
 
 - **Packs that leave let-go versions out**, for an asker that lets them go too: the pack names each it leaves out and

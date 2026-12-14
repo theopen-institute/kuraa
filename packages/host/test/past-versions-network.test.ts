@@ -10,7 +10,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson } from '../src/peers/person.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
-import { fetchBack, KEPT_OPENED_MS, letGoFile, letGoListFor, letGoRound, versionSourceFor } from '../src/letGo.js';
+import { audit, fetchBack, KEPT_OPENED_MS, letGoFile, letGoListFor, letGoRound, versionSourceFor } from '../src/letGo.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -66,8 +66,8 @@ const here = (dir: string, oid: string) => {
   }
 };
 
-async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }): Promise<RunningHost> {
-  const h = await startHost({ dir, timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing, person: who } });
+async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }, net: { spacesSealedOnly?: boolean } = {}): Promise<RunningHost> {
+  const h = await startHost({ dir, timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing, person: who, ...net } });
   hosts.push(h);
   return h;
 }
@@ -288,4 +288,108 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
     expect((await a.host.peers!.node.sealedPacks.held(core))!.held).toEqual([]);
     expect((await a.host.git.fileAt(made, 'photo.bin'))?.equals(first)).toBe(true);
   }, 150_000);
+});
+
+describe('past versions held only in another reader’s log (0756)', () => {
+  it('lets a version Ada made before Bo read her space go from his device once the server proves the blocks of her log that hold it, follows it into her next snapshot, and reads it back', async () => {
+    // Spaces passed on in sealed logs alone: Bo's device has the photo's from Ada's log, and its first pack builds on
+    // hers (0757), so what she made before is held in her log alone.
+    const sealedOnly = { spacesSealedOnly: true };
+    const ada = await createPerson('Ada', join(tmp('person'), 'person.json'));
+    const dirA = tmp('ada');
+    git(dirA, 'init', '-q', '-b', 'main');
+    git(dirA, 'config', 'user.name', 'Ada');
+    git(dirA, 'config', 'user.email', 'ada@example.org');
+    writeFileSync(join(dirA, 'notes.md'), '# Notes\n');
+    git(dirA, 'add', '-A');
+    git(dirA, 'commit', '-q', '-m', 'Initial');
+    const a = await start(dirA, ada, crypto.keyPair(), sealedOnly);
+    const serverKey = crypto.keyPair();
+    const dirS = join(tmp('srv'), 'notes');
+    await joinWorkspace({ dir: dirS, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), name: 'srv', person: null, signing: serverKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+    const s = await start(dirS, null, serverKey, sealedOnly);
+    const sk = serverKey.publicKey.toString('hex');
+    await until(async () => (await a.host.peers!.people()).servers.some((x) => x.key === sk), 20_000, 'the server in Ada’s policy');
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    // Bo in, then away while Ada works.
+    const bo = await createPerson('Bo', join(tmp('person'), 'person.json'));
+    const boKey = crypto.keyPair();
+    const dirB = join(tmp('bo'), 'notes');
+    await joinWorkspace({ dir: dirB, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }), name: 'bee', person: bo, signing: boKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+    let b = await start(dirB, bo, boKey, sealedOnly);
+    await until(async () => (await a.host.peers!.people()).people.length === 2, 20_000, 'Bo in, on Ada’s device');
+    await until(async () => (await b.host.peers!.node.identity.policy()).sealed, 30_000, 'the workspace sealed on Bo’s device');
+    const adaId = (await a.host.peers!.node.me())!.id;
+    const boId = (await b.host.peers!.node.me())!.id;
+    await b.close();
+
+    // A photo for the two of them, in takes that do not pack smaller: its first of 2.5 MiB, Ada's log's first snapshot;
+    // three more, the third a snapshot again, which Bo reads from.
+    const take = (n: number, kib = 1600) => Buffer.from(Array.from({ length: kib * 1024 }, (_, i) => ((i * 2654435761 + n * 40503) >>> 24) ^ ((i >> 3) & 0xff) ^ n));
+    writeFileSync(join(dirA, 'photo.bin'), take(0, 2560));
+    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'Cover'));
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'photo.bin', audience: [adaId, boId] }) })).status).toBe(200);
+    const spaceRef = () => git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
+    await until(() => /^refs\/spaces\/[0-9a-f]{32}\/heads\/main$/.test(spaceRef()), 20_000, 'the photo’s space');
+    const space = /^refs\/spaces\/([0-9a-f]{32})\//.exec(spaceRef())![1]!;
+    const tip = (dir: string) => git(dir, 'for-each-ref', '--format=%(objectname)', `refs/spaces/${space}/heads/main`);
+    type Log = { binding: { core: string }; refs: Record<string, string>; snapshots?: { at: number }[] };
+    type Logs = { mine: Record<string, Log>; theirs: Record<string, { taken: number }> };
+    const logsOf = (dir: string): Logs => {
+      const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
+      return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Logs) : { mine: {}, theirs: {} };
+    };
+    const adaWrites = async (content: Buffer | string, what: string) => {
+      const before = tip(dirA);
+      writeFileSync(join(dirA, 'photo.bin'), content);
+      await a.host.serial(() => a.host.commitPaths(['photo.bin'], what));
+      await until(() => tip(dirA) !== before && logsOf(dirA).mine[space]?.refs.main === tip(dirA), 30_000, `${what} in Ada’s log`);
+    };
+    await until(() => !!logsOf(dirA).mine[space]?.snapshots?.length, 30_000, 'Ada’s first snapshot of the space');
+    await adaWrites(take(1), 'Take 1');
+    const made = tip(dirA);
+    const version = git(dirA, 'rev-parse', `${made}:photo.bin`);
+    await adaWrites(take(2), 'Take 2');
+    await adaWrites(take(3), 'Take 3');
+    const adaLog = () => logsOf(dirA).mine[space]!;
+    const adaCore = adaLog().binding.core;
+    expect(adaLog().snapshots).toHaveLength(2);
+    const first = adaLog().snapshots!.at(-1)!.at;
+    const carriedWhole = () => until(async () => {
+      const hers = await a.host.peers!.node.sealedPacks.held(adaCore);
+      const carried = await s.host.peers!.node.sealedPacks.carriedHeld(adaCore);
+      return !!hers && !!carried && carried.length === hers.length;
+    }, 30_000, 'Ada’s log carried by the server');
+    await carriedWhole();
+
+    // Bo back: the space from her latest snapshot, his own log building on it, holding none of her takes.
+    b = await start(dirB, bo, boKey, sealedOnly);
+    await until(() => !!tip(dirB) && tip(dirB) === tip(dirA), 45_000, 'the space on Bo’s device from Ada’s log');
+    await until(() => logsOf(dirB).mine[space]?.refs.main === tip(dirB), 30_000, 'Bo’s first pack of the space');
+
+    // His round: the first take, held in her snapshot, proved by the server, let go of on his device.
+    const copies = versionSourceFor(dirB);
+    expect(copies).not.toBeNull();
+    await letGoRound(b.host.git, copies!);
+    expect(here(dirB, version)).toBe(false);
+    const list = letGoListFor(await b.host.git.gitDir());
+    expect(await list.get(version)).toMatchObject({ space, commit: made, path: 'photo.bin', sealed: { log: adaCore, at: first } });
+
+    // His device keeps none of the blocks of her log the server proves it holds, as of its own.
+    expect(await copies!.lend!()).toBeGreaterThan(0);
+    expect((await b.host.peers!.node.sealedPacks.held(adaCore))!.held).toEqual([]);
+    expect(await copies!.auditLent!()).toMatchObject({ wrong: 0, unanswered: 0 });
+
+    // Her log takes another snapshot (a large take, then a small change): the take is followed to where the new one
+    // holds it, before the older place goes; the server answers for it there, and it is read back from there.
+    await adaWrites(take(4, 8192), 'Take 4');
+    await adaWrites('Done.\n', 'Done');
+    await until(() => adaLog().snapshots!.at(-1)!.at > first, 30_000, 'a new snapshot of Ada’s log');
+    const next = adaLog().snapshots!.at(-1)!.at;
+    await until(async () => (await list.get(version))?.sealed?.at === next, 45_000, 'the take followed into Ada’s new snapshot');
+    expect((await list.get(version))!.challenges).toHaveLength(4);
+    await carriedWhole();
+    expect(await audit(b.host.git, copies!)).toBe(true);
+    expect((await b.host.git.fileAt(made, 'photo.bin'))?.equals(take(1))).toBe(true);
+  }, 300_000);
 });

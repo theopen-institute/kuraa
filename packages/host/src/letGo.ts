@@ -108,6 +108,14 @@ export async function pastVersionsHealth(repo: Repository): Promise<PastVersions
 }
 
 /** The answer to a challenge about `bytes`: what a device keeps before it lets them go, and a whole copy gives. */
+/** Challenges about `data` (a version, or the blocks that hold it as sealed): a random word each, and its answer. */
+export function challengesFor(data: Buffer, count = CHALLENGES): { word: string; proof: string }[] {
+  return Array.from({ length: count }, () => {
+    const word = randomBytes(WORD_BYTES).toString('hex');
+    return { word, proof: proofOf(word, data) };
+  });
+}
+
 export function proofOf(word: string, bytes: Buffer): string {
   return hashing('sha256').update(Buffer.from(word, 'hex')).update(bytes).digest('hex');
 }
@@ -536,10 +544,7 @@ export async function letGoRound(repo: Repository, copies: WholeCopies, o: { min
       const sealed = copies.sealed ? await copies.sealed(item.space, oid) : null;
       if (sealed) item.sealed = sealed.place;
       const data = sealed ? sealed.raw : await repo.read(oid);
-      item.challenges = Array.from({ length: CHALLENGES }, () => {
-        const word = randomBytes(WORD_BYTES).toString('hex');
-        return { word, proof: proofOf(word, data) };
-      });
+      item.challenges = challengesFor(data);
       asked.push({ oid, item, word: item.challenges[0]!.word });
     }
     const proofs = await copies.prove(asked);

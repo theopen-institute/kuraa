@@ -41,7 +41,7 @@
 // (step 4) keeps the blocks as they are, padding and all, and opens none.
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import { LARGE_FILE_BYTES, letGoFile } from '../letGo.js';
+import { challengesFor, LARGE_FILE_BYTES, letGoFile, letGoListFor, type LetGoItem } from '../letGo.js';
 import { fileFromEntry, largeEntries } from './packEntries.js';
 import { MAX_PROVED_BLOCKS, type BlocksAsked } from './pastVersions.js';
 import { join } from 'node:path';
@@ -261,7 +261,11 @@ interface State {
    * `large`, `lent`, `lentChecks`: where its large files are, and its blocks cleared once a carrier held them (0756).
    */
   mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; base?: number; large?: Record<string, OwnPlace>; lent?: number; lentChecks?: LentCheck[] }>;
-  theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number }>;
+  /**
+   * `large`: where each of its packs this device took holds a large file whole, while its log keeps the pack; `lent`,
+   * `lentChecks`: its blocks cleared here once a carrier held them, on a device that let go of past versions (0756).
+   */
+  theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number; large?: Record<string, OwnPlace>; lent?: number; lentChecks?: LentCheck[] }>;
   /** A carrier's (step 4): the logs it keeps, unopened, and where their own devices said their last two snapshots are. */
   carried?: Record<string, { binding: PackLogBinding; snapshots?: number[]; unread?: number }>;
 }
@@ -274,13 +278,21 @@ interface LentCheck {
   proof: string;
 }
 
+/** A log whose blocks a device that let go of past versions lends to the carriers (0756): its own, or another's it reads. */
+interface Lendable {
+  binding: PackLogBinding;
+  snapshots?: Snapshot[];
+  lent?: number;
+  lentChecks?: LentCheck[];
+}
+
 /** Challenges kept for each run cleared, beside the one asked as it was. */
 const LENT_CHECKS = 3;
 
 /** How long a carrier keeps the log of a signer who reads its space no more (0756): time for what it let go of to come back. */
 export const UNREAD_GRACE_MS = 7 * 24 * 3600_000;
 
-/** Where this device's own log holds a large file whole (0756, step 8): the pack's envelope's index, the entry's place in it. */
+/** Where a log holds a large file whole (0756, step 8): the pack's envelope's index, the entry's place in it. */
 interface OwnPlace {
   at: number;
   entry: [number, number];
@@ -514,7 +526,7 @@ export class SealedPacks {
       since: snapshot ? 0 : since + data.length,
       ...(base !== undefined && !snapshots.length ? { base } : {}),
       ...(Object.keys(places).length ? { large: places } : {}),
-      // Its blocks cleared once a carrier held them, kept as they were (lendOwn, auditLent).
+      // Its blocks cleared once a carrier held them, kept as they were (lendLogs, auditLent).
       ...(before?.lent !== undefined ? { lent: before.lent } : {}),
       ...(before?.lentChecks?.length ? { lentChecks: before.lentChecks } : {}),
     };
@@ -880,7 +892,14 @@ export class SealedPacks {
       const data = Buffer.concat(parts);
       if (data.length !== envelope.bytes) throw new Error('a pack is not the size its envelope says');
       await this.takePack(entry.binding, envelope, data);
-      if (envelope.kind === 'snapshot') entry.snapshots = lastTwo(entry.snapshots, { at: entry.taken, blocks: envelope.blocks, ...(envelope.large ? { large: envelope.large } : {}) });
+      const at = entry.taken;
+      // Where its large files are (0756): kept while the log keeps the pack, so a version another added is found too.
+      for (const [oid, place] of Object.entries(envelope.large ?? {})) (entry.large ??= {})[oid] = { at, entry: place };
+      if (envelope.kind === 'snapshot') {
+        entry.snapshots = lastTwo(entry.snapshots, { at, blocks: envelope.blocks, ...(envelope.large ? { large: envelope.large } : {}) });
+        for (const [oid, p] of Object.entries(entry.large ?? {})) if (!keptBy(entry.snapshots, p.at)) delete entry.large![oid];
+        if (envelope.large) await this.repoint(entry.binding.core, at, envelope.large);
+      }
       entry.taken += 1 + envelope.blocks;
       await this.save();
       if (envelope.kind === 'snapshot') {
@@ -1009,17 +1028,16 @@ export class SealedPacks {
 
   /**
    * Where a version is held whole in a space's logs (0756, step 8), as their envelopes said: the log, the pack's
-   * envelope, its entry's place. This device's own log first (any pack of it kept), else a snapshot of another's
-   * (`own`: not), the newest first. None where none lists it. The workspace's own history (`''`, as letGo names it)
-   * is the everyone-space's (0757).
+   * envelope, its entry's place. This device's own log first (any pack of it kept), else a snapshot of a log, the
+   * newest first, else another's pack its log keeps still. None where none lists it. The workspace's own history (`''`,
+   * as letGo names it) is the everyone-space's (0757).
    */
-  async whereIs(space: string, oid: string, o: { own?: boolean } = {}): Promise<SealedPlace | null> {
+  async whereIs(space: string, oid: string): Promise<SealedPlace | null> {
     if (space === '') space = everyoneSpace(this.ctx.workspace());
     const state = await this.load();
     const own = state.mine[space];
     const p = own?.binding.core ? own.large?.[oid] : undefined;
     if (p) return { log: own!.binding.core, at: p.at, entry: p.entry };
-    if (o.own) return null;
     const logs = [...Object.values(state.mine).map((m) => ({ binding: m.binding, snapshots: m.snapshots })), ...Object.values(state.theirs)];
     for (const { binding, snapshots } of logs) {
       if (binding.space !== space || !binding.core) continue;
@@ -1028,7 +1046,41 @@ export class SealedPacks {
         if (entry) return { log: binding.core, at: s.at, entry };
       }
     }
+    // Else a pack of another's log, not a snapshot, its log keeping it still: moved to a snapshot as one comes (repoint).
+    for (const t of Object.values(state.theirs)) {
+      const p = t.binding.space === space ? t.large?.[oid] : undefined;
+      if (p) return { log: t.binding.core, at: p.at, entry: p.entry };
+    }
     return null;
+  }
+
+  /**
+   * Versions this device let go of held in another's log (0756), that log having taken a snapshot that holds them
+   * (`large`, at `at`): moved there, with challenges worked out afresh over its blocks as sealed, here as it was just
+   * read, where they were in that log, or in one that no longer keeps where they were. Before the log clears the packs
+   * between its two snapshots, which carriers no longer keep either. Never one in this device's own logs, which roll no
+   * more once it let go.
+   */
+  private async repoint(log: string, at: number, large: Record<string, [number, number]>): Promise<void> {
+    const gitDir = await this.ctx.git().gitDir();
+    if (!existsSync(letGoFile(gitDir))) return;
+    const list = letGoListFor(gitDir);
+    const state = await this.load();
+    const moved = new Map<string, LetGoItem>();
+    for (const [oid, entry] of Object.entries(large)) {
+      const item = await list.get(oid);
+      if (!item?.sealed || Object.values(state.mine).some((m) => m.binding.core === item.sealed!.log)) continue;
+      const was = state.theirs[item.sealed.log];
+      if (item.sealed.log !== log && was && keptBy(was.snapshots, item.sealed.at)) continue;
+      const place = { log, at, entry };
+      const [first, last] = blocksOf(place);
+      if (last - first >= MAX_PROVED_BLOCKS) continue;
+      const raw = await this.rawBlocks(place);
+      if (raw) moved.set(oid, { ...item, sealed: place, challenges: challengesFor(raw) });
+    }
+    if (!moved.size) return;
+    await list.add(moved);
+    this.ctx.log(`peers: ${moved.size} past ${moved.size === 1 ? 'version' : 'versions'} let go of found again in a new snapshot of pack log ${log.slice(0, 8)}…`);
   }
 
   /**
@@ -1059,28 +1111,44 @@ export class SealedPacks {
   }
 
   /**
-   * A device that let go of past versions (0756, step 8) keeps none of the blocks of its own logs a carrier holds: those
-   * it still holds that its snapshots keep (0073, *Decided* 11), in runs, each asked of the carriers by a challenge about
-   * them as sealed (`prove`) and cleared here once one answers rightly; how far each log is cleared so kept (`lent`),
-   * which its personal backup keeps as it was. A device that keeps its past versions again fetches them back. How many
-   * blocks were cleared, or fetched back.
+   * The logs whose blocks a device that let go of past versions (0756, step 8) lends: its own, and others' it reads
+   * and has taken in (how far: `to`), each with its log open here. Another's not open now (not read since this device
+   * started) is left for a round when it is.
    */
-  async lendOwn(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<number> {
-    const letGo = existsSync(letGoFile(await this.ctx.git().gitDir()));
+  private async lendable(): Promise<{ log: Lendable; core: Core; to: number }[]> {
     const state = await this.load();
-    let n = 0;
+    const out: { log: Lendable; core: Core; to: number }[] = [];
     for (const mine of Object.values(state.mine)) {
       if (!mine.binding.core) continue;
       const { core } = await this.core(mine.binding, true);
+      out.push({ log: mine, core, to: core.length });
+    }
+    for (const theirs of Object.values(state.theirs)) {
+      const core = this.cores.get(theirs.binding.core);
+      if (core) out.push({ log: theirs, core, to: Math.min(theirs.taken, core.length) });
+    }
+    return out;
+  }
+
+  /**
+   * A device that let go of past versions (0756, step 8) keeps none of the blocks of the logs it holds that a carrier
+   * holds: of its own, and of others' it has taken in, those their snapshots keep (0073, *Decided* 11), in runs, each
+   * asked of the carriers by a challenge about them as sealed (`prove`) and cleared here once one answers rightly; how
+   * far each log is cleared so kept (`lent`). Its personal backup keeps its own as they were. A device that keeps its
+   * past versions again fetches them back. How many blocks were cleared, or fetched back.
+   */
+  async lendLogs(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<number> {
+    const letGo = existsSync(letGoFile(await this.ctx.git().gitDir()));
+    let n = 0;
+    for (const { log, core, to: end } of await this.lendable()) {
       if (!letGo) {
-        n += await this.fetchLentBack(mine, core);
+        n += await this.fetchLentBack(log, core);
         continue;
       }
-      // Runs of blocks held here, from where it was cleared to before the last (a pack's own blocks appended at once).
-      const end = core.length;
+      // Runs of blocks held here, from where it was cleared to the end taken in.
       const runs: [number, number][] = [];
-      for (let i = mine.lent ?? 0; i < end; i++) {
-        if (!keptBy(mine.snapshots, i) || !(await core.has(i))) continue;
+      for (let i = log.lent ?? 0; i < end; i++) {
+        if (!keptBy(log.snapshots, i) || !(await core.has(i))) continue;
         const run = runs.at(-1);
         if (run && run[1] === i - 1 && i - run[0] < MAX_PROVED_BLOCKS) run[1] = i;
         else runs.push([i, i]);
@@ -1102,22 +1170,22 @@ export class SealedPacks {
         if (!whole) break;
         const proofs = hs.map((h) => h.digest('hex'));
         const oid = randomBytes(20).toString('hex');
-        asked.push({ oid, log: mine.binding.core, first, last, word: words[0]! });
+        asked.push({ oid, log: log.binding.core, first, last, word: words[0]! });
         answers.set(oid, proofs[0]!);
         later.set(oid, words.slice(1).map((word, i) => ({ first, last, word, proof: proofs[i + 1]! })));
       }
       const proofs = await prove(asked);
       // Cleared in order, up to the first run no carrier answered for rightly.
-      let to = mine.lent ?? 0;
+      let to = log.lent ?? 0;
       for (const a of asked) {
         if (proofs.get(a.oid) !== answers.get(a.oid)) break;
         await core.clear(a.first, a.last + 1);
         n += a.last + 1 - a.first;
         to = a.last + 1;
-        mine.lentChecks = [...(mine.lentChecks ?? []), ...later.get(a.oid)!];
+        log.lentChecks = [...(log.lentChecks ?? []), ...later.get(a.oid)!];
       }
-      if (to > (mine.lent ?? 0)) {
-        mine.lent = to;
+      if (to > (log.lent ?? 0)) {
+        log.lent = to;
         await this.save();
       }
     }
@@ -1125,20 +1193,20 @@ export class SealedPacks {
   }
 
   /**
-   * A log's blocks this device cleared once a carrier held them (lendOwn), fetched back from whoever holds them; once
+   * A log's blocks this device cleared once a carrier held them (lendLogs), fetched back from whoever holds them; once
    * all are here, no longer lent. How many came.
    */
-  private async fetchLentBack(mine: State['mine'][string], core: Core): Promise<number> {
-    if (!mine.lent) return 0;
+  private async fetchLentBack(log: Lendable, core: Core): Promise<number> {
+    if (!log.lent) return 0;
     let back = 0;
-    for (let i = 0; i < mine.lent; i++) {
-      if (!keptBy(mine.snapshots, i) || (await core.has(i))) continue;
+    for (let i = 0; i < log.lent; i++) {
+      if (!keptBy(log.snapshots, i) || (await core.has(i))) continue;
       if (!(await core.get(i, { timeout: 60_000 }).catch(() => null))) break;
       back++;
     }
-    if (await this.allHeld(core, mine.snapshots, mine.lent)) {
-      delete mine.lent;
-      delete mine.lentChecks;
+    if (await this.allHeld(core, log.snapshots, log.lent)) {
+      delete log.lent;
+      delete log.lentChecks;
       await this.save();
     }
     return back;
@@ -1147,33 +1215,32 @@ export class SealedPacks {
   /**
    * The blocks this device cleared once a carrier held them, asked again (0756): a few runs, each by a challenge kept as
    * it was cleared (asked once). A log any of whose runs a carrier answers for wrongly, or none answers for, has its
-   * blocks fetched back from whoever still holds them, and is no longer lent (lendOwn lends them again to a carrier
+   * blocks fetched back from whoever still holds them, and is no longer lent (lendLogs lends them again to a carrier
    * that proves them). How many were asked, answered wrongly, and not answered.
    */
   async auditLent(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>, o: { count?: number } = {}): Promise<{ asked: number; wrong: number; unanswered: number }> {
-    const state = await this.load();
-    const open = Object.values(state.mine).flatMap((mine) => (mine.binding.core ? (mine.lentChecks ?? []).map((c) => ({ mine, c })) : []));
+    const held = await this.lendable();
+    const open = held.flatMap((h) => (h.log.lentChecks ?? []).map((c) => ({ h, c })));
     const picked: typeof open = [];
     for (let n = o.count ?? 2; n > 0 && open.length; n--) picked.push(...open.splice(randomBytes(4).readUInt32BE(0) % open.length, 1));
     if (!picked.length) return { asked: 0, wrong: 0, unanswered: 0 };
-    for (const { mine, c } of picked) mine.lentChecks = mine.lentChecks!.filter((x) => x !== c);
+    for (const { h, c } of picked) h.log.lentChecks = h.log.lentChecks!.filter((x) => x !== c);
     await this.save();
-    const asked = picked.map(({ mine, c }) => ({ oid: randomBytes(20).toString('hex'), mine, c }));
-    const proofs = await prove(asked.map(({ oid, mine, c }) => ({ oid, log: mine.binding.core, first: c.first, last: c.last, word: c.word })));
+    const asked = picked.map(({ h, c }) => ({ oid: randomBytes(20).toString('hex'), h, c }));
+    const proofs = await prove(asked.map(({ oid, h, c }) => ({ oid, log: h.log.binding.core, first: c.first, last: c.last, word: c.word })));
     let wrong = 0;
     let unanswered = 0;
-    const failed = new Set<State['mine'][string]>();
-    for (const { oid, mine, c } of asked) {
+    const failed = new Set<(typeof held)[number]>();
+    for (const { oid, h, c } of asked) {
       const p = proofs.get(oid);
       if (p === c.proof) continue;
       if (p === undefined) unanswered++;
       else wrong++;
-      failed.add(mine);
+      failed.add(h);
     }
-    for (const mine of failed) {
-      const { core } = await this.core(mine.binding, true);
-      const back = await this.fetchLentBack(mine, core);
-      this.ctx.log(`peers: a carrier did not answer for the blocks of this device's own pack log it holds: ${back} fetched back${mine.lent ? ', not all to be had now' : ''}`);
+    for (const { log, core } of failed) {
+      const back = await this.fetchLentBack(log, core);
+      this.ctx.log(`peers: a carrier did not answer for the blocks of pack log ${log.binding.core.slice(0, 8)}… it holds: ${back} fetched back${log.lent ? ', not all to be had now' : ''}`);
     }
     return { asked: asked.length, wrong, unanswered };
   }
@@ -1200,13 +1267,12 @@ export class SealedPacks {
   }
 
   /**
-   * The blocks of this device's own log a place spans, as sealed (0756, step 8): what a challenge to a carrier is worked
-   * out over. Null where the log is another's, or a block is not here.
+   * The blocks a place spans, as sealed (0756, step 8), of a log held here: this device's own, or another's it reads.
+   * What a challenge to a carrier is worked out over. Null where a block is not here.
    */
   async rawBlocks(place: SealedPlace): Promise<Buffer | null> {
-    const own = Object.values((await this.load()).mine).find((m) => m.binding.core === place.log);
-    if (!own) return null;
-    const { core } = await this.core(own.binding, true);
+    const core = await this.heldCore(place.log);
+    if (!core) return null;
     const [first, last] = blocksOf(place);
     const parts: Buffer[] = [];
     for (let i = first; i <= last; i++) {
@@ -1217,17 +1283,25 @@ export class SealedPacks {
     return Buffer.concat(parts);
   }
 
+  /** A log open here by its key: this device's own (opened if it is not), another's it reads, or one it carries. */
+  private async heldCore(log: string): Promise<Core | null> {
+    const own = Object.values((await this.load()).mine).find((m) => m.binding.core === log);
+    if (own) return (await this.core(own.binding, true)).core;
+    return this.cores.get(log) ?? this.carriedOpen.get(log)?.core ?? null;
+  }
+
   /**
    * A carrier's answer to a challenge about blocks of a log it keeps (0756, step 8): SHA-256 of the word and the blocks,
-   * as sealed, one after another. Only from blocks held here: null where one is not, or it keeps no such log.
+   * as sealed, one after another. A log it carries, reads or wrote (a device of full history keeps them all). Only from
+   * blocks held here: null where one is not, or it keeps no such log.
    */
   async proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null> {
     if (!this.carries()) return null;
-    const open = this.carriedOpen.get(log);
-    if (!open) return null;
+    const core = await this.heldCore(log);
+    if (!core) return null;
     const h = hashing('sha256').update(Buffer.from(word, 'hex'));
     for (let i = first; i <= last; i++) {
-      const b = await open.core.get(i, { raw: true, wait: false }).catch(() => null);
+      const b = await core.get(i, { raw: true, wait: false }).catch(() => null);
       if (!b) return null;
       h.update(b);
     }

@@ -5,7 +5,7 @@ changes: [0401, 0108, 0073, 0222, 0227, 0248, 0256, 0724]
 ---
 # 0745 · Past versions of large files fetched when opened
 
-**Status: decided by the owner (2026-12-14); steps 1–3 built.** Lifts the hold of
+**Status: decided by the owner (2026-12-14); steps 1–4 built (4 not yet wired in).** Lifts the hold of
 [0401](0401-memory-let-go-large-files-wait-for-libgit2.md) on large files on demand, for past versions only. Tried
 first in a spike ([spikes/large-files](../../spikes/large-files/README.md)).
 
@@ -86,6 +86,9 @@ are built before any device lets go of anything.
   path), and its challenges, kept beside the history (~/.kuraa/repositories,
   [0700](0700-a-workspaces-history-beside-its-folder.md)). The host answers a version's size, and whether it is in the
   history, from it (the file list's sizes, `has`), as the spike's store did.
+- **A version's id from its tree, not by revparse.** libgit2's revparse of `commit:path` reads the object it names, so
+  for a version let go of it finds nothing, as if the file were not in that commit. Where something was let go of,
+  `resolve` and `objectAt` read the id from the tree instead (`letGo.ts`).
 - **Letting go is housekeeping's** ([0256](0256-housekeeping-without-git.md)): a new pack without those versions, once
   each is confirmed, and the old packs taken away as 0256 takes away packs it gathered. This is the first housekeeping
   that removes something, and it removes only what a whole copy has confirmed.
@@ -136,7 +139,8 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
 3. **Renames by likeness only among versions on the device.** Stands alone. *Built.*
 4. **The list, and fetching first**: sizes and presence answered from the list, and a fetch before each read the host
    makes of a version not on the device (past versions, merges, restores, checkouts, *Send a copy…*), through a fetch
-   the peer network gives in step 5.
+   the peer network gives in step 5. *Built* (`letGo.ts`: `fetchingFirst`, the list per history), *not yet wired in*:
+   nothing lets a version go before step 6, and the fetch comes with step 5.
 5. **Whole copies**: in the policy, confirming, challenges, the last one kept. A fetch over the peer network by space,
    commit and path, checked.
 6. **Letting go**: housekeeping, git's own turned off, packs that leave those versions out, a thin pack asked for

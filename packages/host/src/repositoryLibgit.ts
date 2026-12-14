@@ -655,7 +655,8 @@ export class LibgitRepository implements Repository {
     }
     if (o.sizes) {
       const odb = await this.odb();
-      for (const e of out) if (e.type === 'blob') e.size = odb.readHeader(e.oid).size;
+      // A version not on this device has no size here: its device's list says it (letGo.ts, 0745).
+      for (const e of out) if (e.type === 'blob' && odb.exists(e.oid)) e.size = odb.readHeader(e.oid).size;
     }
     return out;
   }

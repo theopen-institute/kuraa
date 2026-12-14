@@ -26,7 +26,7 @@ import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
 import { RoomCache } from './room-cache.js';
 import { SLOW_MS, serialQueue, whereAsked } from './serial.js';
-import { stepTimer, type StepTimer } from './slowSteps.js';
+import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { NOTES_TYPES } from './workspaceFormat.js';
 import { extensionOf, newRunId, Runner, type RunOptions } from './runner.js';
@@ -136,6 +136,11 @@ export interface CloseOptions {
   saved?: () => void;
   /** Each step of a workspace's stopping as it begins, so the closing page shows what is under way (0412). */
   step?: (step: CloseStep) => void;
+  /**
+   * The app is quitting (0774): this device's notices on the DHT are left to expire, not taken back one by one, which
+   * cost every workspace a second or two of quitting and kept nothing safe.
+   */
+  quitting?: boolean;
 }
 
 /**
@@ -1032,24 +1037,26 @@ export class Host {
     });
     const savedIn = Date.now() - began;
     o.saved?.();
+    // What took the time after saving, said in the line below (0774): those steps may overlap.
+    const parts = new StopParts();
     const backedUp = !!this.backups && (await this.backups.names().catch(() => [])).length > 0;
     o.step?.({ phase: 'sending', online: backedUp, devices: !!this.peers });
     // The saves just made, and any still waiting to be pushed, go to the backups before they stop (a while at most),
     // while the other devices are let go of: neither waits for the other (0131). The write rules still judge what a
     // push brings in (another device pushed first) until it is done: Peers lets go of them only then.
-    const pushed = this.backups?.pushPending(FINAL_PUSH_MS).catch(() => undefined) ?? Promise.resolve();
+    const pushed = parts.time('pushing to its online copies', this.backups?.pushPending(FINAL_PUSH_MS).catch(() => undefined) ?? Promise.resolve());
     await Promise.all([
       pushed.then(async () => {
         this.onlineClock?.stop();
         this.stopOnlineBudget?.();
         this.stopTokenWatch?.();
         this.backups?.close();
-        await this.features.close();
+        await parts.time('its features', this.features.close());
       }),
-      this.peers?.close(pushed),
+      this.peers && parts.time('letting its devices go', this.peers.close(pushed, { quitting: o.quitting, took: (step, ms) => parts.add(step, ms) })),
     ]);
     this.stopDownloads?.();
-    await this.runner.close();
+    await parts.time('its runs', this.runner.close());
     // What was said to the host after its room was saved (pages are connected until the relay closes): kept for the
     // next start, as edits that could not be written are, and nothing left waiting to write or commit it later.
     await this.serial(async () => {
@@ -1058,13 +1065,13 @@ export class Host {
         if (rec.dirty && leads(rec)) await this.saving.saveUnsaved(rec).catch(() => undefined);
       }
     }).catch(() => undefined);
-    await this.relay.close();
+    await parts.time('its pages', this.relay.close());
     for (const rec of this.records.values()) clearTimers(rec);
     forgetLinkedDocuments(this.workspaceFiles);
     this.git.close();
-    await this.letGoOfFolder?.();
+    await parts.time('letting go of its folder', this.letGoOfFolder?.() ?? Promise.resolve());
     o.step?.({ phase: 'done' });
-    this.log(`stopped in ${Date.now() - began} ms (saved in ${savedIn} ms)`);
+    this.log(`stopped in ${Date.now() - began} ms (saved in ${savedIn} ms${parts.said()})`);
   }
 
   private async ensureIdentity(): Promise<void> {

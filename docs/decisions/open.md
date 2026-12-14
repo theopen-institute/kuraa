@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-258 not decided and 385 left for later, in 288 records.
+258 not decided and 386 left for later, in 289 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 67
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 53
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 67
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 28
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 29
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
@@ -2063,6 +2063,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0644-older-kuraa-says-the-data-is-newer.md#not-decided)):
 
 - Files in a workspace's own `.kuraa` and the app's data folder are not covered by the guard: the first has 0208's, the second holds nothing a release has changed the form of yet.
+
+### [0774](0774-quitting-leaves-the-dht-at-once.md) Quitting leaves the DHT at once, and says what it waited for
+
+*Later* ([Later](0774-quitting-leaves-the-dht-at-once.md#later)):
+
+- The shell waits up to a second for the closing page to load before it tells the host to stop (shell.rs).
 
 ## How Kuraa is made
 

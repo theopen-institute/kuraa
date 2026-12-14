@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { stepTimer } from '../src/slowSteps.js';
+import { StopParts, stepTimer } from '../src/slowSteps.js';
 
 describe('a start’s slow steps said (slowSteps.ts)', () => {
   beforeEach(() => void vi.useFakeTimers());
@@ -61,5 +61,50 @@ describe('a start’s slow steps said (slowSteps.ts)', () => {
     steps.begin('after the end');
     vi.advanceTimersByTime(10_000);
     expect(said).toEqual(['opening: reading its spaces took 1500 ms', 'opening took 1500 ms in all (reading its spaces 1500 ms)']);
+  });
+});
+
+describe('the parts of a stop (0774)', () => {
+  /** A part under way until `end()`. */
+  const underWay = () => {
+    let end!: () => void;
+    return { promise: new Promise<void>((r) => (end = r)), end: () => end() };
+  };
+
+  it('says each part that took long, overlapping or not, in the order they ended, leaving out those that did not', async () => {
+    let t = 0;
+    const parts = new StopParts(() => t);
+    const pushing = underWay();
+    const lettingGo = underWay();
+    const pushed = parts.time('pushing to its online copies', pushing.promise);
+    t = 500;
+    const letGo = parts.time('letting its devices go', lettingGo.promise);
+    // Steps timed inside the letting go, told as they end.
+    parts.add('fetches under way', 10);
+    parts.add('the DHT', 1900);
+    t = 2500;
+    lettingGo.end();
+    await letGo;
+    t = 3000;
+    pushing.end();
+    await pushed;
+    expect(parts.said()).toBe('; the DHT 1900 ms, letting its devices go 2000 ms, pushing to its online copies 3000 ms');
+  });
+
+  it('times a part that failed, its failure passed on, and says nothing when nothing took long', async () => {
+    let t = 0;
+    const parts = new StopParts(() => t);
+    const failing = underWay();
+    const runs = parts.time('its runs', failing.promise.then(() => Promise.reject(new Error('no'))));
+    t = 20;
+    failing.end();
+    await expect(runs).rejects.toThrow('no');
+    expect(parts.said()).toBe('');
+    const pages = underWay();
+    const closed = parts.time('its pages', pages.promise);
+    t = 140;
+    pages.end();
+    await closed;
+    expect(parts.said()).toBe('; its pages 120 ms');
   });
 });

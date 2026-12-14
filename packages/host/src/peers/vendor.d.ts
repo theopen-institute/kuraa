@@ -42,7 +42,8 @@ declare module 'hyperswarm' {
     /** Stop dialling a device by itself (a connection to it stays). */
     leavePeer(publicKey: Buffer): void;
     flush(): Promise<void>;
-    destroy(): Promise<void>;
+    /** `force`: its topics left without taking back its notices on the DHT (no round trips), and its DHT node destroyed at once. */
+    destroy(opts?: { force?: boolean }): Promise<void>;
     /** Its connections closed, its discovery and the DHT node suspended: an app going to the background. */
     suspend(): Promise<void>;
     /** The DHT node and discovery again, and connecting to peers. */

@@ -6,7 +6,7 @@ changes: [0486, 0592]
 # 0657 · A person's feature set otherwise on its page; Settings' explanations behind (?)
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0769](0769-your-identity-says-where-it-is-kept.md).
+> Changed by [0772](0772-your-identity-says-where-it-is-kept.md).
 <!-- /made -->
 
 > Changes [0592](0592-components-say-where-they-are-relevant.md) (one switch per feature, at its level) for a person's

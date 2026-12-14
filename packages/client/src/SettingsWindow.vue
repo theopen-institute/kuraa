@@ -198,14 +198,14 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
   idle: (id === 'workspace' && !props.workspace) || (id === 'host' && !props.canChangeSettings && !deviceFeatures.value.length),
 })));
 
-/** The people this device keeps (0402), where it keeps them: Sign out… beside You's name then (0769). */
+/** The people this device keeps (0402), where it keeps them: Sign out… beside You's name then (0772). */
 const people = shallowRef<PeopleHere | null>(null);
 const signingOut = ref(false);
 onMounted(async () => {
   if (!props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
 });
 
-/** The section's heading: its name alone, with no (?) beside it (0769). */
+/** The section's heading: its name alone, with no (?) beside it (0772). */
 const heading = computed((): { title: string } => {
   switch (section.value) {
     case 'you': return { title: S.sections.you };
@@ -351,7 +351,7 @@ function onEscape() {
               <!-- The workspace's name is its heading: renamed here, for everyone in it (0061). -->
               <button v-if="section === 'workspace' && workspace" type="button" :title="S.menu.renameWorkspaceTitle" data-testid="menu-rename-workspace" @click="emit('renameWorkspace')">{{ S.menu.renameWorkspace }}</button>
               <!-- Signing out of this device, so someone else can use it (0402), beside You's name as Rename… is beside the
-                   workspace's (0769): where the device keeps people. Who else is signed in is the People menu's (0690). -->
+                   workspace's (0772): where the device keeps people. Who else is signed in is the People menu's (0690). -->
               <button v-if="section === 'you' && people" type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
             </div>
           </header>

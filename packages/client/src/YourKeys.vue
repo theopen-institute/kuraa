@@ -10,9 +10,9 @@
 //   meanwhile (`sub`), which asks where (0435): another computer or phone (your identity copied or shown as words,
 //   0171), or a browser on a server (its sign-in approved here, 0170), shown then as one row, the server's, with the
 //   browsers signing in there within it (0533: yourDevices.ts);
-//   Sign out of this device… (0402) not here but beside You's name (0769: SettingsWindow); who else is signed in here,
+//   Sign out of this device… (0402) not here but beside You's name (0772: SettingsWindow); who else is signed in here,
 //   and signing someone in beside you, not here either (0690: the People menu);
-// - Your identity, beneath them (0484): its name and where it is kept (0769), its (?) saying its key's first
+// - Your identity, beneath them (0484): its name and where it is kept (0772), its (?) saying its key's first
 //   digits and, once saved, your recovery key's state (0767); a warning while that key is here only; Move your
 //   identity…, to another device or to a server account, one subpanel (0767); then Recovery options…, a dialog (0759:
 //   IdentityTroubleDialog) asking what happened and doing it; folded, signing in here as you from another device (only
@@ -342,7 +342,7 @@ const holderName = computed(() => {
 });
 
 /**
- * The first line under Your identity (0769): its name and where it is kept, in every case: this device (its key store, a
+ * The first line under Your identity (0772): its name and where it is kept, in every case: this device (its key store, a
  * file, or memory), a server account, another device of yours, or gone from here (0748). Not who is signed in (0402).
  */
 const keptLine = computed(() => {
@@ -818,8 +818,8 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               </button>
             </li>
           </ul>
-          <!-- Add a device… (0769): a button under the list, not a row like the devices', which are things to open.
-               Sign out… is beside You's name (SettingsWindow, 0769). -->
+          <!-- Add a device… (0772): a button under the list, not a row like the devices', which are things to open.
+               Sign out… is beside You's name (SettingsWindow, 0772). -->
           <div class="account-device-actions menu-actions" data-testid="device-actions">
             <button type="button" data-testid="open-add-device" @click="sub = 'add'">{{ S.account.add }}</button>
           </div>
@@ -830,7 +830,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
            needed. Under your devices, as it is read and acted on less often than they are. -->
       <section v-if="person && me" class="settings-part account-folded" data-testid="your-identity">
         <h4 class="account-head">{{ S.account.identityHead }}</h4>
-        <!-- What your identity is called and where it is kept (0769), then your recovery key's state. -->
+        <!-- What your identity is called and where it is kept (0772), then your recovery key's state. -->
         <div class="account-top" data-testid="person-key">
           <p class="menu-facts" data-testid="you-here">
             <!-- Its (?) (0767): what your identity does, its key, and your recovery key's state once saved. -->
@@ -906,7 +906,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         <!-- Recovery options… (0753, 0759): a dialog, asking what happened, then doing it: a lost
              device removed, your identity recovered with its key, or a new identity made in its place. -->
         <!-- Move your identity key… (0767): one button for each way it moves (moveTo), or, where a server keeps it, taking
-             it back; a button beside Recovery options…, not a row (0769). -->
+             it back; a button beside Recovery options…, not a row (0772). -->
         <div class="menu-actions account-trouble">
           <button v-if="moveTo.device || moveTo.server" type="button" data-testid="open-move" @click="sub = 'move'">{{ me.identity?.keyHere ? S.account.move : S.account.keepHereInstead }}</button>
           <button v-else-if="accountMode === 'move-out'" type="button" :title="S.serverAccount.moveOutAbout" data-testid="open-account-move-out" @click="sub = 'account'">{{ S.serverAccount.moveOut }}</button>

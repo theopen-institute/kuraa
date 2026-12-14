@@ -280,7 +280,7 @@ other devices kept unless unticked, and ends with the new recovery key to save. 
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
 stable ID whose key can change. Under **Your identity key**, its first line says whose it is and where it is kept: on
 this device (in its key store, a file, or only until Kuraa closes), on another device of yours, or by a server, for your
-account's address ([0769](../decisions/0769-your-identity-says-where-it-is-kept.md)); its key's first digits are in the
+account's address ([0772](../decisions/0772-your-identity-says-where-it-is-kept.md)); its key's first digits are in the
 (?) beside that line ([0767](../decisions/0767-your-devices-each-a-view.md)). You says under Your
 identity, as a warning, that its **recovery key** is on this device only
 and that losing the device loses it too, with **Save it…** (the welcome says so as well), until you say it is saved

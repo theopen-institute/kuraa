@@ -18,7 +18,7 @@ export const identityStrings = {
   /** Your keys in Settings › You (0433): who you are, on which devices, and the acts that change that. */
   account: messages('core', {
     /**
-     * Your identity's first line (0769): what it is called and where it is kept, in every case; not who is signed in,
+     * Your identity's first line (0772): what it is called and where it is kept, in every case; not who is signed in,
      * which is the device's (0402). `device`: this device's name.
      */
     keptHere: (name: string, device: string | null) => `Your identity key, for ${name}, is kept on this device${device ? `, ${device},` : ''} in its key store.`,

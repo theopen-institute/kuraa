@@ -6,7 +6,7 @@ changes: [0433, 0454, 0611, 0743]
 # 0767 · Your devices each a view, and one Move your identity…
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0769](0769-your-identity-says-where-it-is-kept.md).
+> Changed by [0772](0772-your-identity-says-where-it-is-kept.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-14); built.**

@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0152, 0169, 0454, 0484, 0657, 0767]
 ---
-# 0769 · Your identity key, and where it is kept; settings' heads simpler
+# 0772 · Your identity key, and where it is kept; settings' heads simpler
 
 **Status: asked for by the owner (2026-12-14); built.**
 

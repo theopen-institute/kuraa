@@ -5,7 +5,7 @@ area: render
 # 0484 · Your name chosen where you export; Settings › You and Leave tidied
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0769](0769-your-identity-says-where-it-is-kept.md).
+> Changed by [0772](0772-your-identity-says-where-it-is-kept.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-07); built.** It moves [0458](0458-your-name-in-files-you-export.md)'s

@@ -626,6 +626,8 @@ export class PeerNode {
       // it alone knows: asked, it answers or refuses.
       mayBeWholeCopy: (device) => this.can(device, 'wholeCopy') || !this.access.isServerDevice(device),
       branchesWithheld: () => !!this.o.branchesSealedOnly || this.access.withholdsBranches(this.myKey),
+      readsNoSpace: () => this.readsNoSpace(),
+      letGoOfSpaces: () => this.events.carrying?.(),
     }, o.maxFetchBytes);
     // Past versions this device let go of fetched from the whole copies it is linked to (0756).
     this.unsetVersionSource = setVersionSource(this.o.dir, () => this.transfer.versionSource());
@@ -1344,6 +1346,11 @@ export class PeerNode {
     return !!this.access.policy?.sealed;
   }
 
+  /** Whether this device reads no space: a server of a sealed workspace (0073, step 4), a carrier of their packs. */
+  private readsNoSpace(): boolean {
+    return !!this.access.policy?.sealed && this.access.isServerDevice(this.myKey);
+  }
+
   /** Whether a device is withheld the workspace's branches (0757: a server of a sealed workspace). */
   withholdsBranches(device: string): boolean {
     return this.access.withholdsBranches(device);
@@ -1476,7 +1483,7 @@ export class PeerNode {
     // Sealed since (0073, *Decided* 15): a device linked that does not know the marker let go.
     this.hearing.turnAwayOlder(this.links.values());
     // A server of a sealed workspace (0073, step 4): a carrier, which lets go of every space it held.
-    if (this.access.policy?.sealed && this.access.isServerDevice(this.myKey)) this.events.carrying?.();
+    if (this.readsNoSpace()) this.events.carrying?.();
     // The members' keys of the week, as the members now are (0677).
     steps?.begin('reading the workspace’s policy: the keys of the week');
     if (this.ws) await this.weeklyKeys();

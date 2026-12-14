@@ -13,6 +13,10 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '../../host/test/kuraa-host.js';
 import { keepVouched } from '../../host/src/peers/holder.js';
+import { vouchFor } from '../../host/src/peers/person.js';
+import { askServer, type AddRequest } from '../../host/src/peers/serverAdd.js';
+import { boxKeys, openSealedTo } from '../../host/src/boxKey.js';
+import { serverAt } from '../../host/src/serverDevice.js';
 import { joinServer, startServer, type RunningServer } from '../src/index.js';
 import { sentWithPrf, SoftAuthenticator } from './softAuthenticator.js';
 import type { Mail } from '../src/mail.js';
@@ -62,7 +66,7 @@ const freePort = () => new Promise<number>((done) => {
 
 const timings = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 };
 
-async function desktop(name: string, invitation?: string): Promise<{ h: RunningHost; person: Person; file: string }> {
+async function desktop(name: string, invitation?: string): Promise<{ h: RunningHost; person: Person; file: string; signing: { publicKey: Buffer; secretKey: Buffer } }> {
   const file = join(tmp('person'), 'person.json');
   const person = await (await personKeys()).createPerson(name, file);
   // Its keys beside its person's file, its box key among them (its statement as a device, 0702, 0712).
@@ -87,7 +91,7 @@ async function desktop(name: string, invitation?: string): Promise<{ h: RunningH
     const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person } });
     running.push(h);
     await h.host.peersForInvites();
-    return { h, person, file };
+    return { h, person, file, signing };
   } finally {
     if (was === undefined) delete process.env.KURAA_PERSON;
     else process.env.KURAA_PERSON = was;
@@ -207,7 +211,7 @@ describe('a server’s web side (0170)', () => {
     const { h: a, person: ada } = await desktop('Ada');
     const s = await server();
     const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
-    const { h: c, person: cy, file: cyFile } = await desktop('Cy', await a.host.peers!.inviteLink({ hours: 24, once: true }));
+    const { h: c, person: cy, file: cyFile, signing: cySigning } = await desktop('Cy', await a.host.peers!.inviteLink({ hours: 24, once: true }));
     await until(async () => (await a.host.peers!.people()).people.length === 2, 20_000, 'Cy in');
     const api = (h: RunningHost, path: string, body?: unknown) => fetch(h.url + path, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
     expect((await api(a, '/api/files', { path: 'plan.md', content: '# Plan\n\nFriday.\n' })).status).toBe(201);
@@ -292,6 +296,25 @@ describe('a server’s web side (0170)', () => {
     expect(sealedCopy.includes('Friday')).toBe(false);
     expect(sealedCopy.includes('only in her copy')).toBe(false);
     await expect(s.web!.serverDevices.open(serverDevice)).rejects.toThrow(/sealed/);
+    // Opened by a computer of hers, no browser (0073, step 4b): its key, sealed to her computer's box key as it stopped,
+    // asked for as that computer, opened there, and given back for it to start with.
+    const cyBox = await boxKeys(cyFile);
+    const sealedFor = (JSON.parse(readFileSync(join(serverDeviceDir, 'vault.json'), 'utf8')) as { devices?: Record<string, string> }).devices ?? {};
+    expect(Object.keys(sealedFor)).toContain(cyBox.publicKey.toString('hex'));
+    const line = await serverAt(s.origin);
+    const asCyComputer = { name: cy.name, events: cy.events, secretKey: null, device: { secretKey: cySigning.secretKey, vouched: vouchFor(cy, cySigning.publicKey.toString('hex'), 'Cy', { box: cyBox.publicKey.toString('hex') }) } };
+    const ask = (request: AddRequest) => askServer(line.at, request, { bootstrap: testnet.bootstrap as never, name: line.name, as: asCyComputer });
+    const sealedVault = await ask({ t: 'device-vault' });
+    expect(sealedVault.t).toBe('device-vault');
+    const opened = openSealedTo(cyBox, (sealedVault as { vault: string }).vault);
+    expect(opened).toBeTruthy();
+    // Another key opens nothing; hers starts it, her copy opened.
+    await expect(ask({ t: 'device-open', vault: randomBytes(32).toString('hex') })).rejects.toThrow(/does not open/);
+    expect(await ask({ t: 'device-open', vault: opened!.toString('hex') })).toMatchObject({ t: 'device-open' });
+    expect(readFileSync(join(serverDeviceDir, 'workspaces', 'kept-sealed.txt'), 'utf8')).toBe('only in her copy');
+    await s.web!.serverDevices.open(serverDevice);
+    await s.web!.serverDevices.stop(serverDevice);
+    expect(existsSync(join(serverDeviceDir, 'workspaces'))).toBe(false);
     expect((await browser.call('/hub/api/workspaces')).status).toBe(200);
     expect(readFileSync(join(serverDeviceDir, 'workspaces', 'kept-sealed.txt'), 'utf8')).toBe('only in her copy');
     expect(existsSync(join(serverDeviceDir, 'copy.sealed'))).toBe(false);

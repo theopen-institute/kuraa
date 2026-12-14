@@ -91,8 +91,11 @@ export interface CheckedIdentity {
   name: string;
   events: KeyEvent[];
   key: string;
-  /** The key that signed is a device's of the person's, vouched for by `personKey` (0473 W1), not the identity's. */
-  device?: { personKey: string };
+  /**
+   * The key that signed is a device's of the person's, vouched for by `personKey` (0473 W1), not the identity's; with the
+   * box key the vouch names for it, where it names one (signed with it).
+   */
+  device?: { personKey: string; box?: string };
 }
 
 /** A person with a role, as a server lists them. */
@@ -274,7 +277,11 @@ export type AddRequest =
   // Made one of your devices (0702): the key it would sign with as you asked, then your identity's word for it given,
   // with your settings' store to take (0384); its answer a one-time link to make a passkey there, for your browsers.
   | { t: 'device-key'; as?: AsIdentity }
-  | { t: 'device'; vouched: unknown; you?: unknown; as?: AsIdentity };
+  | { t: 'device'; vouched: unknown; you?: unknown; as?: AsIdentity }
+  // Your server device opened by a device of yours, not a browser (0073, step 4b): its key as sealed to the asking
+  // device's box key; then given back opened, for the server device to start with, for a while.
+  | { t: 'device-vault'; as?: AsIdentity }
+  | { t: 'device-open'; vault: string; as?: AsIdentity };
 
 /** What a server takes from your identity alone, not a device of yours (0451, 0638): who runs it, and how. */
 export const identityOnly = (r: AddRequest, me: string): boolean =>
@@ -304,12 +311,14 @@ type Answered =
   | { t: 'for-people'; forPeople: ServerForPeopleShown }
   | { t: 'device-key'; key: string; box: string }
   | { t: 'device'; link: string; expires: number }
+  | { t: 'device-vault'; vault: string | null }
+  | { t: 'device-open'; until: number }
   | { t: 'done' };
 
 /** The server's answer: its name beside it (0645), or a refusal. */
 export type AddAnswer = (Answered & Named) | { t: 'refused'; message: string };
 
-const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'given', 'ungiven', 'for-people', 'device-key', 'device', 'done']);
+const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'given', 'ungiven', 'for-people', 'device-key', 'device', 'device-vault', 'device-open', 'done']);
 
 /** What an identity signs for a request on a connection (0451): the protocol, the connection's handshake hash, its name. */
 const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0as\0`), hash, Buffer.from(name, 'utf8')]);
@@ -364,7 +373,7 @@ export function checkIdentity(v: unknown, hash: Buffer | null): CheckedIdentity 
     }
     if (!signed) return null;
     if (!vouchCounts(state, d.personKey, d.key)) return null;
-    return { id: state.id, name: x.name.trim(), events: state.events, key: d.key, device: { personKey: d.personKey } };
+    return { id: state.id, name: x.name.trim(), events: state.events, key: d.key, device: { personKey: d.personKey, ...(d.box !== undefined ? { box: d.box } : {}) } };
   }
   if (!verifyHex(state.current, proofMessage(hash, x.name), x.proof)) return null;
   return { id: state.id, name: x.name.trim(), events: state.events, key: state.current };
@@ -428,6 +437,8 @@ const request = z.discriminatedUnion('t', [
   // 0702: the vouch and the settings' store are the server's to check (serverDevices.ts there), as an approval's were.
   z.object({ t: z.literal('device-key'), as }),
   z.object({ t: z.literal('device'), vouched: z.unknown(), you: z.unknown().optional(), as }),
+  z.object({ t: z.literal('device-vault'), as }),
+  z.object({ t: z.literal('device-open'), vault: z.string().regex(/^[0-9a-f]{64}$/), as }),
 ]);
 
 /** A request as received, saying whose it is, or null where it is not one. */

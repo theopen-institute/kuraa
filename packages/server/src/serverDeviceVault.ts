@@ -27,6 +27,11 @@ export interface ServerDeviceVaultFile {
   check: string;
   /** The vault key wrapped by the vouching account's vault key (0611), where an account vouches for the server device. */
   account?: string;
+  /**
+   * The vault key sealed to each box key its person's identity names for a device of theirs (0073, step 4b: an ask from a
+   * device of yours), by box key: made again as the server device stops, from its workspaces' statements then.
+   */
+  devices?: Record<string, string>;
 }
 
 // The labels each secret is sealed under keep the word these devices had before 0713 (a seat): changed, no vault made

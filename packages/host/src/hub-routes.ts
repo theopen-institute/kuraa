@@ -429,6 +429,11 @@ const serverRoutes: HubRoute[] = [
     const b = await readChecked(c.req, body({ newWorkspaces: z.boolean().optional() }));
     return send(c.res, 200, { server: await servers.set(c.params[0]!, b) });
   }),
+  // Your server device there opened by this device, for a while, without a browser (0073, step 4b; its Decided, 7).
+  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/open$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (servers) return send(c.res, 200, await servers.openDevice(c.params[0]!));
+  }),
   route('DELETE', /^\/hub\/api\/servers\/([0-9a-f]{64})$/, 'owner', async (c) => {
     const servers = serversOr404(c);
     if (servers) return send(c.res, 200, await servers.remove(c.params[0]!));

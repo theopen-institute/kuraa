@@ -559,12 +559,27 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
      - **While you are away, the device does not run at all.** The record had it carry your sealed packs meanwhile. It
        cannot do that without its own key, which 0709 opens only while you are there. A workspace's servers carry
        instead (4a), and your device takes in what they carried as it opens.
-     - Not yet: an ask from a device of yours opening it (*Decided*, 7). A server device from before 0709, with no
-       vault, is not sealed.
+     - A server device from before 0709, with no vault, is not sealed.
      - `sealedCopy.test.ts`: a copy sealed whole, nothing plain left, and opened as it was (a symbolic link, a large
        object); refused with another vault key, for another device, a byte changed, or its last part cut off, nothing
        deleted; a copy a crash left plain kept; what a sealing cut short left deleted. `web.test.ts`: Cy's server device
        seals her copy as it stops, holding nothing of the plan in plain, and opens it again at her next request.
+     **4b, an ask from a device of yours** (*Decided*, 7), *built* for its opening (`device-vault` and `device-open`
+     in `serverAdd.ts`; `ServerDevices.vaultFor`, `openFor`; `YourServers.openDevice`):
+     - As your server device stops, its vault key is sealed to each box key your identity names for a device of yours
+       in its workspaces (`vault.json`'s `devices`), in place of those before: a device removed since is left out.
+     - A device of yours asks the server, as itself (signed, its identity's word for it naming its box key), for the
+       key sealed to it, opens it, and gives it back over the same encrypted connection. The server starts your server
+       device with it, as a passkey's session would, for a quarter of an hour, and any work it starts runs to its end
+       (0710). A key not its own opens nothing.
+     - A server made one of your devices is kept among your servers, marked so (`device`), for each computer of yours
+       to reach it. One where you have no role and that keeps nothing of yours is not shown among them.
+     - The computer holding your identity asks as its device too, saying your identity's word for its key there.
+     - `POST /hub/api/servers/<key>/open` opens it from a computer. Nothing in the app asks yet.
+     - `web.test.ts`: Cy's server device, stopped, is opened by her computer alone: its key as sealed to her box key,
+       opened there, given back; another key refused; her copy opened, and sealed again as it stops.
+     **4b, work on your server device** (next): your server device running your code with the server's engines
+     (today a server device runs none), and work waiting for it asking for it to be opened.
    - Packs on `refs/kuraa/packs/<space>` in backups to git servers.
    - **The keys in a process of their own** (*Decided*, 8), built alongside, from a record of its own: how it is asked,
      and what it shows before signing.

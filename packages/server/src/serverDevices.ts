@@ -32,7 +32,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@kuraa-writer/run-components';
-import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, logGoesOn, moveCredentialsToStore, newBoxKeys, readVouched, SIGNING, startHub, storedPair, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type KeyPair, type PeerOptions, type RunningHub, type DeviceServer, type Vouched, type YouSource } from '@kuraa-writer/host';
+import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, logGoesOn, moveCredentialsToStore, newBoxKeys, readVouched, sealTo, SIGNING, startHub, storedPair, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type KeyPair, type PeerOptions, type RunningHub, type DeviceServer, type Vouched, type YouSource } from '@kuraa-writer/host';
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
@@ -894,6 +894,46 @@ export class ServerDevices {
     return p;
   }
 
+  /**
+   * Its vault key sealed to each box key its person's identity names for a device of theirs in its workspaces (0073,
+   * step 4b), in place of those it was sealed to before: a device removed since is left out.
+   */
+  private async sealForDevices(id: string, hub: RunningHub, vault: Buffer): Promise<void> {
+    const e = this.get(id);
+    if (!e) return;
+    const boxes = (await hub.hub.boxesOf(e.person)).filter((b) => /^[0-9a-f]{64}$/.test(b));
+    await this.inTurn(id, async () => {
+      const file = await readServerDeviceVault(this.dir(id));
+      if (!file) return;
+      const devices: Record<string, string> = {};
+      for (const b of boxes) devices[b] = sealTo(Buffer.from(b, 'hex'), vault);
+      await writeServerDeviceVault(this.dir(id), { ...file, devices });
+    });
+  }
+
+  /** Its vault key as sealed to a device of its person's, by that device's box key (0073, step 4b); null where none is. */
+  async vaultFor(person: string, box: string): Promise<string | null> {
+    const e = this.byPerson(person);
+    if (!e) return null;
+    return (await readServerDeviceVault(this.dir(e.id)))?.devices?.[box] ?? null;
+  }
+
+  /**
+   * Opened for an ask from a device of its person's (0073, step 4b; its Decided, 7), by the vault key that device opened
+   * from what was sealed to it: started where it is shut, kept as one used is (IDLE_MS from now), and any work it starts
+   * run to its end (0710). Refused where the key is not its own.
+   */
+  async openFor(person: string, vault: Buffer): Promise<{ until: number }> {
+    const e = this.byPerson(person);
+    if (!e) throw new Error('You have no server device here: make this server one of your devices first');
+    const sealed = await readServerDeviceVault(this.dir(e.id));
+    if (!sealed || !isServerDeviceVault(e.id, sealed, vault)) throw new ServerDeviceLocked('That key does not open your server device here: sign in once in a browser, so it is sealed for your devices again');
+    await this.open(e.id, async () => vault);
+    this.touch(e.id);
+    this.log(`${e.name}'s server device opened for an ask from a device of theirs`);
+    return { until: Date.now() + (this.o.idleMs ?? IDLE_MS) };
+  }
+
   /** A request, or a room, using a running server device: it stays up while there are any. */
   touch(id: string, socket?: 1 | -1): void {
     const r = this.running.get(id);
@@ -1030,6 +1070,10 @@ export class ServerDevices {
       const r = this.running.get(id);
       if (!r) return;
       this.running.delete(id);
+      // Its vault key sealed to each device of its person's as their workspaces name them now (0073, step 4b), for an ask
+      // from one while it is shut: before its hub closes, as they are read from it.
+      const sealing = this.vaults.get(id);
+      if (sealing) await this.sealForDevices(id, r.hub, sealing).catch((e: Error) => this.log(`could not seal a server device's key for its person's devices: ${e.message}`));
       await r.hub.close().catch((e: Error) => this.log(`could not stop a server device: ${e.message}`));
       // Its copy sealed (0073, step 4b): nothing of its person's left plain on the disk. Where that fails, left plain and
       // said: sealed as it next stops, never deleted unsealed.

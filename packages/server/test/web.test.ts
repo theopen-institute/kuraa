@@ -309,7 +309,7 @@ describe('a server’s web side (0170)', () => {
     const sealedFor = (JSON.parse(readFileSync(join(serverDeviceDir, 'vault.json'), 'utf8')) as { devices?: Record<string, string> }).devices ?? {};
     expect(Object.keys(sealedFor)).toContain(cyBox.publicKey.toString('hex'));
     const line = await serverAt(s.origin);
-    const asCyComputer = { name: cy.name, events: cy.events, secretKey: null, device: { secretKey: cySigning.secretKey, vouched: vouchFor(cy, cySigning.publicKey.toString('hex'), 'Cy', { box: cyBox.publicKey.toString('hex') }) } };
+    const asCyComputer = { name: cy.name, events: cy.events, secretKey: null, device: { key: cySigning, vouched: vouchFor(cy, cySigning.publicKey.toString('hex'), 'Cy', { box: cyBox.publicKey.toString('hex') }) } };
     const ask = (request: AddRequest) => askServer(line.at, request, { bootstrap: testnet.bootstrap as never, name: line.name, as: asCyComputer });
     const sealedVault = await ask({ t: 'device-vault' });
     expect(sealedVault.t).toBe('device-vault');

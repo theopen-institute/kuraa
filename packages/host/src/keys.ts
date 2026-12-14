@@ -11,14 +11,21 @@ import { makeFolderIn, writeAtomic } from './files.js';
 import { isSignature } from './peers/shapes.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
 
-export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
+/** A key pair whose secret the host holds: a workspace's link key (Noise), a key read before the signer holds it. */
+export interface SecretPair { publicKey: Buffer; secretKey: Buffer }
+
+/**
+ * A key to sign with (0743, step 1c): its public half, and its secret only where the host still holds it (a key the
+ * signer holds has none here: HeldKey).
+ */
+export type KeyPair = { publicKey: Buffer; secretKey?: Buffer };
 
 /**
  * A key pair from its secret key (hex), or null if it is not one. Ed25519's secret key is its seed and its public key:
  * the public half made from the seed again and compared (0473, L2), so a key whose halves differ is none (it would sign
  * what no one could check, and halves that differ are what Ed25519's "double public key" attack needs).
  */
-export function keyFromSecret(secret: unknown): KeyPair | null {
+export function keyFromSecret(secret: unknown): SecretPair | null {
   if (!isSignature(secret)) return null;
   const secretKey = Buffer.from(secret, 'hex');
   const made = crypto.keyPair(secretKey.subarray(0, 32));
@@ -27,7 +34,7 @@ export function keyFromSecret(secret: unknown): KeyPair | null {
 }
 
 /** The key's file as kept: both halves, hex, and the form it is in (0644: KEY_FORMAT). */
-export const keyJson = (k: KeyPair, extra: Record<string, unknown> = {}) =>
+export const keyJson = (k: SecretPair, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ ...extra, publicKey: k.publicKey.toString('hex'), secretKey: k.secretKey.toString('hex'), format: KEY_FORMAT });
 
 /** What a key file that is not some newer Kuraa's (newerData.ts) and that this code cannot use is said to be. */
@@ -70,7 +77,7 @@ export async function createOnly(file: string, content: string, o: { parents?: b
   }
 }
 
-async function readKey(file: string): Promise<KeyPair | null> {
+async function readKey(file: string): Promise<SecretPair | null> {
   let text: string;
   try {
     text = await readFile(file, 'utf8');
@@ -95,10 +102,10 @@ async function readKey(file: string): Promise<KeyPair | null> {
 }
 
 /** Keys being read or made: whoever asks meanwhile gets the same one. */
-const reading = new Map<string, Promise<KeyPair>>();
+const reading = new Map<string, Promise<SecretPair>>();
 
 /** The key pair kept in `file`, made the first time it is asked for (`parents`: as createOnly makes its folder). */
-export function keptKey(file: string, o: { parents?: boolean } = {}): Promise<KeyPair> {
+export function keptKey(file: string, o: { parents?: boolean } = {}): Promise<SecretPair> {
   const path = resolve(file);
   let k = reading.get(path);
   if (!k) {

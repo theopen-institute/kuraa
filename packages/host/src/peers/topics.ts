@@ -3,7 +3,7 @@
 // local network, and what a device says in its hello to show it knows the secret. Every device derives these alike: nothing here changes what is derived, or how.
 import crypto from 'hypercore-crypto';
 import { hashing, keyedHashing, sameSecret } from '../crypto.js';
-import type { KeyPair } from '../keys.js';
+import type { SecretPair } from '../keys.js';
 import { isHexKey } from './shapes.js';
 
 /** How long a workspace's topic lasts before the next (topicsFor). */
@@ -30,7 +30,7 @@ export function topicsFor(secret: string, now = Date.now()): Buffer[] {
  * nothing by itself, as every member can make every member's: a device says whose it is over the connection, signed
  * with its device key (whose.ts).
  */
-export function weeklyKeyPair(secret: string, device: string, week: number): KeyPair {
+export function weeklyKeyPair(secret: string, device: string, week: number): SecretPair {
   return crypto.keyPair(hashing('sha256').update(`kuraa device of the week\0${secret}\0${device}\0${week}`).digest());
 }
 

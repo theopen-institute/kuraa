@@ -90,6 +90,8 @@ export interface SignerBackend {
   readonly kind: 'in-host' | 'app' | 'program' | 'native';
   /** A key the host still holds, given to the signer to hold too (step 1c ends this): its public half, hex. */
   adopt(kind: 'sign' | 'box', secret: Buffer, publicKey?: Buffer): string;
+  /** A key let go of (0709: a server device stopped, its keys held no longer). */
+  forget(kind: 'sign' | 'box', key: string): void;
   /** `message` signed by a key in a role, once read (SignRefused where the role signs no such message). */
   sign(role: Role, key: string, message: Buffer): Buffer;
   /** What was sealed to a box key, opened: null where it does not open. */
@@ -132,6 +134,10 @@ export class InHostSigner implements SignerBackend {
     const key = publicKey.toString('hex');
     if (!this.boxes.has(key)) this.boxes.set(key, { publicKey: Buffer.from(publicKey), secretKey: Buffer.from(secret) });
     return key;
+  }
+
+  forget(kind: 'sign' | 'box', key: string): void {
+    (kind === 'sign' ? this.signing : this.boxes).delete(key);
   }
 
   sign(role: Role, key: string, message: Buffer): Buffer {

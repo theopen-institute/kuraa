@@ -62,9 +62,9 @@ describe('the signer (0742, step 1): a key signs only what its role says', () =>
 
   it('names a key by its public half: one it does not hold, it signs with for no one', () => {
     const k = crypto.keyPair();
-    expect(() => sign('device', { publicKey: k.publicKey, held: true }, signedText('kuraa-policy', 'w'))).toThrow(/no key/);
+    expect(() => sign('device', { publicKey: k.publicKey }, signedText('kuraa-policy', 'w'))).toThrow(/no key/);
     sign('device', k, signedText('kuraa-policy', 'w'));
-    expect(crypto.verify(Buffer.from(signedText('kuraa-policy', 'w')), sign('device', { publicKey: k.publicKey, held: true }, signedText('kuraa-policy', 'w')), k.publicKey)).toBe(true);
+    expect(crypto.verify(Buffer.from(signedText('kuraa-policy', 'w')), sign('device', { publicKey: k.publicKey }, signedText('kuraa-policy', 'w')), k.publicKey)).toBe(true);
   });
 });
 

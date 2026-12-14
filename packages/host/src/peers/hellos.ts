@@ -3,7 +3,6 @@
 // spaces that device's person may read and how to reach it, and tells anyone else not even which workspace (0674); the
 // link a device joining, or joined, shows, with its key's word; and what shows it is in, to a device that does not
 // know it. Part of a workspace's node (node.ts), which it reaches through HellosContext.
-import type { KeyPair } from '../keys.js';
 import type { Ref, Repository } from '../repository.js';
 import type { WorkspaceIdentity } from './config.js';
 import { digestOf } from './gossip.js';
@@ -16,6 +15,7 @@ import { hasGitProgram } from '../repositoryLibgit.js';
 import { isRelayKey } from './relay.js';
 import { belongsFor } from './topics.js';
 import { kuraaVersion, updatesItself } from './versions.js';
+import type { SigningKey } from '../signer.js';
 
 /** What saying hello reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
 export interface HellosContext {
@@ -45,7 +45,7 @@ export interface HellosContext {
   publicAddress(): string | null;
   dhtAddress(): string | null;
   heads(): Promise<Record<string, string>>;
-  signingKeyNow(): Promise<KeyPair>;
+  signingKeyNow(): Promise<SigningKey>;
   /** What this device offers to do (0368, offers.ts), as it stands now. */
   offers(): Offer[];
   /** Where this device can be woken (0400, wake.ts), where it can. */

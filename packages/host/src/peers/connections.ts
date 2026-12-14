@@ -9,7 +9,7 @@ import { networkInterfaces } from 'node:os';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
 import PQueue from 'p-queue';
 import type { SwarmConnection } from 'hyperswarm';
-import type { KeyPair } from '../keys.js';
+import type { SecretPair } from '../keys.js';
 import type { Identity } from './identity.js';
 import type { Hints } from './hints.js';
 import type { PeerLink } from './link.js';
@@ -76,7 +76,7 @@ const fromLocalNetwork = (address: string): boolean => {
 /** What connections of this layer's own reach of the node they are part of (node.ts builds it): each read as it is when asked. */
 export interface ConnectionsContext {
   myKey(): string;
-  key(): KeyPair;
+  key(): SecretPair;
   closing(): boolean;
   links(): Map<string, PeerLink>;
   readonly identity: Identity;

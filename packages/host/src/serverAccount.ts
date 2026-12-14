@@ -11,7 +11,7 @@ import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
 import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, serverInfoMessage } from './peers/records.js';
 import { setsOf, type SetForYou } from './serverSets.js';
-import { signHex } from './signer.js';
+import { signHex, type SigningKey } from './signer.js';
 
 /** The server keeping this device's person's identity, and the address its account is by. */
 export interface ServerAccount {
@@ -85,7 +85,7 @@ export async function callAccount<T = Record<string, unknown>>(origin: string, c
  * server before 0698 (no such call).
  */
 export async function givenFrom(
-  origin: string, serverKey: string, email: string, signing: { publicKey: Buffer; secretKey: Buffer },
+  origin: string, serverKey: string, email: string, signing: SigningKey,
   o: { wait?: number; since?: string; signal?: AbortSignal; failed?: string[] } = {},
 ): Promise<{ given: unknown[]; sets: SetForYou | null; digest: string } | null> {
   const at = Date.now();
@@ -149,7 +149,7 @@ export async function accountServerInfo(personFile: string, account: ServerAccou
  * identity there vouched for: for your devices that sign in after this one, to take it from. Tried until the store is
  * open here (a first device founds it as its identity arrives), a few minutes at most; the server keeps the first.
  */
-export function offerYou(o: { origin: string; email: string; source: () => Promise<unknown>; signing: () => Promise<{ publicKey: Buffer; secretKey: Buffer }>; log: (m: string) => void; everyMs?: number; tries?: number }): Promise<boolean> {
+export function offerYou(o: { origin: string; email: string; source: () => Promise<unknown>; signing: () => Promise<SigningKey>; log: (m: string) => void; everyMs?: number; tries?: number }): Promise<boolean> {
   const every = o.everyMs ?? 5000;
   let left = o.tries ?? 36;
   return (async () => {
@@ -182,7 +182,7 @@ export function offerYou(o: { origin: string; email: string; source: () => Promi
  * Your settings' workspace handed again to the server keeping your identity, where one does, as its secret was made
  * anew (0702, M11: a device removed as lost), so the devices that sign in after find the others; in the background.
  */
-export async function handYouAgain(o: { personFile: string; source: () => Promise<unknown>; signing: () => Promise<{ publicKey: Buffer; secretKey: Buffer }>; log: (m: string) => void }): Promise<void> {
+export async function handYouAgain(o: { personFile: string; source: () => Promise<unknown>; signing: () => Promise<SigningKey>; log: (m: string) => void }): Promise<void> {
   const account = await readAccount(o.personFile).catch(() => null);
   if (account) void offerYou({ origin: account.server, email: account.email, source: o.source, signing: o.signing, log: o.log, tries: 12 });
 }
@@ -221,7 +221,7 @@ export interface AccountPasskeys {
  * One thing of your account's asked of the server keeping your identity by this device (0702), signed with its key for
  * that alone: its passkeys listed, or a link to add one with (opened in your browser).
  */
-async function askAccount<T>(personFile: string, signing: { publicKey: Buffer; secretKey: Buffer }, what: 'passkeys' | 'passkey-link', more: Record<string, unknown> = {}): Promise<T> {
+async function askAccount<T>(personFile: string, signing: SigningKey, what: 'passkeys' | 'passkey-link', more: Record<string, unknown> = {}): Promise<T> {
   const account = await readAccount(personFile);
   if (!account) throw new HttpError(404, 'No server keeps your identity');
   const { key: server } = await accountServerInfo(personFile, account);
@@ -230,13 +230,13 @@ async function askAccount<T>(personFile: string, signing: { publicKey: Buffer; s
   return callAccount<T>(account.server, what === 'passkeys' ? '/passkeys/list' : '/passkeys/link', { email: account.email, key: signing.publicKey.toString('hex'), at, sig, ...more });
 }
 
-export const accountPasskeys = (personFile: string, signing: { publicKey: Buffer; secretKey: Buffer }) => askAccount<AccountPasskeys>(personFile, signing, 'passkeys');
+export const accountPasskeys = (personFile: string, signing: SigningKey) => askAccount<AccountPasskeys>(personFile, signing, 'passkeys');
 /**
  * A link to add a passkey to your account with, given the account's vault key as this device opens it (0709: sealed to
  * its box key), so that the passkey made by it unlocks your identity there too. Where it has none to give, the link
  * still adds one, which then signs in only (or opens by the server's copy, where it keeps one).
  */
-export async function passkeyLink(personFile: string, signing: { publicKey: Buffer; secretKey: Buffer }): Promise<{ url: string; expires: number }> {
+export async function passkeyLink(personFile: string, signing: SigningKey): Promise<{ url: string; expires: number }> {
   const listed = await askAccount<AccountPasskeys>(personFile, signing, 'passkeys');
   const vault = listed.vault ? openSealedTo(await boxKeys(personFile), listed.vault) : null;
   return askAccount<{ url: string; expires: number }>(personFile, signing, 'passkey-link', vault ? { vault: vault.toString('hex') } : {});
@@ -269,7 +269,7 @@ export async function accountAct(headers: Record<string, string | string[] | und
  * removal: no longer among the devices it vouched for. Where no server keeps it, nothing; where the server cannot be
  * told, said in the log (the revocation stands all the same, and Move… back keeps no device removed).
  */
-export async function tellDeviceGone(personFile: string, person: string, key: string, identity: { secretKey: Buffer }, log: (m: string) => void): Promise<void> {
+export async function tellDeviceGone(personFile: string, person: string, key: string, identity: SigningKey, log: (m: string) => void): Promise<void> {
   const account = await readAccount(personFile);
   if (!account) return;
   try {

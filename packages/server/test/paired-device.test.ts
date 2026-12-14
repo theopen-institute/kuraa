@@ -28,7 +28,7 @@ describe('a server asked from a device of yours (0473 W1)', () => {
     const bob = await keys.createPerson('Bob', join(tmp('bob'), 'person.json'));
     const dev = crypto.keyPair();
     const devHex = dev.publicKey.toString('hex');
-    const laptop: IdentitySigner = { name: 'Ada', events: ada.events, secretKey: null, device: { secretKey: dev.secretKey, vouched: keys.vouchFor(ada, devHex, 'Laptop') } };
+    const laptop: IdentitySigner = { name: 'Ada', events: ada.events, secretKey: null, device: { key: dev, vouched: keys.vouchFor(ada, devHex, 'Laptop') } };
     const revoked = new Set<string>();
     const joined: string[] = [];
     const paired = new Paired({ data: tmp('data'), signing: crypto.keyPair(), name: 'Shelf', join: async (link) => joined.push(link), keyRevoked: async (k) => revoked.has(k) });

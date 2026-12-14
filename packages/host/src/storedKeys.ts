@@ -18,9 +18,10 @@ import { readFile, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { systemKeyStore } from './credentials.js';
-import { createOnly, damagedKey, keyFromSecret, keyJson, writePrivate, type KeyPair } from './keys.js';
+import { createOnly, damagedKey, keyFromSecret, keyJson, writePrivate, type SecretPair } from './keys.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
 import { deviceKeysInStore, IdentityNotConfirmed, keyStorePlace } from './peers/person.js';
+import { hold, signer, type HeldKey } from './signer.js';
 
 /** The name in the key store of a key kept in `file` (beside its person's): `<prefix><kind>/<id>`, or `<prefix><kind>`. */
 export const storeName = (file: string, kind: string, id?: string): string => `${keyStorePlace(file)?.prefix ?? ''}${kind}${id ? `/${id}` : ''}`;
@@ -33,7 +34,13 @@ const held = new Map<string, string>();
 
 /** Secrets held in memory whose names begin with `prefix` let go of (0709: a server device stopped, its folder's store given back). */
 export function forgetHeld(prefix: string): void {
-  for (const name of [...held.keys()]) if (name.startsWith(prefix)) held.delete(name);
+  for (const name of [...held.keys()]) {
+    if (!name.startsWith(prefix)) continue;
+    held.delete(name);
+    // The signer lets go of it too (0743): a signing or box key is named after its public half.
+    const key = /(?:^|\/)(signing|box)\/([0-9a-f]{64})$/.exec(name);
+    if (key) signer().forget(key[1] === 'signing' ? 'sign' : 'box', key[2]!);
+  }
 }
 /** Said where a file names a secret in the key store and the store cannot give it now: asked again next time. */
 export class KeyStoreUnavailable extends Error {}
@@ -127,7 +134,7 @@ async function lost(file: string, name: string): Promise<void> {
  */
 export interface StoredPair {
   kind: string;
-  pair: (secret: unknown) => KeyPair | null;
+  pair: (secret: unknown) => SecretPair | null;
   /** What becomes of a file whose key is damaged: refused (a signing key), or a new key made (a box key). */
   damaged: 'refuse' | 'replace';
   /** Given from the store only once the person says it is them, the system's dialog saying it is to (0578): the recovery key. */
@@ -147,7 +154,7 @@ export interface StoredPair {
  * The pair kept in `file`, moved to the store where it goes there; null where there is none (or it is to be made anew).
  * Thrown (KeyStoreUnavailable) where its file names the store and the store cannot give it now.
  */
-export async function readPair(file: string, k: StoredPair): Promise<KeyPair | null> {
+export async function readPair(file: string, k: StoredPair): Promise<SecretPair | null> {
   const v = await keyFileAt(file);
   if (!v) return null;
   const damaged = (): null => {
@@ -175,7 +182,7 @@ export async function readPair(file: string, k: StoredPair): Promise<KeyPair | n
 }
 
 /** The body of a key file for `pair`: its secret kept in the store first where it goes there and the store takes it. */
-async function pairBody(file: string, pair: KeyPair, k: StoredPair, named: boolean): Promise<{ body: string; stored: string | null }> {
+async function pairBody(file: string, pair: SecretPair, k: StoredPair, named: boolean): Promise<{ body: string; stored: string | null }> {
   const pub = pair.publicKey.toString('hex');
   const name = storeName(k.place ?? file, k.kind, pub);
   if (goesInStore(k.place ?? file, named) && (await keepInStore(name, pair.secretKey.toString('hex'), file))) {
@@ -188,7 +195,7 @@ async function pairBody(file: string, pair: KeyPair, k: StoredPair, named: boole
  * `pair` kept in `file` in place of what it kept (written whole: writePrivate), its secret in the store where it goes
  * there; the secret of the key it replaces taken out of the store, where it was another's name.
  */
-export async function writePair(file: string, pair: KeyPair, k: StoredPair): Promise<void> {
+export async function writePair(file: string, pair: SecretPair, k: StoredPair): Promise<void> {
   const before = await keyFileAt(file).catch(() => null);
   const was = typeof before?.keyStore === 'string' ? before.keyStore : null;
   const { body, stored } = await pairBody(file, pair, k, !!was);
@@ -200,7 +207,7 @@ export async function writePair(file: string, pair: KeyPair, k: StoredPair): Pro
  * `pair` kept in `file` only where there is no such file yet (createOnly), its secret in the store where it goes there:
  * false, and the store's copy taken out again, where there was one.
  */
-export async function createPairOnly(file: string, pair: KeyPair, k: StoredPair): Promise<boolean> {
+export async function createPairOnly(file: string, pair: SecretPair, k: StoredPair): Promise<boolean> {
   const { body, stored } = await pairBody(file, pair, k, false);
   if (await createOnly(file, body, k.parents === false ? { parents: false } : {})) return true;
   if (stored) await outOfStore(stored, file);
@@ -208,14 +215,14 @@ export async function createPairOnly(file: string, pair: KeyPair, k: StoredPair)
 }
 
 /** Pairs being read or made, by file: whoever asks meanwhile gets the same one. */
-const reading = new Map<string, Promise<KeyPair>>();
+const reading = new Map<string, Promise<SecretPair>>();
 
 /**
  * The key pair kept in `file`, made the first time it is asked for, and only where there is none (createOnly), so two
  * hosts starting at once agree on one. Read from the file each time (it may be another by then: signed in again), its
  * secret from memory once the store has given it.
  */
-export function storedPair(file: string, k: StoredPair, make: () => KeyPair): Promise<KeyPair> {
+export function storedPair(file: string, k: StoredPair, make: () => SecretPair): Promise<SecretPair> {
   const path = resolve(file);
   let p = reading.get(path);
   if (!p) {
@@ -253,8 +260,8 @@ export async function forgetKeyFile(file: string): Promise<void> {
 /** An Ed25519 signing key, kept so (0576): refused where damaged, as a key lost that way is a device no one recognises. */
 export const SIGNING: StoredPair = { kind: 'signing', pair: keyFromSecret, damaged: 'refuse' };
 
-/** This device's signing key in `file`, made the first time it is asked for. */
-export const signingPair = (file: string): Promise<KeyPair> => storedPair(file, SIGNING, () => crypto.keyPair());
+/** This device's signing key in `file`, made the first time it is asked for: held by the signer, the host keeping its public half. */
+export const signingPair = async (file: string): Promise<HeldKey> => hold('sign', await storedPair(file, SIGNING, () => crypto.keyPair()));
 
 /**
  * A workspace's device key (0696 step 2), as this device's own keys are (0576): under the app, its secret half in the key
@@ -268,7 +275,7 @@ const DEVICE: StoredPair = { kind: 'device', pair: keyFromSecret, damaged: 'refu
 export const deviceKeyFile = (stateDir: string): string => join(stateDir, 'device.json');
 
 /** A workspace's device key, made the first time it is asked for; `personFile`: whose device it is (none: files alone). */
-export const deviceKeyPair = (stateDir: string, personFile: string | null): Promise<KeyPair> =>
+export const deviceKeyPair = (stateDir: string, personFile: string | null): Promise<SecretPair> =>
   storedPair(deviceKeyFile(stateDir), personFile ? { ...DEVICE, place: personFile } : DEVICE, () => crypto.keyPair());
 
 /**

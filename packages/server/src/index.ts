@@ -28,7 +28,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
-import { isLoopback, keptKey, lockForProcess, processAlive, serverAdds, signHex, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
+import { isLoopback, keptKey, lockForProcess, processAlive, serverAdds, signHex, startHub, writePrivate, type PeerOptions, type RunningHub, type SecretPair } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
 import { Paired } from './paired.js';
 import { GivenWorkspaces } from './given.js';
@@ -213,7 +213,7 @@ export function hasIpv6(): Promise<boolean> {
 }
 
 /** A server's signing key: made the first time, in its folder, and kept (0099: one for all its workspaces). */
-export function serverKey(data = defaultServerData()): Promise<KeyPair> {
+export function serverKey(data = defaultServerData()): Promise<SecretPair> {
   return keptKey(join(resolve(data), 'signing.json'));
 }
 

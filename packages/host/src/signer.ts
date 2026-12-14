@@ -21,11 +21,26 @@ export function useSigner(given: SignerBackend): SignerBackend {
   return before;
 }
 
-/** A key the signer holds, named by its public half; or one the host still holds itself, given to the signer as it is first used. */
-type SigningKey = { publicKey?: Buffer; secretKey: Buffer } | { publicKey: Buffer; held: true };
+/**
+ * A key the signer holds, named by its public half (HeldKey); or one the host still holds itself, with its secret, given
+ * to the signer as it is first used.
+ */
+export type SigningKey = { publicKey: Buffer; secretKey?: Buffer };
+
+/** A key held by the signer alone: its public half, and no secret for the host to read (0743, step 1c). */
+export interface HeldKey {
+  publicKey: Buffer;
+  secretKey?: undefined;
+}
 
 const keyName = (kind: 'sign' | 'box', key: SigningKey): string =>
-  'held' in key ? key.publicKey.toString('hex') : backend.adopt(kind, key.secretKey, key.publicKey);
+  key.secretKey ? backend.adopt(kind, key.secretKey, key.publicKey) : key.publicKey.toString('hex');
+
+/** A key pair the host has read given to the signer to hold, the host keeping its public half alone. */
+export function hold(kind: 'sign' | 'box', pair: { publicKey: Buffer; secretKey: Buffer }): HeldKey {
+  backend.adopt(kind, pair.secretKey, pair.publicKey);
+  return { publicKey: pair.publicKey };
+}
 
 /** `message` signed by `key` in its `role` (Ed25519), once read: refused (SignRefused) where the role signs no such message. */
 export function sign(role: Role, key: SigningKey, message: Buffer | string): Buffer {
@@ -36,7 +51,7 @@ export function sign(role: Role, key: SigningKey, message: Buffer | string): Buf
 export const signHex = (role: Role, key: SigningKey, message: Buffer | string): string => sign(role, key, message).toString('hex');
 
 /** What was sealed to a box key (libsodium's sealed box), opened by it: null where it does not open. */
-export const openSealed = (box: SigningKey & { publicKey: Buffer }, sealed: Buffer): Buffer | null => backend.open(keyName('box', box), sealed);
+export const openSealed = (box: SigningKey, sealed: Buffer): Buffer | null => backend.open(keyName('box', box), sealed);
 
 /** A space's epoch key as the host knows it: the epoch's name alone, its key held by the signer. */
 export type EpochKey = string & { readonly epochKey: unique symbol };
@@ -55,7 +70,7 @@ export const openBack = (later: EpochKey, sealedBack: Buffer, ad: Buffer, worksp
 export const sealLockbox = (epoch: EpochKey, forKey: string): Buffer => backend.lockboxSeal(epoch, forKey);
 
 /** An epoch's key opened from a lockbox with a box key; null where it does not open or is not the epoch's. */
-export const openLockboxWith = (box: SigningKey & { publicKey: Buffer }, sealed: Buffer, workspace: string, space: string, epoch: string): EpochKey | null =>
+export const openLockboxWith = (box: SigningKey, sealed: Buffer, workspace: string, space: string, epoch: string): EpochKey | null =>
   backend.lockboxOpen(keyName('box', box), sealed, workspace, space, epoch) ? (epoch as EpochKey) : null;
 
 /** A pack block's body sealed in place by an epoch's key, bound to its place. */

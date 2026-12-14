@@ -20,7 +20,7 @@ import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { pairingWords, readInviteLink, serverAdds, type AddAnswer, type AddRequest, type CheckedIdentity, type KeyPair, type OfferEnd, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
+import { pairingWords, readInviteLink, serverAdds, type AddAnswer, type AddRequest, type CheckedIdentity, type OfferEnd, type SecretPair, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
 import { CLAIM_MS, ServerPeople, type ClaimRole, type PeopleShown } from './people.js';
 import type { ServerSettingsFile } from './settings.js';
 import type { Accounts } from './accounts.js';
@@ -48,7 +48,7 @@ export interface PairedOptions {
   /** The server's folder: people.json kept there. */
   data: string;
   /** Its signing key: its key said in the line, and the key pair it listens on made from it. */
-  signing: KeyPair;
+  signing: SecretPair;
   /** What it is called to people. */
   name: string;
   /** DHT bootstrap servers, as its devices use (none: the public network). */

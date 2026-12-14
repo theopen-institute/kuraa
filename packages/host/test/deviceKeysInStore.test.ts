@@ -40,6 +40,19 @@ function fakeStore() {
 const onFile = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
 const hex = (b: Buffer) => b.toString('hex');
 
+/**
+ * Whether `secret` (hex, as the store or a file keeps it) is the secret half of `key` (Ed25519, or a box key): the host
+ * holds no secret of a key the signer holds (0743, step 1c), so what was kept is checked against the key's public half.
+ */
+const secretOf = (key: { publicKey: Buffer }, secret: unknown): boolean => {
+  if (typeof secret !== 'string') return false;
+  const s = Buffer.from(secret, 'hex');
+  if (s.length === 64) return crypto.keyPair(s.subarray(0, 32)).publicKey.equals(key.publicKey);
+  const pub = Buffer.alloc(32);
+  sodium.crypto_scalarmult_base(pub, s);
+  return pub.equals(key.publicKey);
+};
+
 describe('this device’s own keys in the key store (0576)', () => {
   const before = process.env.KURAA_PERSON;
   let dir = '';
@@ -69,10 +82,10 @@ describe('this device’s own keys in the key store (0576)', () => {
     const { kept } = underApp('people/ada/');
     const signing = await signingKey();
     expect(onFile(signingFile())).toEqual({ publicKey: hex(signing.publicKey), keyStore: `people/ada/signing/${hex(signing.publicKey)}`, format: 1 });
-    expect(kept.get(`people/ada/signing/${hex(signing.publicKey)}`)).toBe(hex(signing.secretKey));
+    expect(secretOf(signing, kept.get(`people/ada/signing/${hex(signing.publicKey)}`))).toBe(true);
     const box = await boxKeys();
     expect(onFile(boxFile())).toEqual({ publicKey: hex(box.publicKey), keyStore: `people/ada/box/${hex(box.publicKey)}`, format: 1 });
-    expect(kept.get(`people/ada/box/${hex(box.publicKey)}`)).toBe(hex(box.secretKey));
+    expect(secretOf(box, kept.get(`people/ada/box/${hex(box.publicKey)}`))).toBe(true);
     const key = await ensureSealKey();
     const ring = onFile(sealKeyFile());
     expect(ring.keyStore).toBe('people/ada/settings-key');
@@ -83,11 +96,11 @@ describe('this device’s own keys in the key store (0576)', () => {
     expect((await sealKeys()).map(hex)).toEqual([hex(next), hex(key)]);
     for (const f of [signingFile(), boxFile(), sealKeyFile()]) {
       const text = readFileSync(f, 'utf8');
-      for (const secret of [signing.secretKey, box.secretKey, key, next]) expect(text).not.toContain(hex(secret));
+      for (const secret of [kept.get(`people/ada/signing/${hex(signing.publicKey)}`)!, kept.get(`people/ada/box/${hex(box.publicKey)}`)!, hex(key), hex(next)]) expect(text).not.toContain(secret);
     }
     // Read again, the same keys.
-    expect(hex((await signingKey()).secretKey)).toBe(hex(signing.secretKey));
-    expect(hex((await boxKeys()).secretKey)).toBe(hex(box.secretKey));
+    expect(hex((await signingKey()).publicKey)).toBe(hex(signing.publicKey));
+    expect(hex((await boxKeys()).publicKey)).toBe(hex(box.publicKey));
     expect(hex((await readSealKey())!)).toBe(hex(next));
   });
 
@@ -96,17 +109,17 @@ describe('this device’s own keys in the key store (0576)', () => {
     const box = await boxKeys();
     const old = 'cd'.repeat(32);
     writeFileSync(join(dir, 'you-seal.key'), old);
-    expect(onFile(signingFile()).secretKey).toBe(hex(signing.secretKey));
+    expect(secretOf(signing, onFile(signingFile()).secretKey)).toBe(true);
     const { kept } = underApp();
-    expect(hex((await signingKey()).secretKey)).toBe(hex(signing.secretKey));
-    expect(hex((await boxKeys()).secretKey)).toBe(hex(box.secretKey));
+    expect(hex((await signingKey()).publicKey)).toBe(hex(signing.publicKey));
+    expect(hex((await boxKeys()).publicKey)).toBe(hex(box.publicKey));
     expect(hex((await readSealKey())!)).toBe(old);
     expect(onFile(signingFile())).toEqual({ publicKey: hex(signing.publicKey), keyStore: `signing/${hex(signing.publicKey)}`, format: 1 });
     expect(onFile(boxFile())).not.toHaveProperty('secretKey');
     expect(onFile(sealKeyFile())).not.toHaveProperty('current');
     expect(existsSync(join(dir, 'you-seal.key'))).toBe(false);
-    expect(kept.get(`signing/${hex(signing.publicKey)}`)).toBe(hex(signing.secretKey));
-    expect(kept.get(`box/${hex(box.publicKey)}`)).toBe(hex(box.secretKey));
+    expect(secretOf(signing, kept.get(`signing/${hex(signing.publicKey)}`))).toBe(true);
+    expect(secretOf(box, kept.get(`box/${hex(box.publicKey)}`))).toBe(true);
     expect(JSON.parse(kept.get('settings-key')!)).toEqual({ current: old, before: [] });
   });
 
@@ -116,7 +129,7 @@ describe('this device’s own keys in the key store (0576)', () => {
       throw new Error('refused');
     };
     const signing = await signingKey();
-    expect(onFile(signingFile()).secretKey).toBe(hex(signing.secretKey));
+    expect(secretOf(signing, onFile(signingFile()).secretKey)).toBe(true);
     const key = await ensureSealKey();
     expect(onFile(sealKeyFile()).current).toBe(hex(key));
   });
@@ -147,8 +160,8 @@ describe('this device’s own keys in the key store (0576)', () => {
     expect(s.kept.get('settings-key')).toBe(ring);
 
     s.state.locked = false;
-    expect(hex((await signingKey()).secretKey)).toBe(hex(signing.secretKey));
-    expect(hex((await boxKeys()).secretKey)).toBe(hex(boxNow.secretKey));
+    expect(hex((await signingKey()).publicKey)).toBe(hex(signing.publicKey));
+    expect(hex((await boxKeys()).publicKey)).toBe(hex(boxNow.publicKey));
     expect((await sealKeys()).map(hex)).toEqual(['ef'.repeat(32), '01'.repeat(32)]);
     // Read once, held: the store is not asked again for a key it gave.
     const gets = s.state.gets;
@@ -163,7 +176,7 @@ describe('this device’s own keys in the key store (0576)', () => {
     writeFileSync(signingFile(), JSON.stringify({ publicKey: hex(gone.publicKey), keyStore: `signing/${hex(gone.publicKey)}` }));
     const made = await signingKey();
     expect(hex(made.publicKey)).not.toBe(hex(gone.publicKey));
-    expect(s.kept.get(`signing/${hex(made.publicKey)}`)).toBe(hex(made.secretKey));
+    expect(secretOf(made, s.kept.get(`signing/${hex(made.publicKey)}`))).toBe(true);
     expect(readdirSync(dir).filter((n) => n.startsWith('signing.json.replaced-'))).toHaveLength(1);
   });
 
@@ -183,13 +196,13 @@ describe('this device’s own keys in the key store (0576)', () => {
     const key = await ensureSealKey();
     // pnpm dev's host: the same Keychain (0575), but no app.
     identityUnderApp(false);
-    expect(hex((await signingKey()).secretKey)).toBe(hex(signing.secretKey));
+    expect(hex((await signingKey()).publicKey)).toBe(hex(signing.publicKey));
     const next = await newSealKey();
     expect(onFile(sealKeyFile())).not.toHaveProperty('current');
     expect(JSON.parse(app.kept.get('settings-key')!)).toEqual({ current: hex(next), before: [hex(key)] });
     // A box key made here stays in its file.
     const box = await boxKeys();
-    expect(onFile(boxFile()).secretKey).toBe(hex(box.secretKey));
+    expect(secretOf(box, onFile(boxFile()).secretKey)).toBe(true);
   });
 
   it('takes the store’s items out with their files: signing out, signing in again, a recovery, a device vouched for', async () => {
@@ -206,7 +219,7 @@ describe('this device’s own keys in the key store (0576)', () => {
     const second = await signingKey();
     expect(hex(second.publicKey)).not.toBe(hex(first.publicKey));
     expect(s.kept.has(`signing/${hex(first.publicKey)}`)).toBe(false);
-    expect(s.kept.get(`signing/${hex(second.publicKey)}`)).toBe(hex(second.secretKey));
+    expect(secretOf(second, s.kept.get(`signing/${hex(second.publicKey)}`))).toBe(true);
 
     // Recovered here: this device's signing key made anew, the old one's item gone.
     await recoverPerson((await recoveryLine())!, []);
@@ -231,7 +244,7 @@ describe('this device’s own keys in the key store (0576)', () => {
     const holder = await createPerson('Ada', join(mkdtempSync(join(tmpdir(), 'kuraa-holder-')), 'person.json'));
     await keepVouched(vouchFor(holder, hex(asked.key.publicKey)), asked);
     expect(onFile(signingFile())).toEqual({ publicKey: hex(asked.key.publicKey), keyStore: `signing/${hex(asked.key.publicKey)}`, format: 1 });
-    expect(s.kept.get(`signing/${hex(asked.key.publicKey)}`)).toBe(hex(asked.key.secretKey));
+    expect(secretOf(asked.key, s.kept.get(`signing/${hex(asked.key.publicKey)}`))).toBe(true);
     expect(s.kept.has(`signing/${hex(had.publicKey)}`)).toBe(false);
   });
 
@@ -248,7 +261,7 @@ describe('this device’s own keys in the key store (0576)', () => {
     expect(s.kept.has('people/grace/settings-key')).toBe(true);
     await deleteKeys(graceFile);
     expect([...s.kept.keys()].sort()).toEqual(['settings-key', `signing/${hex(ada.publicKey)}`].sort());
-    expect(readFileSync(signingFile(), 'utf8')).not.toContain(hex(ada.secretKey));
+    expect(readFileSync(signingFile(), 'utf8')).not.toContain(s.kept.get(`signing/${hex(ada.publicKey)}`)!);
   });
 
   // A workspace's device key (0696 step 2): in its repository, named after the person whose device it is.

@@ -12,6 +12,7 @@ import { identityKeyOf, statementNumber, type Person, type Vouched } from './per
 import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import { ownWrapped, person0, type Who } from './who.js';
+import type { SigningKey } from '../signer.js';
 
 /** What a record of a key made here carries besides its kind and subject (Identity.decide). */
 type Said = { held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; policyHeads?: string[]; lost?: true; writer?: string };
@@ -56,7 +57,7 @@ export class KeyRecords {
    * Say, in this workspace, that this device's commits are signed with this key: its binding (0713), signed by the key.
    * Again where the key, the device's name or its log changes, or where the one said is from before bindings were numbered.
    */
-  async signsWith(key: KeyPair): Promise<void> {
+  async signsWith(key: SigningKey): Promise<void> {
     if (!(await this.ctx.workspace())) return;
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
     const name = await this.ctx.deviceName();

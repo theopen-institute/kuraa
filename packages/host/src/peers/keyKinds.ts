@@ -11,7 +11,7 @@ import { p256 } from '@noble/curves/nist.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { isSignature } from './shapes.js';
-import { sign } from '../signer.js';
+import { sign, type SigningKey } from '../signer.js';
 
 /** A P-256 key kept in software (signer.ts, which signs with it as with any identity's key). */
 export { p256Signer } from '../signer.js';
@@ -50,7 +50,7 @@ export interface Signer {
 }
 
 /** An Ed25519 key pair as a signer. */
-export const edSigner = (pair: { publicKey: Buffer; secretKey: Buffer }): Signer => ({
+export const edSigner = (pair: SigningKey): Signer => ({
   publicKey: pair.publicKey.toString('hex'),
   sign: (m) => sign('identity', pair, Buffer.from(m)),
 });

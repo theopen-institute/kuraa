@@ -159,8 +159,11 @@ to its owner and its admins, each in a card of its own:
   password, TLS from the start). **Send a test mail** tries the mail server saved. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
 - **How it stands**: the release it runs, since when, its free disk, and each workspace it holds (devices connected,
-  when work last came in, its size), with **Let go…** for its owner, as `server remove` there: the server is still one
-  of the workspace's members until the workspace's owner takes it out.
+  when work last came in, its size; or, one it is not in, why: opening, could not open and why, waiting for a member's
+  device to let it in, or taken out), with **Let go…** for its owner, as `server remove` there, its copy deleted: the
+  server is still one of the workspace's members until the workspace's owner takes it out. A server holds a workspace
+  once: a second copy of one it is in, not in itself, it lets go of within the minute
+  ([0783](../decisions/0783-a-server-holds-a-workspace-once-and-says-why-not-in.md)).
 - **The last changes** to its settings, by whom and which (never what to).
 - **People with accounts**, where accounts are on: each account and invitation, with **Add a person…** for its
   owner (below).

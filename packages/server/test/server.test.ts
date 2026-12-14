@@ -326,6 +326,50 @@ describe('a server, run from its folder (0099)', () => {
     expect(devices.length).toBe(1);
   });
 
+  it('takes away a join cut short of a workspace it holds already, not taking it up beside it (0783)', async () => {
+    const a = await owner();
+    const data = tmp('data');
+    const s = await server(data);
+    const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
+    await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'in');
+    await s.close();
+    running.splice(running.indexOf(s), 1);
+    // A copy of the same workspace the list does not name, its link noted: as a second join of it cut short leaves.
+    execFileSync('cp', ['-R', w.path, join(data, 'workspaces', 'shared-workspace-9')]);
+    await server(data);
+    await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'in again');
+    expect(existsSync(join(data, 'workspaces', 'shared-workspace-9'))).toBe(false);
+    expect((await listServer(data)).map((x) => x.id)).toEqual([w.id]);
+  });
+
+  it('lets go of a second copy of a workspace, not in it, beside the one that is; and says why one is not in (0783)', async () => {
+    const a = await owner();
+    const data = tmp('data');
+    const s = await server(data);
+    const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
+    await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'in');
+    await s.close();
+    running.splice(running.indexOf(s), 1);
+    // A second copy listed, which cannot open (its sync's state a file, its repository and settings kept), listed
+    // first, as the older.
+    const second = join(data, 'workspaces', 'shared-workspace-9');
+    execFileSync('cp', ['-R', w.path, second]);
+    rmSync(join(second, '.git', 'kuraa'), { recursive: true, force: true });
+    writeFileSync(join(second, '.git', 'kuraa'), '');
+    const list = join(data, 'workspaces', '.kuraa-workspaces.json');
+    const entries = JSON.parse(readFileSync(list, 'utf8')) as { id: string; dir: string }[];
+    writeFileSync(list, JSON.stringify([{ ...entries[0], id: 'shared-workspace-9', dir: second }, ...entries]));
+    const t = await server(data);
+    await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'in again');
+    const stands = (await statusServer(data)).workspaces.find((x) => x.id === 'shared-workspace-9');
+    expect(stands?.in).toBe(false);
+    expect(stands?.error ?? (stands?.opening ? 'opening' : undefined)).toBeTruthy();
+    await until(async () => !(await statusServer(data)).workspaces.find((x) => x.id === 'shared-workspace-9')?.opening, 20_000, 'opened, or not');
+    await t.sweep();
+    expect((await listServer(data)).map((x) => x.id)).toEqual([w.id]);
+    expect(existsSync(second)).toBe(false);
+  });
+
   it('joins with a workspace listed whose folder is gone: that one listed with why, the join not held up by it (0151)', async () => {
     const [a, b] = [await owner(), await owner()];
     const data = tmp('data');

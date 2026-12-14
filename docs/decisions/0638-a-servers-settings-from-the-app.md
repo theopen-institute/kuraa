@@ -5,7 +5,7 @@ area: servers
 # 0638 · A server's settings from the app: shown to its owner and admins, changed by its owner, the command line winning
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0722](0722-settings-in-parts-under-headings.md).
+> Changed by [0722](0722-settings-in-parts-under-headings.md) and [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md).
 <!-- /made -->
 
 > Builds on [0451](0451-a-servers-owner-and-admins.md) (a server's owner and admins, asked over the DHT as their

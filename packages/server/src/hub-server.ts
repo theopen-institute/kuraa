@@ -103,12 +103,21 @@ export class ServerPart implements ServerRole {
   private async recover(): Promise<void> {
     const root = this.hub.root();
     const listed = new Set(this.hub.entries().map((e) => resolve(e.dir)));
+    // The workspaces its list holds (0783): a folder a join cut short, of one of them, is not taken up beside it.
+    let held: Set<string> | null = null;
+    const heldIds = async () => (held ??= new Set((await Promise.all(this.hub.entries().map((e) => this.workspaceOf(e)))).filter((x): x is string => !!x)));
     let changed = false;
     for (const name of await readdir(root).catch(() => [] as string[])) {
       const dir = join(root, name);
       if (name.startsWith('.') || listed.has(resolve(dir)) || !(await lstat(dir).catch(() => null))?.isDirectory()) continue;
       await this.clearLocks(dir);
       const head = ((await repositoryAt(dir).commitAt('HEAD')) ?? '');
+      const workspace = head ? await repositoryAt(dir).setting('kuraa.workspace').catch(() => null) : null;
+      if (workspace && (await heldIds()).has(workspace)) {
+        await rm(dir, { recursive: true, force: true }).catch((e: Error) => this.hub.log(`[${name}] could not remove what a join cut short left: ${e.message}`));
+        this.hub.log(`[${name}] a join cut short, of a workspace held here already: taken away`);
+        continue;
+      }
       if (head && existsSync(join(dir, '.git', 'kuraa', 'joined-link')) && /^[a-z0-9-]+$/.test(name) && (await sharedWorkspace(dir))) {
         this.hub.add({ id: name, name: (await readWorkspaceName(dir)) ?? 'Shared workspace', dir, added: new Date().toISOString() });
         this.hub.log(`[${name}] a join cut short after its copy: taken up`);
@@ -232,11 +241,19 @@ export class ServerPart implements ServerRole {
    * from one, and how much room its folder takes.
    */
   /** Each workspace it holds: its members, latest work and size (`server status`, and its owner's app: 0638). */
-  async status(): Promise<{ id: string; name: string; in: boolean; out?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[]> {
+  // Not in, and not out: opening, could not open (why), or open and waiting to be let in (0783), each said as it is.
+  async status(): Promise<{ id: string; name: string; in: boolean; out?: string; opening?: boolean; error?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[]> {
     return Promise.all((await this.listing()).map(async (w) => {
       const m = await this.members(w.id);
-      return { id: w.id, name: w.name, in: w.in, ...(w.out ? { out: w.out } : {}), online: m.online, devices: m.devices, lastBrought: m.brought, bytes: await this.sizeOf(w.path) };
+      return { id: w.id, name: w.name, in: w.in, ...(w.out ? { out: w.out } : {}), ...(w.opening ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}), online: m.online, devices: m.devices, lastBrought: m.brought, bytes: await this.sizeOf(w.path) };
     }));
+  }
+
+  /** A workspace's own id, of a copy on the list: as its devices have it where it is open, else its repository's settings. */
+  private async workspaceOf(e: HubEntry): Promise<string | null> {
+    const open = this.hub.peersOf(e.id)?.node.ws.id;
+    if (open) return open;
+    return existsSync(e.dir) ? ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? null) : null;
   }
 
   /**
@@ -330,6 +347,7 @@ export class ServerPart implements ServerRole {
   async sweep(now = Date.now()): Promise<void> {
     const keep = this.o.keepRemovedMs ?? 7 * 24 * 3600_000;
     let changed = false;
+    await this.secondCopies();
     for (const e of [...this.hub.entries()]) {
       if (this.hub.opening(e.id)) continue;
       const out = await this.outOf(e.id);
@@ -356,6 +374,24 @@ export class ServerPart implements ServerRole {
       }
     }
     if (changed) await this.hub.save();
+  }
+
+  /**
+   * A second copy of a workspace (0783): one not in it, and not opening, where another copy on the list is in it, let
+   * go of, its folder deleted. The one in it holds all the other could; listed beside it, the two read as one workspace
+   * twice, the one not in it waiting on nothing.
+   */
+  private async secondCopies(): Promise<void> {
+    const listed = await this.listing();
+    const ids = new Map(await Promise.all(this.hub.entries().map(async (e) => [e.id, await this.workspaceOf(e)] as const)));
+    const inIt = new Set(listed.filter((w) => w.in).map((w) => ids.get(w.id)).filter((x): x is string => !!x));
+    for (const w of listed) {
+      const workspace = ids.get(w.id);
+      if (w.in || w.out || w.opening || !workspace || !inIt.has(workspace)) continue;
+      await this.hub.remove(w.id);
+      await rm(w.path, { recursive: true, force: true, maxRetries: 5 }).catch((err: Error) => this.hub.log(`[${w.id}] could not delete its folder: ${err.message}`));
+      this.hub.log(`[${w.id}] a second copy of ${w.name}, not in it, beside the one that is: let go of, its folder deleted`);
+    }
   }
 }
 

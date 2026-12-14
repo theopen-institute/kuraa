@@ -17,6 +17,7 @@ import { vouchFor } from '../../host/src/peers/person.js';
 import { askServer, type AddRequest } from '../../host/src/peers/serverAdd.js';
 import { boxKeys, openSealedTo, xwingKeys } from '../../host/src/boxKey.js';
 import { serverAt } from '../../host/src/serverDevice.js';
+import { readXwingStatement } from '../../host/src/peers/xwingNamed.js';
 import { joinServer, startServer, type RunCode, type RunningServer } from '../src/index.js';
 import { hashText } from '../../kernel/src/index.js';
 import { codeFeatures, codeManifests } from '@kuraa-writer/run-components';
@@ -91,7 +92,7 @@ async function desktop(name: string, invitation?: string, features?: { features:
   const was = process.env.KURAA_PERSON;
   process.env.KURAA_PERSON = file;
   try {
-    const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person }, ...(features ? { features: features.features as never, manifests: features.manifests as never } : {}) });
+    const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person, unsealed: true }, ...(features ? { features: features.features as never, manifests: features.manifests as never } : {}) });
     running.push(h);
     await h.host.peersForInvites();
     return { h, person, file, signing };
@@ -288,6 +289,9 @@ describe('a server’s web side (0170)', () => {
     expect(keyFile('signing.json')).toMatchObject({ publicKey: serverDeviceKey, keyStore: `seat/${serverDevice}/signing/${serverDeviceKey}` });
     expect(keyFile('signing.json').secretKey).toBeUndefined();
     expect(keyFile('box.json').secretKey).toBeUndefined();
+    // Its X-Wing key too, made with the others and named as it was made (0779): sealed as they are.
+    expect(keyFile('xwing.json').secretKey).toBeUndefined();
+    expect(keyFile('xwing.json').keyStore).toMatch(new RegExp(`^seat/${serverDevice}/`));
     const devices = readdirSync(join(serverDeviceDir, 'devices'));
     expect(devices.length).toBeGreaterThan(0);
     for (const f of devices) expect(keyFile(join('devices', f)).secretKey).toBeUndefined();
@@ -517,6 +521,13 @@ describe('a server keeping accounts (0611, 0643)', () => {
     expect(signedIn.status).toBe(200);
     expect(signedIn.body).toMatchObject({ state: 'account', name: 'Cy', credential: browser.passkeys.credentials[0]!.id.toString('base64url') });
     expect(mails.at(-1)!.subject).toBe('A browser signed in to your account on Test server');
+    // Its X-Wing key named by the identity the server keeps, in the same act that vouches for it (0779).
+    {
+      const id = s.web!.serverDevices.byPerson(cy.id)!.id;
+      const xwingPublic = (JSON.parse(readFileSync(join(s.data, 'server-devices', id, 'xwing.json'), 'utf8')) as { publicKey: string }).publicKey;
+      const named = readXwingStatement(JSON.parse(readFileSync(join(s.data, 'server-devices', id, 'xwing-named.json'), 'utf8')));
+      expect(named).toMatchObject({ key: await s.web!.serverDevices.signingKey(id), person: cy.id, xwing: xwingPublic });
+    }
     expect((await browser.call('/')).status).toBe(200);
     // Signed out, the same passkey signs in to her place as any server device's passkey.
     browser.cookie = '';

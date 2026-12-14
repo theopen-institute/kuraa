@@ -13,10 +13,11 @@
 // again**, which makes the losing change after both. A workspace from before
 // 0066 says it must be founded again, with the button for whoever may.
 //
-// How the workspace is read, first under Permissions (0073, step 5): the owner and
-// its servers reading everything (0110), or sealed, each file read by its readers
-// alone. The owner seals it here, and says whether they read everything as its
-// rule; readers say yes or no to whom their files propose (the owner, by it).
+// How the workspace is read, first under Permissions (0073, step 5): sealed, each
+// file read by its readers alone; or, made before 0778 and not yet sealed by its
+// owner's device (carries/workspace-sealed), the owner and its servers reading
+// everything (0110). The owner says whether they read everything as its rule;
+// readers say yes or no to whom their files propose (the owner, by it).
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, PeopleInfo, RulesInfo } from './api.js';
 import { S } from './strings.js';
@@ -69,14 +70,11 @@ const listed = computed(() => (rules.value?.permissions ?? []).filter((p) => p.p
 /** Who the whole workspace's permission names, where it names them in a way of its own (not the people chosen: 0508). */
 const setWords = computed(() => S.rules.by(rules.value?.permissions?.find((p) => p.path === '')?.write?.map(nameOf) ?? []));
 
-/** Whether you are the workspace's owner, who seals it and says whether they read everything (0073). */
+/** Whether you are the workspace's owner, who says whether they read everything (0073). */
 const youOwn = computed(() => !!people.value?.owner && people.value.people.some((p) => p.you && p.id === people.value!.owner));
 function reading(f: () => Promise<unknown>) {
   errorIn.value = 'reading';
   return act(f);
-}
-async function seal() {
-  if (await askConfirm(S.rules.sealAsk, S.rules.sealButton, true)) await reading(() => props.api.sealWorkspace());
 }
 async function ownerReads(e: Event) {
   const on = (e.target as HTMLInputElement).checked;
@@ -117,7 +115,6 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
     <!-- How it is read (0073, step 5): sealed or not; the owner's rule; what readers are asked. -->
     <div data-testid="reading">
       <p class="menu-facts" data-testid="reading-line">{{ people?.sealed ? S.rules.readingSealed : S.rules.readingOpen }}</p>
-      <div v-if="!people?.sealed && youOwn" class="menu-actions"><button type="button" :disabled="busy" data-testid="seal" @click="seal">{{ S.rules.seal }}</button></div>
       <template v-if="people?.sealed">
         <label v-if="youOwn" class="check" data-testid="owner-reads">
           <input type="checkbox" :checked="people.sealed.ownerReads" :disabled="busy" @change="ownerReads"> {{ S.rules.ownerReads }}<HelpTip :text="S.rules.ownerReadsAbout" :about="S.rules.ownerReads" />

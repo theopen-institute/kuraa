@@ -123,6 +123,17 @@ export class PolicyMaking {
     return id;
   }
 
+  /**
+   * Whether the workspace waits to be sealed by this device (0778, carries/workspace-sealed): its policy written down and
+   * followed, not sealed yet, and this device's person its owner. From the records alone: nothing made.
+   */
+  async maySeal(key: KeyPair): Promise<boolean> {
+    const policy = await this.ctx.policy();
+    if (!policy.founded || policy.waiting || policy.sealed) return false;
+    const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
+    return policy.isOwner(me);
+  }
+
   /** Seal the workspace (0073, *Decided* 15): the owner's word, said once. */
   async seal(key: KeyPair): Promise<void> {
     const policy = await this.ctx.policy();
@@ -184,11 +195,12 @@ export class PolicyMaking {
 
   /**
    * Write the policy down for a workspace just made (`fresh`): its genesis,
-   * naming this person its owner, and its start (found), pinned.
+   * naming this person its owner, and its start (found), pinned. Sealed from its start (0778), unless `unsealed` (your
+   * settings' store, not decided; a test's, trying the unsealed way while it is still there).
    */
-  async ensureGenesis(person: string, key: KeyPair, fresh: boolean): Promise<void> {
+  async ensureGenesis(person: string, key: KeyPair, fresh: boolean, o: { unsealed?: boolean } = {}): Promise<void> {
     if (!fresh || !(await this.ctx.workspace()) || (await this.ctx.pin())) return;
-    await this.found(person, key, firstState(person));
+    await this.found(person, key, o.unsealed ? firstState(person) : { ...firstState(person), sealed: true });
   }
 
   /**

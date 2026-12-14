@@ -104,6 +104,8 @@ export interface PeerOptions {
   tunnelAfterMs?: number;
   /** Spaces between readers' devices by their sealed packs alone (0073 step 3b, NodeOptions.spacesSealedOnly). */
   spacesSealedOnly?: boolean;
+  /** A workspace made here founded unsealed, and never sealed by the carry (NodeOptions.unsealed: your settings', a test's). */
+  unsealed?: boolean;
   /** The workspace's branches by sealed packs alone (0757, a test's: NodeOptions.branchesSealedOnly). */
   branchesSealedOnly?: boolean;
   /** The current content alone, not the full history: no carrying for others (0073 step 6, NodeOptions.currentContent). */
@@ -490,6 +492,7 @@ export class Peers {
       data: this.makeData !== null,
       spacesSealedOnly: this.opts.spacesSealedOnly,
       ...(this.opts.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
+      ...(this.opts.unsealed ? { unsealed: true } : {}),
       ...(this.opts.currentContent !== undefined ? { currentContent: this.opts.currentContent } : {}),
       ...deviceFor(this.opts, this.host.keys),
     };
@@ -719,6 +722,12 @@ export class Peers {
     } catch (e) {
       this.host.log(`peers: could not let go of the spaces held here: ${(e as Error).message}`);
     }
+  }
+
+  /** Whether this device would seal the workspace now, as its owner's (0778, carries/workspace-sealed): from the records alone. */
+  async maySeal(): Promise<boolean> {
+    if (this.opts.unsealed) return false;
+    return this.node.identity.maySeal(await this.node.signingKeyNow());
   }
 
   /** Seal the workspace (0073, *Decided* 15): the owner's word. */

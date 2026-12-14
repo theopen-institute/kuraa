@@ -11,6 +11,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { personKeys, readInviteLink, startHub, type Person, type RunningHub } from '../../host/test/kuraa-host.js';
 import { listServer, pairServer, peopleServer, startServer, type RunningServer } from '../src/index.js';
+import { readXwingStatement } from '@kuraa-writer/host';
 import { sentWithPrf, SoftAuthenticator } from './softAuthenticator.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -53,7 +54,7 @@ async function computer(ada: Person, name: string) {
   const h: RunningHub = await startHub({
     defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name,
     hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 } },
-    peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, signing: crypto.keyPair(), computer: name },
+    peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, signing: crypto.keyPair(), computer: name, unsealed: true },
     log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
   });
   running.push(h);
@@ -193,6 +194,11 @@ describe('your servers (0442)', () => {
     const vouched = await serverDevices.vouched(serverDevice.id);
     expect(vouched).toMatchObject({ id: ada.id, name: 'Ada' });
     expect(vouched!.held).toBeUndefined();
+    // Its X-Wing key named by her identity in the same act (0779), kept for it to say in each workspace.
+    const deviceDir = join(s.data, 'server-devices', serverDevice.id);
+    const xwingPublic = (JSON.parse(readFileSync(join(deviceDir, 'xwing.json'), 'utf8')) as { publicKey: string }).publicKey;
+    const named = readXwingStatement(JSON.parse(readFileSync(join(deviceDir, 'xwing-named.json'), 'utf8')));
+    expect(named).toMatchObject({ key: await serverDevices.deviceKey(ada.id), person: ada.id, personKey: ada.publicKey.toString('hex'), xwing: xwingPublic });
 
     // The link, opened in a browser: a passkey made there, which signs it in to her server device.
     const b = browserAt(s.origin);

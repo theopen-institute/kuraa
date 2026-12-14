@@ -14,6 +14,7 @@ import { askToBeYours, startNotesHost, type NotesHost } from '../src/notes-host.
 import { redeemPairing } from '../src/peers/pairing.js';
 import { createPerson, PersonKeys, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
 import { readDeviceRequest } from '../src/peers/holder.js';
+import { nameXwing, xwingNamedHere } from '../src/peers/xwingNamed.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -156,6 +157,7 @@ describe('the notes host (0601)', () => {
     await until(async () => (await notes!.peers!.node.identity.people()).some((p) => p.key === ada.id), 30_000, 'Ada in the app’s notes');
     // The app's words, typed in Kuraa (Settings › You › Add a device…), which vouches for the key they carry.
     const made = Promise.withResolvers<{ name: string }>();
+    const seen: { asked?: ReturnType<typeof readDeviceRequest> } = {};
     const shown = new Promise<string>((resolve) => {
       void askToBeYours(notes!, { file: boFile, name: 'notes', bootstrap: testnet.bootstrap as never, words: resolve }).then(made.resolve, made.reject);
     });
@@ -163,12 +165,18 @@ describe('the notes host (0601)', () => {
       bootstrap: testnet.bootstrap as never,
       ms: 20_000,
       respond: async (_kind, line) => {
-        // As a device, naming the box key its words carry (0702).
+        // As a device, naming the box key its words carry (0702), and its X-Wing key in the same act (0779), as the holder does.
         const r = readDeviceRequest(line);
-        return JSON.stringify({ vouched: vouchFor(ada, r.signing, ada.name, { box: r.box }) });
+        seen.asked = r;
+        const xwing = r.xwing ? nameXwing(ada, r.signing, r.xwing.xwing, r.xwing.proof) : undefined;
+        return JSON.stringify({ vouched: vouchFor(ada, r.signing, ada.name, { box: r.box }), ...(xwing ? { xwing } : {}) });
       },
     });
     expect(await made.promise).toEqual({ name: 'Ada' });
+    // The app asked with its X-Wing key, and keeps her identity's statement naming it, to say in its notes from the first.
+    const asked = seen.asked!;
+    expect(asked.xwing).toBeDefined();
+    expect(await xwingNamedHere(asked.signing, asked.xwing!.xwing, boFile)).toMatchObject({ person: ada.id, key: asked.signing });
     // Ada owns the notes now; the app keeps her identity's public half, Bo's put aside.
     expect((await kuraa.host.peers!.node.policy()).policy.isOwner(ada.id)).toBe(true);
     const now = (await readPerson(boFile))!;

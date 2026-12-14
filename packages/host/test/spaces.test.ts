@@ -67,7 +67,7 @@ async function workspace(features: HostFeature[] = [], timings: NonNullable<Para
   git(dir, 'commit', '-q', '-m', 'Initial');
   const signing = crypto.keyPair();
   const start = async () => {
-    const h = await startHost({ dir, features, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person: ada } });
+    const h = await startHost({ dir, features, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person: ada, unsealed: true } });
     hosts.push(h);
     return h;
   };

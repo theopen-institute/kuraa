@@ -32,7 +32,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@kuraa-writer/run-components';
-import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, logGoesOn, moveCredentialsToStore, newBoxKeys, readVouched, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type KeyPair, type SecretPair, type PeerOptions, type RunningHub, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
+import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, keepXwingKeys, keepXwingNamed, logGoesOn, moveCredentialsToStore, newBoxKeys, newXwingKeys, readVouched, readXwingStatement, xwingKeys, xwingWord, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type SecretPair, type PeerOptions, type RunningHub, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
@@ -189,7 +189,7 @@ export class ServerDevices {
    */
   private readonly lists = new Map<string, Promise<readonly unknown[]>>();
   /** Keys for server devices not yet made, by person (0702: asked for before their identity's word for it comes), with their box keys. */
-  private readonly pendingDevices = new Map<string, { key: SecretPair; box: BoxKeys; at: number }>();
+  private readonly pendingDevices = new Map<string, { key: SecretPair; box: BoxKeys; xwing: BoxKeys; at: number }>();
   /** New server devices' vault keys (0709), kept a while for the first passkey their person makes, which wraps it. */
   private readonly fresh = new Map<string, { vault: Buffer; at: number }>();
   /** Running server devices' vault keys, which seal their copy as they stop (0073, step 4b). */
@@ -313,6 +313,7 @@ export class ServerDevices {
     try {
       await serverDeviceKey(join(dir, 'signing.json'));
       await boxKeys(join(dir, 'person.json'));
+      await xwingKeys(join(dir, 'person.json'));
       for (const n of (await readdir(join(dir, 'devices')).catch(() => [] as string[])).filter((x) => x.endsWith('.json'))) await serverDeviceKey(join(dir, 'devices', n));
       await moveCredentialsToStore(join(dir, 'credentials'));
     } finally {
@@ -548,9 +549,10 @@ export class ServerDevices {
    * for its key. Made, with `pending` as its key, if they have none; else its vouch
    * is replaced (their name, or their identity's key, changed). Running, it is
    * started again, to say so in each workspace. `you`: their settings' store, as their computer gave it (0384), for the
-   * server device to take from it; kept until approved again with another.
+   * server device to take from it; kept until approved again with another. `xwing`: its X-Wing key as their identity named
+   * it in the same act (0779), kept for it to say in each workspace, where it names the key kept for it (deviceXwing).
    */
-  async approve(v: Vouched, you: YouSource | null = null): Promise<ServerDeviceEntry> {
+  async approve(v: Vouched, you: YouSource | null = null, xwing?: unknown): Promise<ServerDeviceEntry> {
     const e = await this.inTurn(LIST, async () => {
       let e = this.byPerson(v.id);
       // Its keys: the server device's, or those kept for it a while (deviceKey, deviceBox), which its person's word names.
@@ -571,6 +573,12 @@ export class ServerDevices {
         await writeServerDeviceVault(this.dir(e.id), made.file);
         await writePrivate(join(this.dir(e.id), 'signing.json'), JSON.stringify({ publicKey: key, secretKey: asked!.key.secretKey.toString('hex') }));
         await keepBoxKeys(join(this.dir(e.id), 'person.json'), asked!.box);
+        // Its X-Wing key too (0779), and its person's statement naming it where they gave one for it: said from the first.
+        await keepXwingKeys(join(this.dir(e.id), 'person.json'), asked!.xwing);
+        const named = xwing === undefined ? null : readXwingStatement(xwing);
+        if (named && named.key === key && named.person === v.id && named.personKey === checked.vouched.personKey && named.xwing === asked!.xwing.publicKey.toString('hex')) {
+          await keepXwingNamed(named, join(this.dir(e.id), 'person.json'));
+        }
         await this.sealKeys(e.id, made.vault);
         this.fresh.set(e.id, { vault: made.vault, at: Date.now() });
         this.pendingDevices.delete(v.id);
@@ -603,14 +611,26 @@ export class ServerDevices {
     return e ? this.boxKey(e.id) : this.pendingFor(person).box.publicKey.toString('hex');
   }
 
+  /**
+   * The X-Wing key of the server device `deviceKey` names, with that key's word for it (0779), for their identity to name
+   * in the act that vouches for it: only for one not yet made, whose keys are here in the clear for a while. One made
+   * already says its own in its person's settings, named in a later act (0755).
+   */
+  deviceXwing(person: string): { xwing: string; xwingProof: string } | Record<string, never> {
+    if (this.byPerson(person)) return {};
+    const p = this.pendingFor(person);
+    const xwing = p.xwing.publicKey.toString('hex');
+    return { xwing, xwingProof: xwingWord(p.key, xwing) };
+  }
+
   /** The keys kept a while for a person's server device not yet made. */
-  private pendingFor(person: string): { key: KeyPair; box: BoxKeys; at: number } {
+  private pendingFor(person: string): { key: SecretPair; box: BoxKeys; xwing: BoxKeys; at: number } {
     const now = Date.now();
     for (const [k, p] of this.pendingDevices) if (now - p.at > DEVICE_KEY_MS) this.pendingDevices.delete(k);
     let p = this.pendingDevices.get(person);
     if (!p) {
       if (this.pendingDevices.size >= 1000) this.pendingDevices.delete(this.pendingDevices.keys().next().value!);
-      p = { key: crypto.keyPair(), box: newBoxKeys(), at: now };
+      p = { key: crypto.keyPair(), box: newBoxKeys(), xwing: newXwingKeys(), at: now };
       this.pendingDevices.set(person, p);
     }
     return p;
@@ -619,9 +639,9 @@ export class ServerDevices {
   /**
    * This server made one of `person`'s devices (0702), by their identity's word for the key `deviceKey` gave: a word
    * unmarked (a device of theirs, as their phone is, never held), for their identity alone. Their server device made with it, or
-   * its word replaced; `you`: their settings' store to take (0384).
+   * its word replaced; `you`: their settings' store to take (0384); `xwing`: its X-Wing key as their identity named it (0779).
    */
-  async makeDevice(person: string, given: unknown, you: unknown): Promise<ServerDeviceEntry> {
+  async makeDevice(person: string, given: unknown, you: unknown, xwing?: unknown): Promise<ServerDeviceEntry> {
     const e = this.byPerson(person);
     const pending = e ? null : this.pendingDevices.get(person);
     if (!e && (!pending || Date.now() - pending.at > DEVICE_KEY_MS)) throw new Error('This was asked too long ago: start again');
@@ -631,7 +651,7 @@ export class ServerDevices {
     if ('why' in checked) throw new Error(checked.why);
     // As a device, naming its box key (0702), never held.
     if (checked.vouched.held || checked.vouched.box !== box || checked.vouched.id !== person) throw new Error('Your identity’s word for this server cannot be read: update Kuraa on the device that holds your identity, and start again');
-    return this.approve(checked.vouched, forServerDevice(you));
+    return this.approve(checked.vouched, forServerDevice(you), xwing);
   }
 
   /** Their identity's word for the server device's key. */

@@ -38,6 +38,8 @@ export interface SelfContext {
   keys(): PersonKeys;
   /** The commits this device's branches and spaces are at (tips.ts). */
   branchTips(): Promise<string[]>;
+  /** A workspace made here founded unsealed (NodeOptions.unsealed: your settings' store, a test's). */
+  unsealed(): boolean;
 }
 
 export class Self {
@@ -129,7 +131,7 @@ export class Self {
     const me = await this.me();
     if (!me) return;
     try {
-      await this.ctx.identity.ensureGenesis(me.id, await this.signingKeyNow(), fresh);
+      await this.ctx.identity.ensureGenesis(me.id, await this.signingKeyNow(), fresh, { unsealed: this.ctx.unsealed() });
     } catch (e) {
       this.ctx.log(`peers: could not write the workspace's policy down: ${(e as Error).message}`);
     }

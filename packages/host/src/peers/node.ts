@@ -116,6 +116,12 @@ export interface NodeOptions extends DeviceFor {
    */
   branchesSealedOnly?: boolean;
   /**
+   * A workspace made here founded unsealed, as before 0778, and never sealed by the carry (carries/workspace-sealed):
+   * your settings' store's (whether it is sealed is not decided, 0778), and a test's, trying what an unsealed workspace
+   * still does until the unsealed way goes (0073, *Decided* 15).
+   */
+  unsealed?: boolean;
+  /**
    * Whether this device keeps the current content alone, not the full history (0073, step 6): it carries nothing for
    * others in a sealed workspace, and lets go of past versions of large files (0756). Default: as the device's setting
    * says (Settings › Host, `pastVersions`; unset, the full history, on every device: 0756).
@@ -157,7 +163,7 @@ export interface NodeOptions extends DeviceFor {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'currentContent'> & DeviceFor;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'currentContent'> & DeviceFor;
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -426,6 +432,7 @@ export class PeerNode {
       revokedFile: () => this.o.revokedFile,
       keys: () => this.o.keys,
       branchTips: () => this.branchTips(),
+      unsealed: () => !!this.o.unsealed,
     });
     // Letting a device in, and what it reaches of this node.
     this.admission = new Admission({
@@ -728,10 +735,7 @@ export class PeerNode {
       tellPresence: () => this.reaching.tellPresence(),
       sayAlso: (link) => this.sayAlso(link),
       refsMissed: (link) => void this.refsMissed(link).catch((e: Error) => this.logUnlessClosing(e)),
-      sayKeys: (link) => {
-        void this.spaceKeys.say(link).catch((e: Error) => this.logUnlessClosing(e));
-        void this.sealedPacks.say(link).catch((e: Error) => this.logUnlessClosing(e));
-      },
+      sayKeys: (link) => this.sayKeys(link),
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
@@ -760,7 +764,9 @@ export class PeerNode {
       identity: this.identity,
       keyring: this.spaceKeys,
       personOfDevice: (device) => this.access.personOfDevice(device),
-      links: () => [...this.links.values()].filter((l) => l.accepted && !l.closed),
+      // Not a device held back (0670): nothing of this device's own, sealed or not, until another shows it in.
+      links: () => [...this.links.values()].filter((l) => l.accepted && !l.closed && !this.heldBack(l.key)),
+      heldBack: (device) => this.heldBack(device),
       signingKeyNow: () => this.signingKeyNow(),
       closing: () => this.closing,
       log: (m) => this.o.log(m),
@@ -1469,10 +1475,22 @@ export class PeerNode {
       if (l?.accepted && !l.closed) {
         this.refsUnsaid.add(l);
         void this.refsMissed(l).catch((e: Error) => this.logUnlessClosing(e));
+        // And, in a sealed workspace, the space keys and pack logs held from it meanwhile (sayKeys).
+        this.sayKeys(l);
         this.events.heldIn?.(l);
       }
     }
     await this.identity.setHeldBack([...this.held]);
+  }
+
+  /**
+   * Say a device's space keys and pack logs (0073): none to a device held back (0670), whose work could carry this
+   * device's to it unseen by plain git's hold (transfer.ts); said once another device shows it in (confirmHeld).
+   */
+  private sayKeys(link: PeerLink): void {
+    if (this.heldBack(link.key)) return;
+    void this.spaceKeys.say(link).catch((e: Error) => this.logUnlessClosing(e));
+    void this.sealedPacks.say(link).catch((e: Error) => this.logUnlessClosing(e));
   }
 
   /**

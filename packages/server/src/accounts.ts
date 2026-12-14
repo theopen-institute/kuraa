@@ -28,7 +28,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type XwingStatement, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
@@ -1172,8 +1172,8 @@ export class Accounts {
    * identity held here vouches for the server device's key, as the holder does for any device of its person's (0702).
    * `serverDeviceFor` says the server device's key for the person.
    */
-  async vouchServerDevice(account: Account, unlocked: Unlocked, serverDeviceFor: (person: string) => Promise<{ key: string; box: string }>, kept?: Vouched | null): Promise<{ vouched: Vouched; you?: unknown }> {
-    const { key: serverDevice, box } = await serverDeviceFor(account.person);
+  async vouchServerDevice(account: Account, unlocked: Unlocked, serverDeviceFor: (person: string) => Promise<{ key: string; box: string; xwing?: string; xwingProof?: string }>, kept?: Vouched | null): Promise<{ vouched: Vouched; you?: unknown; xwing?: XwingStatement }> {
+    const { key: serverDevice, box, xwing: x, xwingProof } = await serverDeviceFor(account.person);
     const secret = unlocked.secret;
     const personKey = secret.subarray(32).toString('hex');
     // As a device, naming the server device's box key (0702), numbered (0713): the one it has kept where nothing in it changed, so
@@ -1183,7 +1183,11 @@ export class Accounts {
     const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(serverDevice, account.person, account.name, box, undefined, undefined, n)), box, n };
     await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
       `A browser signed in to ${this.o.name} with your account, to your workspaces there.\n\nIf it was not you, remove the browser from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);
-    return { vouched, ...(account.you ? { you: account.you } : {}) };
+    // Its X-Wing key named in the same act, where one not yet made gave one with its key's word for it (0779).
+    const xwing = x && xwingProof && xwingWordHolds(serverDevice, x, xwingProof)
+      ? nameXwing({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, serverDevice, x, xwingProof)
+      : undefined;
+    return { vouched, ...(account.you ? { you: account.you } : {}), ...(xwing ? { xwing } : {}) };
   }
 
   /**

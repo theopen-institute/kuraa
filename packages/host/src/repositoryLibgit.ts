@@ -1649,12 +1649,9 @@ function limitedTo(paths: string[] | undefined): Pick<StatusOptions, 'pathspecs'
  * Each file's path and status, libgit2's list of them freed before this returns (0404): `statusList`, Kuraa's addition
  * to es-git. Not `statuses`, whose list (two diffs, 32 KB or more however few the files) waits for its `Statuses` to be
  * collected, and in the host's libgit2 thread was found never to be: about 35 MB an hour kept, a list each few seconds.
- * `statuses` where the es-git loaded has no `statusList` yet (a build from before it, as a checkout keeps until its
- * install fetches the pin again).
  */
 function statusList(repo: EsRepository, options: StatusOptions): { path: string; status: EsStatus }[] {
-  if (typeof repo.statusList === 'function') return repo.statusList(options);
-  return [...repo.statuses(options).iter()].map((s) => ({ path: s.path(), status: s.status() }));
+  return repo.statusList(options);
 }
 
 /** A path as the workspace names it: `/`-separated, no `./` before nor `/` after; the whole workspace ''. */

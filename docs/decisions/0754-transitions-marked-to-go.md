@@ -80,7 +80,8 @@ hold only a transition's code are marked too, and go with it. A carry is marked 
    *Marked.* Those due already, or dead since 0.29.0 (no device older than protocol 24 syncs), go in branches of their
    own by area: peers below protocol 24, settings keys from before 0454 and 0298, the device's leftovers (an identity
    file from before logs refused, not read as none), browser storage and older hosts, the server's self-update, and the
-   release's scripts with a release. What is kept for good is left unmarked (below).
+   release's scripts with a release. What is kept for good is left unmarked (below). *Dropped: peers, settings keys,
+   the device's leftovers.*
 
 ## Not marked
 

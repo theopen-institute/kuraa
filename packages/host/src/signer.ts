@@ -8,10 +8,11 @@
 //
 // The signer apart from the host (step 2: the desktop app's; step 3: the program a server's host is started by) is the
 // one it was started with, said in its environment (signerPipe.ts); else the one inside it.
-import { InHostSigner, SignRefused, type BlockSeal, type KeyKind, type Role, type SignerBackend } from './signerCore.js';
+import { InHostSigner, SignRefused, XWING_PUBLIC, type BlockSeal, type KeyKind, type Role, type SignerBackend } from './signerCore.js';
 import { signerGiven } from './signerPipe.js';
 
 export { epochId, p256Signer, refusal, SignRefused, type BlockSeal, type KeyKind, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
+export { isXwing, XWING_SEAL, xwingSeal } from './signerCore.js';
 export { SignerGone } from './signerPipe.js';
 
 let backend: SignerBackend = (globalThis.process?.env ? signerGiven(globalThis.process.env) : null) ?? new InHostSigner();
@@ -70,7 +71,7 @@ export function sign(role: Role, key: SigningKey, message: Buffer | string): Buf
 export const signHex = (role: Role, key: SigningKey, message: Buffer | string): string => sign(role, key, message).toString('hex');
 
 /** What was sealed to a box key (libsodium's sealed box), opened by it: null where it does not open. */
-export const openSealed = (box: SigningKey, sealed: Buffer): Buffer | null => backend.open(keyName('box', box), sealed);
+export const openSealed = (box: SigningKey, sealed: Buffer): Buffer | null => backend.open(keyName(box.publicKey.length === XWING_PUBLIC ? 'xwing' : 'box', box), sealed);
 
 /** A space's epoch key as the host knows it: the epoch's name alone, its key held by the signer. */
 export type EpochKey = string & { readonly epochKey: unique symbol };

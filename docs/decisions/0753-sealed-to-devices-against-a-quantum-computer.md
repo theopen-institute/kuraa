@@ -85,6 +85,12 @@ In 0.30, with 0073's steps 5 and 6: PROTOCOL 26 is not released yet, so the new 
    naming it, read where box keys are (who.ts); a device's request carrying it; the holder's own stated at once; an act
    (`keys`) confirming the others, its words in both signers; Settings › You's line; the backup key's X-Wing half, named
    at inception and recovery.
+   - **2a, the key made and kept.** *Built.* `xwingKeys()` (boxKey.ts), in `xwing.json` beside `box.json`: in the
+     app's key store, made and held by its signer, where the store holds X-Wing keys (`platform.keyStore` 1.3, the
+     desktop app), named `xwing/` and the key's first 64 hex digits, as the whole (2,432) is longer than some stores
+     take a name; by the signer program in its file on a server; elsewhere as box keys were kept before 0743, its
+     secret read by the host and given to the signer. That is the iPhone's for now: its store stays at 1.2, as its
+     signer's C functions take keys of 64 hex digits, and there the host and signer are one process already.
 3. **Lockboxes:** `xwing-1` where named; carriers keep and pass on epochs and `xwing-1` lockboxes.
 4. **Your settings key and a server device's vault:** `xwing-1` where named.
 5. **Said:** the wiki's Keys and codes, and 0073's limit marked as lifted.

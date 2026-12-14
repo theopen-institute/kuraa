@@ -6,6 +6,7 @@ import { keyJson, writePrivate, type SecretPair } from './keys.js';
 import { personFile } from './peers/person.js';
 import { heldPair, type StoredPair } from './storedKeys.js';
 import { openSealed, type HeldKey, type SigningKey } from './signer.js';
+import { xwingMake, xwingPublicOf } from './signerCore.js';
 
 /** A key as it is written and carried: 64 hex digits. */
 const KEY_TEXT = /^[0-9a-f]{64}$/;
@@ -45,6 +46,28 @@ function makeBox(): SecretPair {
 /** This computer's box key, made the first time it is asked for; asked again meanwhile, the same one. Held by the signer. */
 export async function boxKeys(person = personFile()): Promise<HeldKey> {
   return heldPair(boxFile(person), BOX, 'box', makeBox);
+}
+
+/** Where this computer's X-Wing key is kept (0753), beside its box key. */
+export const xwingFile = (person = personFile()) => join(dirname(person), 'xwing.json');
+
+/** An X-Wing key pair from its secret (a seed of 32 bytes, hex), its public half made from it; null where it is not one. */
+function xwingFromSecret(secret: unknown): SecretPair | null {
+  if (typeof secret !== 'string' || !KEY_TEXT.test(secret)) return null;
+  const secretKey = Buffer.from(secret, 'hex');
+  return { publicKey: xwingPublicOf(secretKey), secretKey };
+}
+
+/** An X-Wing key, kept as the box key is: damaged, or not in the store its file names, a new one, stated again. */
+const XWING: StoredPair = { kind: 'xwing', pair: xwingFromSecret, damaged: 'replace' };
+
+/**
+ * This computer's X-Wing key (0753: ML-KEM-768 with X25519, what is sealed to it safe from a quantum computer), made the
+ * first time it is asked for, held by the signer. Kept in the app's key store where it holds X-Wing keys (1.3), by the
+ * signer program in its file on a server, else as box keys were before 0743 (its secret read here, given to the signer).
+ */
+export async function xwingKeys(person = personFile()): Promise<HeldKey> {
+  return heldPair(xwingFile(person), XWING, 'xwing', xwingMake);
 }
 
 /** A box key made now, for a device not yet made (0702: a server device, its key named before it is made); kept by keepBoxKeys. */

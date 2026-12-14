@@ -11,9 +11,10 @@ import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { useKeyStore } from '../src/credentials.js';
 import { createPerson, identityAct, identityUnderApp, personHere, sayName, renamePerson, signingFile, signingKey, vouchedHere } from '../src/peers/person.js';
 import { boxFile, boxKeys } from '../src/sealing.js';
+import { xwingFile, xwingKeys } from '../src/boxKey.js';
 import { forgetHeld } from '../src/storedKeys.js';
 import { openSealed, sign, signer, useSigner } from '../src/signer.js';
-import { InHostSigner, type SignerBackend } from '../src/signerCore.js';
+import { InHostSigner, xwingMake, xwingPublicOf, xwingSeal, type KeyKind, type SignerBackend } from '../src/signerCore.js';
 
 const hex = (b: Buffer) => b.toString('hex');
 const onFile = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
@@ -30,10 +31,10 @@ function appSigner(): SignerBackend {
 function appStore(s: SignerBackend) {
   const kept = new Map<string, string>();
   const asked: string[] = [];
-  const isHeld = (name: string) => /(?:^|\/)(signing|box)\/[0-9a-f]{64}$/.test(name);
-  const into = (kind: 'sign' | 'box', secret: string, publicKey: string): boolean => {
+  const isHeld = (name: string) => /(?:^|\/)(signing|box|xwing)\/[0-9a-f]{64}$/.test(name);
+  const into = (kind: KeyKind, secret: string, publicKey: string): boolean => {
     const b = Buffer.from(secret, 'hex');
-    const pub = kind === 'sign' ? b.subarray(32) : Buffer.alloc(32);
+    const pub = kind === 'sign' ? b.subarray(32) : kind === 'xwing' ? xwingPublicOf(b) : Buffer.alloc(32);
     if (kind === 'box') sodium.crypto_scalarmult_base(pub, b);
     if (hex(pub) !== publicKey) return false;
     s.adopt(kind, b, pub);
@@ -61,12 +62,14 @@ function appStore(s: SignerBackend) {
       let secret: Buffer;
       let pub: Buffer;
       if (kind === 'sign') ({ secretKey: secret, publicKey: pub } = crypto.keyPair());
+      else if (kind === 'xwing') ({ secretKey: secret, publicKey: pub } = xwingMake());
       else {
         pub = Buffer.alloc(32);
         secret = Buffer.alloc(32);
         sodium.crypto_box_keypair(pub, secret);
       }
-      kept.set(`${prefix}${hex(pub)}`, hex(secret));
+      // An X-Wing key by its first 64 hex digits, as the app's store names it (0753).
+      kept.set(`${prefix}${hex(pub).slice(0, 64)}`, hex(secret));
       s.adopt(kind, secret, pub);
       return hex(pub);
     },
@@ -122,6 +125,30 @@ describe('this device’s keys held by the app’s signer (0743, step 2)', () =>
     expect(hex((await signingKey()).publicKey)).toBe(hex(signing.publicKey));
     expect(hex((await boxKeys()).publicKey)).toBe(hex(box.publicKey));
     expect(app.asked).toEqual(['make people/ada/signing/', 'make people/ada/box/']);
+  });
+
+  it('makes an X-Wing key in the signer where the store holds them (0753), named by its first 64 hex digits; else kept as before', async () => {
+    useKeyStore(app.store, () => undefined, true);
+    const x = await xwingKeys();
+    expect(x.secretKey).toBeUndefined();
+    expect(x.publicKey.length).toBe(1216);
+    const name = `people/ada/xwing/${hex(x.publicKey).slice(0, 64)}`;
+    expect(onFile(xwingFile())).toEqual({ publicKey: hex(x.publicKey), keyStore: name, format: 1 });
+    expect(openSealed(x, xwingSeal(x.publicKey, Buffer.from('hello')))?.toString()).toBe('hello');
+    // Asked again, and after the signer let go of it: the same key, read from the store.
+    expect(hex((await xwingKeys()).publicKey)).toBe(hex(x.publicKey));
+    forgetHeld('');
+    signer().forget('xwing', hex(x.publicKey));
+    expect(hex((await xwingKeys()).publicKey)).toBe(hex(x.publicKey));
+    expect(openSealed(x, xwingSeal(x.publicKey, Buffer.from('again')))?.toString()).toBe('again');
+    expect(app.asked).toEqual(['make people/ada/xwing/', `hold ${name}`]);
+    // A store before 1.3 (the iPhone's): not asked to make one; kept as box keys were before the signer, and held.
+    rmSync(xwingFile());
+    forgetHeld('');
+    useKeyStore(app.store, () => undefined, false);
+    const y = await xwingKeys();
+    expect(openSealed(y, xwingSeal(y.publicKey, Buffer.from('there')))?.toString()).toBe('there');
+    expect(app.asked.filter((a) => a.startsWith('make'))).toEqual(['make people/ada/xwing/']);
   });
 
   it('reads one the store keeps into the signer, once; one let go of, again', async () => {

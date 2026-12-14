@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { definePage, SPEND, type FeatureStatus } from '@kuraa-writer/page-kit';
-import { activeFeatures, chosenOn, defaultOn, exceptionsOf, FeatureContexts, hiddenAsChoices, FeatureMessages, pageFeatures, withException, withoutExceptions, type FeatureApp } from '../src/features.js';
+import { activeFeatures, chosenOn, defaultOn, exceptionsOf, FeatureContexts, FeatureMessages, pageFeatures, withException, withoutExceptions, type FeatureApp } from '../src/features.js';
 import { loadPersonFeatures, savePersonFeatures, useDeviceFeatures } from '../src/featureScopes.js';
 import type { HubApi } from '../src/hubApi.js';
 
@@ -60,16 +60,6 @@ describe('a person’s and a device’s features in use', () => {
     expect(withoutExceptions(all, 'theme')).toEqual({ 'ws-b': { words: false } });
     expect(withoutExceptions(all, 'menus')).toBe(all);
     expect(exceptionsOf({ a: { theme: true, bad: 'x' }, b: {}, c: 3, d: [] })).toEqual({ a: { theme: true } });
-  });
-
-  it('carry over what someone hid before 0592: a person’s switched off where not switched already, a workspace’s let go', () => {
-    const graph = status('graph', { scope: 'person', onByDefault: true });
-    const list = [theme, words, graph];
-    expect(hiddenAsChoices(['graph', 'words', 'gone'], list, { theme: true })).toEqual({ theme: true, graph: false });
-    // Switched already: kept as it is; nothing to carry over, the same switches.
-    const chosen = { graph: true };
-    expect(hiddenAsChoices(['graph'], list, chosen)).toBe(chosen);
-    expect(hiddenAsChoices(['words'], list, chosen)).toBe(chosen);
   });
 
   it('a person’s: kept in the browser too, for where the hub keeps none of your settings', () => {

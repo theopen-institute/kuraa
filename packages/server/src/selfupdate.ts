@@ -2,8 +2,7 @@
 // updater, and phones never run it).
 //
 // Each release carries kuraa-server-<version>-<platform>-<arch>.tar.gz for each platform (scripts/build-server.mjs,
-// 0492), and kuraa-server-<version>.tar.gz with every platform's native parts for servers before 0492:
-// the server and the web client in one folder, needing only Node and git. It is
+// 0492): the server and the web client in one folder, needing only Node and git. It is
 // signed with the release key (Ed25519; the private key is the release
 // workflow's secret, and the public key is built into every server), and a
 // server takes an update only if the signature is good.
@@ -54,9 +53,8 @@ export interface Release {
   checksum: string | null;
 }
 
-/** The archive's name in a release: this platform's (0492), or (`platform` null) the one with every platform's. */
-export const archiveName = (version: string, platform: string | null = `${process.platform}-${process.arch}`) =>
-  platform ? `kuraa-server-${version}-${platform}.tar.gz` : `kuraa-server-${version}.tar.gz`;
+/** The archive's name in a release: this platform's (0492). */
+export const archiveName = (version: string, platform = `${process.platform}-${process.arch}`) => `kuraa-server-${version}-${platform}.tar.gz`;
 
 /** The latest published release on GitHub (pre-releases are never latest), or null if there is none. */
 export async function latestRelease(repo: string): Promise<Release | null> {
@@ -67,10 +65,9 @@ export async function latestRelease(repo: string): Promise<Release | null> {
   const version = String(body.tag_name ?? '').replace(/^v/, '');
   if (!isVersion(version)) return null;
   const asset = (name: string) => body.assets?.find((a) => a.name === name);
-  // This platform's, else (a release before 0492) the one with every platform's.
-  const name = [archiveName(version), archiveName(version, null)].find((n) => asset(n));
-  const archive = name ? asset(name) : undefined;
-  if (!name || !archive) return null;
+  const name = archiveName(version);
+  const archive = asset(name);
+  if (!archive) return null;
   const digest = /^sha256:([0-9a-f]{64})$/i.exec(archive.digest ?? '');
   return { version, archive: archive.browser_download_url, signature: asset(`${name}.sig`)?.browser_download_url ?? null, checksum: digest ? digest[1]! : null };
 }
@@ -277,7 +274,7 @@ export function placeVersion(root: string, version: string, running?: string): v
 export async function installArchive(root: string, archive: Buffer, version: string, place = true, running?: string): Promise<void> {
   const tmp = await mkdtemp(join(root, 'versions', '.incoming-'));
   try {
-    const file = join(tmp, archiveName(version, null));
+    const file = join(tmp, archiveName(version));
     await writeFile(file, archive);
     await promisify(execFile)('tar', ['-xzf', file, '-C', tmp]);
     const unpacked = join(tmp, `kuraa-server-${version}`);

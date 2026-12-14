@@ -702,8 +702,7 @@ from, what was written from it, its words, and when it last changed. Both have t
 *Type*, say), **Copy their kinds from a field…** there: choose the field, give each of its values a kind (Kuraa guesses
 from the words), and **Copy into N documents** writes the kinds, leaving any document that has one alone. The project
 remembers it, so documents brought in later that say their kind the same way are a next step, copied with one click.
-Documents that still say their kind in `khaani:`, as Khaani wrote it before 0597, are a next step too, **Move to
-“khaani-type”**, which moves it in all of them at once. Observations with no date whose header says one in another
+Observations with no date whose header says one in another
 field (an import's `created-time`) are a next step as well, dated from the field most of them have (a creation date
 before an edit's); the *Observations* page says how many have no date, offers each field that could date them, and
 **Date N observations** writes `khaani-date:` in each, leaving those that have one

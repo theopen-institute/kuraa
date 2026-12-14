@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-254 not decided and 377 left for later, in 283 records.
+249 not decided and 377 left for later, in 282 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 73
-- [Identity, keys and permissions](#identity-keys-and-permissions): 52
+- [Identity, keys and permissions](#identity-keys-and-permissions): 47
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1550,16 +1550,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A device that no longer has the lost identity (all lost) carries nothing: there is nothing to carry from.
 - Found again is open to anyone with a copy but its owner (0738), so whether its owner is really lost rests on the person's word, as the button's question says.
-
-### [0753](0753-recovery-made-simple.md) Recovery made simple: one recovery, founding again as a fork
-
-*Not decided* ([Not decided](0753-recovery-made-simple.md#not-decided)):
-
-- Its name in the UI: Found again… (kept, as it is known) or Start a new founding… (says a fork is one of possibly several).
-- Whom continuity may name: anyone in the copied policy (proposed: it is a claim, and swaps only what named them), or only its owner.
-- Whether Open as my own (0696) stays beside Found again…:  for a copy not this identity's: a new workspace with a new ID, that no one can go on in.
-- The fork ungated: 0740 kept a computer whose key was revoked from founding again (a computer taken from them founds nothing).
-- How long notices are shown: to those who stay: until they follow one, until they dismiss it, or always under People's history.
 
 ## Hosts, hubs and servers
 

@@ -1,17 +1,21 @@
 ---
-status: proposed
+status: decided
 area: people
 changes: [0138, 0686, 0688, 0689, 0708, 0712, 0738, 0740, 0752]
 ---
-# 0753 · Recovery made simple: one recovery, founding again as a fork
+# 0753 · Recovery made simple: one recovery, and ownership claimed by a fork
 
-**Status: proposed (2026-12-14), from a review of the code on main of how a lost identity is recovered from.** The
+**Status: decided by the owner (2026-12-14), from a review of the code on main of how a lost identity is recovered
+from; to be built.** The
 owner asked for *"comprehensive functionality with less complexity"*: clean mechanisms in the code, a less cluttered UI.
 On the owner's place they decided: *"If the owner becomes unavailable, the correct path forward is to refound the
 workspace. Each participant can choose to join or not join based on their own understanding of the situation"*; no rule
 in the code names who carries on (an heir was proposed and declined as *"too much like voting, embedding social dynamics
 into the code"*). And of founding again: *"From a git standpoint, it's basically forking … We can have UI support … but
-I want the underlying mechanism clear."*
+I want the underlying mechanism clear."* Its name: *"If one is the legitimate owner, claiming is 'reclaiming'. If one
+is not the current legitimate owner, the claim is contestation and it should be represented as such"*; and *"there's
+a lot of complexity to claiming ownership. That should be in a (series of?) dialog that emphasizes that this is a big
+deal."*
 
 ## Why
 
@@ -65,7 +69,7 @@ What the review found:
    the workspaces it had, nothing carried, nothing saying whom to ask. And the succession note leaves out the servers to
    pair again and the devices to add again.
 
-## Proposed
+## Decided
 
 ### 1. One recovery (B)
 
@@ -86,88 +90,109 @@ What the review found:
   sign-in, from the removed banner's *I have my recovery key*, and by *Renew…* (0736) and *Stop the move* (0702) after
   their own step. The preview route serves the away sign-in too, so no door recovers without showing the choice.
 
-### 2. Founding again is a fork (C for the owner, and D)
+### 2. Claiming ownership is a fork (C for the owner, and D)
 
-The owner's place passes only by founding the workspace again, and founding again is a fork: one primitive, open to
-anyone with a copy, and four layers on it, each a convenience that can be left out without changing what a fork is.
-No rule decides who carries on; each person decides whether to follow, by the link they are sent.
+The owner's place passes only by someone claiming ownership, and a claim is a fork: one primitive, open to anyone with
+a copy, and four layers on it, each a convenience that can be left out without changing what a fork is. No rule decides
+who carries on; each person decides whether to join a claim, by the link they are sent, or to stay.
 
-**The primitive: `fork`** (Identity, in place of `foundAgain`/`beginAgain`; Host's `fork` in place of `foundAgain`;
-`POST /api/peers/fork`).
+**The primitive: `fork`** (Identity's `fork` in place of `foundAgain`/`beginAgain`; Host's `fork` in place of
+`foundAgain`; `POST /api/peers/fork` in place of `found-again`).
 
-- **What it does**, as today: this copy, if in the workspace, leaves it on record (a copy follows one genesis); its
-  policy, links, secrets and base are let go of; a new secret; a new genesis, pinned, whose start names this person its
-  owner and only member, with the permissions and spaces as this copy judges them (sealed spaces as 0740 has them: the
-  key sealed to the founder once a reader who follows agrees). Files, history, who signs with which key and the
-  workspace's ID stay. A workspace waiting for its owner (0712) has no policy judged, so its start names the founder
-  alone.
-- **Who may: anyone with a copy and an identity here.** No state gates it: a fork is the founder's own copy going its
-  own way, and reaches no one unless they follow. What only reaches others (the notice, layer 2) is what is checked.
-  `mayFoundAgain`, `mayFoundAlone` and `mayBeginAgain` stop gating it; the states they read only say where the UI
-  suggests it.
+- **What it does**, as founding again does today: this copy, if in the workspace, leaves it on record (a copy follows
+  one genesis); its policy, links, secrets and base are let go of; a new secret; a new genesis, pinned, whose start
+  names this person its owner and only member, with the permissions and spaces as this copy judges them (sealed spaces
+  as 0740 has them: the key sealed to the claimant once a reader who joins agrees). Files, history, who signs with which
+  key and the workspace's ID stay. A workspace waiting for its owner (0712) has no policy judged, so its start names
+  the claimant alone.
+- **Who may: anyone with a copy and an identity here.** No state gates it: a fork is the claimant's own copy going its
+  own way, and reaches no one unless they join. What reaches others (the notice, layer 2) is what is checked: a
+  computer whose key was revoked may fork its own copy (0740's *a computer taken from them founds nothing* no longer
+  holds), but makes no notice that counts. `mayFoundAgain`, `mayFoundAlone` and `mayBeginAgain` stop gating it; the
+  states they read only say where the UI suggests it.
 - **One mode.** *In the owner's place* and *alone* are the same act with or without layer 1.
 
-**Layer 1: continuity, a claim.** The founder may say whom they continue (`continues`: a person in the copied policy,
-the owner where they lost their identity). Then each permission and space naming that person names the founder
-instead (`foundedState`'s `swap`, now chosen, not implied), and the fork's start and its notice say it. Nothing checks
-it: it is the founder's word, shown as theirs. Not given, nothing is swapped.
+**Layer 1: reclaiming, the owner's word.** The claimant says whether they are the workspace's owner under a new
+identity (`reclaims`: the owner's ID, the only person it may name). If so, each permission and space naming the owner
+names the claimant instead (`foundedState`'s `swap`, now chosen, not implied), and the start and the notice say it.
+Nothing checks it: it is the claimant's word, shown as theirs. If not, nothing is swapped, and the claim is a contest.
 
 **Layer 2: the notice.** Made in the workspace before the copy leaves it (the `founded` record, 0689): the new genesis,
-who founded it, whom they say they continue, the places offered. It reaches only those still in it, and counts only as
-signed by a key of someone in it when made; a founder not in it (a lost owner's new identity) makes none, and those
-who stay hear of the fork by its link. People shows **every** notice that counts, each worded as a claim: *Ana started
-a new founding of this workspace on 14 December, and says she continues Bo.* Several foundings are several offers;
-none is *the* workspace. Nothing to press: one follows by the founder's link.
+the claimant, whether they say they are the owner, the places offered. It reaches only those still in it, and counts
+only as signed by a key that counts there when made; a claimant not in it (a lost owner's new identity) makes none, and
+those who stay hear of the claim by its link. People lists **every** notice that counts, each worded as its claimant's:
+
+- reclaiming: *Ana says she is Bo, the owner, and reclaims this workspace.*
+- contesting: *Ana claims ownership of this workspace, in place of Bo.*
+
+Several claims are several offers: *Two claims of ownership: Ana's (Bo and Cy have joined), Dee's (no one yet).* None
+is *the* workspace. Each person **joins a claim** (by its link) or **stays**, which needs nothing. A notice is shown
+until its reader joins a claim or dismisses it; then it is listed, folded, under *Claims of ownership* at the foot of
+People.
 
 **Layer 3: places offered.** The roles the copied policy had (`founding`'s roles, kept with the fork as the notice
-carries them) are given back to each person as they come by the founder's link (`placesToGive`), as far as whoever
-gives them may. On unless the founder says not; each person's place is theirs to accept by coming, as before.
+carries them) are given back to each person as they join (`placesToGive`), as far as whoever gives them may. On unless
+the claimant says not.
 
-**Layer 4: going on in place.** Joining a fork with a copy of the workspace here keeps the copy: the old policy let go
-of, the new genesis pinned, let in by the link (`goOnIn`, `leaveFor`; the hub's `FoundedAgainHere` asks first, now
-showing the notice's words where this copy has one). Work done in the old workspace since the fork comes along with the
-copy, as its history is the same.
+**Layer 4: joining in place.** Joining a claim with a copy of the workspace here keeps the copy: the old policy let go
+of, the new genesis pinned, let in by the link (`goOnIn`, `leaveFor`). The hub asks first (`FoundedAgainHere`), now as
+*Join Ana's claim?* with the notice's words where this copy has one. The leave it puts on record names the genesis it
+goes on in, so those who stay see who joined each claim. Each person who joins brings their copy's history: everything
+the old workspace had when they left it.
 
 **In the code**, the primitive lives where it is (Identity, start.ts) and the layers in one module of their own
-(`founding.ts`, from foundAgain.ts and Members' `announceFounding`, `founded`, `giveBackPlaces`): continuity,
-the notice, places offered. `Members.founding`'s null-or-not goes; so do `foundedRecords`' *latest one, in the owner's
-place* rules and `people.foundedAgain`'s single founding (a list now).
+(`founding.ts`, from foundAgain.ts and Members' `announceFounding`, `founded`, `giveBackPlaces`). `Members.founding`'s
+null-or-not goes; so do `foundedRecords`' *latest one, in the owner's place* rules and `people.foundedAgain`'s single
+founding (a list of claims now).
 
-**In the UI**, one act, one name, one dialog: **Found again…**. The dialog says what a fork is (*your copy becomes a new
-founding of this workspace, with you its owner; it never syncs with this one again; others join it only by your
-links*), offers *I continue …* (a person, chosen; preset where the app knows whom, as below) and *Offer everyone their
-places back* (ticked). It is reached from:
+**In the UI: Claim ownership…**, a dialog of steps, as it is a big deal. Each step says one thing and is gone through
+in order; *Back* and *Cancel* on each; nothing happens before the last.
 
-- Settings › Workspace, for anyone, always: no longer a danger button, as it changes only this copy;
+1. **What a claim is.** *Claiming ownership doesn't change this workspace. It starts a new beginning of it, with you its
+   owner. Your copy leaves this workspace for good and never syncs with it again. Everyone else stays where they are,
+   unless they choose to join your claim.* With what this copy knows: who owns it, and when their devices were last
+   seen; who else is in it; any claims already made.
+2. **Who you are.** *Are you its owner, under a new identity?* **Yes, I'm Bo** (a reclaim, layer 1), or **No** (a
+   contest, said as such: *Your claim will be shown as made in place of Bo. If Bo is still around, everyone will see
+   both.*). Preset to Yes where the app knows (the list of a lost identity's workspaces in Settings › You).
+3. **What comes along, and what doesn't.** The people in it and their places, offered back as each joins
+   (*Offer everyone their places back*, ticked); sealed spaces that come along only once one of their readers joins,
+   by name; links that stop working; servers to add again.
+4. **Confirm.** The workspace's name typed, and **Claim ownership**.
+
+After it: *Your claim is made. Invite people to join it*, with the invite links of People (each offering the person
+their place). It is reached from:
+
+- Settings › Workspace, for anyone, always (no longer a danger button among the others: the dialog says what it is);
 - People's state at the top, suggested where this copy cannot take part: out with no way back (0138), or waiting for
   its owner (0712, 0747);
-- the list of a lost identity's workspaces in Settings › You (0752), with *I continue* the lost identity;
-- Open a folder… for a copy of a workspace this identity is not in (0738), beside *Open as my own*.
+- the owner's page under People: *Lost their identity?* (today shown for anyone but the owner) says for the owner
+  *their place can't be given; the workspace goes on without an owner, but no one can make admins or change the
+  owner's rules; if that is needed, anyone may claim ownership*, with **Claim ownership…**;
+- the list of a lost identity's workspaces in Settings › You (0752), reclaiming;
+- Open a folder… for a copy of a workspace this identity is not in (0738), beside **Make a copy…**.
 
-**What those who stay and those who follow see.** A fork has costs the code should not hide and the UI can make easy:
+**Make a copy…** is the other thing a copy can become, and nothing like a claim: a new, separate workspace with the
+files and their history, no permissions, no people, never syncing with the original (0696's `own`, renamed from *Open
+as my own*). Offered for any copy opened from a folder; the only choice for a duplicate of a workspace already in the
+list.
 
-- **The old workspace keeps working.** Everyone in it goes on syncing; only what is the owner's alone stops (making
-  admins, the owner's rules, the owner's reading of sealed spaces). Nothing urges anyone to found it again. On the
-  owner's page under People, *Lost their identity?* (today shown for anyone but the owner) says so for the owner: *their
-  place can't be given; if it is needed, anyone may found the workspace again*, with **Found again…**.
-- **Several foundings, each with who has followed.** People lists each founding by its notice: who started it, when,
-  whom they say they continue, and who has gone on there. For the last, going on in place says which founding it goes
-  on in: the leave it puts on record (`goOnIn`) names the new genesis, so those who stay see *Ana's founding: Bo and Cy
-  have gone on there*. Following one is its link, opened, and the copy kept (layer 4).
-- **What comes along.** Each person who follows brings their copy's history, everything the old workspace had when
-  they left it; what is written there after the last of them has gone stays there. Where people are still working in
-  the old workspace, the founding says so (*Dee and Eli are still in the workspace before*, from the places offered
-  not taken yet), so the founder knows whom to send links to.
-- **Sealed spaces come along through their readers.** In the founding, each sealed space whose key no one here holds
-  yet says whom it waits for (*comes along once Ana or Bo follows*, from the readers its start names and agreed has
-  not), and the founder's dialog lists them before forking. On each reader's side, the founding's notice says which of
-  their spaces wait for them.
+**What those who stay and those who join see.**
+
+- **The old workspace keeps working.** Everyone in it goes on syncing; only what is the owner's alone stops. Nothing
+  urges anyone to claim it.
+- **Who has joined each claim**, from the leaves on record (layer 4), in each notice.
+- **Who is still in the workspace before**, in the claimant's People (*Dee and Eli are still in the workspace before*,
+  from the places offered not taken yet), so they know whom to send links to.
+- **Sealed spaces waiting for a reader**: in the claim, each sealed space whose key no one there holds yet says whom it
+  waits for (*comes along once Ana or Bo joins*); on each reader's side, the notice says which of their spaces wait for
+  them.
 
 ### 3. A member's place: one primitive (C, unchanged)
 
 `recognise` (continuity.ts) stays the one way a new identity takes a lost one's place inside a workspace, by an admin
 on their own judgment with the authority they have: by a place link (0738), or chosen among those already in (0686),
-both on the lost identity's page (0752). An owner's place is never given this way: a fork is how it passes.
+both on the lost identity's page (0752). An owner's place is never given this way: a claim is how it passes.
 
 ### 4. Settings › You: one section, three questions
 
@@ -184,52 +209,36 @@ The removed banner keeps its words (shown here, typed on the device keeping your
 recovery key* to the recovery panel instead of a field of its own.
 
 **After a new identity** (0752's note), the list says, for each workspace the lost one had, what is open to you: *you
-owned it: Found again…* (continuing the lost identity), or *ask an admin to invite you back in your place: Ana, Bo*;
-and it lists the servers to pair again and the devices to add again. **On a computer without the lost one's folder**,
-the section's third answer says the same in general: ask an admin of each workspace for a link back in your place; for
-a workspace you owned, get a copy of its folder from anyone in it (*Send a copy…*, 0700), open it, and found it again.
+owned it: Claim ownership…* (reclaiming), or *ask an admin to invite you back in your place: Ana, Bo*; and it lists
+the servers to pair again and the devices to add again. **On a computer without the lost one's folder**, the section's
+third answer says the same in general: ask an admin of each workspace for a link back in your place; for a workspace
+you owned, get a copy of its folder from anyone in it (*Send a copy…*, 0700), open it, and claim ownership.
 
 ## What it comes to
 
 | | Before | After |
 |---|---|---|
 | Doors to a rotation | 5, three rules | 1 (`recoverIdentity`), one rule |
-| Founding again | two modes, gated by state, in the owner's place implied | one `fork`, open to anyone with a copy; continuity, notice, places and going on as layers |
-| What those who stay see | the latest founding, as fact | every founding, as its founder's claim |
-| Found again / Begin again buttons | 5 in 4 places, 3 meanings | *Found again…*, one dialog, reached where it applies |
+| Founding again | two modes, gated by state, in the owner's place implied | one `fork`, open to anyone with a copy; reclaiming, notice, places and joining as layers |
+| What those who stay see | the latest founding, as fact | every claim, as its claimant's word, with who joined |
+| Found again / Begin again / Open as my own | 6 buttons in 4 places, 4 meanings | *Claim ownership…* (a dialog of steps) and *Make a copy…* |
 | Settings › You sections for trouble | 2, self-diagnosed | 1, asked |
 
-Nothing new in the policy's rules. New: a recovery module, a recovery panel, a founding module and dialog; gone: five
-doors' own recoveries, three gates and a mode.
+Nothing new in the policy's rules. New: a recovery module and panel, a founding module and the claim's dialog; gone:
+five doors' own recoveries, three gates and a mode.
 
 ## Steps
 
 1. `recoverIdentity`; every door calls it; person.ts `signInAgain`, `recoverPersonFor` and `POST /api/person/again`
    removed; the command line's `--keep`.
 2. `RecoveryPanel.vue`, opened from each door; the away sign-in shows the choice (the preview route on the hub).
-3. `fork`: one primitive in Identity and Host, ungated, continuity an argument; `POST /api/peers/fork` in place of
-   `found-again`; the layers moved into `founding.ts`; the notice made with or without continuity, and every notice
-   that counts listed.
-4. The *Found again…* dialog, reached from the places above; *Begin again* and the second *Found again…* in People
-   made it; People's notices listed and worded as claims; `FoundedAgainHere` showing the notice. What those who stay
-   and those who follow see: the leave naming the founding it goes on in, who has followed each, who is still in the
-   workspace before, sealed spaces waiting for a reader, and the owner's page saying what stops without them.
+3. `fork`: one primitive in Identity and Host, ungated, reclaiming an argument; `POST /api/peers/fork` in place of
+   `found-again`; the layers moved into `founding.ts`; the notice made with or without reclaiming; every notice that
+   counts listed; the leave naming the genesis it goes on in.
+4. *Claim ownership…*, the dialog of steps, reached from the places above; *Begin again* and the second *Found
+   again…* in People made it; the notices listed and worded as claims, with who joined, dismissed into *Claims of
+   ownership*; *Join Ana's claim?* as the hub asks; who is still in the workspace before; sealed spaces waiting for a
+   reader; the owner's page. *Open as my own* renamed *Make a copy…*.
 5. Settings › You's one section with three questions; the guard on *Make a new identity in its place…*; the succession
    list saying what is open for each workspace, and the servers and devices to add again.
 6. The wiki: Keys-and-codes, Policy, Working-together, Using-Kuraa, Known-limits.
-
-Steps 1–2 stand alone and close the 0708 hole: worth doing first whatever is decided of the rest.
-
-## Not decided
-
-- **Its name in the UI**: *Found again…* (kept, as it is known) or *Start a new founding…* (says a fork is one of
-  possibly several).
-- **Whom continuity may name**: anyone in the copied policy (proposed: it is a claim, and swaps only what named them),
-  or only its owner.
-- **Whether *Open as my own* (0696) stays beside *Found again…*** for a copy not this identity's: a new workspace with
-  a new ID, that no one can go on in. A fork without continuity, notice or places offered is nearly the same. (For a
-  duplicate of a workspace of your own it stays either way: two copies of one workspace on a hub need two IDs.)
-- **The fork ungated**: 0740 kept a computer whose key was revoked from founding again (*a computer taken from them
-  founds nothing*). Ungated, it may fork its own copy, which reaches no one, as it can make no notice that counts.
-- **How long notices are shown** to those who stay: until they follow one, until they dismiss it, or always under
-  People's history.

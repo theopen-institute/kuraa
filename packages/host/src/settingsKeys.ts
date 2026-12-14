@@ -277,6 +277,7 @@ export class SettingsKeys {
       // None said yet (or none of its form): this computer's, where it has one (made as it first sealed, or before 0454's).
       sayOurs();
     } else if (!current.sig) {
+      // TRANSITION(0655, until 0.30): a `settings-key` said unsigned, before 0655: signed again, written over or waited on
       // Said before 0655, unsigned: this computer's own signed again; another waited on, never taken on the store's word;
       // written over where it is dated after your computers sign what they write (0661): a server device's, not a computer's.
       const since = (await this.o.since?.()) ?? null;

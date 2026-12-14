@@ -147,6 +147,7 @@ fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presen
                 return Err("Only your identity’s key is held so.".into());
             }
             entry(name)?;
+            // TRANSITION(0743, until 0.31): a host from before step 5 declares no act: the dialog says its words
             // The act it is read for (0743, step 5): the dialog worded from it, and the key, held, signing only what it
             // signs. A host from before declares none: its words, as before.
             let act = args.get(3).and_then(Value::as_str).map(kuraa_signer::Act::parse).transpose().map_err(|e| e.to_string())?;

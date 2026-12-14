@@ -406,6 +406,7 @@ export class Identity {
     return w.cut.get(w.signsWith.get(self) ?? '')?.person === person;
   }
 
+  // TRANSITION(0727, until 0.31): a device added before 0.29, signed in again (http.ts, /api/person/again/here)
   /**
    * Whether this device is out only because its person vouched for the key it signs with before statements (0702, 0727):
    * the key is cut, and is still its person's by the vouches of before (never revoked). Signing in again (a new
@@ -820,6 +821,7 @@ export class Identity {
     return (await this.who(records)).personOf.get(key.publicKey.toString('hex'))?.key === person;
   }
 
+  // TRANSITION(0750, until 0.31): with carries/settings-started-late (and mayStartLate, lateStart below)
   /**
    * A workspace waiting (0712, step 5) started late, in place (0750), by a device of its owner's: the start their device
    * would have made in 0.29.1, under the genesis it has, saying them its one admin and the keys they dropped, after every
@@ -1403,6 +1405,7 @@ export class Identity {
           log(start === kept ? `peers: the fresh start this device followed is not one to follow (${why}): back to the workspace's genesis` : `peers: a fresh start of this workspace's policy not followed: ${why}`);
         });
       }
+      // TRANSITION(0746, until 0.31): a start kept as the pin before 0746 put back to its genesis
       if (genesis !== kept) await this.settings.setPin(genesis);
     }
     const before = this.pinSaid ?? kept;

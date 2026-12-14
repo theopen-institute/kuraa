@@ -635,6 +635,7 @@ export class Members {
     return !!person && (await this.node.identity.mayFoundAlone(person.id, await this.node.signingKeyNow()));
   }
 
+  // TRANSITION(0750, until 0.31): with carries/settings-started-late (and startLate below)
   /** Whether it waits to be started late by this device (0750), from its records alone (0754's carries ask it first). */
   async mayStartLate(): Promise<boolean> {
     const person = await this.node.me();

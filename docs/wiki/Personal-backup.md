@@ -72,6 +72,8 @@ people: a backup two people share lets each act as the other. To meet people who
 reach yours, give the workspace a server ([Running a server](../running-a-server.md)).
 
 **Keep it private.** On GitHub or GitLab, make the repository private and add no collaborators.
-Whoever can read it reads every file in the workspace but those in spaces (which never go there),
-whatever the workspace lets them read; whoever can push to it can change whatever you may change,
+Whoever can read it reads every file in the workspace but those in spaces, whatever the workspace lets
+them read (the spaces you read go there only sealed, which neither the git server nor anyone reading it
+can open, and your other computers take them from it as from a computer of yours:
+[0073](../decisions/0073-encrypted-spaces.md), step 4c); whoever can push to it can change whatever you may change,
 as you. A public repository publishes the workspace.

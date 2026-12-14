@@ -196,7 +196,8 @@ the role takes no noun: *"Kept sealed on* server*: it knows who is in the worksp
     into its own storage (0696, *Known limit*). The device binds each of its logs to itself by its own signed word, which
     carriers check against the policy.
 - **The online copy on a git server** keeps a space's packs as blobs on a ref of its own (`refs/kuraa/packs/<space>`),
-  so a git server holds them as it holds anything, unable to read them.
+  so a git server holds them as it holds anything, unable to read them. (*Built in step 4c* with a ref for each device's
+  log of a space.)
 
 ### A server that is your device reads only while you are there
 
@@ -594,7 +595,25 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
      - `web.test.ts`: Cy's computer, which runs no code, has her server device, opened by it, run her echo chunk,
        and shows the run done there with what it said. The opening asked for by a waiting run is not tried end to
        end: the test's computers keep no servers.
-   - Packs on `refs/kuraa/packs/<space>` in backups to git servers.
+   - Packs in backups to git servers.
+     **4c, packs on a personal backup**, *built* (`SealedPacks.backupRefs`, `fromBackup`; `Backups`' `packs`):
+     - Each sync of a personal backup puts on it each of the device's own logs, one ref each:
+       `refs/kuraa/packs/<space>/<log>`, not `refs/kuraa/packs/<space>` as above, since a space has a log per reader
+       device and each device writes its own. Its commit holds the log's binding (with where its latest snapshot is)
+       and each block the device keeps, as Hypercore stores it, sealed (`blocks/<index>`). The same block is the same
+       blob, so a backup is sent only what it lacks; the ref is pushed forced, as only its device writes it, and drops
+       what the log no longer keeps.
+     - Each sync's fetch brings the logs a backup holds (to `refs/kuraa/backup-packs/<remote>/`). Each is judged as a
+       log said by a device (bound to the signing key of someone who reads its space, which this device's person reads
+       too), and read from where this device left it, before its core: the same log, the same place in it. Its blocks
+       open here by the space's keys alone, each where it was written (its log and index). Its packs are then taken in
+       and brought into the space as a carried log's are.
+     - Until now a personal backup carried no space at all: only the workspace's branches are pushed. It now carries
+       every space its person reads, sealed, in any workspace, sealed or not.
+     - Both kinds of ref are hidden from every fetch between devices.
+     - `sealed-packs.test.ts`: Ada's change to a space she and Bo read reaches the backup, where no ref of a space and no
+       blob holds the plan, its commit or a branch's name; Bo's device, back with no device of the space online, takes
+       it in from the backup alone.
    - **The keys in a process of their own** (*Decided*, 8), built alongside, from a record of its own: how it is asked,
      and what it shows before signing.
 5. **Readers only:** the owner reads what they are a reader of, and servers read only as people's devices (0110 and

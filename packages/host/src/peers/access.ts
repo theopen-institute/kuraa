@@ -8,7 +8,7 @@ import { SPACES } from '../spaces.js';
 import type { Capability, Policy } from './policy.js';
 import type { Identity } from './identity.js';
 import { PEER_SPACES } from './transfer.js';
-import { SEALED_SPACES } from './sealedPacks.js';
+import { BACKUP_PACKS, PACKS, SEALED_SPACES } from './sealedPacks.js';
 
 /** What the access cache reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
 export interface AccessContext {
@@ -89,11 +89,12 @@ export class Access {
 
   /**
    * Refs a device may not fetch (0066): every space but those its person may
-   * read, and every other device's spaces as fetched here. Git sends nothing
+   * read, every other device's spaces as fetched here, and the pack logs kept
+   * for personal backups (0073, step 4c). Git sends nothing
    * that only hidden refs reach, and takes no want for what it did not show.
    */
   hiddenRefs(device: string): string[] {
-    const hidden = [PEER_SPACES, SEALED_SPACES, SPACES];
+    const hidden = [PEER_SPACES, SEALED_SPACES, PACKS, BACKUP_PACKS, SPACES];
     const a = this.now;
     if (!a) return hidden;
     const person = a.personOf.get(device) ?? null;

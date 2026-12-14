@@ -1,0 +1,105 @@
+// A workspace's health (0744), for Settings › Workspace's Health and How it is kept, its owner's and admins': the facts
+// read as the section opens (who is in it and how it syncs, its rules, its online copies, and what it is made of,
+// counted by its host), and what among them is wrong, a line each. What keeps it from syncing is the sync light's
+// (syncTrouble.ts, 0666), said here as there; the rest is what People says where it is, and what only the counts show:
+// records growing unusually fast, or put in the order again. Nothing here is kept or watched: read again as asked.
+import { shallowRef, type ShallowRef } from 'vue';
+import type { HostApi, PeersInfo, RulesInfo, SyncTargetInfo, WorkspaceHealthInfo } from './api.js';
+import { time } from './labels.js';
+import { NO_CONTACT_MS } from './peopleView.js';
+import { S } from './strings.js';
+import { syncStateOf, troubleLinesOf } from './syncTrouble.js';
+
+export interface HealthFacts {
+  peers: PeersInfo | null;
+  /** The online copies (personal backups, 0422), each of its kind. */
+  backups: (SyncTargetInfo & { kind: string })[];
+  rules: RulesInfo | null;
+  /** What the host counted; null where it could not (a host from before 0744, or not yours to see). */
+  counted: WorkspaceHealthInfo | null;
+}
+
+/** One thing wrong: delayed (yellow) or failing (red), as the sync light's lines; `where`: the part it is told in full. */
+export interface HealthLine {
+  level: 'delayed' | 'failing';
+  text: string;
+  where?: 'people';
+}
+
+/** How long changes to who is in it may go unsettled before it is said (0504), as People says it: an hour. */
+export const UNSETTLED_MS = 60 * 60_000;
+/**
+ * More `base` records in a day than this, and something keeps beginning the order again: a workspace begins one when it
+ * is made, and again only when its settling stops for good, by itself at most three an hour (0733).
+ */
+export const BASES_A_DAY = 3;
+/**
+ * Records in a day weighed against the week before: more than that week's, and at least this many (people joining a
+ * new workspace make a few dozen in a day, with none the week before).
+ */
+export const FAST_FLOOR = 50;
+
+const at = (ms: number) => time(new Date(ms).toISOString());
+
+/** Whether this person sees a workspace's health (0744): its owner and admins; anyone where there is no policy yet. */
+export function seesHealth(peers: PeersInfo | null): boolean {
+  if (!peers) return false;
+  if (!peers.enabled) return true;
+  return !peers.removed && (!peers.people?.founded || !!peers.people.admin);
+}
+
+/** What is wrong, a line each, the failing first; none where all is well. */
+export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
+  const out: HealthLine[] = [];
+  const p = f.peers?.enabled ? f.peers : null;
+  if (p && !p.removed) {
+    if (p.waiting) out.push({ level: 'failing', text: S.health.waiting, where: 'people' });
+    const s = p.settling;
+    if (s?.heldBack) out.push({ level: 'failing', text: S.health.heldBack, where: 'people' });
+    else if (s?.stopped) out.push({ level: 'failing', text: S.health.stopped, where: 'people' });
+    else if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: S.health.unsettled(at(s.unmovedSince)), where: 'people' });
+    if (p.tooLarge) out.push({ level: 'failing', text: S.health.tooLarge, where: 'people' });
+    const proposed = p.people?.proposed;
+    if (proposed && proposed.spaces + proposed.places > 0) out.push({ level: 'delayed', text: S.health.proposed, where: 'people' });
+  }
+  // What keeps it from syncing, as the sync light says it (a server behind or full, another Kuraa, an online copy failing).
+  for (const t of troubleLinesOf(syncStateOf(f.peers, f.backups), now)) out.push(t);
+  // No contact at all, where no server is among the devices (the sync light's own line says it where one is).
+  if (p && !p.removed && p.noContactSince && now - p.noContactSince >= NO_CONTACT_MS && p.network?.kind !== 'unreachable' && !p.devices.some((d) => d.server))
+    out.push({ level: 'delayed', text: S.devices.noContact(at(p.noContactSince)), where: 'people' });
+  const r = f.counted?.records;
+  if (r) {
+    if (r.bases.lastDay > BASES_A_DAY) out.push({ level: 'failing', text: S.health.basesLoop(r.bases.lastDay) });
+    if (r.lastDay >= FAST_FLOOR && r.lastDay > r.weekBefore) out.push({ level: 'delayed', text: S.health.recordsFast(r.lastDay, r.weekBefore) });
+    if (r.order?.repeats) out.push({ level: 'delayed', text: S.health.repeats(r.order.repeats) });
+  }
+  return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));
+}
+
+/** The line said when all is well: how many of its devices are connected, its changes settled, its versions. */
+export function allWell(f: HealthFacts): string {
+  const parts: string[] = [];
+  const p = f.peers?.enabled ? f.peers : null;
+  const devices = p?.devices.filter((d) => !d.related) ?? [];
+  if (devices.length) parts.push(S.health.connected(devices.filter((d) => d.online).length, devices.length));
+  if (p?.settling && p.settling.unmovedSince === null) parts.push(S.health.settled);
+  const h = f.counted?.history;
+  if (h) parts.push(S.health.versions(h.versions));
+  return [S.health.allWell, ...parts].join(' · ');
+}
+
+/** The facts read, as the section opens and again when asked: each part's own failing left out, not the whole. */
+export function useHealthFacts(api: () => HostApi): { facts: ShallowRef<HealthFacts | null>; load: () => Promise<void> } {
+  const facts = shallowRef<HealthFacts | null>(null);
+  async function load() {
+    const a = api();
+    const [peers, backups, rules, counted] = await Promise.all([
+      a.peers().catch(() => null),
+      a.backups().then((b) => b.backups as (SyncTargetInfo & { kind: string })[], () => []),
+      a.rules().catch(() => null),
+      a.health().catch(() => null),
+    ]);
+    if (a === api()) facts.value = { peers, backups, rules, counted };
+  }
+  return { facts, load };
+}

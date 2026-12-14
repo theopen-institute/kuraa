@@ -29,6 +29,9 @@ import RemovalView from './RemovalView.vue';
 import type { Who } from './peopleView.js';
 import type { SlotOffer } from './featureHost.js';
 import SlotChoices from './SlotChoices.vue';
+import WorkspaceHealth from './WorkspaceHealth.vue';
+import WorkspaceKept from './WorkspaceKept.vue';
+import { seesHealth, useHealthFacts } from './workspaceHealth.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -62,6 +65,13 @@ async function loadPeers() {
   }
 }
 onMounted(() => void loadPeers());
+/**
+ * Its health and what it is made of (0744), its owner's and admins' (anyone's where there is no policy yet): read as
+ * the section opens, never kept.
+ */
+const { facts, load: loadHealth } = useHealthFacts(() => props.api);
+const health = computed(() => seesHealth(peers.value));
+onMounted(() => void loadHealth());
 /** You, as a person in a workspace with a policy, on a device still in it; null otherwise (nothing to leave, or a server). */
 const me = computed(() => {
   const i = peers.value?.enabled ? peers.value : null;
@@ -138,9 +148,11 @@ async function foundAgain() {
       <MemberView v-if="member" :key="`${member.kind}:${member.id}`" :api="api" :who="member" @back="member = null" />
       <RemovalView v-else-if="removal" :key="removal" :api="api" :op="removal" @back="removal = null" @invite="emit('invite')" />
       <div v-show="!member && !removal" class="workspace-main">
+      <WorkspaceHealth v-if="health" :facts="facts" />
       <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" @invite="emit('invite')" @rejoin="emit('rejoin')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
+      <WorkspaceKept v-if="health" :facts="facts" />
       <!-- A copy to send to someone outside it (0701): its files and settings, never its history. -->
       <section class="settings-part">
         <div class="pref-row">

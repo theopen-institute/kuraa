@@ -347,10 +347,12 @@ export const settingsStrings = {
     onlineCopy: message('{name}: last took changes {when}', 'name', 'when'),
     onlineNever: message('{name}: has taken no changes yet', 'name'),
     eachDevice: 'Each device and the Kuraa it runs',
-    releases: message('{count, plural, one {# device runs} other {# devices run}} {version}', 'count', 'version'),
-    releaseUnknown: 'not said',
-    deviceSynced: message('{name}: Kuraa {release}, last synced {when}', 'name', 'release', 'when'),
-    deviceNever: message('{name}: Kuraa {release}', 'name', 'release'),
+    noOther: 'No other device yet.',
+    releases: message('{count, plural, one {# device runs} other {# devices run}} Kuraa {version}', 'count', 'version'),
+    releasesUnknown: message('{count, plural, one {# device runs} other {# devices run}} a Kuraa that is not a release, or did not say which', 'count'),
+    device: message('{name}: Kuraa {release}', 'name', 'release'),
+    deviceUnknown: message('{name}: its release not known', 'name'),
+    lastSynced: message('last synced {when}', 'when'),
   }, 'kept'),
 
   components: messages('core', {

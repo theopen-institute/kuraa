@@ -65,23 +65,24 @@ const sync = computed(() => {
     by(['internet', 'tcp']) && S.kept.viaInternet(by(['internet', 'tcp'])),
     by(['tunnel']) && S.kept.viaTunnel(by(['tunnel'])),
   ].filter((w): w is string => !!w);
-  const line = devices.length ? `${S.kept.connectedNow(online.length, devices.length)}${ways.length ? `: ${ways.join(', ')}` : ''}` : '';
+  const line = devices.length ? `${S.kept.connectedNow(online.length, devices.length)}${ways.length ? `: ${ways.join(', ')}` : ''}` : S.kept.noOther;
   const network = p.network ? S.kept.network[p.network.kind] : '';
   const copies = (props.facts?.backups ?? []).map((t) => (t.lastSync ? S.kept.onlineCopy(t.name, time(t.lastSync)) : S.kept.onlineNever(t.name)));
-  // The releases side by side, this device's among them: who will stop syncing at the next break, before it comes.
+  // The releases side by side, this device's among them: who will stop syncing at the next break, before it comes. A
+  // device not saying which (this one where it is not a release, as in development) is counted apart.
   const releases = new Map<string, number>();
+  let unknown = 0;
   for (const r of [p.device.release, ...devices.map((d) => d.release)]) {
-    const v = r ?? S.kept.releaseUnknown;
-    releases.set(v, (releases.get(v) ?? 0) + 1);
+    if (r) releases.set(r, (releases.get(r) ?? 0) + 1);
+    else unknown++;
   }
-  const each = devices.map((d) => (d.lastSynced ? S.kept.deviceSynced(d.name, d.release ?? S.kept.releaseUnknown, at(d.lastSynced)) : S.kept.deviceNever(d.name, d.release ?? S.kept.releaseUnknown)));
-  return {
-    line,
-    network,
-    copies,
-    releases: [...releases].sort((a, b) => b[1] - a[1]).map(([v, n]) => S.kept.releases(n, v)).join('; '),
-    each,
-  };
+  const said = [...releases].sort((a, b) => b[1] - a[1]).map(([v, n]) => S.kept.releases(n, v));
+  if (unknown) said.push(S.kept.releasesUnknown(unknown));
+  const each = devices.map((d) => {
+    const runs = d.release ? S.kept.device(d.name, d.release) : S.kept.deviceUnknown(d.name);
+    return d.lastSynced ? `${runs}, ${S.kept.lastSynced(at(d.lastSynced))}` : runs;
+  });
+  return { line, network, copies, releases: said.join('; '), each };
 });
 </script>
 

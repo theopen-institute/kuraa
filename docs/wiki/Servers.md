@@ -427,7 +427,7 @@ on either, is gone from both, and signs out where it signed in. A session's cook
 never their identity.
 
 A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
-an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of
+an account (*Move your identity…*, then *An account on a server*), their recovery key staying theirs; or back to a device of
 theirs (*Keep your identity on this device instead…*): the device makes the key to keep it, and the server signs its
 half of the move to it, so no key ever leaves it and nothing it kept is any use after; the account is deleted then. The keys kept as theirs are those
 the device knows to be theirs, never a list the server gives ([0702](../decisions/0702-one-holder-and-devices.md)).

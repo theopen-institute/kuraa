@@ -255,7 +255,7 @@ declare module 'autobase' {
     constructor(store: Corestore, bootstrap: Buffer | null, opts: AutobaseOptions<V>);
     readonly key: Buffer;
     readonly discoveryKey: Buffer;
-    readonly local: { key: Buffer };
+    readonly local: { key: Buffer; length: number };
     readonly view: V;
     readonly writable: boolean;
     readonly isIndexer: boolean;

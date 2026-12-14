@@ -4,6 +4,10 @@ area: sync
 ---
 # 0731 · A device on another log is not out
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0747](0747-left-behind-by-the-break-said-and-mended.md).
+<!-- /made -->
+
 Interprets [0504](0504-the-policy-settled.md)'s step 4, settling begun again by the owner's device by itself where
 most of those it counts on are out.
 
@@ -32,4 +36,5 @@ own from the one before, as the owner's device. Each then did the same on seeing
 
 - The `base` records the loop left (900 and more in each of the two workspaces) stay: each names the one before, and
   the chain says which base is the workspace's now on every device. Letting go of those passed over is for every device
-  at once, by a rule on record, not one device's.
+  at once, by a rule on record, not one device's. *Settled by [0747](0747-left-behind-by-the-break-said-and-mended.md): they stay,
+  and go as their workspace is founded again; 0745 keeps another such line from being made.*

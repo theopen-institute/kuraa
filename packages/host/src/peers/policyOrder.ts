@@ -5,10 +5,11 @@ import { identitiesOf, personOfKey, policyInOrder, whoOf, devicesFrom } from './
 import type { Policy } from './policy.js';
 import { linearOrder } from './judging.js';
 import { latestEach } from './recordIndex.js';
-import { policyEntry, readRecord, rekeyOf, type MemberRecord, type RecordKind } from './records.js';
+import { policyEntry, readRecord, recordKey, rekeyOf, type MemberRecord, type RecordKind } from './records.js';
 import type { PolicyEntry } from './policyOps.js';
 import { oddIndexers, type BaseMembers, type OrderItem } from './policyBase.js';
-import { whyNotFollow } from './start.js';
+import { pastOf, whyNotFollow } from './start.js';
+import { opCounts } from './cuts.js';
 
 /**
  * The records the base holds: the policy's operations, and who is who as it reads them (a device's log in `signs`); and
@@ -16,33 +17,58 @@ import { whyNotFollow } from './start.js';
  */
 export const BASE_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs', 'rekey']);
 
+/**
+ * Of bases begun alike (the first, or two begun again from the same one), the one every device takes: the least key
+ * (0749). A base's key is random and the same on every device, where the time its maker gave is only its clock's.
+ */
+export function firstBase(list: MemberRecord[]): MemberRecord | undefined {
+  return list.reduce<MemberRecord | undefined>((a, r) => (!a || r.subject < a.subject ? r : a), undefined);
+}
+
 /** Each entry read once (its signatures checked), however often the order is read again. */
 const readOnce = new WeakMap<object, MemberRecord | null>();
 
 /** The records in an order, each where it first falls: of this workspace, of the base's kinds, signed as they say. */
 export function recordsIn(order: readonly OrderItem[], workspace: string): MemberRecord[] {
   const out: MemberRecord[] = [];
+  // Each record once (0747): a device that settled once appended its own `signs` again each time its base opened (0751),
+  // the same record, which counts once wherever it falls.
+  const seen = new Set<string>();
   for (const { entry } of order) {
     let r = readOnce.get(entry);
     if (r === undefined) {
       r = readRecord(entry);
       readOnce.set(entry, r);
     }
-    if (r && r.workspace === workspace && BASE_KINDS.has(r.kind)) out.push(r);
+    if (!r || r.workspace !== workspace || !BASE_KINDS.has(r.kind)) continue;
+    const key = recordKey(r);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r);
   }
   return out;
 }
 
 /**
- * What an order begins its policy with: the first genesis in it, or the fresh start from it that every device pins
- * (0712: Identity.followStart), of the least ID of those its records say are the owner's (start.ts, whyNotFollow).
+ * What an order begins its policy with: the first genesis in it, or the fresh start from it that every device follows
+ * (startFrom). The base's (membersOf), from its own order.
  */
 export function pinIn(records: MemberRecord[], workspace: string): string | null {
   const genesis = records.find((r) => r.kind === 'policy' && r.op?.t === 'genesis')?.subject ?? null;
+  return genesis && startFrom(records, workspace, genesis);
+}
+
+/**
+ * Where a policy begins, from `genesis`, as `records` say (0746): the fresh start from it that is one to follow
+ * (0712: start.ts, whyNotFollow), of the least ID of those that are, so every device has the same; else the genesis.
+ * One answer for the base (pinIn) and the device (Identity.pin) alike: the device keeps only the genesis it trusts,
+ * never which start it follows. `why` hears each start not followed, and why.
+ */
+export function startFrom(records: MemberRecord[], workspace: string, genesis: string, why?: (start: string, reason: string) => void): string {
   const starts = records.filter((r) => r.kind === 'policy' && r.workspace === workspace && r.op?.t === 'start' && r.op.from === genesis).sort((a, b) => (a.subject < b.subject ? -1 : 1));
-  if (!genesis || !starts.length) return genesis;
+  if (!starts.length) return genesis;
   const entries = records.filter((r) => r.kind === 'policy' && r.workspace === workspace).map(policyEntry);
-  const start = starts.find((r) => followable(records, entries, policyEntry(r), genesis));
+  const start = starts.find((r) => followable(records, entries, policyEntry(r), genesis, why && ((reason) => why(r.subject, reason))));
   return start?.subject ?? genesis;
 }
 
@@ -54,7 +80,12 @@ export function followable(records: MemberRecord[], entries: PolicyEntry[], e: P
   const ids = identitiesOf(records);
   const stated = whoOf(records, ids);
   const vouched = whoOf(records, ids, false);
-  const reason = whyNotFollow(entries, e, stated.personOf.get(e.signer)?.key ?? null, pin, (x) => personOfKey(vouched, x.signer));
+  // Its signer's person as the start was made (0746): a key revoked since still signed it as theirs where its revokers
+  // had seen it (0708: cuts.ts, opCounts), as any operation of theirs before counts. Else a start followed, its key
+  // revoked later (a laptop lost), was followed no more, the workspace waiting, and everyone in it out.
+  const cut = stated.personOf.has(e.signer) ? undefined : stated.cut.get(e.signer);
+  const signer = stated.personOf.get(e.signer)?.key ?? (cut && opCounts(cut, e.id, (h) => pastOf(entries, h)) ? cut.person : null);
+  const reason = whyNotFollow(entries, e, signer, pin, (x) => personOfKey(vouched, x.signer));
   if (reason) why?.(reason);
   return reason === null;
 }

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-247 not decided and 377 left for later, in 280 records.
+247 not decided and 376 left for later, in 280 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 75
-- [Identity, keys and permissions](#identity-keys-and-permissions): 43
+- [Sync, history and backups](#sync-history-and-backups): 73
+- [Identity, keys and permissions](#identity-keys-and-permissions): 44
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1327,27 +1327,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Deltas against the same path in the first parent only.
 
-### [0731](0731-a-device-on-another-log-is-not-out.md) A device on another log is not out
-
-*Later* ([Later](0731-a-device-on-another-log-is-not-out.md#later)):
-
-- The `base` records the loop left (900 and more in each of the two workspaces) stay: each names the one before, and the chain says which base is the workspace's now on every device.
-
 ### [0733](0733-begun-again-by-itself-not-on-and-on.md) Begun again by itself, not on and on
 
 *Later* ([Later](0733-begun-again-by-itself-not-on-and-on.md#later)):
 
 - Telling the owner on their other devices, not only on the one holding back.
-
-### [0735](0735-not-begun-again-where-the-base-counts-this-device-out.md) Not begun again where the base counts this device out
-
-*Not decided* ([Not decided](0735-not-begun-again-where-the-base-counts-this-device-out.md#not-decided)):
-
-- What to do with a device pinned to a fresh start its records do not follow (the two workspaces here): go back to the genesis and wait for its owner to found it again (0712, step 5), say so to the owner, or leave it.
-
-*Later* ([Later](0735-not-begun-again-where-the-base-counts-this-device-out.md#later)):
-
-- The bases begun by the loop stay on record (as 0731's).
 
 ### [0739](0739-libgit2-on-a-few-workers.md) libgit2 on a few workers, each folder on one
 
@@ -1375,6 +1359,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The sync light warning of records growing unusually fast, as it warns of a sync failing.
 - Which files make a large history large, and a way to make it smaller (0742's Later).
 - The same for each workspace a server holds, in the server's settings, for its owner (0638).
+
+### [0745](0745-what-kuraa-writes-by-itself.md) What Kuraa writes by itself, held to one set of rules
+
+*Later* ([Later](0745-what-kuraa-writes-by-itself.md#later)):
+
+- A test of two devices that disagree (one pinned where the other is not, one counted out where the other counts it in), failing where either keeps writing: the two-device test of 0731 is one such case.
 
 ## Identity, keys and permissions
 
@@ -1538,6 +1528,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The settings keys and credentials in the signer, the host asking it to open each as it needs it.
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
+
+### [0747](0747-left-behind-by-the-break-said-and-mended.md) What the break left behind, said plainly and mended where it can be
+
+*Not decided* ([Not decided](0747-left-behind-by-the-break-said-and-mended.md#not-decided)):
+
+- A workspace's owner, as the old rules had it, carried into its founding again (its people, groups and spaces as they were), from a fresh start on record that names them: turned down in 0712 (only the old judging…
 
 ## Hosts, hubs and servers
 

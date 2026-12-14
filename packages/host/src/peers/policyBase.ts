@@ -160,6 +160,20 @@ export class PolicyBase<T extends BaseEntry = BaseEntry> {
     await this.base.append(entry);
   }
 
+  /** How many nodes this device's own log holds: what it has written to the base, empty nodes too. */
+  get wrote(): number {
+    return this.base.local.length;
+  }
+
+  /**
+   * Write an empty node to this device's log, as an indexer's acknowledgement is: it counts as this device writing
+   * (Autobase leaves an indexer named beside a former one idle until it writes), and goes in no order (apply passes
+   * over what is no entry), so nothing is kept of it but the node.
+   */
+  async nudge(): Promise<void> {
+    await this.base.append(null);
+  }
+
   /** The whole order, as it stands here. */
   async order(): Promise<OrderItem<T>[]> {
     const view = this.base.view;

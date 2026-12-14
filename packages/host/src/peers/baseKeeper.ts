@@ -13,6 +13,7 @@ import type { PeerLink } from './link.js';
 import { PolicyBase, baseDir, type BaseEntry } from './policyBase.js';
 import { membersOf, movingOrder, recordsIn } from './policyOrder.js';
 import { recordKey, type MemberRecord } from './records.js';
+import { latestBy } from './recordIndex.js';
 import type { BaseOrder } from './recordStore.js';
 import { recordsKey } from './who.js';
 import type { KeyPair } from '../keys.js';
@@ -376,10 +377,15 @@ export class BaseKeeper {
       }
     }
     // Newly an indexer: something of its own written at once (Autobase leaves one named beside a former one idle
-    // until it writes: the spike, step 2). An empty node, which goes in no order (0751): its own `signs` again, as it
-    // was, went into the order each time the base opened here, for good, on every device. Only where it became one
-    // while open here, or opened as one having written nothing yet: one already, it has written before.
-    if (base.isIndexer && (this.indexer === false || (this.indexer === null && base.wrote === 0))) await base.nudge();
+    // until it writes: the spike, step 2). Its own `signs` again: an empty node does not do (a server named the only
+    // indexer beside the owner's device never became the one, servers-network.test), and the order read carries the
+    // record once (0747). Only where it became one while open here, or opened as one having written nothing yet (0751):
+    // its own `signs` again each time the base opened went into the order for good, on every device.
+    if (base.isIndexer && (this.indexer === false || (this.indexer === null && base.wrote === 0))) {
+      const mine = latestBy('signs', this.ctx.self(), records);
+      if (mine) await base.append(mine as unknown as BaseEntry);
+      else await base.nudge();
+    }
     this.indexer = base.isIndexer;
     await this.relay();
   }

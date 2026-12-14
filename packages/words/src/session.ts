@@ -2,15 +2,12 @@
 // commit but merges, credited to everyone credited on it, on its own day; and
 // what is typed and not committed yet): yours, today and the days before, and
 // everyone's today. Asked again a few seconds after typing, and every minute.
-// A target for a day is yours: kept with your settings (ctx.you, 0205), so it follows you to your other computers;
-// one this browser kept before is taken there the first time.
+// A target for a day is yours: kept with your settings (ctx.you, 0205), so it follows you to your other computers.
 import { ref, shallowRef } from 'vue';
-import { browserStorage, type PageContext } from '@kuraa-writer/page-kit';
+import type { PageContext } from '@kuraa-writer/page-kit';
 import type { WordsDay } from './wordlog.js';
 import { DAYS_WRITTEN } from './routes.js';
 
-/** Where this browser kept the target before it followed you (0205): taken into your settings once. */
-const TARGET_KEY = 'kuraa:words:day-target';
 /** How many days back the panel shows. */
 export const DAYS = 7;
 
@@ -33,12 +30,9 @@ export function setDayTarget(target: number | null): void {
   if (you) you.set(target ? { ...you.get(), target } : null);
 }
 
-/** The target from your settings, and told when it changes; one this browser kept before taken there, once. */
+/** The target from your settings, and told when it changes. */
 function followTarget(ctx: PageContext): () => void {
   you = ctx.you;
-  const old = targetOf(browserStorage().local.get(TARGET_KEY));
-  if (old && targetOf(ctx.you.get().target) === null) ctx.you.set({ ...ctx.you.get(), target: old });
-  browserStorage().local.remove(TARGET_KEY);
   dayTarget.value = targetOf(ctx.you.get().target);
   const stop = ctx.you.onChanged((s) => (dayTarget.value = targetOf(s.target)));
   return () => {

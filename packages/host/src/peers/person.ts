@@ -31,7 +31,7 @@ import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type Se
 import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
 import { folderStoreOf } from '../folderStores.js';
-import { createPairOnly, forgetKeyFile, outOfStore, ownSigningKeys, readPair, signingPair, storedPair, writePair, type StoredPair } from '../storedKeys.js';
+import { createPairOnly, forgetKeyFile, outOfStore, ownSigningKeys, readPair, signingPair, writePair, type StoredPair } from '../storedKeys.js';
 import { HttpError } from '../errors.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from '../newerData.js';
 import { isHexKey } from './shapes.js';
@@ -601,7 +601,12 @@ export async function readPerson(file = personFile()): Promise<Person | null> {
   if (p && writtenByNewer(p as Record<string, unknown>, { fields: [], usable: true })) throw new NewerData(file);
   if (!p || typeof p.name !== 'string') return null;
   const k = keyFromSecret(p.secretKey);
-  if (p.events === undefined) return k ? upgrade(file, p.name, k) : null;
+  // An identity kept before identities had logs (0066): no longer given one here (0754), but never read as none, so
+  // that nothing is made in its place. Kuraa 0.30 gives it its log.
+  if (p.events === undefined) {
+    if (k) throw new Error(`${file} holds an identity from a much older Kuraa, which this one no longer brings up to date. Open it once with Kuraa 0.30, then with this one: nothing is lost.`);
+    return null;
+  }
   const log = checkLog(p.events, k);
   if (!log) return null;
   const person: Person = { name: p.name, id: log.id, events: log.events, publicKey: Buffer.from(log.current, 'hex'), ...secretOf(p, log.current, file) };
@@ -611,19 +616,6 @@ export async function readPerson(file = personFile()): Promise<Person | null> {
     await write(file, person).catch((e: Error) => systemKeyStore(file)?.log(`identity: not yet moved to the key store: ${e.message}`));
   }
   return person;
-}
-
-/**
- * An identity kept before identities had logs: given one, from its key and a
- * recovery key made now. The same for every process upgrading it at once: the
- * recovery key is made once (keys.ts), and the first event is dated 0.
- */
-async function upgrade(file: string, name: string, k: SecretPair): Promise<Person> {
-  const recovery = await storedPair(recoveryFile(file), RECOVERY, () => crypto.keyPair());
-  const events = [incept(k, recovery, 0, backupOf(recovery))];
-  const p: Person = { name, ...k, ...logOf(events, k) };
-  await write(file, p);
-  return p;
 }
 
 /**

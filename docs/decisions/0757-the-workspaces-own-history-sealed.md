@@ -100,7 +100,13 @@ say less (corrected with step 6).
    (`spaceKeyring.ts`, with `audienceReaders` of the everyone-space being `persons()`); its packs of `refs/heads/*`
    (`sealedPacks.ts`, now only `refs/spaces/<id>/heads/`); first packs that build on another log's snapshot (where 0756
    has a device that let versions go write no snapshot of its own, which this keeps: whichever merges second takes
-   this rule in `SealedPacks.pack`).
+   this rule in `SealedPacks.pack`). *Built:* `everyoneSpace` (`policy.ts`), which no space's operation may take
+   (`judging.ts`); `Policy.sealedSpaces`, whose keys the keyring seals; each member's device packs `refs/heads/*` in a
+   log of it, brought in as a space's (`bringing.ts`, `bringBranch`, the everyone-space's sealed refs among what it
+   merges); a log's first pack builds on the tips taken of others' logs where there are any, and its own first
+   snapshot comes once its packs come to about as much as theirs did (`SealedPacks.takenOfOthers`), the log said at
+   its first pack, not at its first snapshot. Tests: `sealed-packs` (0757, step 1). Not inert: members' devices pack
+   the workspace's branches from now on in a sealed workspace, beside plain git, which still carries the same.
 2. **Servers carriers of it**: `mayRead(server, null)` false in a sealed workspace; no merges by servers there; the
    server's plain copy let go of (a carry); SEALED_PROTOCOL raised.
 3. **What a server served**, only as a person's device: a server device's copy made from the logs; browsers,

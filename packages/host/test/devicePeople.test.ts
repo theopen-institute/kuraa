@@ -381,7 +381,7 @@ describe('one hub on a device', () => {
       people,
       data,
       start: async (p) => {
-        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', platform, hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people, systemSearch: { file: join(data, 'search.json'), owner: p.folder } } : {}) });
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', platform, hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people, systemSearch: { owner: p.folder } } : {}) });
         port = Number(new URL(h.url).port);
         return h;
       },

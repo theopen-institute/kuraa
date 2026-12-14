@@ -187,7 +187,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const messages = new FeatureMessages();
   const momentListeners = new Set<(m: Moment) => void>();
   const { clients, stop: stopClients } = useComponentClients(o);
-  const { status, known, hidden, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setHidden, setPersonChoices, setPersonExceptions, setPersonHere, stop: stopStatus } = useFeatureStatus(o);
+  const { status, known, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setPersonChoices, setPersonExceptions, setPersonHere, stop: stopStatus } = useFeatureStatus(o);
 
   /** Told when the host says a tool changed (downloaded, removed): components that follow tools (0089). */
   const toolListeners = new Set<() => void>();
@@ -722,7 +722,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const documentSurfaceOffered = computed(() => surfaceToTurnOn(statusNow.value, new Set(features.value.map((f) => f.feature.id)), [...manifestPoints.value.keys()], (s) => s.points ?? ownPoints(s.id)));
 
   return {
-    status, known, hidden, setHidden, personChosen, setPersonChoices, personIn, setPersonExceptions, personHere, setPersonHere, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
+    status, known, personChosen, setPersonChoices, personIn, setPersonExceptions, personHere, setPersonHere, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
     slotOffers, setSlot, citing,
     features, forSettings, relations, dispose,
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,

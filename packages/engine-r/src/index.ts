@@ -276,11 +276,19 @@ class RSession implements EngineSession {
   interrupt(): void {
     const waiting = this.waiting;
     const proc = this.proc;
-    if (!waiting || !proc) return;
+    if (!waiting || !proc) {
+      this.ctx.log(`R: interrupt asked with ${proc ? 'no run waiting' : 'no process'}`);
+      return;
+    }
     proc.interrupt();
     let left = INTERRUPT_AGAIN;
     const again = setInterval(() => {
-      if (this.waiting !== waiting || this.proc !== proc || left-- <= 0) return clearInterval(again);
+      if (this.waiting !== waiting || this.proc !== proc) return clearInterval(again);
+      // Said where every interrupt went unheard, so that a Stop that did not take can be told apart in a log.
+      if (left-- <= 0) {
+        this.ctx.log(`R: interrupted ${INTERRUPT_AGAIN + 1} times, and its run still going`);
+        return clearInterval(again);
+      }
       proc.interrupt();
     }, INTERRUPT_AGAIN_MS);
     again.unref?.();

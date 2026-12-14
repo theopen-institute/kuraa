@@ -1373,6 +1373,11 @@ export class Runner {
 
   /** Stop what is running for a document, and drop what is queued. */
   interrupt(path: string): void {
+    // Said, so that a Stop that did not take can be told apart in a log: one before the run reached its session, one
+    // its session had (run.spec's Stop once left a run going on CI, with nothing here to say which).
+    const active = this.active.get(path);
+    const queued = this.queues.get(path)?.length ?? 0;
+    this.o.log(`${path}: stop asked: ${active ? (active.reached ? 'a run its session has' : 'a run not yet at its session') : 'nothing running'}${queued ? `, ${queued} queued dropped` : ''}`);
     for (const job of this.queues.get(path)?.splice(0) ?? []) {
       job.record.state = 'cancelled';
       job.record.finishedAt = new Date().toISOString();

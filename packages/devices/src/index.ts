@@ -186,7 +186,7 @@ export const devicesFeature = defineHost({
           const name = `${nameable(made.title)}${comments.length ? ' (with comments)' : ''} · ${sentStamp(new Date())}`;
           const item = await c.send.send(made.pdf, 'pdf', name, [nameable(made.workspace)], { origin: made.origin, ...(comments.length ? { comments } : {}) });
           // What it holds has changed, by this host's own doing: what was kept of it let go, so the document sent is
-          // listed when its marks are next asked for, not a minute later (0778).
+          // listed when its marks are next asked for, not a minute later (0780).
           marks.changed(device.id);
           return { name: item.name, folder: item.folder, device: device.label, ...(item.inMargin !== undefined ? { inMargin: item.inMargin, atEnd: item.atEnd ?? 0 } : {}) };
         }),

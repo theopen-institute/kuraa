@@ -546,7 +546,7 @@ dialog.modal-backdrop:focus { outline: none; }
   .panes.nav-drawer .pane-right { left: 0; }
   /* The drawer, its scrim and a peek (a sheet the window's width here) reach up under the clock and battery, their own
      colour there (the drawer's and the peek's padding, not the page's strip above them), the strip dimmed with the page.
-     Not with a banner above them (an error, offline): they would cover its second line (0778). */
+     Not with a banner above them (an error, offline): they would cover its second line (0780). */
   .app { --reach-up: env(safe-area-inset-top); }
   .app:has(> .banner) { --reach-up: 0px; }
   .panes.nav-drawer > .layout-area > * {
@@ -887,7 +887,7 @@ button.device-tag:disabled { cursor: progress; }
 .add-workspace-servers .check { display: flex; gap: var(--sp-8); align-items: center; font-size: var(--fs-13); }
 .add-workspace-servers .naming-hint { margin: 0; }
 /* With no workspace open: what to do. */
-/* Room at either side however narrow the window (0778: on a phone it ran to the screen's edges). */
+/* Room at either side however narrow the window (0780: on a phone it ran to the screen's edges). */
 .no-workspace { display: grid; gap: var(--sp-12); justify-items: center; text-align: center; box-sizing: border-box; max-width: 420px; padding: 0 var(--sp-20); }
 .no-workspace p { margin: 0; color: var(--muted); }
 .no-workspace .actions { display: flex; gap: var(--sp-8); }
@@ -1436,7 +1436,7 @@ button.device-tag:disabled { cursor: progress; }
 
 /* The page alone (0120): the open document and nothing else; panels only at its foot. */
 /* What shows round the app (the strip a Mac's window is dragged by, where the app draws no row of its own: the desktop
-   app's bridge.ts) is the page's colour, not a band of another above it (0778). */
+   app's bridge.ts) is the page's colour, not a band of another above it (0780). */
 html:has(.app.page-alone) body { background: var(--surface); }
 /* Warnings stay (offline, not saved, not kept): they matter more than the quiet. */
 .app.page-alone .layout-area, .app.page-alone .layout-none, .app.page-alone .fallback-nav, .app.page-alone .nav-show, .app.page-alone .side-panel, .app.page-alone .edge-panel,

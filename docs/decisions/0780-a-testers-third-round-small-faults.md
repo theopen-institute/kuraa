@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0299, 0306]
 ---
-# 0778 · A tester's third round: the small faults
+# 0780 · A tester's third round: the small faults
 
 **Status: asked for by the owner (2026-12-14), from a tester's reports; built.** The tester's third round in the App
 Testing workspace held thirteen reports. These six had a plain cause and a small mend; the others (what a device's

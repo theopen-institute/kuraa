@@ -24,7 +24,7 @@ const annotations = (path: string): { motivation: string; body: { value: string 
 async function annotationsOn(page: Page, on: boolean) {
   await openComponents(page, 'workspace');
   const box = page.getByTestId('feature-annotations');
-  // On by default (0778): switched only where it is not as asked.
+  // On by default (0780): switched only where it is not as asked.
   if ((await box.isChecked()) !== on) {
     const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/annotations') && r.request().method() === 'PATCH');
     if (on) await box.check();

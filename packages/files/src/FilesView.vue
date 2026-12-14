@@ -271,7 +271,7 @@ function landing(from: string | null, at: DropAt, where: DropPlace, pointerY: nu
 function landingOn(from: string | null, at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
   const { folder, row } = at;
   if (!row) {
-    // The space below the rows (0778): after the last of them (afterLastRow), not at the top as a folder's row takes it.
+    // The space below the rows (0780): after the last of them (afterLastRow), not at the top as a folder's row takes it.
     const after = from ? afterLastRow(namesIn(folder), folder, from, !!nav.order(folder)) : null;
     if (after && canDrop(from, folder, true)) return { folder, beside: { path: after, side: 'after' } };
     return canDrop(from, folder) ? { folder, beside: null } : null;

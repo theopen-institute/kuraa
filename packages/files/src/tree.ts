@@ -262,7 +262,7 @@ export interface DropAt {
 export const TREE: InjectionKey<TreeContext> = Symbol('tree');
 
 /**
- * Where a row dropped on the space below a folder's rows goes (0778): after the last of them, where the folder is
+ * Where a row dropped on the space below a folder's rows goes (0780): after the last of them, where the folder is
  * arranged by hand or the row is one of its own (moved to its end, which arranges it); null where the folder's sort
  * places it (one from elsewhere into a sorted folder), or where it has no other row.
  */

@@ -135,7 +135,7 @@ describe('sections (0685)', () => {
   });
 });
 
-describe('a row dropped on the space below the rows (0778)', () => {
+describe('a row dropped on the space below the rows (0780)', () => {
   it('goes after the last row of its own folder, which a row there would not take', () => {
     expect(afterLastRow(['a.md', 'b.md', 'c.md'], '', 'a.md', true)).toBe('c.md');
     expect(afterLastRow(['a.md', 'b.md', 'c.md'], '', 'a.md', false)).toBe('c.md');

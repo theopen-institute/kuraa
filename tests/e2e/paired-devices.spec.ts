@@ -329,7 +329,7 @@ test('marks made on the device shown as your own layer: a highlight kept as your
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await page.getByTestId('file:paper.md').click();
   await expect(page.getByTestId('status')).toContainText('Connected');
-  // Comments on for the workspace: Annotations, its base, on by default (0778).
+  // Comments on for the workspace: Annotations, its base, on by default (0780).
   await openComponents(page, 'workspace');
   await expect(page.getByTestId('feature-annotations')).toBeChecked();
   await page.getByTestId('settings-close').click();

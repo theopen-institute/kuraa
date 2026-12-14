@@ -32,7 +32,7 @@ const { selected, collapsed, dragging, over, tabStop, line, onto, chosen, naming
 const row = computed(() => props.item.value);
 /** Its depth, as drawn: 0 at the top, less by the sections it is in (0685), each listing what is in it at its own indent. */
 const depth = computed(() => props.item.level - 1 - t.sectionsAbove(row.value.path));
-// From where the rows start (`--files-tree-start`: further in on a touch screen, 0778), each level a step in.
+// From where the rows start (`--files-tree-start`: further in on a touch screen, 0780), each level a step in.
 const indent = computed(() => ({ paddingLeft: `calc(var(--files-tree-start) + ${depth.value * 14}px)` }));
 /** The line a dragged row would land by (0093), drawn by this row: its side, and from the indent of the row it is beside. */
 const lineHere = computed(() => (line.value?.path === row.value.path ? line.value : null));

@@ -22,7 +22,7 @@ const codebook = () => (existsSync(join(E2E.dir, '.kuraa/codebook.jsonld')) ? JS
 
 async function settingsSave(page: Page, testid: string, on: boolean, url: string) {
   const box = page.getByTestId(testid);
-  // Annotations is on by default (0778): switched, and saved, only where it is not as asked.
+  // Annotations is on by default (0780): switched, and saved, only where it is not as asked.
   if ((await box.isChecked()) === on) return;
   const saved = page.waitForResponse((r) => r.url().endsWith(url) && r.request().method() === 'PATCH');
   if (on) await box.check();

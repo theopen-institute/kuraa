@@ -38,7 +38,9 @@ function history() {
     return id;
   };
   const say = (id: string, audience: string[], by: { key: Key }) => add({ t: 'space', id, audience: [...audience].sort() }, by.key);
-  return { now, add, person, space, say, entries, personOf, O };
+  /** The clash of the op added last, found by its id: clashes are listed by the id of the op that lost (judging.ts), not in the order they came. */
+  const lastClash = () => now().clashes.find((c) => c.lost === entries.at(-1)!.id);
+  return { now, add, person, space, say, entries, personOf, O, lastClash };
 }
 
 /** Three people besides the owner: Ann an admin, Bo and Cy members. */
@@ -56,7 +58,7 @@ describe('the sealed marker (0073, Decided 15)', () => {
     expect(h.now().sealed).toBe(false);
     h.add({ t: 'sealed' }, A.key);
     expect(h.now().sealed).toBe(false);
-    expect(h.now().clashes.at(-1)).toMatchObject({ why: 'refused', refused: 'ownersOnly' });
+    expect(h.lastClash()).toMatchObject({ why: 'refused', refused: 'ownersOnly' });
     h.add({ t: 'sealed' }, h.O.key);
     expect(h.now().sealed).toBe(true);
   });
@@ -106,7 +108,7 @@ describe('sealing on a reader’s word (0073, step 2b)', () => {
     h.say(s, [A.id, B.id, C.id], h.O);
     // Cy reads it and did not make it: a new audience of hers is not hers to say.
     h.say(s, [C.id], C);
-    expect(h.now().clashes.at(-1)).toMatchObject({ refused: 'notTheirs' });
+    expect(h.lastClash()).toMatchObject({ refused: 'notTheirs' });
     h.say(s, [A.id, B.id, C.id], C);
     expect([...h.now().audienceReaders(s)].sort()).toEqual([A.id, B.id, C.id].sort());
   });
@@ -182,7 +184,7 @@ describe('readers only (0073, step 5)', () => {
   it('the owner as an audience (`owner`) is refused before the marker, and holds whoever is the owner after it', () => {
     const { h, A, B } = workspace();
     h.space(B, [B.id, 'owner']);
-    expect(h.now().clashes.at(-1)).toMatchObject({ why: 'refused', refused: 'other' });
+    expect(h.lastClash()).toMatchObject({ why: 'refused', refused: 'other' });
     h.add({ t: 'sealed' }, h.O.key);
     const s = h.space(B, [B.id, 'owner']);
     expect([...h.now().audienceReaders(s)].sort()).toEqual([B.id, h.O.id].sort());
@@ -194,16 +196,16 @@ describe('readers only (0073, step 5)', () => {
   it('the rule is the owner’s word, in a sealed workspace alone, and only where it changes', () => {
     const unsealed = workspace().h;
     unsealed.add({ t: 'owner-reads', on: true }, unsealed.O.key);
-    expect(unsealed.now().clashes.at(-1)).toMatchObject({ refused: 'other' });
+    expect(unsealed.lastClash()).toMatchObject({ refused: 'other' });
     const { h, A } = workspace();
     h.add({ t: 'sealed' }, h.O.key);
     h.add({ t: 'owner-reads', on: true }, A.key);
-    expect(h.now().clashes.at(-1)).toMatchObject({ refused: 'ownersOnly' });
+    expect(h.lastClash()).toMatchObject({ refused: 'ownersOnly' });
     expect(h.now().ownerReads).toBe(false);
     h.add({ t: 'owner-reads', on: true }, h.O.key);
     expect(h.now().ownerReads).toBe(true);
     h.add({ t: 'owner-reads', on: true }, h.O.key);
-    expect(h.now().clashes.at(-1)).toMatchObject({ refused: 'alreadyDone' });
+    expect(h.lastClash()).toMatchObject({ refused: 'alreadyDone' });
   });
 
   it('on, a space made after it is the owner’s to read at once; one there already is asked of its readers', () => {
@@ -229,7 +231,7 @@ describe('readers only (0073, step 5)', () => {
     h.add({ t: 'owner-reads', on: true }, h.O.key);
     // Ann does not read it: her no is not hers to say.
     h.say(s, [B.id, C.id], A);
-    expect(h.now().clashes.at(-1)).toMatchObject({ refused: 'notTheirs' });
+    expect(h.lastClash()).toMatchObject({ refused: 'notTheirs' });
     h.say(s, [B.id, C.id], C);
     expect(h.now().spaces.get(s)).toEqual({ audience: [B.id, C.id].sort(), by: B.id });
     expect(h.now().proposed(s).size).toBe(0);

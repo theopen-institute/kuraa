@@ -85,10 +85,11 @@ export class BaseKeeper {
   }
 
   /**
-   * Open the base the workspace names, or make it on its owner's device where it names none; then append what it
-   * lacks. Called as the node starts, and whenever records are taken or made here.
+   * Open the base the workspace names, or make it on its owner's device where it names none (not where `make` is false:
+   * a copy that may not hold the workspace's `base` record yet, node.ts's mayMakeBase); then append what it lacks.
+   * Called as the node starts, and whenever records are taken or made here.
    */
-  ensure(): Promise<void> {
+  ensure(make = true): Promise<void> {
     return this.run(async () => {
       if (this.closed) return;
       // One the workspace no longer names (started afresh; begun again, step 4): closed, and the one it names opened.
@@ -97,7 +98,7 @@ export class BaseKeeper {
         if (named && named.subject !== this.base.key) await this.closeNow(true);
         else if (!named && !(await this.ctx.identity.baseOrder())) await this.closeNow(false);
       }
-      if (!this.base) await this.openNow();
+      if (!this.base) await this.openNow(make);
       if (this.base) await this.relay();
     });
   }
@@ -152,7 +153,7 @@ export class BaseKeeper {
   /** Where the open base is kept: a folder of its own for each base (step 4 begins one beside another). */
   private dir: string | null = null;
 
-  private async openNow(): Promise<void> {
+  private async openNow(make: boolean): Promise<void> {
     const id = this.ctx.identity;
     const ws = await id.workspace();
     if (!ws) return;
@@ -166,7 +167,7 @@ export class BaseKeeper {
       this.base = await PolicyBase.open(this.dir, { bootstrap: named.subject, encryptionKey: named.encryptionKey!, members, log });
     } else {
       // None named: made by the owner's device, under a start (0504; one never started, 0712, settles nothing).
-      if (!(await id.pin()) || (await id.policy()).waiting || !(await this.ownersDevice())) return;
+      if (!make || !(await id.pin()) || (await id.policy()).waiting || !(await this.ownersDevice())) return;
       await this.makeNow(ws.id, null);
     }
     await this.opened(ws.id);

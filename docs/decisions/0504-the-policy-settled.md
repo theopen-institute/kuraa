@@ -206,7 +206,10 @@ phone signed in as the owner's device by its words:
   list in your settings carries the records as they were when listed), made a second base and named it. Both devices
   went on following the first (the earlier by its maker's clock), but the stray `base` record stays among the records,
   and with a phone's clock behind the computer's it would have been the one followed. A copy's node now opens or
-  makes no base (`copying`) until it goes on as its host's (`becomeMember`), by when the record has come.
+  makes no base (`copying`) until it goes on as its host's (`becomeMember`). *Since v0.31.0's CI:* the record had not
+  always come by then (the device copied from sends its records only once the copy goes on as a member), and the copy
+  made a second base; so a copy makes none until it holds the records of a device it came from (its hello's digest),
+  unless all of them have gone or a minute has passed (`mayMakeBase`). Opening a base the workspace names is not held up.
 - **A phone took no connections from the local network.** Devices on one network find each other by saying where
   they take TCP connections (lan.ts, 0053), on one listener per process (tcp.ts), opened with no address named: all of
   them under Node, but under Bare `localhost`, the loopback alone. A computer reached the phone only by dialling out

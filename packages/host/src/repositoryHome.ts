@@ -168,6 +168,7 @@ export async function moveRepositoryOut(folder: string, home: string): Promise<s
 /** The first commit of a workspace Kuraa makes (workspace.ts, initWorkspace), the same since its first day: a joined or copied one has it too. */
 const FIRST_COMMIT = 'Initialise workspace';
 
+// TRANSITION(0700, until 0.30): used only to find and move workspaces made before 0700
 /**
  * Whether a repository is one Kuraa made (0700 step 4: one made before 0700 moved beside its folder): its first commit
  * is Kuraa's. A repository someone keeps (a coder's, opened with Open a folder…) has a first commit of its own: where
@@ -181,6 +182,7 @@ export async function madeByKuraa(folder: string): Promise<boolean> {
   return !!first && (await git.commit(first.oid))?.message.trim() === FIRST_COMMIT;
 }
 
+// TRANSITION(0700, until 0.30): git folders moved out of workspaces made before 0700
 /**
  * A workspace made before 0700, its git folder still in it, moved beside it (step 4), as it opens: only one Kuraa made
  * (madeByKuraa), on a disk with a place for it (repositoriesFor: not the computer's own disk for a network share's
@@ -206,6 +208,7 @@ export async function moveOutIfFree(folder: string, home: string): Promise<strin
   return to;
 }
 
+// TRANSITION(0705, until 0.31): with moveHistoryHome
 /**
  * Whether a git folder is in a folder of repositories every person's went in before 0705: `~/.kuraa/repositories`, or
  * `<disk>/.kuraa/<account>/repositories`; never a person's own (`…/people/<folder>/repositories`), nor one development
@@ -218,6 +221,7 @@ function inSharedPlace(gitDir: string): boolean {
   return above === kuraaHome() || basename(dirname(above)) === '.kuraa';
 }
 
+// TRANSITION(0705, until 0.31): histories moved from where everyone's were kept into their person's folder
 /**
  * A git folder kept where everyone's were before 0705, moved into its person's (`home`, or its place on the folder's
  * disk) as its workspace opens: renamed on the same disk, and pointed to, only while no other Kuraa on this computer has

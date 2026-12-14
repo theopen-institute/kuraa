@@ -125,6 +125,7 @@ const keptShape = z.object({
 
 const fileOf = (data: string) => join(data, 'settings.json');
 
+// TRANSITION(0713, until 0.31): server settings read under their names from before 0713
 /** Settings named before 0713, when a server device was a seat: read under their names now, and so written at the next change. */
 const RENAMED: Record<string, SettingKey> = { seatBackups: 'deviceBackups', seatCredentials: 'deviceCredentials' };
 function renamed(settings: object): object {

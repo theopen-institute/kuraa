@@ -170,6 +170,7 @@ const noContact = (i: Info) =>
     </template>
     <!-- Someone else's, by name (0747): their new link waited for. -->
     <p v-else-if="info.waiting?.startedBy" class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingStartedBy(info.waiting.startedBy.name) }}</p>
+    <!-- TRANSITION(0730, until 0.31): a workspace of yours from before 0712, begun again as this device signs in again -->
     <!-- Yours, from before 0712 (0730): begun again once this device signs in again; else by a new link, Join again where offered. -->
     <p v-else-if="info.waiting" class="menu-facts warn" role="status" data-testid="waiting">{{ waitingSignIn(info) ? S.devices.waitingSignIn : rejoins(info) ? S.devices.waiting : S.devices.waitingLink }}</p>
     <!-- Out, or waiting for its owner (0730): joined again here by the new link they are sent, not from Add a workspace…. -->

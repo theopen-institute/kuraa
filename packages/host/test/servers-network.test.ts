@@ -64,7 +64,7 @@ const person = async (name: string) => createPerson(name, join(tmp('person'), 'p
 const log = (who: string) => (process.env.PEER_LOG ? (m: string) => console.log(`[${who}] ${m}`) : undefined);
 
 /** A device's host: a person's (`person`), or a server's (null: no person). Each with its computer's signing key. */
-async function start(dir: string, who: Person | null, signing: { publicKey: Buffer; secretKey: Buffer }, said?: string[], net?: { computer: string; direct?: (key: string) => boolean; tunnelAfterMs?: number }): Promise<RunningHost> {
+async function start(dir: string, who: Person | null, signing: { publicKey: Buffer; secretKey: Buffer }, said?: string[], net?: { computer?: string; direct?: (key: string) => boolean; tunnelAfterMs?: number; currentContent?: boolean }): Promise<RunningHost> {
   const shown = log(dir.slice(-6));
   const h = await startHost({ dir, timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing, person: who, ...(net ?? {}) }, log: (m) => { said?.push(m); shown?.(m); } });
   hosts.push(h);
@@ -154,7 +154,14 @@ describe('a server in a workspace (0099)', () => {
       expect(await node.serversLeftBehind({ protocol: PROTOCOL + 1, min: PROTOCOL })).toEqual([]);
       expect(await node.serversLeftBehind({ protocol: PROTOCOL, min: MIN_PROTOCOL })).toEqual([]);
       // Kept between runs, in this device's hints.
-      const hints = () => JSON.parse(read(join(dirA, '.git', 'kuraa'), 'hints.json') ?? '{}') as { servers?: Record<string, { protocol: number; updatesItself: boolean }> };
+      // Read as it may be being written: a part written is read again at the next poll.
+      const hints = (): { servers?: Record<string, { protocol: number; updatesItself: boolean }> } => {
+        try {
+          return JSON.parse(read(join(dirA, '.git', 'kuraa'), 'hints.json') ?? '{}') as { servers?: Record<string, { protocol: number; updatesItself: boolean }> };
+        } catch {
+          return {};
+        }
+      };
       await until(() => hints().servers?.[device]?.protocol === PROTOCOL, 5_000, 'the server kept in the hints');
       // Started again updating itself (--auto-update): said in its hello, and listed no more.
       await stop(s);
@@ -270,6 +277,64 @@ describe('a server in a workspace (0099)', () => {
     await start(dirC, cy, cyKey);
     await until(() => !!read(dirC, 'plan.md')?.includes('cake'), 45_000, 'Bo’s change on Cy’s device, from the server’s sealed packs');
     expect(spacesIn(dirS)).toBe('');
+  }, 150_000);
+
+  it('in a sealed workspace with no server, a member’s computer that reads no space carries its readers’ sealed packs between them, and a device of current content carries nothing (0073, step 6)', async () => {
+    const ada = await person('Ada');
+    const adaKey = crypto.keyPair();
+    const dirA = repo();
+    const a = await start(dirA, ada, adaKey);
+    const bo = await person('Bo');
+    const boKey = crypto.keyPair();
+    const cy = await person('Cy');
+    const cyKey = crypto.keyPair();
+    const di = await person('Di');
+    const diKey = crypto.keyPair();
+    const dirB = await join_(await a.host.peers!.inviteLink({ hours: 24, once: true }), bo, boKey, 'bee');
+    const dirC = await join_(await a.host.peers!.inviteLink({ hours: 24, once: true }), cy, cyKey, 'cee');
+    const dirD = await join_(await a.host.peers!.inviteLink({ hours: 24, once: true }), di, diKey, 'dee');
+    const b = await start(dirB, bo, boKey);
+    const c = await start(dirC, cy, cyKey);
+    // Di's device keeps current content only, as a phone does: it carries nothing for others.
+    const d = await start(dirD, di, diKey, undefined, { currentContent: true });
+    await until(async () => (await b.host.peers!.people()).people.length === 4, 20_000, 'all four in, on Bo’s device');
+    // The owner seals the workspace, reading only what names her; Bo's plan, private, then for himself and Cy.
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await until(async () => !!(await b.host.peers!.people()).sealed, 20_000, 'the workspace sealed, on Bo’s device');
+    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nOn Friday.\n', private: true }) })).status).toBe(201);
+    expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [bo.id, cy.id] }) })).status).toBe(200);
+    await until(() => !!read(dirC, 'plan.md')?.includes('Friday'), 30_000, 'the plan on Cy’s device');
+    const space = /^refs\/spaces\/([0-9a-f]{32})\//.exec(spacesIn(dirB))![1]!;
+    const packLogs = (dir: string) => JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
+    const bosLog = () => packLogs(dirB).mine[space]!;
+    await until(() => !!packLogs(dirB).mine[space], 20_000, 'Bo’s pack log of the space');
+    const core = bosLog().binding.core;
+    // Cy has read Bo's log, and so holds the space's key: lockboxes pass among readers' devices alone, never by a carrier.
+    await until(() => (packLogs(dirC).theirs[core]?.taken ?? 0) > 0, 20_000, 'Bo’s pack log read on Cy’s device');
+
+    // Cy goes away; Bo changes it: his sealed pack log of the space, carried whole by Ada's computer, unread there.
+    await stop(c);
+    /** Whether the others see a device of theirs offline: one back at once may otherwise find its old link still held. */
+    const gone = (name: string) => async () => (await Promise.all([a, d].map((h) => h.host.peers!.status()))).every((st) => !st.devices.find((x) => x.name === name)?.online);
+    await until(gone('cee'), 15_000, 'Cy’s device offline to Ada’s and Di’s');
+    writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
+    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await until(() => bosLog().refs.main === git(dirB, 'rev-parse', `refs/spaces/${space}/heads/main`), 20_000, 'Bo’s change in his pack log');
+    await until(async () => {
+      const mine = await b.host.peers!.node.sealedPacks.held(core);
+      const carried = await a.host.peers!.node.sealedPacks.carriedHeld(core);
+      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
+    }, 30_000, 'Bo’s pack log carried whole by Ada’s computer');
+    expect(read(dirA, 'plan.md')).toBeNull();
+    expect(await d.host.peers!.node.sealedPacks.carriedHeld(core)).toBeNull();
+
+    // Bo goes away; Cy comes back, and has it from Ada's computer, which reads none of it.
+    await stop(b);
+    await until(gone('bee'), 15_000, 'Bo’s device offline to Ada’s and Di’s');
+    await start(dirC, cy, cyKey);
+    await until(() => !!read(dirC, 'plan.md')?.includes('cake'), 45_000, 'Bo’s change on Cy’s device, from Ada’s computer');
+    expect(await d.host.peers!.node.sealedPacks.carriedHeld(core)).toBeNull();
+    expect(read(dirD, 'plan.md')).toBeNull();
   }, 150_000);
 
   it('with two servers, makes one history: between them only the lower key merges, so they never merge each other’s merges for ever (0112)', async () => {

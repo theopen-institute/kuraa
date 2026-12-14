@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
 import { SPACES } from '../spaces.js';
+import { programsHere } from '../programs.js';
 import type { DeviceFor, Person } from './person.js';
 import type { SecretPair } from '../keys.js';
 import type { Duplex } from 'node:stream';
@@ -106,6 +107,11 @@ export interface NodeOptions extends DeviceFor {
    * not its spaces. Tried by the tests while plain git still carries them too; the way once carriers keep the packs.
    */
   spacesSealedOnly?: boolean;
+  /**
+   * Whether this device keeps the current content alone, not the full history (0073, step 6): it carries nothing for
+   * others in a sealed workspace. Default: a phone does (programsHere), a computer keeps the full history.
+   */
+  currentContent?: boolean;
   /** Whether it keeps components' device data (Peers given data): false, it reads and announces none (0601). Not said: it does. */
   data?: boolean;
   /** How long a device is dialled for, when there is reason to (dial), in ms. Default a minute. */
@@ -142,7 +148,7 @@ export interface NodeOptions extends DeviceFor {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly'> & DeviceFor;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'currentContent'> & DeviceFor;
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -683,6 +689,9 @@ export class PeerNode {
       // A server of a sealed workspace carries its readers' logs (0073, step 4).
       carrier: () => !!this.access.policy?.sealed && this.access.isServerDevice(this.myKey),
       isCarrier: (device) => !!this.access.policy?.sealed && this.access.isServerDevice(device),
+      sealed: () => !!this.access.policy?.sealed,
+      // And any person's device that keeps the full history, of the spaces its person does not read (step 6).
+      carriesForOthers: () => !!this.access.policy?.sealed && !this.access.isServerDevice(this.myKey) && !(this.o.currentContent ?? !programsHere()),
       signingKeyOf: (device) => this.identity.signingKeyOf(device),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.

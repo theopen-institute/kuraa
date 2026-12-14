@@ -109,6 +109,13 @@ is said to everyone, and to whoever is invited: pasting an invite link under **A
 workspace is read before joining. Choosing who reads a file then offers **The workspace's owner**, whoever has the
 role. Turned off, the owner reads only what names them from then on, keeping what they had.
 
+In a sealed workspace every member's computer passes on, sealed, the files it does not read, as a server does
+([decision 0073](../decisions/0073-encrypted-spaces.md), step 6): two readers who are never online at the same time
+sync through any computer that meets them both, with no server. So a computer keeps a whole copy of the workspace,
+open where it reads, sealed where it does not; a phone keeps only what its person reads, and passes on nothing. What a
+colleague's computer learns of a file it cannot read is what a server learns: that it changes, when, and by whom, never
+what is in it.
+
 **Who is in** is a signed policy every device holds alike, so no device takes
 a removal from someone who is not an admin. Whoever makes a workspace is its first admin, and its
 owner. An invite link puts whoever joins

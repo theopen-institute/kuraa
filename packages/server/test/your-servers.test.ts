@@ -53,7 +53,7 @@ async function computer(ada: Person, name: string) {
   const h: RunningHub = await startHub({
     defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name,
     hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 } },
-    peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, signing: crypto.keyPair(), computer: name },
+    peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, signing: crypto.keyPair(), computer: name, unsealed: true },
     log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
   });
   running.push(h);

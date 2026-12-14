@@ -256,7 +256,10 @@ export interface SealedPacksContext {
   readonly identity: Identity;
   readonly keyring: SpaceKeyring;
   personOfDevice(device: string): string | null;
+  /** The devices let in, none held back (0670). */
   links(): Iterable<PeerLink>;
+  /** A device that let this one in, held back until another shows it in (0670): its logs neither said nor carried meanwhile. */
+  heldBack(device: string): boolean;
   signingKeyNow(): Promise<SigningKey>;
   closing(): boolean;
   log(m: string): void;
@@ -478,7 +481,7 @@ export class SealedPacks {
 
   /** Carry the logs over a link let in (Corestore's replication on the link members already have), once the store is open. */
   carry(link: PeerLink): void {
-    if (!this.store || this.carried.has(link) || link.closed || !link.accepted) return;
+    if (!this.store || this.carried.has(link) || link.closed || !link.accepted || this.ctx.heldBack(link.key)) return;
     this.carried.add(link);
     try {
       this.store.replicate(link.conn);
@@ -784,7 +787,7 @@ export class SealedPacks {
 
   /** Say to a device let in the logs of each space its person reads (this device's and others' it knows). */
   async say(link: PeerLink): Promise<void> {
-    if (!link.accepted || link.closed) return;
+    if (!link.accepted || link.closed || this.ctx.heldBack(link.key)) return;
     const state = await this.load();
     const r = await this.readers();
     const person = this.ctx.personOfDevice(link.key);

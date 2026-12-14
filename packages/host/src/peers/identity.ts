@@ -1194,6 +1194,11 @@ export class Identity {
     return this.making.seal(key);
   }
 
+  /** Whether this device's person, the owner, would seal the workspace now (0773: PolicyMaking.maySeal). */
+  maySeal(key: KeyPair): Promise<boolean> {
+    return this.making.maySeal(key);
+  }
+
   /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): PolicyMaking.ownerReads. */
   ownerReads(on: boolean, key: KeyPair): Promise<void> {
     return this.making.ownerReads(on, key);
@@ -1210,8 +1215,8 @@ export class Identity {
   }
 
   /** Write the policy down for a workspace just made (`fresh`): its genesis, pinned (policyMaking.ts). */
-  ensureGenesis(person: string, key: KeyPair, fresh: boolean): Promise<void> {
-    return this.making.ensureGenesis(person, key, fresh);
+  ensureGenesis(person: string, key: KeyPair, fresh: boolean, o: { unsealed?: boolean } = {}): Promise<void> {
+    return this.making.ensureGenesis(person, key, fresh, o);
   }
 
   /** Drop one of a person's signing keys here (0072: policyMaking.ts). */

@@ -62,7 +62,7 @@ async function owner(): Promise<{ h: RunningHost; dir: string; id: string }> {
   writeFileSync(join(dir, 'notes.md'), '# Notes\n\nThe first version.\n');
   git(dir, 'add', '-A');
   git(dir, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'Initial');
-  const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person } });
+  const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person, unsealed: true } });
   running.push(h);
   await h.host.peersForInvites();
   return { h, dir, id: person.id };

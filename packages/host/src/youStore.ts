@@ -294,7 +294,8 @@ export class YouKeeper {
       dir: this.o.dir, init: true, label: 'Your settings', types: [...this.o.types, youType], keys: this.o.keys,
       // Nothing reaches it but this process: no access code given anyone, and no port (0497).
       token: randomBytes(24).toString('hex'), listens: false,
-      peers: joined ? { ...peers, node: joined } : peers,
+      // Founded unsealed, as before 0773: whether your settings are sealed too is not decided (0773, *Not decided*).
+      peers: joined ? { ...peers, node: joined } : { ...peers, unsealed: true },
       ...(this.o.timings ? { timings: this.o.timings } : {}),
       log: (m) => this.o.log(`[${this.logAs}] ${m}`),
     });

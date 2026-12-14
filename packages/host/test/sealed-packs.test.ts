@@ -230,7 +230,7 @@ describe('the workspace’s own history sealed (0757, step 1)', () => {
     const sealedOnly = { net: { spacesSealedOnly: true, branchesSealedOnly: true } };
     const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
     const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
     await until(async () => (await policyOf(b)).sealed, 30_000, 'the workspace sealed on Bo’s device');
     const everyone = (await policyOf(a)).everyone;
     const heron = a.host.shelves.shelf('heron', 1024 * 1024);
@@ -253,7 +253,7 @@ describe('the workspace’s own history sealed (0757, step 1)', () => {
   it('in a sealed workspace each member’s device seals the workspace’s branches in a log of the everyone-space, which the others take in', async () => {
     const { a, b, dirA, dirB } = await pair();
     const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
     await until(async () => (await policyOf(b)).sealed, 30_000, 'the workspace sealed on Bo’s device');
     const everyone = (await policyOf(a)).everyone;
     expect((await policyOf(b)).everyone).toBe(everyone);
@@ -278,7 +278,8 @@ describe('the workspace’s own history sealed (0757, step 1)', () => {
 
 describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
   it('in a workspace its owner sealed, whom someone who does not read a space adds is sealed for once a reader agrees', async () => {
-    const sealedOnly = { net: { spacesSealedOnly: true } };
+    // Founded unsealed (0773), to be sealed by its owner alone below.
+    const sealedOnly = { net: { spacesSealedOnly: true, unsealed: true } };
     const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
     const ada = (await a.host.peers!.node.me())!.id;
     const bo = (await b.host.peers!.node.me())!.id;
@@ -291,8 +292,8 @@ describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
     await until(async () => (await policyOf(a)).spaces.has(space), 30_000, 'Bo’s space known on Ada’s device');
 
     // Only the owner seals the workspace.
-    expect((await api(b, '/api/workspace/seal', { method: 'POST' })).status).toBe(403);
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await expect(b.host.peers!.seal()).rejects.toThrow('Only the owner seals the workspace');
+    await a.host.peers!.seal();
     await until(async () => (await policyOf(b)).sealed, 30_000, 'the workspace sealed on Bo’s device');
 
     // The owner, who does not read it, adds herself: a proposal, which Bo's device seals nothing for. (Said as the
@@ -326,7 +327,7 @@ describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
     const ada = (await a.host.peers!.node.me())!.id;
     const bo = (await b.host.peers!.node.me())!.id;
     const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
     await until(async () => (await policyOf(b)).sealed, 30_000, 'the workspace sealed on Bo’s device');
     // Bo's plan, read by him alone: by every way there is, the owner's device is sent nothing of it.
     expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nAda’s surprise party is on Friday.\n' }) })).status).toBe(201);

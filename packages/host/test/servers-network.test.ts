@@ -73,7 +73,7 @@ const log = (who: string) => (process.env.PEER_LOG ? (m: string) => console.log(
 /** A device's host: a person's (`person`), or a server's (null: no person). Each with its computer's signing key. */
 async function start(dir: string, who: Person | null, signing: { publicKey: Buffer; secretKey: Buffer }, said?: string[], net?: { computer?: string; direct?: (key: string) => boolean; tunnelAfterMs?: number; currentContent?: boolean }): Promise<RunningHost> {
   const shown = log(dir.slice(-6));
-  const h = await startHost({ dir, timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing, person: who, ...(net ?? {}) }, log: (m) => { said?.push(m); shown?.(m); } });
+  const h = await startHost({ dir, timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing, person: who, unsealed: true, ...(net ?? {}) }, log: (m) => { said?.push(m); shown?.(m); } });
   hosts.push(h);
   return h;
 }
@@ -255,7 +255,7 @@ describe('a server in a workspace (0099)', () => {
     const space = /^refs\/spaces\/([0-9a-f]{32})\//.exec(spacesIn(dirS))![1]!;
 
     // The owner seals the workspace: the server lets go of the space, its refs and its file.
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
     await until(() => spacesIn(dirS) === '' && read(dirS, 'plan.md') === null, 30_000, 'the space let go of on the server');
     expect(git(dirS, 'for-each-ref', 'refs/kuraa/peer-spaces/')).toBe('');
     const packLogs = (dir: string) => {
@@ -308,7 +308,7 @@ describe('a server in a workspace (0099)', () => {
     expect(read(dirS, 'notes.md')).toBe(NOTES);
 
     // The owner seals the workspace: the server lets go of its branches and their files.
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
     const branchesOn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)', 'refs/heads/', 'refs/remotes/');
     await until(() => branchesOn(dirS) === '' && read(dirS, 'notes.md') === null, 30_000, 'the branches let go of on the server');
     const packLogs = (dir: string) => {
@@ -385,7 +385,7 @@ describe('a server in a workspace (0099)', () => {
     const d = await start(dirD, di, diKey, undefined, { currentContent: true });
     await until(async () => (await b.host.peers!.people()).people.length === 4, 20_000, 'all four in, on Bo’s device');
     // The owner seals the workspace, reading only what names her; Bo's plan, private, then for himself and Cy.
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
     await until(async () => !!(await b.host.peers!.people()).sealed, 20_000, 'the workspace sealed, on Bo’s device');
     expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nOn Friday.\n', private: true }) })).status).toBe(201);
     expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [bo.id, cy.id] }) })).status).toBe(200);
@@ -442,7 +442,7 @@ describe('a server in a workspace (0099)', () => {
     const c = await start(dirC, cy, cyKey, undefined, { computer: 'c', direct: (k) => k !== bk, tunnelAfterMs: 300 });
     await until(async () => (await b.host.peers!.people()).people.length === 3, 20_000, 'all three in, on Bo’s device');
     // Sealed, the owner reading only what names her; Bo's plan, private, then for himself and Cy.
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
     await until(async () => !!(await b.host.peers!.people()).sealed && !!(await c.host.peers!.people()).sealed, 20_000, 'the workspace sealed, on Bo’s and Cy’s devices');
     expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nOn Friday.\n', private: true }) })).status).toBe(201);
     expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [bo.id, cy.id] }) })).status).toBe(200);
@@ -668,7 +668,7 @@ describe('a server in a workspace (0099)', () => {
   it('in a sealed workspace, lets someone in by a link while every member is away, who reads its history at once by the key in the link (0757, step 4)', async () => {
     const { a, dirA, s } = await withServer();
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
-    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await a.host.peers!.seal();
     await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
     await until(() => read(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa/pack-logs.json') !== null, 20_000, 'Ada’s pack logs');
     const everyone = (await a.host.peers!.node.identity.policy()).everyone;

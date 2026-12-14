@@ -18,6 +18,7 @@ import { askServer, type AddRequest } from '../../host/src/peers/serverAdd.js';
 import { boxKeys, openSealedTo, xwingKeys } from '../../host/src/boxKey.js';
 import { serverAt } from '../../host/src/serverDevice.js';
 import { readXwingStatement } from '../../host/src/peers/xwingNamed.js';
+import { carriable, spaceKeyRecordKey } from '../../host/src/peers/spaceKeys.js';
 import { joinServer, startServer, type RunCode, type RunningServer } from '../src/index.js';
 import { hashText } from '../../kernel/src/index.js';
 import { codeFeatures, codeManifests } from '@kuraa-writer/run-components';
@@ -70,7 +71,7 @@ const freePort = () => new Promise<number>((done) => {
 
 const timings = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 };
 
-async function desktop(name: string, invitation?: string, features?: { features: unknown[]; manifests: readonly unknown[] }): Promise<{ h: RunningHost; person: Person; file: string; signing: { publicKey: Buffer; secretKey: Buffer } }> {
+async function desktop(name: string, invitation?: string, features?: { features: unknown[]; manifests: readonly unknown[] }, o: { sealed?: boolean } = {}): Promise<{ h: RunningHost; person: Person; file: string; signing: { publicKey: Buffer; secretKey: Buffer } }> {
   const file = join(tmp('person'), 'person.json');
   const person = await (await personKeys()).createPerson(name, file);
   // Its keys beside its person's file, its box key among them (its statement as a device, 0702, 0712).
@@ -92,7 +93,7 @@ async function desktop(name: string, invitation?: string, features?: { features:
   const was = process.env.KURAA_PERSON;
   process.env.KURAA_PERSON = file;
   try {
-    const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person, unsealed: true }, ...(features ? { features: features.features as never, manifests: features.manifests as never } : {}) });
+    const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person, ...(o.sealed ? {} : { unsealed: true }) }, ...(features ? { features: features.features as never, manifests: features.manifests as never } : {}) });
     running.push(h);
     await h.host.peersForInvites();
     return { h, person, file, signing };
@@ -445,6 +446,74 @@ describe('a server’s web side (0170)', () => {
     expect((await other.call('/hub/api/workspaces')).status).toBe(401);
     await until(() => !otherFeed.open(), 20_000, 'the removed server device’s WebSocket closed');
   }, 240_000);
+
+  it('opens a sealed workspace on the server device someone made one of their devices, by the keys its statement names (0780)', async () => {
+    // Ada's workspace sealed, as every new one is (0778): the server carries it and reads nothing of it.
+    const { h: a, person: ada } = await desktop('Ada', undefined, undefined, { sealed: true });
+    const s = await server();
+    const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
+    // Sealed: the server holds none of its history.
+    await until(() => s.hub.hub.list().length > 0, 30_000, 'the workspace carried by the server');
+    expect(existsSync(join(w.path, 'notes.md'))).toBe(false);
+    expect(execFileSync('git', ['for-each-ref', 'refs/heads/'], { cwd: w.path, encoding: 'utf8' }).trim()).toBe('');
+    const { h: c, person: cy, file: cyFile } = await desktop('Cy', await a.host.peers!.inviteLink({ hours: 24, once: true }));
+    await until(async () => (await a.host.peers!.people()).people.length === 2, 20_000, 'Cy in');
+    const api = (h: RunningHost, path: string, body?: unknown) => fetch(h.url + path, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+    // Cy's app makes the server one of her devices: its box and X-Wing keys, made on the server, named in her identity's
+    // statement for it (0702, 0779), kept in its own folder.
+    process.env.KURAA_PERSON = cyFile;
+    const device = await api(c, '/api/person/server/device', { address: s.origin });
+    expect(device.status).toBe(201);
+    const token = ((await device.json()) as { link: string }).link.split('#')[1]!;
+    // The server's own identity's folder from here on, as a server process has it: never one of Cy's computer's.
+    process.env.KURAA_PERSON = join(tmp('server-person'), 'person.json');
+    const browser = new Browser(s.origin);
+    const asked = await browser.call<{ ask: string; options: never }>('/auth/api/device', { token });
+    expect((await browser.call('/auth/api/device/finish', { ask: asked.body.ask, response: browser.passkeys.create(asked.body.options, s.origin) })).status).toBe(200);
+    const serverDevice = s.web!.serverDevices.byPerson(cy.id)!.id;
+    const workspaces = () => until(async () => {
+      const r = await browser.call<{ workspaces: { id: string; opening?: boolean }[] }>('/hub/api/workspaces');
+      return r.body.workspaces?.length && !r.body.workspaces[0]!.opening ? r.body.workspaces : null;
+    }, 30_000, 'the workspace in Cy’s server device');
+    // Signed in, her server device copies the workspace, and says there the X-Wing key Cy's identity named for it: what
+    // Ada's computer seals for Cy's devices from then on, it seals for this one too, to that key, which carriers keep.
+    const list = await workspaces();
+    const serverDeviceKey = await s.web!.serverDevices.signingKey(serverDevice);
+    const xwing = (JSON.parse(readFileSync(join(s.data, 'server-devices', serverDevice, 'xwing.json'), 'utf8')) as { publicKey: string }).publicKey;
+    await until(async () => (await a.host.peers!.node.identity.sealing()).sealOfKey.get(serverDeviceKey) === xwing, 30_000, 'the server device’s X-Wing key, as Ada’s computer has it');
+    // It stops, as it does a while after her last page closed.
+    await s.web!.serverDevices.stop(serverDevice);
+
+    // A plan for Ada and Cy alone, in a space: its first version everyone's for a moment, what is written after the
+    // space's alone, sealed in Ada's pack log of it, its key sealed to each of Cy's devices.
+    expect((await api(a, '/api/files', { path: 'plan.md', content: '# Plan\n\nFriday.\n' })).status).toBe(201);
+    expect((await api(a, '/api/audience', { path: 'plan.md', audience: [ada.id, cy.id] })).status).toBe(200);
+    writeFileSync(join(a.host.dir, 'plan.md'), '# Plan\n\nFriday, at Cy’s.\n');
+    await a.host.serial(() => a.host.commitPaths(['plan.md'], 'Where'));
+    const space = execFileSync('git', ['for-each-ref', '--format=%(refname)', 'refs/spaces/'], { cwd: a.host.dir, encoding: 'utf8' }).split('\n').find(Boolean)!.split('/')[2]!;
+    const packLogs = () => JSON.parse(readFileSync(join(a.host.dir, '.git', 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> };
+    await until(() => existsSync(join(a.host.dir, '.git', 'kuraa', 'pack-logs.json')) && packLogs().mine[space]?.refs.main === execFileSync('git', ['rev-parse', `refs/spaces/${space}/heads/main`], { cwd: a.host.dir, encoding: 'utf8' }).trim(), 20_000, 'Ada’s change in her pack log of the space');
+    const core = packLogs().mine[space]!.binding.core;
+    const carrier = [...(s.hub.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.values()][0]!;
+    await until(async () => {
+      const mine = await a.host.peers!.node.sealedPacks.held(core);
+      const carried = await carrier.host.peers!.node.sealedPacks.carriedHeld(core);
+      const held = new Set((await carrier.host.peers!.node.spaceKeys.records(space)).map(spaceKeyRecordKey));
+      const keys = (await a.host.peers!.node.spaceKeys.records(space)).filter(carriable).every((r) => held.has(spaceKeyRecordKey(r)));
+      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && keys;
+    }, 30_000, 'Ada’s pack log of the space carried whole by the server, and its keys');
+
+    // Ada and Cy go away. Her browser starts her server device again, and it has the plan from Ada's sealed pack log
+    // alone: its key opened with the keys its statement names, its own, not the server's.
+    await a.close();
+    await c.close();
+    expect((await workspaces())[0]!.id).toBe(list[0]!.id);
+    await until(async () => {
+      const r = await browser.call<string>(`/w/${list[0]!.id}/api/files?path=plan.md`);
+      return r.status === 200 && String(r.body).includes('at Cy’s');
+    }, 60_000, 'the plan in Cy’s server device, from Ada’s sealed pack log, opened with its own keys');
+  }, 180_000);
 
   it('counts against an address only what guesses or costs at signing in: a page asking what the server is, as often as it likes', async () => {
     const s = await server();

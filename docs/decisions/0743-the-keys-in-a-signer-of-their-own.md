@@ -94,6 +94,11 @@ signer refuses. So what it is asked, and what it shows before signing, are what 
 
 1. **The asks in the host.** Every use of a secret key behind one interface (`Signer`), its first implementation the
    host's own, as now; a lint rule that no secret key is read outside it. Nothing changes in what Kuraa does.
+   *Half built:* every signature the host and the server make, and every sealed box they open, goes through
+   `signer.ts`, which reads each message first (the kinds of signed text an identity's key and a device's sign, a
+   device's key vouching for no key but its own) and refuses any other; lint refuses a signing or an opening anywhere
+   else. Still to come in it: the keys held behind it and asked for by a handle, not handed to it, and the space keys'
+   sealing and opening of pack blocks.
 2. **The desktop app's signer**, in Rust: Ed25519, the box (X25519 sealed boxes), XChaCha20-Poly1305 and HKDF as
    libsodium makes them, checked against the host's by shared test vectors. The host stops reading keys from the store.
 3. **The servers' and the command line's signer**, a process of its own, the app's Rust built as a program (*Decided*, 1).

@@ -41,6 +41,7 @@ import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { checkReached } from './objectCheck.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
+import { signHex } from '../signer.js';
 
 /** Where the packs of another device's log are taken to: `<signing key>/<space>/heads/<branch>`. Hidden from every fetch. */
 export const SEALED_SPACES = 'refs/kuraa/sealed-spaces/';
@@ -128,7 +129,7 @@ export interface PackLogBinding {
 
 export function bindLog(workspace: string, space: string, core: string, signer: KeyPair): PackLogBinding {
   const by = signer.publicKey.toString('hex');
-  return { space, core, by, sig: crypto.sign(Buffer.from(packLogText(workspace, space, core, by)), signer.secretKey).toString('hex') };
+  return { space, core, by, sig: signHex('device', signer, packLogText(workspace, space, core, by)) };
 }
 
 /** A binding as another device sent it, checked for its shape and signature; null where it is not one. */

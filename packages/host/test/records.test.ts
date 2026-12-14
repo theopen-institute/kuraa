@@ -38,7 +38,7 @@ describe('signed records', () => {
     const at = Date.now();
     // Signed as a device would have signed it by joining the fields by hand.
     const text = (name: string, workspace = WS) => ['kuraa-record', 1, 'secret', workspace, 'ee'.repeat(32), name, hex(bo), at, '', '', ''].join('\0');
-    const made = (name: string, workspace = WS) => ({ v: 1, kind: 'secret', workspace, subject: 'ee'.repeat(32), name, by: hex(bo), at, sig: sign(Buffer.from(text(name, workspace)), bo) });
+    const made = (name: string, workspace = WS) => ({ v: 1, kind: 'secret', workspace, subject: 'ee'.repeat(32), name, by: hex(bo), at, sig: sign(Buffer.from(text(name, workspace)), bo, 'device') });
     expect(readRecord(made('Desk'))).not.toBeNull();
     expect(readRecord(made(`Desk\0${hex(cy)}`))).toBeNull();
     expect(readRecord(made('Desk', `${WS}\0x`))).toBeNull();
@@ -57,7 +57,7 @@ describe('signed records', () => {
     expect(judge(r, standing({ removed: new Set([hex(bo)]) }))).toBe('refuse');
     expect(judge(r, standing({ members: new Set() }))).toBe('wait');
     // Signed in itself (0072): a device's key, a person's word, the policy; taken from a device not known yet, which is how it comes to be known.
-    const signs = signRecord({ kind: 'signs', workspace: WS, subject: hex(cy), proof: sign(signsMessage(hex(bo)), cy) }, bo);
+    const signs = signRecord({ kind: 'signs', workspace: WS, subject: hex(cy), proof: sign(signsMessage(hex(bo)), cy, 'device') }, bo);
     expect(judge(signs, standing({ members: new Set() }))).toBe('take');
   });
 
@@ -87,19 +87,19 @@ describe('records a device makes about itself', () => {
     const boKey = crypto.keyPair(); // the key Bo signs with on Bo's device
     const boIdentity = identity();
     const mallory = crypto.keyPair();
-    const signs = signRecord({ kind: 'signs', workspace: ws.id, subject: hex(boKey), proof: sign(signsMessage(hex(bo)), boKey) }, bo);
+    const signs = signRecord({ kind: 'signs', workspace: ws.id, subject: hex(boKey), proof: sign(signsMessage(hex(bo)), boKey, 'device') }, bo);
     // A device cannot claim a key it does not hold: the key's own signature is missing.
-    expect(readRecord(signRecord({ kind: 'signs', workspace: ws.id, subject: hex(boKey), proof: sign(signsMessage(hex(bo)), mallory) }, bo))).toBeNull();
+    expect(readRecord(signRecord({ kind: 'signs', workspace: ws.id, subject: hex(boKey), proof: sign(signsMessage(hex(bo)), mallory, 'device') }, bo))).toBeNull();
     const vouch = vouchFor(ws.id, boKey, boIdentity, 'Bo');
     // No one vouches for a key in another's name, nor claims another's key: both the identity and the key sign.
-    expect(readRecord({ ...vouch, proof: sign(vouchMessage(hex(boKey), boIdentity.id, 'Bo'), mallory) })).toBeNull();
+    expect(readRecord({ ...vouch, proof: sign(vouchMessage(hex(boKey), boIdentity.id, 'Bo'), mallory, 'identity') })).toBeNull();
     expect(readRecord({ ...vouch, keyProof: undefined })).toBeNull();
     // Signed by a key that is not the identity's: on record, but it counts for nothing.
     const imposter = vouchFor(ws.id, boKey, { ...boIdentity, key: mallory }, 'Mallory');
     await id.takeRecords([...eventRecords(ws.id, boIdentity), signs, imposter]);
     expect(await id.personOf(hex(bo))).toBeNull();
     // Records from before identities had logs (no key named) are not records.
-    expect(readRecord(signRecord({ kind: 'vouch', workspace: ws.id, subject: hex(boKey), person: hex(boIdentity.key), name: 'Bo', proof: sign(vouchMessage(hex(boKey), hex(boIdentity.key), 'Bo'), boIdentity.key), keyProof: sign(vouchMessage(hex(boKey), hex(boIdentity.key), 'Bo'), boKey) }, bo))).toBeNull();
+    expect(readRecord(signRecord({ kind: 'vouch', workspace: ws.id, subject: hex(boKey), person: hex(boIdentity.key), name: 'Bo', proof: sign(vouchMessage(hex(boKey), hex(boIdentity.key), 'Bo'), boIdentity.key, 'identity'), keyProof: sign(vouchMessage(hex(boKey), hex(boIdentity.key), 'Bo'), boKey, 'device') }, bo))).toBeNull();
     await id.takeRecords([vouch]);
     expect(await id.signingKeyOf(hex(bo))).toBe(hex(boKey));
     expect(await id.personOf(hex(bo))).toEqual({ key: boIdentity.id, name: 'Bo' });
@@ -111,7 +111,7 @@ describe('records a device makes about itself', () => {
     // Bo's computer is lost: his identity revokes its key. From when this device takes that, the key is no one's.
     const revoke = revokeFor(ws.id, boKey, boIdentity);
     // Only Bo's identity revokes Bo's keys.
-    expect(readRecord({ ...revoke, proof: sign(revokeKeyMessage(hex(boKey)), mallory) })).toBeNull();
+    expect(readRecord({ ...revoke, proof: sign(revokeKeyMessage(hex(boKey)), mallory, 'identity') })).toBeNull();
     await id.takeRecords([revoke]);
     expect(await id.personOf(hex(boKey))).toBeNull();
     expect(await id.personOf(hex(bo))).toBeNull();
@@ -128,7 +128,7 @@ describe('records a device makes about itself', () => {
     const named = (signer: { secretKey: Buffer }, o: { keyName?: string; server?: string; keyNameProof?: string } = {}) => {
       const v = vouchFor(ws.id, browser, boIdentity, 'Bo', undefined, null);
       const { sig: _sig, by: _by, v: _v, ...body } = v;
-      return signRecord({ ...body, keyName: 'Safari, on example.org', server: hex(server), keyNameProof: sign(keyNameMessage(hex(browser), boIdentity.id, 'Safari, on example.org', hex(server)), signer), ...o }, bo);
+      return signRecord({ ...body, keyName: 'Safari, on example.org', server: hex(server), keyNameProof: sign(keyNameMessage(hex(browser), boIdentity.id, 'Safari, on example.org', hex(server)), signer, 'identity'), ...o }, bo);
     };
     expect(readRecord(named(boIdentity.key))).not.toBeNull();
     // Only the identity says what its key is; a name needs its proof, and a server device its name.
@@ -138,7 +138,7 @@ describe('records a device makes about itself', () => {
     // Said as approved before it was signed: named afterwards by the identity, from the vouch as it was.
     await id.takeRecords([...eventRecords(ws.id, boIdentity), vouchFor(ws.id, browser, boIdentity, 'Bo', undefined, null)]);
     expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], stated: false, said: null, box: null }]);
-    const proof = sign(keyNameMessage(hex(browser), boIdentity.id, 'Firefox, on example.org', hex(server)), boIdentity.key);
+    const proof = sign(keyNameMessage(hex(browser), boIdentity.id, 'Firefox, on example.org', hex(server)), boIdentity.key, 'identity');
     // A vouch naming no box key: named by the key name's own proof, as before (0713: a statement only where it names one).
     const naming = { statement: () => { throw new Error('no statement for a vouch naming no box key'); }, keyNameProof: () => proof };
     expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(server), naming)).toBe(true);
@@ -347,7 +347,7 @@ describe('cutoffs for keys no longer a person’s (0066, step 4)', () => {
     expect(await id.droppedKeys(bo1.id)).toEqual([hex(stolen)]);
     expect((await id.cutKeys()).size).toBe(0);
     const heads = ['cd'.repeat(20)];
-    await id.takeRecords([signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(stolen), person: bo1.id, personKey: hex(bo2.key), proof: sign(revokeKeyMessage(hex(stolen)), bo2.key), heads }, bo)]);
+    await id.takeRecords([signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(stolen), person: bo1.id, personKey: hex(bo2.key), proof: sign(revokeKeyMessage(hex(stolen)), bo2.key, 'identity'), heads }, bo)]);
     expect(await id.droppedKeys(bo1.id)).toEqual([]);
     expect(await id.cutKeys()).toEqual(new Map([[hex(stolen), { person: bo1.id, commits: heads, ops: null, why: 'revoked' }]]));
     // A cutoff's heads are signed with the record: changed after, not a record.
@@ -387,15 +387,15 @@ describe('cutoffs for keys no longer a person’s (0066, step 4)', () => {
     await id.takeRecords([...eventRecords(ws.id, ada), signsWith(ws.id, server), vouchFor(ws.id, server, ada, 'Ada'), vouchFor(ws.id, present, ada, 'Ada'), vouchFor(ws.id, other, ada, 'Ada')]);
     const heads = ['cd'.repeat(20)];
     // Its word about another key: the proof is not that key's, so not a record.
-    expect(readRecord(signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(other), person: ada.id, personKey: hex(other), proof: sign(revokeKeyMessage(hex(other)), present), heads }, bo))).toBeNull();
-    await id.takeRecords([signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(present), person: ada.id, personKey: hex(present), proof: sign(revokeKeyMessage(hex(present)), present), heads }, bo)]);
+    expect(readRecord(signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(other), person: ada.id, personKey: hex(other), proof: sign(revokeKeyMessage(hex(other)), present, 'identity'), heads }, bo))).toBeNull();
+    await id.takeRecords([signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(present), person: ada.id, personKey: hex(present), proof: sign(revokeKeyMessage(hex(present)), present, 'identity'), heads }, bo)]);
     expect(await id.cutKeys()).toEqual(new Map([[hex(present), { person: ada.id, commits: heads, ops: null, why: 'revoked' }]]));
   });
 
   it('says a device lost or stolen in the revocation itself (0454), under the record’s signature', () => {
     const p = identity();
     const key = crypto.keyPair();
-    const lost = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key), lost: true }, bo);
+    const lost = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key, 'identity'), lost: true }, bo);
     expect(readRecord(lost)).toMatchObject({ lost: true });
     // Said or unsaid after it was signed: not a record.
     expect(readRecord({ ...lost, lost: undefined })).toBeNull();
@@ -573,15 +573,15 @@ const eventRecords = (ws: string, p: TestIdentity) => p.events.map((e) => signRe
 /** A person's statement for a key as a device (0702); `box` null: a vouch from before statements, naming no box key. */
 function vouchFor(ws: string, key: { publicKey: Buffer; secretKey: Buffer }, p: Pick<TestIdentity, 'id' | 'key'>, name: string, at?: number, box: string | null = BOX) {
   const m = vouchMessage(hex(key), p.id, name, false, box ?? undefined);
-  return signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, key), ...(box ? { box } : {}), at }, bo);
+  return signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key, 'identity'), keyProof: sign(m, key, 'device'), ...(box ? { box } : {}), at }, bo);
 }
 
 /** Bo's device says it signs with this key. */
 const signsWith = (ws: string, key: { publicKey: Buffer; secretKey: Buffer }) =>
-  signRecord({ kind: 'signs', workspace: ws, subject: hex(key), proof: sign(signsMessage(hex(bo)), key) }, bo);
+  signRecord({ kind: 'signs', workspace: ws, subject: hex(key), proof: sign(signsMessage(hex(bo)), key, 'device') }, bo);
 
 const revokeFor = (ws: string, key: { publicKey: Buffer }, p: TestIdentity) =>
-  signRecord({ kind: 'revoke-key', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key) }, bo);
+  signRecord({ kind: 'revoke-key', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key, 'identity') }, bo);
 
 function repo(): { dir: string; git: Repository; id: Identity } {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-records-'));
@@ -611,8 +611,8 @@ function inRecords(ws: string, device: typeof bo, name: string) {
     key,
     records: [
       ...p.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: p.id, event: e }, device)),
-      signRecord({ kind: 'signs', workspace: ws, subject: hex(key), proof: sign(signsMessage(hex(device)), key), name: name.toLowerCase() }, device),
-      signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, key), box: BOX }, device),
+      signRecord({ kind: 'signs', workspace: ws, subject: hex(key), proof: sign(signsMessage(hex(device)), key, 'device'), name: name.toLowerCase() }, device),
+      signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key, 'identity'), keyProof: sign(m, key, 'device'), box: BOX }, device),
     ],
   };
 }
@@ -638,8 +638,8 @@ describe('a device and its records', () => {
     const deskKey = crypto.keyPair();
     const m = vouchMessage(hex(deskKey), b.person.id, 'Bo', false, BOX);
     await id.takeRecords([
-      signRecord({ kind: 'signs', workspace: ws.id, subject: hex(deskKey), proof: sign(signsMessage(hex(desk)), deskKey), name: 'desk' }, desk),
-      signRecord({ kind: 'vouch', workspace: ws.id, subject: hex(deskKey), person: b.person.id, personKey: hex(b.person.key), name: 'Bo', proof: sign(m, b.person.key), keyProof: sign(m, deskKey), box: BOX }, desk),
+      signRecord({ kind: 'signs', workspace: ws.id, subject: hex(deskKey), proof: sign(signsMessage(hex(desk)), deskKey, 'device'), name: 'desk' }, desk),
+      signRecord({ kind: 'vouch', workspace: ws.id, subject: hex(deskKey), person: b.person.id, personKey: hex(b.person.key), name: 'Bo', proof: sign(m, b.person.key, 'identity'), keyProof: sign(m, deskKey, 'device'), box: BOX }, desk),
     ]);
     expect((await id.members()).map((x) => x.name)).toEqual(['desk']);
   });
@@ -682,7 +682,7 @@ describe('a device and its records', () => {
     await id.takeRecords(b.records);
     await id.adminOp({ t: 'grant', group: 'workspace', who: b.person.id, role: 'admin' }, myKey);
     // Ada's laptop (myKey) is lost: she revokes its key, with the policy as she has it.
-    await id.revokeKey(me.id, hex(me.key), hex(myKey), sign(revokeKeyMessage(hex(myKey)), me.key));
+    await id.revokeKey(me.id, hex(me.key), hex(myKey), sign(revokeKeyMessage(hex(myKey)), me.key, 'identity'));
     const policy = await id.policy();
     // What it signed before still counts: Bo is still an admin, Ada still the owner.
     expect(policy.role(b.person.id)).toBe('admin');

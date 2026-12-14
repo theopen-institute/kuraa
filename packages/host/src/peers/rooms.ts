@@ -570,7 +570,7 @@ export class Rooms {
     if (next === this.node.myKey) {
       const id = randomBytes(8).toString('hex');
       this.firstSeen(`pass:${id}`);
-      const sig = sign(Buffer.from(roomPassText(room.session, id, holder, this.node.myKey)), this.node.key);
+      const sig = sign(Buffer.from(roomPassText(room.session, id, holder, this.node.myKey)), this.node.key, 'device');
       for (const link of this.peersIn(room)) this.send(link, { type: 'room', op: 'pass', key, session: room.session, id, over: holder, to: this.node.myKey, sig });
       if (l.passing) clearTimeout(l.passing);
       l.passing = setTimeout(() => {
@@ -838,7 +838,7 @@ export class Rooms {
     const id = randomBytes(8).toString('hex');
     this.firstSeen(`lead:${id}`);
     this.log(`${path}: handing the lead of its session on to ${to.slice(0, 8)}`);
-    const sig = sign(leadText(l.session, id, this.node.myKey, to, base, at), this.node.key);
+    const sig = sign(leadText(l.session, id, this.node.myKey, to, base, at), this.node.key, 'device');
     for (const link of this.peersInSession(key, l.session)) this.send(link, { type: 'room', op: 'lead', key, session: l.session, id, from: this.node.myKey, to, base, ...(base && at ? { at } : {}), sig });
   }
 

@@ -183,9 +183,9 @@ describe('readRecord', () => {
   type Body = Parameters<typeof signRecord>[0];
   const bodies: Record<string, Body> = {
     'revoke-link': { kind: 'revoke-link', workspace: WS, subject: '0123456789abcdef', name: 'used' },
-    signs: { kind: 'signs', workspace: WS, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing), name: 'laptop' },
-    vouch: { kind: 'vouch', workspace: WS, subject: hex(signing), person, personKey: hex(pk), name: 'Ada', proof: sign(vm, pk), keyProof: sign(vm, signing) },
-    'revoke-key': { kind: 'revoke-key', workspace: WS, subject: hex(signing), person, personKey: hex(pk), proof: sign(revokeKeyMessage(hex(signing)), pk), heads: [OID], policyHeads: [genesis.id] },
+    signs: { kind: 'signs', workspace: WS, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing, 'device'), name: 'laptop' },
+    vouch: { kind: 'vouch', workspace: WS, subject: hex(signing), person, personKey: hex(pk), name: 'Ada', proof: sign(vm, pk, 'identity'), keyProof: sign(vm, signing, 'device') },
+    'revoke-key': { kind: 'revoke-key', workspace: WS, subject: hex(signing), person, personKey: hex(pk), proof: sign(revokeKeyMessage(hex(signing)), pk, 'identity'), heads: [OID], policyHeads: [genesis.id] },
     link: { kind: 'link', workspace: WS, subject: '0123456789abcdef', topic: H('7'), expires: 99 },
     secret: { kind: 'secret', workspace: WS, subject: H('5') },
     rekey: { kind: 'rekey', workspace: WS, subject: H('6') },

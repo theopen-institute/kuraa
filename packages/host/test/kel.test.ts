@@ -181,7 +181,7 @@ describe('a move (0454): the identity handed to a new key, by its key now', () =
     expect(readEvent({ ...mv, keySig: high.toString('hex') })).toBeNull();
     // A chip's signature, which may come high, made low before it is kept.
     expect(lowS(high).toString('hex')).toBe(mv.keySig);
-    const text = Buffer.from('a message');
+    const text = Buffer.from('kuraa-identity\0a message');
     expect(verifyBy(chip.publicKey, text, lowS(await chip.sign(text)))).toBe(true);
     expect(verifyBy(chip.publicKey, text, crypto.sign(text, k0.secretKey))).toBe(false);
   });

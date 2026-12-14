@@ -26,12 +26,12 @@ function person(): Person {
 const events = (p: Person) => p.events.map((e) => signRecord({ kind: 'key-event', workspace: WS, subject: p.id, event: e }, relay));
 function vouch(key: Key, p: Person, name: string, held = false, box?: string) {
   const m = vouchMessage(hex(key), p.id, name, held, box);
-  return signRecord({ kind: 'vouch', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, key), ...(held ? { held } : {}), ...(box ? { box } : {}) }, relay);
+  return signRecord({ kind: 'vouch', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key, 'identity'), keyProof: sign(m, key, 'device'), ...(held ? { held } : {}), ...(box ? { box } : {}) }, relay);
 }
 /** A person's statement for a key as a device (0702): a vouch naming its box key. */
 const device = (key: Key, p: Person, name: string) => vouch(key, p, name, false, 'cd'.repeat(32));
 const revoke = (key: Key, p: Person) =>
-  signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key) }, relay);
+  signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key, 'identity') }, relay);
 const record = (e: PolicyEntry) => signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, relay);
 
 const ada = person();
@@ -143,10 +143,10 @@ describe('the policy in one order, who is who as far as it has come (0504)', () 
 // did, wherever it fell in the order: what a stolen device did before its revocation reached the order is cut too.
 describe('a revocation by its own person, reaching back (0708)', () => {
   const laptopDevice = crypto.keyPair();
-  const signs = signRecord({ kind: 'signs', workspace: WS, subject: hex(laptop), proof: sign(signsMessage(hex(laptopDevice)), laptop) }, laptopDevice);
+  const signs = signRecord({ kind: 'signs', workspace: WS, subject: hex(laptop), proof: sign(signsMessage(hex(laptopDevice)), laptop, 'device') }, laptopDevice);
   const stated = [device(laptop, ada, 'Ada'), device(phone, ada, 'Ada'), device(boKey, bo, 'Bo'), signs];
   const revokedBy = (key: Key, p: Person, by: Key, policyHeads: string[]) =>
-    signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key), policyHeads }, by);
+    signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key, 'identity'), policyHeads }, by);
 
   it('cuts what the revoked key did that its revoker had not seen, though it came first in the order', () => {
     const h = history([member(bo), phone], [member(cy), phone]);

@@ -17,6 +17,7 @@ import crypto from 'hypercore-crypto';
 import type { Repository } from './repository.js';
 import { writeAtomic } from './files.js';
 import type { KeyPair } from './keys.js';
+import { sign } from './signer.js';
 
 const NAMESPACE = 'git';
 const HASH = 'sha512';
@@ -53,7 +54,7 @@ function signedData(message: Buffer): Buffer {
 
 /** An armored SSH signature of `message` (as `ssh-keygen -Y sign -n git` makes). */
 export function sshSign(message: Buffer, key: KeyPair): string {
-  const sig = crypto.sign(signedData(message), key.secretKey);
+  const sig = sign('device', key, signedData(message));
   const version = Buffer.alloc(4);
   version.writeUInt32BE(1);
   const blob = Buffer.concat([

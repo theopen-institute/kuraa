@@ -4,7 +4,6 @@
 // their keys they revoked), again whenever any of that changes. Part of a workspace's node (node.ts), which it
 // reaches through SelfContext.
 import { stat } from 'node:fs/promises';
-import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
 import { boxKeys } from '../boxKey.js';
@@ -15,6 +14,7 @@ import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedH
 import { revokedFile, revokedKeys } from './revoked.js';
 import type { Policy } from './policy.js';
 import { revokeKeyMessage } from './records.js';
+import { signHex } from '../signer.js';
 
 /** A move of the identity from the key this device holds, which it never made (0702, M6): not followed. */
 const MOVED_WITHOUT = 'peers: your identity was moved from this device’s key by a move this device never made: its key kept here, the move not followed; stop it, or recover your identity (Settings › You)';
@@ -244,7 +244,7 @@ export class Self {
       // Keys no longer theirs since their identity was recovered: revoked here too, for their cutoff. Only with the key in
       // hand: where the key store keeps it (0578), in the recovery itself, never read for this alone.
       for (const k of inHand ? await this.ctx.identity.droppedKeys(person.id) : []) {
-        await this.ctx.identity.revokeKey(person.id, person.publicKey.toString('hex'), k, crypto.sign(revokeKeyMessage(k), inHand!.secretKey).toString('hex'), heads);
+        await this.ctx.identity.revokeKey(person.id, person.publicKey.toString('hex'), k, signHex('identity', inHand!, revokeKeyMessage(k)), heads);
       }
     }
     this.saidFor = said;

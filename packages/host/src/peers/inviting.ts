@@ -18,6 +18,7 @@ import type { MemberRecord, RecordKind } from './records.js';
 import type { Who } from './who.js';
 import { isHexKey } from './shapes.js';
 import { WAITING } from './policyMaking.js';
+import { signHex } from '../signer.js';
 
 /** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
 const MAX_LINK_TOPICS = 32;
@@ -139,7 +140,7 @@ export class Inviting {
       linkKeys = crypto.keyPair();
       const linkKey = linkKeys.publicKey.toString('hex');
       const granting = boundGrantMessage(ws.id, genesis, id, group, role, once, expires, issuer, linkKey, role === 'server' ? 'all' : '');
-      granted = { group, role, genesis, granter: grant.key.publicKey.toString('hex'), linkKey, signature: crypto.sign(granting, grant.key.secretKey).toString('hex') };
+      granted = { group, role, genesis, granter: grant.key.publicKey.toString('hex'), linkKey, signature: signHex('device', grant.key, granting) };
     }
     // The devices it came in through, from the pairing records of before 0072 (`add`), no longer taken (0712): none.
     const through: string[] = [];
@@ -151,7 +152,7 @@ export class Inviting {
     const tip = (await this.ctx.git.commitAt('HEAD')) ?? undefined;
     // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
-    const signature = crypto.sign(linkMessage(ws.id, id, expires, once, issuer, through, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom), key.secretKey).toString('hex');
+    const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, through, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom));
     await makeFolderIn(this.ctx.stateDir);
     await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });

@@ -115,7 +115,7 @@ export async function recognise(w: ContinuityWork, lost: string, next: string): 
   });
   if (removal) {
     const key = await w.signingKey();
-    await w.decide(removal, { person: next, signer: key.publicKey.toString('hex'), proof: sign(continuesMessage(await w.workspace(), removal, next), key) });
+    await w.decide(removal, { person: next, signer: key.publicKey.toString('hex'), proof: sign(continuesMessage(await w.workspace(), removal, next), key, 'device') });
   }
   return { spacesLeft };
 }

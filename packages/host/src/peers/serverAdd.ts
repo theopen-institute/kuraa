@@ -29,6 +29,7 @@ import { vouchProofMessage } from './records.js';
 import { SECRET } from './serverLine.js';
 import * as z from 'zod';
 import { hexKey, isHexKey, isSignature, parsed } from './shapes.js';
+import { signHex } from '../signer.js';
 
 export { checkLine, newClaim, readServerLine, serverLine, type ServerLine } from './serverLine.js';
 
@@ -330,14 +331,14 @@ const deviceProofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer
  * it is here, else by this device's own key, vouched for (0473 W1); IdentityKeyNeeded where neither.
  */
 export function identityProof(hash: Buffer, who: IdentitySigner): AsIdentity {
-  if (who.secretKey) return { name: who.name, events: who.events, proof: crypto.sign(proofMessage(hash, who.name), who.secretKey).toString('hex') };
+  if (who.secretKey) return { name: who.name, events: who.events, proof: signHex('identity', { secretKey: who.secretKey }, proofMessage(hash, who.name)) };
   const d = who.device;
   if (!d || d.vouched.held) throw new IdentityKeyNeeded();
   const key = crypto.keyPair(d.secretKey.subarray(0, 32)).publicKey.toString('hex');
   return {
     name: who.name,
     events: who.events,
-    proof: crypto.sign(deviceProofMessage(hash, who.name), d.secretKey).toString('hex'),
+    proof: signHex('device', d, deviceProofMessage(hash, who.name)),
     device: {
       key, personKey: d.vouched.personKey, name: d.vouched.name, vouch: d.vouched.proof, ...(d.vouched.box !== undefined ? { box: d.vouched.box } : {}),
       ...(d.vouched.n !== undefined ? { n: d.vouched.n, ...(d.vouched.keyName !== undefined ? { keyName: d.vouched.keyName } : {}), ...(d.vouched.server !== undefined ? { server: d.vouched.server } : {}) } : {}),

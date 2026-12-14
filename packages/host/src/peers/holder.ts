@@ -17,6 +17,7 @@ import { SIGNING, writePair } from '../storedKeys.js';
 import { boxKeys } from '../boxKey.js';
 import { isHexKey } from './shapes.js';
 import { lineOf, readLine } from './lines.js';
+import { signHex } from '../signer.js';
 import {
   holdsIdentity, identityHome, sameLog, identityInHand, identityKey, identityKeyOf, personFile, personOwn as own, readPerson, recoveryFile, signingFile, signingKey,
   vouchedFile, vouchedHere, vouchFor, type Person,
@@ -116,7 +117,7 @@ export interface MoveOffer {
  */
 export async function moveOffer(p: Person, to: string, keep: string[], file = personFile()): Promise<MoveOffer> {
   const unsigned = moveBody(p.events, p.publicKey.toString('hex'), to, keep);
-  const offer = { move: { ...unsigned, sig: crypto.sign(moveText(unsigned), identityKeyOf(p).secretKey).toString('hex') }, events: p.events };
+  const offer = { move: { ...unsigned, sig: signHex('identity', identityKeyOf(p), moveText(unsigned)) }, events: p.events };
   await writePrivate(movesMadeFile(file), JSON.stringify([...(await movesMade(file)).slice(-49), { prior: unsigned.prior, key: to, at: unsigned.at }]));
   return offer;
 }
@@ -242,7 +243,7 @@ export async function takeMove(given: unknown, key: KeyPair, file = personFile()
   const pub = key.publicKey.toString('hex');
   if (!m || m.t !== 'mov' || m.key !== pub || typeof m.sig !== 'string') throw new Error('That move is not to the key this device made for it');
   const { sig, ...unsigned } = m;
-  const event = readEvent({ ...m, keySig: crypto.sign(moveText(unsigned as UnsignedMove), key.secretKey).toString('hex') });
+  const event = readEvent({ ...m, keySig: signHex('identity', key, moveText(unsigned as UnsignedMove)) });
   void sig;
   if (!event || event.t !== 'mov') throw new Error('That move is not signed by your identity’s key');
   const after = resolve([...state.events, event]);
@@ -303,7 +304,7 @@ export async function takeFromServer(offer: ServerMoveOffer, made: { to: KeyPair
   if (!m || m.t !== 'mov' || m.key !== to || typeof m.sig !== 'string') throw new Error('That move is not to the key this device made for it');
   const { sig, ...unsigned } = m;
   void sig;
-  const event = readEvent({ ...m, keySig: crypto.sign(moveText(unsigned as UnsignedMove), made.to.secretKey).toString('hex') });
+  const event = readEvent({ ...m, keySig: signHex('identity', made.to, moveText(unsigned as UnsignedMove)) });
   if (!event || event.t !== 'mov') throw new Error('That move is not signed by your identity’s key');
   const after = resolve([...state.events, event]);
   if (!after || after.disputed || after.current !== to) throw new Error('That move does not follow your identity’s log');

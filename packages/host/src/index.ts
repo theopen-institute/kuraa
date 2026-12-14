@@ -104,6 +104,7 @@ export { accountAskMessage, serverInfoMessage, accountGivenMessage, accountGoneM
 // An identity's log, made, read and followed (0611: a server keeping identities makes them, and takes them in by a move).
 export { incept, moveBody, moveText, readEvent, resolve as resolveIdentity, rotate, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';
 export { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './peers/backupKey.js';
+export { openSealed, sign, signHex, SignRefused, type Role } from './signer.js';
 
 /** Whose device joins, where a caller names no one: the keys of the one person this process keeps (PersonKeys, 0719). */
 type KeysOrOne<T extends { keys: import('./peers/person.js').PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };

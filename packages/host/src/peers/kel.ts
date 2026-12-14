@@ -27,7 +27,6 @@
 // leaked recovery key could make that so) leave the identity in dispute, and
 // nothing its keys sign counts.
 import { hashing } from '../crypto.js';
-import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import type { KeyPair } from '../keys.js';
 import { hexKey, parsed, signature, sortedUnique } from './shapes.js';
@@ -35,6 +34,7 @@ import { hexKey, parsed, signature, sortedUnique } from './shapes.js';
 // The events, and the texts they sign and are hashed by: the kernel's, the same in the browser (0339).
 import { eventBody, eventHashText, identityIdText, nextDigestText, type Inception, type KeyEvent, type Move, type Rotation, type UnsignedEvent } from '@kuraa-writer/kernel/signed';
 import { identityKey, verifyHex, type Signer } from './keyKinds.js';
+import { signHex } from '../signer.js';
 export type { Inception, KeyEvent, Move, Rotation };
 
 const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
@@ -55,7 +55,7 @@ export const identityId = (icp: Inception) => sha256(identityIdText(icp));
 export const eventIdentity = (e: KeyEvent) => (e.t === 'icp' ? identityId(e) : e.id);
 
 const signed = <T extends KeyEvent>(e: Omit<T, 'sig'>, key: KeyPair): T =>
-  ({ ...e, sig: crypto.sign(Buffer.from(body(e as Unsigned)), key.secretKey).toString('hex') }) as T;
+  ({ ...e, sig: signHex('identity', key, body(e as Unsigned)) }) as T;
 
 /** A new identity's first event: `key` is its key, `recovery` the one that may replace it (kept apart). */
 export function incept(key: KeyPair, recovery: { publicKey: Buffer }, at = Date.now(), backup?: string): Inception {

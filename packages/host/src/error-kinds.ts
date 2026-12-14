@@ -71,7 +71,7 @@ export function errorKind(error: unknown): ErrorKind | null {
 }
 
 /** An error's answer: its message, and its kind where it has one (`{ error, kind }`). */
-export function errorBody(error: unknown): { error: string; kind?: ErrorKind; needIdentity?: true; act?: unknown; foundedAgain?: string; link?: string } {
+export function errorBody(error: unknown): { error: string; kind?: ErrorKind; needIdentity?: true; act?: unknown; foundedAgain?: string; link?: string; claim?: unknown } {
   const kind = errorKind(error);
   // An act needing the identity's key, not kept here (0454): where a server keeps it, the page asks its passkey and tries again.
   const needIdentity = (error as { needIdentity?: unknown } | null)?.needIdentity === true;
@@ -81,5 +81,6 @@ export function errorBody(error: unknown): { error: string; kind?: ErrorKind; ne
   const foundedAgain = (error as { foundedAgain?: unknown } | null)?.foundedAgain;
   // Its link, where four words fetched it (spent then): asked again by the link, as the words fetch nothing twice.
   const link = typeof foundedAgain === 'string' ? (error as { link?: unknown }).link : undefined;
-  return { error: error instanceof Error ? error.message : String(error ?? ''), ...(kind ? { kind } : {}), ...(needIdentity ? { needIdentity: true as const } : {}), ...(act ? { act } : {}), ...(typeof foundedAgain === 'string' ? { foundedAgain } : {}), ...(typeof link === 'string' ? { link } : {}) };
+  const claim = typeof foundedAgain === 'string' ? (error as { claim?: unknown }).claim : undefined;
+  return { error: error instanceof Error ? error.message : String(error ?? ''), ...(kind ? { kind } : {}), ...(needIdentity ? { needIdentity: true as const } : {}), ...(act ? { act } : {}), ...(typeof foundedAgain === 'string' ? { foundedAgain } : {}), ...(typeof link === 'string' ? { link } : {}), ...(claim ? { claim } : {}) };
 }

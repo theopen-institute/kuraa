@@ -71,8 +71,8 @@ fn is_recovery(name: &str) -> bool {
     parts.next() == Some("recovery") && key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// Whether a name is one of this device's keys the signer holds (`signing/<public key>`, `box/<public key>`, alone or
-/// after a person's folder): given to the signer alone, never by `get`.
+/// Whether a name is one of this device's keys the signer holds (`signing/<public key>`, `box/<public key>`, or
+/// `xwing/<its first 64 hex digits>`, 0755, alone or after a person's folder): given to the signer alone, never by `get`.
 fn is_held(name: &str) -> Option<Kind> {
     let mut parts = name.rsplit('/');
     let key = parts.next().unwrap_or_default();
@@ -82,6 +82,7 @@ fn is_held(name: &str) -> Option<Kind> {
     match parts.next() {
         Some("signing") => Some(Kind::Sign),
         Some("box") => Some(Kind::Box),
+        Some("xwing") => Some(Kind::Xwing),
         _ => None,
     }
 }
@@ -120,7 +121,8 @@ fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presen
             let kind = match (is_held(name), args.get(1).and_then(Value::as_str)) {
                 (Some(Kind::Sign), Some("sign")) => Kind::Sign,
                 (Some(Kind::Box), Some("box")) => Kind::Box,
-                _ => return Err("Only this device’s signing and box keys are held so.".into()),
+                (Some(Kind::Xwing), Some("xwing")) => Kind::Xwing,
+                _ => return Err("Only this device’s signing, box and X-Wing keys are held so.".into()),
             };
             hold(name, kind, args.get(2).and_then(Value::as_str).unwrap_or_default())
         }
@@ -128,10 +130,12 @@ fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presen
             let kind = match args.get(1).and_then(Value::as_str) {
                 Some("sign") if name.ends_with("signing/") => Kind::Sign,
                 Some("box") if name.ends_with("box/") => Kind::Box,
-                _ => return Err("Only this device’s signing and box keys are made so.".into()),
+                Some("xwing") if name.ends_with("xwing/") => Kind::Xwing,
+                _ => return Err("Only this device’s signing, box and X-Wing keys are made so.".into()),
             };
             let (public, kept) = signer().lock().unwrap_or_else(|e| e.into_inner()).make(kind);
-            let named = format!("{name}{public}");
+            // An X-Wing key by its first 64 hex digits (0755): the whole is longer than some stores take a name.
+            let named = format!("{name}{}", public.get(..64).unwrap_or(&public));
             if let Err(e) = entry(&named).and_then(|en| en.set_password(&kept).map_err(|e| e.to_string())) {
                 signer().lock().unwrap_or_else(|e| e.into_inner()).forget(kind, &public);
                 return Err(e);
@@ -227,6 +231,7 @@ mod tests {
         let key = "ab".repeat(32);
         assert_eq!(is_held(&format!("signing/{key}")), Some(Kind::Sign));
         assert_eq!(is_held(&format!("people/ada/box/{key}")), Some(Kind::Box));
+        assert_eq!(is_held(&format!("xwing/{key}")), Some(Kind::Xwing));
         assert_eq!(is_held(&format!("device/{key}")), None);
         assert_eq!(is_held("settings-key"), None);
         assert!(answer("get", &[json!(format!("signing/{key}"))]).unwrap_err().contains("signer"));

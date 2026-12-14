@@ -109,11 +109,11 @@ describe('joining a workspace again from its People (0730)', () => {
     expect(cJoined.status).toBe(201);
     const first = ((await cJoined.json()) as { workspace: Listed }).workspace;
 
-    // Cy taken out by Ada, as Bo's copy sees too; then Bo founds it again (0688).
+    // Cy taken out by Ada, as Bo's copy sees too; then Bo claims ownership (0688, 0753).
     await a.hub.hostOf('field')!.host.peers!.removePerson(cy.id);
     await until(async () => !!(await c.hub.hostOf(first.id)!.host.peers?.status())?.removed, 20_000, 'Cy’s copy removed');
     await until(async () => (await b.hub.hostOf(bos.id)!.host.peers!.node.policy()).policy.role(cy.id) === null, 20_000, 'Bo sees Cy out');
-    await b.hub.hostOf(bos.id)!.host.foundAgain();
+    await b.hub.hostOf(bos.id)!.host.fork();
 
     // Bo's link for it founded again, from Cy's People: not asked to go on in place (its device key refused there), but
     // joined into a new folder, which takes the removed copy's place on the list.

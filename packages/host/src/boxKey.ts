@@ -6,6 +6,7 @@ import { keyJson, writePrivate, type SecretPair } from './keys.js';
 import { personFile } from './peers/person.js';
 import { heldPair, type StoredPair } from './storedKeys.js';
 import { openSealed, type HeldKey, type SigningKey } from './signer.js';
+import { xwingMake, xwingPublicOf, xwingSeal } from './signerCore.js';
 
 /** A key as it is written and carried: 64 hex digits. */
 const KEY_TEXT = /^[0-9a-f]{64}$/;
@@ -47,6 +48,28 @@ export async function boxKeys(person = personFile()): Promise<HeldKey> {
   return heldPair(boxFile(person), BOX, 'box', makeBox);
 }
 
+/** Where this computer's X-Wing key is kept (0755), beside its box key. */
+export const xwingFile = (person = personFile()) => join(dirname(person), 'xwing.json');
+
+/** An X-Wing key pair from its secret (a seed of 32 bytes, hex), its public half made from it; null where it is not one. */
+function xwingFromSecret(secret: unknown): SecretPair | null {
+  if (typeof secret !== 'string' || !KEY_TEXT.test(secret)) return null;
+  const secretKey = Buffer.from(secret, 'hex');
+  return { publicKey: xwingPublicOf(secretKey), secretKey };
+}
+
+/** An X-Wing key, kept as the box key is: damaged, or not in the store its file names, a new one, stated again. */
+const XWING: StoredPair = { kind: 'xwing', pair: xwingFromSecret, damaged: 'replace' };
+
+/**
+ * This computer's X-Wing key (0755: ML-KEM-768 with X25519, what is sealed to it safe from a quantum computer), made the
+ * first time it is asked for, held by the signer. Kept in the app's key store where it holds X-Wing keys (1.3), by the
+ * signer program in its file on a server, else as box keys were before 0743 (its secret read here, given to the signer).
+ */
+export async function xwingKeys(person = personFile()): Promise<HeldKey> {
+  return heldPair(xwingFile(person), XWING, 'xwing', xwingMake);
+}
+
 /** A box key made now, for a device not yet made (0702: a server device, its key named before it is made); kept by keepBoxKeys. */
 export const newBoxKeys = (): BoxKeys => makeBox();
 
@@ -63,6 +86,14 @@ export function sealTo(boxPublic: Buffer, plain: Buffer): string {
   const out = Buffer.alloc(plain.length + sodium.crypto_box_SEALBYTES);
   sodium.crypto_box_seal(out, plain, boxPublic);
   return out.toString('base64url');
+}
+
+/**
+ * `plain` sealed to a key (hex): a box key, as sealTo; an X-Wing key (0755), `xwing-1` (signerCore.ts, xwingSeal); as
+ * text either way. Opened by openSealedTo with the key's own pair, whichever it is.
+ */
+export function sealToKey(key: string, plain: Buffer): string {
+  return key.length === 2432 ? xwingSeal(Buffer.from(key, 'hex'), plain).toString('base64url') : sealTo(Buffer.from(key, 'hex'), plain);
 }
 
 /** What was sealed to this box key, or null where it does not open with it. */

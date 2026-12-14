@@ -1539,61 +1539,61 @@ export class Host {
     }
   }
 
-  /** What syncing was started with: to start it again (foundAgain). */
+  /** What syncing was started with: to start it again (fork). */
   private peerOptions: PeerOptions = {};
 
   /**
-   * Found the workspace again (0688): its owner lost their identity, so this person takes their place. This device
-   * leaves the old workspace first (its devices then take nothing of the new one), then its copy begins again here,
-   * this person its owner, its permissions and spaces as they were; each who comes by a link is given back their place.
-   * Or alone (0138, 0740): a device out of its workspace with no way back in, or the owner of one waiting to be begun
-   * again (0712), goes on as a workspace of its own, told to no one there. Its files and history stay.
+   * Claim ownership of the workspace (0753): a fork, this copy going its own way with this person its owner, its
+   * permissions and spaces as this copy judges them. Reclaiming (`reclaims`: they say they are the owner, under a new
+   * identity), the owner's place theirs; else the claim contests it. Those who stay told by its notice, before this
+   * device leaves (0689: kept as the copy goes on, for the places offered unless `offer` is false). Not in it (0738: the
+   * owner's new identity, or a device out of it), it reaches no one there, and there is nothing to leave. Each who
+   * joins by a link is given back their place. Its files and history stay.
    */
-  async foundAgain(): Promise<void> {
+  async fork(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<void> {
     const peers = this.peers;
-    if (!peers) throw new HttpError(409, 'Turn syncing on to found this workspace again');
-    const f = await peers.founding();
-    if (f) {
-      // Those who stay told where it goes on, and whose places to give back there (0689), before this device leaves:
-      // the record kept as its copy goes on, for the places. Not in it (0738: the owner's new identity), it reaches no
-      // one there, and there is nothing to leave.
-      await peers.announceFounding(f);
-      const { policy, me } = await peers.node.policy();
-      if (me && policy.role(me)) {
-        await peers.leave();
-        // A moment for both to reach those this device is connected to; anyone who has them passes them on after.
-        await new Promise((r) => setTimeout(r, 1500));
-      }
+    if (!peers) throw new HttpError(409, 'Turn syncing on to claim ownership of this workspace');
+    const f = await peers.founding(o);
+    // A device out of the workspace makes nothing there (its records count for nothing): its fork goes on without one.
+    const said = await peers.announceFounding(f).then(() => true, (e: Error) => (this.log(`no notice of the claim: ${e.message}`), false));
+    const { policy, me } = await peers.node.policy();
+    // In it, and this device not out of it (0138: a device dropped has nothing to leave, nor may it say anything there).
+    if (me && !policy.waiting && policy.role(me) && !(await peers.status()).removed) {
+      await peers.leave();
+      // A moment for both to reach those this device is connected to; anyone who has them passes them on after.
+      await new Promise((r) => setTimeout(r, 1500));
     }
     this.peers = null;
     this.peerRooms = null;
     await peers.close();
     let again: Peers;
     try {
-      await peers.foundAgain(f);
+      await peers.fork(f);
     } finally {
       again = await this.startPeers(this.peerOptions);
     }
-    if (!f) return this.log('founded again alone: this copy is a workspace of its own now, with you its owner (0138, 0740)');
-    // This person's own places in other groups, and the owner's, theirs at once.
-    await again.giveBackPlaces().catch((e: Error) => this.log(`giving back places: ${e.message}`));
-    this.log('founded again: this copy is the workspace founded again, with you its owner, in the place of the one before (0688)');
+    // This person's own places in other groups, and the owner's where reclaimed, theirs at once.
+    if (said && f.roles.length) await again.giveBackPlaces().catch((e: Error) => this.log(`giving back places: ${e.message}`));
+    this.log(`claimed ownership (0753): this copy goes on as a workspace of its own, with you its owner${f.owner ? (f.reclaims ? ', reclaimed' : ', contesting the owner') : ''}`);
   }
 
   /**
-   * Go on in the workspace founded again that an invite link is for (0688): this copy leaves the old workspace, lets go
-   * of its policy, is let in by the link where it is, and syncs as the new workspace's. Its files and history stay.
+   * Join the claim of ownership an invite link is for (0688, 0753): this copy says so, leaves the old workspace, lets go
+   * of its policy, is let in by the link where it is, and syncs as the claim's. Its files and history stay.
    */
   async goOnIn(invitation: string): Promise<void> {
     const peers = this.peers;
-    if (!peers) throw new HttpError(409, 'Turn syncing on to go on in the workspace founded again');
+    if (!peers) throw new HttpError(409, 'Turn syncing on to join a claim of ownership');
     const { decodeLink } = await import('./peers/invite.js');
     const link = decodeLink(invitation.trim());
     const genesis = link.grant?.genesis ?? null;
     const why = await peers.mayGoOnIn({ workspace: link.workspace.id, genesis });
     if (why) throw new HttpError(409, why);
-    // Left on record, so those who stay see who went; nothing it says from now on is taken there.
+    // Left on record, and for which claim, so those who stay see who went where; nothing it says from now on is taken there.
+    await peers.sayJoined({ genesis: genesis!, granter: link.grant!.granter }).catch((e: Error) => this.log(`saying which claim this copy joins: ${e.message}`));
     await peers.leave().catch((e: Error) => this.log(`leaving the workspace before: ${e.message}`));
+    // A moment for both to reach those this device is connected to (the joined record goes by no base), as Host.fork.
+    await new Promise((r) => setTimeout(r, 1500));
     this.peers = null;
     this.peerRooms = null;
     await peers.close();
@@ -1609,7 +1609,7 @@ export class Host {
     } finally {
       await this.startPeers(this.peerOptions);
     }
-    this.log('went on in the workspace founded again (0688)');
+    this.log('joined a claim of ownership (0753)');
   }
 
   /**

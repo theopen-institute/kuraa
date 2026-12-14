@@ -10,7 +10,7 @@ import sodium from 'sodium-universal';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { useKeyStore } from '../src/credentials.js';
-import { createPerson, deleteKeys, identityAct, identityUnderApp, personHere, personInfo, recoverPerson, recoveryLine, signInAgain, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { createPerson, deleteKeys, identityAct, identityUnderApp, personHere, personInfo, recoverPerson, recoveryLine, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
 import { keepVouched, requestKey } from '../src/peers/holder.js';
 import { boxFile, boxKeys, ensureSealKey, newSealKey, readSealKey, sealKeyFile, sealKeys } from '../src/sealing.js';
 import { deviceKeyFile, deviceKeyPair, forgetDeviceKey, keptDeviceKey, KeyNotHere, KeyStoreUnavailable } from '../src/storedKeys.js';
@@ -214,8 +214,8 @@ describe('this device’s own keys in the key store (0576)', () => {
     expect([...s.kept.keys()].filter((n) => !n.startsWith('identity/') && !n.startsWith('recovery/')).sort()).toEqual(['box/' + hex((await boxKeys()).publicKey), 'settings-key', `signing/${hex(first.publicKey)}`].sort());
 
     // Signed in again (its key revoked elsewhere): a new signing key, the old one's item gone.
-    // An act you start (0578), as Sign in again is: by the recovery key (0702: no line of the identity taken).
-    await identityAct('sign in again', async () => signInAgain((await recoveryLine())!, []));
+    // An act you start (0578), as recovering is (0753: signing in again is a recovery, by the recovery key).
+    await identityAct('recover your identity', async () => recoverPerson((await recoveryLine())!, []));
     const second = await signingKey();
     expect(hex(second.publicKey)).not.toBe(hex(first.publicKey));
     expect(s.kept.has(`signing/${hex(first.publicKey)}`)).toBe(false);

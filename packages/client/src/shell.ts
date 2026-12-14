@@ -293,8 +293,6 @@ export interface PersonShell {
    * each workspace it is in gets a new secret. An error message, or null.
    */
   revoke(key: string, elsewhere?: boolean): Promise<string | null>;
-  /** Sign in again on this device, removed from another (0433): the words, your identity's line or your recovery key. An error message, or null. */
-  again(line: string): Promise<string | null>;
   /** Sign in again where your identity is kept on this device and this device was added before Kuraa 0.29 (0727): asking for your presence. An error message, or null. */
   againHere(): Promise<string | null>;
   /** Put your recovery key on the clipboard, to keep somewhere safe. */

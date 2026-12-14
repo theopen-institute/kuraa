@@ -8,10 +8,11 @@
 //
 // The signer apart from the host (step 2: the desktop app's; step 3: the program a server's host is started by) is the
 // one it was started with, said in its environment (signerPipe.ts); else the one inside it.
-import { InHostSigner, SignRefused, type BlockSeal, type Role, type SignerBackend } from './signerCore.js';
+import { InHostSigner, SignRefused, XWING_PUBLIC, type BlockSeal, type KeyKind, type Role, type SignerBackend } from './signerCore.js';
 import { signerGiven } from './signerPipe.js';
 
-export { epochId, p256Signer, refusal, SignRefused, type BlockSeal, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
+export { epochId, p256Signer, refusal, SignRefused, type BlockSeal, type KeyKind, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
+export { isXwing, XWING_SEAL, xwingSeal } from './signerCore.js';
 export { SignerGone } from './signerPipe.js';
 
 let backend: SignerBackend = (globalThis.process?.env ? signerGiven(globalThis.process.env) : null) ?? new InHostSigner();
@@ -38,11 +39,11 @@ export interface HeldKey {
   secretKey?: undefined;
 }
 
-const keyName = (kind: 'sign' | 'box', key: SigningKey): string =>
+const keyName = (kind: KeyKind, key: SigningKey): string =>
   key.secretKey ? backend.adopt(kind, key.secretKey, key.publicKey) : key.publicKey.toString('hex');
 
 /** A key pair the host has read given to the signer to hold, the host keeping its public half alone. */
-export function hold(kind: 'sign' | 'box', pair: { publicKey: Buffer; secretKey: Buffer }): HeldKey {
+export function hold(kind: KeyKind, pair: { publicKey: Buffer; secretKey: Buffer }): HeldKey {
   backend.adopt(kind, pair.secretKey, pair.publicKey);
   return { publicKey: pair.publicKey };
 }
@@ -70,7 +71,7 @@ export function sign(role: Role, key: SigningKey, message: Buffer | string): Buf
 export const signHex = (role: Role, key: SigningKey, message: Buffer | string): string => sign(role, key, message).toString('hex');
 
 /** What was sealed to a box key (libsodium's sealed box), opened by it: null where it does not open. */
-export const openSealed = (box: SigningKey, sealed: Buffer): Buffer | null => backend.open(keyName('box', box), sealed);
+export const openSealed = (box: SigningKey, sealed: Buffer): Buffer | null => backend.open(keyName(box.publicKey.length === XWING_PUBLIC ? 'xwing' : 'box', box), sealed);
 
 /** A space's epoch key as the host knows it: the epoch's name alone, its key held by the signer. */
 export type EpochKey = string & { readonly epochKey: unique symbol };
@@ -90,7 +91,7 @@ export const sealLockbox = (epoch: EpochKey, forKey: string): Buffer => backend.
 
 /** An epoch's key opened from a lockbox with a box key; null where it does not open or is not the epoch's. */
 export const openLockboxWith = (box: SigningKey, sealed: Buffer, workspace: string, space: string, epoch: string): EpochKey | null =>
-  backend.lockboxOpen(keyName('box', box), sealed, workspace, space, epoch) ? (epoch as EpochKey) : null;
+  backend.lockboxOpen(keyName(box.publicKey.length === XWING_PUBLIC ? 'xwing' : 'box', box), sealed, workspace, space, epoch) ? (epoch as EpochKey) : null;
 
 /** A pack block's body sealed in place by an epoch's key, bound to its place. */
 export const sealBlock = (epoch: EpochKey, place: Buffer, body: Buffer): BlockSeal => backend.blockSeal(epoch, place, body);

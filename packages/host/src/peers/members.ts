@@ -11,10 +11,10 @@ import { WORKSPACE, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
-import { foundedMessage, sign, type MemberRecord } from './records.js';
+import { foundedMessage, joinedMessage, sign, type MemberRecord } from './records.js';
 import type { KeyPair } from '../keys.js';
 import { carryOverSpaces, continuing, mayGivePlace, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
-import { foundedRecords, founding, genesisOf, mayFoundAgain, placesToGive, type Founding } from './foundAgain.js';
+import { foundedRecords, founding, genesisOf, placesToGive, type Claim, type Founding } from './founding.js';
 
 /** How long after someone changed their name People says what it was (0292): a month. */
 export const RECENTLY_RENAMED = 30 * 24 * 60 * 60 * 1000;
@@ -22,6 +22,42 @@ export const RECENTLY_RENAMED = 30 * 24 * 60 * 60 * 1000;
 export const sameName = (name: string) => name.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
 /** What tells apart two people of one name (0292): the start of their identity ID. */
 export const idTag = (id: string) => id.slice(0, 6);
+
+/** A claim of ownership (0753, founding.ts), its people by their names where known. */
+export interface ClaimShown {
+  claimant: { id: string; name: string | null };
+  owner: { id: string; name: string | null };
+  reclaims: boolean;
+  genesis: string;
+  at: number;
+  joined: { id: string; name: string | null }[];
+  /** Sealed: the spaces you read that wait for you to come along to it (by a folder each covers; null, none named). */
+  waitsForYou?: (string | null)[];
+}
+
+/**
+ * What claiming ownership here would do (0753), for its dialog to say: whose ownership it claims, who is in the workspace
+ * and would be offered their place back, the claims made already, the sealed spaces that come along only once one of
+ * their readers joins, and what stops: links, servers.
+ */
+export interface ClaimPlan {
+  you: string;
+  /** The owner now; null where there is none to name (never started, 0712). */
+  owner: { id: string; name: string | null } | null;
+  /** This copy is in the workspace (it leaves it, on record), not out of it nor waiting. */
+  inIt: boolean;
+  /** The others in it, with their role there: their places offered back as they join. */
+  people: { id: string; name: string | null; role: Role | 'owner' }[];
+  /** The places offered, reclaiming or not, as `founding` makes them. */
+  places: { reclaiming: number; contesting: number };
+  claims: ClaimShown[];
+  /** Sealed spaces this person does not read: each by a folder it covers, and the readers it waits for. */
+  sealed: { path: string | null; readers: { id: string; name: string | null }[] }[];
+  /** Invite links of this device's not used yet: they stop working. */
+  links: number;
+  /** Servers in the workspace: the claim has none until they are added again. */
+  servers: { key: string; name: string }[];
+}
 
 /** The workspace's people, by its policy (0066). */
 export interface PeopleInfo {
@@ -34,10 +70,16 @@ export interface PeopleInfo {
   /** Whether this person makes, unmakes and takes out admins: the owner. */
   assignsAdmins: boolean;
   /**
-   * The workspace was founded again (0689) by someone who has left it, in the place of its owner who lost their
-   * identity: whoever stays asks them for a link to go on in it. Each by their name, where known.
+   * The claims of ownership made in this workspace (0753), the newest first: each by its claimant, in the place of the
+   * owner (reclaiming, or contesting it), with who has joined it; each by their name, where known. Whoever stays asks a
+   * claimant for a link to join theirs.
    */
-  foundedAgain?: { by: { id: string; name: string | null }; owner: { id: string; name: string | null } };
+  claims?: ClaimShown[];
+  /**
+   * In a claim of ownership (0753): those offered a place in it who have not joined yet, still in the workspace before,
+   * by their names where known; for its people to send links to.
+   */
+  stillBefore?: { id: string; name: string | null }[];
   /**
    * What is this person's to decide (0702, H5): spaces still naming someone who goes on as a new identity, to carry over
    * (0689), and places to give back to those who came to the workspace founded again (0688). Never done by themselves.
@@ -316,7 +358,18 @@ export class Members {
     // Links of this device's to invite someone back in their place (0738), not used or expired yet.
     const now = Date.now();
     const backLinks = new Map((await id.links()).filter((l) => l.place && !policy.usedBy.has(l.id) && (!l.expires || l.expires > now)).map((l) => [l.place!, l.created] as const));
-    const elsewhere = policy.founded ? (await this.founded()).elsewhere : null;
+    const { claims, here } = policy.founded ? await this.founded() : { claims: [], here: null };
+    const stillBefore = here ? [...new Set(here.roles.map(([, who]) => who).filter((who) => !who.startsWith('group:') && !policy.role(who)))] : [];
+    const named = (id: string) => ({ id, name: known.get(id)?.name || null });
+    // Sealed (0753): the spaces you read and the claimant does not, which come along to the claim once you join it.
+    const yours = me && policy.founded && policy.sealed
+      ? [...policy.spaces].filter(([, sp]) => policy.audienceHolds(sp.agreed ?? sp.audience, me)).map(([space, sp]) => ({ space, sp }))
+      : [];
+    const pathOf = (space: string) => [...policy.perms].filter(([, perm]) => perm.space === space).map(([path]) => path).sort((a, b) => a.length - b.length)[0] ?? null;
+    const waitsFor = (c: Claim) => {
+      const waits = yours.filter(({ sp }) => !policy.audienceHolds(sp.agreed ?? sp.audience, c.claimant)).map(({ space }) => pathOf(space));
+      return waits.length ? { waitsForYou: waits } : {};
+    };
     const proposed = policy.founded ? await this.proposals() : { spaces: 0, places: 0 };
     return {
       founded: policy.founded,
@@ -326,7 +379,8 @@ export class Members {
       // The owner (0070), and whether this person makes and unmakes admins (the owner).
       owner: policy.owner,
       assignsAdmins: policy.founded ? policy.mayAssignAdmins(me) : true,
-      ...(elsewhere ? { foundedAgain: { by: { id: elsewhere.founder, name: known.get(elsewhere.founder)?.name || null }, owner: { id: elsewhere.owner, name: known.get(elsewhere.owner)?.name || null } } } : {}),
+      ...(stillBefore.length ? { stillBefore: stillBefore.map(named) } : {}),
+      ...(claims.length ? { claims: claims.map((c: Claim) => ({ claimant: named(c.claimant), owner: named(c.owner), reclaims: c.reclaims, genesis: c.genesis, at: c.at, joined: c.joined.map(named), ...waitsFor(c) })) } : {}),
       ...(proposed.spaces || proposed.places ? { proposed } : {}),
       ...(policy.founded && policy.sealed ? { sealed: { ownerReads: policy.ownerReads } } : {}),
       people: policy.people().map((p) => {
@@ -768,23 +822,57 @@ export class Members {
   }
 
   /**
-   * What founding the workspace again starts from (0688, foundAgain.ts): whose place this person takes, and the places
-   * to give back as each comes. Null where it is founded again alone (0740: mayFoundAlone), in no one's place. Refused
-   * where they may do neither: its owner, in it.
+   * The claim of ownership this person would make (0753, founding.ts): in the owner's place, reclaiming it where they
+   * say they are the owner, and the places to offer. Anyone with a copy and an identity here may make one.
    */
-  async founding(): Promise<Founding | null> {
-    if (await this.mayFoundAlone()) return null;
+  async founding(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<Founding> {
     const { policy, me } = await this.node.policy();
-    const why = mayFoundAgain(policy, me);
-    if (why) throw new NotAllowed(why);
-    return founding(policy, me!);
+    if (!me) throw new NotAllowed('This computer has no identity');
+    return founding(policy, me, o);
+  }
+
+  /** What claiming ownership here would do (0753: ClaimPlan), for its dialog. */
+  async claimPlan(): Promise<ClaimPlan> {
+    const id = this.node.identity;
+    const { policy, me } = await this.node.policy();
+    if (!me) throw new NotAllowed('This computer has no identity');
+    const known = new Map((await id.people()).map((p) => [p.key, p]));
+    const named = (who: string) => ({ id: who, name: known.get(who)?.name || null });
+    const live = policy.founded && !policy.waiting;
+    const people = live ? policy.people().filter((p) => p.id !== me).map((p) => ({ ...named(p.id), role: policy.isOwner(p.id) ? ('owner' as const) : p.role })) : [];
+    const sealed: ClaimPlan['sealed'] = [];
+    if (live && policy.sealed) {
+      for (const [space, sp] of policy.spaces) {
+        const readers = policy.people().filter((p) => policy.audienceHolds(sp.agreed ?? sp.audience, p.id)).map((p) => p.id);
+        if (readers.includes(me)) continue;
+        const paths = [...policy.perms].filter(([, perm]) => perm.space === space).map(([path]) => path).sort((a, b) => a.length - b.length);
+        sealed.push({ path: paths[0] ?? null, readers: readers.map(named) });
+      }
+    }
+    const now = Date.now();
+    const links = live ? (await id.links()).filter((l) => !policy.usedBy.has(l.id) && (!l.expires || l.expires > now)).length : 0;
+    const servers = (await id.servers()).map((sv) => ({ key: sv.key, name: sv.devices.map((d) => d.name).find(Boolean) ?? `${sv.key.slice(0, 8)}…` }));
+    const owner = live && policy.owner ? named(policy.owner) : null;
+    return {
+      you: me,
+      owner,
+      inIt: live && policy.role(me) !== null,
+      people,
+      places: { reclaiming: founding(policy, me, { reclaims: true }).roles.length, contesting: founding(policy, me).roles.length },
+      claims: live ? (await this.people()).claims ?? [] : [],
+      sealed,
+      links,
+      servers,
+    };
   }
 
   /**
-   * Said in the workspace before this device leaves it to found it again (0689): under which genesis, in whose place,
-   * and the places to give back, signed by this person's signing key (what its genesis is signed with).
+   * The claim's notice (0689, 0753), said in the workspace before this device leaves it: under which genesis, in whose
+   * place, reclaiming or contesting it, and the places offered, signed by this person's signing key (what its genesis is
+   * signed with). Kept as the copy goes on, for the places. Nothing where there is no owner to name.
    */
   async announceFounding(f: Founding): Promise<void> {
+    if (!f.owner) return;
     const id = this.node.identity;
     const person = await this.node.me();
     const ws = await id.workspace();
@@ -795,29 +883,66 @@ export class Members {
 
   private async sayFounded(workspace: string, genesis: string, f: Founding, key: KeyPair): Promise<void> {
     const signer = key.publicKey.toString('hex');
-    await this.node.identity.decide('founded', genesis, { person: f.owner, signer, places: f.roles, proof: sign(foundedMessage(workspace, genesis, f.owner, f.roles), key, 'device') });
+    const owner = f.owner!;
+    await this.node.identity.decide('founded', genesis, { person: owner, signer, places: f.roles, ...(f.reclaims ? {} : { contests: true as const }), proof: sign(foundedMessage(workspace, genesis, owner, f.roles, !f.reclaims), key, 'device') });
     // Said to the devices connected now: the device leaves right after.
     await this.node.membersChanged();
   }
 
-  /** The workspace founded again here, as `f` says (0688), or alone (null): this device has left it (Host.foundAgain). */
-  async foundAgain(f: Founding | null): Promise<void> {
+  /**
+   * This person goes on in the claim a link is for (0753), said before their device leaves, so those who stay see it.
+   * The link names the claim's pin (its start, 0712) and who signed it; the notices name its genesis: the claim is the
+   * one its granter made, or joined, as the records here say; else, none known, the link's pin.
+   */
+  async sayJoined(link: { genesis: string; granter: string }): Promise<void> {
+    const person = await this.node.me();
+    const id = this.node.identity;
+    const ws = await id.workspace();
+    if (!person || !ws) throw new NotAllowed('This computer has no identity');
+    const genesis = (await this.claimGenesis(link.granter)) ?? link.genesis;
+    const key = await this.node.signingKeyNow();
+    await this.node.identity.decide('joined', genesis, { person: person.id, signer: key.publicKey.toString('hex'), proof: sign(joinedMessage(ws.id, genesis, person.id), key, 'device') });
+    await this.node.membersChanged();
+  }
+
+  /** The genesis of the claim a link's granter (a signing key) made or joined, as the records here say; null, none. */
+  private async claimGenesis(granter: string): Promise<string | null> {
+    const id = this.node.identity;
+    const by = await id.personOfKey(granter);
+    if (!by) return null;
+    let genesis: string | null = null;
+    let at = 0;
+    for (const r of await id.records()) {
+      const theirs = r.kind === 'joined' ? r.person === by : r.kind === 'founded' && (await id.personOfKey(r.signer!)) === by;
+      if (theirs && r.at > at) [genesis, at] = [r.subject, r.at];
+    }
+    return genesis;
+  }
+
+  /** The claim of ownership a link is for (0753), as this copy's notices say it, for the hub to ask by; null, none known. */
+  async claimOf(link: { granter: string }): Promise<ClaimShown | null> {
+    const genesis = await this.claimGenesis(link.granter);
+    return genesis ? ((await this.people()).claims ?? []).find((c) => c.genesis === genesis) ?? null : null;
+  }
+
+  /** The fork made here (0753, Identity.forkUnder), as `f` claims it: this device has left the workspace first (Host.fork). */
+  async fork(f: Founding): Promise<void> {
     const person = await this.node.me();
     if (!person) throw new NotAllowed('This computer has no identity');
     const key = await this.node.signingKeyNow();
     const id = this.node.identity;
-    const genesis = await id.foundAgain(person.id, key, f?.owner ?? null);
-    // Signed by another key than foreseen (a key a server holds: founded by the present one), said again as it is.
+    const genesis = await id.forkUnder(person.id, key, f.reclaims ? f.owner : null);
+    // Signed by another key than foreseen (a key a server holds: made by the present one), said again as it is.
     const ws = (await id.workspace())!.id;
-    if (f && genesis !== genesisOf(ws, person.id, key.publicKey.toString('hex'))) await this.sayFounded(ws, genesis, f, key);
+    if (f.owner && genesis !== genesisOf(ws, person.id, key.publicKey.toString('hex'))) await this.sayFounded(ws, genesis, f, key);
   }
 
-  /** Where the workspace was founded again, as its records say (foundAgain.ts, foundedRecords). */
+  /** The claims of ownership, as the records say (founding.ts, foundedRecords). */
   private async founded(): Promise<ReturnType<typeof foundedRecords>> {
     const id = this.node.identity;
     const records = await id.records();
-    const signers = new Set(records.flatMap((r) => (r.kind === 'founded' ? [r.signer!] : [])));
-    if (!signers.size) return { here: null, elsewhere: null };
+    const signers = new Set(records.flatMap((r) => (r.kind === 'founded' || r.kind === 'joined' ? [r.signer!] : [])));
+    if (!signers.size) return { here: null, claims: [] };
     const persons = new Map(await Promise.all([...signers].map(async (k) => [k, await id.personOfKey(k)] as const)));
     const { policy } = await this.node.policy();
     return foundedRecords(records, await id.policyEntries(), policy, await id.pin(), (k) => persons.get(k) ?? null);
@@ -849,17 +974,14 @@ export class Members {
   }
 
   /**
-   * Whether this copy may go on in the workspace a link is for, founded again (0688): the same workspace, under another
-   * genesis; not its owner's (whose it is). Why not, or null.
+   * Whether this copy may join the claim of ownership a link is for (0688, 0753): the same workspace, under another
+   * genesis. Its owner too: they choose, as anyone, whether to join a claim. Why not, or null.
    */
   async mayGoOnIn(link: { workspace: string; genesis: string | null }): Promise<string | null> {
     const ws = await this.node.identity.workspace();
     const pin = await this.node.identity.pin();
     if (!ws || ws.id !== link.workspace) return 'That link is for another workspace';
     if (!link.genesis || link.genesis === pin) return 'That link is for this workspace as it is: you are in it already';
-    const { policy, me } = await this.node.policy();
-    // Never started (0712, step 5): its owner's device too goes on where a link made under a start takes it.
-    if (me && policy.isOwner(me) && !policy.waiting) return 'You are this workspace’s owner: it was founded again without you';
     return null;
   }
 

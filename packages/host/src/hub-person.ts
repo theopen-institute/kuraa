@@ -4,10 +4,13 @@
 // computers (0433, 0454, 0464), and their keys let go of, counted, and signed in with again (0402, step 3).
 import { dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
-import { WORDS_SHOWN_HERE } from './http.js';
+import { recoveringHere, WORDS_SHOWN_HERE } from './http.js';
+import { recoverIdentity } from './recovery.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
 import { isPairCode } from './peers/words.js';
-import { keysTogether, LINE_RETIRED, readRecoveryLine, type KeysKnown, type PersonKeys } from './peers/person.js';
+import { keysTogether, LINE_RETIRED, readRecoveryLine, type KeysKnown, type Person, type PersonKeys } from './peers/person.js';
+import { nameXwing, xwingWordHolds, type XwingStatement } from './peers/xwingNamed.js';
+import { recoveryChoice, type RecoveryChoice } from './recoveryChoice.js';
 import { revokedFile, revokedKeys } from './peers/revoked.js';
 import { eventHash } from './peers/kel.js';
 import type { KeyNaming } from './peers/keyRecords.js';
@@ -22,7 +25,6 @@ import type { SettingsKeys } from './settingsKeys.js';
 import type { ComputersKnown } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
 import type { YouKeeper } from './youStore.js';
-import { recoveryChoice } from './recoveryChoice.js';
 import { carryOver, earlierPlaces, readSucceeds, writeSucceeds, type SucceedsInfo } from './succession.js';
 
 /** What the hub's person is given of the hub. */
@@ -267,6 +269,56 @@ export class HubPerson {
   }
 
   /**
+   * The X-Wing key your identity named for each of your signing keys now (yourKeysNow; 0755: who.ts's xwings), as the
+   * workspaces here have it; never one a device says of itself. Null without your identity.
+   */
+  async yourXwingsNow(): Promise<Map<string, string> | null> {
+    const mine = await this.yourKeysNow();
+    if (!mine) return null;
+    const given = this.p.peerOptions().person;
+    const p = given === null ? null : (given ?? (await this.p.keys.readPerson()));
+    if (!p) return null;
+    const out = new Map<string, string>();
+    const seen = await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.sealing().catch(() => null) ?? null));
+    for (const s of seen) {
+      if (!s) continue;
+      for (const [key, seal] of s.sealOfKey) if (mine.has(key) && s.personOfKey.get(key) === p.id && seal.length === 2432) out.set(key, seal);
+    }
+    return out;
+  }
+
+  /**
+   * Your other devices' X-Wing keys named by your identity (0755), its key held for the act in hand: each your settings
+   * say with its device's word for it, for a device of yours whose box key your identity states as said there, and not
+   * yet named by your identity's key now. Signed in the act, and said after it in every workspace here, your settings
+   * among them, where each device finds its own (self.ts) and says it in its other workspaces. Whatever the act: the
+   * signer signs each only with the device's word inside, so it asks nothing of its own. How many were named.
+   */
+  async nameXwings(p: Person): Promise<number> {
+    const given = this.p.peerOptions().person;
+    if (given === null || p.id !== (given ?? (await this.p.keys.readPerson()))?.id) return 0;
+    const stored = await this.p.you()?.keys().catch(() => null);
+    if (!stored) return 0;
+    const [mine, stated] = await Promise.all([this.yourKeysNow(), this.yourBoxesNow()]);
+    const self = (await this.p.keys.signingKey()).publicKey.toString('hex');
+    const pk = p.publicKey.toString('hex');
+    const named: XwingStatement[] = [];
+    for (const [key, b] of Object.entries(stored.boxes)) {
+      if (key === self || !b.xwing || !b.xwingProof || !mine?.has(key) || !stated?.get(key)?.has(b.box) || !xwingWordHolds(key, b.xwing, b.xwingProof)) continue;
+      const had = (await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.xwingSaid(key, b.xwing!).catch(() => null) ?? null))).filter((s) => s?.person === p.id);
+      if (had.some((s) => s!.personKey === pk)) continue;
+      named.push(nameXwing(p, key, b.xwing, b.xwingProof, Math.max(0, ...had.map((s) => s!.n))));
+    }
+    if (!named.length) return 0;
+    // Said after: the act may hold a workspace's turn (its serial), which saying a record waits for.
+    void (async () => {
+      for (const s of named) await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.xwingNamed(s).catch((e: Error) => this.p.log(`a device’s X-Wing key: ${e.message}`))));
+      this.p.log(`your identity named ${named.length} device${named.length === 1 ? '’s' : 's’'} X-Wing key${named.length === 1 ? '' : 's'} (0755)`);
+    })();
+    return named.length;
+  }
+
+  /**
    * The signing keys known here to have been your identity's and to be yours no longer (0660): cut, revoked. Empty where
    * your identity is not here.
    */
@@ -358,41 +410,52 @@ export class HubPerson {
     return { identity: true, recovery: await this.p.keys.recoveryState(), others, credentials };
   }
 
+  /** What signing in again with `line` would keep as yours (0753: the recovery's choice, shown first at every door). */
+  async signInPreview(typed: string): Promise<RecoveryChoice> {
+    const away = this.p.o.people?.away;
+    if (!away) throw new HttpError(409, 'No one whose keys were deleted is signing in here');
+    const line = typed.trim();
+    if (!line.startsWith('kuraa-recovery:')) throw new HttpError(400, isPairCode(line) ? WORDS_SHOWN_HERE : LINE_RETIRED);
+    try {
+      const who = readRecoveryLine(line);
+      if (who.id !== away.id) throw new Error(`These are ${who.name || 'someone else'}’s keys, not ${away.name}’s: sign in with ${away.name}’s, or go back and choose another identity already on this computer`);
+      const { heard: _heard, ...choice } = await recoveryChoice({ scope: this.personScope, readRecoveryLine, recoveryJudged: this.p.keys.recoveryJudged, readPerson: this.p.keys.readPerson }, line);
+      // Those they let go of as they left are never theirs again here.
+      const gone = new Set(away.revoked.map((r) => r.key));
+      return { ...choice, keys: choice.keys.filter((k) => !gone.has(k)), suggested: choice.suggested.filter((k) => !gone.has(k)) };
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+  }
+
   /**
-   * Signing in again where someone deleted their keys (0402, step 3): the words their other device shows, or its
-   * recovery key, each only theirs (0702: never the identity's line). Their identity kept here again, a new signing key for this device, and
-   * the workspaces kept for them used again; the revocation they left said everywhere.
+   * Signing in again where someone deleted their keys (0402, step 3): with their recovery key, only theirs (0702: never
+   * the identity's line), recovered as at every other door (0753: recovery.ts), the keys kept those asked for among those
+   * offered, else those suggested, and never those they let go of as they left. Their identity kept here again, a new
+   * signing key for this device, and the workspaces kept for them used again; the revocation they left said everywhere.
+   * The words their other device shows are shown here instead, not typed.
    */
-  async signInAgain(typed: string): Promise<{ name: string }> {
+  async signInAgain(typed: string, o: { keep?: readonly string[]; undo?: readonly string[] } = {}): Promise<{ name: string }> {
     const people = this.p.o.people;
     const away = people?.away;
     if (!people || !away) throw new HttpError(409, 'No one whose keys were deleted is signing in here');
-    const theirs = (who: { id: string; name: string }) => {
-      if (who.id !== away.id) throw new HttpError(400, `These are ${who.name || 'someone else'}’s keys, not ${away.name}’s: sign in with ${away.name}’s, or go back and choose another identity already on this computer`);
-    };
+    const line = typed.trim();
+    // Words are shown on a device now, not typed for an identity (0454); and no line is taken (0702).
+    if (!line.startsWith('kuraa-recovery:')) throw new HttpError(400, isPairCode(line) ? WORDS_SHOWN_HERE : LINE_RETIRED);
+    const here = await recoveringHere(this.personHere());
     try {
-      if (typed.startsWith('kuraa-recovery:')) {
-        theirs(readRecoveryLine(typed));
-        const gone = new Set(away.revoked.map((r) => r.key));
-        // Kept as theirs: only those suggested (0708, recoveryChoice.ts), no page here to ask about the rest, which
-        // whoever had the identity's key may have vouched for; the log gathered first (0702, principle 4).
-        const choice = await recoveryChoice({ scope: this.personScope, readRecoveryLine, ...this.p.keys }, typed);
-        const kept = choice.suggested.filter((k) => !gone.has(k));
-        await this.p.keys.recoverPerson(typed, kept, [], choice.heard);
-        // A recovery: your settings key made anew (0454), as your store opens here, sealed to none of the keys let go of;
-        // your servers told.
-        void this.p.settingsKeys()?.anew([...new Set([...gone, ...choice.keys.filter((k) => !kept.includes(k))])]);
-        void this.recoveredHere().catch((e: Error) => this.p.log(`your servers: ${e.message}`));
-      } else {
-        // Words are shown on a device now, not typed for an identity (0454); and no line is taken (0702).
-        throw new HttpError(400, isPairCode(typed) ? WORDS_SHOWN_HERE : LINE_RETIRED);
-      }
+      await recoverIdentity({
+        ...here,
+        // Their workspaces opened as they arrive, then whatever follows them: nothing of theirs syncs here before.
+        restart: async () => {
+          await people.arrived?.();
+          await this.personChanged();
+        },
+      }, { line, ...(o.keep ? { keep: o.keep } : {}), undo: o.undo ?? [], as: { id: away.id, name: away.name }, besides: away.revoked.map((r) => r.key) });
     } catch (e) {
       if (e instanceof HttpError) throw e;
       throw new HttpError(400, (e as Error).message);
     }
-    await people.arrived?.();
-    await this.personChanged();
     const p = await this.p.keys.readPerson();
     this.p.log(`${p?.name ?? away.name} signed in again on this device`);
     return { name: p?.name ?? away.name };

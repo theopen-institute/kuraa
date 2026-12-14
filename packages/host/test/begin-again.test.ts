@@ -1,7 +1,7 @@
 // A workspace never started (0712, step 5): pinned to a genesis with no start after it, it is judged no more and waits
 // for its owner. The owner, as its genesis names them, begins it again from nothing: its genesis and a start after it, they
 // its one admin, a new secret; nothing of who else was in it, nor permissions or spaces, carried over. Anyone else is
-// told it waits, and changes nothing in it; or founds it again (0688), from nothing too.
+// told it waits, and changes nothing in it; or claims it (0688, 0753: a fork), from nothing too.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -12,7 +12,6 @@ import { Identity } from '../src/peers/identity.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { makeOp, type PolicyOp } from '../src/peers/policyOps.js';
 import { WAITING } from '../src/peers/policyMaking.js';
-import { mayFoundAgain } from '../src/peers/foundAgain.js';
 import { signRecord } from '../src/peers/records.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 
@@ -79,9 +78,7 @@ describe('a workspace never started (0712, step 5)', () => {
     // Not as anyone else, nor with a key not theirs.
     expect(await id.mayBeginAgain(bo.id, boKey)).toBe(false);
     expect(await id.mayBeginAgain(ada.id, boKey)).toBe(false);
-    // Nor founded again by its owner: they begin it again instead.
-    expect(mayFoundAgain(await id.policy(), ada.id)).toMatch(/begin it again/);
-    const fresh = await id.foundAgain(ada.id, adaKey, null);
+    const fresh = await id.forkUnder(ada.id, adaKey, null);
     const now = (await id.workspace())!;
     expect(now.id).toBe(ws.id);
     expect(now.secret).not.toBe(ws.secret);
@@ -95,21 +92,19 @@ describe('a workspace never started (0712, step 5)', () => {
     const pin = await id.pin();
     const start = (await id.records()).find((r) => r.kind === 'policy' && r.subject === pin);
     expect(start?.op).toMatchObject({ t: 'start', from: fresh });
-    // Once only; and its owner's word counts in it now.
+    // Not suggested again; and its owner's word counts in it now.
     expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(false);
     await id.makePolicy({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' }, adaKey);
     expect((await id.policy()).role(bo.id)).toBe('member');
   });
 
-  it('tells anyone else it waits: they change nothing in it, make no link, and may found it again from nothing (0688)', async () => {
+  it('tells anyone else it waits: they change nothing in it, make no link, and may claim it from nothing (0688, 0753)', async () => {
     const { id, ada, bo, boKey } = await notStarted('bo');
     expect(await id.mayBeginAgain(bo.id, boKey)).toBe(false);
     expect(await id.mayFoundAlone(bo.id, boKey)).toBe(false);
-    await expect(id.foundAgain(bo.id, boKey, null)).rejects.toThrow();
     await expect(id.makePolicy({ t: 'grant', group: 'workspace', who: identityId(incept(crypto.keyPair(), crypto.keyPair())), role: 'member' }, boKey)).rejects.toThrow(WAITING);
     await expect(id.createLink(1, false, { relays: [], tcp: [] }, { key: boKey })).rejects.toThrow(WAITING);
-    expect(mayFoundAgain(await id.policy(), bo.id)).toBeNull();
-    await id.foundAgain(bo.id, boKey, ada.id);
+    await id.forkUnder(bo.id, boKey, ada.id);
     const p = await id.policy();
     expect(p.waiting).toBe(false);
     expect(p.owner).toBe(bo.id);
@@ -183,9 +178,8 @@ describe('a workspace never started (0712, step 5)', () => {
     expect(said).toHaveLength(1);
     const p = await id.policy();
     expect(p.waiting).toBe(true);
-    expect(mayFoundAgain(p, bo.id)).toBeNull();
-    // Founded again by Bo: a genesis of his own and its start, followed, and kept.
-    await id.foundAgain(bo.id, boKey, p.owner!);
+    // Claimed by Bo: a genesis of his own and its start, followed, and kept.
+    await id.forkUnder(bo.id, boKey, p.owner!);
     const founded = await id.pin();
     expect((await id.policy()).owner).toBe(bo.id);
     expect(await id.followStart(() => undefined)).toBe(false);

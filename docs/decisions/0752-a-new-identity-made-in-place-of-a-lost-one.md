@@ -5,6 +5,10 @@ changes: [0686, 0738]
 ---
 # 0752 · A new identity made in the place of a lost one, and the ways back laid out by where you stand
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0753](0753-recovery-made-simple.md).
+<!-- /made -->
+
 Changes [0686](0686-a-new-identity-takes-a-lost-ones-place.md), whose *Give their place…* was on the new identity's
 page, and [0738](0738-a-lost-identity-succeeded.md), which left a new identity without what was its person's own and
 said what to do in one sentence beneath recovering. From the review of 2026-12-14 of the ways a lost identity is
@@ -61,3 +65,5 @@ Three things did not follow that shape:
   backup of the person's settings store, sealed with a key they no longer have, cannot be read either.
 - **Found again is open to anyone with a copy but its owner** (0738), so whether its owner is really lost rests on the
   person's word, as the button's question says. Nothing in the records can tell a lost owner from one who is away.
+  *Settled by [0753](0753-recovery-made-simple.md): a claim is open to anyone, the owner too, and says itself a reclaim
+  or a contest, so everyone sees both where the owner is still around.*

@@ -51,7 +51,7 @@ Code that reads a form older versions made (a record, a file, a message) stays w
 where it begins, in a comment:
 
 ```ts
-// TRANSITION(0753, until 0.32): a lockbox sealed X25519, read until no device seals one.
+// TRANSITION(0755, until 0.32): a lockbox sealed X25519, read until no device seals one.
 ```
 
 the record that made the change, and the version from which it may go (by default two minor versions after the one it

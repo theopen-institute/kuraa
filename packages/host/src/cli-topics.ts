@@ -297,7 +297,7 @@ export function hostTopics(program = 'kuraa-host'): HelpTopic[] {
         'person',
         'person create <your name>',
         'person recovery [saved]',
-        'person recover <recovery key> [<signing key to stop counting>]...',
+        'person recover <recovery key> [--keep <signing key>]...',
         'person use [--dir <folder>]',
         'person revoke <signing key>',
       ],

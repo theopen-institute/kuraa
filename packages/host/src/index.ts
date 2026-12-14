@@ -25,7 +25,7 @@ export { compareVersions, isVersion } from './peers/versions.js';
 export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa-writer/server, 0099). */
 export { keptKey, writePrivate, type KeyPair, type SecretPair } from './keys.js';
-export { boxKeys, keepBoxKeys, newBoxKeys, openSealedTo, sealTo, type BoxKeys } from './boxKey.js';
+export { boxKeys, keepBoxKeys, newBoxKeys, openSealedTo, sealTo, sealToKey, type BoxKeys } from './boxKey.js';
 /** A folder's own key store (0709): a server device, its keys sealed by its person's passkeys. */
 export { useFolderKeyStore } from './folderStores.js';
 export { moveCredentialsToStore } from './credentials.js';

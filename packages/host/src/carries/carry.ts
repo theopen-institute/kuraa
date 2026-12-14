@@ -20,7 +20,9 @@ import type { Person } from '../peers/person.js';
  *   computer of yours may have written it as an older version does);
  * - `holder`: in the next act on the device holding your identity, while its key is held for the act (identityKey), so
  *   what only your identity signs is signed without asking you anything more. What it signs must be what any act's
- *   words permit (signerActs.ts), as this device's own vouch is.
+ *   words permit (signerActs.ts), as this device's own vouch is. It signs while the act waits, and says what it signed
+ *   in the workspaces after, not waited for: the act may hold a workspace's turn (its serial), which saying a record
+ *   waits for (as hub-person.ts's nameXwings does, 0755).
  */
 export type Scope = 'device' | 'workspace' | 'settings' | 'holder';
 

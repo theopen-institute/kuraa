@@ -1,10 +1,10 @@
-// A recovery key made in the browser (0170) is one the host takes: an identity made on the server
-// commits to its public half; the line the browser shows recovers it there, once.
+// A recovery key made in the browser (0170) is one the app takes: an identity made on the server commits to its public
+// half; the line the browser shows recovers it in the app (0753: as every recovery, recoverPerson), once.
 import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createPerson, createPersonFor, readRecoveryLine, recoverPersonFor, recoveryLine as lineOnComputer } from '../../../packages/host/src/peers/person.js';
+import { createPerson, createPersonFor, readRecoveryLine, recoverPerson, recoveryLine as lineOnComputer } from '../../../packages/host/src/peers/person.js';
 import { backupOf, newRecoveryKey, parseRecoveryLine, recoveryLine } from '../src/recoveryKey.js';
 import { backupNamed, backupOf as backupOnComputer } from '../../../packages/host/src/peers/backupKey.js';
 
@@ -26,15 +26,14 @@ describe('a recovery key made in the browser (0170)', () => {
     const line = recoveryLine(person.name, key, person.events);
     expect(readRecoveryLine(line)).toEqual({ id: person.id, name: 'Bo', keys: person.events.map((e) => e.key) });
 
-    // Recovered: the key used is the identity's now; the next is another made in the browser.
-    const next = await newRecoveryKey();
-    const after = await recoverPersonFor(line, [], next.publicKey, file);
+    // Recovered in the app: the identity goes on, on a key made there, and a new recovery key is made there to save.
+    const after = await recoverPerson(line, [], file);
     expect(after.id).toBe(person.id);
-    expect(after.publicKey.toString('hex')).toBe(key.publicKey);
-    // Used: refused again; the next line recovers it.
-    await expect(recoverPersonFor(line, [], (await newRecoveryKey()).publicKey, file)).rejects.toThrow('not the one this identity is waiting for');
-    const again = await recoverPersonFor(recoveryLine('Bo', next, after.events), [], (await newRecoveryKey()).publicKey, file);
-    expect(again.publicKey.toString('hex')).toBe(next.publicKey);
+    expect(after.publicKey.toString('hex')).not.toBe(key.publicKey);
+    // Used: refused again; the next line, the app's, recovers it.
+    await expect(recoverPerson(line, [], file)).rejects.toThrow();
+    const next = (await lineOnComputer(file))!;
+    expect((await recoverPerson(next, [], file)).id).toBe(person.id);
   });
 
   it('gives the same backup key here as on a computer, named in the identity’s log by what commits to it (0702)', async () => {
@@ -47,10 +46,10 @@ describe('a recovery key made in the browser (0170)', () => {
     expect(backup).toBe(backupOnComputer({ secretKey: Buffer.from(key.secretKey, 'hex') }));
     const person = await createPersonFor('Bo', key.publicKey, file, backup);
     expect(backupNamed(person.events)).toBe(backup);
-    // Recovered: the rotation names the next one's.
-    const next = await newRecoveryKey();
-    const after = await recoverPersonFor(recoveryLine('Bo', key, person.events), [], next.publicKey, file, backupOf(next));
-    expect(backupNamed(after.events)).toBe(backupOf(next));
+    // Recovered: the rotation names the backup key of the next recovery key, made in the app.
+    const after = await recoverPerson(recoveryLine('Bo', key, person.events), [], file);
+    const next = parseRecoveryLine((await lineOnComputer(file))!);
+    expect(backupNamed(after.events)).toBe(backupOnComputer({ secretKey: Buffer.from(next.secretKey, 'hex') }));
     // On a computer, every identity made or recovered names its own.
     const made = await createPerson('Ada', join(dir, 'ada.json'));
     expect(backupNamed(made.events)).toMatch(/^[0-9a-f]{64}$/);
@@ -68,15 +67,5 @@ describe('a recovery key made in the browser (0170)', () => {
     expect(parseRecoveryLine((await lineOnComputer(join(dir, 'b.json')))!).name).toBe(there.name);
     expect(() => parseRecoveryLine('kuraa-recovery:not-json')).toThrow('damaged');
     expect(() => parseRecoveryLine('something else')).toThrow('starts with kuraa-recovery:');
-  });
-
-  it('is refused for another identity', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'kuraa-recovery-'));
-    dirs.push(dir);
-    const a = await newRecoveryKey();
-    const b = await newRecoveryKey();
-    const pa = await createPersonFor('Ada', a.publicKey, join(dir, 'a.json'));
-    await createPersonFor('Bo', b.publicKey, join(dir, 'b.json'));
-    await expect(recoverPersonFor(recoveryLine('Ada', a, pa.events), [], (await newRecoveryKey()).publicKey, join(dir, 'b.json'))).rejects.toThrow('not the one');
   });
 });

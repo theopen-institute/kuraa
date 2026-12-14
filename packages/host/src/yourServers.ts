@@ -460,7 +460,8 @@ export class YourServers {
 
   /**
    * Your server device on a server of yours opened by this device (0073, step 4b; its Decided, 7): the server device's key
-   * as sealed to this device's box key asked for, opened here, and given back for it to start with, for a while; until when.
+   * as sealed for this device's box key asked for (to its X-Wing key, where its identity named one: 0755), opened here, and
+   * given back for it to start with, for a while; until when.
    */
   async openDevice(serverKey: string): Promise<{ until: number }> {
     const o = await this.opened();
@@ -469,8 +470,8 @@ export class YourServers {
     const sealed = await this.ask(s, o.person, { t: 'device-vault' });
     if (sealed.t !== 'device-vault') throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
     if (!sealed.vault) throw new HttpError(409, `${s.name} keeps no key for this device yet: it seals one for each device of yours as your server device there next stops`);
-    const { boxKeys, openSealedTo } = await import('./boxKey.js');
-    const vault = openSealedTo(await boxKeys(this.o.keys.file), sealed.vault);
+    const { boxKeys, openSealedTo, xwingKeys } = await import('./boxKey.js');
+    const vault = openSealedTo(await xwingKeys(this.o.keys.file), sealed.vault) ?? openSealedTo(await boxKeys(this.o.keys.file), sealed.vault);
     if (!vault) throw new HttpError(409, `${s.name} keeps a key for another box key of this device's: it seals one for this one as your server device there next stops`);
     const a = await this.ask(s, o.person, { t: 'device-open', vault: vault.toString('hex') });
     if (a.t !== 'device-open') throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);

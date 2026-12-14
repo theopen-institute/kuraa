@@ -14,6 +14,7 @@
 //   link this device joined by: .git/kuraa/joined-link.
 // - Every record, signed by the device that made it: .git/kuraa/records.json
 //   (records.ts). The config above is what the records this device took say, applied.
+import type { XwingStatement } from './xwingNamed.js';
 import { hashing } from '../crypto.js';
 import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
@@ -51,7 +52,18 @@ export const MAX_PROOF = 200;
 export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
-type Decided = { places?: [string, string, 'admin' | 'member'][]; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
+type Decided = { places?: [string, string, 'admin' | 'member'][]; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string; contests?: true };
+
+/**
+ * Where to seal for one person (Identity.sealing): their devices' box keys and X-Wing keys as their identity named them,
+ * what to seal to each device (its X-Wing key where named, else its box key: 0755), and their backup key.
+ */
+export interface Sealing {
+  boxes: string[];
+  xwings: string[];
+  seals: string[];
+  backup: string | null;
+}
 
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
@@ -521,23 +533,35 @@ export class Identity {
 
   /**
    * Where to seal for each person (0073, step 2), by their identity's ID: the box key each of their signing keys is
-   * stated with now (0702: a statement as a device names it, never the device's own word), and the backup key their log
-   * names (backupKey.ts; null: none). And whose each signing key is now: a key cut or revoked is no one's.
+   * stated with now (0702: a statement as a device names it, never the device's own word), the X-Wing key their identity
+   * named for it (0755), and for each key the one to seal to (`seals`: its X-Wing key where named, else its box key);
+   * and the backup key their log names (backupKey.ts; null: none). And whose each signing key is now: a key cut or
+   * revoked is no one's; what to seal to each key (`sealOfKey`), and the box key each is stated with (`boxOfKey`).
    */
-  async sealing(): Promise<{ people: Map<string, { boxes: string[]; backup: string | null }>; personOfKey: Map<string, string> }> {
+  async sealing(): Promise<{ people: Map<string, Sealing>; personOfKey: Map<string, string>; sealOfKey: Map<string, string>; boxOfKey: Map<string, string> }> {
     const list = await this.records();
     const w = await this.who(list);
     const ids = this.identities(list);
-    const people = new Map<string, { boxes: string[]; backup: string | null }>();
+    const people = new Map<string, Sealing>();
+    const sealOfKey = new Map<string, string>();
+    const boxOfKey = new Map<string, string>();
     const personOfKey = new Map<string, string>();
     for (const [key, p] of w.personOf) {
       personOfKey.set(key, p.key);
-      const e = people.get(p.key) ?? { boxes: [], backup: backupNamed(ids.get(p.key)?.events ?? []) };
+      const e = people.get(p.key) ?? { boxes: [], xwings: [], seals: [], backup: backupNamed(ids.get(p.key)?.events ?? []) };
       const box = w.boxes.get(key);
+      const xwing = w.xwings.get(key);
+      if (box) boxOfKey.set(key, box);
       if (box && !e.boxes.includes(box)) e.boxes.push(box);
+      if (xwing && !e.xwings.includes(xwing)) e.xwings.push(xwing);
+      const seal = xwing ?? box;
+      if (seal) {
+        if (!e.seals.includes(seal)) e.seals.push(seal);
+        sealOfKey.set(key, seal);
+      }
       people.set(p.key, e);
     }
-    return { people, personOfKey };
+    return { people, personOfKey, sealOfKey, boxOfKey };
   }
 
   /** The person a device (or a signing key) is, as their identity vouched for its signing key; null if none (or revoked). */
@@ -662,6 +686,16 @@ export class Identity {
     return this.keyRecords.vouchFrom(v, key);
   }
 
+  /** Say, in this workspace, a device's X-Wing key as its identity named it (0755: keyRecords.ts). */
+  xwingNamed(statement: XwingStatement): Promise<void> {
+    return this.keyRecords.xwingNamed(statement);
+  }
+
+  /** The latest statement this workspace has naming `xwing` for `key` (0755: keyRecords.ts). */
+  xwingSaid(key: string, xwing: string): Promise<XwingStatement | null> {
+    return this.keyRecords.xwingSaid(key, xwing);
+  }
+
   /** Pass on a person's revocation of one of their signing keys, with its cutoff (0066: keyRecords.ts); `admin`, by an admin's device (0708). */
   revokeKey(person: string, personKey: string, key: string, proof: string, heads: string[] = [], o: { lost?: boolean; admin?: boolean } = {}): Promise<void> {
     return this.keyRecords.revokeKey(person, personKey, key, proof, heads, o);
@@ -757,9 +791,10 @@ export class Identity {
   }
 
   /**
-   * Whether this copy may be founded again alone, in no one's place (0138, 0740): this device is out of the workspace
-   * (its key dropped, or its person taken out), and its key is still this person's (not revoked: a computer taken from
-   * them founds nothing). Or (mayBeginAgain) the workspace waits for this person, its owner, to begin it again.
+   * Whether this copy can take no part in the workspace, so the UI suggests claiming it (0138, 0740; since 0753 it gates
+   * nothing): this device is out of the workspace (its key dropped, or its person taken out), and its key is still this
+   * person's (a computer taken from them is not urged to). Or (mayBeginAgain) the workspace waits for this person, its
+   * owner, to begin it again.
    */
   async mayFoundAlone(person: string, key: KeyPair): Promise<boolean> {
     if (!(await this.workspace()) || !(await this.pin())) return false;
@@ -822,29 +857,24 @@ export class Identity {
   }
 
   /**
-   * Found the workspace again (0688, 0740), this person its owner: the same workspace id (what private paths are hashed
-   * with, and spaces' ids made from), a new secret, and a new genesis and its start pinned here, under which the
-   * permissions and spaces go on as they were; its old policy, links and secrets let go of, who signs with which key
-   * (signs, vouches, key events) kept. The devices of the old workspace never take it: they hold this device out.
+   * Fork the workspace (0753: what claiming ownership is), this person its owner: the same workspace id (what private
+   * paths are hashed with, and spaces' ids made from), a new secret, and a new genesis and its start pinned here, under
+   * which the permissions and spaces go on as this copy judges them; its old policy, links and secrets let go of, who
+   * signs with which key (signs, vouches, key events) kept. The devices of the old workspace never take it: a device in
+   * it leaves it first (Host.fork), and they hold it out.
    *
-   * In the place of `owner`, who lost their identity: given to this person wherever a permission or space named them,
-   * on a device that has just left it, or by someone not in it (0738: the owner's new identity); who else is in it put
-   * back as each comes (Members: the roles kept to give back). Or alone (`owner` null, mayFoundAlone, 0138): a device
-   * out of its workspace with no way back in goes on as a workspace of its own; a workspace waiting for its owner
-   * (0712, step 5) begun again by them, from nothing, as who else was in it could only be known by the old rules.
+   * Anyone with a copy may: it reaches no one who does not join it. `swap`, the owner whose place this person says is
+   * theirs (reclaiming, 0753's layer 1): wherever a permission or space named them, it names this person; null, nothing
+   * swapped. A workspace waiting for its owner (0712, step 5) starts from nothing, its old policy judged no more.
    * Its genesis.
    */
-  async foundAgain(person: string, key: KeyPair, owner: string | null): Promise<string> {
-    const alone = await this.mayFoundAlone(person, key);
-    if (!owner && !alone) throw new Error('Only a device out of its workspace, or its owner beginning it again, founds it again in no one’s place');
-    // Someone in it leaves it first; someone not in it (0738: the owner's new identity) has nothing to leave.
-    const policy = await this.policy();
-    if (owner && !alone && !policy.waiting && policy.role(person)) throw new Error('Only a device that has left its workspace founds it again, as the person whose key it still signs with');
-    return this.beginAgain(person, key, owner);
+  async forkUnder(person: string, key: KeyPair, swap: string | null): Promise<string> {
+    if (!(await this.workspace())) throw new Error('This repository is not a workspace shared between devices');
+    return this.beginAgain(person, key, swap);
   }
 
   /**
-   * This copy goes on in the workspace founded again under `genesis` (0688): its old policy, links, secrets and base let
+   * This copy goes on in the claim of ownership under `genesis` (0688, 0753): its old policy, links, secrets and base let
    * go of, its secret too (the new one comes as the link lets it in), and the new genesis pinned. Its files, history and
    * who signs with which key stay.
    */
@@ -855,7 +885,7 @@ export class Identity {
   }
 
   /**
-   * The workspace's policy, links, secrets and base let go of here (foundAgain, leaveFor): who signs with
+   * The workspace's policy, links, secrets and base let go of here (fork, leaveFor): who signs with
    * which key (signs, vouches, key events) stays on record.
    */
   private async letGoOfPolicy(): Promise<void> {
@@ -872,7 +902,7 @@ export class Identity {
   }
 
   /**
-   * The workspace begun again here, this person its owner (foundAgain): a new genesis, and its start
+   * The workspace begun again here, this person its owner (fork): a new genesis, and its start
    * saying the permissions and spaces as they were (`swap`, whose place they take, given to this person), or nothing
    * where the old policy was judged no more (0712, step 5: waiting). Its genesis.
    */

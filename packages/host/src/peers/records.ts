@@ -45,13 +45,13 @@ import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
-import { accountAskText, accountGivenText, accountGoneText, accountYouText, bindingText, serverInfoText, keyNameText, revokeKeyText, signedList, signedText, statementText, vouchText } from '@kuraa-writer/kernel/signed';
+import { accountAskText, accountGivenText, accountGoneText, accountYouText, bindingText, serverInfoText, keyNameText, revokeKeyText, signedList, signedText, statementText, vouchText, xwingKeyText, xwingStatementText } from '@kuraa-writer/kernel/signed';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 import { signHex, type Role, type SigningKey } from '../signer.js';
 
-export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'base' | 'rekey' | 'continues' | 'founded';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'base' | 'rekey' | 'continues' | 'founded' | 'joined' | 'xwing';
 
 export interface MemberRecord {
   v: 1;
@@ -103,6 +103,12 @@ export interface MemberRecord {
    */
   n?: number;
   /**
+   * xwing (0755): the device's X-Wing key (ML-KEM-768 with X25519, hex), as its identity named it (`proof`:
+   * xwingStatementMessage, numbered `n`) and the device said it (`keyProof`: xwingKeyMessage, by the key, `subject`).
+   * Where to seal to it against a quantum computer; an older device knows no such kind, and seals as before.
+   */
+  xwing?: string;
+  /**
    * revoke-key: the device may be in someone else's hands (0454: lost or stolen), as the person's device says, with its
    * signature over the record: every device of the workspace where a device signs with it makes the secret anew.
    */
@@ -126,8 +132,16 @@ export interface MemberRecord {
    * `signer`, in the place of `person`, the owner who lost their identity; `places`, each other one's groups and roles
    * as they were, to give back as they come. `proof` signs foundedMessage. Made before its maker leaves, so those who
    * stay know where it went on; kept as the copies go on in it, so anyone there who may gives the places back.
+   * Since 0753 a claim of ownership: `contests`, the claimant does not say they are the owner (no place swapped), the
+   * claim made against the owner's; absent, they say they are (reclaiming), as every one before 0753 did.
+   *
+   * joined (0753): `person` goes on in the claim under `subject`, its genesis, leaving this workspace for it; `signer`,
+   * a signing key of theirs, whose `proof` signs joinedMessage. Made before their device leaves, so those who stay see
+   * who joined each claim.
    */
   places?: [string, string, 'admin' | 'member'][];
+  /** founded (0753): the claim contests the owner's place rather than reclaiming it. */
+  contests?: true;
   /** The device that made it, hex key. */
   by: string;
   /** When (ms), as the device that made it says: which key a device last said it signs with, and a person's latest name. */
@@ -155,10 +169,13 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const previous = r.previous !== undefined ? ['previous', r.previous] : [];
   // What a key is among its person's devices (a vouch's), likewise.
   const places = r.places !== undefined ? ['places', JSON.stringify(r.places)] : [];
+  const contests = r.contests ? ['contests'] : [];
   const keyName = r.keyName !== undefined ? ['keyName', r.keyName, r.server ?? '', r.keyNameProof ?? ''] : [];
   // A statement's or binding's number (0713), likewise.
   const n = r.n !== undefined ? ['n', r.n] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...box, ...lost, ...writer, ...encryption, ...previous, ...keyName, ...places, ...n));
+  // A device's X-Wing key (0755), likewise.
+  const xwing = r.xwing !== undefined ? ['xwing', r.xwing] : [];
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...box, ...lost, ...writer, ...encryption, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing));
 }
 
 /**
@@ -182,6 +199,10 @@ export const vouchMessage = (key: string, person: string, name: string, held = f
 /** A device's statement (0713): what a person's identity signs, numbered, to say a key is one of its person's devices, with its box key, key name and server device. */
 export const statementMessage = (key: string, person: string, name: string, box: string, keyName: string | undefined, server: string | undefined, n: number) =>
   Buffer.from(statementText(key, person, name, box, keyName, server, n));
+/** What a device's signing key signs to say its X-Wing key (0755). */
+export const xwingKeyMessage = (key: string, xwing: string) => Buffer.from(xwingKeyText(key, xwing));
+/** What a person's identity signs to name a device's X-Wing key (0755), with the device's own word for it. */
+export const xwingStatementMessage = (key: string, person: string, xwing: string, n: number, keyProof: string) => Buffer.from(xwingStatementText(key, person, xwing, n, keyProof));
 /**
  * What the identity's proof of a vouch signs (0713): its statement, where numbered; else 0702's statement or the vouch
  * before it (vouchMessage). The key's own proof is over vouchMessage either way.
@@ -199,7 +220,9 @@ export const continuesMessage = (workspace: string, removal: string, person: str
  * What a signing key signs to say the workspace was founded again under `genesis` in the place of its owner (`owner`),
  * with the places to give back (0689).
  */
-export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][]) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places)));
+export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][], contests = false) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places), ...(contests ? ['contests'] : [])));
+/** What a signing key signs to say its person goes on in the claim under `genesis`, leaving the workspace for it (0753). */
+export const joinedMessage = (workspace: string, genesis: string, person: string) => Buffer.from(signedText('kuraa-joined', workspace, genesis, person));
 /** What a device signs to hand the server keeping its person's identity their settings' workspace (0611); `you` as JSON, `at` when (0709). */
 export const accountYouMessage = (server: string, email: string, you: string, at: number) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex'), at));
 /** What the identity signs to tell the server keeping it that a device of theirs was removed (0611). */
@@ -218,8 +241,8 @@ export const sign = (message: Buffer, key: SigningKey, role: Role) => signHex(ro
 /** Whether a record is one a device makes about itself (signs; ack, 0072): the latest of each device counts. */
 export const aboutItself = (k: RecordKind) => k === 'signs' || k === 'ack';
 
-/** Whether a record is one a person makes, with their identity's signature (vouch, revoke-key): any member may pass it on. */
-export const byPerson = (k: RecordKind) => k === 'vouch' || k === 'revoke-key';
+/** Whether a record is one a person makes, with their identity's signature (vouch, revoke-key, xwing): any member may pass it on. */
+export const byPerson = (k: RecordKind) => k === 'vouch' || k === 'revoke-key' || k === 'xwing';
 
 /** A policy record's operation, as policy.ts takes it. */
 export const policyEntry = (r: MemberRecord): PolicyEntry => ({ id: r.subject, op: r.op!, parents: r.parents!, signer: r.signer!, proof: r.proof! });
@@ -254,6 +277,8 @@ export const shortKey = (r: MemberRecord) => hashing('sha256').update(recordKey(
 export const FUTURE_MS = 10 * 60_000;
 
 const linkId = z.string().regex(/^[0-9a-f]{16}$/);
+/** An X-Wing key (0755): its public half, 1216 bytes, hex. */
+const xwingKey = z.string().regex(/^[0-9a-f]{2432}$/);
 const policyHeads = z.array(hexKey).max(1000);
 /**
  * The fields of a record's signed text that are not a key, a number or a word of its own (0361): its name, and the
@@ -264,7 +289,7 @@ const freeField = z.string().refine((s) => !s.includes('\0'));
 const anyRecord = z.object({
   v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, encryptionKey: absent, previous: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, encryptionKey: absent, previous: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent,
 });
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
@@ -284,13 +309,17 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: identityKey, proof: signature, name: freeField, keyProof: signature, held: z.literal(true).optional(), box: hexKey.optional(), keyName: freeField.optional(), server: hexKey.optional(), keyNameProof: signature.optional(), n: z.int().positive().optional() })
     .refine((r) => (r.server === undefined || r.keyName !== undefined) && !(r.held && r.box !== undefined)
       && (r.n !== undefined ? r.box !== undefined && r.keyNameProof === undefined : (r.keyName === undefined) === (r.keyNameProof === undefined))),
+  // A device's X-Wing key named by its identity (0755), with the device's own word for it.
+  anyRecord.extend({ kind: z.literal('xwing'), person: hexKey, personKey: identityKey, proof: signature, keyProof: signature, xwing: xwingKey, n: z.int().positive() }),
   anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional() }),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.
   anyRecord.extend({ kind: z.literal('continues'), person: hexKey, signer: hexKey, proof: signature }),
   // The workspace founded again (0689): its new genesis, the owner whose place was taken, the places to give back.
-  anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000) }),
+  anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional() }),
+  // Someone gone on in a claim of ownership (0753): its genesis, the person, their signing key.
+  anyRecord.extend({ kind: z.literal('joined'), person: hexKey, signer: hexKey, proof: signature }),
   anyRecord.extend({ kind: z.literal('policy'), op: policyOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads }),
 ]);
@@ -318,8 +347,11 @@ export function readRecord(v: unknown): MemberRecord | null {
     if (!proven(vouchProofMessage(rec.subject, { ...rec, person: rec.person!, name: rec.name! }), rec.personKey!) || !proven(m, rec.subject, rec.keyProof)) return null;
     if (rec.n === undefined && rec.keyName !== undefined && !proven(keyNameMessage(rec.subject, rec.person!, rec.keyName, rec.server), rec.personKey!, rec.keyNameProof)) return null;
   }
+  // Named by the identity, said by the key itself (0755).
+  if (kind === 'xwing' && (!proven(xwingStatementMessage(rec.subject, rec.person!, rec.xwing!, rec.n!, rec.keyProof!), rec.personKey!) || !proven(xwingKeyMessage(rec.subject, rec.xwing!), rec.subject, rec.keyProof))) return null;
   if (kind === 'continues' && !proven(continuesMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
-  if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!), rec.signer!)) return null;
+  if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!, rec.contests === true), rec.signer!)) return null;
+  if (kind === 'joined' && !proven(joinedMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
   if (kind === 'policy' && !entrySigned(rec.workspace, policyEntry(rec))) return null;
   return rec;
@@ -339,7 +371,7 @@ export interface Standing {
    * (a new key they sign with, its vouch, their person's log) is taken, and proves itself; nothing else of theirs.
    */
   back?: Set<string>;
-  /** Of those, the devices of people who left by themselves (0702, M15): where the workspace went on (`founded`) is theirs to say. */
+  /** Of those, the devices of people who left by themselves (0702, M15): where the workspace went on (`founded`), and that they joined it (`joined`), is theirs to say. */
   left?: Set<string>;
   /** Devices whose person is an admin of the workspace (policy.ts); null: no policy yet, every member's word counts (0038). */
   managers: Set<string> | null;
@@ -353,7 +385,7 @@ export interface Standing {
 const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
 
 /** Records whose word is in their own signatures, by people and keys, not in the device that made them (0072): taken from whoever passes them on. */
-export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'continues' || k === 'founded';
+export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'continues' || k === 'founded' || k === 'joined' || k === 'xwing';
 
 /**
  * Whether to take a record now: 'take', 'wait' (its maker is not known to be in
@@ -363,9 +395,9 @@ export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' 
 export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' {
   if (r.workspace !== s.workspace) return 'refuse';
   if (r.by === s.self) return 'take';
-  // Where the workspace went on (0689) is said by someone leaving it: taken however late it comes; from someone taken
-  // out by another, not (0702, M15).
-  if (s.removed.has(r.by) && !(s.back?.has(r.by) && COMING_BACK.has(r.kind)) && !(r.kind === 'founded' && s.left?.has(r.by))) return 'refuse';
+  // Where the workspace went on (0689), and who joined a claim (0753), is said by someone leaving it: taken however late
+  // it comes; from someone taken out by another, not (0702, M15).
+  if (s.removed.has(r.by) && !(s.back?.has(r.by) && COMING_BACK.has(r.kind)) && !((r.kind === 'founded' || r.kind === 'joined') && s.left?.has(r.by))) return 'refuse';
   if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no
   // one else may wrap their signature with commits of their own choosing. An admin's device too (0708), which may drop

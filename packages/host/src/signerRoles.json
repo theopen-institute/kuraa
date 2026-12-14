@@ -4,7 +4,7 @@
     "identity": [
       "kuraa-identity",
       "kuraa-vouch", "kuraa-vouch-held", "kuraa-device", "kuraa-device-2",
-      "kuraa-key-name",
+      "kuraa-key-name", "kuraa-xwing",
       "kuraa-revoke-key",
       "kuraa-account-gone",
       "kuraa-server-add/1"
@@ -12,16 +12,16 @@
     "device": [
       "SSHSIG",
       "kuraa-vouch", "kuraa-vouch-held", "kuraa-device",
-      "kuraa-record", "kuraa-signs", "kuraa-signs-2", "kuraa-continues", "kuraa-founded",
+      "kuraa-record", "kuraa-signs", "kuraa-signs-2", "kuraa-continues", "kuraa-founded", "kuraa-joined",
       "kuraa-policy", "kuraa-grant/4", "kuraa-invite", "kuraa-link-proof", "kuraa-link-holder",
       "kuraa-space-epoch", "kuraa-space-lockbox", "kuraa-pack-log",
-      "kuraa-box", "kuraa-sealed-for", "kuraa-settings-key-now", "kuraa-settings-key-anew",
+      "kuraa-box", "kuraa-xwing-key", "kuraa-sealed-for", "kuraa-settings-key-now", "kuraa-settings-key-anew",
       "kuraa-setting", "kuraa-setting-sealed", "kuraa-settings-signed", "kuraa-settings-all-signed", "kuraa-settings-said",
       "kuraa-account-ask", "kuraa-account-given", "kuraa-account-you-2", "kuraa-server-info", "kuraa-yours-ask",
       "kuraa-server-add/1",
       "kuraa-whose", "kuraa-room-lead", "kuraa-room-pass"
     ]
   },
-  "ownKey": ["kuraa-vouch", "kuraa-vouch-held", "kuraa-device"],
+  "ownKey": ["kuraa-vouch", "kuraa-vouch-held", "kuraa-device", "kuraa-xwing-key"],
   "serverAdd": { "identity": "as", "device": "device" }
 }

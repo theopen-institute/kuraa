@@ -785,13 +785,13 @@ describe('a computer blocked in its own workspace (0138)', () => {
     await expect(id.makePolicy({ t: 'grant', group: 'workspace', who: identity().id, role: 'member' }, adaKey)).rejects.toThrow(BLOCKED_HERE);
   });
 
-  it('is founded again alone: the same workspace, a new secret and genesis, its owner this person, permissions and spaces kept', async () => {
+  it('is claimed alone: the same workspace, a new secret and genesis, its owner this person, permissions and spaces kept', async () => {
     const { id, ws, ada, adaKey, space, self } = await blocked();
     expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(true);
     // Not as anyone else, nor with another key.
     expect(await id.mayFoundAlone(identity().id, adaKey)).toBe(false);
     expect(await id.mayFoundAlone(ada.id, crypto.keyPair())).toBe(false);
-    await id.foundAgain(ada.id, adaKey, null);
+    await id.forkUnder(ada.id, adaKey, null);
     const now = (await id.workspace())!;
     expect(now.id).toBe(ws.id);
     expect(now.secret).not.toBe(ws.secret);
@@ -807,9 +807,12 @@ describe('a computer blocked in its own workspace (0138)', () => {
     expect(policies.every((r) => p.applied.includes(r.subject))).toBe(true);
   });
 
-  it('a device still in founds nothing alone', async () => {
-    const { id, ada, adaKey } = await workspace();
+  it('a device still in is not urged to claim it, but may: a fork of its own copy (0753)', async () => {
+    const { id, ws, ada, adaKey } = await workspace();
     expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(false);
-    await expect(id.foundAgain(ada.id, adaKey, null)).rejects.toThrow('Only a device out of its workspace');
+    const genesis = await id.forkUnder(ada.id, adaKey, null);
+    expect((await id.workspace())!.id).toBe(ws.id);
+    expect((await id.policy()).isOwner(ada.id)).toBe(true);
+    expect(genesis).toBeTruthy();
   });
 });

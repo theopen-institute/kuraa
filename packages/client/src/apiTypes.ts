@@ -474,6 +474,9 @@ export interface SyncTargetInfo {
   error: string | null;
   /** What kind of error that is (0325), where the page has words for it. */
   errorKind?: string;
+  /** Failing: since when (ms since 1970), and how many syncs in a row (0782). */
+  failingSince?: number;
+  failures?: number;
   busy: boolean;
   /** Saves here it does not have yet (as far as this device knows); null if unknown. */
   pending?: number | null;

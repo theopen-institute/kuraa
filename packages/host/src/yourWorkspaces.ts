@@ -253,7 +253,7 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
  * where another has been; one connected now first, then the one heard from latest (its own word in the store, or
  * seen by your workspaces here). Without `known`, all that open, the latest to write itself there first.
  */
-function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: ComputersKnown): { key: string; name: string }[] {
+function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: ComputersKnown): { key: string; name: string; online: boolean }[] {
   let all = s.holders
     .map((h) => ({ key: h.key, says: holderBy(keys, id, h), at: h.at }))
     .filter((h): h is { key: string; says: HolderSays & { now: boolean }; at: number } => h.says !== null)
@@ -269,7 +269,7 @@ function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: Computers
   }
   return all
     .sort((a, b) => Number(b.online) - Number(a.online) || b.heard - a.heard || (a.key < b.key ? -1 : 1))
-    .map(({ key: k, name }) => ({ key: k, name }));
+    .map(({ key: k, name, online }) => ({ key: k, name, online }));
 }
 
 /**
@@ -293,14 +293,18 @@ export function entryOf(key: Keys, stored: Record<string, StoredWorkspace>, id: 
   return opened(key, id, stored[id]);
 }
 
-/** What a workspace in your store is copied by: its entry, and the computers of yours to copy it from, the latest first. */
-export function copySource(key: Keys, stored: Record<string, StoredWorkspace>, id: string, known?: ComputersKnown): { src: DeviceSource; also: { key: string; name: string }[] } | null {
+/**
+ * What a workspace in your store is copied by: its entry, and the computers of yours to copy it from, the latest first;
+ * and whether one of them is connected now, as far as this computer can tell (0782: false where none has been seen in
+ * the last minute; true where it cannot tell, without `known`).
+ */
+export function copySource(key: Keys, stored: Record<string, StoredWorkspace>, id: string, known?: ComputersKnown): { src: DeviceSource; also: { key: string; name: string }[]; connected: boolean } | null {
   const s = stored[id];
   const entry = s && opened(key, id, s);
   const on = entry ? holdersOf(key, id, s, known) : [];
   if (!entry || !on.length) return null;
-  const [first, ...also] = on;
-  return { src: { workspace: entry.workspace, from: first!, name: entry.name }, also };
+  const [first, ...also] = on.map(({ key: k, name }) => ({ key: k, name }));
+  return { src: { workspace: entry.workspace, from: first!, name: entry.name }, also, connected: !known || on.some((h) => h.online) };
 }
 
 export interface YourWorkspacesOptions {

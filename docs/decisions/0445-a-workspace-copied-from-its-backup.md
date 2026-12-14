@@ -4,6 +4,10 @@ area: sync
 ---
 # 0445 · A workspace copied from its backup
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-06), after [0440](0440-credentials-on-all-your-computers-by-default.md): *"investigate
 > and suggest a way forward for 4 as well"* (copying a workspace from your list when none of your computers that hold
 > it is on), then *"go ahead with 4 as recommended"*.

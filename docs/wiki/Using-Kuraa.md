@@ -909,7 +909,9 @@ from Settings: by its key (⌘1, ⌘2…, as in [Workspaces](Workspaces-and-hubs
 list of sections; Settings stays open on it, at the section shown ([0552](../decisions/0552-another-workspace-from-settings.md)). In the menu of the workspace's name, ⟳ at the right
 of a workspace's row, where it syncs, syncs it now (with how many saves your backup lacks). A light left of the workspace's name
 says how it syncs with your other devices and online copies: green, all is well; grey, this computer is offline (your
-work syncs once it is back); yellow with a "!", syncing is delayed; red with a "!", it fails. Yellow and red say why
+work syncs once it is back); yellow with a "!", syncing is delayed; red with a "!", it fails. A backup's sync that fails
+in a way that may pass (its site not reached, say) is yellow while it is tried again, and red once it has lasted ten
+minutes; one that needs you (a sign-in refused) is red at once ([0782](../decisions/0782-what-a-copy-and-a-backup-say-of-how-they-stand.md)). Yellow and red say why
 when pointed at, and pressed, sync again and open Settings where it is seen to; the workspaces' menu marks the same
 two on a workspace's row. A workspace with nothing to sync with has no light. Its tooltip also says who else is here
 ([decision 0666](../decisions/0666-the-light-says-how-it-syncs.md)). In a document, each other person

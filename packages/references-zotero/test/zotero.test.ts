@@ -218,7 +218,7 @@ describe('an item’s notes (0177, step 3)', () => {
     expect((await lib.note!('http://zotero.org/users/4242/items/NOTE0009', () => null))!.markdown).toBe('# Ideas\n\nLoose.\n');
   });
 
-  it('are fetched again, alone, for a copy kept before their text was', async () => {
+  it('are fetched again, with everything, for a copy kept in an older form (before 0.20.1: made again, as it is a copy)', async () => {
     z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
     z.put('users/4242', { key: 'NOTE0001', itemType: 'note', parentItem: 'AAAA1111', note: HTML });
     const { writeFile, mkdir } = await import('node:fs/promises');
@@ -226,9 +226,7 @@ describe('an item’s notes (0177, step 3)', () => {
     const items = { AAAA1111: { v: 2, csl: article('Hall', 2017, 'The City as a Refuge'), t: 'journalArticle', c: [] }, NOTE0001: { v: 3, t: 'note', p: 'AAAA1111' } };
     await writeFile(join(cacheDir, 'users-4242.json'), JSON.stringify({ format: 2, version: z.version, updated: '2026-01-01T00:00:00Z', items, collections: {} }));
     const lib = open();
-    z.asked.length = 0;
     await lib.update();
-    expect(z.asked.filter((a) => a.includes('itemKey'))).toEqual([expect.stringContaining('itemKey=NOTE0001')]);
     expect((await lib.notes!('http://zotero.org/users/4242/items/AAAA1111')).map((n) => n.title)).toEqual(['Reading notes']);
   });
 });
@@ -356,20 +354,6 @@ describe('an item’s files (0179)', () => {
     const big = new ZoteroApi(z.key, { base: 'https://zotero.test', fetch: z.fetch, sleep: noWait });
     await expect(big.downloadStream('/users/4242/items/PDF00001/file', 0)).rejects.toThrow(/too large/);
     expect(lib).toBeTruthy();
-  });
-
-  it('are fetched again, alone, for a copy kept before their details were', async () => {
-    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
-    z.put('users/4242', { key: 'PDF00001', itemType: 'attachment', parentItem: 'AAAA1111', title: 'Full text', contentType: 'application/pdf', filename: 'hall-2017.pdf', linkMode: 'imported_url' });
-    const { writeFile, mkdir } = await import('node:fs/promises');
-    await mkdir(cacheDir, { recursive: true });
-    const items = { AAAA1111: { v: 2, csl: article('Hall', 2017, 'The City as a Refuge'), t: 'journalArticle', c: [] }, PDF00001: { v: 3, t: 'attachment', p: 'AAAA1111' } };
-    await writeFile(join(cacheDir, 'users-4242.json'), JSON.stringify({ format: 3, version: z.version, updated: '2026-01-01T00:00:00Z', items, collections: {} }));
-    const lib = open();
-    z.asked.length = 0;
-    await lib.update();
-    expect(z.asked.filter((a) => a.includes('itemKey'))).toEqual([expect.stringContaining('itemKey=PDF00001')]);
-    expect((await lib.item(HALL))!.files).toEqual([{ key: 'PDF00001', title: 'Full text', type: 'application/pdf', name: 'hall-2017.pdf', kind: 'stored' }]);
   });
 });
 

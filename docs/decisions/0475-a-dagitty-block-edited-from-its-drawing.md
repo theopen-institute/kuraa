@@ -4,6 +4,10 @@ area: editor
 ---
 # 0475 · A DAGitty block, changed in its drawing
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md).
+<!-- /made -->
+
 Adds a block renderer beside Mermaid's ([0196](0196-components-from-elsewhere.md) step 12), the first whose library
 Kuraa does not carry and the first changed in its drawing. Fetches its library as Kokoro's model and ONNX Runtime are
 fetched ([0254](0254-read-aloud-and-voices.md), [0271](0271-onnx-runtime-fetched-with-kokoro.md)).

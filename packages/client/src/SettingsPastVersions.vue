@@ -2,7 +2,7 @@
 // Settings › Host, beside Disk use (0756): past versions of large files kept on this device, or fetched when opened,
 // one choice for the device, kept at once by its hub (nothing opened again). Under it, each workspace where it says
 // something: what this device let go of, or what is being fetched back; and the versions it fetched when they were
-// opened and keeps for a while, with *Let them go now* (0768). No warning here: whole copies are the
+// opened and keeps for a while, with *Let them go now* (0769). No warning here: whole copies are the
 // workspace owner's to keep, and said in its Health alone (0756, *Whole copies* 9). The owner's alone, as the folders
 // are (0047).
 import { shallowRef, watch } from 'vue';
@@ -30,7 +30,7 @@ async function choose(fetched: boolean): Promise<void> {
   }
 }
 
-/** A workspace's versions fetched when opened let go of now (0768): the card as the hub then says it. */
+/** A workspace's versions fetched when opened let go of now (0769): the card as the hub then says it. */
 async function letGoOpened(id: string): Promise<void> {
   failed.value = '';
   try {

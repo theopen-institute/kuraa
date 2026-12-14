@@ -193,7 +193,7 @@ export class LetGoList {
   }
 
   /**
-   * Half the challenges a version keeps (rounded down), taken off it, for another device that lets it go too (0768: a
+   * Half the challenges a version keeps (rounded down), taken off it, for another device that lets it go too (0769: a
    * pack that leaves it out): each still asked once only, by one device or the other. None where it keeps fewer than two.
    */
   async giveChallenges(oid: string): Promise<{ word: string; proof: string }[]> {
@@ -290,7 +290,7 @@ export class OpenedList {
     return (await this.all()).size;
   }
 
-  /** How many versions are kept as opened, and their bytes (0768: said in Settings › Host). */
+  /** How many versions are kept as opened, and their bytes (0769: said in Settings › Host). */
   async held(): Promise<{ versions: number; bytes: number }> {
     const all = [...(await this.all()).values()];
     return { versions: all.length, bytes: all.reduce((n, o) => n + o.bytes, 0) };
@@ -326,7 +326,7 @@ export class OpenedList {
     return new Set(all.keys());
   }
 
-  /** None kept as opened any more (0768, *Let them go now*): the next round lets them go as any other. */
+  /** None kept as opened any more (0769, *Let them go now*): the next round lets them go as any other. */
   async clear(): Promise<void> {
     const all = await this.all();
     if (!all.size) return;
@@ -579,7 +579,7 @@ export async function letGoRound(repo: Repository, copies: WholeCopies, o: { min
   }
   // Fetched when opened within KEPT_OPENED_MS: kept, as in a cache; those opened longer ago let go of again.
   for (const oid of await openedListFor(await repo.gitDir()).kept(o.now)) large.delete(oid);
-  // Listed, and here again whole (0768: a snapshot of another's log taken in holds what it held): taken out again, as
+  // Listed, and here again whole (0769: a snapshot of another's log taken in holds what it held): taken out again, as
   // listed, unless a branch has it now. dropVersions takes out only those it finds.
   const again = (await list.entries()).map(([oid]) => oid).filter((oid) => !held.has(oid));
   if (again.length) await repo.dropVersions(again);

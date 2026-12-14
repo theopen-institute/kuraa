@@ -372,7 +372,7 @@ export class GitTransfer {
     const link = await this.packLink(remote);
     // Every object checked as git checks what it is handed where asked (0136): by git (gitProgram.ts,
     // CHECK_OBJECTS), or by Kuraa where it takes the pack itself (objectCheck.ts).
-    // A device that lets past versions go asks for them left out (0768), where a whole copy can be reached to ask of them.
+    // A device that lets past versions go asks for them left out (0769), where a whole copy can be reached to ask of them.
     const copies = this.ctx.fullHistory?.() === false ? this.versionSource() : null;
     const packs = {
       refspecs, maxBytes: Math.max(0, Math.min(this.maxFetchBytes, free - MIN_FREE_BYTES)), ...timing,

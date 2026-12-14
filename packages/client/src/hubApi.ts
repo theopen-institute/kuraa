@@ -59,7 +59,7 @@ export interface DiskUse {
 /** Past versions of large files on this device (0756): kept here, or fetched when opened; each workspace open, as it stands. */
 export interface PastVersions {
   fetched: boolean;
-  /** `versions`, `bytes`: what this device let go of; `opened`: what it fetched when opened and keeps, as in a cache (0768). */
+  /** `versions`, `bytes`: what this device let go of; `opened`: what it fetched when opened and keeps, as in a cache (0769). */
   workspaces: { id: string; name: string; versions: number; bytes: number; opened: { versions: number; bytes: number } }[];
 }
 
@@ -865,7 +865,7 @@ export class HubApi extends HostApi {
     return this.json<PastVersions>('/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched }) });
   }
 
-  /** A workspace's versions fetched when opened let go of now (0768), as Settings › Host's *Let them go now*. */
+  /** A workspace's versions fetched when opened let go of now (0769), as Settings › Host's *Let them go now*. */
   letGoOpened(workspace: string) {
     return this.json<PastVersions>('/hub/api/past-versions/let-go-opened', { method: 'POST', body: JSON.stringify({ workspace }) });
   }

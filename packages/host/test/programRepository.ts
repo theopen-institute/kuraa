@@ -744,7 +744,7 @@ export class ProgramRepository implements Repository {
   }
 
   writePackLeaving(): Promise<PackLeaving> {
-    return Promise.reject(new Error('git pack-objects names no file it leaves out (0768): the libgit2 repository alone writes such a pack'));
+    return Promise.reject(new Error('git pack-objects names no file it leaves out (0769): the libgit2 repository alone writes such a pack'));
   }
 
   async writePack(want: string[], have: string[], file: string, o: { thin?: boolean } = {}): Promise<number> {

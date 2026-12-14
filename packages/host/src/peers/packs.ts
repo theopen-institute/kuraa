@@ -6,10 +6,10 @@
 //   asking:   a frame { want: ref prefixes, have: commits it has, thin?: false, leaveOut?: bytes }; it keeps its end
 //             open until it has read all, then closes the stream (closed first by the serving end, what was not yet
 //             read would be lost). `thin: false` (0756): no delta of a version it has, asked again by a device that let
-//             go of the one a thin pack named (its indexer refuses the pack, keeping nothing of it). `leaveOut` (0768):
+//             go of the one a thin pack named (its indexer refuses the pack, keeping nothing of it). `leaveOut` (0769):
 //             it lets past versions of files that large go, and wants none of them
 //   serving:  a frame { refs: name → commit, those of the prefixes it may give that person; size; left? }, then the
-//             pack. `left` (0768, where `leaveOut` was asked): the past versions the pack leaves out, each with its
+//             pack. `left` (0769, where `leaveOut` was asked): the past versions the pack leaves out, each with its
 //             space, a commit and path that have it, its size and challenges about it, for the asker to ask a device
 //             that keeps the whole history before it lists them as let go of (letGo.ts)
 //
@@ -39,7 +39,7 @@ const MAX_FRAME = 4 * 1024 * 1024;
 const MAX_HAVES = 128;
 /** The most ref prefixes it asks for. */
 const MAX_WANTS = 16;
-/** The most past versions a pack leaves out (0768), each named in its first frame: those past it are sent. */
+/** The most past versions a pack leaves out (0769), each named in its first frame: those past it are sent. */
 const MOST_LEFT = 4000;
 /** The most challenges a version left out comes with. */
 const MOST_CHALLENGES = 8;
@@ -188,7 +188,7 @@ export async function servePack(repo: Repository, stream: Duplex, o: { hidden: s
     // The pack written to a file as it is made, then sent from it: never whole in memory, however large (a first
     // copy of a workspace). Its size is said first, as the asking end reads it.
     file = fresh.length ? await outgoing(repo) : null;
-    // Past versions left out for a device that lets them go (0768), each named; else the pack as ever.
+    // Past versions left out for a device that lets them go (0769), each named; else the pack as ever.
     const leaveOut = typeof ask.leaveOut === 'number' && Number.isSafeInteger(ask.leaveOut) && ask.leaveOut > 0 ? ask.leaveOut : null;
     let left: LeftOut[] = [];
     let size = 0;
@@ -228,7 +228,7 @@ export async function servePack(repo: Repository, stream: Duplex, o: { hidden: s
   }
 }
 
-/** A past version a pack left out (0768), as its first frame names it: what a device that lets it go lists. */
+/** A past version a pack left out (0769), as its first frame names it: what a device that lets it go lists. */
 type LeftOut = { oid: string } & Omit<LetGoItem, 'type' | 'sealed'>;
 
 /**
@@ -282,7 +282,7 @@ function readLeft(v: unknown): LeftOut[] | null {
 }
 
 /**
- * The past versions a pack left out (0768), not here (in `held`, the quarantine, which sees `repo`'s objects too):
+ * The past versions a pack left out (0769), not here (in `held`, the quarantine, which sees `repo`'s objects too):
  * each with challenges asked of a whole copy by its first, and those answered rightly to be listed as let go of (with
  * the rest of their challenges); the others fetched whole from the whole copies into `repo` itself (a quarantine keeps
  * only its packs), each checked against its id. Null where one cannot be had.
@@ -343,7 +343,7 @@ export interface PackFetch {
   /** No delta of a version this device has (0756: asked again where it let go of the one a thin pack named). */
   thin?: false;
   /**
-   * This device lets past versions of files `minBytes` or larger go (0768): asked left out of the pack. Each the
+   * This device lets past versions of files `minBytes` or larger go (0769): asked left out of the pack. Each the
    * pack names is asked of `copies` by one of its challenges, and listed as let go of where answered rightly; else
    * fetched whole from them before the refs are set, the fetch failing where one cannot be had.
    */

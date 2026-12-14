@@ -378,7 +378,7 @@ export interface Repository {
    */
   writePack(want: string[], have: string[], file: string, o?: { thin?: boolean }): Promise<number>;
   /**
-   * A pack as `writePack`'s, whole (no thin deltas), that leaves out past versions (0768): each file the commits
+   * A pack as `writePack`'s, whole (no thin deltas), that leaves out past versions (0769): each file the commits
    * `want` no longer have that is not here (let go of, 0756), and, given `minBytes`, each of that size or more. Each
    * left out is named, with a commit that has it, its path there, and its size (null where it is not here); of those
    * here, `most` at the most, the rest sent. A file the commits `want` have that is not here fails it, as `writePack`

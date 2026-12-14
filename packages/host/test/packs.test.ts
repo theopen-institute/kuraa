@@ -347,7 +347,7 @@ for (const [serverKind, server] of kinds) {
 }
 
 if (lg) {
-  describe('a pack that leaves past versions out, for a device that lets them go (0768)', () => {
+  describe('a pack that leaves past versions out, for a device that lets them go (0769)', () => {
     const libgit2 = (d: string) => new LibgitRepository(lg!, d, {}, GitProgram.at(d));
     /** Bytes that do not pack smaller: a file's version as a picture's would be. */
     const noise = (n: number) => randomBytes(n).toString('base64');

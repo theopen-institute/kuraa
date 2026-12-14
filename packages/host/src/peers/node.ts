@@ -760,7 +760,7 @@ export class PeerNode {
       carriesForOthers: () => !!this.access.policy?.sealed && !this.access.isServerDevice(this.myKey) && this.fullHistory(),
       signingKeyOf: (device) => this.identity.signingKeyOf(device),
       myKey: () => this.myKey,
-      // Versions a snapshot left out listed (0768): fetched back now by a device of full history, as its round does.
+      // Versions a snapshot left out listed (0769): fetched back now by a device of full history, as its round does.
       versionsListed: () => void this.pastVersions.round(),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
@@ -1359,7 +1359,7 @@ export class PeerNode {
     return !(this.o.currentContent ?? pastVersionsFetched());
   }
 
-  /** A round of keeping past versions now (0768: the versions opened lately let go of at once), done when it is. */
+  /** A round of keeping past versions now (0769: the versions opened lately let go of at once), done when it is. */
   pastVersionsRound(): Promise<void> {
     return this.pastVersions.round();
   }

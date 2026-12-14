@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0756, 0073, 0227]
 ---
-# 0768 · Packs that leave past versions out
+# 0769 · Packs that leave past versions out
 
 Three items [0756](0756-past-versions-of-large-files-fetched-when-opened.md) left for *Later*, asked for by the owner
 (2026-12-14: *"do 1 and 2 and 4"*): a device that let past versions go gets its sealed logs to roll again, devices that

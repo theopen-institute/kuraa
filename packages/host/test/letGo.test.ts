@@ -240,7 +240,7 @@ describe('a round of letting go', () => {
     expect(here(h.dir, p1)).toBe(true);
     const { at, bytes } = (JSON.parse(readFileSync(openedFile(gitDir), 'utf8')) as { opened: Record<string, { at: number; bytes: number }> }).opened[p1]!;
     expect(Math.abs(Date.now() - at)).toBeLessThan(60_000);
-    // Its size kept beside it, said in Settings › Host (0768).
+    // Its size kept beside it, said in Settings › Host (0769).
     expect(bytes).toBe(5011);
     expect(await openedListFor(gitDir).held()).toEqual({ versions: 1, bytes: 5011 });
     // Opened within the 30 days: the round leaves it here, though a whole copy has it; the other stays let go of.
@@ -257,7 +257,7 @@ describe('a round of letting go', () => {
     expect(existsSync(letGoFile(gitDir))).toBe(true);
   });
 
-  it('lets a version fetched when opened go at once once the list of those opened is cleared (0768), a whole copy having it', async () => {
+  it('lets a version fetched when opened go at once once the list of those opened is cleared (0769), a whole copy having it', async () => {
     const h = history();
     await letGoRound(h.inner, h.copies, { minBytes: 1000 });
     const p1 = h.id(`${h.c1}:paper.pdf`);

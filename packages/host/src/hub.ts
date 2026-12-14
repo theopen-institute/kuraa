@@ -1203,7 +1203,7 @@ export class Hub {
     return this.device.setPastVersions(given);
   }
 
-  /** A workspace's versions fetched when opened let go of now (0768). */
+  /** A workspace's versions fetched when opened let go of now (0769). */
   letGoOpened(given: unknown): Promise<PastVersions> {
     return this.device.letGoOpened(given);
   }

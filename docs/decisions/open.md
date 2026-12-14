@@ -1400,9 +1400,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Fetching ahead: past versions likely to be opened (a document's history being read back) fetched before they are asked for.
 
-### [0768](0768-packs-that-leave-past-versions-out.md) Packs that leave past versions out
+### [0769](0769-packs-that-leave-past-versions-out.md) Packs that leave past versions out
 
-*Later* ([Later](0768-packs-that-leave-past-versions-out.md#later)):
+*Later* ([Later](0769-packs-that-leave-past-versions-out.md#later)):
 
 - How long fetched versions are kept, as a setting, if asked for: 30 days for now.
 

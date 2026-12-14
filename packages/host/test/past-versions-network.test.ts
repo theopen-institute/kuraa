@@ -392,14 +392,14 @@ describe('past versions held only in another reader’s log (0756)', () => {
     expect(await audit(b.host.git, copies!)).toBe(true);
     expect((await b.host.git.fileAt(made, 'photo.bin'))?.equals(take(1))).toBe(true);
 
-    // Let go of again (0768: those opened let go of at once), held in her newest snapshot.
+    // Let go of again (0769: those opened let go of at once), held in her newest snapshot.
     await openedListFor(await b.host.git.gitDir()).clear();
     await letGoRound(b.host.git, copies!);
     expect(here(dirB, version)).toBe(false);
     expect(await list.get(version)).toMatchObject({ sealed: { log: adaCore, at: next } });
 
     // Bo's own log comes to a snapshot (a take as large as what his first pack built on, then a small change): it
-    // leaves the take out, naming where her snapshot holds it, which leaves nothing out (0768); the packs before it
+    // leaves the take out, naming where her snapshot holds it, which leaves nothing out (0769); the packs before it
     // are cleared, and the take is still read back from her log.
     const boWrites = async (content: Buffer | string, what: string) => {
       const before = tip(dirB);

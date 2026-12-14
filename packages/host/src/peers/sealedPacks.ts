@@ -174,13 +174,13 @@ export interface Envelope {
   large?: Record<string, [number, number]>;
   data?: Record<string, string>;
   /**
-   * A snapshot from a device that let past versions go (0768): each it leaves out, by id, where it is held whole (a
+   * A snapshot from a device that let past versions go (0769): each it leaves out, by id, where it is held whole (a
    * place in another log's newest snapshot that leaves nothing out), its size, and a commit and path that have it.
    */
   away?: Record<string, Away>;
 }
 
-/** A past version a snapshot left out (0768), and where it is held whole. */
+/** A past version a snapshot left out (0769), and where it is held whole. */
 export interface Away {
   log: string;
   at: number;
@@ -220,7 +220,7 @@ export function readEnvelope(block: Buffer): Envelope | null {
   };
 }
 
-/** A snapshot's versions left out (0768), each where it is held; null where it is not one. */
+/** A snapshot's versions left out (0769), each where it is held; null where it is not one. */
 function awayOf(v: unknown): Record<string, Away> | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const all = Object.entries(v as Record<string, Record<string, unknown>>);
@@ -276,7 +276,7 @@ export interface SealedPacksContext {
   signingKeyOf(device: string): Promise<string | null>;
   /** This device's key: its own shelves are `<shelf>/<its key>` (0757: packed in the everyone-space's). */
   myKey(): string;
-  /** Past versions were listed as let go of as a snapshot named them (0768): a round of keeping them, soon. */
+  /** Past versions were listed as let go of as a snapshot named them (0769): a round of keeping them, soon. */
   versionsListed?(): void;
 }
 
@@ -295,7 +295,7 @@ export interface Snapshot {
   bytes?: number;
   /** Its large files held whole, as its envelope says (0756). */
   large?: Record<string, [number, number]>;
-  /** It left past versions out (0768: a device that let them go wrote it): never where another leaves one out on its word. */
+  /** It left past versions out (0769: a device that let them go wrote it): never where another leaves one out on its word. */
   leaves?: true;
 }
 
@@ -320,7 +320,7 @@ interface State {
   carried?: Record<string, { binding: PackLogBinding; snapshots?: number[]; unread?: number }>;
 }
 
-/** A snapshot leaving past versions out (0768, snapshotLeaving): what it left out and where, what it carried, its pack. */
+/** A snapshot leaving past versions out (0769, snapshotLeaving): what it left out and where, what it carried, its pack. */
 interface Leaving {
   away: Record<string, Away>;
   carried: string[];
@@ -554,7 +554,7 @@ export class SealedPacks {
     const want = [...new Set([...Object.values(refs), ...Object.values(shelves)])];
     const tmp = join(this.ctx.stateDir(), `pack-${randomBytes(6).toString('hex')}.pack`);
     // A device that let past versions go (0756) writes its snapshot leaving them out where each is held for good, the
-    // rest carried (0768); where it cannot, none, its packs building on the last, and its first on others'.
+    // rest carried (0769); where it cannot, none, its packs building on the last, and its first on others'.
     let leaving: Leaving | null = null;
     if (letGo && wanted) {
       try {
@@ -615,7 +615,7 @@ export class SealedPacks {
       ...(before?.lentChecks?.length ? { lentChecks: before.lentChecks } : {}),
     };
     await this.save();
-    // What it let go of followed to where the snapshot says it is, before the packs before it are cleared (0768).
+    // What it let go of followed to where the snapshot says it is, before the packs before it are cleared (0769).
     if (leaving) await this.followOwn(binding.core, at, leaving);
     if (snapshot) await this.clear(core, snapshots);
     // Said where its latest snapshot is now, or, a new log that built on others', that it is.
@@ -623,7 +623,7 @@ export class SealedPacks {
   }
 
   /**
-   * A snapshot of `want` from a device that let past versions go (0768), written to `tmp`: each version it let go of
+   * A snapshot of `want` from a device that let past versions go (0769), written to `tmp`: each version it let go of
    * that the snapshot reaches left out where another log's newest snapshot that leaves nothing out holds it whole
    * (`away`: that place), else carried (read from where its list says, put in for the pack, let go of again), and
    * held whole in it. Null where one cannot be had now, or a version carried is held in it only as a change of another.
@@ -663,7 +663,7 @@ export class SealedPacks {
   }
 
   /**
-   * Where a version is held for good in a space (0768): whole in the newest snapshot of another device's log, that
+   * Where a version is held for good in a space (0769): whole in the newest snapshot of another device's log, that
    * snapshot leaving nothing out (its device keeps the full history, and its next snapshot holds it again). Never one
    * that left versions out itself: two devices that let go would each rely on the other, and lose it as both roll.
    */
@@ -678,7 +678,7 @@ export class SealedPacks {
   }
 
   /**
-   * After this device's snapshot that left versions out (0768): what it let go of moved in its list to where the
+   * After this device's snapshot that left versions out (0769): what it let go of moved in its list to where the
    * snapshot says, its challenges worked out afresh over those blocks as sealed (none where they are not here):
    * those carried, to the snapshot itself; those left out, to the snapshot that holds them.
    */
@@ -700,7 +700,7 @@ export class SealedPacks {
   }
 
   /**
-   * The versions a snapshot of another's left out (0768) that are not here: listed as let go of, at the place it
+   * The versions a snapshot of another's left out (0769) that are not here: listed as let go of, at the place it
    * names, their challenges worked out over those blocks as sealed where they are here. A device of full history
    * fetches them back at its next round, told now; one that lets them go keeps them listed.
    */
@@ -1077,7 +1077,7 @@ export class SealedPacks {
       }
       const data = Buffer.concat(parts);
       if (data.length !== envelope.bytes) throw new Error('a pack is not the size its envelope says');
-      // What a snapshot left out listed first (0768): never a commit here whose version is neither here nor listed.
+      // What a snapshot left out listed first (0769): never a commit here whose version is neither here nor listed.
       if (envelope.away) await this.listAway(entry.binding.space, envelope.away);
       await this.takePack(entry.binding, envelope, data);
       const at = entry.taken;
@@ -1207,7 +1207,7 @@ export class SealedPacks {
     const list = letGoListFor(gitDir);
     const state = await this.load();
     const moved = new Map<string, LetGoItem>();
-    // Where the snapshot holds each, or, one it left out (0768), where it says that is held.
+    // Where the snapshot holds each, or, one it left out (0769), where it says that is held.
     const places: [string, SealedPlace][] = [
       ...Object.entries(large).map(([oid, entry]): [string, SealedPlace] => [oid, { log, at, entry }]),
       ...Object.entries(away).map(([oid, a]): [string, SealedPlace] => [oid, { log: a.log, at: a.at, entry: a.entry }]),

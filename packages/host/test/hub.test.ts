@@ -641,7 +641,7 @@ describe('a hub', () => {
     await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, saveSeconds: 30 }) });
     expect((await past()).fetched).toBe(true);
     expect((await call(h, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: 'yes' }) })).status).toBe(400);
-    // Those opened lately let go of at once (0768): a workspace open here, named; another refused.
+    // Those opened lately let go of at once (0769): a workspace open here, named; another refused.
     const cleared = await call(h, '/hub/api/past-versions/let-go-opened', { method: 'POST', body: JSON.stringify({ workspace: 'thesis' }) });
     expect(cleared.status).toBe(200);
     expect(((await cleared.json()) as { workspaces: { opened: unknown }[] }).workspaces[0]!.opened).toEqual({ versions: 0, bytes: 0 });

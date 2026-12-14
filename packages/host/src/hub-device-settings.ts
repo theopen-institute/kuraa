@@ -21,7 +21,7 @@ export interface PastVersions {
   fetched: boolean;
   /**
    * Each workspace open: what this device let go of (whole copies are said in its Health alone, 0756), and what it
-   * fetched when opened and keeps as in a cache (`opened`, 0768).
+   * fetched when opened and keeps as in a cache (`opened`, 0769).
    */
   workspaces: { id: string; name: string; versions: number; bytes: number; opened: { versions: number; bytes: number } }[];
 }
@@ -76,7 +76,7 @@ export class DeviceSettings {
   }
 
   /**
-   * The versions a workspace fetched when they were opened let go of now (0768), not 30 days after each was last
+   * The versions a workspace fetched when they were opened let go of now (0769), not 30 days after each was last
    * opened: none kept as opened, and a round of letting go run at once (a version no whole copy proves it holds stays).
    */
   async letGoOpened(given: unknown): Promise<PastVersions> {

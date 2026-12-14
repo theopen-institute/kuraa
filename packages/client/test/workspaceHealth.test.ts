@@ -1,0 +1,75 @@
+// A workspace's health (0744): one line when all is well; else a line for each thing wrong, the failing first, with
+// what only the host's counts show (records growing unusually fast, the order begun again and again, records in it
+// twice) weighed against their thresholds; for its owner and admins alone.
+import { describe, expect, it } from 'vitest';
+import type { PeersInfo, WorkspaceHealthInfo } from '../src/api.js';
+import { S } from '../src/strings.js';
+import { allWell, BASES_A_DAY, FAST_FLOOR, healthLines, seesHealth, type HealthFacts } from '../src/workspaceHealth.js';
+
+type Info = Extract<PeersInfo, { enabled: true }>;
+type Device = Info['devices'][number];
+
+const NOW = Date.parse('2026-12-14T12:00:00Z');
+const HOUR = 60 * 60_000;
+
+const device = (d: Partial<Device> & { name: string }): Device => ({ key: d.name, person: null, online: true, through: [], related: false, otherVersion: false, ...d });
+const peers = (more: Partial<Info> = {}): Info => ({
+  enabled: true,
+  canInvite: true,
+  device: { name: 'laptop', key: 'me', person: 'Ada', release: '0.29.1' },
+  network: { kind: 'open', tcp: null, lan: true },
+  workspace: { id: 'w', forkedFrom: null },
+  devices: [device({ name: 'phone' }), device({ name: 'desk', online: false, lastSeen: NOW - HOUR })],
+  noContactSince: null,
+  settling: { settled: 12, of: 12, unmovedSince: null, stopped: false },
+  people: { founded: true, admin: true, people: [{ id: 'a', role: 'owner', name: 'Ada', devices: ['me', 'phone', 'desk'], you: true }] },
+  ...more,
+});
+const counted = (records: Partial<NonNullable<WorkspaceHealthInfo['records']>> = {}): WorkspaceHealthInfo => ({
+  records: { held: 40, lastDay: 2, weekBefore: 10, kinds: [], order: { records: 30, settled: 30, repeats: 0 }, bases: { first: NOW - 100 * HOUR, begunAgain: 0, lastDay: 0 }, ...records },
+  history: { versions: 120, since: NOW - 1000 * HOUR, lastWeek: 8, by: [] },
+  files: null,
+});
+const facts = (f: Partial<HealthFacts> = {}): HealthFacts => ({ peers: peers(), backups: [], rules: null, counted: counted(), ...f });
+
+describe('a workspace’s health', () => {
+  it('is one line when all is well: devices connected, changes settled, its versions', () => {
+    const f = facts();
+    expect(healthLines(f, NOW)).toEqual([]);
+    expect(allWell(f)).toBe(`${S.health.allWell} · ${S.health.connected(1, 2)} · ${S.health.settled} · ${S.health.versions(120)}`);
+  });
+
+  it('says changes not settled for long, the order stopped or held back, and waiting', () => {
+    expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 10 * 60_000, stopped: false } }) }), NOW)).toEqual([]);
+    expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, stopped: false } }) }), NOW)).toMatchObject([{ level: 'delayed', where: 'people' }]);
+    expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, stopped: true, heldBack: 'often' } }) }), NOW)).toEqual([{ level: 'failing', text: S.health.heldBack, where: 'people' }]);
+    expect(healthLines(facts({ peers: peers({ waiting: { mayBegin: true } }) }), NOW)).toEqual([{ level: 'failing', text: S.health.waiting, where: 'people' }]);
+  });
+
+  it('says what the sync light says, the failing first', () => {
+    const lines = healthLines(facts({
+      peers: peers({ devices: [device({ name: 'old', kuraa: 'older' })], settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, stopped: false } }),
+    }), NOW);
+    expect(lines.map((l) => l.level)).toEqual(['failing', 'delayed']);
+    expect(lines[0]!.text).toBe(S.syncTrouble.older('old'));
+  });
+
+  it('weighs the records: the order begun again and again, a day busier than the week before, records in the order twice', () => {
+    expect(healthLines(facts({ counted: counted({ bases: { first: 0, begunAgain: BASES_A_DAY, lastDay: BASES_A_DAY } }) }), NOW)).toEqual([]);
+    expect(healthLines(facts({ counted: counted({ bases: { first: 0, begunAgain: 40, lastDay: 40 } }) }), NOW)).toEqual([{ level: 'failing', text: S.health.basesLoop(40) }]);
+    // A new workspace people joined today: busier than the week before, but under the floor.
+    expect(healthLines(facts({ counted: counted({ lastDay: FAST_FLOOR - 1, weekBefore: 0 }) }), NOW)).toEqual([]);
+    expect(healthLines(facts({ counted: counted({ lastDay: 300, weekBefore: 20 }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.recordsFast(300, 20) }]);
+    expect(healthLines(facts({ counted: counted({ lastDay: 300, weekBefore: 400 }) }), NOW)).toEqual([]);
+    expect(healthLines(facts({ counted: counted({ order: { records: 66, settled: 66, repeats: 48 } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.repeats(48) }]);
+  });
+
+  it('is seen by the owner and admins, and by anyone where there is no policy or no syncing', () => {
+    expect(seesHealth(peers())).toBe(true);
+    expect(seesHealth(peers({ people: { founded: true, admin: false, people: [] } }))).toBe(false);
+    expect(seesHealth(peers({ people: { founded: false, admin: false, people: [] } }))).toBe(true);
+    expect(seesHealth({ enabled: false, canInvite: true })).toBe(true);
+    expect(seesHealth(peers({ removed: true }))).toBe(false);
+    expect(seesHealth(null)).toBe(false);
+  });
+});

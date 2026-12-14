@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-247 not decided and 371 left for later, in 280 records.
+248 not decided and 377 left for later, in 281 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 68
+- [Sync, history and backups](#sync-history-and-backups): 75
 - [Identity, keys and permissions](#identity-keys-and-permissions): 44
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
@@ -1360,6 +1360,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0741-the-workspace-shown-opened-first.md#later)):
 
 - The half second before the page is drawn: the app's start and the host's (not yet measured), the page's own code.
+
+### [0744](0744-a-workspaces-health-in-settings-workspace.md) A workspace's health in Settings › Workspace
+
+*Not decided* ([Not decided](0744-a-workspaces-health-in-settings-workspace.md#not-decided)):
+
+- Whether the thresholds hold: three `base` records a day, and 50 records a day more than the week before, are a start, to be set again once the owner's workspaces have been counted.
+
+*Later* ([Later](0744-a-workspaces-health-in-settings-workspace.md#later)):
+
+- Health and How it is kept for everyone in the workspace, not its owner and admins alone.
+- Removals waiting on someone's confirmation, said in Health, once the page knows who must still confirm.
+- How much each device has sent and taken while syncing: nothing counts it now.
+- The sync light warning of records growing unusually fast, as it warns of a sync failing.
+- Which files make a large history large, and a way to make it smaller (0742's Later).
+- The same for each workspace a server holds, in the server's settings, for its owner (0638).
 
 ## Identity, keys and permissions
 

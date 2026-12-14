@@ -6,7 +6,7 @@ changes: [0064, 0152]
 # 0169 · Settings say whose they are and where they are kept, plainly
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) and [0230](0230-workspace-settings-tidied.md).
+> Changed by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), [0230](0230-workspace-settings-tidied.md) and [0769](0769-your-identity-says-where-it-is-kept.md).
 <!-- /made -->
 
 > Revises the first line of each Settings section ([0064](0064-four-kinds-of-settings.md), made

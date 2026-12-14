@@ -278,7 +278,10 @@ once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
-stable ID whose key can change (its key's first digits in the (?) beside *Signed in as…*, [0767](../decisions/0767-your-devices-each-a-view.md)): You says under Your
+stable ID whose key can change. Under **Your identity**, its first line says what it is called and where it is kept: on
+this device (in its key store, a file, or only until Kuraa closes), on another device of yours, or by a server, for your
+account's address ([0769](../decisions/0769-your-identity-says-where-it-is-kept.md)); its key's first digits are in the
+(?) beside that line ([0767](../decisions/0767-your-devices-each-a-view.md)). You says under Your
 identity, as a warning, that its **recovery key** is on this device only
 and that losing the device loses it too, with **Save it…** (the welcome says so as well), until you say it is saved
 somewhere safe (then it is removed from the computer, the key store's copy too, and the (?) says you keep it: while it waits it is kept in the

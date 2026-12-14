@@ -17,7 +17,20 @@ export const identityStrings = {
 
   /** Your keys in Settings › You (0433): who you are, on which devices, and the acts that change that. */
   account: messages('core', {
-    signedIn: (name: string, device: string | null) => (device ? `Signed in as ${name} on ${device}.` : `Signed in as ${name}.`),
+    /**
+     * Your identity's first line (0769): what it is called and where it is kept, in every case; not who is signed in,
+     * which is the device's (0402). `device`: this device's name.
+     */
+    keptHere: (name: string, device: string | null) => `Your identity, ${name}, is kept on this device${device ? `, ${device},` : ''} in its key store.`,
+    /** Where the host runs outside the app, or in development (0454): its key in a file. */
+    keptInFile: (name: string, device: string | null) => `Your identity, ${name}, is kept on this device${device ? `, ${device},` : ''} in a file readable by your account.`,
+    /** No key store (0454): the key kept only while Kuraa runs. */
+    keptInMemory: (name: string, device: string | null) => `Your identity, ${name}, is kept on this device${device ? `, ${device},` : ''} only until Kuraa closes. Keep your recovery key safe: it brings your identity back.`,
+    keptElsewhere: (name: string, holder: string | null) => `Your identity, ${name}, is kept on ${holder ?? 'another device of yours'}. Adding or removing a device is done there.`,
+    /** In a server account (0611). */
+    keptByServer: (name: string, server: string, email: string) => `Your identity, ${name}, is kept by ${server}, for ${email}.`,
+    /** Your settings say this device keeps it, but it has not the key (0748). */
+    keptGone: (name: string) => `Your identity, ${name}, was kept on this device, which no longer has its key: it was moved to another device of yours, or is gone from this device’s key store. If another device of yours keeps it, adding or removing a device is done there. If none does, recover your identity with your recovery key, under Recovery options…`,
     noIdentity: 'Set your name in Settings › You, and what you save here is marked as yours.',
     /** Under Your identity in Settings › You while it is so (0577, 0760), and in the welcome. */
     recoveryHere: 'Your recovery key is on this device only. If this device is lost, your recovery key is lost with it, and with it the way to get your identity back.',
@@ -26,9 +39,7 @@ export const identityStrings = {
     recoverySavedHelp: 'It was given to you when you made your identity, to keep somewhere safe. With it, you can take your identity back if someone else may have it.',
     /** In Your identity's (?) (0767): its key's first digits, beside what it does. */
     identityKey: (start: string) => `Your identity’s key begins ${start}. It vouches for the signing key of each of your devices.`,
-    /** Where this device keeps your identity's key (0454). */
-    identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes, and this device’s other keys are kept in files, readable by your account. Keep your recovery key safe: it brings your identity back.',
-    /** A device with no key store that does not hold your identity: its own keys in files (0576). */
+    /** A device with no key store: its own keys in files (0576). */
     keysInFiles: 'This device has no key store, so its keys are kept in files, readable by your account.',
     identityKeyElsewhere: (holder: string | null) => `Your identity is kept on ${holder ?? 'another device of yours'}. Adding or removing a device is done there.`,
     /** Your settings say this device keeps your identity, but it has not the key (0748): moved, and not yet said, or gone from its key store. */
@@ -346,8 +357,6 @@ export const identityStrings = {
     approveCode: 'Code',
     approveGo: 'Continue',
     approveNotCode: 'The code is the eight digits the page shows.',
-    /** Under Your identity, where a server keeps it. */
-    kept: (server: string, email: string) => `Your identity is kept by ${server}, for ${email}.`,
     moveInAbout: 'Sign in on any device with a passkey',
     moveInTitle: 'Move your identity to a server account',
     moveInExplain: 'The server keeps your identity from then on, and you sign in on any device with a passkey made on its page. Your recovery key stays yours: with it, you can always take your identity back.',

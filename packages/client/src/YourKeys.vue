@@ -10,9 +10,9 @@
 //   meanwhile (`sub`), which asks where (0435): another computer or phone (your identity copied or shown as words,
 //   0171), or a browser on a server (its sign-in approved here, 0170), shown then as one row, the server's, with the
 //   browsers signing in there within it (0533: yourDevices.ts);
-//   Sign out of this device… (0402) beneath them (0484), where the device keeps people (a section of its own where no
-//   devices are listed); who else is signed in here, and signing someone in beside you, not here (0690: the People menu);
-// - Your identity, beneath them (0484): whom you are signed in as, on which device, its (?) saying its key's first
+//   Sign out of this device… (0402) not here but beside You's name (0769: SettingsWindow); who else is signed in here,
+//   and signing someone in beside you, not here either (0690: the People menu);
+// - Your identity, beneath them (0484): its name and where it is kept (0769), its (?) saying its key's first
 //   digits and, once saved, your recovery key's state (0767); a warning while that key is here only; Move your
 //   identity…, to another device or to a server account, one subpanel (0767); then Recovery options…, a dialog (0759:
 //   IdentityTroubleDialog) asking what happened and doing it; folded, signing in here as you from another device (only
@@ -42,7 +42,6 @@ import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import ServerAccount from './ServerAccount.vue';
 import SignInOnServer from './SignInOnServer.vue';
-import SignOutDialog from './SignOutDialog.vue';
 import SubpanelLink from './SubpanelLink.vue';
 import SignedByDevice from './SignedByDevice.vue';
 import type { YouPlace } from './settingsWindow.js';
@@ -66,7 +65,6 @@ const person = shallowRef<PersonShell | null>(null);
 const me = shallowRef<PersonInfo | null>(null);
 /** The people this device keeps (0402), where it keeps them: Sign out… then. */
 const people = shallowRef<PeopleHere | null>(null);
-const signingOut = ref(false);
 /** What was said last, and whether it went well. */
 const message = ref<{ ok: boolean; text: string } | null>(null);
 
@@ -341,6 +339,22 @@ const keyGoneHere = computed(() => !!me.value?.identity && !account.value && hol
 const holderName = computed(() => {
   const k = holderKey.value;
   return k && k !== me.value?.signing ? keyRows.value.find((d) => d.key === k)?.name ?? null : null;
+});
+
+/**
+ * The first line under Your identity (0769): its name and where it is kept, in every case: this device (its key store, a
+ * file, or memory), a server account, another device of yours, or gone from here (0748). Not who is signed in (0402).
+ */
+const keptLine = computed(() => {
+  const id = me.value?.identity;
+  if (!id) return '';
+  const device = props.deviceName ?? null;
+  if (id.keyHere === 'store') return S.account.keptHere(id.name, device);
+  if (id.keyHere === 'file') return S.account.keptInFile(id.name, device);
+  if (id.keyHere === 'memory') return S.account.keptInMemory(id.name, device);
+  if (account.value) return `${S.account.keptByServer(id.name, serverName(account.value.server), account.value.email)} `;
+  if (keyGoneHere.value) return S.account.keptGone(id.name);
+  return S.account.keptElsewhere(id.name, holderName.value);
 });
 
 /** Move…, on the device keeping it: the words the device to keep it shows, typed here. */
@@ -804,30 +818,23 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               </button>
             </li>
           </ul>
-          <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
-          <!-- Several people on this device (0402): signing out, so someone else can use it; with your devices (0484).
-               Who else is signed in here is not said (0690): the app's People menu has them. -->
-          <div v-if="people && hub" class="account-sign-out menu-actions" data-testid="settings-sign-out">
-            <button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
+          <!-- Add a device… (0769): a button under the list, not a row like the devices', which are things to open.
+               Sign out… is beside You's name (SettingsWindow, 0769). -->
+          <div class="account-device-actions menu-actions" data-testid="device-actions">
+            <button type="button" data-testid="open-add-device" @click="sub = 'add'">{{ S.account.add }}</button>
           </div>
         </section>
       </template>
-
-      <!-- Signing out where your devices are not listed (no identity yet): a section of its own. -->
-      <section v-if="people && hub && !(person && me?.identity)" class="settings-part" data-testid="settings-sign-out">
-        <div class="menu-actions"><button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button></div>
-      </section>
-      <SignOutDialog v-if="signingOut && people && hub" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
 
       <!-- Your identity (0484): who you are here, your recovery key, where the key is kept, then folded what is rarely
            needed. Under your devices, as it is read and acted on less often than they are. -->
       <section v-if="person && me" class="settings-part account-folded" data-testid="your-identity">
         <h4 class="account-head">{{ S.account.identityHead }}</h4>
-        <!-- Who you are here, and your recovery key's state. -->
+        <!-- What your identity is called and where it is kept (0769), then your recovery key's state. -->
         <div class="account-top" data-testid="person-key">
           <p class="menu-facts" data-testid="you-here">
-            <!-- Its (?) (0767): what being signed in does, your identity's key, and your recovery key's state once saved. -->
-            <template v-if="me.identity">{{ S.account.signedIn(me.identity.name, deviceName ?? null) }}<HelpTip :about="S.account.identityHead">
+            <!-- Its (?) (0767): what your identity does, its key, and your recovery key's state once saved. -->
+            <template v-if="me.identity">{{ keptLine }}<button v-if="me.identity.keyHere === null && account" type="button" class="link" data-testid="account-change-email" @click="changing = 'email'; sub = 'account'">{{ S.serverAccount.changeEmail }}</button><HelpTip :about="S.account.identityHead">
               <span>{{ S.person.markedHelp }}</span>
               <span data-testid="identity-key">{{ S.account.identityKey(me.identity.id.slice(0, 8)) }}</span>
               <span v-if="me.identity.recovery === 'saved'" data-testid="recovery-fine">{{ S.account.recoverySaved }} {{ S.account.recoverySavedHelp }}</span>
@@ -857,17 +864,10 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               {{ S.account.recoveryMissing }}
               <button type="button" class="link" data-testid="recovery-have-it" @click="recoverySaved">{{ S.account.recoveryHaveIt }}</button>
             </p>
-            <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
-            <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
-            <p v-else-if="me.identity.keyHere === null && account" class="menu-facts" data-testid="identity-key-server">
-              {{ S.serverAccount.kept(serverName(account.server), account.email) }}
-              <button type="button" class="link" data-testid="account-change-email" @click="changing = 'email'; sub = 'account'">{{ S.serverAccount.changeEmail }}</button>
-            </p>
+            <!-- In a server account (0611): its passkeys. -->
             <AccountPasskeys v-if="me.identity.keyHere === null && account && person?.account" :account="person.account" :email="account.email" />
-            <p v-else-if="keyGoneHere" class="menu-facts" data-testid="identity-key-gone">{{ S.account.identityKeyGone }}</p>
-            <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
-            <!-- No key store (0576): this device's own keys in files, said where the line above about the identity's does not. -->
-            <p v-if="me.keysInFiles && me.identity.keyHere !== 'memory'" class="menu-facts" data-testid="keys-in-files">{{ S.account.keysInFiles }}</p>
+            <!-- No key store (0576): this device's own keys in files. -->
+            <p v-if="me.keysInFiles" class="menu-facts" data-testid="keys-in-files">{{ S.account.keysInFiles }}</p>
             <!-- Renamed while its key is in the system's key store (0578): said by it once you confirm it is you. -->
             <div v-if="me.identity.nameToSay" class="account-warning" data-testid="name-to-say">
               <p class="menu-facts">{{ S.account.nameToSay(me.identity.name) }}</p>
@@ -949,7 +949,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
 <style scoped>
 .account-head { margin-top: 0; }
-.account-sign-out { margin-top: 0.75rem; }
+.account-device-actions { margin-top: 0.75rem; }
 .account-top { margin-bottom: var(--sp-8); }
 .account-top .menu-facts { margin: 0 0 var(--sp-6); }
 .add-kind { border: 0; padding: 0; margin: 0; display: grid; gap: var(--sp-8); }

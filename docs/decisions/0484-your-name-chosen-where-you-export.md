@@ -4,6 +4,10 @@ area: render
 ---
 # 0484 · Your name chosen where you export; Settings › You and Leave tidied
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0769](0769-your-identity-says-where-it-is-kept.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-07); built.** It moves [0458](0458-your-name-in-files-you-export.md)'s
 setting out of Settings › You, and rearranges two parts of You
 ([0376](0376-your-workspaces-on-all-your-computers.md), [0394](0394-workspace-keys.md),

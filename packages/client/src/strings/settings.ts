@@ -100,19 +100,6 @@ export const settingsStrings = {
     workspace: 'Workspace',
     /** This device's features (0417 §10) and the host's settings, one section (0485). */
     host: 'Host',
-    /** Each section's first line: who its settings apply to, and where they are kept (0169). */
-    youScope: 'Applies to you alone. Kept on this device, not shared or synced.',
-    /** Where your settings follow you (0205); a setting can still be set differently on one device (0241). */
-    youScopeKept: 'Applies to you, on every device of yours.',
-    youHelpKept: 'Changes here reach your other devices; to set one differently on this device, point at it.',
-    /** Where your settings are only read, as the Kuraa app on that computer keeps them (0582: pnpm dev). */
-    youScopeRead: 'Applies to you. Read as the Kuraa app on this computer keeps it; changes here stay in this browser.',
-    youHelpRead: 'Your settings are read as the Kuraa app on this computer keeps them, and never changed from here: change one in the app for it to reach your other devices.',
-    documentScope: (name: string) => `Applies to everyone who opens ${quote(name)}. Saved in the file.`,
-    workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Settings kept in the workspace.`,
-    hostScope: 'Applies to this computer, whoever uses it, in every workspace on it.',
-    hostElsewhere: 'This device’s features are changed here. The host’s settings apply to everyone using it; only whoever runs it can change them.',
-    hostHelp: 'This device’s features (its menu bar, pop-up menus, taps and notifications) are on or off for this device only. The host is what keeps your workspaces, syncs them and runs code: in the Kuraa app, Kuraa on this computer; in a browser, the server it is signed in to.',
     /** Beneath Host in the list: whose it is. */
     thisComputer: 'This computer',
     elsewhere: 'Shown only',
@@ -131,8 +118,6 @@ export const settingsStrings = {
     /** Settings › Acknowledgments (0267): the open-source projects Kuraa is built on; nothing to set there. */
     acknowledgments: 'Acknowledgments',
     acknowledgmentsAbout: 'Open source',
-    acknowledgmentsScope: 'Kuraa is built on the work of these open-source projects, with thanks to everyone who makes them.',
-    acknowledgmentsHelp: 'The larger projects only, each used under the licence named beside it.',
     engines: 'Languages',
   }, 'sections'),
 
@@ -576,10 +561,6 @@ export const settingsStrings = {
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',
-    /** Shown to whoever may not change the host's settings. */
-    setBy: 'Whoever runs the host decides which components it has, and what it lets code do.',
-    /** Shown to its owner. */
-    ownerSets: 'Which components the host has is decided as it starts (--engine, --env and --component). Each workspace turns features on for itself.',
     notSandboxed: ' · not sandboxed',
     unavailable: (why: string) => `Not available: ${why}`,
     noEnvironment: 'No environment is loaded, so no code runs here.',

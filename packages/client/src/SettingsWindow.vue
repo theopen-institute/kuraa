@@ -31,7 +31,7 @@
 // several workspaces' settings are changed one after another: the document's
 // header written first, as closing would, the rest following the workspace now
 // open (Workspace read again for it).
-import { computed, inject, ref, useTemplateRef, watch } from 'vue';
+import { computed, inject, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import type { FormatPage, FormatPageContext, OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
@@ -54,13 +54,14 @@ import SettingsAcknowledgments from './SettingsAcknowledgments.vue';
 import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
+import SignOutDialog from './SignOutDialog.vue';
 import type { FeatureStatus, ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import { keyLabel } from './keys.js';
 import { WORKSPACE_KEYS } from './workspaceKeys.js';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
 import type { DeviceOverrides, YouPlacesView } from './you.js';
 import type { PersonExceptionsView } from './features.js';
-import type { YourWorkspace } from './hubApi.js';
+import type { PeopleHere, YourWorkspace } from './hubApi.js';
 
 const props = defineProps<{
   hub: HubApi;
@@ -69,8 +70,6 @@ const props = defineProps<{
   settings: Settings;
   /** Your settings set differently on this device (0241), where your settings are kept in step (0205). */
   youHere?: DeviceOverrides | null;
-  /** Your settings only read here (0582: pnpm dev), as the app on this computer keeps them: changes stay in this browser. */
-  youReadOnly?: boolean;
   /** The section to open at. */
   section: SettingsSection;
   /** Where in Components to open at, if there (0183): a kind's tab, and one component's own settings. */
@@ -199,21 +198,24 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
   idle: (id === 'workspace' && !props.workspace) || (id === 'host' && !props.canChangeSettings && !deviceFeatures.value.length),
 })));
 
-/** The section's heading, who it applies to, and what more there is to say of that, behind a (?) (0152). */
-const heading = computed((): { title: string; scope: string; help?: string } => {
-  switch (section.value) {
-    // Where your settings follow you (0205), they apply on every device of yours, but for your theme (0241).
-    case 'you': return props.youReadOnly ? { title: S.sections.you, scope: S.sections.youScopeRead, help: S.sections.youHelpRead } : props.youHere ? { title: S.sections.you, scope: S.sections.youScopeKept, help: S.sections.youHelpKept } : { title: S.sections.you, scope: S.sections.youScope };
-    case 'document': return { title: props.docName ?? S.sections.document, scope: props.path && props.docName ? S.sections.documentScope(props.docName) : '' };
-    case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace, scope: props.workspace ? S.sections.workspaceScope(props.workspace.name) : '' };
-    case 'components': return { title: S.sections.components, scope: '', help: props.canChangeSettings ? S.components.ownerSets : S.components.setBy };
-    case 'acknowledgments': return { title: S.sections.acknowledgments, scope: S.sections.acknowledgmentsScope, help: S.sections.acknowledgmentsHelp };
-    default: return { title: S.sections.host, scope: props.canChangeSettings ? S.sections.hostScope : S.sections.hostElsewhere, help: S.sections.hostHelp };
-  }
+/** The people this device keeps (0402), where it keeps them: Sign out… beside You's name then (0769). */
+const people = shallowRef<PeopleHere | null>(null);
+const signingOut = ref(false);
+onMounted(async () => {
+  if (!props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
 });
 
-/** Who the section applies to and the rest of what it says, in one (?) beside its name (0657), not in lines under it. */
-const headingHelp = computed(() => [heading.value.scope, heading.value.help].filter(Boolean).join(' '));
+/** The section's heading: its name alone, with no (?) beside it (0769). */
+const heading = computed((): { title: string } => {
+  switch (section.value) {
+    case 'you': return { title: S.sections.you };
+    case 'document': return { title: props.docName ?? S.sections.document };
+    case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace };
+    case 'components': return { title: S.sections.components };
+    case 'acknowledgments': return { title: S.sections.acknowledgments };
+    default: return { title: S.sections.host };
+  }
+});
 
 /** A host setting was changed: applied as the window closes, and said by Done. */
 const hostChanged = computed(() => hostForm.changed.value);
@@ -346,12 +348,14 @@ function onEscape() {
           <header class="settings-head">
             <div class="settings-head-title">
               <h3 data-testid="settings-title"><span :data-testid="section === 'workspace' && workspace ? 'settings-workspace-name' : undefined">{{ heading.title }}</span></h3>
-              <!-- Who the section applies to, and what more there is to say of that: behind a (?) beside its name (0657). -->
-              <span v-if="headingHelp" class="settings-scope" data-testid="settings-scope"><HelpTip :key="section" :text="headingHelp" :about="heading.title" /></span>
               <!-- The workspace's name is its heading: renamed here, for everyone in it (0061). -->
               <button v-if="section === 'workspace' && workspace" type="button" :title="S.menu.renameWorkspaceTitle" data-testid="menu-rename-workspace" @click="emit('renameWorkspace')">{{ S.menu.renameWorkspace }}</button>
+              <!-- Signing out of this device, so someone else can use it (0402), beside You's name as Rename… is beside the
+                   workspace's (0769): where the device keeps people. Who else is signed in is the People menu's (0690). -->
+              <button v-if="section === 'you' && people" type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
             </div>
           </header>
+          <SignOutDialog v-if="signingOut && people" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
           <SettingsYou
             v-show="section === 'you'"
             ref="you"

@@ -31,7 +31,8 @@ import {
 } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
-import { gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
+import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
+import { letGoFile } from './letGo.js';
 import { readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
 import { existsExactly, type Folder, nestedRepos } from './worktree-paths.js';
@@ -655,7 +656,8 @@ export class LibgitRepository implements Repository {
     }
     if (o.sizes) {
       const odb = await this.odb();
-      for (const e of out) if (e.type === 'blob') e.size = odb.readHeader(e.oid).size;
+      // A version not on this device has no size here: its device's list says it (letGo.ts, 0756).
+      for (const e of out) if (e.type === 'blob' && odb.exists(e.oid)) e.size = odb.readHeader(e.oid).size;
     }
     return out;
   }
@@ -1042,15 +1044,19 @@ export class LibgitRepository implements Repository {
   /**
    * Changes with the files taken away and those added that are one file renamed made one change each (`from`, as
    * `diff-tree -M` says it): paired by libgit2's likeness (half the same or more, as git's default), its own measure
-   * of it, not git's; the entries each side has, as they are.
+   * of it, not git's; the entries each side has, as they are. Likeness reads both versions: where one is not on this
+   * device, the commit's renames are by the same content only, rather than a version fetched (or a list that fails)
+   * to say what a list of changes says (0756).
    */
   private async withRenames(a: string | null, b: string, changes: Change[]): Promise<Change[]> {
     const gone = new Map(changes.filter((c) => c.old && !c.new).map((c) => [c.path, c]));
     const come = new Map(changes.filter((c) => !c.old && c.new).map((c) => [c.path, c]));
     if (!gone.size || !come.size) return changes;
     const repo = await this.repo();
+    const odb = await this.odb();
+    const here = [...gone.values()].every((c) => odb.exists(c.old!.oid)) && [...come.values()].every((c) => odb.exists(c.new!.oid));
     const diff = repo.diffTreeToTree(a ? repo.getTree(a) : null, repo.getTree(b));
-    diff.findSimilar({ renames: true });
+    diff.findSimilar({ renames: true, ...(here ? {} : { exactMatchOnly: true }) });
     const pairs = new Map<string, string>();
     for (const d of diff.deltas()) {
       if (d.status() !== 'Renamed') continue;
@@ -1362,11 +1368,27 @@ export class LibgitRepository implements Repository {
     }
   }
 
+  /**
+   * Every version a whole-tree checkout of `commit` will write, on this device before it starts, else refused with
+   * nothing written. libgit2's checkout is not all or nothing: one that stops at a version it cannot read leaves the
+   * files before it changed, under a HEAD and an index that are not, which would then be taken for edits and committed
+   * (0756). Where a device lets past versions go, this is where they will be fetched first.
+   */
+  private async allToWrite(commit: string): Promise<void> {
+    const tree = await this.treeAt(commit);
+    if (!tree) return;
+    const odb = await this.odb();
+    for (const c of await this.changes(await this.treeAt('HEAD'), tree)) {
+      if (c.new && !c.new.mode.startsWith('160') && !odb.exists(c.new.oid)) throw new Error(`git has no object ${c.new.oid} for ${c.path}: nothing checked out`);
+    }
+  }
+
   async checkoutBranch(branch: string, start: string): Promise<void> {
     const commit = await this.commitAt(start);
     if (!commit) throw new Error(`git has no commit at ${start}`);
     const { repo } = await this.index();
     // As `git checkout -B`: the files first (refused where they would overwrite a change here), then the branch.
+    await this.allToWrite(commit);
     this.locked(() => repo.checkoutTree(repo.findObject(commit)!, { safe: true }));
     await this.setRef(`refs/heads/${branch}`, commit, { reason: `branch: Reset to ${start}` });
     repo.setHead(`refs/heads/${branch}`);
@@ -1381,6 +1403,7 @@ export class LibgitRepository implements Repository {
     const { repo } = await this.index();
     try {
       // The files as the commit has them, refused (nothing changed) where that would overwrite a change here.
+      await this.allToWrite(target);
       this.locked(() => repo.checkoutTree(repo.findObject(target)!, { safe: true }));
     } catch (e) {
       return { ok: false, said: (e as Error).message };
@@ -1403,13 +1426,20 @@ export class LibgitRepository implements Repository {
 
   // —— Other computers: the git program's ——
 
-  async writePack(want: string[], have: string[], file: string): Promise<number> {
+  async writePack(want: string[], have: string[], file: string, o: { thin?: boolean } = {}): Promise<number> {
     await this.boundPacks();
     const repo = await this.repo();
     // Thin where the receiver has commits (0073's spike): each file and tree changed sent as a delta of the version it
     // has, not whole again, as libgit2's pack builder cannot (Kuraa's addition, es-git's writeThinPack, with libgit2's
-    // own delta encoder). An older build of libgit2 has none: the whole pack, as before.
-    if (have.length && typeof (repo as { writeThinPack?: unknown }).writeThinPack === 'function') return repo.writeThinPack(want, have, file);
+    // own delta encoder). An older build of libgit2 has none: the whole pack, as before. Nor where this device let go
+    // of a version a delta would be made from (0756: its builder reads each), nor where asked for none.
+    if (have.length && o.thin !== false && typeof (repo as { writeThinPack?: unknown }).writeThinPack === 'function') {
+      try {
+        return await repo.writeThinPack(want, have, file);
+      } catch (e) {
+        if (!/not found|no match/i.test((e as Error).message)) throw e;
+      }
+    }
     const walk = repo.revwalk();
     for (const w of want) walk.push(w);
     for (const h of have) walk.hide(h);
@@ -1444,9 +1474,10 @@ export class LibgitRepository implements Repository {
   }
 
   async tidy(): Promise<boolean> {
-    // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256).
+    // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256),
+    // nor where this device let go of past versions (0756: git's repack stops at the first it lacks).
     await this.boundPacks();
-    if (this.program) {
+    if (this.program && !existsSync(letGoFile(await this.gitDir()))) {
       // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).
       const gone = await this.program.tidy();
       if (gone) this.reopen();
@@ -1456,11 +1487,29 @@ export class LibgitRepository implements Repository {
       const n = Number.parseInt((await this.setting(key)) ?? '', 10);
       return Number.isFinite(n) && n >= 0 ? n : otherwise;
     };
-    const repo = await this.repo();
     const done = gather({
       objects: join(await this.gitDir(), 'objects'),
       looseLimit: await limit('gc.auto', LOOSE_LIMIT),
       packLimit: await limit('gc.autoPackLimit', PACK_LIMIT),
+      ...(await this.packing()),
+    });
+    // Opened again where packs were taken away: libgit2 keeps the packs it found open.
+    if (done?.packsRemoved) this.reopen();
+    return !!done?.packsRemoved;
+  }
+
+  async dropVersions(ids: string[]): Promise<number> {
+    if (!ids.length) return 0;
+    await this.boundPacks();
+    const done = dropObjects({ objects: join(await this.gitDir(), 'objects'), drop: new Set(ids), ...(await this.packing()) });
+    if (done.packsRewritten) this.reopen();
+    return done.dropped;
+  }
+
+  /** Housekeeping's pack made of objects, and taken in (0256). */
+  private async packing(): Promise<{ build(ids: string[]): Buffer; take(pack: Buffer): void }> {
+    const repo = await this.repo();
+    return {
       build: (ids) => {
         const builder = repo.packBuilder();
         for (const id of ids) {
@@ -1475,10 +1524,7 @@ export class LibgitRepository implements Repository {
         writer.append(pack);
         writer.commit();
       },
-    });
-    // Opened again where packs were taken away: libgit2 keeps the packs it found open.
-    if (done?.packsRemoved) this.reopen();
-    return !!done?.packsRemoved;
+    };
   }
 
   async letGo(): Promise<void> {

@@ -17,7 +17,12 @@ export type Offer =
    * Running code chunks: the languages its engines handle (`r`), in this environment (sandboxed, or it is not offered).
    * `label`s as people see them: the engine's ("R"), the environment's ("in a Podman container").
    */
-  | { work: 'run'; engines: { id: string; label: string; handles: string[] }[]; environment: { id: string; label: string }; for: OfferedFor };
+  | { work: 'run'; engines: { id: string; label: string; handles: string[] }[]; environment: { id: string; label: string }; for: OfferedFor }
+  /**
+   * Keeping the workspace's whole history (0756; 0073 step 6, full history): every past version of what it reads, and,
+   * sealed, the logs of what it does not. Not work sent to it: said for the owner's Health, which counts whole copies.
+   */
+  | { work: 'keep' };
 
 /** What a device last said it offers, and when (ms since 1970): remembered between runs (hints.ts). */
 export interface OffersHeard {
@@ -53,7 +58,7 @@ export function readOffers(v: unknown): Offer[] {
         return g && word(g.id) && word(g.label, 128) ? [{ id: g.id, label: g.label, handles: words(g.handles).map((h) => h.toLowerCase()) }] : [];
       }).filter((e) => e.handles.length);
       if (engines.length) out.push({ work: 'run', engines, environment: { id: env.id, label: env.label }, for: forWhom(x.for) });
-    }
+    } else if (x.work === 'keep') out.push({ work: 'keep' });
   }
   return out;
 }

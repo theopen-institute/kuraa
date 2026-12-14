@@ -94,6 +94,14 @@ export interface Settings {
    * /hub/api/device-slots).
    */
   deviceSlots: Record<string, string>;
+  /**
+   * Past versions of large files (0756), the device's mode (0073, step 6): kept on this device (full history: a whole
+   * copy of what it reads, a carrier of what it does not), or fetched when opened (current content: let go of where a
+   * whole copy proves it holds them, nothing carried for others). Unset, kept, on every device, phones too (the owner,
+   * 2026-12-14). One for all the device's workspaces. Kept as `saveBattery` is (PUT /hub/api/past-versions):
+   * changed at once, nothing opened again.
+   */
+  pastVersions?: 'kept' | 'fetched';
 }
 
 /** What GET /hub/api/settings answers: what the Preferences dialog shows. */
@@ -211,6 +219,7 @@ function settingsSchema(strict: boolean) {
     ),
     // Each a device's slot and what is chosen for it; anything else passed over.
     deviceSlots: z.preprocess((v) => slotChoicesOf(v, isDeviceSlot), z.record(z.string(), z.string())),
+    pastVersions: field(z.enum(['kept', 'fetched']).optional(), undefined),
   }));
 }
 const STRICT = settingsSchema(true);

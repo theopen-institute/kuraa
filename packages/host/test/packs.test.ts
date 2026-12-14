@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { duplexPair } from 'node:stream';
@@ -45,6 +45,13 @@ function repo(): string {
   return dir;
 }
 
+/** A version let go of, as a device does (0756): its loose object taken away. */
+function letGo(dir: string, oid: string): void {
+  const at = join(dir, '.git', 'objects', oid.slice(0, 2), oid.slice(2));
+  expect(existsSync(at)).toBe(true);
+  rmSync(at);
+}
+
 function commitFile(dir: string, path: string, text: string, message = `Write ${path}`): string {
   writeFileSync(join(dir, path), text);
   git(dir, 'add', '-A');
@@ -62,12 +69,12 @@ function open(kind: (d: string) => Repository, dir: string): Repository {
 }
 
 /** One fetch: `from` serves (these hidden), `to` asks. */
-async function exchange(from: Repository, to: Repository, o: { hidden?: string[]; refspecs?: string[]; maxBytes?: number } = {}) {
+async function exchange(from: Repository, to: Repository, o: { hidden?: string[]; refspecs?: string[]; maxBytes?: number; thin?: false } = {}) {
   const [asking, serving] = duplexPair();
   // As a link does: one end closed, the other is too.
   asking.once('close', () => serving.destroy());
   const served = servePack(from, serving, { hidden: o.hidden ?? [] });
-  const got = await fetchPack(to, asking, { refspecs: o.refspecs ?? ['+refs/heads/*:refs/remotes/laptop/*', '+refs/spaces/*:refs/kuraa/peer-spaces/laptop/*'], maxBytes: o.maxBytes ?? 1e9, timeoutMs: 30_000 });
+  const got = await fetchPack(to, asking, { refspecs: o.refspecs ?? ['+refs/heads/*:refs/remotes/laptop/*', '+refs/spaces/*:refs/kuraa/peer-spaces/laptop/*'], maxBytes: o.maxBytes ?? 1e9, timeoutMs: 30_000, ...(o.thin === false ? { thin: false as const } : {}) });
   await served;
   // Sent from a file it was written to as it was made, and that file gone once sent.
   const outgoing = join(await from.gitDir(), 'kuraa', 'outgoing');
@@ -190,6 +197,43 @@ for (const [serverKind, server] of kinds) {
         expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).toBe(edited);
         expect(git(b, 'cat-file', '-p', `${edited}:chapter.md`)).toBe(`${words.replace(/^\S+ \S+/, 'Once upon')}`);
         expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
+      });
+
+      it.skipIf(serverKind !== 'libgit2')('sends a file changed whole where the version it changed is not on this device (0756)', async () => {
+        const a = repo();
+        const words = Array.from({ length: 6000 }, () => randomBytes(4).toString('hex')).join(' ');
+        commitFile(a, 'chapter.md', `${words}\n`);
+        const before = git(a, 'rev-parse', 'HEAD:chapter.md');
+        const b = repo();
+        const from = open(server, a);
+        const to = open(client, b);
+        expect((await exchange(from, to)).ok).toBe(true);
+        const edited = commitFile(a, 'chapter.md', `${words.replace(/^\S+ \S+/, 'Once upon')}\n`);
+        // Let go of here: the change cannot be made, the file goes whole.
+        letGo(a, before);
+        expect(await exchange(from, to)).toEqual({ ok: true, said: '' });
+        expect(git(b, 'cat-file', '-p', `${edited}:chapter.md`)).toBe(`${words.replace(/^\S+ \S+/, 'Once upon')}`);
+        expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
+      });
+
+      it('asks again for a pack with no change of a version it let go of, and takes that (0756)', async () => {
+        const a = repo();
+        const words = Array.from({ length: 6000 }, () => randomBytes(4).toString('hex')).join(' ');
+        commitFile(a, 'chapter.md', `${words}\n`);
+        const before = git(a, 'rev-parse', 'HEAD:chapter.md');
+        const b = repo();
+        const from = open(server, a);
+        const to = open(client, b);
+        expect((await exchange(from, to)).ok).toBe(true);
+        const edited = commitFile(a, 'chapter.md', `${words.replace(/^\S+ \S+/, 'Once upon')}\n`);
+        letGo(b, before);
+        // The thin pack names it: refused, nothing of it kept, and said to be asked again.
+        const thin = await exchange(from, to);
+        expect(thin).toMatchObject({ ok: false, thinRefused: true });
+        expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).not.toBe(edited);
+        expect(await exchange(from, to, { thin: false })).toEqual({ ok: true, said: '' });
+        expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).toBe(edited);
+        expect(git(b, 'cat-file', '-p', `${edited}:chapter.md`)).toBe(`${words.replace(/^\S+ \S+/, 'Once upon')}`);
       });
 
       it('sends nothing they have again where a change was undone, so no tree is sent as a change of itself (0724)', async () => {

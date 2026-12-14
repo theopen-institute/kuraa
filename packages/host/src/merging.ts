@@ -371,15 +371,23 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
 
   const conflicts: TreeMerge['conflicts'] = [];
   const copies: string[] = [];
-  const read = await git.readMany(toMerge.flatMap((m) => [m.a.oid, m.b.oid, ...(m.old ? [m.old.oid] : [])]));
-  const blobs = new Map([...read].map(([oid, o]) => {
-    if (!o) throw new Error(`git has no object ${oid}`);
-    return [oid, o.data] as const;
-  }));
+  const blobs = new Map<string, Buffer>();
+  const readInto = async (oids: string[]) => {
+    for (const [oid, o] of await git.readMany(oids)) {
+      if (!o) throw new Error(`git has no object ${oid}`);
+      blobs.set(oid, o.data);
+    }
+  };
+  // The two sides first. What both started from is read only where both are text: for a binary file it decides
+  // nothing the sides do not, and a device may have let it go, to be fetched from another (0756).
+  await readInto(toMerge.flatMap((m) => [m.a.oid, m.b.oid]));
+  const bothText = new Set(toMerge.filter((m) => !isBinary(blobs.get(m.a.oid)!) && !isBinary(blobs.get(m.b.oid)!)).map((m) => m.path));
+  await readInto(toMerge.flatMap((m) => (m.old && bothText.has(m.path) ? [m.old.oid] : [])));
   const texts: { path: string; mode: string; text: string }[] = [];
   for (const m of toMerge) {
-    const [b0, b1, b2] = [m.old ? blobs.get(m.old.oid)! : null, blobs.get(m.a.oid)!, blobs.get(m.b.oid)!];
-    if (isBinary(b1) || isBinary(b2) || (b0 && isBinary(b0))) {
+    const [b1, b2] = [blobs.get(m.a.oid)!, blobs.get(m.b.oid)!];
+    const b0 = m.old && bothText.has(m.path) ? blobs.get(m.old.oid)! : null;
+    if (!bothText.has(m.path) || (b0 && isBinary(b0))) {
       result.set(m.path, { mode: m.mode, oid: m.a.oid });
       if (!ctx.virtual) {
         const beside = besideName(m.path, ctx.sides[1].commit ?? '');

@@ -22,6 +22,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import FolderPicker from './FolderPicker.vue';
 import HelpTip from './HelpTip.vue';
 import SettingsDiskUse from './SettingsDiskUse.vue';
+import SettingsPastVersions from './SettingsPastVersions.vue';
 import { useBudget } from './budget.js';
 import { linksAllowed, setLinksAllowed } from './appLinks.js';
 import { usePlatform } from './webPlatform.js';
@@ -257,6 +258,8 @@ defineExpose({ picking });
             </details>
           </fieldset>
         </template>
+        <!-- Past versions of large files kept here or fetched when opened (0756), beside what the workspaces take. -->
+        <SettingsPastVersions v-if="canChangeSettings" :hub="hub" />
         <!-- What the workspaces here take on the disk (0742): read as Settings opens, the owner's, as the folders are. -->
         <SettingsDiskUse v-if="canChangeSettings" :hub="hub" />
       </div>

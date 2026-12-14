@@ -26,6 +26,22 @@ import type { ComputersKnown } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
 import type { YouKeeper } from './youStore.js';
 import { carryOver, earlierPlaces, readSucceeds, writeSucceeds, type SucceedsInfo } from './succession.js';
+import type { RecoveryChoiceFrom } from './recoveryChoice.js';
+import type { KeyEvent } from './peers/kel.js';
+
+/**
+ * What a recovery reads of the workspaces, with the log kept for someone signing in again heard too (0761): their
+ * recovery key carries no log, and their workspaces here are not open until they are back.
+ */
+function heardWith(scope: RecoveryChoiceFrom['scope'], events: readonly KeyEvent[]): RecoveryChoiceFrom['scope'] {
+  return {
+    // Theirs alone: a key of another identity is refused before (`as`), and resolve keeps to the identity asked for.
+    identityLog: async (id) => [...events, ...(await scope.identityLog(id))],
+    knownKeys: (id) => scope.knownKeys(id),
+    keysSeen: (id) => scope.keysSeen(id),
+    vouchesOf: (id) => scope.vouchesOf(id),
+  };
+}
 
 /** What the hub's person is given of the hub. */
 export interface HubPersonPort {
@@ -392,7 +408,7 @@ export class HubPerson {
     const credentials = await credentialsIn(dir);
     await forgetCredentials(credentials);
     this.p.log(`your keys: this device's revoked in every workspace; ${credentials.length} credential${credentials.length === 1 ? '' : 's'} forgotten`);
-    return { name: p.name, id: p.id, revoked: [revoked] };
+    return { name: p.name, id: p.id, revoked: [revoked], events: p.events };
   }
 
   /**
@@ -419,7 +435,7 @@ export class HubPerson {
     try {
       const who = readRecoveryLine(line);
       if (who.id !== away.id) throw new Error(`These are ${who.name || 'someone else'}’s keys, not ${away.name}’s: sign in with ${away.name}’s, or go back and choose another identity already on this computer`);
-      const { heard: _heard, ...choice } = await recoveryChoice({ scope: this.personScope, readRecoveryLine, recoveryJudged: this.p.keys.recoveryJudged, readPerson: this.p.keys.readPerson }, line);
+      const { heard: _heard, ...choice } = await recoveryChoice({ scope: heardWith(this.personScope, away.events), readRecoveryLine, recoveryJudged: this.p.keys.recoveryJudged, readPerson: this.p.keys.readPerson }, line);
       // Those they let go of as they left are never theirs again here.
       const gone = new Set(away.revoked.map((r) => r.key));
       return { ...choice, keys: choice.keys.filter((k) => !gone.has(k)), suggested: choice.suggested.filter((k) => !gone.has(k)) };
@@ -446,6 +462,7 @@ export class HubPerson {
     try {
       await recoverIdentity({
         ...here,
+        from: { ...here.from, scope: heardWith(here.from.scope, away.events) },
         // Their workspaces opened as they arrive, then whatever follows them: nothing of theirs syncs here before.
         restart: async () => {
           await people.arrived?.();

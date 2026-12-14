@@ -18,6 +18,7 @@
     "./references": "./src/references.ts",
     "./registry": "./src/registry.ts",
     "./render-wire": "./src/render-wire.ts",
+    "./recovery-key": "./src/recoveryKey.ts",
     "./semantics": "./src/semantics.ts",
     "./signed": "./src/signed.ts"
   },

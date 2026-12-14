@@ -93,15 +93,17 @@ test('pnpm dev without --dir serves a folder of workspaces, starting with Scratc
     expect(existsSync(join(root, 'field-notes', '.git'))).toBe(true);
 
     // You on this computer, in the browser too: pnpm dev runs the host on your own computer, and lets the app
-    // manage it. Your identity is made for you from your name; Settings › You says so, and folds the keys (0433).
+    // manage it. Your identity is made for you from your name; Settings › You says so, and this device's key is in
+    // its own view (0764).
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     const keys = page.getByTestId('your-keys');
     await expect(keys.getByTestId('you-here')).toContainText('Signed in as');
     await expect.poll(() => existsSync(person), { timeout: 10_000 }).toBe(true);
-    await expect(keys.getByTestId('signing-key')).toBeHidden();
-    await keys.getByText('Keys', { exact: true }).click();
-    await expect(keys.getByTestId('signing-key')).toHaveText(/^[0-9a-f]{8}…$/);
+    await keys.locator('[data-testid^="device-row:"].here button').click();
+    await expect(keys.getByTestId('device-key')).toHaveText(/^[0-9a-f]{8}…$/);
+    await expect(keys.getByTestId('signed-by-device')).toBeVisible();
+    await page.getByTestId('subpanel-back').click();
     await keys.getByTestId('open-add-device').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Add a device');
     await page.getByTestId('subpanel-back').click();

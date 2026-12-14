@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What this device signed (0743, step 5): its signer's log, of this device's key and your identity's, since the signer
+// What this device signed (0743, step 5; a card in this device's view, 0764): its signer's log, of this device's key and your identity's, since the signer
 // started (the app, a server, or the host where it has none). The device's signatures are not asked one by one (they
 // come many a minute): here they can be looked at, by what they are, with any refused and why.
 import { computed, onMounted, ref } from 'vue';
@@ -7,6 +7,7 @@ import type { HostApi } from './api.js';
 import type { SignedLogInfo } from './apiTypes.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
+import HelpTip from './HelpTip.vue';
 
 const props = defineProps<{ api: HostApi }>();
 const log = ref<SignedLogInfo | null | undefined>(undefined);
@@ -60,31 +61,34 @@ const refused = computed(() => (log.value?.recent ?? []).filter((e) => e.refused
 
 <template>
   <section class="settings-part" data-testid="signed-by-device">
-    <p v-if="log === undefined" class="menu-facts">{{ S.account.signedLoading }}</p>
-    <p v-else-if="failed" class="menu-facts person-error" role="alert">{{ failed }}</p>
-    <p v-else-if="log === null" class="menu-facts" data-testid="signed-none">{{ S.account.signedNotKept }}</p>
-    <template v-else>
-      <p class="menu-facts" data-testid="signed-since">{{ S.account.signedSince(ago(log.since)) }}</p>
-      <p v-if="!groups.length" class="menu-facts" data-testid="signed-nothing">{{ S.account.signedNothing }}</p>
-      <div v-for="g in groups" :key="g.role" class="signed-group" :data-testid="`signed-${g.role}`">
-        <h5>{{ g.role === 'identity' ? S.account.signedByIdentity : S.account.signedByDevice }}</h5>
-        <ul class="signed-rows">
-          <li v-for="r in g.rows" :key="r.words" class="signed-row">
-            <span>{{ r.words }}</span>
-            <span class="menu-facts">{{ S.account.signedCount(r.signed, r.refused) }}</span>
-          </li>
-        </ul>
-      </div>
-      <div v-if="refused.length" class="signed-group" data-testid="signed-refused">
-        <h5>{{ S.account.signedRefusedHead }}</h5>
-        <ul class="signed-rows">
-          <li v-for="(e, i) in refused" :key="i" class="signed-refused">
-            <span>{{ kindWords(e.kind) }}</span>
-            <span class="menu-facts">{{ e.refused }} · {{ ago(e.at) }}</span>
-          </li>
-        </ul>
-      </div>
-    </template>
+    <fieldset class="pref-group">
+      <legend>{{ S.account.signedTitle }}<HelpTip :text="S.account.signedAbout" :about="S.account.signedTitle" /></legend>
+      <p v-if="log === undefined" class="menu-facts">{{ S.account.signedLoading }}</p>
+      <p v-else-if="failed" class="menu-facts person-error" role="alert">{{ failed }}</p>
+      <p v-else-if="log === null" class="menu-facts" data-testid="signed-none">{{ S.account.signedNotKept }}</p>
+      <template v-else>
+        <p class="menu-facts" data-testid="signed-since">{{ S.account.signedSince(ago(log.since)) }}</p>
+        <p v-if="!groups.length" class="menu-facts" data-testid="signed-nothing">{{ S.account.signedNothing }}</p>
+        <div v-for="g in groups" :key="g.role" class="signed-group" :data-testid="`signed-${g.role}`">
+          <h5>{{ g.role === 'identity' ? S.account.signedByIdentity : S.account.signedByDevice }}</h5>
+          <ul class="signed-rows">
+            <li v-for="r in g.rows" :key="r.words" class="signed-row">
+              <span>{{ r.words }}</span>
+              <span class="menu-facts">{{ S.account.signedCount(r.signed, r.refused) }}</span>
+            </li>
+          </ul>
+        </div>
+        <div v-if="refused.length" class="signed-group" data-testid="signed-refused">
+          <h5>{{ S.account.signedRefusedHead }}</h5>
+          <ul class="signed-rows">
+            <li v-for="(e, i) in refused" :key="i" class="signed-refused">
+              <span>{{ kindWords(e.kind) }}</span>
+              <span class="menu-facts">{{ e.refused }} · {{ ago(e.at) }}</span>
+            </li>
+          </ul>
+        </div>
+      </template>
+    </fieldset>
   </section>
 </template>
 

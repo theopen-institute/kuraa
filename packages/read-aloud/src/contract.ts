@@ -26,6 +26,11 @@ export interface VoiceInfo {
   quality: 'default' | 'enhanced' | 'premium';
   /** The other languages it speaks as well (a multilingual voice's), BCP 47 or ISO 639-1. */
   languages?: string[];
+  /**
+   * What it needs before it can say anything, where the account it comes with lacks that now, in words for people:
+   * 'a paid plan'. Listed with it, so the person sees why, but never chosen for them.
+   */
+  needs?: string;
 }
 
 /**

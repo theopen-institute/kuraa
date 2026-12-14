@@ -26,6 +26,7 @@ const Voice = z.object({
   quality: z.enum(['default', 'enhanced', 'premium']),
   source: z.string(),
   languages: z.array(z.string()).optional(),
+  needs: z.string().optional(),
 });
 
 /** The host's voice sources as they stand (ready, what they would download, whether the person said yes to one sending this workspace's text away), and the voices ready. */

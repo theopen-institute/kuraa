@@ -17,8 +17,29 @@ const headers = (key: string) => ({ 'xi-api-key': key, 'content-type': 'applicat
 interface Voice {
   voice_id: string;
   name?: string;
+  /** 'premade' for ElevenLabs' own (default) voices; a person's own and the library's the others. */
+  category?: string;
+  /** Whether the key's account made it: not a library voice's copy. */
+  is_owner?: boolean | null;
+  /** A library voice's copy: 'copied' (or 'copied_disabled'). */
+  sharing?: { status?: string } | null;
   labels?: Record<string, string>;
   verified_languages?: { language: string; model_id: string; locale?: string | null }[] | null;
+}
+
+/**
+ * A voice of the Voice Library that the person added to their voices: not ElevenLabs' own, nor made by them. The free
+ * plan cannot use those through the API: "Free users cannot use library voices via the API" (402).
+ */
+const fromLibrary = (v: Voice): boolean => v.category !== 'premade' && (v.is_owner === false || v.sharing?.status === 'copied' || v.sharing?.status === 'copied_disabled');
+
+/** The key’s plan ('free', 'starter', …); null where it is not told (a key without the User permission). */
+async function tier(h: Http, key: string): Promise<string | null> {
+  try {
+    return (await h.json<{ tier: string }>(`${API}/v1/user/subscription`, { headers: headers(key) })).tier;
+  } catch {
+    return null;
+  }
 }
 
 export const elevenlabs = defineProvider({
@@ -44,6 +65,9 @@ export const elevenlabs = defineProvider({
   },
   async voices(h: Http, key: string): Promise<VoiceInfo[]> {
     const out: VoiceInfo[] = [];
+    // On a free plan its library voices are listed, but as needing a paid plan: never chosen for the person, who sees
+    // why. A plan not known (a key that may not say) marks none: a paid plan's would be marked wrongly.
+    const free = (await tier(h, key)) === 'free';
     let token: string | null = null;
     // A few pages: a person's own and the default voices, not the whole library.
     for (let page = 0; page < 5; page++) {
@@ -57,6 +81,7 @@ export const elevenlabs = defineProvider({
           language: verified?.locale ?? verified?.language ?? v.labels?.language ?? 'en',
           quality: 'premium',
           languages: MULTILINGUAL,
+          ...(free && fromLibrary(v) ? { needs: 'a paid plan' } : {}),
         });
       }
       if (!r.has_more || !r.next_page_token) break;

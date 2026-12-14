@@ -21,7 +21,7 @@ const listed = computed(() => (shown.value.everyVoice ? shown.value.voices : rea
 const left = computed(() => shown.value.voices.length - reader.listed(shown.value.voices).length);
 /** The voices by provider, those of the document's language first; each named under its provider with its quality. */
 const groups = computed(() => voiceGroups(listed.value, reader.language(), S.own));
-const voiceLabel = (v: Voice) => [v.name, S.quality[v.quality], v.language, v.sends && !v.sends.consented ? S.sendsTo(v.sends.to) : ''].filter(Boolean).join(' · ');
+const voiceLabel = (v: Voice) => [v.name, S.quality[v.quality], v.language, v.needs ? S.needs(v.needs) : '', v.sends && !v.sends.consented ? S.sendsTo(v.sends.to) : ''].filter(Boolean).join(' · ');
 /** The voice chosen, with its provider: a closed list shows only its option. */
 const chosenTitle = computed(() => {
   const id = shown.value.voice?.id;
@@ -71,6 +71,9 @@ function chooseSpeed(e: Event) {
     </p>
     <button type="button" class="read-aloud-text" data-testid="read-aloud-ask-yes" @click="reader.answer(true)">{{ S.askYes }}</button>
     <button type="button" class="read-aloud-text" data-testid="read-aloud-ask-no" @click="reader.answer(false)">{{ S.askNo }}</button>
+  </div>
+  <div v-if="shown.failed" class="read-aloud-ask read-aloud-failed" role="alert" data-testid="read-aloud-failed">
+    <p>{{ S.failed(shown.failed) }} {{ S.chooseAnother }}</p>
   </div>
   <div class="read-aloud-player" data-testid="read-aloud-player" :data-state="shown.state">
     <button type="button" class="read-aloud-button" :title="S.back" :aria-label="S.back" data-testid="read-aloud-back" @click="reader.sentence(-1)">

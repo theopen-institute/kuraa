@@ -116,10 +116,11 @@ export class GitTransfer {
     if (!ours && !hasGitProgram(this.ctx.git())) return void stream.destroy();
     // Past versions only from a whole copy (0756): a server that reads, or a device of full history (0073 step 6) for
     // what it reads, with nothing let go of (it would fetch them for another). A carrier answers for the blocks of the
-    // logs it keeps (step 8), and nothing else.
-    const whole = this.ctx.can(this.ctx.myKey(), 'wholeCopy') || !!this.ctx.fullHistory?.();
-    const carried = this.ctx.sealed?.();
-    if (service === VERSIONS_SERVICE && !whole && !carried?.carries()) return void stream.destroy();
+    // logs it keeps (step 8), and nothing else. Asked only of a stream for versions: a fetch needs none of it.
+    const versions = service === VERSIONS_SERVICE;
+    const whole = versions && (this.ctx.can(this.ctx.myKey(), 'wholeCopy') || !!this.ctx.fullHistory?.());
+    const carried = versions ? this.ctx.sealed?.() : undefined;
+    if (versions && !whole && !carried?.carries()) return void stream.destroy();
     // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
     const running = this.uploads.get(link.key) ?? 0;
     if (running >= MAX_UPLOADS) return void stream.destroy();

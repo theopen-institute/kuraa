@@ -246,7 +246,7 @@ export class SpaceKeyring {
       else if (sealed) out.set(space, false);
     };
     for (const x of await this.records()) share(x.space);
-    for (const space of r.policy.spaces.keys()) if (reads(me, space)) share(space);
+    for (const space of r.policy.sealedSpaces()) if (reads(me, space)) share(space);
     return out;
   }
 

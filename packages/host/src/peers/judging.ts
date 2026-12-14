@@ -5,7 +5,7 @@
 // operation is, and who may make it, is said at the top of policy.ts; the Policy this makes, policy.ts's too.
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
-import { Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
+import { everyoneSpace, Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
 import { opCounts, together, type Cut } from './cuts.js';
 import { droppedByOwner } from './start.js';
 import { boundGrantMessage, linkProofMessage, spaceIdFor, type PolicyEntry, type PolicyOp, type StartState } from './policyOps.js';
@@ -417,6 +417,8 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // or any admin, who could so read any space by adding themselves).
       const had = s.spaces.get(op.id);
       if (!now.role(by)) return 'notIn';
+      // The workspace's own history's ID, sealed (0757): no space takes it, whose readers it would then say.
+      if (s.sealed && op.id === everyoneSpace(env.ctx.workspace)) return 'other';
       const holdsMaker = op.audience.some((w) => w === by || (w === 'admins' && now.isAdmin(by)) || (w === 'owner' && now.isOwner(by)) || (w.startsWith('group:') && now.role(by, w.slice(6)) !== null));
       if (had) {
         if (had.by === by || now.isOwner(by)) return null;

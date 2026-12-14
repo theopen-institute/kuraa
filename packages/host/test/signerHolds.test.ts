@@ -9,11 +9,14 @@ import sodium from 'sodium-universal';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { useKeyStore } from '../src/credentials.js';
-import { createPerson, identityAct, identityUnderApp, personHere, sayName, renamePerson, signingFile, signingKey, vouchedHere } from '../src/peers/person.js';
+import { createPerson, identityAct, identityKeyOf, identityUnderApp, personHere, sayName, renamePerson, signingFile, signingKey, vouchedHere, whileIdentityHeld, type Person } from '../src/peers/person.js';
+import { nameXwing, readXwingStatement, xwingNamedHere, type XwingStatement } from '../src/peers/xwingNamed.js';
+import { xwingKeyMessage, xwingStatementMessage } from '../src/peers/records.js';
 import { boxFile, boxKeys } from '../src/sealing.js';
+import { xwingFile, xwingKeys } from '../src/boxKey.js';
 import { forgetHeld } from '../src/storedKeys.js';
 import { openSealed, sign, signer, useSigner } from '../src/signer.js';
-import { InHostSigner, type SignerBackend } from '../src/signerCore.js';
+import { InHostSigner, xwingMake, xwingPublicOf, xwingSeal, type KeyKind, type SignerBackend } from '../src/signerCore.js';
 
 const hex = (b: Buffer) => b.toString('hex');
 const onFile = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
@@ -30,10 +33,10 @@ function appSigner(): SignerBackend {
 function appStore(s: SignerBackend) {
   const kept = new Map<string, string>();
   const asked: string[] = [];
-  const isHeld = (name: string) => /(?:^|\/)(signing|box)\/[0-9a-f]{64}$/.test(name);
-  const into = (kind: 'sign' | 'box', secret: string, publicKey: string): boolean => {
+  const isHeld = (name: string) => /(?:^|\/)(signing|box|xwing)\/[0-9a-f]{64}$/.test(name);
+  const into = (kind: KeyKind, secret: string, publicKey: string): boolean => {
     const b = Buffer.from(secret, 'hex');
-    const pub = kind === 'sign' ? b.subarray(32) : Buffer.alloc(32);
+    const pub = kind === 'sign' ? b.subarray(32) : kind === 'xwing' ? xwingPublicOf(b) : Buffer.alloc(32);
     if (kind === 'box') sodium.crypto_scalarmult_base(pub, b);
     if (hex(pub) !== publicKey) return false;
     s.adopt(kind, b, pub);
@@ -61,12 +64,14 @@ function appStore(s: SignerBackend) {
       let secret: Buffer;
       let pub: Buffer;
       if (kind === 'sign') ({ secretKey: secret, publicKey: pub } = crypto.keyPair());
+      else if (kind === 'xwing') ({ secretKey: secret, publicKey: pub } = xwingMake());
       else {
         pub = Buffer.alloc(32);
         secret = Buffer.alloc(32);
         sodium.crypto_box_keypair(pub, secret);
       }
-      kept.set(`${prefix}${hex(pub)}`, hex(secret));
+      // An X-Wing key by its first 64 hex digits, as the app's store names it (0755).
+      kept.set(`${prefix}${hex(pub).slice(0, 64)}`, hex(secret));
       s.adopt(kind, secret, pub);
       return hex(pub);
     },
@@ -124,6 +129,30 @@ describe('this device’s keys held by the app’s signer (0743, step 2)', () =>
     expect(app.asked).toEqual(['make people/ada/signing/', 'make people/ada/box/']);
   });
 
+  it('makes an X-Wing key in the signer where the store holds them (0755), named by its first 64 hex digits; else kept as before', async () => {
+    useKeyStore(app.store, () => undefined, true);
+    const x = await xwingKeys();
+    expect(x.secretKey).toBeUndefined();
+    expect(x.publicKey.length).toBe(1216);
+    const name = `people/ada/xwing/${hex(x.publicKey).slice(0, 64)}`;
+    expect(onFile(xwingFile())).toEqual({ publicKey: hex(x.publicKey), keyStore: name, format: 1 });
+    expect(openSealed(x, xwingSeal(x.publicKey, Buffer.from('hello')))?.toString()).toBe('hello');
+    // Asked again, and after the signer let go of it: the same key, read from the store.
+    expect(hex((await xwingKeys()).publicKey)).toBe(hex(x.publicKey));
+    forgetHeld('');
+    signer().forget('xwing', hex(x.publicKey));
+    expect(hex((await xwingKeys()).publicKey)).toBe(hex(x.publicKey));
+    expect(openSealed(x, xwingSeal(x.publicKey, Buffer.from('again')))?.toString()).toBe('again');
+    expect(app.asked).toEqual(['make people/ada/xwing/', `hold ${name}`]);
+    // A store before 1.3 (the iPhone's): not asked to make one; kept as box keys were before the signer, and held.
+    rmSync(xwingFile());
+    forgetHeld('');
+    useKeyStore(app.store, () => undefined, false);
+    const y = await xwingKeys();
+    expect(openSealed(y, xwingSeal(y.publicKey, Buffer.from('there')))?.toString()).toBe('there');
+    expect(app.asked.filter((a) => a.startsWith('make'))).toEqual(['make people/ada/xwing/']);
+  });
+
   it('reads one the store keeps into the signer, once; one let go of, again', async () => {
     const pair = crypto.keyPair();
     const name = `people/ada/signing/${hex(pair.publicKey)}`;
@@ -165,5 +194,39 @@ describe('this device’s keys held by the app’s signer (0743, step 2)', () =>
     expect((await vouchedHere())!.name).toBe('Ada L');
     // Let go of as the act ended.
     expect(() => sign('identity', { publicKey: p.publicKey }, 'kuraa-key-name\0x')).toThrow(/no key/);
+  });
+
+  it('names X-Wing keys in any act, each with its device’s own word, which the signer checks; asks nothing of its own (0755)', async () => {
+    const p = await createPerson('Ada');
+    const own = hex((await signingKey()).publicKey);
+    const ownXwing = hex((await xwingKeys()).publicKey);
+    // Another device of Ada’s, and its word for its X-Wing key; and a word for it by someone else’s key.
+    const phone = crypto.keyPair();
+    const phoneXwing = hex(xwingMake().publicKey);
+    const word = hex(crypto.sign(xwingKeyMessage(hex(phone.publicKey), phoneXwing), phone.secretKey));
+    const forged = hex(crypto.sign(xwingKeyMessage(hex(phone.publicKey), phoneXwing), crypto.keyPair().secretKey));
+    const named: XwingStatement[] = [];
+    let refused: unknown = null;
+    const stop = whileIdentityHeld(async (held: Person) => {
+      named.push(nameXwing(held, hex(phone.publicKey), phoneXwing, word));
+      try {
+        sign('identity', identityKeyOf(held), xwingStatementMessage(hex(phone.publicKey), held.id, phoneXwing, 1, forged));
+      } catch (e) {
+        refused = e;
+      }
+    });
+    try {
+      app.asked.length = 0;
+      await identityAct('say your name, Ada, in your workspaces', () => sayName());
+    } finally {
+      stop();
+    }
+    expect(app.asked.filter((a) => a.startsWith('unlockHold'))).toHaveLength(1);
+    // This device’s own, kept beside its person’s file; the other’s, as the hook made it.
+    const kept = await xwingNamedHere(own, ownXwing);
+    expect(kept).toMatchObject({ key: own, person: p.id, personKey: hex(p.publicKey), xwing: ownXwing });
+    expect(named).toHaveLength(1);
+    expect(readXwingStatement(named[0])).toEqual(named[0]);
+    expect(String(refused)).toMatch(/Not signed/);
   });
 });

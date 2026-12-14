@@ -14,6 +14,11 @@
 //   - `server-device`: a server made one of your devices (its requests, and the key it gives vouched for: not known
 //     before it is given);
 //   - `own` (any act that declares nothing more): nothing besides.
+// And in any act, a device of yours' X-Wing key named (0755: `kuraa-xwing`), where the statement carries that device's
+// own word for it, its signing key's signature, which is checked here: the identity names no X-Wing key a device did
+// not say, so nothing but a device's own key gives it one.
+import crypto from 'hypercore-crypto';
+import { xwingKeyText } from '@kuraa-writer/kernel/signed';
 
 /** An act as it is declared: what the dialog says, and what it may sign. */
 export type ActSaid =
@@ -25,6 +30,19 @@ export type ActSaid =
   | { t: 'server-device'; server: string };
 
 const KEY = /^[0-9a-f]{64}([0-9a-f]{2})?$/;
+const ED25519 = /^[0-9a-f]{64}$/;
+const XWING = /^[0-9a-f]{2432}$/;
+const SIGNATURE = /^[0-9a-f]{128}$/;
+
+/**
+ * Whether an X-Wing statement's fields (0755: kind, key, person, X-Wing key, number, the key's word) carry the device's
+ * own word for its X-Wing key: its signing key's (Ed25519) signature over xwingKeyText.
+ */
+export function xwingSaidByKey(f: readonly string[]): boolean {
+  const [, key, , xwing, , proof] = f;
+  if (f.length !== 6 || !key || !xwing || !proof || !ED25519.test(key) || !XWING.test(xwing) || !SIGNATURE.test(proof)) return false;
+  return crypto.verify(Buffer.from(xwingKeyText(key, xwing)), Buffer.from(proof, 'hex'), Buffer.from(key, 'hex'));
+}
 /** A name or a phrase as the dialog says it: no control characters, at most 80 (characters, as Rust's `chars` counts them). */
 const plain = (s: string) =>
   Array.from(s)
@@ -84,6 +102,7 @@ export function actPermits(a: ActSaid, message: Buffer, own: (key: string) => bo
   const f = message.toString('latin1').split('\0');
   const [kind, subject] = f;
   if (kind && ABOUT_A_KEY.has(kind)) return (!!subject && own(subject)) || (a.t === 'add' && subject === a.key) || a.t === 'server-device';
+  if (kind === 'kuraa-xwing') return xwingSaidByKey(f);
   if (kind === 'kuraa-revoke-key') return a.t === 'remove' && subject === a.key;
   if (kind === 'kuraa-account-gone') return a.t === 'remove' && f[3] === a.key;
   if (kind === 'kuraa-identity') return a.t === 'move' && f[2] === 'mov' && f[7] === a.key;

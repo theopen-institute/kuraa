@@ -41,6 +41,11 @@ export interface Who {
   keyNames: Map<string, { name: string; server: string | null }>;
   /** The box key a person's identity named for each of their keys (0702: its statement as a device), the latest; where it named one (0708). */
   boxes: Map<string, string>;
+  /**
+   * The X-Wing key a person's identity named for each of their keys (0755), the latest under its latest key that counts
+   * for it (as a vouch's); where it named one. Never one the device says alone (0708).
+   */
+  xwings: Map<string, string>;
 }
 
 /**
@@ -122,6 +127,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
   };
   const vouches = new Map<string, MemberRecord[]>();
   const once = new Map<string, MemberRecord[]>();
+  const xwingSaid = new Map<string, MemberRecord[]>();
   // A key that signed a server's join is a server's, never a person's (0112): a vouch for it, which only whoever holds
   // it could make, would make its join and every admit it made count for nothing, and so take out everyone it let in.
   const serverKeys = new Set(list.filter((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.role === 'server').map((r) => r.signer));
@@ -130,6 +136,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     if ((!devices || r.box !== undefined) && counts(r, vouchCounts)) add(vouches, r.subject, r);
     if (ever(r)) add(once, r.subject, r);
   }
+  for (const r of list) if (r.kind === 'xwing' && counts(r, vouchCounts)) add(xwingSaid, r.subject, r);
   // Their latest name: said with the identity's latest key, then the latest said, by the statement's number (0713:
   // saidLater; by its maker's clock only between two from before).
   const latestOf = (vs: MemberRecord[]) => {
@@ -147,6 +154,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
   const personOf = new Map<string, { key: string; name: string }>();
   const keyNames = new Map<string, { name: string; server: string | null }>();
   const boxes = new Map<string, string>();
+  const xwings = new Map<string, string>();
   for (const [key, vs] of vouches) {
     if (new Set(vs.map((v) => v.person)).size !== 1) continue;
     const v = latestOf(vs);
@@ -155,6 +163,9 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     // Where to seal to it (0708): the box key its identity's latest statement for it named, never one the device says.
     const stated = vs.filter((x) => x.box !== undefined);
     if (stated.length) boxes.set(key, latestOf(stated).box!);
+    // Its X-Wing key (0755), as the same person's identity named it.
+    const xs = xwingSaid.get(key)?.filter((x) => x.person === v.person);
+    if (xs?.length) xwings.set(key, latestOf(xs).xwing!);
     // What it is, as the latest of those saying so says (0550); where the latest is a numbered statement (0713), as it
     // says, or nothing: what the key is is part of the statement, not a word of its own.
     const named = v.n !== undefined ? (v.keyName ? [v] : []) : vs.filter((x) => x.keyName);
@@ -177,7 +188,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     }
     c.ops = heads;
   }
-  return { signsWith, names, personOf, cut, keyNames, boxes };
+  return { signsWith, names, personOf, cut, keyNames, boxes, xwings };
 }
 
 /** Which devices are in, and which out (devicesFrom). */

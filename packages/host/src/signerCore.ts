@@ -11,6 +11,7 @@ import { p256 } from '@noble/curves/nist.js';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
 import { hashing } from './crypto.js';
+import { ml_kem768_x25519 as xwing } from '@noble/post-quantum/hybrid.js';
 import rules from './signerRoles.json' with { type: 'json' };
 
 /**
@@ -135,18 +136,21 @@ export interface BlockSeal {
  * What a signer answers, wherever it runs. Each ask names a key by its public half (hex), or an epoch's by its name; a
  * key not held is refused. Answered at once: Hypercore seals a block without waiting (step 1b).
  */
+/** What a key is for: signing (Ed25519), or opening what was sealed to it: an X25519 box key, or an X-Wing one (0755). */
+export type KeyKind = 'sign' | 'box' | 'xwing';
+
 export interface SignerBackend {
   /** Where it runs: inside the host, or apart from it (the app, a program of its own, the iPhone's native code). */
   readonly kind: 'in-host' | 'app' | 'program' | 'native';
   /** A key the host still holds, given to the signer to hold too (step 1c ends this): its public half, hex. */
-  adopt(kind: 'sign' | 'box', secret: Buffer, publicKey?: Buffer): string;
+  adopt(kind: KeyKind, secret: Buffer, publicKey?: Buffer): string;
   /** A key let go of (0709: a server device stopped, its keys held no longer). */
-  forget(kind: 'sign' | 'box', key: string): void;
+  forget(kind: KeyKind, key: string): void;
   /** What it was asked to sign since it started (step 5); null from a signer that does not keep it (an app from before). */
   signed(): SignedLog | null;
   /** `message` signed by a key in a role, once read (SignRefused where the role signs no such message). */
   sign(role: Role, key: string, message: Buffer): Buffer;
-  /** What was sealed to a box key, opened: null where it does not open. */
+  /** What was sealed to a box key, opened: null where it does not open. To an X-Wing key, sealed `xwing-1` (0755). */
   open(box: string, sealed: Buffer): Buffer | null;
   /** A new epoch's key for a space, made and held here: its name. */
   epochMake(workspace: string, space: string): string;
@@ -154,7 +158,7 @@ export interface SignerBackend {
   epochSealBack(later: string, earlier: string, ad: Buffer): Buffer;
   /** An earlier epoch's key opened from what a later one's sealed (`sealedBack`), held where it is that epoch's. */
   epochOpenBack(later: string, sealedBack: Buffer, ad: Buffer, workspace: string, space: string, earlier: string): boolean;
-  /** An epoch's key sealed for a box key (hex): libsodium's sealed box. */
+  /** An epoch's key sealed for a box key (hex): libsodium's sealed box; for an X-Wing key, `xwing-1` (0755). */
   lockboxSeal(epoch: string, forKey: string): Buffer;
   /** An epoch's key opened from a lockbox with a box key, held where it is that epoch's. */
   lockboxOpen(box: string, sealed: Buffer, workspace: string, space: string, epoch: string): boolean;
@@ -167,9 +171,9 @@ export interface SignerBackend {
    * files are the keys' only place): whether it is `publicKey`'s (held, then); null where the file keeps none. Only a
    * signer apart from the host reads files.
    */
-  holdFile?(path: string, kind: 'sign' | 'box', publicKey: string): boolean | null;
+  holdFile?(path: string, kind: KeyKind, publicKey: string): boolean | null;
   /** A new key made by the signer and written to `path` as the host writes a key file: its public half; null where a file is there already and not `replace`d. */
-  makeFile?(path: string, kind: 'sign' | 'box', format: number, replace: boolean): string | null;
+  makeFile?(path: string, kind: KeyKind, format: number, replace: boolean): string | null;
 }
 
 const NONCE = () => sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES;
@@ -181,6 +185,8 @@ export class InHostSigner implements SignerBackend {
   readonly kind = 'in-host' as const;
   private readonly signing = new Map<string, Buffer>();
   private readonly boxes = new Map<string, { publicKey: Buffer; secretKey: Buffer }>();
+  /** X-Wing keys (0755): their seeds, by their public halves. */
+  private readonly xwings = new Map<string, Buffer>();
   private readonly epochs = new Map<string, Buffer>();
   private readonly signings = new Signings();
 
@@ -188,7 +194,15 @@ export class InHostSigner implements SignerBackend {
     return this.signings.log();
   }
 
-  adopt(kind: 'sign' | 'box', secret: Buffer, publicKey?: Buffer): string {
+  adopt(kind: KeyKind, secret: Buffer, publicKey?: Buffer): string {
+    if (kind === 'xwing') {
+      if (secret.length !== 32) throw new SignRefused('Not held: an X-Wing key is a seed of 32 bytes.');
+      const made = xwingPublicOf(secret);
+      if (publicKey && !made.equals(publicKey)) throw new SignRefused("Not held: an X-Wing key's halves do not match.");
+      const key = made.toString('hex');
+      if (!this.xwings.has(key)) this.xwings.set(key, Buffer.from(secret));
+      return key;
+    }
     if (kind === 'sign') {
       if (secret.length !== 64) throw new SignRefused('Not held: an Ed25519 secret key is 64 bytes.');
       const key = Buffer.from(secret.subarray(32)).toString('hex');
@@ -209,8 +223,8 @@ export class InHostSigner implements SignerBackend {
     return key;
   }
 
-  forget(kind: 'sign' | 'box', key: string): void {
-    (kind === 'sign' ? this.signing : this.boxes).delete(key);
+  forget(kind: KeyKind, key: string): void {
+    (kind === 'sign' ? this.signing : kind === 'box' ? this.boxes : this.xwings).delete(key);
   }
 
   sign(role: Role, key: string, message: Buffer): Buffer {
@@ -222,6 +236,10 @@ export class InHostSigner implements SignerBackend {
   }
 
   open(box: string, sealed: Buffer): Buffer | null {
+    if (isXwing(box)) {
+      const seed = this.xwings.get(box);
+      return seed ? xwingOpen(seed, sealed) : null;
+    }
     const pair = this.boxes.get(box);
     if (!pair || sealed.length < sodium.crypto_box_SEALBYTES) return null;
     const out = Buffer.alloc(sealed.length - sodium.crypto_box_SEALBYTES);
@@ -266,13 +284,14 @@ export class InHostSigner implements SignerBackend {
 
   lockboxSeal(epoch: string, forKey: string): Buffer {
     const key = this.epoch(epoch);
+    if (isXwing(forKey)) return xwingSeal(Buffer.from(forKey, 'hex'), key);
     const out = Buffer.alloc(key.length + sodium.crypto_box_SEALBYTES);
     sodium.crypto_box_seal(out, key, Buffer.from(forKey, 'hex'));
     return out;
   }
 
   lockboxOpen(box: string, sealed: Buffer, workspace: string, space: string, epoch: string): boolean {
-    if (sealed.length !== KEY() + sodium.crypto_box_SEALBYTES) return false;
+    if (sealed.length !== KEY() + (isXwing(box) ? XWING_OVERHEAD : sodium.crypto_box_SEALBYTES)) return false;
     const out = this.open(box, sealed);
     return !!out && this.held(workspace, space, epoch, out);
   }
@@ -320,4 +339,75 @@ export function p256Signer(secret = p256.utils.randomSecretKey()): { publicKey: 
       return Buffer.from(p256.sign(m, secret, { lowS: true, prehash: true, format: 'compact' }));
     },
   };
+}
+
+// Sealed to a device against a quantum computer (0755): X-Wing, ML-KEM-768 with X25519 (draft-connolly-cfrg-xwing-kem),
+// so that what is sealed opens only with both. `xwing-1`: X-Wing's ciphertext, then a nonce, then what is sealed, sealed
+// with XChaCha20-Poly1305 under the secret X-Wing gives both ends, `kuraa-xwing-1` its associated data. The app's signer
+// (apps/signer, signer.rs) seals and opens the same, checked against this by the signers' shared vectors. Here, in the
+// signer's file, as its AEAD is the signer's (0743): sealing needs only a public key, so the host seals (xwingSeal);
+// opening is the signer's alone (xwingOpen, not exported).
+
+/** How it is sealed, as a lockbox says it (spaceKeys.ts, `seal`). */
+export const XWING_SEAL = 'xwing-1';
+/** An X-Wing public key's bytes: ML-KEM-768's, then X25519's. */
+export const XWING_PUBLIC = 1216;
+/** X-Wing's ciphertext's bytes. */
+const XWING_CT = 1120;
+const XWING_NONCE = 24;
+const XWING_TAG = 16;
+/** What `xwing-1` adds to what it seals: the ciphertext, a nonce, a tag. */
+export const XWING_OVERHEAD = XWING_CT + XWING_NONCE + XWING_TAG;
+const AD = Buffer.from('kuraa-xwing-1');
+/** A view of bytes as a Buffer, not a copy: so that wiping it wipes them. */
+const view = (b: Uint8Array): Buffer => Buffer.from(b.buffer, b.byteOffset, b.byteLength);
+
+/** Whether a key (hex) is an X-Wing one: by its length, as no other key is so long. */
+export const isXwing = (key: string): boolean => key.length === XWING_PUBLIC * 2;
+
+/** An X-Wing key's public half, from its secret (a seed of 32 bytes). */
+export function xwingPublicOf(seed: Buffer): Buffer {
+  return Buffer.from(xwing.keygen(seed).publicKey);
+}
+
+/** A new X-Wing key: its seed (what is kept) and its public half. */
+export function xwingMake(): { secretKey: Buffer; publicKey: Buffer } {
+  const seed = Buffer.alloc(32);
+  sodium.randombytes_buf(seed);
+  return { secretKey: seed, publicKey: xwingPublicOf(seed) };
+}
+
+/**
+ * `plain` sealed `xwing-1` to an X-Wing public key. `drawn`: the randomness, for the shared vectors only (X-Wing's 64
+ * bytes, and the nonce); otherwise drawn here.
+ */
+export function xwingSeal(publicKey: Buffer, plain: Buffer, drawn?: { kem: Buffer; nonce: Buffer }): Buffer {
+  if (publicKey.length !== XWING_PUBLIC) throw new Error('Not sealed: not an X-Wing key.');
+  const { cipherText, sharedSecret } = drawn ? xwing.encapsulate(publicKey, drawn.kem) : xwing.encapsulate(publicKey);
+  const nonce = drawn?.nonce ?? Buffer.alloc(XWING_NONCE);
+  if (!drawn) sodium.randombytes_buf(nonce);
+  const sealed = Buffer.alloc(plain.length + XWING_TAG);
+  sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(sealed, plain, AD, null, nonce, view(sharedSecret));
+  view(sharedSecret).fill(0);
+  return Buffer.concat([Buffer.from(cipherText), nonce, sealed]);
+}
+
+/** What was sealed `xwing-1` to a key, opened with its seed: null where it does not open. */
+function xwingOpen(seed: Buffer, sealed: Buffer): Buffer | null {
+  if (sealed.length < XWING_OVERHEAD) return null;
+  let shared: Uint8Array;
+  try {
+    shared = xwing.decapsulate(sealed.subarray(0, XWING_CT), seed);
+  } catch {
+    return null;
+  }
+  const out = Buffer.alloc(sealed.length - XWING_OVERHEAD);
+  try {
+    sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(out, null, sealed.subarray(XWING_CT + XWING_NONCE), AD, sealed.subarray(XWING_CT, XWING_CT + XWING_NONCE), view(shared));
+    return out;
+  } catch {
+    return null;
+  } finally {
+    view(shared).fill(0);
+  }
 }

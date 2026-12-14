@@ -14,7 +14,10 @@ import { isIdentityKey, logGoesOn, readVouched } from './approvals.js';
 import { writePrivate, type SecretPair } from '../keys.js';
 import { systemKeyStore } from '../credentials.js';
 import { SIGNING, writePair } from '../storedKeys.js';
-import { boxKeys } from '../boxKey.js';
+import { boxKeys, xwingKeys } from '../boxKey.js';
+import { keepXwingNamed, readXwingStatement, xwingWord, xwingWordHolds } from './xwingNamed.js';
+/** Named by the holder as it adds a device (0755): for http.ts, which reaches this module's own as the keys'. */
+export { nameXwing } from './xwingNamed.js';
 import { isHexKey } from './shapes.js';
 import { lineOf, readLine } from './lines.js';
 import { signHex, type SigningKey } from '../signer.js';
@@ -31,16 +34,36 @@ import {
 // says in each workspace as a server device says its own (0170); it signs nothing as the identity.
 
 /** A device's request to be vouched for, as its words carry it: its signing key, its box key (0702), what it is called. */
-export function deviceRequest(signing: string, name: string, box: string): string {
+export function deviceRequest(signing: string, name: string, box: string, xwing?: XwingAsked): string {
   if (!isHexKey(signing) || !isHexKey(box)) throw new Error('Not a key');
-  return lineOf('kuraa-device', { signing, box, name: name.slice(0, 200) });
+  return lineOf('kuraa-device', { signing, box, name: name.slice(0, 200), ...(xwing ? { xwing: xwing.xwing, xwingProof: xwing.proof } : {}) });
 }
 
-/** A device's request (deviceRequest), read; refused where it is not one. */
-export function readDeviceRequest(line: string): { signing: string; name: string; box: string } {
+/** A device's X-Wing key as it asks with it (0755): the key, and its word for it by the signing key it asks with. */
+export interface XwingAsked {
+  xwing: string;
+  proof: string;
+}
+
+/**
+ * A device's request (deviceRequest), read; refused where it is not one. Its X-Wing key (0755) only with its word for
+ * it, which holds: one from a Kuraa from before has none, and is named later (in an act on the holder).
+ */
+export function readDeviceRequest(line: string): { signing: string; name: string; box: string; xwing?: XwingAsked } {
   const v = readLine(line, 'kuraa-device');
   if (!v || !isHexKey(v.signing) || !isHexKey(v.box) || typeof v.name !== 'string') throw new Error('Not a device’s request');
-  return { signing: v.signing, name: v.name.slice(0, 200), box: v.box };
+  const xwing = typeof v.xwing === 'string' && typeof v.xwingProof === 'string' && xwingWordHolds(v.signing, v.xwing, v.xwingProof) ? { xwing: v.xwing, proof: v.xwingProof } : undefined;
+  return { signing: v.signing, name: v.name.slice(0, 200), box: v.box, ...(xwing ? { xwing } : {}) };
+}
+
+/**
+ * Keep the statement naming this device's X-Wing key that the holder answered its request with (0755), where it is for
+ * the key asked with and this device's X-Wing key; whether it was. One from a holder from before is none.
+ */
+export async function keepXwingAnswered(s: unknown, asked: AskedKey, file = asked.file ?? personFile()): Promise<boolean> {
+  const named = s === undefined ? null : readXwingStatement(s);
+  if (!named || named.key !== asked.key.publicKey.toString('hex') || named.xwing !== asked.xwing?.xwing) return false;
+  return keepXwingNamed(named, file);
 }
 
 /**
@@ -49,12 +72,14 @@ export function readDeviceRequest(line: string): { signing: string; name: string
  * would be no one's) and a request never answered changes nothing.
  */
 /** A key asked with: one made for the request (`pending`, its secret here until it is kept), or this device's own. */
-export type AskedKey = ({ key: SecretPair; pending: true } | { key: SigningKey; pending: false }) & { file?: string; box?: string };
+export type AskedKey = ({ key: SecretPair; pending: true } | { key: SigningKey; pending: false }) & { file?: string; box?: string; xwing?: XwingAsked };
 
 export async function requestKey(file = personFile()): Promise<AskedKey & { file: string; box: string }> {
   const box = (await boxKeys(file)).publicKey.toString('hex');
-  if (await readPerson(file)) return { key: crypto.keyPair(), pending: true, file, box };
-  return { key: await signingKey(signingFile(file)), pending: false, file, box };
+  const asked: AskedKey = (await readPerson(file)) ? { key: crypto.keyPair(), pending: true } : { key: await signingKey(signingFile(file)), pending: false };
+  // Its X-Wing key too (0755), with the word of the key it asks with, so the holder names it as it adds it.
+  const xwing = (await xwingKeys(file).catch(() => null))?.publicKey.toString('hex');
+  return { ...asked, file, box, ...(xwing ? { xwing: { xwing, proof: xwingWord(asked.key, xwing) } } : {}) };
 }
 
 /**

@@ -21,6 +21,8 @@ import { folderStoreOf } from './folderStores.js';
 
 /** The system's key store, where this device's app offers it (0391): set once by the hub that keeps the person. */
 let keyStore: KeyStoreService | null = null;
+/** Whether the store holds X-Wing keys in the app's signer (platform.keyStore 1.3, 0755); else they are kept as before 0743. */
+let holdsXwing = false;
 /** Said where the store fails: the hub's log; a person's own hub's for theirs (keyStorePlace, 0479). */
 let storeLog: (m: string) => void = () => undefined;
 
@@ -34,8 +36,9 @@ export const keyStorePrefix = (folder: string): string => (folder ? `people/${fo
  * Keep credentials in the system's key store from now on (null: in files): the device's, for everyone on it. Whose a
  * name is, is said by where the credential is kept (person.ts, personHere: each person's folder and prefix, 0479).
  */
-export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => void): void {
+export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => void, xwing = false): void {
   keyStore = store;
+  holdsXwing = !!store && xwing;
   if (log) storeLog = log;
 }
 
@@ -43,6 +46,9 @@ export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => 
  * The system's key store as useKeyStore was given it, and where it fails, said (for something kept at `path`: its
  * person's hub's log); null where there is none.
  */
+/** Whether the system's key store holds X-Wing keys in the app's signer (0755: platform.keyStore 1.3). */
+export const keyStoreHoldsXwing = (): boolean => holdsXwing;
+
 export const systemKeyStore = (path?: string): { store: KeyStoreService; log: (m: string) => void } | null => {
   // A folder given a store of its own (0709: a server device, its keys sealed by its person's passkeys): that one.
   const folder = path ? folderStoreOf(path) : null;

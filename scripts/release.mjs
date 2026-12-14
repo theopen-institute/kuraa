@@ -62,6 +62,7 @@ import semver from 'semver';
 import { PIN_HOW, sha256, unpinned } from '../packages/git-native/build/pins.mjs';
 import { kitVersions, rangesNotTaking, withVersion } from './kit-versions.mjs';
 import { DRAFT_MARK, draftNotes } from './release-notes.mjs';
+import { dueAt } from './transitions.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const APP = 'apps/tauri/package.json';
@@ -514,11 +515,14 @@ if (!existsSync(notesFile)) {
   mkdirSync(join(notesFile, '..'), { recursive: true });
   writeFileSync(notesFile, draft);
   writeFileSync(draftedFor, `${commit}\n`);
+  // Code kept for a transition that may go once this is out (0754): said, for a branch of its own after the release.
+  const goes = dueAt(version);
   console.log(
     [
       `release: nothing released yet. The notes are drafted in ${notesFile}, from what changed since ${last ?? 'the start'}:`,
       '  write them for the people who will install it (what is new, what to do: the draft lists every merge), delete',
       `  the draft's first line, and run ${again} again.`,
+      ...(goes.length ? [`Transitions that may go once ${tag} is out (0754; node scripts/transitions.mjs --due):`, ...goes.map((t) => `  ${t.record}  ${t.at}  ${t.said}`)] : []),
     ].join('\n'),
   );
   process.exit(0);

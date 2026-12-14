@@ -8,8 +8,10 @@ import crypto from 'hypercore-crypto';
 import { move, moveText, resolve, rotate, vouchCounts, type Move } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { keyFromSecret } from '../src/keys.js';
-import { createPerson, identityKeyOf, identityUnderApp, personInfo, readPerson, recoveryFile, signingFile, signingKey, vouchedFile } from '../src/peers/person.js';
-import { adoptLog, moveHere, moveNotMadeHere, moveOffer, movedAway, movedWithout, moveRequest, readMoveRequest, stopMove, takeMove } from '../src/peers/holder.js';
+import { createPerson, vouchFor, identityKeyOf, identityUnderApp, personInfo, readPerson, recoveryFile, signingFile, signingKey, vouchedFile } from '../src/peers/person.js';
+import { nameXwing, xwingNamedHere } from '../src/peers/xwingNamed.js';
+import { xwingKeyMessage } from '../src/peers/records.js';
+import { adoptLog, deviceRequest, keepVouched, keepXwingAnswered, readDeviceRequest, requestKey, moveHere, moveNotMadeHere, moveOffer, movedAway, movedWithout, moveRequest, readMoveRequest, stopMove, takeMove } from '../src/peers/holder.js';
 import { readVouched } from '../src/peers/approvals.js';
 import { vouchedDevice } from './vouchedDevice.js';
 
@@ -117,5 +119,26 @@ describe('one place holds your identity (0454)', () => {
     process.env.KURAA_PERSON = b;
     identityUnderApp(true, false);
     await expect(moveHere(b)).rejects.toThrow('no key store');
+  });
+
+  it('adds a device with its X-Wing key named in the same act, from the request it asks with (0755)', async () => {
+    const holder = await createPerson('Ada', a);
+    const asked = await requestKey(b);
+    const signing = asked.key.publicKey.toString('hex');
+    expect(asked.xwing?.xwing).toMatch(/^[0-9a-f]{2432}$/);
+    const r = readDeviceRequest(deviceRequest(signing, 'Ada’s iPhone', asked.box, asked.xwing));
+    expect(r.xwing).toEqual(asked.xwing);
+    // A word for it by another key: no X-Wing key read from the request (named later, if at all, as the device says it).
+    const forged = crypto.sign(xwingKeyMessage(signing, asked.xwing!.xwing), crypto.keyPair().secretKey).toString('hex');
+    expect(readDeviceRequest(deviceRequest(signing, 'Ada’s iPhone', asked.box, { xwing: asked.xwing!.xwing, proof: forged })).xwing).toBeUndefined();
+    const named = nameXwing(holder, r.signing, r.xwing!.xwing, r.xwing!.proof);
+    await keepVouched(JSON.parse(JSON.stringify(vouchFor(holder, r.signing, 'Ada', { box: r.box }))) as unknown, asked, b);
+    expect(await keepXwingAnswered(JSON.parse(JSON.stringify(named)) as unknown, asked, b)).toBe(true);
+    expect(await xwingNamedHere(signing, asked.xwing!.xwing, b)).toEqual(named);
+    // From a holder from before, none; for another key, not kept.
+    expect(await keepXwingAnswered(undefined, asked, b)).toBe(false);
+    const other = crypto.keyPair();
+    const otherWord = crypto.sign(xwingKeyMessage(other.publicKey.toString('hex'), asked.xwing!.xwing), other.secretKey).toString('hex');
+    expect(await keepXwingAnswered(nameXwing(holder, other.publicKey.toString('hex'), asked.xwing!.xwing, otherWord), asked, b)).toBe(false);
   });
 });

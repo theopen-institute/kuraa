@@ -14,6 +14,7 @@
 //   link this device joined by: .git/kuraa/joined-link.
 // - Every record, signed by the device that made it: .git/kuraa/records.json
 //   (records.ts). The config above is what the records this device took say, applied.
+import type { XwingStatement } from './xwingNamed.js';
 import { hashing } from '../crypto.js';
 import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
@@ -52,6 +53,17 @@ export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
 type Decided = { places?: [string, string, 'admin' | 'member'][]; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string; contests?: true };
+
+/**
+ * Where to seal for one person (Identity.sealing): their devices' box keys and X-Wing keys as their identity named them,
+ * what to seal to each device (its X-Wing key where named, else its box key: 0755), and their backup key.
+ */
+export interface Sealing {
+  boxes: string[];
+  xwings: string[];
+  seals: string[];
+  backup: string | null;
+}
 
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
@@ -521,23 +533,35 @@ export class Identity {
 
   /**
    * Where to seal for each person (0073, step 2), by their identity's ID: the box key each of their signing keys is
-   * stated with now (0702: a statement as a device names it, never the device's own word), and the backup key their log
-   * names (backupKey.ts; null: none). And whose each signing key is now: a key cut or revoked is no one's.
+   * stated with now (0702: a statement as a device names it, never the device's own word), the X-Wing key their identity
+   * named for it (0755), and for each key the one to seal to (`seals`: its X-Wing key where named, else its box key);
+   * and the backup key their log names (backupKey.ts; null: none). And whose each signing key is now: a key cut or
+   * revoked is no one's; what to seal to each key (`sealOfKey`), and the box key each is stated with (`boxOfKey`).
    */
-  async sealing(): Promise<{ people: Map<string, { boxes: string[]; backup: string | null }>; personOfKey: Map<string, string> }> {
+  async sealing(): Promise<{ people: Map<string, Sealing>; personOfKey: Map<string, string>; sealOfKey: Map<string, string>; boxOfKey: Map<string, string> }> {
     const list = await this.records();
     const w = await this.who(list);
     const ids = this.identities(list);
-    const people = new Map<string, { boxes: string[]; backup: string | null }>();
+    const people = new Map<string, Sealing>();
+    const sealOfKey = new Map<string, string>();
+    const boxOfKey = new Map<string, string>();
     const personOfKey = new Map<string, string>();
     for (const [key, p] of w.personOf) {
       personOfKey.set(key, p.key);
-      const e = people.get(p.key) ?? { boxes: [], backup: backupNamed(ids.get(p.key)?.events ?? []) };
+      const e = people.get(p.key) ?? { boxes: [], xwings: [], seals: [], backup: backupNamed(ids.get(p.key)?.events ?? []) };
       const box = w.boxes.get(key);
+      const xwing = w.xwings.get(key);
+      if (box) boxOfKey.set(key, box);
       if (box && !e.boxes.includes(box)) e.boxes.push(box);
+      if (xwing && !e.xwings.includes(xwing)) e.xwings.push(xwing);
+      const seal = xwing ?? box;
+      if (seal) {
+        if (!e.seals.includes(seal)) e.seals.push(seal);
+        sealOfKey.set(key, seal);
+      }
       people.set(p.key, e);
     }
-    return { people, personOfKey };
+    return { people, personOfKey, sealOfKey, boxOfKey };
   }
 
   /** The person a device (or a signing key) is, as their identity vouched for its signing key; null if none (or revoked). */
@@ -660,6 +684,16 @@ export class Identity {
   /** Say, in this workspace, that a signing key is a person's whose identity is on another computer (0170: keyRecords.ts). */
   vouchFrom(v: Vouched, key: KeyPair): Promise<void> {
     return this.keyRecords.vouchFrom(v, key);
+  }
+
+  /** Say, in this workspace, a device's X-Wing key as its identity named it (0755: keyRecords.ts). */
+  xwingNamed(statement: XwingStatement): Promise<void> {
+    return this.keyRecords.xwingNamed(statement);
+  }
+
+  /** The latest statement this workspace has naming `xwing` for `key` (0755: keyRecords.ts). */
+  xwingSaid(key: string, xwing: string): Promise<XwingStatement | null> {
+    return this.keyRecords.xwingSaid(key, xwing);
   }
 
   /** Pass on a person's revocation of one of their signing keys, with its cutoff (0066: keyRecords.ts); `admin`, by an admin's device (0708). */

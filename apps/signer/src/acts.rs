@@ -7,7 +7,10 @@
 // for one of this device's own signing keys, which any act may renew): `add` a device, those for the key added; `move`
 // the identity, its move to the key moved to; `remove` a device, its key's revocation and the server keeping the
 // identity told of it; `server`, a request to one of your servers as you; `server-device`, a server made one of your
-// devices (its requests, and the key it gives vouched for, not known before it is given); `own`, nothing besides.
+// devices (its requests, and the key it gives vouched for, not known before it is given); `own`, nothing besides. And in
+// any act, a device of yours' X-Wing key named (0755: `kuraa-xwing`), where the statement carries that device's own word
+// for it, its signing key's signature, checked here: the identity names no X-Wing key a device did not say.
+use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde_json::Value;
 
 use crate::signer::Refused;
@@ -34,6 +37,30 @@ fn plain(s: &str) -> String {
 
 fn short(key: &str) -> String {
     format!("{}…", key.get(..8).unwrap_or(key))
+}
+
+fn hex_of(s: &str, len: usize) -> Option<Vec<u8>> {
+    if s.len() != len * 2 || !s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+        return None;
+    }
+    (0..len).map(|i| u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).ok()).collect()
+}
+
+/// Whether an X-Wing statement's fields (kind, key, person, X-Wing key, number, the key's word) carry the device's own
+/// word for its X-Wing key: its signing key's (Ed25519) signature over `kuraa-xwing-key`, the key, the X-Wing key.
+pub fn xwing_said_by_key(f: &[&str]) -> bool {
+    if f.len() != 6 {
+        return false;
+    }
+    let (key, xwing, proof) = (f[1], f[3], f[5]);
+    let (Some(k), Some(_), Some(p)) = (hex_of(key, 32), hex_of(xwing, 1216), hex_of(proof, 64)) else {
+        return false;
+    };
+    let Ok(vk) = VerifyingKey::from_bytes(&k.try_into().unwrap()) else {
+        return false;
+    };
+    let sig = Signature::from_bytes(&p.try_into().unwrap());
+    vk.verify(format!("kuraa-xwing-key\0{key}\0{xwing}").as_bytes(), &sig).is_ok()
 }
 
 /// Kinds that say what one key is among a person's devices, the key their second field.
@@ -89,6 +116,7 @@ impl Act {
                 || matches!(self, Act::ServerDevice { .. });
         }
         match kind {
+            "kuraa-xwing" => xwing_said_by_key(&f),
             "kuraa-revoke-key" => matches!(self, Act::Remove { .. }) && subject.map(str::to_string) == key_of(self),
             "kuraa-account-gone" => matches!(self, Act::Remove { .. }) && f.get(3).map(|s| s.to_string()) == key_of(self),
             "kuraa-identity" => matches!(self, Act::Move { .. }) && f.get(2) == Some(&"mov") && f.get(7).map(|s| s.to_string()) == key_of(self),

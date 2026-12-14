@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { RingDamaged, anewFile, boxKeys, ensureSealKey, keyId, newSealKey, openSealedTo, readSealKey, seal, sealKeyFile, sealKeys, sealTo, unsealAny } from '../src/sealing.js';
 import { SettingsKeys, boxMessage, boxesSaid, keyNowMessage, sealedForMessage, type KeyStore } from '../src/settingsKeys.js';
+import { xwingKeys } from '../src/boxKey.js';
 import { changeKeys, readKeys } from '../src/you.js';
 
 const before = process.env.KURAA_PERSON;
@@ -420,5 +421,55 @@ describe('the settings key among your computers', () => {
     await ka.sync();
     const entry = readKeys(s.text()).sealedFor[hex(sb)]!;
     expect(entry).toMatchObject({ box, by: hex(sa) });
+  });
+
+  // 0755: sealed to box keys while a computer of yours says no X-Wing key (a Kuraa from before, which would seal it again
+  // to the box); once each says one your identity named, made anew once and sealed to those alone; one not named yet waited for.
+  it('seals to X-Wing keys once every computer of yours says one named, made anew once to be (0755)', async () => {
+    const s = store();
+    const [a, b] = [temp(), temp()];
+    const [sa, sb] = [crypto.keyPair(), crypto.keyPair()];
+    const yours = new Set([hex(sa), hex(sb)]);
+    as(a);
+    const aXwing = (await xwingKeys()).publicKey.toString('hex');
+    as(b);
+    const bBox = (await boxKeys()).publicKey.toString('hex');
+    const bXwing = (await xwingKeys()).publicKey.toString('hex');
+    const named = new Map([[hex(sa), aXwing]]);
+    const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, stated: statedIn(s), xwings: async () => named, changed: async () => undefined, log: () => undefined });
+    const [ka, kb] = [keys(sa), keys(sb)];
+    // B as a Kuraa from before says its box alone.
+    await s.changeKeys({ boxes: { [hex(sb)]: { box: bBox, proof: sign(boxMessage(bBox), sb) } } });
+    as(a);
+    const first = await ensureSealKey();
+    await ka.sync();
+    const before = readKeys(s.text());
+    expect(before.sealedFor[hex(sb)]?.box).toBe(bBox);
+    expect(before.sealedFor[hex(sa)]?.box).toHaveLength(64);
+    // B updated: says its X-Wing key, takes the key sealed to its box; not yet named, so nothing changes.
+    as(b);
+    await kb.sync();
+    expect((await readSealKey())!.equals(first)).toBe(true);
+    expect(readKeys(s.text()).boxes[hex(sb)]?.xwing).toBe(bXwing);
+    as(a);
+    await ka.sync();
+    expect(readKeys(s.text()).current?.id).toBe(keyId(first));
+    // Named: made anew, sealed to each X-Wing key alone.
+    named.set(hex(sb), bXwing);
+    await ka.sync();
+    const now = readKeys(s.text());
+    expect(now.current?.id).not.toBe(keyId(first));
+    expect(now.sealedFor[hex(sa)]?.box).toBe(aXwing);
+    expect(now.sealedFor[hex(sb)]?.box).toBe(bXwing);
+    expect(now.sealedFor[hex(sb)]!.sealed.length).toBeGreaterThan(512);
+    as(b);
+    await kb.sync();
+    expect(keyId((await readSealKey())!)).toBe(now.current?.id);
+    // Once: synced again, the key stays.
+    as(a);
+    await ka.sync();
+    as(b);
+    await kb.sync();
+    expect(readKeys(s.text()).current?.id).toBe(now.current?.id);
   });
 });

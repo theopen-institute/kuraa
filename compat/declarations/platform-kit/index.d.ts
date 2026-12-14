@@ -15,7 +15,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.notify': "1.3";
     readonly 'platform.links': "1.0";
     readonly 'platform.searchIndex': "1.1";
-    readonly 'platform.keyStore': "1.2";
+    readonly 'platform.keyStore': "1.3";
     readonly 'platform.wake': "1.0";
     readonly 'platform.dragOut': "1.0";
     readonly 'platform.trash': "1.0";
@@ -473,16 +473,18 @@ interface KeyStoreService {
      * The key kept by this name read into the app's signer (0743, step 2), never given to the host: a signing key (an
      * Ed25519 secret key, its 64 bytes as hex) or a box key (an X25519 secret key, its 32 bytes as hex), whose public half
      * is `publicKey` (hex). True where it is held now; false where the key kept is not that public half's; null where none
-     * is kept. The identity's key is not held this way (`unlockHold`).
+     * is kept. The identity's key is not held this way (`unlockHold`). An X-Wing key (`xwing`, its seed of 32 bytes as hex,
+     * 0755) from 1.3.
      * @since platform.keyStore 1.2
      */
-    hold?(name: string, kind: 'sign' | 'box', publicKey: string): Promise<boolean | null>;
+    hold?(name: string, kind: 'sign' | 'box' | 'xwing', publicKey: string): Promise<boolean | null>;
     /**
      * A new key made by the app's signer (0743, step 2), held there and kept as `prefix` then its public half (hex): its
-     * public half.
+     * public half. An X-Wing key (`xwing`, 0755) from 1.3, kept as `prefix` then its public half's first 64 hex digits
+     * (the whole would be longer than some stores take a name).
      * @since platform.keyStore 1.2
      */
-    make?(prefix: string, kind: 'sign' | 'box'): Promise<string>;
+    make?(prefix: string, kind: 'sign' | 'box' | 'xwing'): Promise<string>;
     /**
      * The identity's signing key kept by this name read into the app's signer once the person says it is them, as
      * `unlock` asks (0578), never given to the host: true where it is held now; false where the key kept is not

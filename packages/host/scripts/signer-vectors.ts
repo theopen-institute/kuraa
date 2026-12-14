@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import sodium from 'sodium-universal';
 import { actPermits, actWords, type ActSaid } from '../src/signerActs.js';
+import { xwingPublicOf, xwingSeal } from '../src/signerCore.js';
 
 const hex = (b: Uint8Array): string => Buffer.from(b).toString('hex');
 const seeded = (label: string, n = 32): Buffer => createHash('sha256').update(`kuraa-signer-vectors\0${label}`).digest().subarray(0, n);
@@ -20,6 +21,8 @@ function signingKey(label: string): { publicKey: Buffer; secretKey: Buffer } {
 }
 const ada = signingKey('ada');
 const device = signingKey('device');
+// Another device of Ada's, whose word names its X-Wing key (0755).
+const phone = signingKey('phone');
 
 function signed(key: { secretKey: Buffer }, message: Buffer): string {
   const sig = Buffer.alloc(64);
@@ -42,6 +45,10 @@ const signs = [
   { role: 'device', key: 'device', message: nul('kuraa-server-add/1', 'device', 'x'), ok: true },
   { role: 'device', key: 'device', message: Buffer.concat([Buffer.from('SSHSIG'), Buffer.from([0, 0, 0, 3]), Buffer.from('git')]), ok: true },
   { role: 'device', key: 'device', message: nul('kuraa-identity', 'icp'), ok: false },
+  { role: 'device', key: 'device', message: nul('kuraa-xwing-key', devicePub, 'x'), ok: true },
+  { role: 'device', key: 'device', message: nul('kuraa-xwing-key', hex(ada.publicKey), 'x'), ok: false },
+  { role: 'identity', key: 'ada', message: nul('kuraa-xwing', devicePub, 'id', 'x', '1', 'p'), ok: true },
+  { role: 'identity', key: 'ada', message: nul('kuraa-xwing-key', devicePub, 'x'), ok: false },
   { role: 'device', key: 'device', message: Buffer.alloc(0), ok: false },
   { role: 'device', key: 'device', message: Buffer.from([0xff, 0xfe, 0, 1]), ok: false },
 ].map((s) => ({ ...s, message: hex(s.message), signature: s.ok ? signed(s.key === 'ada' ? ada : device, s.message) : null }));
@@ -55,6 +62,12 @@ function sealedTo(publicKey: Buffer, plain: Buffer): Buffer {
   sodium.crypto_box_seal(out, plain, publicKey);
   return out;
 }
+
+// An X-Wing key (0755), and what was sealed to it `xwing-1`, its randomness drawn once and kept.
+const xwingSecret = seeded('xwing');
+const xwingPublic = xwingPublicOf(xwingSecret);
+const xwingSealed = (publicKey: Buffer, plain: Buffer, label: string): Buffer =>
+  xwingSeal(publicKey, plain, { kem: Buffer.concat([seeded(`${label} kem`), seeded(`${label} kem 2`)]), nonce: seeded(`${label} nonce`, 24) });
 
 // Two epochs of a space: the later's key sealed for the box key (a lockbox); the earlier's sealed back by the later's.
 const workspace = 'w'.repeat(64);
@@ -102,6 +115,9 @@ const messages = {
   rotation: nul('kuraa-identity', '1', 'rot', 'id', '2', 'prior', newKey, 'next', '', '0'),
   serverAs: Buffer.concat([Buffer.from('kuraa-server-add/1\0as\0'), seeded('handshake'), Buffer.from('Ada')]),
   policy: nul('kuraa-policy', 'x'),
+  // An X-Wing key named (0755): with the device's own word for it, in any act; with another key's word, in none.
+  xwingSaid: nul('kuraa-xwing', hex(phone.publicKey), 'id', hex(xwingPublic), '1', signed(phone, nul('kuraa-xwing-key', hex(phone.publicKey), hex(xwingPublic)))),
+  xwingNotSaid: nul('kuraa-xwing', hex(phone.publicKey), 'id', hex(xwingPublic), '1', signed(device, nul('kuraa-xwing-key', hex(phone.publicKey), hex(xwingPublic)))),
 };
 const own = (k: string) => k === devicePub;
 for (const a of acts) {
@@ -115,6 +131,7 @@ const vectors = {
     ada: { secretKey: hex(ada.secretKey), publicKey: hex(ada.publicKey) },
     device: { secretKey: hex(device.secretKey), publicKey: devicePub },
     box: { secretKey: hex(boxSecret), publicKey: hex(boxPublic) },
+    xwing: { secretKey: hex(xwingSecret), publicKey: hex(xwingPublic) },
   },
   signs,
   acts,
@@ -122,10 +139,14 @@ const vectors = {
     { sealed: hex(sealedTo(boxPublic, Buffer.from('a secret, sealed to the box key'))), plain: hex(Buffer.from('a secret, sealed to the box key')) },
     { sealed: hex(sealedTo(seeded('another box'), Buffer.from('sealed to another'))), plain: null },
   ],
+  xwingOpens: [
+    { sealed: hex(xwingSealed(xwingPublic, Buffer.from('a secret, sealed to the X-Wing key'), 'open')), plain: hex(Buffer.from('a secret, sealed to the X-Wing key')) },
+    { sealed: hex(xwingSealed(xwingPublicOf(seeded('another xwing')), Buffer.from('sealed to another'), 'other')), plain: null },
+  ],
   space: {
     workspace,
     space,
-    later: { key: hex(later), id: epochId(later), lockbox: hex(sealedTo(boxPublic, later)) },
+    later: { key: hex(later), id: epochId(later), lockbox: hex(sealedTo(boxPublic, later)), xwingLockbox: hex(xwingSealed(xwingPublic, later, 'lockbox')) },
     earlier: { key: hex(earlier), id: epochId(earlier), ad: hex(backAd), sealedBack: hex(Buffer.concat([backNonce, aead(later, backNonce, earlier, backAd)])) },
     block: { place: hex(place), body: hex(body), nonce: hex(blockNonce), tag: hex(tag), plain: hex(plainBody) },
   },

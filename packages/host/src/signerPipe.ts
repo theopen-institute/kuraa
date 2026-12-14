@@ -4,7 +4,7 @@
 // microseconds away. The asks and their frames are apps/signer/src/wire.rs's.
 import { closeSync, openSync, readSync, writeSync } from 'node:fs';
 import { programsHere } from './programs.js';
-import { SignRefused, type BlockSeal, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
+import { SignRefused, type BlockSeal, type KeyKind, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
 
 const OK = 0;
 const REFUSED = 1;
@@ -93,7 +93,7 @@ export class PipeSigner implements SignerBackend {
     return out[0];
   }
 
-  adopt(kind: 'sign' | 'box', secret: Buffer, publicKey?: Buffer): string {
+  adopt(kind: KeyKind, secret: Buffer, publicKey?: Buffer): string {
     const had = this.adopted.get(secret);
     if (had && !this.dropped.has(had)) return had;
     const key = this.one(OP.adopt, [kind, secret, publicKey ?? Buffer.alloc(0)]).toString();
@@ -102,7 +102,7 @@ export class PipeSigner implements SignerBackend {
     return key;
   }
 
-  forget(kind: 'sign' | 'box', key: string): void {
+  forget(kind: KeyKind, key: string): void {
     this.ask(OP.forget, [kind, key]);
     this.dropped.add(key);
   }
@@ -143,7 +143,7 @@ export class PipeSigner implements SignerBackend {
     return { nonce: Buffer.from(out[1]!), tag: Buffer.from(out[2]!) };
   }
 
-  holdFile(path: string, kind: 'sign' | 'box', publicKey: string): boolean | null {
+  holdFile(path: string, kind: KeyKind, publicKey: string): boolean | null {
     const out = this.ask(OP.holdFile, [path, kind, publicKey]);
     return out ? out[0]?.toString() === '1' : null;
   }
@@ -159,7 +159,7 @@ export class PipeSigner implements SignerBackend {
     }
   }
 
-  makeFile(path: string, kind: 'sign' | 'box', format: number, replace: boolean): string | null {
+  makeFile(path: string, kind: KeyKind, format: number, replace: boolean): string | null {
     const out = this.ask(OP.makeFile, [path, kind, String(format), replace ? '1' : '0']);
     return out?.[0] ? out[0].toString() : null;
   }

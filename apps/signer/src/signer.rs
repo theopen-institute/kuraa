@@ -7,6 +7,7 @@ use chacha20poly1305::aead::{Aead, AeadInPlace, KeyInit, Payload};
 use chacha20poly1305::{Tag, XChaCha20Poly1305, XNonce};
 use ed25519_dalek::{Signer as _, SigningKey};
 use sha2::{Digest, Sha256};
+use x_wing::{Decapsulate, Decapsulator, KeyExport};
 use zeroize::Zeroizing;
 
 use crate::acts::Act;
@@ -37,11 +38,13 @@ impl Role {
     }
 }
 
-/// What a key is for: signing (Ed25519), or opening what was sealed to it (an X25519 box key).
+/// What a key is for: signing (Ed25519), or opening what was sealed to it: an X25519 box key, or an X-Wing one (0755:
+/// ML-KEM-768 with X25519, against a quantum computer).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Sign,
     Box,
+    Xwing,
 }
 
 impl Kind {
@@ -49,6 +52,7 @@ impl Kind {
         match name {
             "sign" => Some(Kind::Sign),
             "box" => Some(Kind::Box),
+            "xwing" => Some(Kind::Xwing),
             _ => None,
         }
     }
@@ -71,6 +75,44 @@ pub const NONCE: usize = 24;
 pub const TAG: usize = 16;
 pub const KEY: usize = 32;
 pub const SEAL: usize = 48;
+
+/// X-Wing's sizes (0755): its public key, and its ciphertext; `xwing-1`'s overhead, the ciphertext, a nonce and a tag.
+pub const XWING_PUBLIC: usize = x_wing::ENCAPSULATION_KEY_SIZE;
+pub const XWING_CT: usize = x_wing::CIPHERTEXT_SIZE;
+pub const XWING_SEAL: usize = XWING_CT + NONCE + TAG;
+/// What `xwing-1` binds to what it seals (its associated data): the host's xwing.ts says the same.
+const XWING_AD: &[u8] = b"kuraa-xwing-1";
+
+/// `plain` sealed `xwing-1` to an X-Wing public key (0755): X-Wing's ciphertext, then a nonce, then `plain` sealed with
+/// XChaCha20-Poly1305 under the secret X-Wing gives both ends. As xwing.ts's xwingSeal.
+pub fn xwing_seal(public: &[u8], plain: &[u8]) -> Result<Vec<u8>, Refused> {
+    let key = x_wing::EncapsulationKey::try_from(public).map_err(|_| Refused("Not sealed: not an X-Wing key.".into()))?;
+    let randomness = Zeroizing::new(random::<{ x_wing::ENCAPSULATION_RANDOMNESS_SIZE }>());
+    let (ct, shared) = key.encapsulate_deterministic(&(*randomness).into());
+    let shared = Zeroizing::new(<[u8; KEY]>::from(shared));
+    let nonce = random::<NONCE>();
+    let sealed = XChaCha20Poly1305::new((&*shared).into())
+        .encrypt(XNonce::from_slice(&nonce), Payload { msg: plain, aad: XWING_AD })
+        .map_err(|_| Refused("Not sealed.".into()))?;
+    Ok([&ct[..], &nonce[..], &sealed].concat())
+}
+
+/// What was sealed `xwing-1` to a key, opened with it: None where it does not open.
+fn xwing_open(key: &x_wing::DecapsulationKey, sealed: &[u8]) -> Option<Vec<u8>> {
+    if sealed.len() < XWING_SEAL {
+        return None;
+    }
+    let ct = x_wing::Ciphertext::try_from(&sealed[..XWING_CT]).ok()?;
+    let shared = Zeroizing::new(<[u8; KEY]>::from(key.decapsulate(&ct)));
+    XChaCha20Poly1305::new((&*shared).into())
+        .decrypt(XNonce::from_slice(&sealed[XWING_CT..XWING_CT + NONCE]), Payload { msg: &sealed[XWING_CT + NONCE..], aad: XWING_AD })
+        .ok()
+}
+
+/// Whether a key (hex) is an X-Wing one: by its length, as no other key is so long.
+pub fn is_xwing(key: &str) -> bool {
+    key.len() == XWING_PUBLIC * 2
+}
 
 pub fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
@@ -109,6 +151,7 @@ pub fn epoch_id(workspace: &str, space: &str, key: &[u8]) -> String {
 pub struct Signer {
     signing: HashMap<String, SigningKey>,
     boxes: HashMap<String, crypto_box::SecretKey>,
+    xwings: HashMap<String, x_wing::DecapsulationKey>,
     epochs: HashMap<String, Zeroizing<[u8; KEY]>>,
     /// What it was asked to sign (step 5).
     signed: Signings,
@@ -145,6 +188,16 @@ impl Signer {
                 }
                 Ok(self.hold_box(key))
             }
+            Kind::Xwing => {
+                let Ok(seed) = <[u8; 32]>::try_from(secret) else {
+                    return Err(Refused("Not held: an X-Wing key is a seed of 32 bytes.".into()));
+                };
+                let key = x_wing::DecapsulationKey::from(seed);
+                if public.is_some_and(|p| p != &key.encapsulation_key().to_bytes()[..]) {
+                    return Err(Refused("Not held: an X-Wing key's halves do not match.".into()));
+                }
+                Ok(self.hold_xwing(key))
+            }
         }
     }
 
@@ -158,6 +211,7 @@ impl Signer {
                 let secret: [u8; 32] = bytes.as_slice().try_into().map_err(|_| Refused("Not held: a box key is 32 bytes.".into()))?;
                 Ok(self.hold_box(crypto_box::SecretKey::from(secret)))
             }
+            Kind::Xwing => self.adopt(Kind::Xwing, &bytes, None),
         }
     }
 
@@ -173,6 +227,10 @@ impl Signer {
             Kind::Box => {
                 let kept = Zeroizing::new(hex(&seed[..]));
                 (self.hold_box(crypto_box::SecretKey::from(*seed)), kept)
+            }
+            Kind::Xwing => {
+                let kept = Zeroizing::new(hex(&seed[..]));
+                (self.hold_xwing(x_wing::DecapsulationKey::from(*seed)), kept)
             }
         }
     }
@@ -191,11 +249,19 @@ impl Signer {
         name
     }
 
+    /// An X-Wing key held (read or made here): its public half, hex.
+    pub fn hold_xwing(&mut self, key: x_wing::DecapsulationKey) -> String {
+        let name = hex(&key.encapsulation_key().to_bytes());
+        self.xwings.entry(name.clone()).or_insert(key);
+        name
+    }
+
     /// Whether a key is held.
     pub fn holds(&self, kind: Kind, key: &str) -> bool {
         match kind {
             Kind::Sign => self.signing.contains_key(key),
             Kind::Box => self.boxes.contains_key(key),
+            Kind::Xwing => self.xwings.contains_key(key),
         }
     }
 
@@ -207,6 +273,9 @@ impl Signer {
             }
             Kind::Box => {
                 self.boxes.remove(key);
+            }
+            Kind::Xwing => {
+                self.xwings.remove(key);
             }
         }
     }
@@ -263,8 +332,11 @@ impl Signer {
         self.signed.json()
     }
 
-    /// What was sealed to a box key, opened: None where it does not open.
+    /// What was sealed to a box key, opened: None where it does not open. An X-Wing key's, sealed `xwing-1` (0755).
     pub fn open(&self, box_key: &str, sealed: &[u8]) -> Option<Vec<u8>> {
+        if is_xwing(box_key) {
+            return xwing_open(self.xwings.get(box_key)?, sealed);
+        }
         let key = self.boxes.get(box_key)?;
         if sealed.len() < SEAL {
             return None;
@@ -308,9 +380,13 @@ impl Signer {
         self.held(workspace, space, earlier, &opened)
     }
 
-    /// An epoch's key sealed for a box key (hex): libsodium's sealed box.
+    /// An epoch's key sealed for a box key (hex): libsodium's sealed box; for an X-Wing key, `xwing-1` (0755).
     pub fn lockbox_seal(&self, epoch: &str, for_key: &str) -> Result<Vec<u8>, Refused> {
         let key = self.epoch(epoch)?;
+        if is_xwing(for_key) {
+            let public = unhex(for_key).ok_or_else(|| Refused("Not sealed: the key is not hex.".into()))?;
+            return xwing_seal(&public, &key[..]);
+        }
         let public: [u8; 32] = unhex(for_key).and_then(|b| b.try_into().ok()).ok_or_else(|| Refused("Not sealed: a box key is 32 bytes.".into()))?;
         crypto_box::PublicKey::from(public)
             .seal(&mut crypto_box::aead::OsRng, &key[..])
@@ -319,7 +395,7 @@ impl Signer {
 
     /// An epoch's key opened from a lockbox with a box key, held where it is that epoch's.
     pub fn lockbox_open(&mut self, box_key: &str, sealed: &[u8], workspace: &str, space: &str, epoch: &str) -> bool {
-        if sealed.len() != KEY + SEAL {
+        if sealed.len() != KEY + if is_xwing(box_key) { XWING_SEAL } else { SEAL } {
             return false;
         }
         match self.open(box_key, sealed) {

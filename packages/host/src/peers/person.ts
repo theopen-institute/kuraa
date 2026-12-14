@@ -23,7 +23,8 @@ import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityStat
 import { edSigner } from './keyKinds.js';
 import { backupNamed, backupOf } from './backupKey.js';
 import { readVouched } from './approvals.js';
-import { boxKeys } from '../boxKey.js';
+import { boxKeys, xwingKeys } from '../boxKey.js';
+import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, revokeKey, type Revoked } from './revoked.js';
 import { adoptLog, keepMoveInPending, keepVouched, type AskedKey, movedAway, movedWithout, moveHere, moveInPending, moveOffer, newerLog, requestKey, stopMove, takeFromServer, takeMove, type MoveInPending, type ServerMoveOffer } from './holder.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from '../keys.js';
@@ -463,7 +464,20 @@ export async function identityKey(p: Person): Promise<SigningKey> {
   a.read.add(p.publicKey.toString('hex'));
   // This device's own vouch made as the identity is now (its key, its name), while the key is held for the act (vouchOwn).
   await vouchOwn(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s own vouch not kept: ${e.message}`));
+  await nameOwnXwing(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s X-Wing key not named: ${e.message}`));
+  for (const named of whileHeld) await named(p).catch((e: Error) => ks.log(`identity: devices’ X-Wing keys not named: ${e.message}`));
   return { publicKey: p.publicKey };
+}
+
+/**
+ * What else is said while the identity's key is held for an act, whatever the act (0755): your devices' X-Wing keys
+ * named (hub-person.ts, nameXwings), which the signer signs only with each device's own word for its key. Each hub adds
+ * its own, and takes it away as it closes.
+ */
+const whileHeld = new Set<(p: Person) => Promise<void>>();
+export function whileIdentityHeld(f: (p: Person) => Promise<void>): () => void {
+  whileHeld.add(f);
+  return () => whileHeld.delete(f);
 }
 
 /** `p`, its key in hand for the act in hand (identityKey: held by the signer for it), for what signs at once (vouchFor, moveOffer…). */
@@ -486,6 +500,20 @@ async function vouchOwn(p: Person, file: string): Promise<void> {
   // Numbered (0713): one from before made again, past the number of the one kept.
   if (now && now.id === p.id && now.personKey === p.publicKey.toString('hex') && now.name === p.name && !now.held && now.box === box && now.n !== undefined) return;
   await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing, p.name, { box, after: now?.n })));
+}
+
+/**
+ * This device's X-Wing key named by the identity it keeps in the key store (0755), as its own vouch is (vouchOwn): in any
+ * act, while the key is held for it; again where the identity's key changed. Said in each workspace (self.ts).
+ */
+async function nameOwnXwing(p: Person, file: string): Promise<void> {
+  if (!identityInHand(p) || identityHome(file) !== 'store') return;
+  const signing = await signingKey(signingFile(file));
+  const k = signing.publicKey.toString('hex');
+  const xwing = (await xwingKeys(file)).publicKey.toString('hex');
+  const now = await xwingNamedHere(k, xwing, file);
+  if (now && now.person === p.id && now.personKey === p.publicKey.toString('hex')) return;
+  await keepXwingNamed(nameXwing(p, k, xwing, xwingWord(signing, xwing), now?.n), file);
 }
 
 /**

@@ -56,6 +56,17 @@ onMounted(async () => {
 const made = shallowRef<{ workspace: HubWorkspace; failed: ServerGiven[]; unbacked: BackupMade[] } | null>(null);
 
 /** An invite link pasted, or words, meant as a pairing code's three (the hub reads them, and says what is wrong if they are not one). */
+/** How the workspace a pasted link is for is read (0073, step 5), said before joining; null until a link is read. */
+const reading = ref<'open' | 'readers' | 'owner' | null>(null);
+watch(invitation, async (text) => {
+  const link = text.trim();
+  if (!link.startsWith('kuraa-invite:')) {
+    reading.value = null;
+    return;
+  }
+  const about = await props.hub.inviteAbout(link).catch(() => null);
+  if (invitation.value.trim() === link) reading.value = about?.reading ?? null;
+});
 const isLink = computed(() => invitation.value.trim().startsWith('kuraa-invite:') || /^[a-z]+([\s,.-]+[a-z]+)+$/i.test(invitation.value.trim()));
 
 // While joining: how it is going, asked of the hub every second (through the page's query cache, 0363, 0497: once at
@@ -223,6 +234,7 @@ async function submit() {
           @input="error = null"
         />
       </label>
+      <p v-if="mode === 'join' && reading" class="naming-hint" data-testid="add-workspace-reading">{{ S.addWorkspace.reading[reading] }}</p>
       <!-- A workspace joined is called what it calls itself, the same for everyone (0061): only a new one is named here. -->
       <label v-if="mode === 'new'" class="field">
         <span>{{ S.addWorkspace.name }}</span>

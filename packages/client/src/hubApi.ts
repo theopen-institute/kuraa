@@ -525,6 +525,11 @@ export class HubApi extends HostApi {
     return (await this.json<{ offers: BackupOffer[] }>('/hub/api/backup-offers')).offers;
   }
 
+  /** What an invite link says before joining by it (0073, step 5): who made it, and how its workspace is read; null where it is no link. */
+  async inviteAbout(invitation: string): Promise<{ by: string; reading: 'open' | 'readers' | 'owner' } | null> {
+    return this.json<{ by: string; reading: 'open' | 'readers' | 'owner' } | null>('/hub/api/invite-about', { method: 'POST', body: JSON.stringify({ invitation }) });
+  }
+
   /** A workspace joined from an invite link, called what it calls itself (0061); `progress`: an id to ask how it is going by (joinStatus) meanwhile. */
   /** `goOn` (0688): a link for a workspace held here, founded again, the copy here going on there (asked first: foundedAgainOf). */
   /** `replaces` (0730): a listed workspace joined again from its People; the link must be for it, its removed copy replaced. */

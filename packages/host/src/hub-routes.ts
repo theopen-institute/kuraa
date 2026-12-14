@@ -18,6 +18,7 @@ import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origin
 import { serveRenderTool } from './render-page.js';
 import { serveComponentFile } from './component-packages.js';
 import { identityAct, type PersonKeys } from './peers/person.js';
+import { decodeLink, type InviteLink } from './peers/invite.js';
 import type { YouKeeper } from './youStore.js';
 import type { YourServers } from './yourServers.js';
 import type { ServerSettingsChange } from './peers/serverAdd.js';
@@ -315,6 +316,20 @@ const ownerRoutes: HubRoute[] = [
   route('GET', '/hub/api/acknowledgments', 'token', async ({ hub, res }) => send(res, 200, { acknowledgments: await hub.acknowledgments() })),
   route('PUT', '/hub/api/settings', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.saveSettings(await readBody(req)))),
   // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them.
+  // What an invite link says before anyone joins by it (0073, step 5): who made it, and how its workspace is read
+  // (`open`: not sealed, the owner and its servers reading everything). Null where it is no link.
+  route('POST', '/hub/api/invite-about', 'owner', async ({ req, res }) => {
+    const text = ((await readBody(req)) as { invitation?: unknown } | null)?.invitation;
+    const read = (): InviteLink | null => {
+      try {
+        return typeof text === 'string' ? decodeLink(text) : null;
+      } catch {
+        return null;
+      }
+    };
+    const l = read();
+    send(res, 200, l ? { by: l.issuer.name, reading: l.reading ?? 'open' } : null);
+  }),
   route('GET', '/hub/api/backup-offers', 'owner', async ({ hub, res }) => send(res, 200, { offers: await hub.backupOffers() })),
   // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
   route('POST', '/hub/api/components', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path))),

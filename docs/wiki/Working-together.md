@@ -97,6 +97,18 @@ everything, which the app says the first time (until you tick **Don't show this 
 ("Only you and the owner can read this document"). The owner's file list leaves out files whose readers do not
 include them, to keep it tidy: Workspace settings lists them under **Not in your file list**, each with **Open**.
 
+**A sealed workspace** ([decision 0073](../decisions/0073-encrypted-spaces.md), step 5) is read by each file's readers
+alone. Its owner seals it with **Seal…**, first under Workspace settings' **Permissions**, which says how the workspace
+is read; a sealed workspace stays sealed, and everyone in it needs Kuraa 0.30 or later to keep syncing. From then on
+the owner reads only what names them, and the workspace's servers keep its files without being able to read them
+(*Servers*). A new private file is then yours alone, and nothing is said first. The owner may still read everything,
+as the workspace's rule: **I read everything in it, as its owner**, under **Permissions**. Files made after it are
+the owner's to read at once; for each file already there, its readers are asked, under **Permissions** (**Yes**,
+**No**, or all at once) or in the file's **Permissions…**, and the owner reads it once one of them says yes. The rule
+is said to everyone, and to whoever is invited: pasting an invite link under **Add a workspace** says how its
+workspace is read before joining. Choosing who reads a file then offers **The workspace's owner**, whoever has the
+role. Turned off, the owner reads only what names them from then on, keeping what they had.
+
 **Who is in** is a signed policy every device holds alike, so no device takes
 a removal from someone who is not an admin. Whoever makes a workspace is its first admin, and its
 owner. An invite link puts whoever joins

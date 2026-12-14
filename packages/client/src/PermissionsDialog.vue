@@ -26,6 +26,10 @@ const emit = defineEmits<{ close: []; saved: [what: string] }>();
 const people = shallowRef<PeopleInfo | null>(null);
 const groups = shallowRef<RulesInfo['groups']>([]);
 const info = shallowRef<PermissionsInfo | null>(null);
+/** Sealed (0073, steps 2b and 5): whom this file's audience proposes, waiting for a reader's yes. */
+const proposed = shallowRef<string[]>([]);
+/** Whether they are yours to say yes or no to: you read it. */
+const asked = ref(false);
 const loaded = ref(false);
 const busy = ref(false);
 const error = shallowRef<unknown>(null);
@@ -50,6 +54,11 @@ onMounted(async () => {
     people.value = peers.enabled ? peers.people ?? null : null;
     groups.value = r.groups;
     info.value = p;
+    if (people.value?.sealed && !p.folder) {
+      const readers = (await props.api.access(props.path)).readers;
+      proposed.value = readers?.proposed ?? [];
+      asked.value = !!readers?.asked;
+    }
     read.value = readModeOf(p.folder ? p.own?.read ?? null : p.readers);
     write.value = modeOf(p.own?.write ?? null);
     readWas = key(read.value);
@@ -74,14 +83,39 @@ const nameOf = (w: string) => namer.value(w);
 const choices = computed(() => [
   ...groups.value.filter((g) => g.entries.length || `group:${g.name}` === changersEntry.value).map((g) => ({ value: `group:${g.name}`, label: nameOf(`group:${g.name}`), group: true })),
   { value: 'admins', label: S.permissions.admins, group: true },
+  // The owner as such, in a sealed workspace (0073, step 5): whoever has the role.
+  ...(people.value?.sealed ? [{ value: 'owner', label: S.permissions.theOwner, group: true }] : []),
   ...(people.value?.people ?? []).map((p) => ({ value: p.id, label: nameOf(p.id), group: false })),
 ]);
 
 const writeFromAbove = computed(() => (info.value?.fromAbove.write ? S.permissions.fromRule(info.value.fromAbove.write.path, info.value.fromAbove.write.by.map(nameOf)) : S.permissions.anyone));
 const readFromAbove = computed(() => (info.value?.fromAbove.read ? S.permissions.readFromRule(info.value.fromAbove.read.path, info.value.fromAbove.read.audience.map(nameOf)) : S.readers.everyone.toLowerCase()));
 const canRead = computed(() => (folder.value ? !!info.value?.admin : !!info.value?.canWrite) && !everything.value && !info.value?.readersLocked);
-/** Who reads everything besides (0110): the owner (and the workspace's servers, which work for the owner: not named). */
-const readsEverything = computed(() => S.readers.readsEverything(!!people.value?.owner && people.value.owner === me.value));
+/**
+ * Who reads everything besides (0110): the owner (and the workspace's servers, which work for the owner: not named).
+ * Sealed (0073, step 5): no one, or the owner by the workspace's rule.
+ */
+const readsEverything = computed(() => {
+  const youOwn = !!people.value?.owner && people.value.owner === me.value;
+  return people.value?.sealed ? S.readers.readsSealed(youOwn, people.value.sealed.ownerReads) : S.readers.readsEverything(youOwn);
+});
+
+async function answer(yes: boolean) {
+  busy.value = true;
+  error.value = null;
+  try {
+    const now = yes ? await props.api.agreeToReaders(props.path) : await props.api.declineReaders(props.path);
+    proposed.value = now.readers?.proposed ?? [];
+    asked.value = !!now.readers?.asked;
+    info.value = await props.api.permissions(props.path);
+    read.value = readModeOf(info.value.readers);
+    readWas = key(read.value);
+  } catch (e) {
+    error.value = e;
+  } finally {
+    busy.value = false;
+  }
+}
 const canRule = computed(() => !!info.value?.admin);
 /** Who can change it now, for someone who may not say. */
 const writersNow = computed(() => {
@@ -143,7 +177,7 @@ async function save() {
       <template v-if="people && info">
         <fieldset v-if="!everything" class="permissions-part" :disabled="!canRead" data-testid="permissions-read">
           <legend>{{ S.permissions.read }}</legend>
-          <p class="naming-hint">{{ folder ? S.permissions.folderReadAbout : canRead ? S.readers.about : S.permissions.readOnlyRead }}</p>
+          <p class="naming-hint">{{ folder ? (people.sealed ? S.permissions.folderReadAboutSealed : S.permissions.folderReadAbout) : canRead ? (people.sealed ? S.readers.aboutSealed : S.readers.about) : S.permissions.readOnlyRead }}</p>
           <label class="check"><input v-model="read.mode" type="radio" value="all" data-testid="read-everyone"> {{ folder ? S.permissions.asAbove : S.readers.everyone }} <span v-if="folder" class="muted">({{ readFromAbove }})</span></label>
           <label class="check"><input v-model="read.mode" type="radio" value="chosen" data-testid="read-chosen"> {{ S.readers.chosen }}</label>
           <div v-if="read.mode === 'chosen'" class="readers-who">
@@ -156,6 +190,13 @@ async function save() {
           <p v-else-if="!folder && !canRead" class="naming-hint">{{ S.permissions.readOnlyRead }}</p>
           <p class="naming-hint" data-testid="reads-everything">{{ readsEverything }}</p>
         </fieldset>
+        <div v-if="proposed.length" class="permissions-part" data-testid="permissions-proposed">
+          <p class="naming-hint">{{ S.readers.proposed(proposed.map(nameOf).join(', ')) }}</p>
+          <div v-if="asked" class="menu-actions">
+            <button type="button" :disabled="busy" data-testid="proposed-yes" @click="answer(true)">{{ S.readers.proposedYes }}</button>
+            <button type="button" :disabled="busy" data-testid="proposed-no" @click="answer(false)">{{ S.readers.proposedNo }}</button>
+          </div>
+        </div>
 
         <fieldset class="permissions-part" data-testid="permissions-write">
           <legend>{{ S.permissions.write }}</legend>

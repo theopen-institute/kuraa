@@ -1500,6 +1500,22 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.agreeToReaders(path));
     send(res, 200, await peers.access(path));
   }),
+  // A reader's no to whom a file's audience proposes (0073, step 5): the audience agreed to said again.
+  route('POST', '/api/audience/decline', async ({ host, req, res }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
+    const path = host.relPath((await readChecked(req, body({ path: given('path') }))).path);
+    await allowed(() => peers.declineReaders(path));
+    send(res, 200, await peers.access(path));
+  }),
+  // Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's word.
+  route('POST', '/api/workspace/owner-reads', async ({ host, req, res }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
+    const { on } = await readChecked(req, body({ on: z.boolean() }));
+    await allowed(() => peers.ownerReads(on));
+    send(res, 200, { ownerReads: on });
+  }),
   // The workspace sealed (0073, *Decided* 15): the owner's word, said once.
   route('POST', '/api/workspace/seal', async ({ host, res }) => {
     const peers = host.peers;

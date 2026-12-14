@@ -620,6 +620,43 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    0687 replaced), said where readers and servers are said: *Kept sealed on* server, and the owner no longer named among
    every file's readers. With it, *the owner reads everything* as a workspace's rule: shown before anyone joins and in
    every readers line (*You, Cy and the owner*), and put to the readers of each space already there.
+   - **5a, the rules.** *Built.* In a sealed workspace the owner reads a space only where its audience holds them, as
+     its readers agreed to it (`Policy.mayRead`, `spaceHolds`); `readAll` is no one's there. Unsealed, as 0110 has it.
+     - The owner as an audience: `owner`, which holds whoever has the role, so that a handed-on role hands on the
+       reading, as 0110 had it. Only in a sealed workspace: refused in any other, which no older device judges.
+     - *The owner reads everything* is the owner's operation `owner-reads` (`on`, or off), in a sealed workspace only,
+       said in a fresh start (`ownerReads`). On, a space made after it names `owner` at once, its maker's device
+       sealing for the owner's as for any reader; each space there already has `owner` proposed, as an audience
+       widened by someone who does not read it is (step 2b): the owner reads it once one of its readers says yes.
+       Off, `owner` taken from every space at once, from what was agreed to as well, so the next epoch is sealed
+       without the owner; a space read by the owner alone by the rule names them by name instead.
+     - A reader says no to what a space proposes by saying the audience agreed to again (`decline`, as `agree` says
+       the latest again): whom it proposed is taken out, and nothing was sealed for them. One reader's yes is enough,
+       as in step 2b; a no taken back only by whoever may change the space proposing again.
+     - Founded again in a lost owner's place (0740), `owner` then names the founder: it waits for a reader's yes, as
+       their own name does.
+     - Routes: `POST /api/workspace/owner-reads` (`on`), the owner's; `POST /api/audience/decline` (`path`), a reader's.
+     - Readers lines say, in a sealed workspace, who reads by the audience agreed to alone, the owner among them only
+       where it names them (*You, Cy and the owner*, for `owner`); unsealed, as 0110.
+     - PROTOCOL 26, SEALED_PROTOCOL 26: a device of 0.29 would send the owner every space of a sealed workspace, and
+       drop the rule as unreadable, so it is not synced with there; elsewhere nothing changes. The first release with
+       it is a minor one (0.30), with 5b.
+   - **5b, the app.** *Built.*
+     - Workspace settings' **Permissions** says first how the workspace is read: the owner and its servers reading
+       everything, or sealed. The owner seals it there (**Seal…**, asked first: it stays sealed, and everyone needs the
+       release that seals to go on syncing), and says whether they read everything (**I read everything in it, as its
+       owner**); everyone else is told where they do.
+     - Readers are asked there, by a file of each space that proposes someone they have not agreed to (**Yes**, **No**,
+       or all at once; `RulesInfo.asked`), and in a file's **Permissions…** (`readers.asked`).
+     - The Permissions dialog offers **The workspace's owner** (`owner`) among whom to choose, in a sealed workspace,
+       and says who else reads: no one, or the owner by the rule. New private file says nothing first where it is
+       yours alone.
+     - Said before anyone joins: an invite link says how its workspace is read (`s:r`, readers only; `s:o`, the owner
+       too), unsigned as its maker's name is, as once in the policy says it; **Add a workspace** says it as a link is
+       pasted (`POST /hub/api/invite-about`).
+     - Where servers are said, in a sealed workspace: *it knows who is in the workspace, never what is in it*.
+     - The owner's **Not in your file list** stays, for what they kept from before the workspace was sealed: said as
+       no longer reaching them, as whoever is taken out of a space keeps what they had (0072).
 6. **Any device a carrier:** budgets, the defaults (*Decided*, 12), and each space's readers choosing how widely it is
    carried.
 7. **Rooms through a carrier.**

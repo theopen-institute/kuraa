@@ -33,7 +33,7 @@ import { add, latestBy, latestEach } from './recordIndex.js';
 import { devicesFrom, identitiesOf, ownWrapped, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore, type BaseOrder } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
-import { BASE_KINDS, movingOrder, startFrom } from './policyOrder.js';
+import { BASE_KINDS, firstBase, movingOrder, startFrom } from './policyOrder.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
@@ -591,15 +591,14 @@ export class Identity {
       const key = latestBy('signs', device, records)?.subject;
       return key ? (w.personOf.get(key)?.key ?? null) : null;
     };
-    const first = (list: MemberRecord[]) => list.sort((a, b) => a.at - b.at || (a.sig < b.sig ? -1 : 1))[0];
     const ofOwner = (r: MemberRecord) => !!owner && personOf(r.by) === owner;
-    // Since a fresh start (0712), the base it names, and no other first: not the earliest by a clock anyone sets.
+    // Since a fresh start (0712), the base it names; of others begun alike, the least key (0749): never a clock.
     let at = root?.t === 'start'
-      ? (root.state.base ? made.find((r) => r.subject === root.state.base) : first(made.filter((r) => !r.previous && ofOwner(r))))
-      : first(made.filter((r) => !r.previous && (ofOwner(r) || (founders?.admins.includes(personOf(r.by) ?? '') ?? false))));
+      ? (root.state.base ? made.find((r) => r.subject === root.state.base) : firstBase(made.filter((r) => !r.previous && ofOwner(r))))
+      : firstBase(made.filter((r) => !r.previous && (ofOwner(r) || (founders?.admins.includes(personOf(r.by) ?? '') ?? false))));
     for (const seen = new Set<string>(); at && !seen.has(at.subject);) {
       seen.add(at.subject);
-      const next = first(made.filter((r) => r.previous === at!.subject && ofOwner(r)));
+      const next = firstBase(made.filter((r) => r.previous === at!.subject && ofOwner(r)));
       if (!next) break;
       at = next;
     }

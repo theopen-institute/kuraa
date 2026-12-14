@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-248 not decided and 370 left for later, in 281 records.
+247 not decided and 370 left for later, in 280 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 66
-- [Identity, keys and permissions](#identity-keys-and-permissions): 46
+- [Identity, keys and permissions](#identity-keys-and-permissions): 45
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1519,12 +1519,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The settings keys and credentials in the signer, the host asking it to open each as it needs it.
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
-
-### [0746](0746-where-the-policy-begins-the-records-say.md) Where the policy begins, the records say
-
-*Not decided* ([Not decided](0746-where-the-policy-begins-the-records-say.md#not-decided)):
-
-- Which base comes next, by the clock: A base begun again carries on from the one before; of two begun from the same one (the owner's computer and phone, three minutes apart, 2026-12-13), the earlier by its maker's…
 
 ### [0747](0747-left-behind-by-the-break-said-and-mended.md) What the break left behind, said plainly and mended where it can be
 

@@ -17,6 +17,14 @@ import { opCounts } from './cuts.js';
  */
 export const BASE_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs', 'rekey']);
 
+/**
+ * Of bases begun alike (the first, or two begun again from the same one), the one every device takes: the least key
+ * (0749). A base's key is random and the same on every device, where the time its maker gave is only its clock's.
+ */
+export function firstBase(list: MemberRecord[]): MemberRecord | undefined {
+  return list.reduce<MemberRecord | undefined>((a, r) => (!a || r.subject < a.subject ? r : a), undefined);
+}
+
 /** Each entry read once (its signatures checked), however often the order is read again. */
 const readOnce = new WeakMap<object, MemberRecord | null>();
 

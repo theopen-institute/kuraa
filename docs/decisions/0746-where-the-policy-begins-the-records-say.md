@@ -5,6 +5,10 @@ changes: [0712, 0737]
 ---
 # 0746 · Where the policy begins, the records say
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0749](0749-a-base-begun-again-chosen-by-its-key.md).
+<!-- /made -->
+
 Changes [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md)'s fresh start, which a device pinned as it pins a
 genesis, and [0737](0737-a-start-not-to-follow-let-go.md), which brought a device pinned to a start not to follow back
 to its genesis after the fact.
@@ -45,4 +49,4 @@ the records did not follow). 0737 mends that disagreement once it is seen; nothi
   one (the owner's computer and phone, three minutes apart, 2026-12-13), the earlier by its maker's clock is the next.
   That is the same on every device for the same records, but a wrong clock decides it. Choosing by ID instead would have
   devices of this release and of the one before disagree on the current base wherever two were begun from one, until all
-  had updated: a disagreement of the kind this record removes. Left until a release that changes the protocol anyway.
+  had updated: a disagreement of the kind this record removes. Left until a release that changes the protocol anyway. *Settled by [0749](0749-a-base-begun-again-chosen-by-its-key.md): the least key.*

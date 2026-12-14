@@ -6,7 +6,7 @@ import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Me
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
-import { membersOf, movingOrder, policyOf, recordsIn } from '../src/peers/policyOrder.js';
+import { firstBase, membersOf, movingOrder, policyOf, recordsIn } from '../src/peers/policyOrder.js';
 import { startAfter } from './policyOf.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -121,5 +121,17 @@ describe('the order as read (recordsIn)', () => {
     const b = signRecord({ kind: 'rekey', workspace: WS, subject: 'bb'.repeat(32) }, key);
     const order = [a, b, a, a, b].map((entry) => ({ entry: entry as unknown as Record<string, unknown>, writer: 'w' }));
     expect(recordsIn(order, WS).map((r) => r.subject)).toEqual([a.subject, b.subject]);
+  });
+});
+
+describe('the base begun again, of two from one (firstBase)', () => {
+  it('takes the least key, whatever the clocks said', () => {
+    const key = crypto.keyPair();
+    const base = (subject: string, at: number) => ({ ...signRecord({ kind: 'base', workspace: WS, subject, previous: 'cc'.repeat(32) }, key), at });
+    const earlier = base('bb'.repeat(32), 1_000);
+    const later = base('aa'.repeat(32), 2_000);
+    expect(firstBase([earlier, later])?.subject).toBe(later.subject);
+    expect(firstBase([later, earlier])?.subject).toBe(later.subject);
+    expect(firstBase([])).toBeUndefined();
   });
 });

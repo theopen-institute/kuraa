@@ -20,7 +20,7 @@ import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
-import { foundedState } from './start.js';
+import { foundedState, startStateOf } from './start.js';
 import { together, type Cut } from './cuts.js';
 import { policyEntry, readRecord, recordKey, signRecord, type MemberRecord, type RecordKind } from './records.js';
 import { WORKSPACE, type Policy } from './policy.js';
@@ -782,6 +782,31 @@ export class Identity {
     if (!policy.waiting || !policy.isOwner(person)) return false;
     if (records.some((r) => r.kind === 'policy' && r.workspace === ws.id && r.op?.t === 'start' && r.op.from === pin)) return false;
     return (await this.who(records)).personOf.get(key.publicKey.toString('hex'))?.key === person;
+  }
+
+  /**
+   * A workspace waiting (0712, step 5) started late, in place (0750), by a device of its owner's: the start their device
+   * would have made in 0.29.1, under the genesis it has, saying them its one admin and the keys they dropped, after every
+   * operation on record (none of the old history judged after it). Every device that has the genesis follows it from the
+   * records (whyNotFollow), with the same secret and history: nothing to let in again, as beginning it again (a new
+   * genesis and secret) would leave. Only for a workspace whose one person is its owner, as the caller knows (your
+   * settings: youStore); anyone else in it would be left out. Not where a start from the genesis is on record (followed,
+   * or said why not: 0747), nor where its owner may have changed (no start of it could be followed). Its ID; null, none.
+   */
+  async startLate(person: string, key: KeyPair): Promise<string | null> {
+    const ws = await this.workspace();
+    const genesis = await this.pin();
+    if (!ws || !genesis) return null;
+    const records = await this.records();
+    const policy = await this.policy(records);
+    if (!policy.waiting || !policy.isOwner(person)) return null;
+    const ops = records.filter((r) => r.kind === 'policy' && r.workspace === ws.id);
+    if (ops.some((r) => (r.op?.t === 'start' && r.op.from === genesis) || r.op?.t === 'owner')) return null;
+    if ((await this.who(records)).personOf.get(key.publicKey.toString('hex'))?.key !== person) return null;
+    const heads = new Set(ops.map((r) => r.subject));
+    for (const r of ops) for (const p of r.parents ?? []) heads.delete(p);
+    // Not pinned: where the policy begins is worked out from the records (0746), and followStart says it moved.
+    return this.making.makePolicy({ t: 'start', from: genesis, state: startStateOf(policy) }, key, [...heads].sort());
   }
 
   /**

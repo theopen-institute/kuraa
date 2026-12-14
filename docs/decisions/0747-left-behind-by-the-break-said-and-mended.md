@@ -5,6 +5,10 @@ changes: [0712, 0737, 0731]
 ---
 # 0747 · What the break left behind, said plainly and mended where it can be
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0750](0750-your-settings-started-late-in-place.md).
+<!-- /made -->
+
 Follows [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md)'s step 5 (the old judging gone, a release after
 the fresh starts) and [0737](0737-a-start-not-to-follow-let-go.md); settles what [0731](0731-a-device-on-another-log-is-not-out.md)
 and [0744](0744-a-device-that-settles-writes-once.md) left for later, the records the loops left.

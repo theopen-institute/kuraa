@@ -575,6 +575,21 @@ export class Members {
     return !!person && (await this.node.identity.mayFoundAlone(person.id, await this.node.signingKeyNow()));
   }
 
+  /** Started late, in place, by this device, where it waits (0750: Identity.startLate; your settings). Whether it was. */
+  async startLate(): Promise<boolean> {
+    const person = await this.node.me();
+    if (!person) return false;
+    const made = await this.node.identity.startLate(person.id, await this.node.signingKeyNow());
+    if (!made) return false;
+    this.node.log(`peers: started, as it waited since the 0.29 releases (${made.slice(0, 8)}…): your other devices follow`);
+    // Begun from here at once, as a start taken from another device is (node.ts, takeRecords).
+    if (await this.node.identity.followStart((m) => this.node.log(m))) {
+      void this.node.retopic();
+      await this.node.membersChanged();
+    }
+    return true;
+  }
+
   /**
    * Whether this copy would be in again with a new signing key (0433): out only because its own person, whose identity
    * is kept here, revoked the key it signs with.

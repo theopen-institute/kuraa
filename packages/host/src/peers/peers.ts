@@ -771,6 +771,11 @@ export class Peers {
     return this.members.mayComeBack();
   }
 
+  /** Your settings, waiting since the 0.29 releases, started in place (0750). */
+  startLate(): Promise<boolean> {
+    return this.members.startLate();
+  }
+
   keysOf(person: string): Promise<KeysKnown> {
     return this.members.keysOf(person);
   }

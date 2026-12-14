@@ -290,6 +290,8 @@ export class YouKeeper {
       log: (m) => this.o.log(`[${this.logAs}] ${m}`),
     });
     await this.running.host.git.setSetting(OWNER_KEY, person.id).catch(() => undefined);
+    // Waiting since the 0.29 releases (0712, step 5): started in place, you its one person (0750).
+    void this.running.host.peers?.startLate().catch((e: Error) => this.o.log(`[${this.logAs}] not started: ${e.message}`));
     this.lastText = await this.fileText();
     this.unwatch = this.running.host.onRefsChanged(() => void this.refsMoved().catch(() => undefined));
     // Opened (again): pages that asked meanwhile were answered from their own; they ask again.

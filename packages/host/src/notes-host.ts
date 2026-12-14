@@ -426,7 +426,7 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
   const { offerPairing } = await import('./peers/pairing.js');
   return new Promise((resolve, reject) => {
     let made: { name: string } | null = null;
-    // With its X-Wing key and its word for it (0778), so the holder names it as it adds this app, as for any device.
+    // With its X-Wing key and its word for it (0779), so the holder names it as it adds this app, as for any device.
     const offer = offerPairing('device', deviceRequest(key, o.name, asked.box, asked.xwing), {
       bootstrap: o.bootstrap,
       answer: async (reply) => {

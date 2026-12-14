@@ -1183,7 +1183,7 @@ export class Accounts {
     const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(serverDevice, account.person, account.name, box, undefined, undefined, n)), box, n };
     await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
       `A browser signed in to ${this.o.name} with your account, to your workspaces there.\n\nIf it was not you, remove the browser from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);
-    // Its X-Wing key named in the same act, where one not yet made gave one with its key's word for it (0778).
+    // Its X-Wing key named in the same act, where one not yet made gave one with its key's word for it (0779).
     const xwing = x && xwingProof && xwingWordHolds(serverDevice, x, xwingProof)
       ? nameXwing({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, serverDevice, x, xwingProof)
       : undefined;

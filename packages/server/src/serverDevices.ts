@@ -550,7 +550,7 @@ export class ServerDevices {
    * is replaced (their name, or their identity's key, changed). Running, it is
    * started again, to say so in each workspace. `you`: their settings' store, as their computer gave it (0384), for the
    * server device to take from it; kept until approved again with another. `xwing`: its X-Wing key as their identity named
-   * it in the same act (0778), kept for it to say in each workspace, where it names the key kept for it (deviceXwing).
+   * it in the same act (0779), kept for it to say in each workspace, where it names the key kept for it (deviceXwing).
    */
   async approve(v: Vouched, you: YouSource | null = null, xwing?: unknown): Promise<ServerDeviceEntry> {
     const e = await this.inTurn(LIST, async () => {
@@ -573,7 +573,7 @@ export class ServerDevices {
         await writeServerDeviceVault(this.dir(e.id), made.file);
         await writePrivate(join(this.dir(e.id), 'signing.json'), JSON.stringify({ publicKey: key, secretKey: asked!.key.secretKey.toString('hex') }));
         await keepBoxKeys(join(this.dir(e.id), 'person.json'), asked!.box);
-        // Its X-Wing key too (0778), and its person's statement naming it where they gave one for it: said from the first.
+        // Its X-Wing key too (0779), and its person's statement naming it where they gave one for it: said from the first.
         await keepXwingKeys(join(this.dir(e.id), 'person.json'), asked!.xwing);
         const named = xwing === undefined ? null : readXwingStatement(xwing);
         if (named && named.key === key && named.person === v.id && named.personKey === checked.vouched.personKey && named.xwing === asked!.xwing.publicKey.toString('hex')) {
@@ -612,7 +612,7 @@ export class ServerDevices {
   }
 
   /**
-   * The X-Wing key of the server device `deviceKey` names, with that key's word for it (0778), for their identity to name
+   * The X-Wing key of the server device `deviceKey` names, with that key's word for it (0779), for their identity to name
    * in the act that vouches for it: only for one not yet made, whose keys are here in the clear for a while. One made
    * already says its own in its person's settings, named in a later act (0755).
    */
@@ -639,7 +639,7 @@ export class ServerDevices {
   /**
    * This server made one of `person`'s devices (0702), by their identity's word for the key `deviceKey` gave: a word
    * unmarked (a device of theirs, as their phone is, never held), for their identity alone. Their server device made with it, or
-   * its word replaced; `you`: their settings' store to take (0384); `xwing`: its X-Wing key as their identity named it (0778).
+   * its word replaced; `you`: their settings' store to take (0384); `xwing`: its X-Wing key as their identity named it (0779).
    */
   async makeDevice(person: string, given: unknown, you: unknown, xwing?: unknown): Promise<ServerDeviceEntry> {
     const e = this.byPerson(person);

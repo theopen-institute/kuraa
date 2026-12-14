@@ -1621,18 +1621,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Devices keeping the log only from the last rotation on: What came before a rotation is settled; a device that has followed it could keep the identity's state there and the events after.
 - The backup key's X-Wing half (0755, Later): where the log names it, a hash of its 1,216-byte public key, not the key, so that each rotation stays short.
 
-### [0778](0778-an-x-wing-key-named-as-each-device-is-added.md) An X-Wing key named as each device is added
-
-*Not decided* ([Not decided](0778-an-x-wing-key-named-as-each-device-is-added.md#not-decided)):
-
-- A server device's hub reads its keys from its own folder?: Its statement names the box key kept in its folder, and now the X-Wing key there too, but its hub is started with no person file of its own, so its node…
-
 ### [0778](0778-every-workspace-sealed-without-asking.md) Every workspace sealed without asking: new ones from their start, the others by their owner's device
 
 *Not decided* ([Not decided](0778-every-workspace-sealed-without-asking.md#not-decided)):
 
 - 0670 under load: Whether anything else of a device held back's work reaches it in a sealed workspace when devices are slow: the test that failed once, above, to be run under load with the peers' log before 0.33.
 - Your settings' store: It is founded unsealed still (`YouStore`, `unsealed`), as before: it has one reader, you, and no Permissions to seal it from, and servers that keep it for a browser may read it.
+
+### [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) An X-Wing key named as each device is added
+
+*Not decided* ([Not decided](0779-an-x-wing-key-named-as-each-device-is-added.md#not-decided)):
+
+- A server device's hub reads its keys from its own folder?: Its statement names the box key kept in its folder, and now the X-Wing key there too, but its hub is started with no person file of its own, so its node…
 
 ## Hosts, hubs and servers
 

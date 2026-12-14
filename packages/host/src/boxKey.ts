@@ -81,7 +81,7 @@ export function keepBoxKeys(person: string, pair: BoxKeys): Promise<void> {
   return writePrivate(boxFile(person), keyJson(pair));
 }
 
-/** An X-Wing key made now, for a device not yet made (0778: a server device, named as it is added); kept by keepXwingKeys. */
+/** An X-Wing key made now, for a device not yet made (0779: a server device, named as it is added); kept by keepXwingKeys. */
 export const newXwingKeys = (): BoxKeys => xwingMake();
 
 /** An X-Wing key made before (newXwingKeys) kept beside `person`, as its box key is (keepBoxKeys). */

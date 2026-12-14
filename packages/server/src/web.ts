@@ -876,7 +876,7 @@ export class Web {
       const box = await this.o.serverDevices.deviceBox(person);
       const unlocked = await accounts.unlock(account, passkey.id, prf);
       const had = this.o.serverDevices.byPerson(person);
-      // Its X-Wing key too, where it is not made yet (0778): named by the identity kept here in the same act.
+      // Its X-Wing key too, where it is not made yet (0779): named by the identity kept here in the same act.
       const xwing = this.o.serverDevices.deviceXwing(person);
       const got = await accounts.vouchServerDevice(account, unlocked, async () => ({ key, box, ...xwing }), had ? await this.o.serverDevices.vouched(had.id) : null);
       const serverDevice = await this.o.serverDevices.approve(got.vouched, forServerDevice(got.you), got.xwing);

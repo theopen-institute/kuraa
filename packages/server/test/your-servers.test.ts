@@ -194,7 +194,7 @@ describe('your servers (0442)', () => {
     const vouched = await serverDevices.vouched(serverDevice.id);
     expect(vouched).toMatchObject({ id: ada.id, name: 'Ada' });
     expect(vouched!.held).toBeUndefined();
-    // Its X-Wing key named by her identity in the same act (0778), kept for it to say in each workspace.
+    // Its X-Wing key named by her identity in the same act (0779), kept for it to say in each workspace.
     const deviceDir = join(s.data, 'server-devices', serverDevice.id);
     const xwingPublic = (JSON.parse(readFileSync(join(deviceDir, 'xwing.json'), 'utf8')) as { publicKey: string }).publicKey;
     const named = readXwingStatement(JSON.parse(readFileSync(join(deviceDir, 'xwing-named.json'), 'utf8')));

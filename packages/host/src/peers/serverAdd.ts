@@ -279,7 +279,7 @@ export type AddRequest =
   | { t: 'set-for-people'; components: Record<string, ComponentSet>; limits: { workspaces: number | null; bytes: number | null }; as?: AsIdentity }
   // Made one of your devices (0702): the key it would sign with as you asked, then your identity's word for it given,
   // with your settings' store to take (0384); its answer a one-time link to make a passkey there, for your browsers. Its
-  // X-Wing key too, with its word for it (0778), named by your identity in the same act (`xwing`, the statement).
+  // X-Wing key too, with its word for it (0779), named by your identity in the same act (`xwing`, the statement).
   | { t: 'device-key'; as?: AsIdentity }
   | { t: 'device'; vouched: unknown; you?: unknown; xwing?: unknown; as?: AsIdentity }
   // Your server device opened by a device of yours, not a browser (0073, step 4b): its key as sealed to the asking

@@ -37,7 +37,7 @@ export interface ServerDeviceMaking {
   may(person: string): Promise<boolean>;
   /** The key it would sign with as theirs, and its box key (0702: named in their statement for it as a device). */
   keyFor(person: string): Promise<{ key: string; box: string; xwing?: string; xwingProof?: string }>;
-  /** Made, by their identity's word for its key; `xwing`, its X-Wing key as their identity named it in the same act (0778). */
+  /** Made, by their identity's word for its key; `xwing`, its X-Wing key as their identity named it in the same act (0779). */
   make(person: CheckedIdentity, vouched: unknown, you: unknown, xwing?: unknown): Promise<{ link: string; expires: number }>;
   /** Its key as sealed to a device of their person's, by its box key (0073, step 4b). */
   vaultFor(person: string, box: string): Promise<string | null>;

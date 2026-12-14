@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0755, 0777, 0702]
 ---
-# 0778 · An X-Wing key named as each device is added
+# 0779 · An X-Wing key named as each device is added
 
 **Status: built.**
 

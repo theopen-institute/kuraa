@@ -165,7 +165,7 @@ describe('the notes host (0601)', () => {
       bootstrap: testnet.bootstrap as never,
       ms: 20_000,
       respond: async (_kind, line) => {
-        // As a device, naming the box key its words carry (0702), and its X-Wing key in the same act (0778), as the holder does.
+        // As a device, naming the box key its words carry (0702), and its X-Wing key in the same act (0779), as the holder does.
         const r = readDeviceRequest(line);
         seen.asked = r;
         const xwing = r.xwing ? nameXwing(ada, r.signing, r.xwing.xwing, r.xwing.proof) : undefined;

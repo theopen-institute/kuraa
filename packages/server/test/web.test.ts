@@ -289,7 +289,7 @@ describe('a server’s web side (0170)', () => {
     expect(keyFile('signing.json')).toMatchObject({ publicKey: serverDeviceKey, keyStore: `seat/${serverDevice}/signing/${serverDeviceKey}` });
     expect(keyFile('signing.json').secretKey).toBeUndefined();
     expect(keyFile('box.json').secretKey).toBeUndefined();
-    // Its X-Wing key too, made with the others and named as it was made (0778): sealed as they are.
+    // Its X-Wing key too, made with the others and named as it was made (0779): sealed as they are.
     expect(keyFile('xwing.json').secretKey).toBeUndefined();
     expect(keyFile('xwing.json').keyStore).toMatch(new RegExp(`^seat/${serverDevice}/`));
     const devices = readdirSync(join(serverDeviceDir, 'devices'));
@@ -521,7 +521,7 @@ describe('a server keeping accounts (0611, 0643)', () => {
     expect(signedIn.status).toBe(200);
     expect(signedIn.body).toMatchObject({ state: 'account', name: 'Cy', credential: browser.passkeys.credentials[0]!.id.toString('base64url') });
     expect(mails.at(-1)!.subject).toBe('A browser signed in to your account on Test server');
-    // Its X-Wing key named by the identity the server keeps, in the same act that vouches for it (0778).
+    // Its X-Wing key named by the identity the server keeps, in the same act that vouches for it (0779).
     {
       const id = s.web!.serverDevices.byPerson(cy.id)!.id;
       const xwingPublic = (JSON.parse(readFileSync(join(s.data, 'server-devices', id, 'xwing.json'), 'utf8')) as { publicKey: string }).publicKey;

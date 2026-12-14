@@ -671,9 +671,19 @@ const newField = ref<HTMLInputElement | null>(null);
 const adding = ref<{ key: number; title: string; picture?: File }[]>([]);
 let addingKey = 0;
 let adds: Promise<unknown> = Promise.resolve();
-/** The field left: added, unless the window itself lost the focus (another app), the field then as it was. */
-function addOnLeave() {
-  if (document.hasFocus()) addItem();
+/**
+ * The field left by the person: added, Tab or a click to another box (the focus going there), or a click or tap anywhere
+ * else a moment before. Not where the window itself lost the focus (another app), nor where it was taken from the field
+ * with nothing done (0786: the page laid out again as a workspace's files arrive, the phone's keyboard then let down):
+ * the field then as it was, what was typed in it kept to go on with.
+ */
+let pressedAt = 0;
+const pressed = () => (pressedAt = performance.now());
+onMounted(() => document.addEventListener('pointerdown', pressed, true));
+onBeforeUnmount(() => document.removeEventListener('pointerdown', pressed, true));
+function addOnLeave(e: FocusEvent) {
+  if (!document.hasFocus()) return;
+  if (e.relatedTarget || performance.now() - pressedAt < 1000) addItem();
 }
 function addItem() {
   const title = newTitle.value.trim().replace(/\s+/g, ' ');

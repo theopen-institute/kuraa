@@ -72,7 +72,11 @@ export function useFolderViews(ctx: FolderViewsContext) {
     openTarget({ kind: 'page', page: key, arg }, { in: o.in ?? (o.keep ? 'tab' : 'here') });
     return true;
   }
-  /** A pane's page (0179), drawn anew only for another page, what it shows, or component: made once for each and kept. */
+  /**
+   * A pane's page (0179), drawn anew only for another page, what it shows, or component: made once for each and kept. A
+   * component by its contribution itself, the same until it is loaded again (0786): not by the list's entry for it, made
+   * anew each time the features in use are worked out again (the workspaces' list read each second as one is copied).
+   */
   const pageMounts = new Map<string, { entry: unknown; mount: (el: HTMLElement) => () => void }>();
   function pageMountOf(t: L.Tab | null): ((el: HTMLElement) => () => void) | null {
     if (t?.kind !== 'page') return null;
@@ -80,10 +84,10 @@ export function useFolderViews(ctx: FolderViewsContext) {
     if (!entry) return null;
     const id = `${t.page}|${JSON.stringify(t.arg)}`;
     const had = cachedMount(pageMounts, id);
-    if (had && had.entry === entry) return had.mount;
+    if (had && had.entry === entry.page) return had.mount;
     const arg = t.arg;
     const mount = (el: HTMLElement) => entry.page.mount(el, pageTab(navApp, navEvents, arg));
-    keepMount(pageMounts, id, { entry, mount });
+    keepMount(pageMounts, id, { entry: entry.page, mount });
     return mount;
   }
   function showFolder(folder: string, key?: string, how?: OpenIn): boolean {
@@ -205,7 +209,7 @@ export function useFolderViews(ctx: FolderViewsContext) {
     const entry = m ? fh.folderViews.value.find((v) => v.key === m.key) : undefined;
     return m && entry ? { ...m, entry } : null;
   });
-  /** A pane's folder view (0178), drawn anew only for another folder, view or component: made once for each and kept. */
+  /** A pane's folder view (0178), drawn anew only for another folder, view or component (its contribution, as a page's): made once for each and kept. */
   const folderMounts = new Map<string, { entry: unknown; mount: (el: HTMLElement) => () => void }>();
   function folderMountOf(t: L.Tab | null): ((el: HTMLElement) => () => void) | null {
     if (t?.kind !== 'folder') return null;
@@ -214,7 +218,7 @@ export function useFolderViews(ctx: FolderViewsContext) {
     const { folder, view: key, paths } = t;
     const id = `${key}|${folder}|${paths?.join('\n') ?? ''}`;
     const had = cachedMount(folderMounts, id);
-    if (had && had.entry === entry) return had.mount;
+    if (had && had.entry === entry.view) return had.mount;
     const mount = (el: HTMLElement) => entry.view.mount(el, folderTab(navApp, navEvents, {
       folder,
       key,
@@ -222,7 +226,7 @@ export function useFolderViews(ctx: FolderViewsContext) {
       views: () => (paths ? selectionViews() : offeredViews(folder)).map((v) => ({ key: v.key, label: v.view.label })),
       selection: paths ?? null,
     }));
-    keepMount(folderMounts, id, { entry, mount });
+    keepMount(folderMounts, id, { entry: entry.view, mount });
     return mount;
   }
 

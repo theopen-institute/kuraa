@@ -5,7 +5,7 @@ area: research
 # 0179 · An item of a reference library, whole, in the main area
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0185](0185-an-items-pdf-in-a-tab-of-its-own.md).
+> Changed by [0185](0185-an-items-pdf-in-a-tab-of-its-own.md) and [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md).
 <!-- /made -->
 
 **Status: built.** Clicking an item in the Library (the sidebar's view of your reference libraries,

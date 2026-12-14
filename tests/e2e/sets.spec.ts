@@ -512,6 +512,40 @@ test('documents added to a sorted set stay at its top, under the field, newest f
   await expect(page.locator('.sets-row.sets-fresh')).toHaveCount(0);
 });
 
+test('a title being typed in a set stays as files arrive and how components stand is said again, as a workspace is copied here (0786)', async ({ page }) => {
+  const folder = `copying-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n')).status).toBe(201);
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties: [] }) })).status).toBe(200);
+  // How components stand, said a little otherwise each time it is asked (asked again as the files change): the
+  // components in use worked out again, as when one comes on while a workspace is copied here.
+  let asked = 0;
+  await page.route((url) => url.pathname === '/api/features', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch();
+    const body = (await res.json()) as { features?: Record<string, unknown>[] };
+    if (!Array.isArray(body.features)) return route.fulfill({ response: res, json: body });
+    asked++;
+    await route.fulfill({ response: res, json: { ...body, features: body.features.map((f, n) => (n ? f : { ...f, asked })) } });
+  });
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect.poll(rowsIn(page)).toBe('milk.md');
+  const field = page.getByTestId('set-new');
+  await field.click();
+  await field.pressSequentially('Half a ti');
+  await field.evaluate((el) => ((el as HTMLInputElement & { marked?: boolean }).marked = true));
+  // Files arriving elsewhere in the workspace, as a copy brings them.
+  const from = asked;
+  for (let n = 0; n < 4; n++) expect((await doc(`arriving-${folder}/note-${n}.md`, `# Note ${n}\n`)).status).toBe(201);
+  await expect(page.getByTestId(`folder:arriving-${folder}`)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => asked, { timeout: 15_000 }).toBeGreaterThan(from);
+  // The same field, focused still, what was typed in it, nothing added.
+  expect(await field.evaluate((el) => !!(el as HTMLInputElement & { marked?: boolean }).marked)).toBe(true);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('Half a ti');
+  await expect.poll(rowsIn(page)).toBe('milk.md');
+});
+
 test('a row changed in a sorted set stays where it is, its change written, until the mouse leaves the list (0540, 0650)', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `held-${id}`;

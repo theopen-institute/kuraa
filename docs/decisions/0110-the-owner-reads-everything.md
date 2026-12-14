@@ -111,5 +111,8 @@ the model does not give them.
 
 - Later models of who controls a workspace: owned by a server, several owners, federated. With several
   owners, *the owner* here becomes the owners.
-- Servers that hold spaces without reading them: 0073.
-- The policy still names each space's audience to everyone in the workspace (0073's step 4).
+- Servers that hold spaces without reading them: 0073. *Done in [0073](0073-encrypted-spaces.md)* (step 4a: in a sealed workspace servers carry spaces
+  unopened; with [0757](0757-the-workspaces-own-history-sealed.md), the workspace's own history too).
+- The policy still names each space's audience to everyone in the workspace (0073's step 4). *Decided against: audiences
+  stay seen by members* ([0073](0073-encrypted-spaces.md), *Decided* 14): every device judges the policy, so hiding them would mean judging what
+  cannot be seen.

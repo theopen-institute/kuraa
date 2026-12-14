@@ -126,7 +126,8 @@ member could use them too.
   A server saying which types it merges, members merging the rest, is for when components come from
   third parties.
 - **Spaces a server holds without reading** ([0073](0073-encrypted-spaces.md)), for servers on
-  computers the owner does not control.
+  computers the owner does not control. *Done in [0073](0073-encrypted-spaces.md)* (step 4a; the workspace's own history too, by
+  [0757](0757-the-workspaces-own-history-sealed.md)).
 - **Measuring scale** (many workspaces, many members, the reconnecting after a nightly restart).
 - **A server's key shut out everywhere without it** (a key lost with its computer): owners block it
   one workspace at a time; `new-key --force` starts the server afresh.

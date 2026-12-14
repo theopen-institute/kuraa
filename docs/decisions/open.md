@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-249 not decided and 385 left for later, in 285 records.
+249 not decided and 380 left for later, in 284 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,8 +17,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 73
-- [Identity, keys and permissions](#identity-keys-and-permissions): 55
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
+- [Identity, keys and permissions](#identity-keys-and-permissions): 53
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
 - [How Kuraa is made](#how-kuraa-is-made): 30
@@ -1379,7 +1379,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0072-ranks-devices-and-changes-not-kept.md#not-yet)):
 
-- A server that puts changes in order (no timestamps yet); encryption (0073); cutoffs for spaces the remover cannot read (0066).
+- A server that puts changes in order (no timestamps yet).
+- Cutoffs for spaces the remover cannot read (0066).
 
 ### [0078](0078-restrictive-wins.md) Restrictive wins, clashes shown, workspaces from before founded again, and four features gone
 
@@ -1392,8 +1393,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not yet](0110-the-owner-reads-everything.md#not-yet)):
 
 - Later models of who controls a workspace: owned by a server, several owners, federated.
-- Servers that hold spaces without reading them: 0073.
-- The policy still names each space's audience to everyone in the workspace (0073's step 4).
 
 ### [0111](0111-people-first.md) People, each with a view of their own
 
@@ -1479,7 +1478,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0709-a-servers-keys-open-only-while-you-are-there.md#later)):
 
-- An ask from a device of yours opening its seat (0073's item 7), with sealing.
 - Setting up accounts from the app asking for the server's recovery key, rather than saying it is missing.
 
 ### [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) A device stated once and bound by number; server devices, one store each
@@ -1601,7 +1599,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0099-servers.md#not-yet)):
 
-- Holding spaces sealed (0073): a server holds a private space only by reading it.
 - Many workspaces on one server: each still keeps its topic on the DHT and its timers (a server watches no folder).
 
 ### [0112](0112-server-hardening.md) Servers, hardened: what a review found, and how each is fixed
@@ -1609,7 +1606,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0112-server-hardening.md#not-done)):
 
 - Third-party document types on a server: A server merges with the standard features; a document type members have and it lacks would be merged wrongly, its merges refused, and that work held up.
-- Spaces a server holds without reading (0073), for servers on computers the owner does not control.
 - Measuring scale (many workspaces, many members, the reconnecting after a nightly restart).
 - A server's key shut out everywhere without it (a key lost with its computer): owners block it one workspace at a time; `new-key --force` starts the server afresh.
 
@@ -1620,7 +1616,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Who a commit is by still depends on the route it came by: where no one known signed it (the bringing device's), and the server role is still a flag on the whole hub process.
 - Removal's quarantine is by time, not "until members hold everything it had": a member cannot yet tell that of a server's copy.
 - Scale: each workspace on a server has its own swarm and a full host.
-- One server for many owners, third-party document types on a server (0112), and spaces held sealed (0073): as before.
+- One server for many owners: and third-party document types on a server (0112): as before.
 
 ### [0170](0170-signing-in-to-a-server-from-a-browser.md) Signing in to a server from a browser
 
@@ -1731,12 +1727,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Servers paired for them: and a help link in Kuraa: 0697's fourth item.
 - A component a server sets that their Kuraa does not have: said nowhere; it could be offered for them to add.
 - Limits per person, not the same for all; and a limit on what is given (0698), not only what they hand it.
-
-### [0710](0710-work-on-your-server-runs-to-its-end.md) Work on your server runs to its end
-
-*Later* ([Later](0710-work-on-your-server-runs-to-its-end.md#later)):
-
-- An ask from a device of yours opening the seat (0073's item 7, its other half), with sealing.
 
 ### [0726](0726-workspaces-opened-in-turn.md) Workspaces opened in turn, the one asked for first
 

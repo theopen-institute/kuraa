@@ -14,7 +14,7 @@ export const settingsStrings = {
      * The welcome where this device keeps your work (0640): what Kuraa is, in place of a question asked by no one.
      * Your identity is made here as the welcome is saved (0637).
      */
-    welcomeAbout: 'Your writing is kept on this device. Kuraa syncs it directly with your other devices and with the people you share a workspace with. No account is needed: your identity is made here.',
+    welcomeAbout: 'Your writing is kept on this device. Kuraa syncs it directly with your other devices and with the people you share a workspace with. No account is needed: your identity key is made here.',
     /** Above your name, email and colour in the welcome (0640). */
     welcomeYou: 'How others see you',
     /** Your recovery key, made with your identity and on this device only (0577). */
@@ -51,9 +51,9 @@ export const settingsStrings = {
     haveKuraaAbout: 'With four words from it.',
     signInQuestion: 'Sign in from another device',
     useServer: 'Use a server account',
-    useServerAbout: 'With a passkey, on a server that keeps your identity.',
-    useServerHow: 'A server that offers accounts keeps your identity for you. Type its address: its page opens in your browser, where you sign in, or make an account, with a passkey.',
-    signInAbout: 'On the device holding your identity, open Settings › You › Add a device…, and type the four words shown here.',
+    useServerAbout: 'With a passkey, on a server that keeps your identity key.',
+    useServerHow: 'A server that offers accounts keeps your identity key for you. Type its address: its page opens in your browser, where you sign in, or make an account, with a passkey.',
+    signInAbout: 'On the device holding your identity key, open Settings › You › Add a device…, and type the four words shown here.',
     signingIn: 'Signing in…',
     signInNone: 'Nothing arrived that signs you in. Try again with new words.',
     newHere: 'I am new to Kuraa',
@@ -329,7 +329,7 @@ export const settingsStrings = {
       vouch: 'Devices said to be someone’s',
       signs: 'Keys the devices sign with',
       'revoke-key': 'Devices taken out',
-      'key-event': 'Changes to people’s identities',
+      'key-event': 'Changes to people’s identity keys',
       policy: 'Changes to people and permissions',
       base: 'Orders begun',
       link: 'Invite links',
@@ -337,7 +337,7 @@ export const settingsStrings = {
       secret: 'Keys made anew after a removal',
       rekey: 'Which of those keys counts',
       ack: 'Devices saying what they hold',
-      continues: 'Lost identities carried on',
+      continues: 'Lost identity keys carried on',
       founded: 'The workspace founded again',
     } as Record<string, string>,
     people: 'People and permissions',
@@ -402,7 +402,7 @@ export const settingsStrings = {
     workspaceMayNot: 'Only someone who may change the workspace’s settings turns its features on and off.',
     onlyEditor: 'The only editor in use: documents would have nothing to open them. Turn another on first.',
     /** A component the server keeping your identity set always on or off (0699). */
-    setByServer: (server: string) => `Set by ${server || 'the server keeping your identity'}, while it keeps your identity`,
+    setByServer: (server: string) => `Set by ${server || 'the server keeping your identity key'}, while it keeps your identity key`,
     /** A feature the workspace has on that this host lacks (0201). */
     featureMissing: 'On for this workspace, but this host doesn’t have it: it does nothing here.',
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */

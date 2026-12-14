@@ -876,7 +876,7 @@ test('you on this computer: made from your name, and said in each workspace that
     await expect.poll(said, { timeout: 15_000 }).toBe(true);
     await openSettings(app);
     await click(app, 'settings-tab-you');
-    await app.waitFor(inPage(`return ($t('you-here')?.textContent ?? '').includes('Your identity, Desk Top, is kept on');`));
+    await app.waitFor(inPage(`return ($t('you-here')?.textContent ?? '').includes('Your identity key, for Desk Top, is kept on');`));
   } finally {
     await app.quit();
   }

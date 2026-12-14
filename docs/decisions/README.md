@@ -695,7 +695,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0760](0760-the-recovery-key-said-under-your-identity.md) | The recovery key said under Your identity | done |
 | [0761](0761-a-recovery-key-of-fixed-length.md) | A recovery key of fixed length, and invite links written compactly | done |
 | [0767](0767-your-devices-each-a-view.md) | Your devices each a view, and one Move your identity… | done; changed by [0769](0769-your-identity-says-where-it-is-kept.md) |
-| [0769](0769-your-identity-says-where-it-is-kept.md) | Your identity says where it is kept; settings' heads simpler | done |
+| [0769](0769-your-identity-says-where-it-is-kept.md) | Your identity key, and where it is kept; settings' heads simpler | done |
 
 ## Hosts, hubs and servers
 

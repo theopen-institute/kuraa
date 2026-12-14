@@ -10,7 +10,7 @@ your name, email and cursor colour, kept on this device (not synced) and saved a
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
 your devices by name with **Remove…**, **Add a device…**
 (another computer or phone, or a browser on a server) under them, and **Sign out…** beside You's name, where the
-device keeps several people; then **Your identity**: what it is called and where it is kept
+device keeps several people; then **Your identity key**: whose it is and where it is kept
 ([0769](../decisions/0769-your-identity-says-where-it-is-kept.md)), your recovery key (while it is on this device only, a warning saying so, with **Save it…**,
 [0577](../decisions/0577-the-recovery-key-in-the-key-store.md), [0760](../decisions/0760-the-recovery-key-said-under-your-identity.md)), **Recovery options…**, a dialog asking what happened and doing it
 ([0759](../decisions/0759-recovery-options-asked-in-a-dialog.md)), and, folded, signing in here from another device (only on a device with no

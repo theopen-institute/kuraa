@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-249 not decided and 377 left for later, in 282 records.
+253 not decided and 377 left for later, in 283 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 73
-- [Identity, keys and permissions](#identity-keys-and-permissions): 47
+- [Identity, keys and permissions](#identity-keys-and-permissions): 51
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1550,6 +1550,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A device that no longer has the lost identity (all lost) carries nothing: there is nothing to carry from.
 - Found again is open to anyone with a copy but its owner (0738), so whether its owner is really lost rests on the person's word, as the button's question says.
+
+### [0753](0753-recovery-made-simple.md) Recovery made simple: one recovery, an heir for the owner, one way to start over
+
+*Not decided* ([Not decided](0753-recovery-made-simple.md#not-decided)):
+
+- Default heirs: the admins (proposed), or none until the owner names some: The admins cover every workspace with one without anyone doing anything, and they hold most of the owner's power already; none is safer but…
+- Whether a replaced owner's identity, itself stolen and with no recovery key, may keep taking the place back: Then the heir and whoever has the identity could take it in turn; the remedy proposed is the fork (Make…
+- Whether `succeed` should wait (an heir's taking counted only after a while, for the owner's devices to object): time is not judged in the policy's order, so this is proposed without; Take it back stands in for it.
+- Whether Make this copy my own… should keep the workspace's ID (as Found again alone does, 0740) or make a new one (as Open as my own does, 0696): one of the two would do for both.
 
 ## Hosts, hubs and servers
 

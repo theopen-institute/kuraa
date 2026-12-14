@@ -537,8 +537,6 @@ export function autoUpdate(o: {
   // Built without the release key (0052): any archive matching GitHub's checksum would be taken. Not unattended.
   if (!o.build.publicKey) return o.log('not updating itself: built without the release key, so an update could not be checked as the release’s');
   let ready: string | null = null;
-  // What an older version kept of a release it held for its protocol (0112, before 0284): nothing now.
-  rmSync(join(root, 'held'), { force: true });
   o.newer(() => void look());
   let looking = false;
   let lookedAt = 0;

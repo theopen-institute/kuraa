@@ -210,8 +210,6 @@ describe('a released server', () => {
 
   it('takes a release that changes how devices sync at once, as any other, and restarts to it at once (0284, 0477)', async () => {
     const root = installed();
-    // Left by a version that held such a release (0112, before 0284): let go of.
-    writeFileSync(join(root, 'held'), JSON.stringify({ version: '0.1.5', protocol: PROTOCOL + 1 }));
     // Its oldest above this one's: devices on this one will not sync with it, and it is taken all the same.
     const next = published('0.2.0', privateKey, PROTOCOL + 2, PROTOCOL + 1);
     let newer: (() => void) | null = null;
@@ -223,7 +221,6 @@ describe('a released server', () => {
       newer: (fn) => void (newer = fn), newerRelease: (fn) => void (release = fn),
       latest: async () => next.release, fetch: async (url) => next.files.get(url)!,
     });
-    expect(existsSync(join(root, 'held'))).toBe(false);
     release!('0.2.0');
     for (let i = 0; i < 50 && currentVersion(root) !== '0.2.0'; i++) await new Promise((r) => setTimeout(r, 20));
     expect(currentVersion(root)).toBe('0.2.0');

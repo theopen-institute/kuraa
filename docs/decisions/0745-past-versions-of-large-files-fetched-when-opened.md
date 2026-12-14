@@ -44,28 +44,33 @@ costs nothing, as now: the same bytes are the same blob.
 - **Current files fetched when opened too**: not now. The file list, search, renders, runs and status all expect the
   files on the disk, and what a fault could lose would no longer be only past versions.
 
-## Whole copies: the rules come first
+## Whole copies: the owner's to keep, each device's checks
 
-If every device let go, a version could be nowhere. These rules keep at least one whole copy of everything, and they
-are built before any device lets go of anything.
+If every device let go, a version could be nowhere. **Keeping a whole copy is the workspace owner's responsibility,
+not the policy's** (the owner, 2026-12-14: *"I think, for now, ensuring the existance of a full copy should be the
+owners responsibility, not something recorded in policy. … It seems simpler."*). Nothing in the policy names a
+device's choice or stops the last whole copy leaving. What each device can check by itself, it does, before it lets
+anything go.
 
-1. **A whole copy is named, signed, in the policy**: a device that keeps the whole history of the spaces it holds,
-   said by its person (0702, principle 5) or, for a server, by an admin. In a sealed workspace
-   ([0073](0073-encrypted-spaces.md)) a carrier of a space is a whole copy of it: its last snapshot is the space's
-   whole history.
-2. **No whole copy, no letting go.** A device lets go of a space's past versions only while the space has a whole copy.
-   Where it has none, the setting says so and is not offered.
+1. **A whole copy is a server that reads the workspace**: servers keep every version, and the policy already says
+   which keys are servers. In a sealed workspace ([0073](0073-encrypted-spaces.md)) no server reads, so a carrier of a
+   space is to be its whole copy (step 8); until then a sealed workspace has none.
+2. **No whole copy in reach, no letting go.** A device lets go of a space's past versions only when a whole copy has
+   just confirmed it holds them (3). Where the workspace has no server, the setting says that past versions are kept
+   on this device, and why.
 3. **Let go of version by version, each once a whole copy has confirmed it holds that version.** Not because the
    workspace has a server somewhere.
-4. **The last whole copy cannot stop being one** (switched off, removed, its server taken out of the workspace) while
-   devices rely on it, unless another whole copy has confirmed it holds everything. As with [0723](0723-devices-confirmed-one-by-one-never-removed-by-default.md),
-   nothing is lost by default.
+4. **The last whole copy is the owner's to keep.** Taking a server out of a workspace, or switching it off for good,
+   is not stopped. Where devices have let versions go, those versions are then wherever another whole copy or a device
+   that never let them go has them. *Was: the last whole copy kept by the policy while devices relied on it; set aside
+   by the owner for now (*Not decided*).*
 5. **Whole copies show that they hold what they say.** Before letting a version go, a device works out a few answers
    to challenges about it (a hash of a random word and the version), and keeps them. Now and then it asks a whole copy
    one of them. A whole copy that answers wrongly, or not at all, is said to the workspace's Health
-   ([0744](0744-a-workspaces-health-in-settings-workspace.md)), and the devices stop relying on it.
-6. **If a space is left with no whole copy**, the devices that let go of its versions fetch them back while any device
-   still has them. Where there is no room, they say so.
+   ([0744](0744-a-workspaces-health-in-settings-workspace.md)), and the device fetches back what it let go of while it
+   can.
+6. **When a device finds no whole copy any more** (the workspace has no server), it fetches back what it let go of
+   from any device that still has it. Where there is no room, it says so.
 7. **Sealed spaces: a snapshot only from a whole history.** A device that let go of versions never writes a snapshot,
    and a log clears its older packs only after a snapshot that is whole (0073, 3c).
 8. **A fetch is checked as a pack is** ([0227](0227-libgit2-in-the-host.md), [0071](0071-network-review.md): nothing
@@ -149,8 +154,8 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
      `prove` answers a challenge without sending; each given only where a branch of the space the asker may read
      reaches the commit and its tree has that version at that path. Served only by a whole copy. The node says where
      its workspace's versions come from (`setVersionSource`), its linked whole copies in turn.
-   - **5b.** A computer named a whole copy by its person, and the last whole copy kept (rules 1 and 4): an operation of
-     the policy's own.
+   - **5b.** *Dropped:* a computer named a whole copy by its person, and the last whole copy kept by the policy. The
+     owner keeps a whole copy (*Whole copies*).
 6. **Letting go**: housekeeping, git's own turned off, packs that leave those versions out, a thin pack asked for
    again whole.
 7. **The setting.**
@@ -161,8 +166,11 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
 
 - **The default.** Recommended: *fetched when opened* on every device of a workspace that has a whole copy, so a
   workspace stays light without anyone choosing it; whole copies keep everything.
-- **How many whole copies.** Recommended: one is needed before any device lets go, and Health says so when a
-  workspace has fewer than two.
+- **How many whole copies.** The owner's to keep (*Whole copies*). Recommended: the owner's Health says when the
+  workspace has no server, or one, while past versions are let go of on this device.
+- **A computer as a whole copy, and the last one kept by the policy.** Set aside by the owner for now: a choice of each
+  device's in the policy, signed by its person, would name computers that keep everything, and let the policy refuse
+  to take out the last whole copy while devices rely on it.
 - **How long a fetched version is kept.** Recommended: until housekeeping after 30 days without its being opened.
 - **The online copy as a whole copy.** A git server cannot confirm a version or answer a challenge, and whether
   libgit2 can fetch one blob by id from it was not tried. Recommended: not a whole copy. Whole copies are Kuraa devices

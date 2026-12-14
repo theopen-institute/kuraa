@@ -257,6 +257,18 @@ export const settingsStrings = {
     recordCount: message('{count, plural, one {# record} other {# records}}', 'count'),
   }, 'diskUse'),
 
+  /** Settings › Host, beside Disk use (0745): past versions of large files kept on this device, or fetched when opened. */
+  pastVersions: messages('core', {
+    legend: 'Past versions of large files',
+    hint: 'Earlier versions of files of 1 MB or more, such as PDFs and pictures. Fetched when opened, this device keeps only those a server that keeps the whole history has shown it holds, and fetches one back when you open it. Your files as they are now, and the history itself, always stay here.',
+    kept: 'Kept on this device',
+    fetched: 'Fetched when opened',
+    letGo: message('{name}: {count, plural, one {# past version} other {# past versions}} ({size}) fetched when opened', 'name', 'count', 'size'),
+    noWholeCopy: message('{name}: no server that keeps its whole history is reached, so its past versions stay here', 'name'),
+    comingBack: message('{name}: {count, plural, one {# past version} other {# past versions}} ({size}) being fetched back', 'name', 'count', 'size'),
+    failed: message('Could not change it: {why}', 'why'),
+  }, 'pastVersions'),
+
   /** Settings › Workspace, Health (0744): how the workspace stands, quiet when all is well; its owner's and admins'. */
   health: messages('core', {
     legend: 'Health',

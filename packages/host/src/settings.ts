@@ -94,6 +94,12 @@ export interface Settings {
    * /hub/api/device-slots).
    */
   deviceSlots: Record<string, string>;
+  /**
+   * Past versions of large files (0745): kept on this device (the default), or fetched when opened, let go of where a
+   * whole copy proves it holds them. One for all the device's workspaces. Kept as `saveBattery` is (PUT
+   * /hub/api/past-versions): changed at once, nothing opened again.
+   */
+  pastVersions: 'kept' | 'fetched';
 }
 
 /** What GET /hub/api/settings answers: what the Preferences dialog shows. */
@@ -131,7 +137,7 @@ export const DEFAULT_SETTINGS: Settings = {
   runCode: true, environment: null, rImages: [], memory: null, cpus: null, disk: null,
   allowWrite: false, allowNetwork: false, allowInstalls: true, renderWhereCodeRuns: false, runFor: 'nobody', renderFor: 'own', dataDir: null,
   saveSeconds: null, versionSeconds: null, workspaces: null, gitProgram: true, deviceName: null,
-  saveBattery: 'system', saveData: 'system', deviceFeatures: {}, deviceSlots: {},
+  saveBattery: 'system', saveData: 'system', deviceFeatures: {}, deviceSlots: {}, pastVersions: 'kept',
 };
 
 /** What packages and tools put in the data folder (runner.ts, tools.ts): a folder holding only these is one. */
@@ -211,6 +217,7 @@ function settingsSchema(strict: boolean) {
     ),
     // Each a device's slot and what is chosen for it; anything else passed over.
     deviceSlots: z.preprocess((v) => slotChoicesOf(v, isDeviceSlot), z.record(z.string(), z.string())),
+    pastVersions: field(z.enum(['kept', 'fetched']), DEFAULT_SETTINGS.pastVersions).optional().transform((v) => v ?? DEFAULT_SETTINGS.pastVersions),
   }));
 }
 const STRICT = settingsSchema(true);

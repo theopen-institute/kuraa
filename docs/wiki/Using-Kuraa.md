@@ -34,7 +34,12 @@ A flag given at start wins over its setting, and the window says so. The desktop
 At its foot, **Disk use**, for the host's owner: what each workspace takes on this computer's disk, its folder (with how
 many files), its history (with how many versions) and Kuraa's records for it (with how many records), the whole, and how
 much is free on the disk; added up from the disk each time Settings opens
-([0742](../decisions/0742-disk-use-in-settings-host.md)).
+([0742](../decisions/0742-disk-use-in-settings-host.md)). Above it, **Past versions of large files**: *kept on this
+device* (the default), or *fetched when opened*. Fetched when opened, the device lets go of earlier versions of files of
+1 MB or more once a server that keeps the workspace's whole history has shown it holds them, and fetches one back when
+it is opened; the files as they are now, and the history itself, always stay. Changed back to *kept*, it fetches them
+all back. A workspace with no such server reached keeps its past versions, and says so
+([0745](../decisions/0745-past-versions-of-large-files-fetched-when-opened.md)).
 
 ## Writing
 

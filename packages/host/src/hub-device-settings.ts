@@ -13,6 +13,15 @@ import type { SerialQueue } from './serial.js';
 import type { HubOptions } from './hub.js';
 import type { KeptHost } from './index.js';
 import type { YouKeeper } from './youStore.js';
+import { letGoListFor, setPastVersionsFetched, versionSourceFor } from './letGo.js';
+
+/** Past versions of large files on this device (0745), as Settings › Host shows them. */
+export interface PastVersions {
+  /** Fetched when opened (let go of where a whole copy proves it holds them); else kept on this device. */
+  fetched: boolean;
+  /** Each workspace open: whether a whole copy of it is reached now, and what this device let go of. */
+  workspaces: { id: string; name: string; wholeCopy: boolean; versions: number; bytes: number }[];
+}
 
 /** What a device's settings are given of the hub that keeps them. */
 export interface DeviceSettingsPort {
@@ -31,7 +40,30 @@ export interface DeviceSettingsPort {
 }
 
 export class DeviceSettings {
-  constructor(private readonly p: DeviceSettingsPort) {}
+  constructor(private readonly p: DeviceSettingsPort) {
+    setPastVersionsFetched(p.o.settings?.current.pastVersions === 'fetched');
+  }
+
+  /** Past versions of large files (0745): the device's choice, and how each workspace open stands. */
+  async pastVersions(): Promise<PastVersions> {
+    const workspaces: PastVersions['workspaces'] = [];
+    for (const [id, { host }] of this.p.hosts) {
+      const all = await letGoListFor(await host.git.gitDir()).entries().catch(() => []);
+      workspaces.push({ id, name: host.name, wholeCopy: versionSourceFor(host.dir) !== null, versions: all.length, bytes: all.reduce((n, [, item]) => n + item.size, 0) });
+    }
+    return { fetched: this.p.o.settings?.current.pastVersions === 'fetched', workspaces };
+  }
+
+  /** Change it (0745): kept at once, nothing opened again; each workspace's keeping told, to let go or fetch back. */
+  async setPastVersions(given: unknown): Promise<PastVersions> {
+    if (!this.p.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
+    const parsed = z.object({ fetched: z.boolean() }).safeParse(given);
+    if (!parsed.success) throw new HttpError(400, 'Past versions are fetched when opened (true) or kept on this device (false).');
+    const store = this.p.o.settings;
+    await this.p.serial(() => store.save({ ...store.saved, pastVersions: parsed.data.fetched ? 'fetched' : 'kept' }));
+    setPastVersionsFetched(parsed.data.fetched);
+    return this.pastVersions();
+  }
 
   /**
    * This device's name (0332): as its person gave it, and whether they have (else what its workspaces call it, from the

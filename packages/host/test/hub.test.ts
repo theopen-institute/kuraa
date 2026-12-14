@@ -9,6 +9,7 @@ import { basename, dirname, join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { pastVersionsFetched } from '../src/letGo.js';
 import { connectHeadless } from '@kuraa-writer/session-prosemirror/testing';
 import { EMPTY_TOKEN, Hub, OWNER_OFF, SettingsStore, slugOf, startHost, startHub, withFormats, type RunningHost, type RunningHub } from './kuraa-host.js';
 import { isLoopback } from '../src/hub.js';
@@ -619,6 +620,29 @@ describe('a hub', () => {
     expect(h.hub.hostOf('thesis')!.host.budget.budget()).toEqual({ battery: 'save', data: 'save', online: true });
     await call(h, '/hub/api/saving', { method: 'PUT', body: JSON.stringify({ saveBattery: 'never', saveData: 'system' }) });
     expect(h.hub.hostOf('thesis')!.host.budget.budget()).toEqual({ battery: 'spend', data: 'spend', online: true });
+  });
+
+  it('keeps past versions as its owner chooses, at once and apart from the settings that open workspaces again (0745)', async () => {
+    const root = temp('kuraa-hub-past-');
+    const settings = join(temp('kuraa-hub-past-settings-'), 'settings.json');
+    const h = await startHub({ root, settings: new SettingsStore(settings), hosts: { timings: FAST } });
+    running.push(h);
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
+    const past = async () => (await (await call(h, '/hub/api/past-versions')).json()) as { fetched: boolean; workspaces: unknown[] };
+    // Kept here by default; a workspace with no server reached, nothing let go of.
+    expect(await past()).toEqual({ fetched: false, workspaces: [{ id: 'thesis', name: 'Thesis', wholeCopy: false, versions: 0, bytes: 0 }] });
+    expect(pastVersionsFetched()).toBe(false);
+    const view = (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown> };
+    const put = await call(h, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: true }) });
+    expect(((await put.json()) as { fetched: boolean }).fetched).toBe(true);
+    expect(pastVersionsFetched()).toBe(true);
+    expect(JSON.parse(readFileSync(settings, 'utf8'))).toMatchObject({ pastVersions: 'fetched' });
+    // The rest of the settings saved as the page had them: this one not undone.
+    await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, saveSeconds: 30 }) });
+    expect((await past()).fetched).toBe(true);
+    expect((await call(h, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: 'yes' }) })).status).toBe(400);
+    await call(h, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: false }) });
+    expect(pastVersionsFetched()).toBe(false);
   });
 
   it('joins a workspace from an invite link, as a device that syncs, called what it calls itself; a rename on either reaches the other', async () => {

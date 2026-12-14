@@ -170,10 +170,19 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
      listed taken away. Versions only a merge brought are kept. Every repository the host opens fetches first
      (`repositoryAt`, its repositories for merging too); a device whose list is there tidies, fetches and serves by
      Kuraa's own.
-   - **6b.** The round started by housekeeping where the device's setting says (with step 7); challenges asked now
-     and then, a wrong answer said to Health and what was let go of fetched back; fetched back too when no whole copy
-     is left (*Whole copies* 5, 6).
-7. **The setting.**
+   - **6b.** *Built*, but for Health. Each workspace's node keeps its past versions as the setting says
+     (`PastVersionsKeeping`): ten minutes after it starts, every six hours, and a minute after the setting changes.
+     Fetched when opened: two versions let go of asked of the whole copies by their next challenge, then a round. A
+     wrong answer, or none from a whole copy that is reached, is said in the log (*not yet to Health*) and everything
+     let go of fetched back. Kept: everything let go of fetched back, a batch of about 64 MB at a time, each checked
+     against its id; the list's file goes with its last version, and the device is as one that never let go.
+     Nothing where no whole copy is reached: *fetched back from any device that still has it* (*Whole copies* 6) is
+     not built, as only whole copies serve past versions.
+7. **The setting.** *Built.* Settings › Host, above *Disk use*: *Past versions of large files*, kept on this device
+   or fetched when opened (`pastVersions` in the hub's settings, kept at once by `PUT /hub/api/past-versions`, nothing
+   opened again), and under it each workspace where there is something to say: what was let go of, a workspace with
+   no whole copy reached, or what is being fetched back. *Kept on this device* is the default until the default is
+   decided (*Not decided*).
 8. **Sealed spaces**: carriers as whole copies, a fetch through a snapshot's blocks (*Not decided*), and snapshots only
    from whole histories. Built with 0073's steps.
 

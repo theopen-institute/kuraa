@@ -188,7 +188,7 @@ out of files. Now:
   yet tell that of a server's copy.
 - **Scale**: each workspace on a server has its own swarm and a full host. A server waking a workspace
   when a member connects, and one presence for all, are for when servers hold many.
-- **One server for many owners**, **third-party document types on a server** (0112), and **spaces held
-  sealed** (0073): as before.
+- **One server for many owners** and **third-party document types on a server** (0112): as before.
+- **Spaces held sealed** (0073): as before. *Done in [0073](0073-encrypted-spaces.md)* (step 4a).
 - The release workflow's new check is proven only by the next release (it was run here on archives
   made as the build makes them, the right key passing and another refused). *Done: run in every release since (`.github/workflows/release.yml`, Check the archives).*

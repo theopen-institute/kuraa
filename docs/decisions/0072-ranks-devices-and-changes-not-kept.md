@@ -143,5 +143,7 @@ and nothing is put in order.
 
 ## Not yet
 
-A server that puts changes in order (no timestamps yet); encryption (0073); cutoffs for spaces the
-remover cannot read (0066).
+- A server that puts changes in order (no timestamps yet).
+- Encryption (0073). *Done in [0073](0073-encrypted-spaces.md)* (spaces sealed for their readers; the workspace's own
+  history by [0757](0757-the-workspaces-own-history-sealed.md)).
+- Cutoffs for spaces the remover cannot read (0066).

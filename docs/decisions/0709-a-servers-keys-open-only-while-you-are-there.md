@@ -139,6 +139,7 @@ while you are away.
 
 ## Later
 
-- An ask from a device of yours opening its seat (0073's item 7), with sealing.
+- An ask from a device of yours opening its seat (0073's item 7), with sealing. *Done in [0073](0073-encrypted-spaces.md)* (step 4b: the device ask,
+  the server device's vault sealed to its person's devices).
 - Work started on a seat run to its end, at most a day (0073's item 7, its other half). *Done in [0710](0710-work-on-your-server-runs-to-its-end.md).*
 - Setting up accounts from the app asking for the server's recovery key, rather than saying it is missing.

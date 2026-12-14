@@ -44,4 +44,5 @@ before 0709; since 0709 a stopped seat cannot start again until you sign in, so 
 
 ## Later
 
-- An ask from a device of yours opening the seat (0073's item 7, its other half), with sealing.
+- An ask from a device of yours opening the seat (0073's item 7, its other half), with sealing. *Done in [0073](0073-encrypted-spaces.md)* (step 4b:
+  the device ask, and work waiting for your server device opening it).

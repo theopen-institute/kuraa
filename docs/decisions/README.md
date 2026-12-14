@@ -188,7 +188,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0129](0129-a-comment-is-a-bubble-in-its-makers-colour.md) | A comment's mark is a bubble, in its maker's colour | done |
 | [0133](0133-inline-comments.md) | Inline comments: a discussion in the text, after its block | done |
 | [0177](0177-reference-libraries.md) | Reference libraries | done; changed by [0191](0191-outside-data-viewed-copied-or-linked.md), [0195](0195-the-workspaces-own-bibliography.md), [0239](0239-an-items-notes-as-rows.md), [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md) |
-| [0179](0179-an-item-whole-in-the-main-area.md) | An item of a reference library, whole, in the main area | done; changed by [0185](0185-an-items-pdf-in-a-tab-of-its-own.md), [0784](0784-a-folder-view-kept-as-the-workspaces-list-is-read.md) |
+| [0179](0179-an-item-whole-in-the-main-area.md) | An item of a reference library, whole, in the main area | done; changed by [0185](0185-an-items-pdf-in-a-tab-of-its-own.md), [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md) |
 | [0181](0181-devices.md) | Devices: what a person carries, reached with their own pairing; reMarkable the first | done; changed by [0191](0191-outside-data-viewed-copied-or-linked.md), [0233](0233-the-devices-view-is-for-browsing.md), [0245](0245-new-majors-of-the-contracts.md), [0252](0252-a-tablets-pages-written-from-kuraa.md), [0277](0277-rmapi-js-15-on-its-rust-core.md), [0390](0390-folders-and-trash-on-a-tablet.md), [0569](0569-a-notebook-brought-in-from-devices-only.md) |
 | [0191](0191-outside-data-viewed-copied-or-linked.md) | Outside data: viewed there, copied, or linked | done; changed by [0233](0233-the-devices-view-is-for-browsing.md), [0252](0252-a-tablets-pages-written-from-kuraa.md), [0465](0465-a-tablets-folder-linked-whole.md) |
 | [0195](0195-the-workspaces-own-bibliography.md) | The workspace's own bibliography | done |
@@ -285,7 +285,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0169](0169-settings-say-whose-and-where.md) | Settings say whose they are and where they are kept, plainly | done; changed by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), [0230](0230-workspace-settings-tidied.md), [0772](0772-your-identity-says-where-it-is-kept.md) |
 | [0175](0175-sort-in-a-sets-toolbar.md) | Sort in a set's toolbar | done; changed by [0535](0535-a-sets-toolbar-drops-down.md) |
 | [0176](0176-the-sidebars-strip-of-views.md) | The sidebar's strip of views | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
-| [0178](0178-panes-and-tabs.md) | Panes and tabs | done; changed by [0184](0184-tabs-only-when-there-are-several.md), [0192](0192-one-page-tabs-and-beside.md), [0784](0784-a-folder-view-kept-as-the-workspaces-list-is-read.md) |
+| [0178](0178-panes-and-tabs.md) | Panes and tabs | done; changed by [0184](0184-tabs-only-when-there-are-several.md), [0192](0192-one-page-tabs-and-beside.md), [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md) |
 | [0180](0180-the-sidebar-put-away-to-its-strip.md) | The sidebar put away to its strip | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
 | [0183](0183-settings-opened-at-a-place.md) | Settings opened at a place | done |
 | [0184](0184-tabs-only-when-there-are-several.md) | Tabs only when there are several | done; changed by [0192](0192-one-page-tabs-and-beside.md) |
@@ -415,7 +415,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0768](0768-show-in-finder.md) | Show in Finder, from the file list's menu | done |
 | [0770](0770-no-settings-in-the-workspace-menu.md) | No Settings in the workspace's menu | done |
 | [0780](0780-a-testers-third-round-small-faults.md) | A tester's third round: the small faults | done |
-| [0784](0784-a-folder-view-kept-as-the-workspaces-list-is-read.md) | A folder view kept as the workspaces' list is read again | done |
+| [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md) | A folder view kept as the workspaces' list is read again | done |
 
 ## Rendering, export and publishing
 

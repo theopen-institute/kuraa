@@ -74,7 +74,7 @@ export function useFolderViews(ctx: FolderViewsContext) {
   }
   /**
    * A pane's page (0179), drawn anew only for another page, what it shows, or component: made once for each and kept. A
-   * component by its contribution itself, the same until it is loaded again (0784): not by the list's entry for it, made
+   * component by its contribution itself, the same until it is loaded again (0786): not by the list's entry for it, made
    * anew each time the features in use are worked out again (the workspaces' list read each second as one is copied).
    */
   const pageMounts = new Map<string, { entry: unknown; mount: (el: HTMLElement) => () => void }>();

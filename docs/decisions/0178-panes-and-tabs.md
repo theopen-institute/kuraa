@@ -5,7 +5,7 @@ area: interface
 # 0178 · Panes and tabs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0184](0184-tabs-only-when-there-are-several.md), [0192](0192-one-page-tabs-and-beside.md) and [0784](0784-a-folder-view-kept-as-the-workspaces-list-is-read.md).
+> Changed by [0184](0184-tabs-only-when-there-are-several.md), [0192](0192-one-page-tabs-and-beside.md) and [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md).
 <!-- /made -->
 
 **Status: built** (its tabs drawn only while there are several: [0184](0184-tabs-only-when-there-are-several.md); revised by [0192](0192-one-page-tabs-and-beside.md): no preview tabs, a click in place of what a tab shows with Back to go back, ⌘-click a tab, ⌥-click beside, two panes side by side in the UI, the tree kept). The main area is **panes**, split as people like, side by side and one over the other, each with

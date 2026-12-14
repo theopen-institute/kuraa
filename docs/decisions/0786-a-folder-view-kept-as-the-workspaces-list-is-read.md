@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0178, 0179]
 ---
-# 0784 · A folder view kept as the workspaces' list is read again
+# 0786 · A folder view kept as the workspaces' list is read again
 
 **Status: asked for by the owner (2026-12-14), from a tester's report; built.** On an iPhone, as a workspace was
 being copied here (restored), a tester typing a new document's title in a document set saw the keyboard *"keep going

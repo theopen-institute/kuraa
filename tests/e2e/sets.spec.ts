@@ -512,7 +512,7 @@ test('documents added to a sorted set stay at its top, under the field, newest f
   await expect(page.locator('.sets-row.sets-fresh')).toHaveCount(0);
 });
 
-test('a title being typed in a set stays as files arrive and how components stand is said again, as a workspace is copied here (0784)', async ({ page }) => {
+test('a title being typed in a set stays as files arrive and how components stand is said again, as a workspace is copied here (0786)', async ({ page }) => {
   const folder = `copying-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n')).status).toBe(201);
   expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties: [] }) })).status).toBe(200);

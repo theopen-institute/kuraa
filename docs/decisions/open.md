@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-250 not decided and 374 left for later, in 281 records.
+248 not decided and 376 left for later, in 281 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -1365,15 +1365,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0744-a-workspaces-health-in-settings-workspace.md#not-decided)):
 
-- Where the part goes: first in Settings › Workspace (recommended: how it stands, before who is in it), or after the slot choices, before Send a copy.
-- Who sees it: everyone in the workspace (recommended: the facts are theirs already), or its owner and admins alone.
-- How fast is coming fast: the numbers in 4 are a start, to be set once real workspaces have been counted.
+- How fast is unusually fast: the numbers in 5 are a start (more than a few `base` records a day; a day with more records than the week before), to be set once the owner's workspaces have been counted.
 
 *Later* ([Later](0744-a-workspaces-health-in-settings-workspace.md#later)):
 
-- The sync light warning of records coming fast, as it warns of a sync failing.
+- Health and How it is kept for everyone in the workspace, not its owner and admins alone.
+- How much each device has sent and taken while syncing: nothing counts it now.
+- The sync light warning of records growing unusually fast, as it warns of a sync failing.
 - Which files make a large history large, and a way to make it smaller (0742's Later).
-- The same health for each workspace a server holds, in the server's settings, for its owner (0638).
+- The same for each workspace a server holds, in the server's settings, for its owner (0638).
 
 ## Identity, keys and permissions
 

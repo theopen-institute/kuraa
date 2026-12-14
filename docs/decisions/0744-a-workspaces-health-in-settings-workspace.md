@@ -45,59 +45,90 @@ What no one can see without reading the files:
 
 ## What is proposed
 
-1. **A part of Settings › Workspace, *Health***, its first: how the workspace stands, before its people. A part, not a
-   section ([0722](0722-settings-in-parts-under-headings.md)); nothing moved out of the parts it is in now.
-2. **Quiet when all is well**: one line, as the sync icon says nothing when there is nothing to say
-   ([0279](0279-the-sync-icon-only-when-it-has-something-to-say.md)). For example: *All well · 5 devices, 4 up to date ·
-   212 records, all settled · 1,840 versions.*
-3. **A line for each thing wrong**, in words, each going to where it is told in full (a device's row, Clashes, a
-   removal's view): Health gathers, it does not say twice. The lines, from facts the client already reads (`peers`,
-   `rules`, the online copies), except where said:
+The owner's answers (2026-12-14): in Settings › Workspace; for the workspace's owner and admins, for now. Asked too:
+*"In addition to problem diagnoses, I want stats displayed so users have a better understanding of the underpinnings
+of their system."* So two parts, one saying what is wrong, the other what the workspace is made of.
+
+1. **Two parts of Settings › Workspace** ([0722](0722-settings-in-parts-under-headings.md): parts, not a section;
+   nothing moved out of the parts it is in now):
+   - ***Health***, its first: how the workspace stands, before its people. Short, as it is quiet when all is well.
+   - ***How it is kept***, after the slot choices, before *Send a copy*: what it is made of, layer by layer. Longer, so
+     not where it would push People down.
+2. **For the workspace's owner and admins, for now**: those who can do something about what Health says. What may be
+   done about a line stays where it is, for whoever may do it: Found again…, a device removed, a clash made again.
+   Opening it to everyone in the workspace is for later (the facts are theirs already: each device holds the records
+   and the history).
+3. **Read as the section opens, never kept**, as 0742's disk use is: one new call, `GET /api/health` (the workspace's,
+   not the hub's, owner and admins alone), for what the client cannot read already. Nothing is logged, watched or
+   notified: the sync light stays what warns.
+
+### Health: what is wrong
+
+4. **Quiet when all is well**: one line, as the sync icon says nothing when there is nothing to say
+   ([0279](0279-the-sync-icon-only-when-it-has-something-to-say.md)). For example: *All well · 4 of 5 devices up to
+   date · all changes to who is in it settled.*
+5. **A line for each thing wrong**, in words, each going to where it is told in full (a device's row, Clashes, a
+   removal's view): Health gathers, it does not say twice. From facts the client already reads (`peers`, `rules`, the
+   online copies), except where said:
    - **Started and settled**: waiting for its owner; changes to who is in it not settled since a time, stopped for good,
      or held back (0733).
-   - **Devices**: how many of how many hold the latest; each behind for longer than People already counts as long (ten minutes, `LONG_BEHIND_MS`); each on a
-     Kuraa that does not sync with this one; and **the releases**, where they differ: *2 devices run 0.28, the rest 0.29*,
-     the devices named under it.
+   - **Devices**: each behind for longer than People already counts as long (ten minutes, `LONG_BEHIND_MS`); each on a
+     Kuraa that does not sync with this one.
    - **Servers**: not holding your latest work, low on space, not fetched lately.
    - **Online copies**: failing, with their first line.
    - **Changes that did not count**: how many, lately.
    - **Removals** waiting on someone's confirmation; **records too large** to be taken; **no contact** since a time.
-   - **Records** (new): see 4.
-   - **History** (new): its versions; and its bytes, for the host's owner alone, as in 0742.
-4. **The records, by kind**, folded under their line (*212 records · 3 lately · details*): for each kind (people's
-   devices `signs`/`vouch`, the policy's changes, the base, links, secrets, removals), how many this device holds, how
-   many are in the base's order, and how many came in the last day and week. Two warnings, each a line of its own above
-   the fold:
-   - **Coming fast**: more `base` records in a day than a base begun again by itself may make (0733: three an hour, so
-     more than a handful a day is a loop or a fault), or more records of any kind in a day than in the week before it.
-   - **Said again**: records in the base's order that say what an earlier record by the same maker said, but for when
-     it was made. These are kept forever and synced to every device, so each says *a fault in Kuraa, not anything you
-     did*, and is worth reporting.
-5. **For everyone in the workspace**, as the facts are theirs already (each device holds the records and the history).
-   What may be done about a line stays where it is, for whoever may do it: Found again…, a device removed, a clash made
-   again.
-6. **Read as the section opens, never kept**, as 0742's disk use is: one new call, `GET /api/health` (the workspace's,
-   not the hub's), for what the client cannot read already (the records counted, the history's versions, its bytes
-   where the host's owner asks). Nothing is logged, watched or notified: the sync light stays what warns, and Health is
-   what tells you more when you look.
+   - **Records growing unusually fast** (new, from `/api/health`): more `base` records in a day than a workspace makes
+     when something has gone wrong and it begins its order again (0733 lets it do so at most three times an hour, so
+     more than a few a day means it is doing so over and over); or more records of any kind in a day than in the whole
+     week before. Either is a fault to look into, as records are kept for good and carried to every device.
+   - **Records said again** (new, from `/api/health`): records in the base's order that say what an earlier record by
+     the same device said, but for when it was made. The line says *a fault in Kuraa, not anything you did*, worth
+     reporting.
+
+### How it is kept: what it is made of
+
+6. **A block for each layer Kuraa keeps a workspace in**, in the order they build on each other, each opening with one
+   plain sentence saying what that layer is, then its numbers, each with a HelpTip saying what it counts. What runs
+   long (a list by person, by kind) is folded under the line that sums it, so the part stays within a window's height.
+   - **Files**: *the workspace's folder, as you see it on the disk.* How many documents, how many other files (pictures,
+     PDFs, data), their size; folded: the five largest.
+   - **History**: *every version of every file, kept beside the folder, so nothing saved is lost.* How many versions,
+     since when, how many in the last week; folded: how many by each person. Its size, for the host's owner alone (as
+     in 0742).
+   - **Records**: *signed statements of who is in the workspace, which devices are theirs, and what each may do, kept
+     by every device and put in one order everyone agrees on.* How many, and how many of them settled; when the order
+     began, and how often it has begun again; folded: by kind, in words (*devices said to be someone's*, *changes to
+     people and permissions*, *the order's own records*, *invite links*, *keys made anew after a removal*), each with how
+     many this device holds and how many came in the last week.
+   - **People and permissions**: *who is in it, and the rules that say what they may change and read.* How many people
+     (owner, admins, members), their devices, the servers; how many groups, rules and private files.
+   - **Sync**: *how changes travel: from device to device directly, and to any server or online copy.* How many devices
+     are connected now and how (on the same network, over the internet, through a relay); this computer's network as it
+     finds it (0053); each online copy and when it last took changes. Folded: each device and when it last synced, and
+     **the releases they run**, side by side (*3 devices run 0.29, 2 run 0.28*): who will stop syncing at the next
+     break, before it comes.
 
 ## Steps
 
-1. The host's `GET /api/health`: records by kind, held and in the base's order, the last day's and week's, those said
-   again; the history's versions; bytes for the host's owner. A unit test on made records and a made history.
-2. The *Health* part: the summary, a line for each thing wrong, the records folded; its strings; the wiki's
-   [Working together](../wiki/Working-together.md) told of it.
+1. The host's `GET /api/health`, for the owner and admins: records by kind, held and in the base's order, the last
+   day's and week's, those said again, when the order began and how often it has begun again; the history's versions,
+   since when, the last week's, by person; the folder's files by kind and the largest; bytes for the host's owner. A
+   unit test on made records and a made history.
+2. The *Health* part: the summary, a line for each thing wrong.
+3. The *How it is kept* part: the five blocks, their sentences and folds; the wiki's
+   [Working together](../wiki/Working-together.md) told of both.
 
 ## Not decided
 
-- Where the part goes: first in Settings › Workspace (recommended: how it stands, before who is in it), or after the
-  slot choices, before *Send a copy*.
-- Who sees it: everyone in the workspace (recommended: the facts are theirs already), or its owner and admins alone.
-- How fast is *coming fast*: the numbers in 4 are a start, to be set once real workspaces have been counted.
+- How fast is *unusually fast*: the numbers in 5 are a start (more than a few `base` records a day; a day with more
+  records than the week before), to be set once the owner's workspaces have been counted.
 
 ## Later
 
-- The sync light warning of records coming fast, as it warns of a sync failing.
+- Health and *How it is kept* for everyone in the workspace, not its owner and admins alone.
+- How much each device has sent and taken while syncing: nothing counts it now.
+- The sync light warning of records growing unusually fast, as it warns of a sync failing.
 - Which files make a large history large, and a way to make it smaller (0742's *Later*).
-- The same health for each workspace a server holds, in the server's settings, for its owner
+- The same for each workspace a server holds, in the server's settings, for its owner
   ([0638](0638-a-servers-settings-from-the-app.md)).

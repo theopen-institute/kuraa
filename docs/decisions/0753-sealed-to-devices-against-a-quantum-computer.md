@@ -65,7 +65,11 @@ In 0.30, with 0073's steps 5 and 6: PROTOCOL 26 is not released yet, so the new 
 ## Steps
 
 1. **X-Wing in both signers:** a device's X-Wing key made and held; `xwing-1` sealing and opening (the epoch keys'
-   lockboxes inside the signer, as now); the shared vectors.
+   lockboxes inside the signer, as now); the shared vectors. *Built:* a third kind of key, `xwing`, beside `sign` and `box`, in
+   the host's signer (signerCore.ts, with `xwingSeal` there, as its AEAD is the signer's) and the app's (signer.rs);
+   `open`, `lockboxSeal` and `lockboxOpen` seal or open `xwing-1` where the key is an X-Wing one (told by its length),
+   so the signer's channel gains no ask. The two give the same keys, ciphertexts and secrets from the same seed and
+   randomness; the vectors hold an X-Wing key, what was sealed to it and a lockbox, opened by both.
 2. **Named:** each computer's signing key signs its X-Wing key, carried where the workspace's devices learn each other's
    box keys; the backup key's X-Wing half, named at inception and recovery.
 3. **Lockboxes:** `xwing-1` where named; carriers keep and pass on epochs and `xwing-1` lockboxes.

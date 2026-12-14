@@ -8,10 +8,10 @@
 //
 // The signer apart from the host (step 2: the desktop app's; step 3: the program a server's host is started by) is the
 // one it was started with, said in its environment (signerPipe.ts); else the one inside it.
-import { InHostSigner, SignRefused, type BlockSeal, type Role, type SignerBackend } from './signerCore.js';
+import { InHostSigner, SignRefused, type BlockSeal, type KeyKind, type Role, type SignerBackend } from './signerCore.js';
 import { signerGiven } from './signerPipe.js';
 
-export { epochId, p256Signer, refusal, SignRefused, type BlockSeal, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
+export { epochId, p256Signer, refusal, SignRefused, type BlockSeal, type KeyKind, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
 export { SignerGone } from './signerPipe.js';
 
 let backend: SignerBackend = (globalThis.process?.env ? signerGiven(globalThis.process.env) : null) ?? new InHostSigner();
@@ -38,11 +38,11 @@ export interface HeldKey {
   secretKey?: undefined;
 }
 
-const keyName = (kind: 'sign' | 'box', key: SigningKey): string =>
+const keyName = (kind: KeyKind, key: SigningKey): string =>
   key.secretKey ? backend.adopt(kind, key.secretKey, key.publicKey) : key.publicKey.toString('hex');
 
 /** A key pair the host has read given to the signer to hold, the host keeping its public half alone. */
-export function hold(kind: 'sign' | 'box', pair: { publicKey: Buffer; secretKey: Buffer }): HeldKey {
+export function hold(kind: KeyKind, pair: { publicKey: Buffer; secretKey: Buffer }): HeldKey {
   backend.adopt(kind, pair.secretKey, pair.publicKey);
   return { publicKey: pair.publicKey };
 }

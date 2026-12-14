@@ -24,6 +24,8 @@ fn held() -> (Signer, Value) {
     }
     let b = &v["keys"]["box"];
     assert_eq!(s.adopt(Kind::Box, &bytes(&b["secretKey"]), Some(&bytes(&b["publicKey"]))).unwrap(), b["publicKey"].as_str().unwrap());
+    let x = &v["keys"]["xwing"];
+    assert_eq!(s.adopt(Kind::Xwing, &bytes(&x["secretKey"]), None).unwrap(), x["publicKey"].as_str().unwrap());
     (s, v)
 }
 
@@ -92,6 +94,38 @@ fn opens_what_was_sealed_to_its_box_key() {
         assert_eq!(opened, o["plain"].as_str().map(|p| unhex(p).unwrap()));
     }
     assert_eq!(s.open(&"00".repeat(32), &bytes(&v["opens"][0]["sealed"])), None);
+}
+
+#[test]
+fn opens_what_was_sealed_xwing_1_to_its_xwing_key_as_the_host_seals_it() {
+    let (s, v) = held();
+    let x = v["keys"]["xwing"]["publicKey"].as_str().unwrap();
+    for o in v["xwingOpens"].as_array().unwrap() {
+        assert_eq!(s.open(x, &bytes(&o["sealed"])), o["plain"].as_str().map(|p| unhex(p).unwrap()));
+    }
+    // Sealed here: opened by the key alone; a byte changed, not at all.
+    let mut sealed = kuraa_signer::signer::xwing_seal(&unhex(x).unwrap(), b"to a device").unwrap();
+    assert_eq!(s.open(x, &sealed).as_deref(), Some(&b"to a device"[..]));
+    let last = sealed.len() - 1;
+    sealed[last] ^= 1;
+    assert_eq!(s.open(x, &sealed), None);
+    // Not its own public half: not held.
+    let mut other = Signer::new();
+    assert!(other.adopt(Kind::Xwing, &bytes(&v["keys"]["xwing"]["secretKey"]), Some(&[7u8; 1216])).is_err());
+}
+
+#[test]
+fn opens_and_seals_a_lockbox_to_an_xwing_key() {
+    let (mut s, v) = held();
+    let sp = &v["space"];
+    let (w, space) = (sp["workspace"].as_str().unwrap(), sp["space"].as_str().unwrap());
+    let x = v["keys"]["xwing"]["publicKey"].as_str().unwrap();
+    let later = sp["later"]["id"].as_str().unwrap();
+    assert!(!s.lockbox_open(x, &bytes(&sp["later"]["xwingLockbox"]), w, "elsewhere", later));
+    assert!(s.lockbox_open(x, &bytes(&sp["later"]["xwingLockbox"]), w, space, later));
+    let again = s.lockbox_seal(later, x).unwrap();
+    let (mut t, _) = held();
+    assert!(t.lockbox_open(x, &again, w, space, later));
 }
 
 #[test]

@@ -3,10 +3,11 @@
 // what this device says of them in the workspace (which key it signs with, that the key is its person's, which of
 // their keys they revoked), again whenever any of that changes. Part of a workspace's node (node.ts), which it
 // reaches through SelfContext.
+import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
-import { boxKeys, xwingKeys } from '../boxKey.js';
+import { boxKeys, xwingFile, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord, type XwingStatement } from './xwingNamed.js';
 import type { Identity } from './identity.js';
 import { adoptLog, movedWithout, newerLog } from './holder.js';
@@ -81,6 +82,26 @@ export class Self {
     const named = nameXwing(person, k, xwing, xwingWord(key, xwing), kept?.n);
     await keepXwingNamed(named, file);
     return named;
+  }
+
+  /**
+   * A device its identity's holder vouched for, with no person file of its own (0170: a server device): its X-Wing key
+   * as the holder named it in the act that made it (0779), the statement kept beside its keys, or a later one this
+   * workspace has by the identity's key then (0781). Null where none is: it is never named here, without the identity.
+   */
+  private async xwingVouched(v: Vouched, key: KeyPair): Promise<XwingStatement | null> {
+    const file = this.file();
+    // None made here for this: one made without its identity is named by no one.
+    if (!existsSync(xwingFile(file))) return null;
+    const k = key.publicKey.toString('hex');
+    const xwing = (await xwingKeys(file)).publicKey.toString('hex');
+    let kept = await xwingNamedHere(k, xwing, file);
+    const found = await this.ctx.identity.xwingSaid(k, xwing);
+    if (found && found.person === v.id && found.personKey === v.personKey && (!kept || kept.personKey !== v.personKey || found.n > kept.n)) {
+      await keepXwingNamed(found, file);
+      kept = found;
+    }
+    return kept?.person === v.id && kept.personKey === v.personKey ? kept : null;
   }
 
   /** This computer's person's key as last read (from its file, unless given). */
@@ -224,8 +245,10 @@ export class Self {
     // The vouch kept beside its person's file, where this device has not their key: given again (0702: its statement,
     // as their identity's holder made it from your settings), it is said again.
     const kept = person && !identityInHand(person) ? await vouchedHere(this.file()) : null;
-    // Its X-Wing key as its identity named it (0755): said again where that changes.
-    const xwing = person ? await this.xwingNamed(person, key).catch((e: Error) => (this.ctx.log(`peers: this device’s X-Wing key not named: ${e.message}`), null)) : null;
+    // Its X-Wing key as its identity named it (0755): said again where that changes. A device vouched for (a server
+    // device, 0781) says the statement it was made with.
+    const unnamed = (e: Error) => (this.ctx.log(`peers: this device’s X-Wing key not named: ${e.message}`), null);
+    const xwing = person ? await this.xwingNamed(person, key).catch(unnamed) : vouched ? await this.xwingVouched(vouched, key).catch(unnamed) : null;
     // Its name too (0332): renamed, it is said again, so the others call it by the new one.
     const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}:${kept?.proof ?? ''}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${xwing?.proof ?? ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
@@ -233,6 +256,7 @@ export class Self {
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
     if (vouched) {
       await this.ctx.identity.vouchFrom(vouched, key);
+      if (xwing) await this.ctx.identity.xwingNamed(xwing);
       // A browser signed out (0454): its present key revoked by its own word, kept by the server device, said here.
       const own = (await revokedKeys(revoked)).filter((r) => r.by === r.key);
       if (own.length) {

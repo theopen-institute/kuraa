@@ -13,7 +13,8 @@ import { SPACES } from '../spaces.js';
 import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { dataRefspec } from './data.js';
-import { askVersions, MAX_ASKED, serveVersions, VERSIONS_SERVICE, VERSIONS_VERSION, type VersionAnswer, type VersionAsked, type VersionsKind } from './pastVersions.js';
+import { askVersions, MAX_ASKED, MAX_PROVED_BLOCKS, serveVersions, VERSIONS_SERVICE, VERSIONS_VERSION, type BlocksAsked, type VersionAnswer, type VersionAsked, type VersionsKind } from './pastVersions.js';
+import { blocksOf, type SealedPlace } from './sealedPacks.js';
 import { letGoFile, type LetGoItem, type WholeCopies } from '../letGo.js';
 import { existsSync } from 'node:fs';
 
@@ -57,6 +58,20 @@ export interface TransferContext {
   linkTo(remote: string): Promise<PeerLink | undefined>;
   /** Spaces passed by sealed packs alone, not fetched (0073 step 3b, PeerNodeOptions.spacesSealedOnly). */
   spacesSealedOnly(): boolean;
+  /** The workspace's sealed pack logs (0073), where they are open: past versions held in them (0745, step 8). */
+  sealed?(): SealedVersions | null;
+}
+
+/** What past versions need of the sealed pack logs (0745, step 8; sealedPacks.ts). */
+export interface SealedVersions {
+  carrier(): boolean;
+  isCarrier(device: string): boolean;
+  /** Where a version is held whole in this device's own log, newest first; null where it is not. */
+  whereIs(space: string, oid: string, o?: { own?: boolean }): Promise<SealedPlace | null>;
+  /** The blocks a place spans, as sealed, here; null where one is not. */
+  rawBlocks(place: SealedPlace): Promise<Buffer | null>;
+  versionFrom(place: SealedPlace, oid: string): Promise<Buffer | null>;
+  proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null>;
 }
 
 export class GitTransfer {
@@ -83,8 +98,11 @@ export class GitTransfer {
     // Git's protocol where there is no git program to serve it (a phone, 0263): refused at once, so the asking git ends
     // (and its device, told by this one's hello that it serves no git, asks for packs).
     if (!ours && !hasGitProgram(this.ctx.git())) return void stream.destroy();
-    // Past versions only from a whole copy (0745): a device that let go of some would fetch them for another.
-    if (service === VERSIONS_SERVICE && !this.ctx.can(this.ctx.myKey(), 'wholeCopy')) return void stream.destroy();
+    // Past versions only from a whole copy (0745): a device that let go of some would fetch them for another. A carrier
+    // of a sealed workspace answers for the blocks of the logs it keeps (step 8), and nothing else.
+    const whole = this.ctx.can(this.ctx.myKey(), 'wholeCopy');
+    const carried = this.ctx.sealed?.();
+    if (service === VERSIONS_SERVICE && !whole && !carried?.carrier()) return void stream.destroy();
     // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
     const running = this.uploads.get(link.key) ?? 0;
     if (running >= MAX_UPLOADS) return void stream.destroy();
@@ -97,7 +115,7 @@ export class GitTransfer {
     const serving = service === PACK_SERVICE
       ? servePack(this.ctx.git(), stream, { hidden })
       : service === VERSIONS_SERVICE
-        ? serveVersions(this.ctx.git(), stream, { hidden })
+        ? serveVersions(this.ctx.git(), stream, { hidden, whole, ...(carried?.carrier() ? { blocks: (log, first, last, word) => carried.proveBlocks(log, first, last, word) } : {}) })
         : this.serveByGit(stream, hidden);
     void serving.catch((e: Error) => {
       if (!this.ctx.closing()) this.ctx.log(`peers: ${e.message}`);
@@ -126,9 +144,25 @@ export class GitTransfer {
    * over. Empty where none is linked now.
    */
   async askWholeCopies(kind: VersionsKind, items: VersionAsked[]): Promise<{ answers: Map<string, VersionAnswer & { from: string }>; bytes: Map<string, Buffer> }> {
+    return this.askOf((key) => this.ctx.can(key, 'wholeCopy'), kind, items);
+  }
+
+  /** Ask the carriers this device is linked to about blocks of its sealed logs (0745, step 8), as askWholeCopies asks. */
+  async askCarriers(items: BlocksAsked[]): Promise<Map<string, VersionAnswer & { from: string }>> {
+    const sealed = this.ctx.sealed?.();
+    if (!sealed) return new Map();
+    return (await this.askOf((key) => sealed.isCarrier(key), 'blocks', items)).answers;
+  }
+
+  private linked(key: string): boolean {
+    const l = this.ctx.links().get(key);
+    return !!l && l.accepted && !l.closed && !this.ctx.isOut(key);
+  }
+
+  private async askOf(which: (key: string) => boolean, kind: VersionsKind, items: (VersionAsked | BlocksAsked)[]): Promise<{ answers: Map<string, VersionAnswer & { from: string }>; bytes: Map<string, Buffer> }> {
     const answers = new Map<string, VersionAnswer & { from: string }>();
     const bytes = new Map<string, Buffer>();
-    const copies = [...this.ctx.links().values()].filter((l) => l.accepted && !l.closed && !this.ctx.isOut(l.key) && this.ctx.can(l.key, 'wholeCopy'));
+    const copies = [...this.ctx.links().values()].filter((l) => this.linked(l.key) && which(l.key));
     for (const link of copies) {
       const left = items.filter((i) => !answers.get(i.oid)?.has);
       for (let at = 0; at < left.length; at += MAX_ASKED) {
@@ -146,17 +180,60 @@ export class GitTransfer {
     return { answers, bytes };
   }
 
-  /** The whole copies this device's past versions let go of are fetched from and proved by: those it is linked to; none, null. */
+  /**
+   * The whole copies this device's past versions let go of are fetched from and proved by: those it is linked to; and
+   * in a sealed workspace (0745, step 8), its carriers, which prove the blocks of its own log, from which a version is
+   * fetched and opened here. None linked now, null.
+   */
   versionSource(): WholeCopies | null {
-    const any = [...this.ctx.links().values()].some((l) => l.accepted && !l.closed && this.ctx.can(l.key, 'wholeCopy'));
-    if (!any) return null;
+    const keys = [...this.ctx.links().keys()].filter((k) => this.linked(k));
+    const whole = keys.some((k) => this.ctx.can(k, 'wholeCopy'));
+    const sealed = this.ctx.sealed?.() ?? null;
+    const carriers = !!sealed && keys.some((k) => sealed.isCarrier(k));
+    if (!whole && !carriers) return null;
     const where = ({ oid, item }: { oid: string; item: LetGoItem }) => ({ space: item.space, commit: item.commit, path: item.path, oid });
+    const proved = (answers: Map<string, VersionAnswer>) => [...answers].flatMap(([oid, a]) => (a.has && a.proof ? [[oid, a.proof] as [string, string]] : []));
     return {
-      get: async (wanted) => (await this.askWholeCopies('get', wanted.map(where))).bytes,
-      prove: async (asked) => {
-        const { answers } = await this.askWholeCopies('prove', asked.map((a) => ({ ...where(a), word: a.word })));
-        return new Map([...answers].flatMap(([oid, a]) => (a.has && a.proof ? [[oid, a.proof] as [string, string]] : [])));
+      get: async (wanted) => {
+        const got = new Map<string, Buffer>();
+        const plain: typeof wanted = [];
+        for (const w of wanted) {
+          if (!w.item.sealed || !sealed) {
+            plain.push(w);
+            continue;
+          }
+          // Where it is now (this device's log, or a snapshot of a reader's here), else where it was let go of.
+          const place: SealedPlace = (await sealed.whereIs(w.item.space, w.oid)) ?? w.item.sealed;
+          const bytes = await sealed.versionFrom(place, w.oid);
+          if (bytes) got.set(w.oid, bytes);
+        }
+        if (plain.length && whole) for (const [oid, b] of (await this.askWholeCopies('get', plain.map(where))).bytes) got.set(oid, b);
+        return got;
       },
+      prove: async (asked) => {
+        const plain = asked.filter((a) => !a.item.sealed);
+        const blocks = asked.flatMap((a): BlocksAsked[] => {
+          if (!a.item.sealed) return [];
+          const [first, last] = blocksOf(a.item.sealed);
+          return [{ oid: a.oid, log: a.item.sealed.log, first, last, word: a.word }];
+        });
+        return new Map([
+          ...(plain.length && whole ? proved((await this.askWholeCopies('prove', plain.map((a) => ({ ...where(a), word: a.word })))).answers) : []),
+          ...(blocks.length && carriers ? proved(await this.askCarriers(blocks)) : []),
+        ]);
+      },
+      ...(sealed && carriers
+        ? {
+            sealed: async (space: string, oid: string) => {
+              const place = await sealed.whereIs(space, oid, { own: true });
+              if (!place) return null;
+              const [first, last] = blocksOf(place);
+              if (last - first >= MAX_PROVED_BLOCKS) return null;
+              const raw = await sealed.rawBlocks(place);
+              return raw ? { place, raw } : null;
+            },
+          }
+        : {}),
     };
   }
 

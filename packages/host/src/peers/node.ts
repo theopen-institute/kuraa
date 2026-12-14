@@ -568,6 +568,7 @@ export class PeerNode {
         return member ? this.links.get(member.key) : undefined;
       },
       spacesSealedOnly: () => !!this.o.spacesSealedOnly,
+      sealed: () => this.sealedPacks,
     }, o.maxFetchBytes);
     // Past versions this device let go of fetched from the whole copies it is linked to (0745).
     this.unsetVersionSource = setVersionSource(this.o.dir, () => this.transfer.versionSource());

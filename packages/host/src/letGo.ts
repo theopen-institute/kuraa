@@ -38,6 +38,12 @@ export interface LetGoItem {
   path: string;
   /** Challenges about it, worked out while it was here, to ask a whole copy now and then (each asked once). */
   challenges?: { word: string; proof: string }[];
+  /**
+   * In a sealed space (0745, step 8): the pack of this device's own log that holds it whole (the log, the pack's
+   * envelope's index, its entry's place). Its challenges are about the blocks that hold it, as sealed, which a carrier
+   * keeps; it is fetched as those blocks, opened here.
+   */
+  sealed?: { log: string; at: number; entry: [number, number] };
 }
 
 /** Versions wanted from a whole copy; the bytes of each it gives. One it cannot give is left out of the answer. */
@@ -48,6 +54,11 @@ export interface WholeCopies {
   get: FetchVersions;
   /** The answer to each version's word, from a whole copy that says it has it; none where none does. */
   prove(asked: { oid: string; item: LetGoItem; word: string }[]): Promise<Map<string, string>>;
+  /**
+   * Where a version of a sealed space is held whole in this device's own log (0745, step 8), and the blocks that hold
+   * it as sealed, which its challenges are worked out over. Null where it is not (its challenges then about itself).
+   */
+  sealed?(space: string, oid: string): Promise<{ place: NonNullable<LetGoItem['sealed']>; raw: Buffer } | null>;
 }
 
 /** The answer to a challenge about `bytes`: what a device keeps before it lets them go, and a whole copy gives. */
@@ -338,7 +349,9 @@ export function fetchingFirst(repo: Repository, fetch: () => FetchVersions | nul
  * has now (no branch, space, peer's or Kuraa's own), found in what each commit of the workspace's branches and spaces
  * changed, each with where a whole copy finds it (its space, that commit, its path). Each is read, its challenges
  * worked out, and one of them asked of the whole copies: only a version one answers rightly is put in the list, and
- * only once the list is saved is it taken out of the history's objects. Versions a merge alone brought are kept.
+ * only once the list is saved is it taken out of the history's objects. Versions a merge alone brought are kept. In
+ * a sealed space (step 8), a version held whole in a pack of this device's own log is asked of its carriers by the
+ * blocks that hold it.
  */
 export async function letGoRound(repo: Repository, copies: WholeCopies, o: { minBytes?: number } = {}): Promise<{ versions: number; bytes: number }> {
   const min = o.minBytes ?? LARGE_FILE_BYTES;
@@ -383,7 +396,10 @@ export async function letGoRound(repo: Repository, copies: WholeCopies, o: { min
   for (let at = 0; at < all.length; at += BATCH) {
     const asked: { oid: string; item: LetGoItem; word: string }[] = [];
     for (const [oid, item] of all.slice(at, at + BATCH)) {
-      const data = await repo.read(oid);
+      // In a sealed space, about the blocks a carrier keeps it in; else about the version itself.
+      const sealed = copies.sealed ? await copies.sealed(item.space, oid) : null;
+      if (sealed) item.sealed = sealed.place;
+      const data = sealed ? sealed.raw : await repo.read(oid);
       item.challenges = Array.from({ length: CHALLENGES }, () => {
         const word = randomBytes(WORD_BYTES).toString('hex');
         return { word, proof: proofOf(word, data) };

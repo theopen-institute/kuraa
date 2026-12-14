@@ -51,13 +51,15 @@ export function indexOffsets(idx: Buffer, idBytes = 20): { id: string; offset: n
  */
 export function largeEntries(pack: Buffer, idx: Buffer, min: number): Record<string, [number, number]> {
   if (pack.length < 12 || pack.toString('latin1', 0, 4) !== 'PACK' || pack.readUInt32BE(4) !== 2) throw new Error('not a pack of version 2');
-  const entries = indexOffsets(idx).sort((a, b) => a.offset - b.offset);
-  const idBytes = entries[0] ? entries[0].id.length / 2 : 20;
+  const all = indexOffsets(idx).sort((a, b) => a.offset - b.offset);
+  const idBytes = all[0] ? all[0].id.length / 2 : 20;
   const end = pack.length - idBytes;
+  // A thin pack taken in has the objects it changed appended (its index lists them past its end): not its own.
+  const entries = all.filter((e) => e.offset < end);
   const out: Record<string, [number, number]> = {};
   entries.forEach((e, i) => {
-    const next = entries[i + 1]?.offset ?? end;
-    if (e.offset < 12 || next > end || next <= e.offset) throw new Error('a pack index that is not its pack’s');
+    const next = Math.min(entries[i + 1]?.offset ?? end, end);
+    if (e.offset < 12 || next <= e.offset) throw new Error('a pack index that is not its pack’s');
     const h = header(pack, e.offset, idBytes);
     if (h.type === BLOB && h.size >= min) out[e.id] = [e.offset, next - e.offset];
   });

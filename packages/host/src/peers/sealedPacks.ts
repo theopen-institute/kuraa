@@ -35,7 +35,7 @@ import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
 import Corestore, { type Core, type Encryption } from 'corestore';
 import { packLogText } from '@kuraa-writer/kernel/signed';
-import { randomBytes } from '../crypto.js';
+import { hashing, randomBytes } from '../crypto.js';
 import { writePrivate, type KeyPair } from '../keys.js';
 import type { Entry, Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
@@ -159,8 +159,8 @@ export interface Envelope {
   blocks: number;
   bytes: number;
   /**
-   * A snapshot's large files held whole in its pack (0745, step 8), by id: where each entry starts in the pack and how
-   * long it is, so one is fetched as the blocks that hold it. None where it has none (or was written before).
+   * A pack's large files held whole (0745, step 8), by id: where each entry starts in the pack and how long it is, so
+   * one is fetched as the blocks that hold it. None where it has none (or was written before).
    */
   large?: Record<string, [number, number]>;
 }
@@ -179,11 +179,11 @@ export function readEnvelope(block: Buffer): Envelope | null {
   if (!Number.isSafeInteger(e.blocks) || !Number.isSafeInteger(e.bytes) || (e.bytes as number) < 0 || (e.bytes as number) > MOST_BYTES) return null;
   if ((e.blocks as number) !== Math.ceil((e.bytes as number) / BLOCK)) return null;
   const large = e.large === undefined ? undefined : largeOf(e.large, e.bytes as number);
-  if (large === null || (large && e.kind !== 'snapshot')) return null;
+  if (large === null) return null;
   return { v: 1, kind: e.kind, refs: Object.fromEntries(refs) as Record<string, string>, builds: e.builds as string[], blocks: e.blocks as number, bytes: e.bytes as number, ...(large ? { large } : {}) };
 }
 
-/** A snapshot's list of its large files, each an id and its entry's place within `bytes`; null where it is not one. */
+/** A pack's list of its large files, each an id and its entry's place within `bytes`; null where it is not one. */
 function largeOf(v: unknown, bytes: number): Record<string, [number, number]> | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const all = Object.entries(v as Record<string, unknown>);
@@ -239,10 +239,22 @@ export interface Snapshot {
  * where a device said the latest is, not yet read).
  */
 interface State {
-  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number }>;
+  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; large?: Record<string, OwnPlace> }>;
   theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number }>;
   /** A carrier's (step 4): the logs it keeps, unopened, and where their own devices said their last two snapshots are. */
   carried?: Record<string, { binding: PackLogBinding; snapshots?: number[] }>;
+}
+
+/** Where this device's own log holds a large file whole (0745, step 8): the pack's envelope's index, the entry's place in it. */
+interface OwnPlace {
+  at: number;
+  entry: [number, number];
+}
+
+/** The blocks of its log a place spans: its first and last. */
+export function blocksOf(place: SealedPlace): [number, number] {
+  const [offset, length] = place.entry;
+  return [place.at + 1 + Math.floor(offset / BLOCK), place.at + 1 + Math.floor((offset + length - 1) / BLOCK)];
 }
 
 /** The last two snapshots, with one more. */
@@ -426,13 +438,17 @@ export class SealedPacks {
     }
     const blocks: Buffer[] = [];
     for (let at = 0; at < data.length; at += BLOCK) blocks.push(data.subarray(at, at + BLOCK));
-    const large = snapshot ? await this.largeIn(data) : undefined;
+    const large = await this.largeIn(data);
     const envelope: Envelope = { v: 1, kind: snapshot ? 'snapshot' : 'pack', refs, builds, blocks: blocks.length, bytes: data.length, ...(large ? { large } : {}) };
     sealing.current = ready;
     const at = core.length;
     await core.append([Buffer.from(JSON.stringify(envelope)), ...blocks]);
     const snapshots = snapshot ? lastTwo(before?.snapshots, { at, blocks: blocks.length, bytes: data.length, ...(large ? { large } : {}) }) : (before?.snapshots ?? []);
-    state.mine[space] = { binding, refs, snapshots, since: snapshot ? 0 : (before?.since ?? 0) + data.length };
+    // Where each large file is, in this log (0745): kept while the pack is, the newest place of each.
+    const floor = snapshots.length > 1 ? snapshots[0]!.at : (snapshots[0]?.at ?? 0);
+    const places = Object.fromEntries(Object.entries(before?.large ?? {}).filter(([, p]) => p.at >= floor));
+    for (const [oid, entry] of Object.entries(large ?? {})) places[oid] = { at, entry };
+    state.mine[space] = { binding, refs, snapshots, since: snapshot ? 0 : (before?.since ?? 0) + data.length, ...(Object.keys(places).length ? { large: places } : {}) };
     await this.save();
     if (snapshot) {
       await this.clear(core, snapshots);
@@ -440,10 +456,9 @@ export class SealedPacks {
     }
   }
 
-  /** A log kept from its older snapshot on, without the packs between the two (kept: the last two snapshots, the packs after the newer). */
   /**
-   * Where a snapshot's pack holds its large files whole (0745, step 8), from its index, made as a pack taken in makes it
-   * (in a quarantine, dropped after). None where it holds none, or the index could not be made (said).
+   * Where a pack holds its large files whole (0745, step 8), from its index, made as a pack taken in makes it (in a
+   * quarantine, dropped after). None where it holds none, or the index could not be made (said).
    */
   private async largeIn(data: Buffer): Promise<Record<string, [number, number]> | undefined> {
     if (!data.length) return undefined;
@@ -460,13 +475,14 @@ export class SealedPacks {
       const large = largeEntries(data, await readFile(join(dir, idx)), LARGE_FILE_BYTES);
       return Object.keys(large).length ? large : undefined;
     } catch (e) {
-      this.ctx.log(`peers: a snapshot's large files not listed: ${(e as Error).message}`);
+      this.ctx.log(`peers: a pack's large files not listed: ${(e as Error).message}`);
       return undefined;
     } finally {
       await held?.drop();
     }
   }
 
+  /** A log kept from its older snapshot on, without the packs between the two (kept: the last two snapshots, the packs after the newer). */
   private async clear(core: Core, snapshots: Snapshot[]): Promise<void> {
     const [older, newer] = snapshots.length > 1 ? snapshots : [undefined, snapshots[0]];
     if (!newer) return;
@@ -872,11 +888,16 @@ export class SealedPacks {
   }
 
   /**
-   * Where a version is held whole in a snapshot of a space's logs (0745, step 8), as their envelopes said: the log, the
-   * snapshot's envelope, its entry's place; the newest snapshot first. None where no snapshot kept lists it.
+   * Where a version is held whole in a space's logs (0745, step 8), as their envelopes said: the log, the pack's
+   * envelope, its entry's place. This device's own log first (any pack of it kept), else a snapshot of another's
+   * (`own`: not), the newest first. None where none lists it.
    */
-  async whereIs(space: string, oid: string): Promise<SealedPlace | null> {
+  async whereIs(space: string, oid: string, o: { own?: boolean } = {}): Promise<SealedPlace | null> {
     const state = await this.load();
+    const own = state.mine[space];
+    const p = own?.binding.core ? own.large?.[oid] : undefined;
+    if (p) return { log: own!.binding.core, at: p.at, entry: p.entry };
+    if (o.own) return null;
     const logs = [...Object.values(state.mine).map((m) => ({ binding: m.binding, snapshots: m.snapshots })), ...Object.values(state.theirs)];
     for (const { binding, snapshots } of logs) {
       if (binding.space !== space || !binding.core) continue;
@@ -901,20 +922,62 @@ export class SealedPacks {
     const cached = own ? (await this.core(binding, true)).core : this.cores.get(place.log);
     const core = cached ?? (await this.core(binding, false)).core;
     try {
-      const [offset, length] = place.entry;
-      const first = Math.floor(offset / BLOCK);
-      const last = Math.floor((offset + length - 1) / BLOCK);
+      const [first, last] = blocksOf(place);
       const parts: Buffer[] = [];
       for (let i = first; i <= last; i++) {
-        const b = await core.get(place.at + 1 + i, { timeout: 60_000 }).catch(() => null);
+        const b = await core.get(i, { timeout: 60_000 }).catch(() => null);
         if (!b) return null;
         parts.push(Buffer.from(b));
       }
-      const from = offset - first * BLOCK;
-      return fileFromEntry(Buffer.concat(parts).subarray(from, from + length), oid);
+      const from = place.entry[0] - (first - place.at - 1) * BLOCK;
+      return fileFromEntry(Buffer.concat(parts).subarray(from, from + place.entry[1]), oid);
     } finally {
       if (!cached) await core.close().catch(() => {});
     }
+  }
+
+  /** Whether this device carries the workspace's logs (a server of a sealed workspace), and whether another does. */
+  carrier(): boolean {
+    return this.ctx.carrier();
+  }
+
+  isCarrier(device: string): boolean {
+    return this.ctx.isCarrier(device);
+  }
+
+  /**
+   * The blocks of this device's own log a place spans, as sealed (0745, step 8): what a challenge to a carrier is worked
+   * out over. Null where the log is another's, or a block is not here.
+   */
+  async rawBlocks(place: SealedPlace): Promise<Buffer | null> {
+    const own = Object.values((await this.load()).mine).find((m) => m.binding.core === place.log);
+    if (!own) return null;
+    const { core } = await this.core(own.binding, true);
+    const [first, last] = blocksOf(place);
+    const parts: Buffer[] = [];
+    for (let i = first; i <= last; i++) {
+      const b = await core.get(i, { raw: true, wait: false }).catch(() => null);
+      if (!b) return null;
+      parts.push(Buffer.from(b));
+    }
+    return Buffer.concat(parts);
+  }
+
+  /**
+   * A carrier's answer to a challenge about blocks of a log it keeps (0745, step 8): SHA-256 of the word and the blocks,
+   * as sealed, one after another. Only from blocks held here: null where one is not, or it keeps no such log.
+   */
+  async proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null> {
+    if (!this.ctx.carrier()) return null;
+    const open = this.carriedOpen.get(log);
+    if (!open) return null;
+    const h = hashing('sha256').update(Buffer.from(word, 'hex'));
+    for (let i = first; i <= last; i++) {
+      const b = await open.core.get(i, { raw: true, wait: false }).catch(() => null);
+      if (!b) return null;
+      h.update(b);
+    }
+    return h.digest('hex');
   }
 
   /** A pack taken in as a fetched one is (packs.ts, fetchPack): apart, checked, kept; then its branches set on the log's refs. */

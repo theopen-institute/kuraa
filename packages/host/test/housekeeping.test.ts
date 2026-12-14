@@ -197,7 +197,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     const [pack] = packsIn(objects);
     writeFileSync(join(objects, 'pack', `${pack!.name}.keep`), '');
     const before = everything(dir);
-    expect(dropObjects({ objects, drop: new Set([paper]), build: () => { throw new Error('nothing to build'); }, take: () => undefined })).toEqual({ dropped: 0, packsRewritten: 0 });
+    expect(dropObjects({ objects, drop: new Set([paper]), build: () => { throw new Error('nothing to build'); }, take: () => undefined })).toEqual({ dropped: 0, packsRewritten: 0, held: [] });
     expect(everything(dir)).toEqual(before);
     void repo;
   });

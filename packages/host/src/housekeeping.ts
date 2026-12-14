@@ -164,9 +164,11 @@ export interface Dropping {
  * Objects taken away (0756: past versions let go of), the only housekeeping that removes what nothing else holds. A
  * loose one's file removed; a pack that holds one written again without it, and taken away only once the new pack
  * holds every other object it held (as `gather` takes packs away). Packs kept (`.keep`) are left as they are. How many
- * of `drop` are no longer here, and how many packs were written again.
+ * of `drop` are no longer here, how many packs were written again, and those written again whose old files are still
+ * held open (Windows: libgit2 read them to write the new one), with what of `drop` they hold, to be taken away once let
+ * go of (`takePackAway`).
  */
-export function dropObjects(o: Dropping): { dropped: number; packsRewritten: number } {
+export function dropObjects(o: Dropping): { dropped: number; packsRewritten: number; held: { name: string; ids: string[] }[] } {
   const gone = new Set<string>();
   const emptied = new Set<string>();
   for (const id of looseIds(o.objects)) {
@@ -183,6 +185,7 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
   const packDir = join(o.objects, 'pack');
   let packsRewritten = 0;
   const stillIn = new Set<string>();
+  const held: { name: string; ids: string[] }[] = [];
   for (const p of packsIn(o.objects)) {
     const ids = indexIds(join(packDir, `${p.name}.idx`));
     const dropping = ids.filter((id) => o.drop.has(id));
@@ -205,19 +208,29 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
       for (const ext of ['pack', 'idx']) durable(join(packDir, `${made.name}.${ext}`));
       durable(packDir);
     }
-    for (const ext of ['idx', 'pack', 'rev', 'bitmap', 'mtimes']) {
-      try {
-        rmSync(join(packDir, `${p.name}.${ext}`), { force: true });
-      } catch { /* in use (Windows): left, and written again later */ }
-    }
-    if (existsSync(join(packDir, `${p.name}.pack`))) for (const id of dropping) stillIn.add(id);
-    else {
+    if (takePackAway(packDir, p.name)) {
       packsRewritten++;
       for (const id of dropping) gone.add(id);
+    } else {
+      for (const id of dropping) stillIn.add(id);
+      held.push({ name: p.name, ids: dropping });
     }
   }
   for (const id of stillIn) gone.delete(id);
-  return { dropped: gone.size, packsRewritten };
+  return { dropped: gone.size, packsRewritten, held };
+}
+
+/**
+ * A pack's files removed, the index first, so no reader takes a pack without one. Whether it is gone: on Windows a
+ * file another handle holds open is left, to be tried again once let go of (heldFiles.ts).
+ */
+export function takePackAway(packDir: string, name: string): boolean {
+  for (const ext of ['idx', 'pack', 'rev', 'bitmap', 'mtimes']) {
+    try {
+      rmSync(join(packDir, `${name}.${ext}`), { force: true });
+    } catch { /* in use (Windows) */ }
+  }
+  return !existsSync(join(packDir, `${name}.pack`));
 }
 
 /** A file or folder written to the disk itself, not only to the system's cache. */

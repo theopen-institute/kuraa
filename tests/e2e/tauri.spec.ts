@@ -91,18 +91,17 @@ async function openNotes(app: Launched): Promise<void> {
   await app.waitFor(inPage(`return shown($t('editor')) && ($t('status')?.textContent ?? '').includes('Connected');`), { timeout: 40_000 });
 }
 
-/** Settings, at You: at the foot of the sidebar's header menu (0429). */
+/** Settings, at You: the gear beside the workspace's name (0590; the name's menu's Settings… before, 0770), You clicked to be sure it is open. */
 async function openSettings(app: Launched): Promise<void> {
-  // The menu opened again while Settings is not in it yet: on a busy Windows runner a first click can come before the
-  // header listens, or the menu close again as the page settles, and Settings then never shows.
+  // The gear pressed again while Settings has not opened: on a busy Windows runner a first click can come before the
+  // header listens.
   for (let tries = 1; ; tries++) {
-    await click(app, 'workspace-switcher');
+    await click(app, 'sidebar-settings');
     try {
-      await click(app, 'workspace-settings', 5_000);
+      await click(app, 'settings-tab-you', 5_000);
       return;
     } catch (e) {
       if (tries >= 4) throw e;
-      await app.evaluate(`(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })), true`);
     }
   }
 }

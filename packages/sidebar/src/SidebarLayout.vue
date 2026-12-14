@@ -2,8 +2,8 @@
 // The sidebar (0087): a layout, down the left of the window. Its header (0156),
 // the sidebar's width: the place shown (0429), the open workspace's name with its
 // connection's light, or one of yours (the Library, Devices), its menu the places
-// (the core's workspaces, yours apart below them, Settings at its foot, in place
-// of the ⚙ the foot had), and at the line's right a quiet ⚙, Settings (0590); at the row's end ＋, a new
+// (the core's workspaces, yours apart below them; Settings at its foot until 0770),
+// and at the line's right a quiet ⚙, Settings (0590), the one way to it here; at the row's end ＋, a new
 // document, quiet, with ▾ for the core's menu (new files and folders, what the views add).
 // Below it, the view shown (0190): the files or another of the workspace's views,
 // peers (0276), each with a quiet bar above it, its name (a menu of the
@@ -188,7 +188,8 @@ function openPlaces(e: MouseEvent) {
   const folder = !hasMenu.value && workspace.value.open && more.length
     ? [{ label: workspace.value.name, run: leaveYours, checked: !yoursShown.value, testid: 'sidebar-workspace' }]
     : [];
-  nav.workspaceMenu(e.currentTarget as HTMLElement, [...folder, ...more], { chosen: leaveYours });
+  // No Settings at its foot (0770): the gear beside the name is it.
+  nav.workspaceMenu(e.currentTarget as HTMLElement, [...folder, ...more], { chosen: leaveYours, settings: false });
 }
 /** *Into ▾* above one of yours (0429): the workspaces alone, nothing to add, no Settings; one chosen is opened, and yours stays shown. */
 function openInto(e: MouseEvent) {
@@ -354,7 +355,7 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
         <button type="button" class="sidebar-workspace-switcher" :title="placeName" aria-haspopup="menu" data-testid="workspace-switcher" @click="openPlaces">
           <span class="sidebar-workspace-name" data-testid="workspace-name">{{ placeName }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
         </button>
-        <!-- Settings (0590), quiet, at the line's right: as **Settings…** at the menu's foot, at the open workspace (with none, at yours). -->
+        <!-- Settings (0590), quiet, at the line's right, opened at You (0483); the menu's Settings… gone for it (0770). -->
         <button type="button" class="sidebar-settings" :title="S.settings" :aria-label="S.settings" data-testid="sidebar-settings" @click="nav.settings()"><FileIcon :icon="SETTINGS_ICON" /></button>
       </div>
     </div>

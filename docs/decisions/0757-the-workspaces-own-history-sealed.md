@@ -144,6 +144,16 @@ say less (corrected with step 6).
      put on a backup any more (`backupRefs` gone), those put there before still taken in (`fromBackup`, a transition
      until 0.33). Said where a backup is added (Personal backup's words). Test: `sealed-packs` (a personal backup, a
      copy of its device), which replaces 4c's. *Not built:* the carried logs on a backup (*Later*).
+   - *The key in the link, built:* the signer never gives an epoch's key back (0743), so a link carries the seed of a
+     new X-Wing key (`historyKey`, the `e:` field: never in a link shown to another device or held by a server, as the
+     link's secret half), and the maker's device seals the everyone-space's epoch for it (`SpaceKeyring.sealForLink`), a
+     lockbox carriers keep (0755). The newcomer's device opens it with the seed and seals the key for itself
+     (`fromLink`, as a recovery does with the backup key), as space keys come. A join through a server alone starts
+     empty on its branch, its history from the packs. *As built, stricter than decided:* the next sealing makes a new
+     epoch at once (an epoch sealed for a key that reads nothing is not reused: `prepare`), not once the link is used or
+     lapses, so a link opens the history to when it was made, and a member seals what comes after for the newcomer, as
+     for any new reader. Test: `servers-network` (0757, step 4), Bo joining by a link through the server alone and
+     reading the history at once.
 5. **Said**: the server page and Permissions say *it knows who is in the workspace, never what is in it* once it holds;
    the wiki (*Servers*, *Keys and codes*, *Backups*); 0073's step 8 marked built.
 

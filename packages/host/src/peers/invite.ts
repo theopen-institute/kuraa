@@ -83,6 +83,12 @@ export interface InviteLink {
    * Not signed, as the issuer's name is not: once in, the workspace's own policy says how it is read.
    */
   reading?: 'readers' | 'owner';
+  /**
+   * In a sealed workspace (0757), the seed of an X-Wing key its maker sealed the workspace's own history's key to (a
+   * lockbox carriers keep, so the holder reads it whoever is online), hex. Not signed; never in a link shown to another
+   * device or held by a server (withoutSecret, boundTo), as the link's secret half is not.
+   */
+  historyKey?: string;
 }
 
 /** What an invite link lets its holder be (0066): signed (boundGrantMessage) by an admin's signing key. */
@@ -120,18 +126,26 @@ export function boundTo(code: string, signer: string): string | null {
   if (!isHexKey(signer)) return null;
   const proof = linkProofFor(l, signer);
   if (!proof || !l.linkSecret) return null;
-  const { linkSecret: _, ...rest } = l;
+  const { linkSecret: _, historyKey: __, ...rest } = l;
   void _;
+  void __;
   return encodeLink({ ...rest, bound: { signer, proof } });
 }
 
 /** A link as shown to another device (0121): without the secret half of its key, which only its holder keeps. */
 export function withoutSecret(code: string): string {
   const l = decodeLink(code);
-  if (!l.linkSecret) return code;
+  if (!l.linkSecret && !l.historyKey) return code;
   const rest = { ...l };
   delete rest.linkSecret;
+  // Nor the key to the workspace's own history (0757), which only its holder opens with.
+  delete rest.historyKey;
   return encodeLink(rest);
+}
+
+/** A link given the seed of the key its maker sealed the workspace's own history's key to (0757): its holder's alone. */
+export function withHistoryKey(code: string, seed: string): string {
+  return encodeLink({ ...decodeLink(code), historyKey: seed });
 }
 
 /**
@@ -206,7 +220,7 @@ export function encodeLink(l: InviteLink): string {
   const grant = encodeGrant(l.grant);
   // Hints, then the grant, then the tip (0099), the link's key's secret half and the secret's hash (0121), each where
   // there is one (empty fields before one that is).
-  const tail = [hints, grant, l.tip ? `p:${l.tip}` : '', l.linkSecret ? `k:${l.linkSecret}` : '', l.secretHash ? `h:${l.secretHash}` : '', l.bound ? `b:${l.bound.signer}.${l.bound.proof}` : '', l.reading ? `s:${l.reading === 'owner' ? 'o' : 'r'}` : ''];
+  const tail = [hints, grant, l.tip ? `p:${l.tip}` : '', l.linkSecret ? `k:${l.linkSecret}` : '', l.secretHash ? `h:${l.secretHash}` : '', l.bound ? `b:${l.bound.signer}.${l.bound.proof}` : '', l.reading ? `s:${l.reading === 'owner' ? 'o' : 'r'}` : '', l.historyKey ? `e:${l.historyKey}` : ''];
   while (tail.length && !tail.at(-1)) tail.pop();
   const payload = [l.workspace.id, where, l.workspace.forkedFrom ?? '', l.issuer.key, nameField(l.issuer.name), l.id, String(l.expires), l.once ? '1' : '0', l.signature, l.through.join(','), ...tail].join('|');
   return `kuraa-invite:${Buffer.from(payload, 'utf8').toString('base64url')}`;
@@ -218,7 +232,7 @@ export const TOO_OLD = 'This invite link was made by a much older Kuraa: ask for
 export function decodeLink(code: string): InviteLink {
   const m = /^kuraa-invite:([A-Za-z0-9_-]+)$/.exec(code.trim());
   if (!m) throw new Error('Not an invite link (it starts with kuraa-invite:)');
-  const [id, where, forkedFrom, key, name, linkId, expires, once, signature, throughField, hintsField, grantField, tipField, keyField, hashField, boundField, readingField] = Buffer.from(m[1]!, 'base64url').toString('utf8').split('|');
+  const [id, where, forkedFrom, key, name, linkId, expires, once, signature, throughField, hintsField, grantField, tipField, keyField, hashField, boundField, readingField, historyField] = Buffer.from(m[1]!, 'base64url').toString('utf8').split('|');
   const through = throughField ? throughField.split(',') : [];
   // One made before 0050 carries the workspace's secret in place of a topic (0754: no longer read).
   if (where && /^[0-9a-f]{64}$/.test(where)) throw new Error(TOO_OLD);
@@ -238,12 +252,15 @@ export function decodeLink(code: string): InviteLink {
   if (hashField && !secretHash) throw new Error('This invite link is damaged');
   const b = boundField ? /^b:([0-9a-f]{64})\.([0-9a-f]{128})$/.exec(boundField) : null;
   if (boundField && !b) throw new Error('This invite link is damaged');
+  const historyKey = historyField && /^e:[0-9a-f]{64}$/.test(historyField) ? historyField.slice(2) : undefined;
+  if (historyField && !historyKey) throw new Error('This invite link is damaged');
   return {
     workspace: { id, forkedFrom: forkedFrom || null }, topic, issuer: { key, name: nameOfField(name) }, through, id: linkId, expires: Number(expires), once: once === '1', signature,
     ...(hints ? { hints } : {}), ...(grant ? { grant } : {}), ...(tip ? { tip } : {}), ...(linkSecret ? { linkSecret } : {}), ...(secretHash ? { secretHash } : {}),
     ...(b ? { bound: { signer: b[1]!, proof: b[2]! } } : {}),
     // Said, not checked: one it does not know is left unsaid.
     ...(readingField === 's:o' ? { reading: 'owner' as const } : readingField === 's:r' ? { reading: 'readers' as const } : {}),
+    ...(historyKey ? { historyKey } : {}),
   };
 }
 

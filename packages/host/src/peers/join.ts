@@ -291,6 +291,8 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       }
       // Let in by a server (0099): its copy, which nothing else here checks, judged as any work coming in is (no one
       // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
+      // A server of a sealed workspace holds none of its history in the clear (0757), and offers none: nothing to judge.
+      if (fromServer && !(await git.commitAt(`refs/remotes/${remote}/${branch}`)) && (await node.identity.policy()).sealed) return null;
       if (fromServer) {
         const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l);
         if (why) return `Could not join: the copy ${from} (a server) offered ${why}`;
@@ -298,9 +300,17 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       return null;
     }, { waitMs: ANOTHER_MS, log });
     stopIf(o.signal);
-    await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
+    // Let in by a server of a sealed workspace alone (0757): no branch fetched. The copy starts empty on its branch, and
+    // brings the history in from the everyone-space's sealed packs, which the server carries, opened by the key in the
+    // link (Members.historyKeyed) or by a member's device sealing it for this one.
+    if (!(await git.commitAt(`refs/remotes/${remote}/${branch}`)) && (await node.identity.policy()).sealed) {
+      await writeFile(join(await git.gitDir(), 'HEAD'), `ref: refs/heads/${branch}\n`);
+      log(`joined: ${dir} on ${branch}, let in by ${from}, which carries the workspace sealed: its history comes from the sealed packs`);
+    } else {
+      await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
+      log(`joined: ${dir} on ${branch}, let in by ${from}`);
+    }
     await node.identity.setJoinedLink(link);
-    log(`joined: ${dir} on ${branch}, let in by ${from}`);
     kept = !!o.keep;
     // Its first copy made: each fetch after, the usual most (0121), not a first copy's (a server's: 64 GiB).
     if (kept) node.setMaxFetchBytes(2 * 1024 ** 3);

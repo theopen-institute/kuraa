@@ -12,10 +12,16 @@
 // decided should see why); admins, or whoever the change needs, have **Make it
 // again**, which makes the losing change after both. A workspace from before
 // 0066 says it must be founded again, with the button for whoever may.
+//
+// How the workspace is read, first under Permissions (0073, step 5): the owner and
+// its servers reading everything (0110), or sealed, each file read by its readers
+// alone. The owner seals it here, and says whether they read everything as its
+// rule; readers say yes or no to whom their files propose (the owner, by it).
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, PeopleInfo, RulesInfo } from './api.js';
 import { S } from './strings.js';
 import { useAction } from './actions.js';
+import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
 import ChangersSection from './ChangersSection.vue';
@@ -34,7 +40,7 @@ const shownGroups = computed(() => (rules.value?.groups ?? []).filter((g) => g.n
 // Busy while something is done, what went wrong said, the rules read again after (actions.ts).
 const { busy, error, act } = useAction(load);
 /** The tile whose button went wrong, where the error is said. */
-const errorIn = ref<'groups' | 'clashes'>('groups');
+const errorIn = ref<'groups' | 'reading' | 'clashes'>('groups');
 
 async function load() {
   try {
@@ -50,6 +56,7 @@ onMounted(load);
 /** Everyone a rule may name: the admins, each group, each person. */
 const choices = computed(() => [
   { value: 'admins', label: S.rules.admins },
+  { value: 'owner', label: S.permissions.theOwner },
   ...(changersGroup.value ? [{ value: `group:${changersGroup.value}`, label: S.rules.changersWords }] : []),
   ...shownGroups.value.map((g) => ({ value: `group:${g.name}`, label: g.name })),
   ...(people.value?.people ?? []).map((p) => ({ value: p.id, label: p.name ?? `${p.id.slice(0, 8)}…` })),
@@ -65,6 +72,30 @@ const everythingWords = computed(() => {
   if (changersGroup.value) return S.rules.everythingChosen;
   return own?.write ? S.rules.says(null, own.write.map(nameOf)) : S.rules.anyone;
 });
+
+/** Whether you are the workspace's owner, who seals it and says whether they read everything (0073). */
+const youOwn = computed(() => !!people.value?.owner && people.value.people.some((p) => p.you && p.id === people.value!.owner));
+function reading(f: () => Promise<unknown>) {
+  errorIn.value = 'reading';
+  return act(f);
+}
+async function seal() {
+  if (await askConfirm(S.rules.sealAsk, S.rules.sealButton, true)) await reading(() => props.api.sealWorkspace());
+}
+async function ownerReads(e: Event) {
+  const on = (e.target as HTMLInputElement).checked;
+  if (!on && !(await askConfirm(S.rules.ownerReadsOffAsk, S.rules.ownerReadsOffButton))) {
+    (e.target as HTMLInputElement).checked = true;
+    return;
+  }
+  await reading(() => props.api.setOwnerReads(on));
+}
+/** Yes or no to whom a file's audience proposes: one, or every one asked of you. */
+function answer(paths: string[], yes: boolean) {
+  return reading(async () => {
+    for (const path of paths) await (yes ? props.api.agreeToReaders(path) : props.api.declineReaders(path));
+  });
+}
 
 const newGroup = ref('');
 const groupPerson = ref<Record<string, string>>({ '': '' });
@@ -116,6 +147,33 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
 
   <section class="menu-section" data-testid="rules">
     <h3>{{ S.rules.title }}<HelpTip :text="S.rules.about" :about="S.rules.title" /></h3>
+    <!-- How it is read (0073, step 5): sealed or not; the owner's rule; what readers are asked. -->
+    <div data-testid="reading">
+      <p class="menu-facts" data-testid="reading-line">{{ people?.sealed ? S.rules.readingSealed : S.rules.readingOpen }}</p>
+      <div v-if="!people?.sealed && youOwn" class="menu-actions"><button type="button" :disabled="busy" data-testid="seal" @click="seal">{{ S.rules.seal }}</button></div>
+      <template v-if="people?.sealed">
+        <label v-if="youOwn" class="check" data-testid="owner-reads">
+          <input type="checkbox" :checked="people.sealed.ownerReads" :disabled="busy" @change="ownerReads"> {{ S.rules.ownerReads }}<HelpTip :text="S.rules.ownerReadsAbout" :about="S.rules.ownerReads" />
+        </label>
+        <p v-else-if="people.sealed.ownerReads" class="menu-facts" data-testid="owner-reads-line">{{ S.rules.ownerReadsLine(false) }}</p>
+      </template>
+      <template v-if="rules.asked?.length">
+        <p class="menu-facts" role="status" data-testid="asked">{{ S.rules.asked(rules.asked.length) }}</p>
+        <ul class="menu-devices permissions-list">
+          <li v-for="a in rules.asked" :key="a.path" :data-testid="`asked:${a.path}`">
+            <code class="device-who">{{ a.path }}<span v-if="a.files > 1" class="muted"> {{ S.rules.askedMore(a.files - 1) }}</span></code>
+            <span class="device-state">{{ S.rules.askedRow(a.proposed, a.readers) }}</span>
+            <button type="button" :disabled="busy" :data-testid="`asked-yes:${a.path}`" @click="answer([a.path], true)">{{ S.rules.askedYes }}</button>
+            <button type="button" :disabled="busy" :data-testid="`asked-no:${a.path}`" @click="answer([a.path], false)">{{ S.rules.askedNo }}</button>
+          </li>
+        </ul>
+        <div v-if="rules.asked.length > 1" class="menu-actions">
+          <button type="button" :disabled="busy" data-testid="asked-yes-all" @click="answer(rules.asked.map((a) => a.path), true)">{{ S.rules.askedYesAll }}</button>
+          <button type="button" :disabled="busy" data-testid="asked-no-all" @click="answer(rules.asked.map((a) => a.path), false)">{{ S.rules.askedNoAll }}</button>
+        </div>
+      </template>
+      <ErrorBanner v-if="error && errorIn === 'reading'" :error="error" inline />
+    </div>
     <!-- Every permission (0069): the whole workspace's first, then by path; each changed in its Permissions… -->
     <ul class="menu-devices permissions-list" data-testid="permission-list">
       <li data-testid="permission:*">
@@ -139,7 +197,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
 
   <!-- The owner's (0687): files whose readers leave them out, not in their file list, opened from here. -->
   <section v-if="rules.notListed?.length" class="menu-section" data-testid="not-listed">
-    <h3>{{ S.rules.notListed }}<HelpTip :text="S.rules.notListedAbout" :about="S.rules.notListed" /></h3>
+    <h3>{{ S.rules.notListed }}<HelpTip :text="people?.sealed ? S.rules.notListedAboutSealed : S.rules.notListedAbout" :about="S.rules.notListed" /></h3>
     <ul class="menu-devices permissions-list">
       <li v-for="f in rules.notListed" :key="f.path" :data-testid="`not-listed:${f.path}`">
         <code class="device-who">{{ f.path }}</code>

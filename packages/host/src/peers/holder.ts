@@ -11,15 +11,18 @@ import crypto from 'hypercore-crypto';
 import { eventHash, move, moveBody, moveText, nextDigest, readEvent, resolve, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
 import { edSigner } from './keyKinds.js';
 import { isIdentityKey, logGoesOn, readVouched } from './approvals.js';
-import { writePrivate, type KeyPair } from '../keys.js';
+import { writePrivate, type SecretPair } from '../keys.js';
 import { systemKeyStore } from '../credentials.js';
 import { SIGNING, writePair } from '../storedKeys.js';
-import { boxKeys } from '../boxKey.js';
+import { boxKeys, xwingKeys } from '../boxKey.js';
+import { keepXwingNamed, readXwingStatement, xwingWord, xwingWordHolds } from './xwingNamed.js';
+/** Named by the holder as it adds a device (0755): for http.ts, which reaches this module's own as the keys'. */
+export { nameXwing } from './xwingNamed.js';
 import { isHexKey } from './shapes.js';
 import { lineOf, readLine } from './lines.js';
-import { signHex } from '../signer.js';
+import { signHex, type SigningKey } from '../signer.js';
 import {
-  holdsIdentity, identityHome, sameLog, identityInHand, identityKey, identityKeyOf, personFile, personOwn as own, readPerson, recoveryFile, signingFile, signingKey,
+  declareAct, holdsIdentity, identityHome, sameLog, identityInHand, identityKey, identityKeyOf, personFile, personOwn as own, readPerson, recoveryFile, signingFile, signingKey,
   vouchedFile, vouchedHere, vouchFor, type Person,
 } from './person.js';
 
@@ -31,16 +34,36 @@ import {
 // says in each workspace as a server device says its own (0170); it signs nothing as the identity.
 
 /** A device's request to be vouched for, as its words carry it: its signing key, its box key (0702), what it is called. */
-export function deviceRequest(signing: string, name: string, box: string): string {
+export function deviceRequest(signing: string, name: string, box: string, xwing?: XwingAsked): string {
   if (!isHexKey(signing) || !isHexKey(box)) throw new Error('Not a key');
-  return lineOf('kuraa-device', { signing, box, name: name.slice(0, 200) });
+  return lineOf('kuraa-device', { signing, box, name: name.slice(0, 200), ...(xwing ? { xwing: xwing.xwing, xwingProof: xwing.proof } : {}) });
 }
 
-/** A device's request (deviceRequest), read; refused where it is not one. */
-export function readDeviceRequest(line: string): { signing: string; name: string; box: string } {
+/** A device's X-Wing key as it asks with it (0755): the key, and its word for it by the signing key it asks with. */
+export interface XwingAsked {
+  xwing: string;
+  proof: string;
+}
+
+/**
+ * A device's request (deviceRequest), read; refused where it is not one. Its X-Wing key (0755) only with its word for
+ * it, which holds: one from a Kuraa from before has none, and is named later (in an act on the holder).
+ */
+export function readDeviceRequest(line: string): { signing: string; name: string; box: string; xwing?: XwingAsked } {
   const v = readLine(line, 'kuraa-device');
   if (!v || !isHexKey(v.signing) || !isHexKey(v.box) || typeof v.name !== 'string') throw new Error('Not a device’s request');
-  return { signing: v.signing, name: v.name.slice(0, 200), box: v.box };
+  const xwing = typeof v.xwing === 'string' && typeof v.xwingProof === 'string' && xwingWordHolds(v.signing, v.xwing, v.xwingProof) ? { xwing: v.xwing, proof: v.xwingProof } : undefined;
+  return { signing: v.signing, name: v.name.slice(0, 200), box: v.box, ...(xwing ? { xwing } : {}) };
+}
+
+/**
+ * Keep the statement naming this device's X-Wing key that the holder answered its request with (0755), where it is for
+ * the key asked with and this device's X-Wing key; whether it was. One from a holder from before is none.
+ */
+export async function keepXwingAnswered(s: unknown, asked: AskedKey, file = asked.file ?? personFile()): Promise<boolean> {
+  const named = s === undefined ? null : readXwingStatement(s);
+  if (!named || named.key !== asked.key.publicKey.toString('hex') || named.xwing !== asked.xwing?.xwing) return false;
+  return keepXwingNamed(named, file);
 }
 
 /**
@@ -48,10 +71,15 @@ export function readDeviceRequest(line: string): { signing: string; name: string
  * for the request, taken up only once vouched for (keepVouched), so no key is vouched for by two identities (whose
  * would be no one's) and a request never answered changes nothing.
  */
-export async function requestKey(file = personFile()): Promise<{ key: KeyPair; pending: boolean; file: string; box: string }> {
+/** A key asked with: one made for the request (`pending`, its secret here until it is kept), or this device's own. */
+export type AskedKey = ({ key: SecretPair; pending: true } | { key: SigningKey; pending: false }) & { file?: string; box?: string; xwing?: XwingAsked };
+
+export async function requestKey(file = personFile()): Promise<AskedKey & { file: string; box: string }> {
   const box = (await boxKeys(file)).publicKey.toString('hex');
-  if (await readPerson(file)) return { key: crypto.keyPair(), pending: true, file, box };
-  return { key: await signingKey(signingFile(file)), pending: false, file, box };
+  const asked: AskedKey = (await readPerson(file)) ? { key: crypto.keyPair(), pending: true } : { key: await signingKey(signingFile(file)), pending: false };
+  // Its X-Wing key too (0755), with the word of the key it asks with, so the holder names it as it adds it.
+  const xwing = (await xwingKeys(file).catch(() => null))?.publicKey.toString('hex');
+  return { ...asked, file, box, ...(xwing ? { xwing: { xwing, proof: xwingWord(asked.key, xwing) } } : {}) };
 }
 
 /**
@@ -59,7 +87,7 @@ export async function requestKey(file = personFile()): Promise<{ key: KeyPair; p
  * checked, and the identity's public half. Another identity kept here is put aside (person.json.replaced-<time>), as
  * importing one did; this one held here is refused (it would let go of its key).
  */
-export async function keepVouched(v: unknown, asked: { key: KeyPair; pending: boolean; file?: string; box?: string }, file = asked.file ?? personFile()): Promise<Person> {
+export async function keepVouched(v: unknown, asked: AskedKey, file = asked.file ?? personFile()): Promise<Person> {
   const vouched = readVouched(v, asked.key.publicKey.toString('hex'), asked.box);
   if (!vouched) throw new Error('That answer does not vouch for this device’s key');
   const now = await readPerson(file);
@@ -207,8 +235,10 @@ export async function stopMove(keep: string[], file = personFile()): Promise<Per
   const p = await readPerson(file);
   if (!p) throw new Error('Your identity is not on this device');
   if (identityHome(file) === 'memory') throw new Error('This device has no key store to keep your identity in');
-  const from = await identityKey(p);
+  // The key it moves to, made first: the act declared with it before the identity's key is read (0743, step 5).
   const to = crypto.keyPair();
+  declareAct({ t: 'move', name: 'a new key on this device', key: to.publicKey.toString('hex') });
+  const from = await identityKey(p);
   const event = await move(p.events, edSigner(from), edSigner(to), keep);
   const q: Person = { name: p.name, id: p.id, events: [...p.events, event], publicKey: to.publicKey, secretKey: to.secretKey };
   await own.write(file, q);
@@ -222,7 +252,7 @@ export async function stopMove(keep: string[], file = personFile()): Promise<Per
  * Where your identity may be moved to this device: one that keeps its public half only (a device vouched for), and
  * somewhere to keep its key (a key store, or the file in development). The key it would move to, made now.
  */
-export async function moveHere(file = personFile()): Promise<{ key: KeyPair; person: Person; file: string }> {
+export async function moveHere(file = personFile()): Promise<{ key: SecretPair; person: Person; file: string }> {
   const person = await readPerson(file);
   if (!person) throw new Error('You are not signed in on this device: sign in first, then move your identity here');
   if (holdsIdentity(person)) throw new Error('Your identity is kept on this device already');
@@ -231,7 +261,7 @@ export async function moveHere(file = personFile()): Promise<{ key: KeyPair; per
 }
 
 /** The new holder's half (0454): the holder's move (moveOffer) signed with the key made here (moveHere), and kept. The event, for the holder. */
-export async function takeMove(given: unknown, key: KeyPair, file = personFile()): Promise<Move> {
+export async function takeMove(given: unknown, key: SecretPair, file = personFile()): Promise<Move> {
   const g = given as Partial<MoveOffer> | null;
   const events = Array.isArray(g?.events) ? g.events.map(readEvent) : [];
   if (!events.length || events.some((e) => !e)) throw new Error('That is not your identity’s log');
@@ -275,7 +305,7 @@ export async function movedAway(given: unknown, to: string, file = personFile())
 // anything after.
 
 /** What the device makes to take the identity back: the key to keep it, and the next recovery key. */
-export function keysToTakeBack(): { to: KeyPair; next: KeyPair } {
+export function keysToTakeBack(): { to: SecretPair; next: SecretPair } {
   return { to: crypto.keyPair(), next: crypto.keyPair() };
 }
 
@@ -291,7 +321,7 @@ export interface ServerMoveOffer {
  * The events that take it from the server's keys (a rotation, where it had the recovery key, and the move), for the
  * server; and whether a new recovery key was made here, to save.
  */
-export async function takeFromServer(offer: ServerMoveOffer, made: { to: KeyPair; next: KeyPair }, file = personFile()): Promise<{ person: Person; events: KeyEvent[]; recoveryMade: boolean }> {
+export async function takeFromServer(offer: ServerMoveOffer, made: { to: SecretPair; next: SecretPair }, file = personFile()): Promise<{ person: Person; events: KeyEvent[]; recoveryMade: boolean }> {
   const now = await readPerson(file);
   if (!now) throw new Error('Sign in with your account first, then keep your identity on this device');
   if (holdsIdentity(now)) throw new Error('Your identity is kept on this device already');
@@ -369,7 +399,7 @@ async function letGo(p: Person, events: KeyEvent[], file: string): Promise<Perso
   if (inHand && state.current !== was && !(await vouchedHere(file))) {
     const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
     const box = (await boxKeys(file)).publicKey.toString('hex');
-    await writePrivate(vouchedFile(file), JSON.stringify(vouchFor({ ...p, secretKey: inHand.secretKey }, signing, p.name, { box })));
+    await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing, p.name, { box })));
   }
   const same = state.current === was;
   const q: Person = { name: p.name, id: p.id, events: state.events, publicKey: Buffer.from(state.current, 'hex'), secretKey: same ? p.secretKey : null, ...(same && p.inStore ? { inStore: p.inStore } : {}) };

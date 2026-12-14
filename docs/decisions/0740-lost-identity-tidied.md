@@ -5,6 +5,10 @@ changes: [0138, 0689, 0712, 0738]
 ---
 # 0740 · A lost identity, tidied: one Found again, no claim
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0753](0753-recovery-made-simple.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-13); built.** After 0738 the owner asked whether the way back from a lost
 identity was clean, and to tidy what was left: *"yes, do all that, and also merge start afresh and found again if they
 really are redundant"*.

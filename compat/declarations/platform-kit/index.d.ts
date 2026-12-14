@@ -15,7 +15,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.notify': "1.3";
     readonly 'platform.links': "1.0";
     readonly 'platform.searchIndex': "1.1";
-    readonly 'platform.keyStore': "1.1";
+    readonly 'platform.keyStore': "1.3";
     readonly 'platform.wake': "1.0";
     readonly 'platform.dragOut': "1.0";
     readonly 'platform.trash': "1.0";
@@ -469,6 +469,31 @@ interface KeyStoreService {
      * @since platform.keyStore 1.1
      */
     unlock?(name: string, reason: string): Promise<string | null>;
+    /**
+     * The key kept by this name read into the app's signer (0743, step 2), never given to the host: a signing key (an
+     * Ed25519 secret key, its 64 bytes as hex) or a box key (an X25519 secret key, its 32 bytes as hex), whose public half
+     * is `publicKey` (hex). True where it is held now; false where the key kept is not that public half's; null where none
+     * is kept. The identity's key is not held this way (`unlockHold`). An X-Wing key (`xwing`, its seed of 32 bytes as hex,
+     * 0755) from 1.3.
+     * @since platform.keyStore 1.2
+     */
+    hold?(name: string, kind: 'sign' | 'box' | 'xwing', publicKey: string): Promise<boolean | null>;
+    /**
+     * A new key made by the app's signer (0743, step 2), held there and kept as `prefix` then its public half (hex): its
+     * public half. An X-Wing key (`xwing`, 0755) from 1.3, kept as `prefix` then its public half's first 64 hex digits
+     * (the whole would be longer than some stores take a name).
+     * @since platform.keyStore 1.2
+     */
+    make?(prefix: string, kind: 'sign' | 'box' | 'xwing'): Promise<string>;
+    /**
+     * The identity's signing key kept by this name read into the app's signer once the person says it is them, as
+     * `unlock` asks (0578), never given to the host: true where it is held now; false where the key kept is not
+     * `publicKey`'s; null where none is kept; refused with `PresenceDeclined` where they do not say it is them. `act`: the
+     * act it is read for, declared (JSON, the host's signerActs.ts): the app words its dialog from it, not from `reason`,
+     * and its signer signs with the key, for that act, only what the act signs (0743, step 5).
+     * @since platform.keyStore 1.2
+     */
+    unlockHold?(name: string, reason: string, publicKey: string, act?: string): Promise<boolean | null>;
 }
 /** The person did not say it was them when the system asked (0578: KeyStoreService.unlock): nothing is given. */
 declare class PresenceDeclined extends Error {

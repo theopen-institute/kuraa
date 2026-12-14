@@ -5,13 +5,13 @@ area: apps
 # 0401 · Memory let go of when it runs short; large files fetched on demand wait for libgit2
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0745](0745-past-versions-of-large-files-fetched-when-opened.md).
+> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-05). Memory: built. Large files on demand: held until libgit2 has partial
 clone itself.**
 
-*Since [0745](0745-past-versions-of-large-files-fetched-when-opened.md): held no longer, for past versions of large
+*Since [0756](0756-past-versions-of-large-files-fetched-when-opened.md): held no longer, for past versions of large
 files. A store plugged into libgit2 fetches them, without partial clone in libgit2 itself; current files stay whole on
 every device.*
 

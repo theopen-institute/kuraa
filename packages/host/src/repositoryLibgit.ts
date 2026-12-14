@@ -656,7 +656,7 @@ export class LibgitRepository implements Repository {
     }
     if (o.sizes) {
       const odb = await this.odb();
-      // A version not on this device has no size here: its device's list says it (letGo.ts, 0745).
+      // A version not on this device has no size here: its device's list says it (letGo.ts, 0756).
       for (const e of out) if (e.type === 'blob' && odb.exists(e.oid)) e.size = odb.readHeader(e.oid).size;
     }
     return out;
@@ -1046,7 +1046,7 @@ export class LibgitRepository implements Repository {
    * `diff-tree -M` says it): paired by libgit2's likeness (half the same or more, as git's default), its own measure
    * of it, not git's; the entries each side has, as they are. Likeness reads both versions: where one is not on this
    * device, the commit's renames are by the same content only, rather than a version fetched (or a list that fails)
-   * to say what a list of changes says (0745).
+   * to say what a list of changes says (0756).
    */
   private async withRenames(a: string | null, b: string, changes: Change[]): Promise<Change[]> {
     const gone = new Map(changes.filter((c) => c.old && !c.new).map((c) => [c.path, c]));
@@ -1372,7 +1372,7 @@ export class LibgitRepository implements Repository {
    * Every version a whole-tree checkout of `commit` will write, on this device before it starts, else refused with
    * nothing written. libgit2's checkout is not all or nothing: one that stops at a version it cannot read leaves the
    * files before it changed, under a HEAD and an index that are not, which would then be taken for edits and committed
-   * (0745). Where a device lets past versions go, this is where they will be fetched first.
+   * (0756). Where a device lets past versions go, this is where they will be fetched first.
    */
   private async allToWrite(commit: string): Promise<void> {
     const tree = await this.treeAt(commit);
@@ -1432,7 +1432,7 @@ export class LibgitRepository implements Repository {
     // Thin where the receiver has commits (0073's spike): each file and tree changed sent as a delta of the version it
     // has, not whole again, as libgit2's pack builder cannot (Kuraa's addition, es-git's writeThinPack, with libgit2's
     // own delta encoder). An older build of libgit2 has none: the whole pack, as before. Nor where this device let go
-    // of a version a delta would be made from (0745: its builder reads each), nor where asked for none.
+    // of a version a delta would be made from (0756: its builder reads each), nor where asked for none.
     if (have.length && o.thin !== false && typeof (repo as { writeThinPack?: unknown }).writeThinPack === 'function') {
       try {
         return await repo.writeThinPack(want, have, file);
@@ -1475,7 +1475,7 @@ export class LibgitRepository implements Repository {
 
   async tidy(): Promise<boolean> {
     // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256),
-    // nor where this device let go of past versions (0745: git's repack stops at the first it lacks).
+    // nor where this device let go of past versions (0756: git's repack stops at the first it lacks).
     await this.boundPacks();
     if (this.program && !existsSync(letGoFile(await this.gitDir()))) {
       // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).

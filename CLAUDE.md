@@ -124,5 +124,13 @@ its steps, each marked built in a word as it is; the building itself is the comm
 item marks it there (*Settled by …*, *Done in …*: [0704](docs/decisions/0704-what-the-records-leave-open.md)). How the app is used, run and built (its
 features, settings, options, servers, development and releases) is in the wiki's pages,
 [docs/wiki/](docs/wiki/Home.md): a change that alters what they say updates the page it belongs on.
+Code kept only to carry older devices or older data across a change (an old form read, a key made again, a
+statement asked for once) is marked where it begins, `// TRANSITION(<record>, until <major>.<minor>): what it does`,
+by default two minor versions after the one it comes in, so it can be dropped then
+([0754](docs/decisions/0754-transitions-marked-to-go.md)); `node scripts/transitions.mjs --due` lists those that may go.
+What changes a device's state to how a new version has it (files, keys, records, statements) is a *carry*: a file of its
+own in `packages/host/src/carries/`, listed in its `index.ts`, saying its record, version, scope (device, workspace,
+settings, holder), whether it is `needed()` from the state alone, and an idempotent `carry()`; its test sets up the old
+state and carries twice.
 The README at the top is a short introduction for writers, not coders, with screenshots: leave details and technical terms (git, Markdown, servers) out
 of it. `node scripts/publish-wiki.mjs` copies the pages to the GitHub wiki (the release's business).

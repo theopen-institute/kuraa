@@ -1,4 +1,4 @@
-// Where a pack holds each large file whole (0745, step 8), read from packs git itself writes.
+// Where a pack holds each large file whole (0756, step 8), read from packs git itself writes.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';

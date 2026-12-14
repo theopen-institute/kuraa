@@ -3,7 +3,7 @@
 // section made with `messages('core', …, '<section>')` (0269), so a language pack may give its plain strings;
 // strings.ts puts them together as `S`.
 import { messages } from '@kuraa-writer/language-kit';
-import { list, listOf, quote } from './wording.js';
+import { either, list, listOf, quote } from './wording.js';
 
 export const identityStrings = {
   /** This device's name (0332): asked when Kuraa first starts here, and in Settings › You. */
@@ -30,6 +30,8 @@ export const identityStrings = {
     /** A device with no key store that does not hold your identity: its own keys in files (0576). */
     keysInFiles: 'This device has no key store, so its keys are kept in files, readable by your account.',
     identityKeyElsewhere: (holder: string | null) => `Your identity is kept on ${holder ?? 'another device of yours'}. Adding or removing a device is done there.`,
+    /** Your settings say this device keeps your identity, but it has not the key (0748): moved, and not yet said, or gone from its key store. */
+    identityKeyGone: 'This device kept your identity, but no longer has its key: it was moved to another device of yours, or is gone from this device’s key store. If another device of yours keeps it, adding or removing a device is done there. If none does, recover your identity with your recovery key, under Lost a device, or someone has your identity?',
     /** The device keeping your identity, in its row (0454). */
     keeps: 'keeps your identity',
     move: 'Move your identity…',
@@ -74,6 +76,8 @@ export const identityStrings = {
     addKind: 'Where you will use Kuraa',
     addDevice: 'Another computer or phone',
     addDeviceAbout: 'It shows four words; you type them here. Your identity stays here.',
+    /** Add a device… where your server keeps your identity (0702): as the host says when asked. */
+    addDeviceServer: 'Your identity is kept on your server: sign in on the new device with your account there, and it is added to your devices.',
     /** Adding a device (0454): the words it shows, typed on the device holding your identity. */
     addDeviceWords: 'On the new device, choose Sign in from another device, and type the four words it shows here while it stays open. No one from Kuraa will ever ask you for them.',
     addDeviceLabel: 'The words your new device shows',
@@ -90,10 +94,33 @@ export const identityStrings = {
     addBrowserAbout: 'Type the four words the server’s sign-in page shows.',
     /** Settings › You: who you are here, your recovery key and the keys (0484). */
     identityHead: 'Your identity',
-    lost: 'Lost a device, or someone has your identity?',
-    lostAbout: 'Recovering gives your identity a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
-    // 0738: lost with its recovery key, succeeded by a new identity.
-    noRecoveryKey: 'No recovery key either? Then your identity can’t be taken back: sign out, and make a new one as you sign in. Open the folders of the workspaces you owned and found them again as your new identity; whoever else is in them chooses whether to continue with you. For the others, ask an admin to invite you back in your place.',
+    lost: 'Something wrong with your identity?',
+    /** 0753: asked in turn. */
+    troubleDevice: 'Do you still have a device, or a server, keeping your identity?',
+    troubleDeviceWhat: 'Then you can still act as yourself. If a device of yours is lost or stolen, remove it from Your devices above: where it kept your identity, its Remove… blocks it and recovers your identity in one go. If none is lost, there is nothing to do.',
+    troubleKey: 'Do you have your recovery key?',
+    worksHere: 'Your identity works on this device. Make a new one only if someone else may have it and you can’t recover it.',
+    lostAbout: 'With your recovery key, recover it: your identity gets a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
+    /** 0752: lost for good (no recovery key, no device or server keeping it), succeeded by a new identity (0738). */
+    lostForGoodAbout: 'Without your recovery key, and with no device or server of yours keeping your identity, it can’t be taken back. Make a new identity instead: it takes your settings, themes and credentials from this device. Then ask an admin of each workspace you were in to invite you back in your place. For a workspace you owned, claim ownership of it: from its folder here, or from a copy anyone in it sends you (Send a copy…), opened with Open a folder….',
+    makeNewInPlace: 'Make a new identity in its place…',
+    makeNewInPlaceAsk: (name: string) => `Sign out of ${name} and make a new identity in its place? ${name} stays on this device, with its workspaces. Your settings, themes and credentials are taken over by the new one once it is made.`,
+    makeNewInPlaceButton: 'Sign out and make a new one',
+    /** The new identity, on the device where it took a lost one's place (0752). */
+    succeeds: (name: string) => `In the place of ${name}`,
+    carried: (settings: number, themes: number, credentials: number) => {
+      const what = [settings ? `${settings} setting${settings === 1 ? '' : 's'}` : '', themes ? `${themes} theme${themes === 1 ? '' : 's'}` : '', credentials ? `${credentials} credential${credentials === 1 ? '' : 's'}` : ''].filter(Boolean);
+      return `${what.length ? `Taken from it: ${list(what)}.` : 'Nothing of yours was left to take from it.'} Pair your servers again, and add your other devices.`;
+    },
+    carrying: 'Your settings, themes and credentials are taken from it as your settings open.',
+    earlierOwner: 'You owned it: claim ownership of it, reclaiming it as its owner.',
+    earlierIn: 'Ask an admin of it to invite you back in your place.',
+    earlierInAsk: (admins: string[]) => `Ask ${either(admins)}, an admin of it, to invite you back in your place.`,
+    earlierYours: 'You are in it again.',
+    earlierOut: 'You were no longer in it.',
+    earlierGone: 'Its folder is no longer here.',
+    /** 0753: what does not come along to a new identity by itself. */
+    earlierAgain: 'Your servers and your other devices knew the lost identity: pair each server again (Your servers), and add each device again (Add a device…).',
     signInHere: 'Sign in here as you from another device',
     signInHereAbout: 'Show four words here and type them on the device holding your identity (Settings › You › Add a device…).',
     replaceAsk: (name: string) => `This device stops working as ${name}. To let someone else use Kuraa here, sign out instead.`,
@@ -102,9 +129,9 @@ export const identityStrings = {
     /** A device whose key your identity revoked, from another device of yours: it comes back by signing in again. */
     removedHere: 'This device was removed from your workspaces on another of your devices. Sign in again to use them here.',
     again: 'Sign in again',
-    againAbout: 'Type the four words shown here on the device holding your identity (Settings › You › Add a device…), or paste your recovery key.',
-    againPlaceholder: 'kuraa-recovery:…',
-    againLabel: 'Your recovery key',
+    againAbout: 'Type the four words shown here on the device holding your identity (Settings › You › Add a device…), or recover your identity with your recovery key.',
+    /** 0753: the recovery key in the one recovery panel, not a field of its own. */
+    againWithKey: 'I have my recovery key',
     againDone: 'Signed in again: your workspaces sync here again.',
     /** Out only as a device added before Kuraa 0.29 (0727): nothing removed it. */
     addedBeforeHere: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Sign in again to use them here.',
@@ -157,6 +184,33 @@ export const identityStrings = {
     removed: (name: string) => `${name} is removed. It can come back by signing in again on it.`,
     // 0727: a device vouched for before statements (0702), in none of your workspaces since 0712: removed and added again.
     addedBefore: 'Added before Kuraa 0.29: remove it, then add it again.',
+    /** What this device signed (0743, step 5): its signer's log, under your devices. */
+    signed: 'What this device signed…',
+    signedTitle: 'What this device signed',
+    signedAbout: 'Kuraa does not ask before each: see what it signed, and what it refused.',
+    signedLoading: 'Reading what this device signed…',
+    signedSince: (when: string) => `Signed with this device’s key and your identity’s since Kuraa started, ${when}:`,
+    signedNothing: 'Nothing yet.',
+    signedNotKept: 'This version of the app does not keep a list of what it signs: update it to see one.',
+    signedByIdentity: 'By your identity',
+    signedByDevice: 'By this device',
+    signedCount: (signed: number, refused: number) => `${signed}${refused ? ` · ${refused} refused` : ''}`,
+    signedRefusedHead: 'Refused lately',
+    signedKinds: {
+      versions: 'Versions kept in a workspace’s history',
+      records: 'A workspace’s records',
+      policy: 'Who may do what in a workspace',
+      spaces: 'Keys and logs of sealed parts',
+      devices: 'Your devices, vouched for',
+      names: 'Devices’ names',
+      removed: 'Devices and accounts removed',
+      settings: 'Your settings',
+      sealed: 'Sealed for a device',
+      servers: 'Your servers and accounts',
+      invitations: 'Invitations and links',
+      rooms: 'Rooms',
+      other: (kind: string) => `Other (${kind})`,
+    },
     removedElsewhere: (name: string) => `${name} is removed, and your workspaces have new secrets. Recover your identity next to block it for good.`,
     /** How long ago: just now, minutes, hours, days, else the date. */
     ago: { now: 'just now', minute: 'a minute ago', minutes: (n: number) => `${n} minutes ago`, hour: 'an hour ago', hours: (n: number) => `${n} hours ago`, day: 'yesterday', days: (n: number) => `${n} days ago`, on: (date: string) => `on ${date}` },

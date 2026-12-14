@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-255 not decided and 380 left for later, in 282 records.
+255 not decided and 381 left for later, in 284 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 85
-- [Identity, keys and permissions](#identity-keys-and-permissions): 44
+- [Sync, history and backups](#sync-history-and-backups): 83
+- [Identity, keys and permissions](#identity-keys-and-permissions): 47
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1327,27 +1327,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Deltas against the same path in the first parent only.
 
-### [0731](0731-a-device-on-another-log-is-not-out.md) A device on another log is not out
-
-*Later* ([Later](0731-a-device-on-another-log-is-not-out.md#later)):
-
-- The `base` records the loop left (900 and more in each of the two workspaces) stay: each names the one before, and the chain says which base is the workspace's now on every device.
-
 ### [0733](0733-begun-again-by-itself-not-on-and-on.md) Begun again by itself, not on and on
 
 *Later* ([Later](0733-begun-again-by-itself-not-on-and-on.md#later)):
 
 - Telling the owner on their other devices, not only on the one holding back.
-
-### [0735](0735-not-begun-again-where-the-base-counts-this-device-out.md) Not begun again where the base counts this device out
-
-*Not decided* ([Not decided](0735-not-begun-again-where-the-base-counts-this-device-out.md#not-decided)):
-
-- What to do with a device pinned to a fresh start its records do not follow (the two workspaces here): go back to the genesis and wait for its owner to found it again (0712, step 5), say so to the owner, or leave it.
-
-*Later* ([Later](0735-not-begun-again-where-the-base-counts-this-device-out.md#later)):
-
-- The bases begun by the loop stay on record (as 0731's).
 
 ### [0739](0739-libgit2-on-a-few-workers.md) libgit2 on a few workers, each folder on one
 
@@ -1376,9 +1360,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Which files make a large history large, and a way to make it smaller (0742's Later).
 - The same for each workspace a server holds, in the server's settings, for its owner (0638).
 
-### [0745](0745-past-versions-of-large-files-fetched-when-opened.md) Past versions of large files fetched when opened
+### [0745](0745-what-kuraa-writes-by-itself.md) What Kuraa writes by itself, held to one set of rules
 
-*Not decided* ([Not decided](0745-past-versions-of-large-files-fetched-when-opened.md#not-decided)):
+*Later* ([Later](0745-what-kuraa-writes-by-itself.md#later)):
+
+- A test of two devices that disagree (one pinned where the other is not, one counted out where the other counts it in), failing where either keeps writing: the two-device test of 0731 is one such case.
+
+### [0756](0756-past-versions-of-large-files-fetched-when-opened.md) Past versions of large files fetched when opened
+
+*Not decided* ([Not decided](0756-past-versions-of-large-files-fetched-when-opened.md#not-decided)):
 
 - The default: Recommended: fetched when opened on every device of a workspace that has a whole copy, so a workspace stays light without anyone choosing it; whole copies keep everything.
 - How many whole copies: The owner's to keep (Whole copies).
@@ -1388,7 +1378,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Marking the repository as git's own partial clone, so the git program's housekeeping and serving work on a device that let go.
 - Current files fetched when opened too: Not now (What is decided).
 
-*Later* ([Later](0745-past-versions-of-large-files-fetched-when-opened.md#later)):
+*Later* ([Later](0756-past-versions-of-large-files-fetched-when-opened.md#later)):
 
 - With 0073's steps 6 and 8, before this merges (the owner: "We won't merge any of this … until that is fully in"; this branch is taken onto them and looked at again): - Full-history members' computers as whole copies:…
 - Packs that leave let-go versions out, for an asker that lets them go too: the pack names each it leaves out and where a whole copy has it, and the asker lists them as its own let-go versions without having had them.
@@ -1408,12 +1398,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not yet](0072-ranks-devices-and-changes-not-kept.md#not-yet)):
 
 - A server that puts changes in order (no timestamps yet); encryption (0073); cutoffs for spaces the remover cannot read (0066).
-
-### [0073](0073-encrypted-spaces.md) Sealed spaces: kept and passed on by devices that cannot read them
-
-*Not decided* ([Not decided](0073-encrypted-spaces.md#not-decided)):
-
-- The keys' own process: how it is asked, and what it shows before signing (step 4, a record of its own).
 
 ### [0078](0078-restrictive-wins.md) Restrictive wins, clashes shown, workspaces from before founded again, and four features gone
 
@@ -1495,7 +1479,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0689-continuity-carried-further.md#not-decided)):
 
 - History: Versions name their authors by the commits' author and co-author strings, which carry no identity: a lost identity's commits show the name it went by.
-- The founder's word without the founder: An admin present cannot make admins; a workspace whose founder is away for good is founded again once more.
 
 ### [0694](0694-six-digit-codes.md) Six-digit codes, wrong passcodes counted for each address
 
@@ -1551,7 +1534,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0738-a-lost-identity-succeeded.md#not-decided)):
 
-- Your own things: your settings, workspace list, credentials and servers are your identity's, and a new identity starts without them.
 - A copy for an owner who has none: an owner who lost every device and has no backup cannot found again; a member who founds it in their place may give them the owner's place once they are in (the `owner` operation).
 
 ### [0743](0743-the-keys-in-a-signer-of-their-own.md) The keys in a signer of their own
@@ -1562,6 +1544,38 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The settings keys and credentials in the signer, the host asking it to open each as it needs it.
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
+
+### [0747](0747-left-behind-by-the-break-said-and-mended.md) What the break left behind, said plainly and mended where it can be
+
+*Not decided* ([Not decided](0747-left-behind-by-the-break-said-and-mended.md#not-decided)):
+
+- A workspace's owner, as the old rules had it, carried into its founding again (its people, groups and spaces as they were), from a fresh start on record that names them: turned down in 0712 (only the old judging…
+
+### [0748](0748-pairing-words-found-when-typed.md) Pairing words found when typed, and where your identity is said once
+
+*Not decided* ([Not decided](0748-pairing-words-found-when-typed.md#not-decided)):
+
+- Whether a device that no longer has the identity's key should rewrite `identityHolder` itself (to none) where your settings still name it, so that your other devices stop naming it too.
+
+*Later* ([Later](0748-pairing-words-found-when-typed.md#later)):
+
+- A relay for pairing words, where two computers cannot reach each other directly (a phone on mobile data and a strict router): the error now says so, and the same network works.
+
+### [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) A new identity made in the place of a lost one, and the ways back laid out by where you stand
+
+*Not decided* ([Not decided](0752-a-new-identity-made-in-place-of-a-lost-one.md#not-decided)):
+
+- A device that no longer has the lost identity (all lost) carries nothing: there is nothing to carry from.
+
+### [0755](0755-sealed-to-devices-against-a-quantum-computer.md) Sealed to devices against a quantum computer, so carriers can keep lockboxes
+
+*Later* ([Later](0755-sealed-to-devices-against-a-quantum-computer.md#later)):
+
+- The backup key's X-Wing half: Its naming cannot go in the identity's log, where the backup key is named, without a change to its events that a Kuraa from before refuses; it needs a statement of its own, signed as the…
+
+*Not decided* ([Not decided](0755-sealed-to-devices-against-a-quantum-computer.md#not-decided)):
+
+- When X25519 seals go: Kept to open what was sealed so, and for devices that name no X-Wing key; refusing them is for when every device has had a release that names one.
 
 ## Hosts, hubs and servers
 

@@ -13,8 +13,9 @@ import { join } from 'node:path';
 import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
 import { SPACES } from '../spaces.js';
+import { programsHere } from '../programs.js';
 import type { DeviceFor, Person } from './person.js';
-import type { KeyPair } from '../keys.js';
+import type { SecretPair } from '../keys.js';
 import type { Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import type { Ref, Repository } from '../repository.js';
@@ -55,10 +56,11 @@ import { Hearing } from './hearing.js';
 import { Inbox } from './inbox.js';
 import { SpaceKeyring } from './spaceKeyring.js';
 import { SealedPacks } from './sealedPacks.js';
-import { boxKeys } from '../boxKey.js';
+import { boxKeys, xwingKeys } from '../boxKey.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
 import { PastVersionsKeeping, setVersionSource } from '../letGo.js';
+import type { SigningKey } from '../signer.js';
 
 export interface NodeOptions extends DeviceFor {
   /** The repository's working tree. */
@@ -106,6 +108,11 @@ export interface NodeOptions extends DeviceFor {
    * not its spaces. Tried by the tests while plain git still carries them too; the way once carriers keep the packs.
    */
   spacesSealedOnly?: boolean;
+  /**
+   * Whether this device keeps the current content alone, not the full history (0073, step 6): it carries nothing for
+   * others in a sealed workspace. Default: a phone does (programsHere), a computer keeps the full history.
+   */
+  currentContent?: boolean;
   /** Whether it keeps components' device data (Peers given data): false, it reads and announces none (0601). Not said: it does. */
   data?: boolean;
   /** How long a device is dialled for, when there is reason to (dial), in ms. Default a minute. */
@@ -142,7 +149,7 @@ export interface NodeOptions extends DeviceFor {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly'> & DeviceFor;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'currentContent'> & DeviceFor;
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -206,7 +213,7 @@ export class PeerNode {
   /** Replaced when a joining node goes on as the workspace's device (becomeMember). */
   events: NodeEvents;
   ws!: WorkspaceIdentity;
-  key!: KeyPair;
+  key!: SecretPair;
   name = '';
   readonly links = new Map<string, PeerLink>();
   private swarm: Hyperswarm | null = null;
@@ -235,7 +242,7 @@ export class PeerNode {
   /** Git between this device and the others: serving, fetching, and the room on the disk (transfer.ts). */
   private readonly transfer: GitTransfer;
   private readonly unsetVersionSource: () => void;
-  /** Past versions kept as the device's setting says (0745). */
+  /** Past versions kept as the device's setting says (0756). */
   private readonly pastVersions: PastVersionsKeeping;
   /** The app going to the background and coming back, and a round in the background (away.ts). */
   private readonly away: Away;
@@ -358,6 +365,7 @@ export class PeerNode {
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     }, o.wake?.() ?? null);
     this.identity = new Identity(o.git, o.stateDir, o.keys.file);
+    this.identity.log = (m) => this.o.log(m);
     // Whom this device is for and its signing key, and what they reach of this node (becomeMember replaces options).
     this.self = new Self({
       identity: this.identity,
@@ -570,7 +578,7 @@ export class PeerNode {
       spacesSealedOnly: () => !!this.o.spacesSealedOnly,
       sealed: () => this.sealedPacks,
     }, o.maxFetchBytes);
-    // Past versions this device let go of fetched from the whole copies it is linked to (0745).
+    // Past versions this device let go of fetched from the whole copies it is linked to (0756).
     this.unsetVersionSource = setVersionSource(this.o.dir, () => this.transfer.versionSource());
     this.pastVersions = new PastVersionsKeeping({ repo: () => this.o.git, copies: () => this.transfer.versionSource(), log: (s) => this.o.log(`peers: ${s}`) });
     // Going away and coming back, and a round in the background, and what they reach of this node.
@@ -671,6 +679,10 @@ export class PeerNode {
       links: () => this.links.values(),
       signingKeyNow: () => this.signingKeyNow(),
       box: () => boxKeys(this.o.keys.file),
+      xwing: () => xwingKeys(this.o.keys.file),
+      // Carriers keep epochs and lockboxes sealed against a quantum computer (0755), as they keep packs (step 4, 6).
+      sealed: () => !!this.access.policy?.sealed,
+      carries: () => !!this.access.policy?.sealed && (this.access.isServerDevice(this.myKey) || !(this.o.currentContent ?? !programsHere())),
       changed: () => this.sealedPacks.retry(),
       log: (m) => this.o.log(m),
     });
@@ -689,6 +701,9 @@ export class PeerNode {
       // A server of a sealed workspace carries its readers' logs (0073, step 4).
       carrier: () => !!this.access.policy?.sealed && this.access.isServerDevice(this.myKey),
       isCarrier: (device) => !!this.access.policy?.sealed && this.access.isServerDevice(device),
+      sealed: () => !!this.access.policy?.sealed,
+      // And any person's device that keeps the full history, of the spaces its person does not read (step 6).
+      carriesForOthers: () => !!this.access.policy?.sealed && !this.access.isServerDevice(this.myKey) && !(this.o.currentContent ?? !programsHere()),
       signingKeyOf: (device) => this.identity.signingKeyOf(device),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
@@ -871,7 +886,7 @@ export class PeerNode {
    * bans whomever its firewall refuses, for good: a device let go of when its link closes (unban). A member's key of
    * the week is judged as its device; one not known, by whose it says it is once connected (connected).
    */
-  private makeSwarm(dht: unknown, keyPair: KeyPair): Hyperswarm {
+  private makeSwarm(dht: unknown, keyPair: SecretPair): Hyperswarm {
     const swarm = new Hyperswarm({
       keyPair,
       dht,
@@ -917,7 +932,7 @@ export class PeerNode {
    * The key this device is under on the DHT (0677): a member's of the week, from the secret; a server's, or a device's
    * joining (it knows no secret yet), its device key.
    */
-  private swarmKey(): KeyPair {
+  private swarmKey(): SecretPair {
     if (!this.ws.secret || this.o.joining || this.isServerDevice(this.myKey)) return this.key;
     return weeklyKeyPair(this.ws.secret, this.myKey, weekOf());
   }
@@ -1210,7 +1225,7 @@ export class PeerNode {
   }
 
   /** This computer's signing key, for its person (self.ts, signingKeyNow). */
-  signingKeyNow(): Promise<KeyPair> {
+  signingKeyNow(): Promise<SigningKey> {
     return this.self.signingKeyNow();
   }
 
@@ -1219,7 +1234,7 @@ export class PeerNode {
    * signing key for its person, vouched for by their identity if this computer
    * keeps it. A host is one person, whoever edits through it.
    */
-  async signingKey(): Promise<KeyPair> {
+  async signingKey(): Promise<SigningKey> {
     if (await this.self.syncPerson()) void this.membersChanged().catch(() => undefined);
     return this.signingKeyNow();
   }

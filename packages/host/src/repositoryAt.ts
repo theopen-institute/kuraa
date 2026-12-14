@@ -99,7 +99,7 @@ export function repositoryAt(dir: string, env: Record<string, string> = {}, o: {
   const lg = libgit()!;
   // libgit2-alone: no git program beside it, as on a phone (0221), so what still needs one says so (NotHere).
   const program = git === 'libgit2-alone' ? null : GitProgram.at(dir, env);
-  // Past versions this device let go of fetched before anything reads them (0745), from the whole copies the
+  // Past versions this device let go of fetched before anything reads them (0756), from the whole copies the
   // workspace's node reaches; where nothing was let go of, each call is the repository's own.
   const fetching = (r: Repository) => fetchingFirst(r, () => versionSourceFor(dir)?.get ?? null);
   // On libgit2's own threads, so it never holds the host's (0266); in place where no worker can start here.

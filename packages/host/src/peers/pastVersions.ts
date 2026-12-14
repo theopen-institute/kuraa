@@ -1,4 +1,4 @@
-// Past versions a device let go of, asked of a whole copy (0745): a stream of the link's own (`kuraa-past-versions`,
+// Past versions a device let go of, asked of a whole copy (0756): a stream of the link's own (`kuraa-past-versions`,
 // beside `kuraa-pack`), framed as packs are (packs.ts).
 //
 //   asking:   a frame { kind, items: [{ space, commit, path, oid, word? }] }, or for `blocks`
@@ -10,7 +10,7 @@
 // before it lets go of its own); `prove` answers a challenge about each: SHA-256 of the word and the version, which
 // a device worked out before it let go, so a whole copy shows it still has what it says without sending it.
 //
-// `blocks` is a carrier's (0745, step 8): in a sealed space a version is held whole in a pack of a device's log, which
+// `blocks` is a carrier's (0756, step 8): in a sealed space a version is held whole in a pack of a device's log, which
 // a carrier keeps unopened. The challenge is about the blocks its entry spans, as sealed: SHA-256 of the word and
 // those blocks, one after another, answered only from blocks the carrier holds (never fetched to answer).
 //
@@ -34,7 +34,7 @@ export const MAX_ASKED = 64;
 
 export type VersionsKind = 'get' | 'have' | 'prove' | 'blocks';
 
-/** A challenge about a sealed log's blocks (0745, step 8): the log's key, its first and last block, the word. */
+/** A challenge about a sealed log's blocks (0756, step 8): the log's key, its first and last block, the word. */
 export interface BlocksAsked {
   /** The version they hold, by which the answer is known (not said to the carrier for anything else). */
   oid: string;

@@ -1,5 +1,6 @@
 // A hub's API (api.ts's): the host holding many workspaces (see the host's hub.ts), its list, adding and opening
 // them, its settings and yours, and each workspace's own API.
+import type { RecoveryChoiceShown } from './RecoveryPanel.vue';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { FeatureCategory, FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import type { ImportStanding, YouSettings } from './apiTypes.js';
@@ -55,7 +56,7 @@ export interface DiskUse {
   disk: { free: number; size: number } | null;
 }
 
-/** Past versions of large files on this device (0745): kept here, or fetched when opened; each workspace open, as it stands. */
+/** Past versions of large files on this device (0756): kept here, or fetched when opened; each workspace open, as it stands. */
 export interface PastVersions {
   fetched: boolean;
   /** `wholeCopy`: a server that keeps its whole history is reached now; `versions`, `bytes`: what this device let go of. */
@@ -532,6 +533,11 @@ export class HubApi extends HostApi {
     return (await this.json<{ offers: BackupOffer[] }>('/hub/api/backup-offers')).offers;
   }
 
+  /** What an invite link says before joining by it (0073, step 5): who made it, and how its workspace is read; null where it is no link. */
+  async inviteAbout(invitation: string): Promise<{ by: string; reading: 'open' | 'readers' | 'owner' } | null> {
+    return this.json<{ by: string; reading: 'open' | 'readers' | 'owner' } | null>('/hub/api/invite-about', { method: 'POST', body: JSON.stringify({ invitation }) });
+  }
+
   /** A workspace joined from an invite link, called what it calls itself (0061); `progress`: an id to ask how it is going by (joinStatus) meanwhile. */
   /** `goOn` (0688): a link for a workspace held here, founded again, the copy here going on there (asked first: foundedAgainOf). */
   /** `replaces` (0730): a listed workspace joined again from its People; the link must be for it, its removed copy replaced. */
@@ -554,7 +560,7 @@ export class HubApi extends HostApi {
    * repository is made one only with `init`; without, the answer is what to ask first. A copy of another device's
    * workspace (0696) is opened only `as` the person chose; without, the answer says what it is.
    */
-  async openFolder(path: string, init = false, as?: 'device' | 'own' | 'found'): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository } | { copied: CopiedFolder }> {
+  async openFolder(path: string, init = false, as?: 'device' | 'own' | 'claim'): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository } | { copied: CopiedFolder }> {
     try {
       return await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces/open', { method: 'POST', body: JSON.stringify({ path, init, ...(as ? { as } : {}) }) });
     } catch (e) {
@@ -846,7 +852,7 @@ export class HubApi extends HostApi {
     return this.json<SaveChoices>('/hub/api/saving', { method: 'PUT', body: JSON.stringify(choices) });
   }
 
-  /** Past versions of large files here (0745); null where the hub does not say (an older one) or the page is not its owner's. */
+  /** Past versions of large files here (0756); null where the hub does not say (an older one) or the page is not its owner's. */
   async pastVersions(): Promise<PastVersions | null> {
     try {
       return await this.json<PastVersions>('/hub/api/past-versions');
@@ -855,7 +861,7 @@ export class HubApi extends HostApi {
       throw e;
     }
   }
-  /** Fetched when opened, or kept on this device (0745): kept at once. */
+  /** Fetched when opened, or kept on this device (0756): kept at once. */
   setPastVersions(fetched: boolean) {
     return this.json<PastVersions>('/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched }) });
   }
@@ -950,9 +956,14 @@ export class HubApi extends HostApi {
     return this.json<KeysHere>('/hub/api/people/recovery/saved', { method: 'POST' });
   }
 
-  /** Signing in again where you deleted your keys: words, your identity's line, or your recovery key, yours alone. */
-  signInAgain(line: string): Promise<{ name: string }> {
-    return this.json<{ name: string }>('/hub/api/people/sign-in', { method: 'POST', body: JSON.stringify({ line }) });
+  /** Signing in again where you deleted your keys (0753): what your recovery key would keep as yours, shown first. */
+  signInPreview(line: string): Promise<RecoveryChoiceShown> {
+    return this.json<RecoveryChoiceShown>('/hub/api/people/sign-in/preview', { method: 'POST', body: JSON.stringify({ line }) });
+  }
+
+  /** Signing in again where you deleted your keys: your recovery key, yours alone, keeping the keys chosen. */
+  signInAgain(line: string, keep?: string[], undo?: string[]): Promise<{ name: string }> {
+    return this.json<{ name: string }>('/hub/api/people/sign-in', { method: 'POST', body: JSON.stringify({ line, ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }) });
   }
 
   /** Forget someone whose keys were deleted, with the workspaces kept for them; refused where one has work only here. */
@@ -967,7 +978,7 @@ export class HubApi extends HostApi {
     }
   }
 
-  async switchPerson(folder: string | null, o: { remove?: boolean; force?: boolean; deleteKeys?: boolean } = {}): Promise<{ onlyHere: OnlyHere[] } | null> {
+  async switchPerson(folder: string | null, o: { remove?: boolean; force?: boolean; deleteKeys?: boolean; succeed?: boolean } = {}): Promise<{ onlyHere: OnlyHere[] } | null> {
     try {
       await this.json('/hub/api/people/switch', { method: 'POST', body: JSON.stringify({ folder, ...o }) });
       return null;

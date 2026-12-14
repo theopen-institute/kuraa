@@ -58,11 +58,11 @@ export interface TransferContext {
   linkTo(remote: string): Promise<PeerLink | undefined>;
   /** Spaces passed by sealed packs alone, not fetched (0073 step 3b, PeerNodeOptions.spacesSealedOnly). */
   spacesSealedOnly(): boolean;
-  /** The workspace's sealed pack logs (0073), where they are open: past versions held in them (0745, step 8). */
+  /** The workspace's sealed pack logs (0073), where they are open: past versions held in them (0756, step 8). */
   sealed?(): SealedVersions | null;
 }
 
-/** What past versions need of the sealed pack logs (0745, step 8; sealedPacks.ts). */
+/** What past versions need of the sealed pack logs (0756, step 8; sealedPacks.ts). */
 export interface SealedVersions {
   carrier(): boolean;
   isCarrier(device: string): boolean;
@@ -99,7 +99,7 @@ export class GitTransfer {
     // Git's protocol where there is no git program to serve it (a phone, 0263): refused at once, so the asking git ends
     // (and its device, told by this one's hello that it serves no git, asks for packs).
     if (!ours && !hasGitProgram(this.ctx.git())) return void stream.destroy();
-    // Past versions only from a whole copy (0745): a device that let go of some would fetch them for another. A carrier
+    // Past versions only from a whole copy (0756): a device that let go of some would fetch them for another. A carrier
     // of a sealed workspace answers for the blocks of the logs it keeps (step 8), and nothing else.
     const whole = this.ctx.can(this.ctx.myKey(), 'wholeCopy');
     const carried = this.ctx.sealed?.();
@@ -130,17 +130,17 @@ export class GitTransfer {
   }
 
   /**
-   * git's upload-pack, but not from a device that let go of past versions (0745): it would stop at the first a fetch
+   * git's upload-pack, but not from a device that let go of past versions (0756): it would stop at the first a fetch
    * needs. Such a device serves its own packs alone (which send a file whole where they must).
    */
   private async serveByGit(stream: Duplex, hidden: string[]): Promise<void> {
     const git = this.ctx.git();
-    if (existsSync(letGoFile(await git.gitDir()))) throw new Error('not serving git\'s fetch: this device let go of past versions (0745), and serves its own packs');
+    if (existsSync(letGoFile(await git.gitDir()))) throw new Error('not serving git\'s fetch: this device let go of past versions (0756), and serves its own packs');
     return git.serveFetch(stream, { hidden });
   }
 
   /**
-   * Ask the whole copies this device is linked to about versions (0745), each in turn, until every one is answered
+   * Ask the whole copies this device is linked to about versions (0756), each in turn, until every one is answered
    * `has`: the answer for each, and for `get` its bytes. A whole copy that cannot be reached, or refuses, is passed
    * over. Empty where none is linked now.
    */
@@ -148,7 +148,7 @@ export class GitTransfer {
     return this.askOf((key) => this.ctx.can(key, 'wholeCopy'), kind, items);
   }
 
-  /** Ask the carriers this device is linked to about blocks of its sealed logs (0745, step 8), as askWholeCopies asks. */
+  /** Ask the carriers this device is linked to about blocks of its sealed logs (0756, step 8), as askWholeCopies asks. */
   async askCarriers(items: BlocksAsked[]): Promise<Map<string, VersionAnswer & { from: string }>> {
     const sealed = this.ctx.sealed?.();
     if (!sealed) return new Map();
@@ -183,7 +183,7 @@ export class GitTransfer {
 
   /**
    * The whole copies this device's past versions let go of are fetched from and proved by: those it is linked to; and
-   * in a sealed workspace (0745, step 8), its carriers, which prove the blocks of its own log, from which a version is
+   * in a sealed workspace (0756, step 8), its carriers, which prove the blocks of its own log, from which a version is
    * fetched and opened here. None linked now, null.
    */
   versionSource(): WholeCopies | null {
@@ -351,7 +351,7 @@ export class GitTransfer {
         if (e instanceof NotHere) return { ok: false, said: `this device fetches only by packs, which ${remote} does not serve: update kuraa there` };
         throw e;
       });
-    // A thin pack naming a version this device let go of (0745): asked again, once, for one that names none.
+    // A thin pack naming a version this device let go of (0756): asked again, once, for one that names none.
     if (link && 'thinRefused' in r && r.thinRefused && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { ...packs, thin: false });
     if (!r.ok && !this.ctx.closing()) this.ctx.log(`peers: fetching from ${remote} failed: ${r.said}`);
     if (r.ok) {
@@ -374,7 +374,7 @@ export class GitTransfer {
     // that hello may have gone before that device let this one in, and said nothing of packs then (joining, a server device's
     // copy, a link made again). One too old to serve them refuses, and that is said.
     if (!hasGitProgram(this.ctx.git())) return link;
-    // Nor a device that let go of past versions (0745): git's fetch checks all a ref reaches, and stops at one.
+    // Nor a device that let go of past versions (0756): git's fetch checks all a ref reaches, and stops at one.
     if (existsSync(letGoFile(await this.ctx.git().gitDir()))) return link;
     // And of one that serves no git (it has no git program: a phone), whatever this one fetches by (0263).
     if (link.hello?.servesGit === false) return link;

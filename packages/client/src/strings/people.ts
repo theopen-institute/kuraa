@@ -126,10 +126,7 @@ export const peopleStrings = {
     addedBeforeComeBack: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Everything here is still here. Sign in again to sync.',
     comeBack: 'Sign in again…',
     /** Out with no way back in (0138): this copy founded again alone (0740). */
-    foundAlone: 'Found again…',
-    foundAloneAbout: 'Or found it again from this copy, as your own workspace, history and all.',
-    foundAloneAsk: 'Found it again from this copy, as your own workspace? Everything here stays, and you become its owner. It never syncs with the old workspace again.',
-    foundAloneButton: 'Found again',
+    foundAloneAbout: 'Or claim ownership of it from this copy: a new beginning of it with you its owner, history and all, which the others may join.',
     /** 0712: a workspace made by a Kuraa from before its fresh start, never started. */
     waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link, then choose Join again.',
     /** Waiting, with no Join again here (no hub, or this device signs in again first): the link alone. */
@@ -139,15 +136,18 @@ export const peopleStrings = {
     /** Beside either (0730): Add a workspace… opened to join this one again by the link they are sent. */
     rejoin: 'Join again…',
     waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',
-    beginAgain: 'Begin again…',
-    beginAgainAsk: 'Begin this workspace again? Your files and history stay, and you are its owner. No one else is in it until you invite them again.',
-    beginAgainButton: 'Begin again',
+    /** 0747: waiting, and the fresh start not followed is this person's, or someone's by name. */
+    waitingYours: 'This workspace was made by an older Kuraa. You began it again as its owner, but that start can’t be followed: it was handed to you by another owner before, which this Kuraa no longer looks back at. Claim ownership to carry on as its owner. Your files and history stay, and the others join by a new invite link from you.',
+    waitingStartedBy: (name: string) => `This workspace was made by an older Kuraa. ${name} began it again, but that start can’t be followed: it was handed to them by another owner before, which this Kuraa no longer looks back at. Once ${name} claims ownership of it, open the new invite link they send you.`,
     /** 0504: changes to who is in it and what they may do, not settled for long. */
     unsettled: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. They still count, but a late change from a device that was offline could still come before them.`,
     unsettledOwner: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. If the devices that settle them are gone for good, begin settling again from here.`,
     unsettledHelp: 'Changes to who is in a workspace and what they may do are put in one order that every device agrees on, and settled once most of the devices that settle them have it (servers, or else the owner’s devices). Once settled, a late change from a device that was offline can no longer come before them. Beginning again makes your devices the ones that settle, and carries everything over.',
     settlingHeldBack: 'Kuraa began settling again by itself three times in the last hour, so it holds off now in case something is wrong. If the devices that settled changes are gone for good, begin again from here.',
-    settlingUncounted: 'Kuraa does not begin settling again here: as the workspace’s shared records have it, this device is not in the workspace, so a new start would stop the same way. The workspace may need to be founded again.',
+    settlingUncounted: 'Kuraa does not begin settling again here: as the workspace’s shared records have it, this device is not in the workspace, so a new start would stop the same way. Someone may need to claim ownership of it.',
+    /** 0745: something Kuraa writes by itself, made too often lately, held back. */
+    writesHeld: (made: number, what: string) => `Kuraa wrote ${what} by itself ${made} times in the last hour, far more than it should, so it holds off for now in case something is wrong. Your work is not affected; if this stays, say so to whoever looks after Kuraa for you.`,
+    writesHeldWhat: (kind: string, settings: boolean) => (settings ? `your settings (${kind})` : `this workspace’s shared records (${kind})`),
     settleAgain: 'Begin settling again…',
     settleAgainAsk: 'Begin settling again? Every change so far is carried over, and from now on your devices and the workspace’s servers settle them.',
     settleAgainButton: 'Begin again',
@@ -174,6 +174,8 @@ export const peopleStrings = {
   servers: messages('core', {
     title: 'Servers',
     about: 'An always-on computer that keeps everyone’s work and passes it on while you are apart. It reads everything in the workspace, and changes nothing.',
+    /** In a sealed workspace (0073): a carrier. */
+    aboutSealed: 'An always-on computer that keeps everyone’s work and passes it on while you are apart. The workspace is sealed: the server keeps the files only some people read without being able to read them, and changes nothing.',
     add: 'Add a server…',
     /** The Add a server… dialog (0507): your servers first, then a link for any other. */
     addTitle: 'Add a server',
@@ -236,12 +238,16 @@ export const peopleStrings = {
     writeAbout: 'Everyone else sees it read only. Folders have permissions too (right-click one).',
     adminsSay: 'Only the workspace’s admins say who can change what.',
     admins: 'The workspace’s admins',
+    /** The owner as such (0073, step 5): whoever has the role. */
+    theOwner: 'The workspace’s owner',
     you: ' (you)',
     chooseSomeone: 'Choose who can change it.',
     unchanged: 'Nothing changed.',
     titleFolder: (name: string) => `Permissions for the folder ${name}`,
     titleEverything: 'Permissions for everything in the workspace',
     folderReadAbout: 'Only those chosen, and the workspace’s owner, get this folder’s files on their devices. Whoever is added later gets them with their history; whoever is taken out keeps what they had.',
+    /** In a sealed workspace (0073, step 5): readers only. */
+    folderReadAboutSealed: 'Only those chosen get this folder’s files on their devices, sealed for them: the workspace’s servers keep them but can’t read them. Whoever is added later gets them with their history; whoever is taken out keeps what they had.',
     asAbove: 'As the folder above says',
     readFromRule: (path: string, who: string[]) => `${list(who)}, as ${path} says`,
     anyoneChoice: 'Anyone in the workspace',
@@ -254,14 +260,26 @@ export const peopleStrings = {
     title: (words: string) => `Who can read it: ${words}`,
     line: (words: string) => (words === 'Only you' ? 'Only you can read this document.' : `Only ${words.replace(/^You/, 'you')} can read this document.`),
     about: 'Only those chosen, and the workspace’s owner, get this file on their devices. Whoever is added later gets its history too; whoever is taken out keeps what they had.',
+    /** In a sealed workspace (0073, step 5): readers only. */
+    aboutSealed: 'Only those chosen get this file on their devices, sealed for them: the workspace’s servers keep it but can’t read it. Whoever is added later gets its history too; whoever is taken out keeps what they had.',
     everyone: 'Everyone in the workspace',
     onlyMe: 'Only you',
     /** Who reads everything in the workspace besides each file's readers (0110). */
     readsEverything: (youOwn: boolean) => (youOwn ? 'As the workspace’s owner, you read everything in it.' : 'The workspace’s owner reads everything in it.'),
+    /** Sealed (0073, step 5): the owner reads only what names them, unless they read everything by the workspace's rule. */
+    readsSealed: (youOwn: boolean, ownerReads: boolean) => (ownerReads
+      ? (youOwn ? 'You also read everything in it, as the workspace’s owner, by its rule.' : 'The workspace’s owner also reads everything in it, by its rule.')
+      : (youOwn ? 'The workspace is sealed: as its owner, you read only what names you.' : 'The workspace is sealed: no one else reads it, not its owner, nor its servers.')),
+    /** Whom a file's audience proposes, waiting for a reader's yes (0073, steps 2b and 5). */
+    proposed: (words: string) => `Waiting for a reader’s yes: ${words} would read it too.`,
+    proposedYes: 'Let them read it',
+    proposedNo: 'No',
     /** Where groups are among those who may be chosen (0110): a group's readers are its admins' to say. */
     groupsAbout: 'A group’s readers are whoever its admins put in it.',
     /** New private file (0687), the first time, for anyone but the owner: what it hides and what it does not. */
     privateNotice: 'Only you will see this file in your list. The workspace’s owner can still open it, as they can open everything in the workspace.',
+    /** Sealed, where the owner reads everything by the workspace's rule (0073, step 5). */
+    privateNoticeOwnerReads: 'Only you will see this file in your list. The workspace’s owner can still open it: they read everything in it, by its rule.',
     privateCreate: 'Create',
     privateDontShow: 'Don’t show this again on this device',
     locked: 'Who reads it is for whoever chose that, or the workspace’s owner, to change.',
@@ -279,6 +297,8 @@ export const peopleStrings = {
     /** The owner's (0687): files they hold that their file list leaves out, as those who read them do not include them. */
     notListed: 'Not in your file list',
     notListedAbout: 'Files whose readers don’t include you. As the workspace’s owner you can still open them; they are left out of your file list to keep it tidy.',
+    /** Sealed (0073, step 5): what the owner kept from before, which no longer changes for them. */
+    notListedAboutSealed: 'Files whose readers don’t include you, as you had them when you last read them. You can still open them, but changes to them no longer reach you.',
     open: 'Open',
     says: (read: string[] | null, write: string[] | null) => [read ? `read by ${list(read)}` : '', write ? `changed by ${list(write)}` : ''].filter(Boolean).join('; '),
     setFor: 'Set permissions…',
@@ -301,6 +321,25 @@ export const peopleStrings = {
     member: 'member',
     admin: 'admin',
     takeOut: 'Take out',
+    /** How the workspace is read (0073, step 5): said first under Permissions. */
+    readingOpen: 'The workspace’s owner, and its servers, read everything in it, whoever each file is for.',
+    readingSealed: 'Sealed: a file only some people read is read by them alone. Servers, and others’ computers, keep it sealed, without being able to read it.',
+    ownerReadsLine: (youOwn: boolean) => (youOwn ? 'You also read everything in it, as its owner: said to everyone, and to whoever is invited, before they join.' : 'Its owner also reads everything in it, by the workspace’s rule.'),
+    seal: 'Seal…',
+    sealAsk: 'Seal this workspace? From then on each file is read only by those chosen to read it: not by you, its owner, unless they choose you, nor by its servers, which keep it but can’t read it. Everyone in it needs Kuraa 0.30 or later to keep syncing. A sealed workspace stays sealed.',
+    sealButton: 'Seal',
+    ownerReads: 'I read everything in it, as its owner',
+    ownerReadsAbout: 'Files made from now on are yours to read at once. For each file there already, its readers are asked first. Said to everyone, and to whoever is invited before they join.',
+    ownerReadsOffAsk: 'Stop reading everything? You keep what you have, but from now on read only what names you.',
+    ownerReadsOffButton: 'Stop',
+    /** Readers asked about whom their files' audiences propose (0073, step 5). */
+    asked: (n: number) => (n === 1 ? 'A file you read asks whether someone else may read it too.' : `${n} files you read ask whether someone else may read them too.`),
+    askedRow: (proposed: string, readers: string) => `${proposed.charAt(0).toUpperCase()}${proposed.slice(1)} would read it too. Now: ${readers}.`,
+    askedMore: (n: number) => (n === 1 ? 'and one more file' : `and ${n} more files`),
+    askedYes: 'Yes',
+    askedNo: 'No',
+    askedYesAll: 'Yes to all',
+    askedNoAll: 'No to all',
     clashes: 'Changes that did not count',
     clashesAbout: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why.',
     clashesAboutAdmin: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why. Make it again to have it count now.',
@@ -365,16 +404,17 @@ export const peopleStrings = {
     continuesSomeone: 'someone who left',
     /** A lost identity's name where what it made is shown (0689): comments, annotations, coding. */
     continuedAs: (was: string, now: string) => (was === now ? `${was} (before)` : `${was} (now ${now})`),
-    /** Giving a new identity the place of someone who lost theirs (0686), on the new one's page. */
-    takesPlace: 'Lost identity',
-    takesPlaceAbout: (name: string) => `If ${name} is someone here who lost their identity and made a new one, give this one their place: their groups, roles, and what they could read and change. The old identity is taken out.`,
-    takesPlaceOf: 'Takes the place of',
-    takesPlaceChoose: 'Choose someone…',
-    takesPlaceButton: 'Give their place…',
+    /** Giving the place of someone who lost their identity to their new one, already here (0686), on the lost one's page (0752). */
+    givePlaceAbout: (name: string) => `Already here with their new identity? Give it ${name}’s place now instead.`,
+    givePlaceTo: 'Their new identity',
+    givePlaceChoose: 'Choose their new identity…',
+    givePlaceButton: 'Give them the place…',
     takesPlaceAsk: (next: string, lost: string) =>
       `Give ${next} the place of ${lost}? Do this only once you are sure ${next} is ${lost} — ask them something only they would know, or check with them in person. ${lost}’s old identity is taken out of the workspace with every computer of theirs, and what they made here stays theirs.`,
     /** Someone here who lost their identity, invited back in their place by a link (0738), on their page. */
     inviteBack: 'Lost their identity?',
+    /** The owner's page (0753): their place is never given; a claim is how ownership passes. */
+    ownerLost: (name: string) => `${name}’s place as owner can’t be given to anyone. The workspace goes on without them, but no one can make admins or do what only the owner may. If that is needed, anyone may claim ownership: a new beginning of the workspace, which the others choose whether to join.`,
     inviteBackAbout: (name: string) => `If ${name} lost their identity and made a new one, invite it back in their place: whoever joins by this link takes ${name}’s groups, roles, and what they could read and change, and ${name}’s old identity is taken out.`,
     inviteBackButton: 'Invite back in their place…',
     inviteBackAsk: (name: string) => `Make a link that gives ${name}’s place to whoever joins by it? Send it only to ${name}, once you are sure it is them: ask them something only they would know, or check with them in person. It lets one person in, within a week.`,
@@ -392,7 +432,6 @@ export const peopleStrings = {
       places ? `Give back ${places === 1 ? 'that place' : `those ${places} places`}, as the founder said they were?` : '',
     ].filter(Boolean).join(' '),
     /** The workspace founded again by someone who has left it, in the place of its owner who lost their identity (0689). */
-    foundedElsewhere: (by: string | null, owner: string | null) => `${by ?? 'Someone'} founded this workspace again, in the place of ${owner ?? 'its owner'}, who lost their identity. Ask ${by ? 'them' : 'whoever did'} for a link: opening it continues your copy there, with your place given back.`,
     removals: 'Recent removals',
     removal: (kind: 'person' | 'computer' | 'server' | 'server-out', who: string, by: string | null) => (kind === 'person' ? `${who} removed` : kind === 'server-out' ? `The server ${who} removed` : kind === 'server' ? `The server ${who}’s access blocked` : `A computer of ${who}’s blocked`) + (by ? ` by ${by}` : ''),
 
@@ -404,4 +443,61 @@ export const peopleStrings = {
     /** A person removed may be invited again (0111): said beside Invite people… in their removal's view. */
     inviteAgain: (who: string) => `${who} can come back if invited again.`,
   }, 'people'),
+  /**
+   * Claiming ownership (0753): a fork of the workspace, you its owner, which others join or not. Its dialog of steps,
+   * and the notices of claims made: a reclaim (the claimant says they are the owner, under a new identity) or a
+   * contest (in the owner's place), each with who joined.
+   */
+  claim: messages('core', {
+    open: 'Claim ownership…',
+    title: (workspace: string) => `Claim ownership of ${workspace}`,
+    stepOf: (n: number, of: number) => `Step ${n} of ${of}`,
+    next: 'Next',
+    back: 'Back',
+    whatTitle: 'What a claim is',
+    what: 'Claiming ownership doesn’t change this workspace. It starts a new beginning of it, with you its owner. Your copy leaves this workspace for good and never syncs with it again. Everyone else stays where they are, unless they choose to join your claim.',
+    notIn: 'Your copy isn’t in this workspace now, so nothing changes there. Your claim starts a new beginning of it, with you its owner. Everyone in it stays where they are, unless they choose to join your claim.',
+    waiting: 'This workspace was made by an older Kuraa and waits for its owner. Claiming it starts it anew with you its owner, from nothing: no one else is in it until they join.',
+    ownerSeen: (owner: string, seen: string) => `${owner} owns it. Their devices were last seen ${seen}.`,
+    ownerOnline: (owner: string) => `${owner} owns it. A device of theirs is online now.`,
+    ownerNotSeen: (owner: string) => `${owner} owns it. This device has never seen a device of theirs.`,
+    youOwn: 'You own it. Claiming starts it anew with you still its owner; the others join or not, as with any claim.',
+    alsoIn: (names: string[]) => `Also in it: ${list(names)}.`,
+    claimsBefore: 'Claims already made:',
+    whoTitle: 'Who you are',
+    whoAsk: (owner: string) => `Are you ${owner}, its owner, under a new identity?`,
+    yesOwner: (owner: string) => `Yes, I’m ${owner}`,
+    yesOwnerAbout: 'You reclaim it: wherever a permission or space named them, it names you.',
+    notOwner: 'No',
+    notOwnerAbout: (owner: string) => `Your claim will be shown as made in place of ${owner}. If ${owner} is still around, everyone will see both.`,
+    comesTitle: 'What comes along, and what doesn’t',
+    filesStay: 'Your files and their history come along as they are.',
+    offer: (count: number) => `Offer everyone their places back as they join (${count === 1 ? '1 place' : `${count} places`})`,
+    offerNone: 'No one else had a place in it.',
+    notOffered: 'Whoever joins comes in as a member; you give them their places yourself.',
+    sealedWaits: (path: string, readers: string) => `${path} is sealed: it comes along once ${readers} joins.`,
+    sealedNoReader: (path: string) => `${path} is sealed, and no one who reads it is in the workspace: it can’t come along.`,
+    sealedSpace: 'A sealed space',
+    linksStop: (count: number) => (count === 1 ? 'Your invite link stops working: make new ones for your claim.' : `Your ${count} invite links stop working: make new ones for your claim.`),
+    serversAgain: (names: string[]) => `${list(names)} ${names.length === 1 ? 'keeps' : 'keep'} the workspace as it is: add ${names.length === 1 ? 'it' : 'them'} to your claim again if you want.`,
+    confirmTitle: 'Confirm',
+    confirmAsk: (workspace: string) => `Type the workspace’s name, ${workspace}, to claim ownership.`,
+    confirmLabel: 'The workspace’s name',
+    confirm: 'Claim ownership',
+    claiming: 'Claiming…',
+    done: 'Your claim is made. Invite people to join it: each invite link from People offers the person their place back.',
+    // The notices of claims (0753): every claim, by its claimant, with who joined it.
+    reclaims: (claimant: string, owner: string) => `${claimant} says they are ${owner}, its owner, under a new identity, and reclaims this workspace.`,
+    anew: (owner: string) => `${owner}, its owner, started this workspace anew.`,
+    contests: (claimant: string, owner: string) => `${claimant} claims ownership of this workspace, in place of ${owner}.`,
+    joined: (names: string[]) => `Joined so far: ${list(names)}.`,
+    noneJoined: 'No one has joined yet.',
+    youJoined: 'You joined it.',
+    several: (count: number) => `${count} claims of ownership:`,
+    join: 'To join a claim, ask whoever made it for an invite link. To stay, do nothing.',
+    folded: (count: number) => (count === 1 ? 'Claims of ownership (1)' : `Claims of ownership (${count})`),
+    someone: 'Someone',
+    waitsForYou: (paths: string[]) => `Sealed, ${list(paths)} ${paths.length === 1 ? 'comes' : 'come'} along to it only if you join, as no one there reads ${paths.length === 1 ? 'it' : 'them'} yet.`,
+    stillBefore: (names: string[]) => `${list(names)} ${names.length === 1 ? 'is' : 'are'} still in the workspace before: send ${names.length === 1 ? 'them an invite link' : 'each an invite link'} to join, with their place offered back.`,
+  }, 'claim'),
 };

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { makeFolderIn } from '../files.js';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair, SecretPair } from '../keys.js';
 import { JsonStore } from '../json-store.js';
 import type { WorkspaceIdentity } from './config.js';
 import { encodeLink, linkMessage, linkProofFor, secretHashOf, type InviteLink, type IssuedLink, type LinkGrant, type LinkHints } from './invite.js';
@@ -18,7 +18,7 @@ import type { MemberRecord, RecordKind } from './records.js';
 import type { Who } from './who.js';
 import { isHexKey } from './shapes.js';
 import { WAITING } from './policyMaking.js';
-import { signHex } from '../signer.js';
+import { signHex, type SigningKey } from '../signer.js';
 
 /** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
 const MAX_LINK_TOPICS = 32;
@@ -50,7 +50,7 @@ export interface InvitingContext {
   /** .git/kuraa */
   readonly stateDir: string;
   workspace(): Promise<WorkspaceIdentity | null>;
-  deviceKey(): Promise<KeyPair>;
+  deviceKey(): Promise<SecretPair>;
   deviceName(): Promise<string>;
   pin(): Promise<string | null>;
   policy(list?: MemberRecord[]): Promise<Policy>;
@@ -116,7 +116,7 @@ export class Inviting {
     const expires = hours === null ? 0 : Date.now() + hours * 3600_000;
     const issuer = key.publicKey.toString('hex');
     let granted: LinkGrant | undefined;
-    let linkKeys: KeyPair | undefined;
+    let linkKeys: SecretPair | undefined;
     if (policy.founded) {
       if (!(await this.ctx.pin())) throw new Error(this.ctx.noPolicy);
       // Never started (0712, step 5): no one let in under a history judged no more.
@@ -156,7 +156,9 @@ export class Inviting {
     await makeFolderIn(this.ctx.stateDir);
     await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });
-    return encodeLink({ workspace: { id: ws.id, secret: null, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, through, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}) });
+    // How it is read, said before anyone joins (0073, step 5).
+    const reading = policy.founded && policy.sealed ? (policy.ownerReads ? 'owner' as const : 'readers' as const) : undefined;
+    return encodeLink({ workspace: { id: ws.id, secret: null, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, through, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}), ...(reading ? { reading } : {}) });
   }
 
   /**
@@ -230,7 +232,7 @@ export class Inviting {
    * where the workspace has a policy, unlinked in it too: a join by it that was
    * not made before, from anyone, counts for nothing (policy.ts).
    */
-  async revokeLink(id: string, key?: KeyPair): Promise<void> {
+  async revokeLink(id: string, key?: SigningKey): Promise<void> {
     if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('Not a link id');
     await this.ctx.decide('revoke-link', id);
     if (key) await this.unlink(id, key);

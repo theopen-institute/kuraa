@@ -804,7 +804,7 @@ export class ProgramRepository implements Repository {
   }
 
   async dropVersions(ids: string[]): Promise<number> {
-    // As Kuraa's own housekeeping does it (0745), with git's pack-objects and index-pack.
+    // As Kuraa's own housekeeping does it (0756), with git's pack-objects and index-pack.
     const objects = join(await this.gitDir(), 'objects');
     const dir = this.dir;
     return dropObjects({

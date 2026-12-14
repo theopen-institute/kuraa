@@ -3,7 +3,6 @@
 // (the device that sends it shown to be in, a server's secret one the workspace's people made), taken in parts, its
 // records taken, and this device's join said in the policy. Part of a workspace's node (node.ts), which it reaches
 // through WelcomesContext.
-import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
@@ -11,6 +10,7 @@ import { MAX_RECORDS, inParts, type RecordParts } from './gossip.js';
 import { decodeLink } from './invite.js';
 import { saidByPeer } from './said.js';
 import { readRecord } from './records.js';
+import type { SigningKey } from '../signer.js';
 
 /**
  * The most parts of records a welcome is said to come in (0615: welcome, parts), each MAX_RECORDS at the most: more
@@ -42,7 +42,7 @@ export interface WelcomesContext {
   sayAgain(): void;
   syncPerson(): Promise<boolean>;
   me(): Promise<{ id: string; name: string } | null>;
-  signingKeyNow(): Promise<KeyPair>;
+  signingKeyNow(): Promise<SigningKey>;
   membersChanged(): Promise<void>;
   close(): Promise<void>;
   /** NodeEvents.out and welcome. */

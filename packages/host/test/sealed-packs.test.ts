@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { api, dirs, git, hosts, pair, start, until } from './peers-setup.js';
 import { memoryBackups, withBackups } from './backupStore.js';
 import type { RunningHost } from './kuraa-host.js';
+import { decodeLink } from '../src/peers/invite.js';
 
 /** A ref's commit, or '' where there is none. */
 const refOr = (dir: string, ref: string) => {
@@ -155,7 +156,7 @@ describe('snapshots (0073, step 3c)', () => {
   }, 180_000);
 });
 
-describe('large files in snapshots (0745, step 8)', () => {
+describe('large files in snapshots (0756, step 8)', () => {
   it('a snapshot says where each large file is held whole in its pack, and one is read from those blocks alone, on its device and a reader’s', async () => {
     const sealedOnly = { net: { spacesSealedOnly: true } };
     const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
@@ -231,7 +232,53 @@ describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
     expect((await api(b, '/api/audience/agree', { method: 'POST', body: JSON.stringify({ path: 'plan.md' }) })).status).toBe(200);
     await until(async () => (await sealedFor()).size > before.size, 30_000, 'the space’s key sealed for Ada too');
     await until(() => !!refOr(dirA, spaceRef) && refOr(dirA, spaceRef) === refOr(dirB, spaceRef), 45_000, 'the space on Ada’s device once Bo agreed');
-    expect(readFileSync(join(dirA, 'plan.md'), 'utf8')).toContain('Cy brings cake');
+    // The file is written into her folder after the ref is set (taken from the sealed refs, then brought out): waited
+    // on, not read at once (it lagged the ref on 0.29.3's candidate).
+    await until(() => existsSync(join(dirA, 'plan.md')) && readFileSync(join(dirA, 'plan.md'), 'utf8').includes('Cy brings cake'), 30_000, 'Bo’s change in Ada’s folder');
+  }, 150_000);
+
+  it('readers only (step 5): the owner is sent no space that does not name them, until a reader says yes to the owner’s rule', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await until(async () => (await policyOf(b)).sealed, 30_000, 'the workspace sealed on Bo’s device');
+    // Bo's plan, read by him alone: by every way there is, the owner's device is sent nothing of it.
+    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nAda’s surprise party is on Friday.\n' }) })).status).toBe(201);
+    expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [bo] }) })).status).toBe(200);
+    const spaceRef = git(dirB, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
+    const space = /^refs\/spaces\/([0-9a-f]{32})\/heads\/main$/.exec(spaceRef)![1]!;
+    await until(async () => (await policyOf(a)).spaces.has(space), 30_000, 'Bo’s space known on Ada’s device');
+    await new Promise((r) => setTimeout(r, 3000));
+    expect(refOr(dirA, spaceRef)).toBe('');
+    expect((await policyOf(a)).mayRead(ada, space)).toBe(false);
+
+    // The owner reads everything, as the workspace's rule: hers alone to say; Bo's space has her proposed.
+    expect((await api(b, '/api/workspace/owner-reads', { method: 'POST', body: JSON.stringify({ on: true }) })).status).toBe(403);
+    expect((await api(a, '/api/workspace/owner-reads', { method: 'POST', body: JSON.stringify({ on: true }) })).status).toBe(200);
+    await until(async () => (await policyOf(b)).ownerReads, 30_000, 'the rule on Bo’s device');
+    const access = (await (await api(b, '/api/access?path=plan.md')).json()) as { readers: { words: string; proposed?: string[]; asked?: true } };
+    expect(access.readers).toMatchObject({ words: 'Only you', proposed: [ada], asked: true });
+    const rules = (await (await api(b, '/api/rules')).json()) as { asked?: unknown[] };
+    expect(rules.asked).toEqual([{ path: 'plan.md', files: 1, readers: 'Only you', proposed: 'the owner' }]);
+    // Said to whoever is invited, before they join.
+    expect(decodeLink(await a.host.peers!.inviteLink({ hours: 1, once: true })).reading).toBe('owner');
+
+    // Bo says no: nothing proposed, the owner still reads nothing of it.
+    expect((await api(b, '/api/audience/decline', { method: 'POST', body: JSON.stringify({ path: 'plan.md' }) })).status).toBe(200);
+    await until(async () => (await policyOf(a)).proposed(space).size === 0, 30_000, 'Bo’s no on Ada’s device');
+    expect((await policyOf(a)).spaces.get(space)?.audience).toEqual([bo]);
+
+    // A new plan of Bo's, made under the rule: the owner reads it at once, and her device is sent it.
+    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'cake.md', content: '# Cake\n\nChocolate.\n' }) })).status).toBe(201);
+    expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'cake.md', audience: [bo] }) })).status).toBe(200);
+    const cake = (await (await api(b, '/api/access?path=cake.md')).json()) as { readers: { audience: string[]; words: string } };
+    expect(cake.readers).toEqual({ audience: [bo, 'owner'].sort(), words: 'You and the owner' });
+    const cakeRef = `refs/spaces/${b.host.spaceOf('cake.md')}/heads/main`;
+    await until(() => !!refOr(dirA, cakeRef) && refOr(dirA, cakeRef) === refOr(dirB, cakeRef), 45_000, 'Bo’s new plan on the owner’s device');
+    await until(() => existsSync(join(dirA, 'cake.md')) && !existsSync(join(dirA, 'plan.md')), 30_000, 'the new plan in the owner’s folder, the old one not');
+    expect(refOr(dirA, spaceRef)).toBe('');
   }, 150_000);
 });
 

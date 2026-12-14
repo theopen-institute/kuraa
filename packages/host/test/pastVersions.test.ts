@@ -1,4 +1,4 @@
-// Past versions asked of a whole copy (0745, step 5): given only where a branch the asker may read reaches them.
+// Past versions asked of a whole copy (0756, step 5): given only where a branch the asker may read reaches them.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';

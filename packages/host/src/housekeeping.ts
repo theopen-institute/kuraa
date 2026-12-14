@@ -152,7 +152,7 @@ export function gather(o: Gathering): Gathered | null {
 export interface Dropping {
   /** The repository's objects folder (`.git/objects`). */
   objects: string;
-  /** The objects to take away: past versions a whole copy has confirmed it holds, in the device's list (0745). */
+  /** The objects to take away: past versions a whole copy has confirmed it holds, in the device's list (0756). */
   drop: ReadonlySet<string>;
   /** A pack of these objects, as git writes one (deltas found); an id it cannot read, left out. */
   build(ids: string[]): Buffer;
@@ -161,7 +161,7 @@ export interface Dropping {
 }
 
 /**
- * Objects taken away (0745: past versions let go of), the only housekeeping that removes what nothing else holds. A
+ * Objects taken away (0756: past versions let go of), the only housekeeping that removes what nothing else holds. A
  * loose one's file removed; a pack that holds one written again without it, and taken away only once the new pack
  * holds every other object it held (as `gather` takes packs away). Packs kept (`.keep`) are left as they are. How many
  * of `drop` are no longer here, and how many packs were written again.

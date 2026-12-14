@@ -35,8 +35,11 @@ export interface PolicyMakingContext {
 export class PolicyMaking {
   constructor(private readonly ctx: PolicyMakingContext) {}
 
-  /** Make a policy operation, signed with this person's signing key, after all this device knows of. */
-  async makePolicy(op: PolicyOp, key: KeyPair): Promise<string> {
+  /**
+   * Make a policy operation, signed with this person's signing key, after all this device knows of: the policy's heads,
+   * or `after` (a start made late, after every operation on record: Identity.startLate).
+   */
+  async makePolicy(op: PolicyOp, key: KeyPair, after?: string[]): Promise<string> {
     const ws = await this.ctx.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     const policy = op.t === 'genesis' ? null : await this.ctx.policy();
@@ -44,7 +47,7 @@ export class PolicyMaking {
     if (policy?.out.keys.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
     // Judged no more (0712, step 5): nothing made but the start of a workspace just founded (found).
     if (policy?.waiting && op.t !== 'start') throw new Error(WAITING);
-    const parents = policy?.heads ?? [];
+    const parents = after ?? policy?.heads ?? [];
     const e = makeOp(ws.id, op, parents, key);
     await this.ctx.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof });
     return e.id;
@@ -129,6 +132,34 @@ export class PolicyMaking {
     if (!policy.isOwner(me)) throw new Error('Only the owner seals the workspace');
     const id = await this.makePolicy({ t: 'sealed' }, key);
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The workspace could not be sealed');
+  }
+
+  /**
+   * Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): the owner's word. On, spaces made
+   * after name the owner at once, and each space there already has the owner proposed to its readers; off, the owner
+   * reads only what names them by name.
+   */
+  async ownerReads(on: boolean, key: KeyPair): Promise<void> {
+    const policy = await this.ctx.policy();
+    if (!policy.founded) throw new Error(NO_POLICY);
+    if (!policy.sealed) throw new Error('Only a sealed workspace has this rule: elsewhere the owner reads everything');
+    if (policy.ownerReads === on) return;
+    const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
+    if (!policy.isOwner(me)) throw new Error('Only the owner says whether the owner reads everything');
+    const id = await this.makePolicy({ t: 'owner-reads', on }, key);
+    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The rule could not be changed');
+  }
+
+  /**
+   * Say no, as a reader of a space, to whom its audience proposes (0073, step 5): the audience agreed to said again.
+   * Whom someone who did not read it added is taken out again, and nothing is sealed for them.
+   */
+  async decline(space: string, key: KeyPair): Promise<void> {
+    const policy = await this.ctx.policy();
+    const s = policy.spaces.get(space);
+    if (!s) throw new Error('There is no such space');
+    if (!policy.proposed(space).size || !s.agreed) return;
+    await this.makeSpace(space, s.agreed, key);
   }
 
   /**

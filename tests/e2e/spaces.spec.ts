@@ -3,7 +3,7 @@
 // leaves the third person's. On a local DHT, so nothing leaves this machine.
 import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -229,6 +229,80 @@ test('a new private file (0687): Bo’s alone, told once that the owner can open
     await expect(ada.getByTestId('not-listed:only-mine.md')).toContainText('Bo');
     await ada.getByTestId('open:only-mine.md').click();
     await expect(ada.getByTestId('editor')).toContainText('Only mine.', { timeout: 30_000 });
+  } finally {
+    await b.close();
+    await a.close();
+    await testnet.destroy();
+  }
+});
+
+test('a sealed workspace (0073, step 5): the owner seals it, Bo’s private file is his alone, until she reads everything by its rule and he says yes', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const testnet = await createTestnet(3);
+  const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  const dirA = mkdtempSync(join(tmpdir(), 'kuraa-e2e-sealed-a-'));
+  git(dirA, 'init', '-q', '-b', 'main');
+  git(dirA, 'config', 'user.name', 'Ada');
+  git(dirA, 'config', 'user.email', 'ada@example.org');
+  writeFileSync(join(dirA, 'notes.md'), '---\ntitle: Field notes\n---\n\nThe tide was out.\n');
+  git(dirA, 'add', '-A');
+  git(dirA, 'commit', '-q', '-m', 'Initial');
+  const peers = { bootstrap: testnet.bootstrap as never };
+  const keys = mkdtempSync(join(tmpdir(), 'kuraa-e2e-sealed-keys-'));
+  const as = async (name: string) => ({ ...peers, person: await createPerson(name, join(keys, name, 'person.json')), signing: await keptKey(join(keys, name, 'signing.json')) });
+  const asAda = await as('Ada');
+  const a = await startHost({ features: standardFeatures, manifests: standardManifests, dir: dirA, staticDir: STATIC, timings: TIMINGS, peers: asAda, invites: { peers: asAda } });
+  const asBo = await as('Bo');
+  const dirB = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-sealed-b-')), 'notes');
+  await joinWorkspace({ dir: dirB, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }), name: 'bo-laptop', bootstrap: peers.bootstrap, timeoutMs: 20_000, person: asBo.person, signing: asBo.signing });
+  const b = await startHost({ features: standardFeatures, manifests: standardManifests, dir: dirB, staticDir: STATIC, timings: TIMINGS, peers: asBo, invites: { peers: asBo } });
+  try {
+    const open = async (h: typeof a, name: string) => {
+      const page = await (await ownContext(browser)).newPage();
+      await page.goto(`${h.url}/?token=${h.token}&name=${name}`);
+      await page.getByTestId('file:notes.md').click();
+      await expect(page.getByTestId('editor')).toContainText('The tide was out.');
+      return page;
+    };
+    const ada = await open(a, 'Ada');
+    await expect.poll(async () => (await a.host.peers!.people()).people.length, { timeout: 20_000 }).toBe(2);
+
+    // Ada, the owner, seals it from Settings › Workspace › Permissions, asked first.
+    await openSettings(ada);
+    await expect(ada.getByTestId('reading-line')).toContainText('read everything in it, whoever each file is for');
+    await ada.getByTestId('seal').click();
+    await ada.getByTestId('ask').getByRole('button', { name: 'Seal' }).click();
+    await expect(ada.getByTestId('reading-line')).toContainText('Sealed: a file only some people read is read by them alone.');
+    await expect.poll(async () => (await b.host.peers!.node.identity.policy()).sealed, { timeout: 30_000 }).toBe(true);
+
+    // Bo's new private file: his alone, so nothing is said first, and the owner's device is sent nothing of it.
+    const bo = await open(b, 'Bo');
+    await bo.getByTestId('new-menu').click({ button: 'right' });
+    await bo.getByTestId('context:new-private-file').click();
+    await expect(bo.getByTestId('readers-line')).toContainText('Only you can read this document.', { timeout: 15_000 });
+    await expect(bo.getByTestId('ask')).toHaveCount(0);
+    await bo.getByTestId('editor').click();
+    await bo.keyboard.type('Only mine.');
+    const row = bo.locator('[data-testid^="file:untitled"]');
+    await expect(row).toHaveCount(1);
+    const path = (await row.getAttribute('data-testid'))!.slice('file:'.length);
+    await expect.poll(async () => (await a.host.peers!.node.identity.policy()).spaces.size, { timeout: 30_000 }).toBe(1);
+    await new Promise((r) => setTimeout(r, 3000));
+    expect(existsSync(join(dirA, path))).toBe(false);
+
+    // Ada reads everything, as the workspace's rule; Bo is asked about his file, in his Settings, and says yes.
+    await ada.getByTestId('owner-reads').locator('input').check();
+    await expect.poll(async () => (await b.host.peers!.node.identity.policy()).ownerReads, { timeout: 30_000 }).toBe(true);
+    await openSettings(bo);
+    await expect(bo.getByTestId('owner-reads-line')).toContainText('Its owner also reads everything in it');
+    const asked = bo.locator('[data-testid^="asked:"]');
+    await expect(asked).toHaveCount(1);
+    await expect(asked).toContainText('The owner would read it too. Now: Only you.');
+    const askedPath = (await asked.getAttribute('data-testid'))!.slice('asked:'.length);
+    await bo.getByTestId(`asked-yes:${askedPath}`).click();
+    await expect(bo.getByTestId('asked')).toHaveCount(0);
+    await expect.poll(() => existsSync(join(dirA, askedPath)), { timeout: 45_000 }).toBe(true);
+    expect(readFileSync(join(dirA, askedPath), 'utf8')).toContain('Only mine.');
   } finally {
     await b.close();
     await a.close();

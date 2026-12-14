@@ -32,7 +32,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@kuraa-writer/run-components';
-import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, logGoesOn, moveCredentialsToStore, newBoxKeys, readVouched, sealTo, SIGNING, startHub, storedPair, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type KeyPair, type PeerOptions, type RunningHub, type DeviceServer, type Vouched, type YouSource } from '@kuraa-writer/host';
+import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, logGoesOn, moveCredentialsToStore, newBoxKeys, readVouched, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type KeyPair, type SecretPair, type PeerOptions, type RunningHub, type DeviceServer, type Vouched, type YouSource } from '@kuraa-writer/host';
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
@@ -163,7 +163,7 @@ const SERVER_DEVICE_ID = /^[0-9a-f]{16}$/;
 const COOKIE = /^([0-9a-f]{16})\.([A-Za-z0-9_-]{43})$/;
 /** A server device's signing keys (its own, each workspace's device key): never made anew where its sealed store has lost one. */
 const SERVER_DEVICE_SIGNING = { ...SIGNING, lost: 'refuse' as const };
-const serverDeviceKey = (file: string): Promise<KeyPair> => storedPair(file, SERVER_DEVICE_SIGNING, () => crypto.keyPair());
+const serverDeviceKey = (file: string): Promise<SecretPair> => storedPair(file, SERVER_DEVICE_SIGNING, () => crypto.keyPair());
 
 /** How long a key for a server device not yet made is kept for its person's word (0702). */
 const DEVICE_KEY_MS = 10 * 60_000;
@@ -189,7 +189,7 @@ export class ServerDevices {
    */
   private readonly lists = new Map<string, Promise<readonly unknown[]>>();
   /** Keys for server devices not yet made, by person (0702: asked for before their identity's word for it comes), with their box keys. */
-  private readonly pendingDevices = new Map<string, { key: KeyPair; box: BoxKeys; at: number }>();
+  private readonly pendingDevices = new Map<string, { key: SecretPair; box: BoxKeys; at: number }>();
   /** New server devices' vault keys (0709), kept a while for the first passkey their person makes, which wraps it. */
   private readonly fresh = new Map<string, { vault: Buffer; at: number }>();
   /** Running server devices' vault keys, which seal their copy as they stop (0073, step 4b). */
@@ -901,18 +901,20 @@ export class ServerDevices {
   }
 
   /**
-   * Its vault key sealed to each box key its person's identity names for a device of theirs in its workspaces (0073,
-   * step 4b), in place of those it was sealed to before: a device removed since is left out.
+   * Its vault key sealed for each box key its person's identity names for a device of theirs in its workspaces (0073,
+   * step 4b), in place of those it was sealed to before: a device removed since is left out. Sealed to the X-Wing key
+   * their identity named for that device where it named one (0755), safe from a quantum computer; else to the box key.
+   * Kept by the box key either way, which the device asks by.
    */
   private async sealForDevices(id: string, hub: RunningHub, vault: Buffer): Promise<void> {
     const e = this.get(id);
     if (!e) return;
-    const boxes = (await hub.hub.boxesOf(e.person)).filter((b) => /^[0-9a-f]{64}$/.test(b));
+    const seals = [...(await hub.hub.sealsOf(e.person))].filter(([b, s]) => /^[0-9a-f]{64}$/.test(b) && /^([0-9a-f]{64}|[0-9a-f]{2432})$/.test(s));
     await this.inTurn(id, async () => {
       const file = await readServerDeviceVault(this.dir(id));
       if (!file) return;
       const devices: Record<string, string> = {};
-      for (const b of boxes) devices[b] = sealTo(Buffer.from(b, 'hex'), vault);
+      for (const [b, s] of seals) devices[b] = sealToKey(s, vault);
       await writeServerDeviceVault(this.dir(id), { ...file, devices });
     });
   }

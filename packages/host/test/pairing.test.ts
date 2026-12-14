@@ -113,6 +113,38 @@ describe('pairing', () => {
     expect(await other.done).toBe('paired');
   }, 60_000);
 
+  it('finds an offer announced several seconds after it began looking (0748), not only at its first look', async () => {
+    // The offer's announce held back by its first OPAQUE step, as a computer new to the network is slow to announce.
+    const slow: OpaqueRunner = async (step, input) => {
+      if (step === 'server.createSetup') await new Promise((r) => setTimeout(r, 6_000));
+      return localOpaque(step, input);
+    };
+    const offer = offerPairing('invite', invite, { bootstrap: bootstrap(), opaque: slow });
+    const begun = Date.now();
+    const got = redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 30_000 });
+    await offer.ready;
+    expect(Date.now() - begun).toBeGreaterThan(5_000);
+    expect(await got).toEqual({ kind: 'invite', line: invite });
+    expect(await offer.done).toBe('paired');
+  }, 60_000);
+
+  it('says an offer was reached but its exchange did not finish (0748), and why, soon: not that no one offers it', async () => {
+    const offer = offerPairing('invite', invite, { bootstrap: bootstrap() });
+    await offer.ready;
+    // As a render page whose step fails (0430) would.
+    const failing: OpaqueRunner = async (step, input) => {
+      if (step === 'client.finishLogin') throw new Error('out of memory');
+      return localOpaque(step, input);
+    };
+    const begun = Date.now();
+    const e = await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 40_000, opaque: failing }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(PairError);
+    expect((e as PairError).reason).toBe('failed');
+    expect((e as PairError).message).toContain('out of memory');
+    expect(Date.now() - begun).toBeLessThan(20_000);
+    await offer.cancel();
+  }, 60_000);
+
   it('says at once when OPAQUE’s steps cannot run (no render page), and an offer ends', async () => {
     const none: OpaqueRunner = () => Promise.reject(new Error('the render page is not open'));
     await expect(redeemPairing(formatCode(makeCode()), { bootstrap: bootstrap(), ms: 20_000, opaque: none })).rejects.toThrow('the render page is not open');

@@ -3,7 +3,7 @@ status: in progress
 area: sync
 changes: [0401, 0108, 0073, 0222, 0227, 0248, 0256, 0724]
 ---
-# 0745 · Past versions of large files fetched when opened
+# 0756 · Past versions of large files fetched when opened
 
 **Status: decided by the owner (2026-12-14); steps 1–8 built on a branch (5b dropped), not merged: it waits for
 0073's steps 6 and 8, onto which it is to be taken and looked at again.** Lifts the hold of

@@ -690,8 +690,12 @@ export interface StoredKeys {
   currentAt: number;
   /** The key sealed to each computer's box key, by its signing key. */
   sealedFor: Record<string, SealedFor>;
-  /** Each computer's box key, by its signing key, with that key's signature over it. */
-  boxes: Record<string, { box: string; proof: string }>;
+  /**
+   * Each computer's box key, by its signing key, with that key's signature over it; and its X-Wing key with its word for
+   * it (0755: xwingKeyMessage), where it says one, which your identity's holder names (xwingNamed.ts). A Kuraa from
+   * before reads the box alone.
+   */
+  boxes: Record<string, BoxSaid>;
   /**
    * A new key asked for (0660): the keys of the devices removed, when, and where a computer of yours asked it, its
    * signing key and signature (settingsKeyAnewText); a server device asks unsigned. Done once the key now is said after it.
@@ -700,6 +704,28 @@ export interface StoredKeys {
   /** When `settings-key-anew` is dated, whatever it holds (0 where there is none): a request written again is dated after it. */
   anewAt: number;
 }
+
+/** A computer's box key in your settings, and its X-Wing key where it says one (0755). */
+export interface BoxSaid {
+  box: string;
+  proof: string;
+  xwing?: string;
+  xwingProof?: string;
+}
+
+const XWING_KEY = /^[0-9a-f]{2432}$/;
+
+/** What the settings key may be sealed to (SealedFor's box): a box key, or an X-Wing key (0755). */
+const sealedToKey = (v: unknown): v is string => isHexKey(v) || (typeof v === 'string' && XWING_KEY.test(v));
+
+/** What the settings key sealed to a computer may be, as text: to an X-Wing key, about 1.6 KB. */
+const MOST_SEALED_KEY = 2048;
+/** A box entry as kept: its X-Wing key only with its word, both of their form. */
+const boxSaid = (v: { box: string; proof: string; xwing?: unknown; xwingProof?: unknown }): BoxSaid => ({
+  box: v.box,
+  proof: v.proof,
+  ...(typeof v.xwing === 'string' && XWING_KEY.test(v.xwing) && isSignature(v.xwingProof) ? { xwing: v.xwing, xwingProof: v.xwingProof } : {}),
+});
 
 /** A request for a new settings key, as kept (0660). */
 export interface AnewEntry {
@@ -711,7 +737,8 @@ export interface AnewEntry {
 
 /**
  * The settings key sealed to one computer: its id and what was sealed; since 0655 the box it was sealed to, and the
- * signing key that sealed it with its signature (sealedForText). One from before has none of these three.
+ * signing key that sealed it with its signature (sealedForText). One from before has none of these three. Since 0755 the
+ * "box" may be the computer's X-Wing key (2432 hex), what is sealed `xwing-1`: a Kuraa from before reads none such.
  */
 export interface SealedFor {
   id: string;
@@ -733,12 +760,12 @@ export function readKeys(textOf: string): StoredKeys {
       if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && isHexKey(v.by)) out.current = { id: v.id, by: v.by, at: x.at, ...(isSignature(v.sig) ? { sig: v.sig } : {}) };
     } else if (k.startsWith(KEY_FOR_PREFIX)) {
       const sig = k.slice(KEY_FOR_PREFIX.length);
-      if (isHexKey(sig) && isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= 512) {
-        out.sealedFor[sig] = { id: v.id, sealed: v.sealed, ...(isHexKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { box: v.box, by: v.by, sig: v.sig } : {}) };
+      if (isHexKey(sig) && isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= MOST_SEALED_KEY) {
+        out.sealedFor[sig] = { id: v.id, sealed: v.sealed, ...(sealedToKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { box: v.box, by: v.by, sig: v.sig } : {}) };
       }
     } else if (k.startsWith(BOX_PREFIX)) {
       const sig = k.slice(BOX_PREFIX.length);
-      if (isHexKey(sig) && isObj(v) && isHexKey(v.box) && isSignature(v.proof)) out.boxes[sig] = { box: v.box, proof: v.proof };
+      if (isHexKey(sig) && isObj(v) && isHexKey(v.box) && isSignature(v.proof)) out.boxes[sig] = boxSaid({ ...v, box: v.box, proof: v.proof });
     } else if (k === KEY_ANEW) {
       out.anewAt = x.at;
       if (isObj(v) && Array.isArray(v.except) && v.except.length <= ANEW_MOST && v.except.every(isHexKey)) {
@@ -754,7 +781,7 @@ export interface KeysChange {
   /** Dated by `at` as it is signed (`sig`, settingsKeyNowText): kept only where that is after what the file has. */
   current?: { id: string; by: string; at: number; sig: string };
   sealedFor?: Record<string, Required<SealedFor> | null>;
-  boxes?: Record<string, { box: string; proof: string } | null>;
+  boxes?: Record<string, BoxSaid | null>;
   /** A new key asked for (0660), dated by `at` as it is signed (or, from a server device, unsigned): kept only where that is after what the file has. */
   anew?: AnewEntry;
 }
@@ -770,9 +797,9 @@ export function changeKeys(textOf: string, change: KeysChange, at: number): stri
   // Dated as signed, never again: a later one meanwhile (another computer's) is the one, and this one is not said.
   if (c && KEY_ID.test(c.id) && isHexKey(c.by) && isSignature(c.sig) && Number.isSafeInteger(c.at) && c.at > (e[KEY_NOW]?.at ?? 0)) e[KEY_NOW] = { value: { id: c.id, by: c.by, sig: c.sig }, at: c.at };
   for (const [sig, v] of Object.entries(change.sealedFor ?? {})) {
-    if (isHexKey(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) && isHexKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { id: v.id, sealed: v.sealed, box: v.box, by: v.by, sig: v.sig } : null);
+    if (isHexKey(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) && sealedToKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { id: v.id, sealed: v.sealed, box: v.box, by: v.by, sig: v.sig } : null);
   }
-  for (const [sig, v] of Object.entries(change.boxes ?? {})) if (isHexKey(sig)) set(`${BOX_PREFIX}${sig}`, v && isHexKey(v.box) ? { box: v.box, proof: v.proof } : null);
+  for (const [sig, v] of Object.entries(change.boxes ?? {})) if (isHexKey(sig)) set(`${BOX_PREFIX}${sig}`, v && isHexKey(v.box) ? boxSaid(v) : null);
   const a = change.anew;
   if (a && a.except.length <= ANEW_MOST && a.except.every(isHexKey) && Number.isSafeInteger(a.at) && a.at > (e[KEY_ANEW]?.at ?? 0)) {
     e[KEY_ANEW] = { value: { except: [...a.except].sort(), ...(a.by && a.sig && isHexKey(a.by) && isSignature(a.sig) ? { by: a.by, sig: a.sig } : {}) }, at: a.at };

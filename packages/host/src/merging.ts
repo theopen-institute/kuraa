@@ -379,7 +379,7 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
     }
   };
   // The two sides first. What both started from is read only where both are text: for a binary file it decides
-  // nothing the sides do not, and a device may have let it go, to be fetched from another (0745).
+  // nothing the sides do not, and a device may have let it go, to be fetched from another (0756).
   await readInto(toMerge.flatMap((m) => [m.a.oid, m.b.oid]));
   const bothText = new Set(toMerge.filter((m) => !isBinary(blobs.get(m.a.oid)!) && !isBinary(blobs.get(m.b.oid)!)).map((m) => m.path));
   await readInto(toMerge.flatMap((m) => (m.old && bothText.has(m.path) ? [m.old.oid] : [])));

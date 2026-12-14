@@ -26,17 +26,23 @@ import type { DeviceAsking, PersonInfo, PersonShell, ServerAccountInfo, Shell } 
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
-import { addedBefore, devicesWithBrowsers, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
+import { addedBefore, devicesWithBrowsers, identityHolder, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
 import AccountPasskeys from './AccountPasskeys.vue';
 import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
+import type { SucceedsInfo } from './apiTypes.js';
+import { askConfirm } from './ask.js';
+import { switchPerson } from './people.js';
 import PairingCode from './PairingCode.vue';
+import RecoveryPanel from './RecoveryPanel.vue';
+import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import ServerAccount from './ServerAccount.vue';
 import SignInOnServer from './SignInOnServer.vue';
 import SignOutDialog from './SignOutDialog.vue';
 import SubpanelLink from './SubpanelLink.vue';
+import SignedByDevice from './SignedByDevice.vue';
 import type { YouPlace } from './settingsWindow.js';
 
 const props = defineProps<{
@@ -83,8 +89,16 @@ const localMap = (name: string): Record<string, string> => {
 const keptYou = async () => (props.hub ? await props.hub.you().catch(() => null) : null);
 /** The device keeping your identity, by its signing key, as your settings say (0454); null: not said. */
 const holder = ref<string | null>(null);
+/** The lost identity this one took the place of on this device (0752), its workspaces each with what to do. */
+const succeeds = shallowRef<SucceedsInfo | null>(null);
+/** Asked again until what is carried over is said (as your settings open, after the identity is made), for a minute. */
+async function loadSucceeds(tries = 30): Promise<void> {
+  succeeds.value = await props.api.succeeds().catch(() => succeeds.value);
+  if (succeeds.value && !succeeds.value.carried && tries > 0) setTimeout(() => void loadSucceeds(tries - 1), 2000);
+}
 const load = async () => {
   if (person.value) me.value = await person.value.get();
+  await loadSucceeds();
   // The server keeping your identity (0611), where one does.
   account.value = (await person.value?.account?.get()) ?? null;
   const you = await keptYou();
@@ -155,10 +169,11 @@ async function loadPeople() {
 }
 
 /** A subpanel of your keys, if one is open: Add a device…, moving your identity (0454), or an account on a server (0611). */
-const sub = ref<'add' | 'move' | 'account' | null>(null);
+const sub = ref<'add' | 'move' | 'account' | 'signed' | null>(null);
 const subTitle = computed(() => {
   if (sub.value === 'add') return S.account.add.replace(/…$/, '');
   if (sub.value === 'move') return S.account.moveTitle;
+  if (sub.value === 'signed') return S.account.signedTitle;
   if (sub.value === 'account') {
     const m = accountAct.value;
     return m === 'email' ? S.serverAccount.changeEmailTitle : m === 'move-in' ? S.serverAccount.moveInTitle : m === 'move-out' ? S.serverAccount.moveOutTitle : S.serverAccount.title;
@@ -289,8 +304,11 @@ const serverName = (origin: string) => {
 
 // Where your identity is kept (0454) --------------------------------------------
 
-/** The device keeping your identity, by its signing key: this one where it has the key, else as your settings say. */
-const holderKey = computed(() => (me.value?.identity?.keyHere ? me.value.signing : holder.value));
+/** The device keeping your identity (identityHolder): not this one where your settings say so but it has not the key (0748). */
+const holding = computed(() => (me.value ? identityHolder({ keyHere: !!me.value.identity?.keyHere, signing: me.value.signing, said: holder.value }) : { key: null, goneHere: false }));
+const holderKey = computed(() => holding.value.key);
+/** Your settings name this device as keeping your identity, but it has not the key (0748): said so, with the ways back. */
+const keyGoneHere = computed(() => !!me.value?.identity && !account.value && holding.value.goneHere);
 /** The device keeping it, by name, where it is another of yours known here. */
 const holderName = computed(() => {
   const k = holderKey.value;
@@ -468,7 +486,6 @@ async function recoverySaved() {
 
 // Signing in again on a device removed from another (0433) ------------------------
 
-const againLine = ref('');
 const againBusy = ref(false);
 /** Where a server keeps your identity: Sign in again with your passkey…, at that server. */
 async function againAtServer() {
@@ -497,72 +514,81 @@ const hostName = (origin: string) => {
     return origin;
   }
 };
-async function signInAgain() {
-  if (!person.value || !againLine.value.trim() || againBusy.value) return;
-  againBusy.value = true;
-  try {
-    if (await done(await person.value.again(againLine.value.trim()), S.account.againDone)) againLine.value = '';
-  } finally {
-    againBusy.value = false;
-  }
-}
 
 
 // Recovering your identity with its recovery key (0066) -----------------------------
 
-const recoveryLine = ref('');
 const lostDetails = ref<HTMLDetailsElement | null>(null);
+/**
+ * Something wrong with your identity? (0753): asked in turn, each answer showing only what it leads to. `device`: a
+ * device or server of yours keeps it still (remove the one lost, from Your devices); `key`: you have your recovery key
+ * (the recovery panel); `none`: neither (a new identity in its place). `asked`, the first answered No.
+ */
+const trouble = ref<'device' | 'asked' | 'key' | 'none' | null>(null);
+/** Your identity's key on this device, and working: a new one is made only if someone else may have it. */
+const worksHere = computed(() => !!me.value?.identity?.keyHere);
 /** Renewing (0702, 3d): the recovery form opened, its key filled in where it is still on this device. */
 /** No recovery key to renew with (0736): asked no more, and what that means said once, with the workspaces you own alone. */
+/**
+ * Lost for good (0752): signed out, this identity kept here, to make a new one in its place, which takes what is yours
+ * from it (succession.ts). Only where the device keeps people, so that one can sign out.
+ */
+async function makeNewInPlace() {
+  const name = me.value?.identity?.name ?? '';
+  if (!props.hub || !(await askConfirm(S.account.makeNewInPlaceAsk(name), S.account.makeNewInPlaceButton, true))) return;
+  await switchPerson(props.hub, null, { succeed: true });
+}
+/**
+ * One of the lost identity's workspaces it owned (0738, 0753): its folder here opened, then Claim ownership… on it,
+ * reclaiming it (you were its owner), its dialog saying what that does.
+ */
+const founding = ref<string | null>(null);
+const claimingEarlier = shallowRef<{ id: string; name: string } | null>(null);
+async function foundEarlier(w: SucceedsInfo['workspaces'][number]) {
+  if (!props.hub) return;
+  founding.value = w.id;
+  try {
+    const opened = await props.hub.openFolder(w.dir, false, 'claim');
+    if ('workspace' in opened) claimingEarlier.value = { id: opened.workspace.id, name: opened.workspace.name };
+  } catch (e) {
+    message.value = { ok: false, text: (e as Error).message };
+  } finally {
+    founding.value = null;
+  }
+}
+async function claimedEarlier() {
+  claimingEarlier.value = null;
+  succeeds.value = await props.api.succeeds().catch(() => succeeds.value);
+}
+const earlierSays = (w: SucceedsInfo['workspaces'][number]) =>
+  w.place === 'owner' ? S.account.earlierOwner : w.place === 'in' ? (w.admins?.length ? S.account.earlierInAsk(w.admins) : S.account.earlierIn) : w.place === 'yours' ? S.account.earlierYours : w.place === 'out' ? S.account.earlierOut : S.account.earlierGone;
+
 async function renewDeclined() {
   if (!person.value) return;
   const alone = me.value?.identity?.ownedAlone ?? [];
   await done(await person.value.renewDeclined(), S.account.renewDeclined(alone));
 }
 async function renewStart() {
-  if (lostDetails.value) lostDetails.value.open = true;
-  if (!recoveryLine.value.trim() && person.value) recoveryLine.value = (await person.value.recoveryLine()) ?? '';
-  lostDetails.value?.scrollIntoView({ block: 'nearest' });
+  openRecovery(person.value ? await person.value.recoveryLine() : null);
 }
-/** The recovery key pasted, checked: whose, and which of their keys stay theirs (ticked). */
-const recovering = shallowRef<{ name: string; keys: string[]; vouched?: { key: string; by: string; at: number }[]; revoked?: { key: string; names: string[] }[] } | null>(null);
-const keepKeys = ref<string[]>([]);
-/** Keys the identity's key revoked, kept as yours again by the recovery (0454): none ticked at first. */
-const undoKeys = ref<string[]>([]);
+/** The recovery key filled into the panel, where it is on this device still (renewing, 0702 3d). */
+const recoveryPrefill = ref<string | null>(null);
 /** Recovered here: the credentials the lost device had, listed (0454). */
 const recoveredNow = ref(false);
-async function checkRecovery() {
-  if (!person.value) return;
-  const r = await person.value.previewRecovery(recoveryLine.value.trim());
-  if (typeof r === 'string') {
-    message.value = { ok: false, text: r };
-    return;
-  }
-  message.value = null;
-  recovering.value = r;
-  // Ticked at first only those the host suggests (0702, H3): whoever had the key may have vouched for their own.
-  keepKeys.value = [...(r.suggested ?? r.keys)];
-  undoKeys.value = [];
+async function recovered() {
+  recoveryPrefill.value = null;
+  recoveredNow.value = true;
+  await done(null, S.person.recovered);
 }
-async function recover() {
-  if (!person.value || !recovering.value) return;
-  // The keys ticked, and those alone (0708): one not shown is never kept.
-  const keep = recovering.value.keys.filter((k) => keepKeys.value.includes(k));
-  const error = await person.value.recover(recoveryLine.value.trim(), keep, undoKeys.value);
-  if (!error) {
-    recovering.value = null;
-    recoveryLine.value = '';
-    recoveredNow.value = true;
-  }
-  await done(error, S.person.recovered);
+/** The recovery panel opened (0753): from Renew, and from the removed banner's I have my recovery key. */
+function openRecovery(line: string | null) {
+  recoveryPrefill.value = line;
+  trouble.value = 'key';
+  if (lostDetails.value) lostDetails.value.open = true;
+  lostDetails.value?.scrollIntoView({ block: 'nearest' });
 }
 /** A key among those to keep, by the device it is, where known. */
 const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[0] ?? null;
-/** When a key to keep was vouched for (0702, H3), as a date; null where not known. */
-const vouchedOn = (k: string) => {
-  const at = recovering.value?.vouched?.find((v) => v.key === k)?.at;
-  return at ? new Date(at).toLocaleDateString() : null;
-};
 </script>
 
 <template>
@@ -588,7 +614,12 @@ const vouchedOn = (k: string) => {
       </fieldset>
     </section>
     <!-- A computer or phone (0454): it shows four words, typed here, and this device vouches for it. -->
-    <form v-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add" @submit.prevent="addDevice">
+    <!-- Only where your identity's key is (0748): elsewhere the host refuses before the words are spent, so where it is
+         is said instead. -->
+    <section v-if="sub === 'add' && addKind === 'device' && person && me?.identity && !me.identity.keyHere" class="settings-part" data-testid="add-device-elsewhere">
+      <p class="menu-facts">{{ account ? S.account.addDeviceServer : keyGoneHere ? S.account.identityKeyGone : S.account.identityKeyElsewhere(holderName) }}</p>
+    </section>
+    <form v-else-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add" @submit.prevent="addDevice">
       <p class="menu-facts">{{ S.account.addDeviceWords }}</p>
       <div v-if="asking?.kind === 'device'" role="alertdialog" :aria-label="S.account.asks(asking.name)" data-testid="device-asking">
         <p>{{ S.account.asks(asking.name) }}</p>
@@ -628,6 +659,7 @@ const vouchedOn = (k: string) => {
     </section>
 
     <!-- An account on a server (0611): signing in or making one, or Move… either way between it and this device. -->
+    <SignedByDevice v-if="sub === 'signed'" :api="api" />
     <section v-if="sub === 'account' && person?.account && accountAct" class="settings-part" data-testid="subpanel-account">
       <ServerAccount :account="person.account" :mode="accountAct!" :kept="account" :at="accountAt" :again="againAccount" @done="accountDone" />
     </section>
@@ -659,16 +691,16 @@ const vouchedOn = (k: string) => {
           <p class="menu-facts">{{ S.account.againHereAbout }}</p>
           <div class="menu-actions"><button type="button" class="primary" :disabled="againBusy" data-testid="again-here" @click="againHere">{{ S.account.again }}</button></div>
         </section>
-        <form v-else-if="me.removed" class="settings-part account-warning" data-testid="removed-here" @submit.prevent="signInAgain">
+        <!-- The words here; the recovery key in the one recovery panel (0753), not a field of its own. -->
+        <section v-else-if="me.removed" class="settings-part account-warning" data-testid="removed-here">
           <p role="alert">{{ me.addedBefore ? S.account.addedBeforeHere : S.account.removedHere }}</p>
           <p class="menu-facts">{{ S.account.againAbout }}</p>
-          <button v-if="!words" type="button" data-testid="again-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
-          <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
-          <div class="person-row">
-            <input v-model="againLine" :placeholder="S.account.againPlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.account.againLabel" data-testid="again-line">
-            <button type="submit" class="primary" :disabled="!againLine.trim() || againBusy" data-testid="again">{{ S.account.again }}</button>
+          <div class="menu-actions">
+            <button v-if="!words" type="button" data-testid="again-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
+            <button type="button" data-testid="again-recovery-key" @click="openRecovery(null)">{{ S.account.againWithKey }}</button>
           </div>
-        </form>
+          <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
+        </section>
 
         <!-- Your recovery key on this device only (0577): said first, where you look, until you save it elsewhere; nothing
              else waits on it. -->
@@ -715,6 +747,7 @@ const vouchedOn = (k: string) => {
           </ul>
           <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
           <SubpanelLink v-if="me.identity.keyHere !== 'memory' && !account" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
+          <SubpanelLink :title="S.account.signed" :about="S.account.signedAbout" testid="open-signed" @open="sub = 'signed'" />
           <!-- The bridge between your control and a server's (0611): either way, as Move… is between your devices. -->
           <SubpanelLink v-if="accountMode === 'move-in'" :title="S.serverAccount.moveIn" :about="S.serverAccount.moveInAbout" testid="open-account-move-in" @open="sub = 'account'" />
           <SubpanelLink v-else-if="accountMode === 'move-out'" :title="S.serverAccount.moveOut" :about="S.serverAccount.moveOutAbout" testid="open-account-move-out" @open="sub = 'account'" />
@@ -756,6 +789,7 @@ const vouchedOn = (k: string) => {
               <button type="button" class="link" data-testid="account-change-email" @click="changing = 'email'; sub = 'account'">{{ S.serverAccount.changeEmail }}</button>
             </p>
             <AccountPasskeys v-if="me.identity.keyHere === null && account && person?.account" :account="person.account" :email="account.email" />
+            <p v-else-if="keyGoneHere" class="menu-facts" data-testid="identity-key-gone">{{ S.account.identityKeyGone }}</p>
             <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
             <!-- No key store (0576): this device's own keys in files, said where the line above about the identity's does not. -->
             <p v-if="me.keysInFiles && me.identity.keyHere !== 'memory'" class="menu-facts" data-testid="keys-in-files">{{ S.account.keysInFiles }}</p>
@@ -779,37 +813,58 @@ const vouchedOn = (k: string) => {
             </div>
           </template>
         </div>
-        <!-- An emergency: what recovering costs said before the key is asked for. -->
+        <!-- In the place of a lost identity, on this device (0752): what was taken from it, and its workspaces, each with
+             what to do there: found again what it owned, be invited back to the rest. -->
+        <div v-if="succeeds" class="pref-group subpanel-group" data-testid="account-succeeds">
+          <h4>{{ S.account.succeeds(succeeds.name) }}</h4>
+          <p class="menu-facts" data-testid="account-carried">{{ succeeds.carried ? S.account.carried(succeeds.carried.settings, succeeds.carried.themes, succeeds.carried.credentials) : S.account.carrying }}</p>
+          <ul v-if="succeeds.workspaces.length" class="person-keys" data-testid="account-earlier">
+            <li v-for="w in succeeds.workspaces" :key="w.id" :data-testid="`earlier:${w.name}`">
+              <strong>{{ w.name }}</strong> <span class="menu-facts">{{ earlierSays(w) }}</span>
+              <button v-if="w.place === 'owner' && hub" type="button" :disabled="founding !== null" :data-testid="`earlier-found:${w.name}`" @click="foundEarlier(w)">{{ S.claim.open }}</button>
+            </li>
+          </ul>
+          <p class="menu-facts" data-testid="account-earlier-again">{{ S.account.earlierAgain }}</p>
+          <ClaimOwnershipDialog v-if="claimingEarlier && hub" :api="hub.workspaceApi(claimingEarlier.id)" :workspace="claimingEarlier.name" reclaim @cancel="claimingEarlier = null" @claimed="claimedEarlier" />
+        </div>
+        <!-- Something wrong with your identity? (0753): one section, asked in turn; each answer shows only what it leads
+             to: a lost device removed, your identity recovered with its key, or a new identity made in its place. -->
         <details ref="lostDetails" data-testid="account-lost">
           <summary>{{ S.account.lost }}</summary>
-          <p class="menu-facts">{{ S.account.lostAbout }}</p>
-          <form class="pref-group subpanel-group" @submit.prevent="checkRecovery">
-            <h4>{{ S.person.recoverHeading }}</h4>
-            <div class="person-row">
-              <input v-model="recoveryLine" :placeholder="S.person.recoverPlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.person.recoverLabel" data-testid="recover-line" @input="recovering = null">
-              <button type="submit" :disabled="!recoveryLine.trim()" data-testid="recover-check">{{ S.person.recoverCheck }}</button>
+          <div class="trouble">
+            <p>{{ S.account.troubleDevice }}</p>
+            <div class="menu-actions">
+              <button type="button" :aria-pressed="trouble === 'device'" data-testid="trouble-device-yes" @click="trouble = 'device'">{{ S.common.yes }}</button>
+              <button type="button" :aria-pressed="trouble !== null && trouble !== 'device'" data-testid="trouble-device-no" @click="trouble = trouble === 'key' || trouble === 'none' ? trouble : 'asked'">{{ S.common.no }}</button>
             </div>
-            <div v-if="recovering" data-testid="recover-confirm">
-              <p class="menu-facts">{{ recovering.keys.length ? S.person.recoverWhose(recovering.name) : S.person.recoverNoKeys }}</p>
-              <ul v-if="recovering.keys.length" class="person-keys">
-                <li v-for="k in recovering.keys" :key="k">
-                  <label><input v-model="keepKeys" type="checkbox" :value="k"> {{ keyName(k) ?? '' }} <code :title="k">{{ short(k) }}</code><span v-if="vouchedOn(k)" class="menu-facts"> · {{ S.person.vouchedOn(vouchedOn(k)!) }}</span></label>
-                </li>
-              </ul>
-              <!-- Removed by the key this recovery replaces (0454): taken back where ticked. -->
-              <template v-if="recovering.revoked?.length">
-                <p class="menu-facts">{{ S.person.recoverRevoked }}</p>
-                <ul class="person-keys" data-testid="recover-revoked">
-                  <li v-for="r in recovering.revoked" :key="r.key">
-                    <label><input v-model="undoKeys" type="checkbox" :value="r.key" :data-testid="`recover-undo:${r.key.slice(0, 8)}`"> {{ r.names.join(', ') }} <code :title="r.key">{{ short(r.key) }}</code></label>
-                  </li>
-                </ul>
-              </template>
-              <div class="menu-actions"><button type="button" class="danger" data-testid="recover" @click="recover">{{ S.person.recover }}</button></div>
+            <p v-if="trouble === 'device'" class="menu-facts" data-testid="trouble-device-what">{{ S.account.troubleDeviceWhat }}</p>
+            <template v-if="trouble === 'asked' || trouble === 'key' || trouble === 'none'">
+              <p>{{ S.account.troubleKey }}</p>
+              <div class="menu-actions">
+                <button type="button" :aria-pressed="trouble === 'key'" data-testid="trouble-key-yes" @click="trouble = 'key'">{{ S.common.yes }}</button>
+                <button type="button" :aria-pressed="trouble === 'none'" data-testid="trouble-key-no" @click="trouble = 'none'">{{ S.common.no }}</button>
+              </div>
+            </template>
+            <template v-if="trouble === 'key'">
+              <p class="menu-facts">{{ S.account.lostAbout }}</p>
+              <h4>{{ S.person.recoverHeading }}</h4>
+              <RecoveryPanel
+                :preview="(line) => person!.previewRecovery(line)"
+                :recover="(line, keep, undo) => person!.recover(line, keep, undo)"
+                :line="recoveryPrefill"
+                :key-name="keyName"
+                :identity="me.identity?.id ?? null"
+                @recovered="recovered"
+              />
+            </template>
+            <!-- Lost for good (0738, 0752): a new identity, made here in its place, takes what is yours from it; it
+                 claims what you owned and is invited back to the rest. -->
+            <div v-if="trouble === 'none'" data-testid="account-lost-for-good">
+              <p v-if="worksHere" class="menu-facts warn" role="status" data-testid="trouble-works-here">{{ S.account.worksHere }}</p>
+              <p class="menu-facts">{{ S.account.lostForGoodAbout }}</p>
+              <div v-if="people && hub && me?.identity" class="menu-actions"><button type="button" class="danger" data-testid="make-new-in-place" @click="makeNewInPlace">{{ S.account.makeNewInPlace }}</button></div>
             </div>
-          </form>
-          <!-- No recovery key either (0738): a new identity, which founds again what you owned and is invited back elsewhere. -->
-          <p class="menu-facts" data-testid="account-lost-start-again">{{ S.account.noRecoveryKey }}</p>
+          </div>
         </details>
         <!-- Being you from another device: the usual way is the welcome's (0386); here only where this device has no
              identity yet (0484): one that has is Add a device…'s other end, and moves its identity by Move your identity…. -->

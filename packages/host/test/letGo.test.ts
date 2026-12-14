@@ -1,4 +1,4 @@
-// Past versions of large files let go of, fetched first when something reads them (0745, step 4).
+// Past versions of large files let go of, fetched first when something reads them (0756, step 4).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

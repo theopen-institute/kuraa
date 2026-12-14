@@ -408,8 +408,43 @@ jobs:
             require("node:fs").appendFileSync(process.env.GITHUB_OUTPUT, "pem<<EOF\n" + pem + "EOF\n");
           '
 
+  # The signer (0743, step 3), each platform's program for the server's archives: pure Rust, built for each platform a
+  # server runs on (Linux's static, on musl, for any distribution), carried beside its native parts (build-server.mjs).
+  signer:
+    needs: [tag]
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin, platform: darwin-arm64 }
+          - { os: macos-latest, target: x86_64-apple-darwin, platform: darwin-x64 }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, platform: win32-x64 }
+          - { os: windows-latest, target: aarch64-pc-windows-msvc, platform: win32-arm64 }
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-musl, platform: linux-x64 }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-musl, platform: linux-arm64 }
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add ${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: cargo build --release --locked --manifest-path apps/signer/Cargo.toml --target ${{ matrix.target }} --bin kuraa-signer
+      - shell: bash
+        run: |
+          mkdir -p "signer/${{ matrix.platform }}"
+          cp apps/signer/target/${{ matrix.target }}/release/kuraa-signer${{ runner.os == 'Windows' && '.exe' || '' }} "signer/${{ matrix.platform }}/"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: signer-${{ matrix.platform }}
+          path: signer/
+          if-no-files-found: error
+
   server:
-    needs: [tag, draft, server-key]
+    needs: [tag, draft, server-key, signer]
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.tag.outputs.tag }}
@@ -439,10 +474,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm web:build
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: signer-*
+          path: signer
+          merge-multiple: true
       - name: Build the server, with the release key's public half in it (signed in the next job)
         env:
           KURAA_UPDATES: github:${{ github.repository }}
           SERVER_PUBLIC_KEY: ${{ needs.server-key.outputs.public }}
+          KURAA_SIGNER_BUILDS: signer
         run: node scripts/build-server.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

@@ -24,8 +24,8 @@ export { loadHostHalf, setHostHalfLoader, type HostHalfLoader } from './host-hal
 export { compareVersions, isVersion } from './peers/versions.js';
 export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa-writer/server, 0099). */
-export { keptKey, writePrivate, type KeyPair } from './keys.js';
-export { boxKeys, keepBoxKeys, newBoxKeys, openSealedTo, sealTo, type BoxKeys } from './boxKey.js';
+export { keptKey, writePrivate, type KeyPair, type SecretPair } from './keys.js';
+export { boxKeys, keepBoxKeys, newBoxKeys, openSealedTo, sealTo, sealToKey, type BoxKeys } from './boxKey.js';
 /** A folder's own key store (0709): a server device, its keys sealed by its person's passkeys. */
 export { useFolderKeyStore } from './folderStores.js';
 export { moveCredentialsToStore } from './credentials.js';
@@ -104,7 +104,8 @@ export { accountAskMessage, serverInfoMessage, accountGivenMessage, accountGoneM
 // An identity's log, made, read and followed (0611: a server keeping identities makes them, and takes them in by a move).
 export { incept, moveBody, moveText, readEvent, resolve as resolveIdentity, rotate, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';
 export { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './peers/backupKey.js';
-export { openSealed, sign, signHex, SignRefused, type Role } from './signer.js';
+export { openSealed, sign, signer, signHex, SignRefused, useSigner, type Role } from './signer.js';
+export { startSigner } from './signerProgram.js';
 
 /** Whose device joins, where a caller names no one: the keys of the one person this process keeps (PersonKeys, 0719). */
 type KeysOrOne<T extends { keys: import('./peers/person.js').PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };

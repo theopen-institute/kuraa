@@ -1,0 +1,92 @@
+// What a carry is (docs/decisions/0754-transitions-marked-to-go.md): code that moves a device's state forward to how a
+// newer version has it (files, keys, records, statements, a workspace's base), kept apart from the rest, one file each in
+// this folder, listed in one place (index.ts) and run where it applies by the runners (run.ts).
+//
+// Each says which record made the change and the version it came in; where it applies (its scope); whether it is needed,
+// from the state itself, never from "the version just changed", so a device updated late, a workspace moved or copied to
+// it later, or a backup restored, is carried as the first was; and what it does, which may run again at any time and
+// changes nothing where nothing is to change (no record written twice: 0745). A carry stays until it is dropped by hand:
+// where it has an `until`, its file's first line is marked TRANSITION with its record and that version too, which
+// `node scripts/transitions.mjs` lists and `--check` holds to the carry's own.
+import type { Host } from '../host.js';
+import type { Person } from '../peers/person.js';
+
+/**
+ * Where a carry applies:
+ * - `device`: on the device as it starts, for each person whose Kuraa starts there (their hub), before their
+ *   workspaces open;
+ * - `workspace`: in each workspace as it opens, its host started, those added or opened later too (a server's as well);
+ * - `settings`: in your settings' store, as it opens where this process keeps it, and again as it changes (another
+ *   computer of yours may have written it as an older version does);
+ * - `holder`: in the next act on the device holding your identity, while its key is held for the act (identityKey), so
+ *   what only your identity signs is signed without asking you anything more. What it signs must be what any act's
+ *   words permit (signerActs.ts), as this device's own vouch is. It signs while the act waits, and says what it signed
+ *   in the workspaces after, not waited for: the act may hold a workspace's turn (its serial), which saying a record
+ *   waits for (as hub-person.ts's nameXwings does, 0755).
+ */
+export type Scope = 'device' | 'workspace' | 'settings' | 'holder';
+
+interface Place {
+  /** A line in the log, of this place (the runner says what it carried; a carry says more where it must). */
+  log: (m: string) => void;
+  /** On a server's hub (0099): a carry for people's computers alone passes it over by saying it is not needed. */
+  server: boolean;
+}
+
+/** A person's Kuraa starting on the device: their folder (~/.kuraa, or theirs within it) and where their workspaces are listed. */
+export interface DeviceContext extends Place {
+  /** Their folder: identity, keys, settings' store, credentials. */
+  person: string;
+  /** Where their hub keeps its list of workspaces, and makes new ones. */
+  root: string;
+}
+
+/** A workspace open, its host started. */
+export interface WorkspaceContext extends Place {
+  /** As the hub lists it. */
+  id: string;
+  dir: string;
+  host: Host;
+}
+
+/** Your settings' store, open where this process keeps it. */
+export interface SettingsContext extends Place {
+  dir: string;
+  host: Host;
+}
+
+/** An act on the device holding your identity, the identity's key held for it: `identityKey(person)` gives it, asking nothing more. */
+export interface HolderContext extends Place {
+  person: Person;
+}
+
+export interface Contexts {
+  device: DeviceContext;
+  workspace: WorkspaceContext;
+  settings: SettingsContext;
+  holder: HolderContext;
+}
+
+export interface Carry<S extends Scope = Scope> {
+  /** Its file's name, without `.ts`: how the log and Health name it. */
+  id: string;
+  /** The decision record that made the change, by its number ("0750"). */
+  record: string;
+  /** The version the change came in ("0.29.3"). */
+  version: string;
+  /** The version from which it may go (major.minor), where one is said; its file is marked TRANSITION with it. */
+  until?: string;
+  scope: S;
+  /** What it does, in a few plain words for the person reading Health ("your settings started in place, as they waited"). */
+  what: string;
+  /** Whether it is needed here, from the state alone. Read again after `carry`: still needed, it could not carry. */
+  needed(ctx: Contexts[S]): Promise<boolean>;
+  /** Carries: may run again at any time, changing nothing where nothing is to change. */
+  carry(ctx: Contexts[S]): Promise<void>;
+}
+
+/** A carry, of any scope, as the list holds it. */
+export type AnyCarry = { [S in Scope]: Carry<S> }[Scope];
+
+/** A carry declared, its scope's context typed. */
+export const carry = <S extends Scope>(c: Carry<S>): Carry<S> => c;

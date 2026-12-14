@@ -12,7 +12,7 @@ import createTestnet from 'hyperdht/testnet.js';
 import { joinWorkspace, startHost, startHub } from '../../packages/host/test/kuraa-host.js';
 import { createPerson } from '../../packages/host/src/peers/person.js';
 import { keptKey } from '../../packages/host/src/keys.js';
-import { openSettings } from './settings.js';
+import { claimOwnership, openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 const contexts: BrowserContext[] = [];
@@ -82,11 +82,16 @@ test('an admin, sure of it, gives a new identity the place of the one it lost (0
     const bea = await open(browser, c!, 'Bea');
     await expect(ada.getByTestId('person:Bea')).toBeVisible({ timeout: 20_000 });
     await expect(bea.getByTestId('person:Bo')).toBeVisible({ timeout: 20_000 });
-    // Bea is Bo's new identity: Ada, sure of it, gives her Bo's place on her view.
-    await ada.getByTestId('person:Bea').click();
-    await ada.getByTestId('member-place-lost').selectOption({ label: 'Bo' });
+    // Bea is Bo's new identity: Ada, sure of it, gives her Bo's place, on Bo's page beside the link (0752).
+    await ada.getByTestId('person:Bo').click();
+    await ada.getByTestId('member-invite-back').locator('summary').click();
+    await ada.getByTestId('member-place-next').selectOption({ label: 'Bea' });
     await ada.getByTestId('member-place-give').click();
-    await ada.getByTestId('ask').getByRole('button', { name: 'Give their place' }).click();
+    await ada.getByTestId('ask').getByRole('button', { name: 'Give them the place' }).click();
+    // Bo is out once it is given: his page says so.
+    await expect(ada.getByTestId('member-gone')).toBeVisible({ timeout: 20_000 });
+    await ada.getByTestId('member-back').click();
+    await ada.getByTestId('person:Bea').click({ timeout: 20_000 });
     await expect(ada.getByTestId('member-continues')).toContainText('continues Bo', { timeout: 20_000 });
     await ada.getByTestId('member-back').click();
     await expect(ada.getByTestId('person:Bo')).toHaveCount(0, { timeout: 20_000 });
@@ -96,7 +101,7 @@ test('an admin, sure of it, gives a new identity the place of the one it lost (0
   }
 });
 
-test('a member founds the workspace again in its owner’s place; the owner’s copy says who did (0688, 0689)', async ({ browser }) => {
+test('a member claims ownership, contesting the owner’s; the owner’s copy says who did (0688, 0689, 0753)', async ({ browser }) => {
   test.setTimeout(150_000);
   const w = await workspace('found', ['Bo']);
   try {
@@ -104,16 +109,19 @@ test('a member founds the workspace again in its owner’s place; the owner’s 
     const ada = await open(browser, a!, 'Ada');
     const bo = await open(browser, b!, 'Bo');
     await expect(bo.getByTestId('person:Ada')).toBeVisible({ timeout: 20_000 });
-    // The owner is not offered it.
-    await expect(ada.getByTestId('menu-found-again')).toHaveCount(0);
-    await bo.getByTestId('menu-found-again').click();
-    await expect(bo.getByTestId('ask')).toContainText('with you its owner');
-    await bo.getByTestId('ask').getByRole('button', { name: 'Found again' }).click();
-    await expect(bo.getByTestId('founded-again')).toBeVisible({ timeout: 30_000 });
+    // Anyone may claim it, the owner too; Bo says he is not Ada, so the claim contests hers.
+    await expect(ada.getByTestId('menu-claim')).toBeVisible();
+    await bo.getByTestId('menu-claim').click();
+    await expect(bo.getByTestId('claim-step-what')).toContainText('leaves this workspace for good');
+    await expect(bo.getByTestId('claim-owner')).toContainText('Ada owns it');
+    await claimOwnership(bo, 'contest');
     await expect(bo.getByTestId('person:Ada')).toHaveCount(0, { timeout: 20_000 });
     await expect(bo.getByTestId('role:Bo')).toContainText(/owner/i);
-    // Ada, as if she had lost her identity, is told who founded it again.
-    await expect(ada.getByTestId('founded-elsewhere')).toContainText('Bo founded this workspace again, in the place of Ada', { timeout: 30_000 });
+    // Ada is told of the claim, made in her place; dismissed, it is folded beneath.
+    await expect(ada.getByTestId('claim:Bo')).toContainText('Bo claims ownership of this workspace, in place of Ada. No one has joined yet.', { timeout: 30_000 });
+    await ada.getByTestId('claim-dismiss:Bo').click();
+    await expect(ada.getByTestId('claims')).toHaveCount(0);
+    await expect(ada.getByTestId('claims-folded')).toContainText('Claims of ownership (1)');
   } finally {
     await w.close();
   }
@@ -161,7 +169,7 @@ test('someone who lost their identity is invited back in their place by a link, 
   }
 });
 
-test('the owner’s new identity opens the old folder and founds the workspace again; the others continue there by its link (0738)', async ({ browser }) => {
+test('the owner’s new identity opens the old folder and reclaims the workspace; the others join by its link (0738, 0753)', async ({ browser }) => {
   test.setTimeout(180_000);
   const w = await workspace('refound', ['Bo']);
   try {
@@ -184,11 +192,12 @@ test('the owner’s new identity opens the old folder and founds the workspace a
       await picker.getByTestId('folder-picker-path').press('Enter');
       await expect(picker.getByTestId('folder-picker-path')).toHaveValue(w.dir);
       await picker.getByTestId('folder-picker-choose').click();
-      // A copy of a workspace she is not in: founded again, with her its owner.
+      // A copy of a workspace she is not in: opened to claim ownership of, which she reclaims, its owner before.
       const ask = page.getByTestId('ask');
       await expect(ask).toContainText('which you are not in');
-      await ask.getByRole('button', { name: 'Found it again' }).click();
+      await ask.getByRole('button', { name: 'Claim ownership…' }).click();
       await expect(ask).toHaveCount(0, { timeout: 60_000 });
+      await claimOwnership(page, 'reclaim');
       await openSettings(page);
       await page.getByTestId('settings-tab-workspace').click();
       await expect(page.getByTestId('role:Ada')).toContainText(/owner/i, { timeout: 30_000 });

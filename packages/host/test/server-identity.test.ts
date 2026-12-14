@@ -51,7 +51,7 @@ describe('an identity’s word to a server (0451)', () => {
     const devHex = dev.publicKey.toString('hex');
     const vouched = vouchFor(ada, devHex, 'Laptop');
     // The device: the identity's public half and its vouch, no secret of the identity's.
-    const laptop = { name: 'Ada', events: [icp], secretKey: null, device: { secretKey: dev.secretKey, vouched } };
+    const laptop = { name: 'Ada', events: [icp], secretKey: null, device: { key: dev, vouched } };
     const h = hash();
     const as = identityProof(h, laptop);
     expect(as.device).toEqual(expect.objectContaining({ key: devHex, personKey: k0.publicKey.toString('hex') }));
@@ -64,10 +64,10 @@ describe('an identity’s word to a server (0451)', () => {
     // A vouch for another key, or by a key not the identity's: nothing.
     expect(checkIdentity({ ...as, device: { ...as.device!, key: crypto.keyPair().publicKey.toString('hex') } }, h)).toBeNull();
     const stranger = vouchFor({ ...ada, publicKey: crypto.keyPair().publicKey, secretKey: crypto.keyPair().secretKey }, devHex, 'Laptop');
-    expect(checkIdentity(identityProof(h, { ...laptop, device: { secretKey: dev.secretKey, vouched: { ...stranger, personKey: crypto.keyPair().publicKey.toString('hex') } } }), h)).toBeNull();
+    expect(checkIdentity(identityProof(h, { ...laptop, device: { key: dev, vouched: { ...stranger, personKey: crypto.keyPair().publicKey.toString('hex') } } }), h)).toBeNull();
     // No device vouched for, or one held by a server (a server device): the identity's key is needed.
     expect(() => identityProof(h, { ...laptop, device: null })).toThrow(IdentityKeyNeeded);
-    expect(() => identityProof(h, { ...laptop, device: { secretKey: dev.secretKey, vouched: { ...vouched, held: true } } })).toThrow(IdentityKeyNeeded);
+    expect(() => identityProof(h, { ...laptop, device: { key: dev, vouched: { ...vouched, held: true } } })).toThrow(IdentityKeyNeeded);
 
     // Moved to another holder keeping the device: still counted.
     const k1 = crypto.keyPair();

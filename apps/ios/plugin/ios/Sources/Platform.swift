@@ -9,6 +9,7 @@
 // The app tells the page too (0389: the device's facts as they change): `window.kuraaPlatform.on(service, event, fn)`,
 // told by `window.__kuraaShell.emit('platform', …)`, as the desktop app tells its pages (PlatformTeller).
 import CoreSpotlight
+import KuraaSignerC
 import LocalAuthentication
 import Network
 import UIKit
@@ -35,8 +36,10 @@ enum PlatformServices {
     // The system's search (0391, step 3): CoreSpotlight, given each document by the host; a result opens it.
     "searchIndex": "1.1",
     // The system's key store (0391, step 4): the Keychain, for the person's credentials, the host's side; 1.1: the
-    // identity's key given once the person says it is them (0578: `unlock`, Face ID, Touch ID or the passcode).
-    "keyStore": "1.1",
+    // identity's key given once the person says it is them (0578: `unlock`, Face ID, Touch ID or the passcode); 1.2:
+    // this device's keys, and the identity's for an act, read into the app's signer or made there (0743, step 4:
+    // `hold`, `make`, `unlockHold`), never given to the host.
+    "keyStore": "1.2",
     // Waking by push (0400): only in a build given a wake relay (Wake.relay), added in `reportWithWake` below.
     // Saving is the page's own download, offered in the share sheet (Save to Files…): the crate's on_download and
     // KuraaPlugin's shareFile, not here.
@@ -103,7 +106,47 @@ enum PlatformServices {
             done(nil, "Your identity’s key is given only once you confirm it is you (keyStore.unlock).")
           case "get" where KeyStore.isRecovery(name):
             done(nil, "Your recovery key is given only once you confirm it is you (keyStore.unlock).")
+          case "get" where KeyStore.heldKind(name) != nil:
+            done(nil, "This device’s keys are read only into the app’s signer (keyStore.hold).")
           case "get": done(try KeyStore.get(name) ?? NSNull(), nil)
+          case "hold":
+            // This device's signing or box key (0743, step 4): read into the app's signer, whether it is the public
+            // half's said (held then), or null where none is kept.
+            let kind = KeyStore.heldKind(name)
+            guard let kind, (kind == 0 && secret == "sign") || (kind == 1 && secret == "box") else {
+              return done(nil, "Only this device’s signing and box keys are held so.")
+            }
+            done(try KeyStore.hold(name, kind, args.dropFirst(2).first as? String ?? "") ?? NSNull(), nil)
+          case "make":
+            // Made by the app's signer and kept by its name, the prefix and its public half: that half.
+            let kind: Int32? = secret == "sign" && name.hasSuffix("signing/") ? 0 : secret == "box" && name.hasSuffix("box/") ? 1 : nil
+            guard let kind else { return done(nil, "Only this device’s signing and box keys are made so.") }
+            done(try KeyStore.make(name, kind), nil)
+          case "unlockHold":
+            // The identity's key read into the app's signer for an act you start, once you say it is you (0578).
+            guard KeyStore.isIdentity(name) else { return done(nil, "Only your identity’s key is held so.") }
+            let publicKey = args.dropFirst(2).first as? String ?? ""
+            // The act it is read for (0743, step 5): the dialog worded by the signer from it, and the key held for it
+            // alone. A host from before declares none: its words, as before.
+            let act = args.dropFirst(3).first as? String
+            var words = secret ?? ""
+            if let act {
+              guard let said = KeyStore.actWords(act) else { return done(nil, "Not held: the act is not one.") }
+              words = said
+            }
+            Presence.ask(words) { said in
+              DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                  switch said {
+                  case .declined: done(["declined": true], nil)
+                  case .confirmed, .unavailable:
+                    if let act { done(try KeyStore.holdForAct(name, publicKey, act) ?? NSNull(), nil) } else { done(try KeyStore.hold(name, 0, publicKey) ?? NSNull(), nil) }
+                  }
+                } catch {
+                  done(nil, error.localizedDescription)
+                }
+              }
+            }
           case "unlock":
             // 0578: asked that it is them first; declined, nothing read. Where the phone has no passcode, as before.
             Presence.ask(secret ?? "") { said in
@@ -407,7 +450,27 @@ enum KeyStore {
     return key.count == 64 && key.allSatisfy(\.isHexDigit)
   }
 
+  /**
+   * Whether a name is one of this device's keys the app's signer holds (0743: `signing/<public key>`, `box/<public
+   * key>`, alone or after a person's folder): its kind (0 signing, 1 box), never given by `get`.
+   */
+  static func heldKind(_ name: String) -> Int32? {
+    let parts = name.split(separator: "/", omittingEmptySubsequences: false)
+    guard parts.count >= 2, parts[parts.count - 1].count == 64, parts[parts.count - 1].allSatisfy(\.isHexDigit) else { return nil }
+    switch parts[parts.count - 2] {
+    case "signing": return 0
+    case "box": return 1
+    default: return nil
+    }
+  }
+
   static func get(_ name: String) throws -> String? {
+    guard var data = try read(name) else { return nil }
+    defer { data.resetBytes(in: 0..<data.count) }
+    return String(data: data, encoding: .utf8)
+  }
+
+  private static func read(_ name: String) throws -> Data? {
     var q = query(name)
     q[kSecReturnData as String] = true
     q[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -415,11 +478,73 @@ enum KeyStore {
     let status = SecItemCopyMatching(q as CFDictionary, &found)
     if status == errSecItemNotFound { return nil }
     guard status == errSecSuccess, let data = found as? Data else { throw Failed(status: status) }
-    return String(data: data, encoding: .utf8)
+    return data
+  }
+
+  /**
+   * The key kept by `name` read into the app's signer (0743, step 4: signer_ios.rs), never into the host: whether it is
+   * the one `publicKey` names (held then), or nil where none is kept.
+   */
+  static func hold(_ name: String, _ kind: Int32, _ publicKey: String) throws -> Bool? {
+    guard var secret = try read(name) else { return nil }
+    defer { secret.resetBytes(in: 0..<secret.count) }
+    let named = Array(publicKey.utf8)
+    let held = secret.withUnsafeBytes { s in
+      named.withUnsafeBufferPointer { p in
+        kuraa_signer_hold(kind, s.bindMemory(to: UInt8.self).baseAddress, s.count, p.baseAddress, p.count)
+      }
+    }
+    return held == 1
+  }
+
+  /** What the dialog says of an act the host declared (0743, step 5): the signer's words, or nil where it is not one. */
+  static func actWords(_ act: String) -> String? {
+    let given = Array(act.utf8)
+    var out = [UInt8](repeating: 0, count: 1024)
+    let n = given.withUnsafeBufferPointer { a in kuraa_signer_act_words(a.baseAddress, a.count, &out, out.count) }
+    return n < 0 ? nil : String(decoding: out[0..<n], as: UTF8.self)
+  }
+
+  /** The identity's key kept by `name` held by the app's signer for the act declared alone: as `hold`. */
+  static func holdForAct(_ name: String, _ publicKey: String, _ act: String) throws -> Bool? {
+    guard var secret = try read(name) else { return nil }
+    defer { secret.resetBytes(in: 0..<secret.count) }
+    let named = Array(publicKey.utf8)
+    let given = Array(act.utf8)
+    let held = secret.withUnsafeBytes { s in
+      named.withUnsafeBufferPointer { p in
+        given.withUnsafeBufferPointer { a in
+          kuraa_signer_hold_for_act(s.bindMemory(to: UInt8.self).baseAddress, s.count, p.baseAddress, p.count, a.baseAddress, a.count)
+        }
+      }
+    }
+    return held == 1
+  }
+
+  /** A key made by the app's signer and kept by `prefix` and its public half, which is said. */
+  static func make(_ prefix: String, _ kind: Int32) throws -> String {
+    var publicKey = [UInt8](repeating: 0, count: 64)
+    var kept = [UInt8](repeating: 0, count: 256)
+    defer { for i in kept.indices { kept[i] = 0 } }
+    let n = kuraa_signer_make(kind, &publicKey, &kept, kept.count)
+    guard n > 0 else { throw KuraaError("The app's signer made no key.") }
+    let named = String(decoding: publicKey, as: UTF8.self)
+    var secret = Data(kept[0..<n])
+    defer { secret.resetBytes(in: 0..<secret.count) }
+    do {
+      try set(prefix + named, secret)
+    } catch {
+      kuraa_signer_forget(kind, publicKey)
+      throw error
+    }
+    return named
   }
 
   static func set(_ name: String, _ secret: String) throws {
-    let data = Data(secret.utf8)
+    try set(name, Data(secret.utf8))
+  }
+
+  private static func set(_ name: String, _ data: Data) throws {
     var status = SecItemUpdate(query(name) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
     if status == errSecItemNotFound {
       var add = query(name)

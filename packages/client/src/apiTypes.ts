@@ -196,7 +196,12 @@ export type PeersInfo =
       /** Removed, with no way back in (0138): this copy may be founded again alone (0740), a workspace of its own. */
       mayFoundAlone?: boolean;
       /** Never started (0712): made by an older Kuraa, it waits for its owner to begin it again; `mayBegin`: you are its owner. */
-      waiting?: { mayBegin: boolean };
+      /**
+       * Waiting for its owner (0712): `mayBegin`, this person may begin it again; `startedBy`, whose fresh start of it is on
+       * record and not followed (0747: an owner who changed hands before it, which only the old rules could tell), `you`
+       * where the start names this person its owner.
+       */
+      waiting?: { mayBegin: boolean; startedBy?: { you: boolean; name: string } };
       /** Removed only because your identity revoked this device's key, from another device of yours (0433): signing in again brings it back. */
       mayComeBack?: boolean;
       /** Out only as a device added before Kuraa 0.29 (0727), not removed by anyone: signing in again brings it back. */
@@ -212,12 +217,27 @@ export type PeersInfo =
        * (ms since 1970) nothing more has (null: all have), and whether it has stopped for good. Null with none yet.
        */
       settling?: { settled: number; of: number; unmovedSince: number | null; stopped: boolean; heldBack?: 'often' | 'uncounted' } | null;
+      /**
+       * What this computer made too much of by itself lately, and holds back (0745): of this workspace's shared records,
+       * by kind, or of your settings (`settings`); how many in the hour before, and since when (ms since 1970).
+       */
+      writesHeld?: { kind: string; made: number; since: number; settings?: true }[];
     };
 
 /**
  * What a workspace is made of, counted (0744), for its owner and admins: its records by kind, its history's versions,
  * its folder's files. Facts alone, as the host's health.ts reads them; what is wrong among them, workspaceHealth.ts says.
  */
+/**
+ * What this device signed (0743, step 5: GET /api/person/signed): its signer's log since it started, of this device's
+ * key and your identity's: counted by role, kind and key, and the last few hundred asks.
+ */
+export interface SignedLogInfo {
+  since: number;
+  counts: { role: 'identity' | 'device'; kind: string; key: string; signed: number; refused: number }[];
+  recent: { at: number; role: 'identity' | 'device'; kind: string; key: string; refused?: string }[];
+}
+
 export interface WorkspaceHealthInfo {
   records: {
     held: number;
@@ -229,6 +249,8 @@ export interface WorkspaceHealthInfo {
   } | null;
   history: { versions: number; since: number | null; lastWeek: number; by: { name: string; versions: number }[] } | null;
   files: { counts: Record<'documents' | 'pictures' | 'pdfs' | 'data' | 'other', number>; bytes: number; largest: { path: string; bytes: number }[] } | null;
+  /** What carried it to how this version has it (0754) since Kuraa started there, and what could not be (`why`). None from a host before. */
+  carries?: { id: string; record: string; what: string; at: number; carried: boolean; why?: string }[];
 }
 
 /** Who may change a file (0066): whether you may, and the rule that says so. */
@@ -242,7 +264,7 @@ export interface FileAccess {
   notKept?: { commit: string; date: string }[];
   /** Who reads it: null for everyone in the workspace; else its audience, and that in words (0066). */
   /** `proposed`, in a sealed workspace: people its audience names whom no reader has agreed to yet (0073, step 2b). */
-  readers?: { audience: string[]; words: string; proposed?: string[] } | null;
+  readers?: { audience: string[]; words: string; proposed?: string[]; asked?: true } | null;
   /** Where you only read the workspace (0508: not among those chosen to change it): the admins' names, to ask. */
   onlyReading?: string[];
 }
@@ -274,9 +296,25 @@ export interface RulesInfo {
   notListed?: { path: string; readers: string }[];
   /** Changes that did not count, the latest first: refused where they fell in the one order (0504), or of two made at the same time the one giving more (0078); in words, with why, and whether you may make it again (not where that would change nothing). */
   clashes?: { lost: string; won: string | null; why: string; words: string; redo: boolean }[];
+  /**
+   * Sealed (0073, step 5): spaces you read whose audience proposes someone you have not agreed to (the owner, by the
+   * workspace's rule), each by one of its files, with how many it holds, who reads it now and who is proposed, in words.
+   */
+  asked?: { path: string; files: number; readers: string; proposed: string }[];
 }
 
 /** The workspace's people, by its policy (0066). */
+/**
+ * The lost identity this one took the place of on this device (0752): what was carried over from it, and its workspaces
+ * here, each with its place there (owner: to found again; in: to be invited back; yours: done; out, or null: nothing).
+ */
+export interface SucceedsInfo {
+  name: string;
+  carried: { at: number; settings: number; themes: number; credentials: number } | null;
+  /** `admins`, where it was in one otherwise (0753): whom to ask to invite you back in your place. */
+  workspaces: { id: string; name: string; dir: string; place: 'owner' | 'in' | 'out' | 'yours' | null; admins?: string[] }[];
+}
+
 export interface PeopleInfo {
   /** Whether the workspace has a policy yet (no: every member has the same say). */
   founded: boolean;
@@ -287,9 +325,17 @@ export interface PeopleInfo {
   /** Whether you make, unmake and take out admins: the owner. */
   assignsAdmins?: boolean;
   /** Founded again (0689) by someone who has left, in the place of its owner who lost their identity: ask them for a link. */
-  foundedAgain?: { by: { id: string; name: string | null }; owner: { id: string; name: string | null } };
+  /** The claims of ownership made in it (0753), the newest first, each with who joined it. */
+  claims?: ClaimShown[];
+  /** In a claim (0753): those offered a place who have not joined yet, still in the workspace before. */
+  stillBefore?: Named[];
   /** Yours to decide (0702, H5): spaces to carry over to someone's new identity (0689), places to give back (0688). */
   proposed?: { spaces: number; places: number };
+  /**
+   * Sealed (0073): each file read by its readers alone, servers keeping it unread; `ownerReads`, the owner reads
+   * everything too, by the workspace's rule (step 5). Absent: the owner and the servers read everything (0110).
+   */
+  sealed?: { ownerReads: boolean };
   /**
    * `formerly`: the name they went by before, for a while after they changed it (0292), never of you; `tag`: the start of their
    * identity ID, where someone else here goes by the same name; `continues` (0686): someone who lost their identity,
@@ -458,4 +504,23 @@ export interface RenderInfo {
   /** Why it cannot be rendered now, if it cannot. */
   unavailable: string | null;
   renders: RenderState[];
+}
+
+/** Someone, by their identity and name where known. */
+export interface Named { id: string; name: string | null }
+
+/** A claim of ownership made in a workspace (0753): by whom, whose ownership, reclaimed or contested, who joined it. */
+export interface ClaimShown { claimant: Named; owner: Named; reclaims: boolean; genesis: string; at: number; joined: Named[]; /** Sealed: your spaces that wait for you to come along. */ waitsForYou?: (string | null)[] }
+
+/** What claiming ownership of a workspace here would do (0753), for the Claim ownership dialog (the host's ClaimPlan). */
+export interface ClaimPlan {
+  you: string;
+  owner: Named | null;
+  inIt: boolean;
+  people: (Named & { role: 'owner' | 'admin' | 'member' })[];
+  places: { reclaiming: number; contesting: number };
+  claims: ClaimShown[];
+  sealed: { path: string | null; readers: Named[] }[];
+  links: number;
+  servers: { key: string; name: string }[];
 }

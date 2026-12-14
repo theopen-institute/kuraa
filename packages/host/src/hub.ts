@@ -74,7 +74,8 @@ import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './wo
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
 import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, madeByKuraa, moveHistoryHome, moveOutIfFree, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
-import type { KeyPair } from './keys.js';
+import type { ClaimShown } from './peers/members.js';
+import type { SecretPair } from './keys.js';
 import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/invite.js';
@@ -91,7 +92,8 @@ import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf } from './peers/person.js';
+import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf, whileIdentityHeld } from './peers/person.js';
+import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
@@ -198,7 +200,7 @@ export interface HubOptions {
    * id, kept apart from the workspace's folder, so a join tried again (or the
    * workspace joined again) is the same device, not one more the others look for.
    */
-  deviceKeyFor?: (workspace: string) => Promise<KeyPair>;
+  deviceKeyFor?: (workspace: string) => Promise<SecretPair>;
   /** How long a copy of one of your workspaces waits for your computers that hold it before it comes from its backup (0445). */
   yoursReachMs?: number;
   /**
@@ -342,13 +344,13 @@ export interface ServerRole {
 
 /** A workspace as the hub keeps it. */
 /**
- * A link for a workspace this hub holds a copy of, founded again (0688): the page asks whether that copy goes on there
- * (the join asked again, `goOn`), by the copy's name.
+ * A link for a workspace this hub holds a copy of, a claim of ownership of it (0688, 0753): the page asks whether that
+ * copy joins it (the join asked again, `goOn`), by the copy's name and, where its notice is here, the claim.
  */
 export class FoundedAgainHere extends HttpError {
   /** `link`: the invite link, where it was fetched by a code's words (spent once fetched): asked again with it, not them. */
-  constructor(readonly foundedAgain: string, readonly link?: string) {
-    super(409, `This link is for ${foundedAgain}, founded again by someone in it: your copy here can go on there`);
+  constructor(readonly foundedAgain: string, readonly link?: string, readonly claim?: ClaimShown | null) {
+    super(409, `This link is for a claim of ownership of ${foundedAgain}: your copy here can join it`);
   }
 }
 
@@ -563,6 +565,8 @@ export class Hub {
   private readonly personDir: string | null;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts), never a default's (0479). */
   readonly personFile: string;
+  /** Stops the holder's carries (0754) running in acts on this hub's person, as it closes. */
+  private holderCarries: (() => void) | null = null;
   private readonly keys: PersonKeys;
   /** Adding and removing, one at a time. */
   private readonly serial = serialQueue();
@@ -609,6 +613,8 @@ export class Hub {
       opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.sourceOf(e), copyHere: (w, name, copy) => this.copyHere(w, name, copy),
       copyFromDevices: (...a) => this.copyFromDevices(...a), log: (m) => this.log(m),
     });
+    // Your devices' X-Wing keys named in any act, while your identity's key is held for it (0755).
+    this.stopNamingXwings = whileIdentityHeld(async (p) => void (await this.person.nameXwings(p)));
     this.passing = new HubPass({
       o, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, errors: this.errors,
       entries: () => this.entries, openingWait: (id) => this.openingWait(id), closing: () => this.closing,
@@ -658,7 +664,7 @@ export class Hub {
     });
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
     const keyStore = o.server ? null : this.platform.get('keyStore');
-    if (keyStore) useKeyStore(keyStore, (m) => this.log(m));
+    if (keyStore) useKeyStore(keyStore, (m) => this.log(m), this.platform.serves('keyStore', '1.3'));
     // Under a device's app, the identity's key is kept in its key store, or nowhere (0454); a host with no app, in its file.
     if (!o.server) identityUnderApp(!!o.platform);
     this.services = new DeviceServices({
@@ -839,6 +845,12 @@ export class Hub {
     // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
     if (!process.env.KURAA_PERSON) await keepToOwner(kuraaHome()).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
     await this.checkDataFormat();
+    // What carries this person's Kuraa on the device to how this version has it (0754), before any workspace opens.
+    if (!this.newerData) await carryDevice({ person: dirname(this.personFile), root: this.root, log: (m) => this.log(m), server: !!this.o.server });
+    // And what is carried in the next act on your identity, where this device holds it, while its key is held for it.
+    this.holderCarries ??= whileIdentityHeld(async (p) => {
+      if (p.id === (await this.keys.readPerson().catch(() => null))?.id) await carryHolder({ person: p, log: (m) => this.log(m), server: !!this.o.server });
+    });
     // The environments loaded, so that a setting naming one no longer there is passed over.
     if (this.o.settings || this.renderPage) await this.components.loadComponents();
     if (this.o.folder) {
@@ -901,6 +913,8 @@ export class Hub {
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
           // Only read here (0582): what follows changes things, which the process keeping your settings does.
           if (!this.you?.host) return;
+          // A lost identity's place taken on this device (0752): what is yours carried over from it, once.
+          void this.person.carryOver();
           // The credentials you share among your computers (0206), taken in as they change: here, or from another.
           for (const h of this.hosts.values()) void takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`));
           // Your name, changed here or on another computer of yours: your identity's too (0292).
@@ -920,6 +934,7 @@ export class Hub {
         signing: () => this.keys.signingKey(),
         mine: () => this.person.yourKeysNow(),
         stated: () => this.person.yourBoxesNow(),
+        xwings: () => this.person.yourXwingsNow(),
         cut: () => this.person.yourKeysCut(),
         since: () => you.signedSince(),
         person: this.personFile,
@@ -957,7 +972,7 @@ export class Hub {
         // Where your identity is kept on another device, this one asks as itself, vouched for (0473 W1).
         device: async () => {
           const vouched = await this.keys.vouchedHere();
-          return vouched && { secretKey: (await this.keys.signingKey()).secretKey, vouched };
+          return vouched && { key: await this.keys.signingKey(), vouched };
         },
         redeem: (typed) => redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'server'),
         // Your settings' store, for a server made your device to take (0702, 0384): never what is sealed.
@@ -1179,7 +1194,7 @@ export class Hub {
     return this.device.setSaveChoices(given);
   }
 
-  /** Past versions of large files on this device (0745), and how each workspace open stands. */
+  /** Past versions of large files on this device (0756), and how each workspace open stands. */
   pastVersions(): Promise<PastVersions> {
     return this.device.pastVersions();
   }
@@ -1516,6 +1531,7 @@ export class Hub {
         // Your settings, for the features' parts for you (0417 §4).
         // With what the server keeping your identity sets for you laid over them (0699).
         yourSettings: () => this.yoursSet(),
+        settingsHeld: () => this.you?.held.list() ?? [],
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
         ...(this.o.settings && this.owner && !this.o.server ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
       });
@@ -1527,6 +1543,8 @@ export class Hub {
       if (this.owner && !this.o.server && this.platform.has('keyStore')) void readEveryKept(h.host).catch((err: Error) => this.log(`[${e.id}] credentials: ${err.message}`));
       // Told as open (0629): the comments on its imports sent back from now on (across.ts), parts for you told.
       this.hosts.set(e.id, h);
+      // What carries it to how this version has it (0754), in each workspace as it opens; said in its Health.
+      void carryWorkspace({ id: e.id, dir: e.dir, host: h.host, log: (m) => this.log(`[${e.id}] ${m}`), server: !!this.o.server });
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
       if (this.services.wakeAt) h.host.peers?.node.sayWake(this.services.wakeAt);
       this.errors.delete(e.id);
@@ -1953,7 +1971,7 @@ export class Hub {
           const peers = here ? this.hosts.get(here.id)?.host.peers : undefined;
           const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
           if (here && peers && !out && (await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null })) === null) {
-            if (!goOn) throw new FoundedAgainHere(here.name, words ? invitation : undefined);
+            if (!goOn) throw new FoundedAgainHere(here.name, words ? invitation : undefined, link.grant ? await peers.claimOf(link.grant).catch(() => null) : null);
             this.joiningWorkspaces.add(workspace);
             return { goOn: here, workspace };
           }
@@ -2070,19 +2088,27 @@ export class Hub {
   }
 
   /**
-   * The box keys of a person's devices, as their identity named them in its statements (0702), in the workspaces here:
-   * those a server device seals its vault key to, for an ask from a device of theirs (0073, step 4b).
+   * The box keys of a person's devices, as their identity named them in its statements (0702), in the workspaces here,
+   * each with the key to seal to for it: the X-Wing key their identity named for that device (0755), else the box key.
+   * Those a server device seals its vault key for, for an ask from a device of theirs (0073, step 4b).
    */
-  async boxesOf(person: string): Promise<string[]> {
+  async sealsOf(person: string): Promise<Map<string, string>> {
     await this.opened();
-    const out = new Set<string>();
+    const out = new Map<string, string>();
     for (const e of this.entries) {
       const node = this.hosts.get(e.id)?.host.peers?.node;
       if (!node || e.removedAt) continue;
-      const boxes = (await node.identity.sealing().catch(() => null))?.people.get(person)?.boxes ?? [];
-      for (const b of boxes) out.add(b);
+      const s = await node.identity.sealing().catch(() => null);
+      if (!s) continue;
+      for (const [key, p] of s.personOfKey) {
+        const box = s.boxOfKey.get(key);
+        if (p !== person || !box) continue;
+        const seal = s.sealOfKey.get(key) ?? box;
+        // An X-Wing key named in any workspace here is taken over a box key alone (one that knows the naming, one not yet).
+        if (!out.has(box) || seal.length > out.get(box)!.length) out.set(box, seal);
+      }
     }
-    return [...out];
+    return out;
   }
 
   /**
@@ -2373,7 +2399,7 @@ export class Hub {
     this.mayOwn();
     this.mayAdd();
     if (typeof path !== 'string' || !isAbsolute(path)) throw new HttpError(400, 'Choose a folder on this computer');
-    if (as !== undefined && as !== 'device' && as !== 'own' && as !== 'found') throw new HttpError(400, 'Open a copy as a device of yours (device), as a workspace of your own (own), or founded again (found)');
+    if (as !== undefined && as !== 'device' && as !== 'own' && as !== 'claim') throw new HttpError(400, 'Open a copy as a device of yours (device), as a copy of your own (own), or to claim ownership of (claim)');
     let isDir = false;
     try {
       isDir = (await lstat(path)).isDirectory();
@@ -2390,13 +2416,7 @@ export class Hub {
       await this.copyMadeOurs(info.repoRoot, as);
     }
     const added = await this.addFolder(info.repoRoot ?? info.dir, !info.repoRoot);
-    // Founded again at once (0738): the owner's new identity, from a copy of a workspace it is not in.
-    if (as === 'found') {
-      const host = this.hosts.get(added.id)?.host;
-      if (!host) throw new HttpError(409, 'The copy opened, but could not be founded again: use Found again… in its settings');
-      await host.foundAgain();
-      return this.list().find((w) => w.id === added.id)!;
-    }
+    // To claim ownership of (0738, 0753): opened as this device's copy; the claim is the app's dialog's, on it.
     return added;
   }
 
@@ -2467,10 +2487,10 @@ export class Hub {
     if (!copied) return;
     if (!as) throw Object.assign(new HttpError(409, `${dir} is a copy of another device’s workspace`), { copied: { ...copied, path: dir } });
     if (as === 'device' && copied.kind !== 'yours') throw new HttpError(409, 'Only a copy of a workspace you are in, and not on your list already, opens as a device of yours');
-    if (as === 'found' && copied.kind !== 'theirs') throw new HttpError(409, 'Only a copy of a workspace you are not in, and not on your list already, is founded again as it opens');
-    // Founded again (0738): this device's copy of it first, as a device anew; its workspace kept, to be founded again.
-    await makeCopyOurs(dir, as === 'found' ? 'device' : as);
-    this.log(`${dir}: a copy of another device's workspace, opened as ${as === 'device' ? 'a device of yours anew' : as === 'found' ? 'this device’s copy, to be founded again' : 'a workspace of your own'}`);
+    if (as === 'claim' && copied.kind !== 'theirs') throw new HttpError(409, 'Only a copy of a workspace you are not in, and not on your list already, is opened to claim ownership of');
+    // To claim ownership of (0738, 0753): this device's copy of it first, as a device anew; its workspace kept, to claim.
+    await makeCopyOurs(dir, as === 'claim' ? 'device' : as);
+    this.log(`${dir}: a copy of another device's workspace, opened as ${as === 'device' ? 'a device of yours anew' : as === 'claim' ? 'this device’s copy, to claim ownership of' : 'a workspace of your own'}`);
   }
 
   /**
@@ -2810,7 +2830,8 @@ export class Hub {
     shown: (w) => this.shown(w),
     deviceServers: () => this.deviceServers(),
     keysHere: () => this.person.keysHere(),
-    signInAgain: (line) => this.person.signInAgain(line),
+    signInAgain: (line, o) => this.person.signInAgain(line, o),
+    signInPreview: (line) => this.person.signInPreview(line),
     log: (m) => this.log(m),
     gate: () => this.gate,
     pass: (req, res, id, path) => this.passing.pass(req, res, id, path),
@@ -2903,8 +2924,13 @@ export class Hub {
     return { dirs, ...(away ? { away } : {}) };
   }
 
+  /** No longer naming your devices' X-Wing keys in acts (constructor). */
+  private readonly stopNamingXwings: () => void;
+
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
+    this.holderCarries?.();
+    this.holderCarries = null;
     // Each open workspace's row on the closing page at once (0412): its host says `saving` only once what is under way
     // below has been waited for, and until then the page showed nothing being saved.
     for (const [id, h] of this.hosts) o.step?.({ phase: 'saving', workspace: id, name: h.host.name });
@@ -2913,6 +2939,7 @@ export class Hub {
     this.services.close();
     this.across.close();
     this.stopMemoryWatch?.();
+    this.stopNamingXwings();
     this.renderPage?.close();
     this.components.close();
     this.o.server?.stop();

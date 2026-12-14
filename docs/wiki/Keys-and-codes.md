@@ -17,6 +17,16 @@ this page is the inventory.
   service `Kuraa`, named after the person's folder on a computer several people use (`people/<folder>/…`). Where a key
   is in the store, its file beside your identity keeps only the public half and the item's name
   ([0576](../decisions/0576-this-devices-keys-in-the-key-store.md)).
+- **The signer** ([0743](../decisions/0743-the-keys-in-a-signer-of-their-own.md)): in the desktop app and the iPhone's, this device's
+  signing and box keys, a sealed space's keys, and your identity's key for something you do yourself, are read from
+  the key store into the app's own signer, or made there, and never given to Kuraa's host: the host asks it to sign or
+  open by a key's public half, and it refuses to sign anything a key's role does not sign. A server and the command line
+  start the same signer as a program of their own (`kuraa-signer`, in their archive), which reads and makes this
+  device's keys in their files itself. Elsewhere (`pnpm dev`, the tests) the host holds them itself. Settings › You ›
+  **What this device signed…** says what the signer signed since it started, by this device's key and your identity's,
+  and what it refused, and why. When you confirm it is you for something you do (adding or removing a device, moving
+  your identity, asking one of your servers), the app's signer words the system's dialog from what is to be signed, and
+  your identity's key, read for it, signs nothing else.
 - **No key store** where there is no app: a server, the command line, `pnpm dev` (which reads the Mac's Keychain items
   the app made, but keeps what it makes in files), and Linux with no Secret Service running. There the files keep the
   whole key, readable only by the account that runs Kuraa, and Settings › You says so; your identity's own key is then
@@ -44,8 +54,9 @@ Beside them, records rather than keys: the keys you revoked (`revoked.json`), wh
 | Key | Where it is kept | What it does |
 |---|---|---|
 | **Signing key** (Ed25519) | `signing.json`, the secret in the key store | This device as yours: vouched for by your identity, it signs the device's commits and records, its changes to your settings (each signed, so a server device cannot put back what your computers took out: [0661](../decisions/0661-what-a-seat-writes-said-by-your-computers.md)), and what it asks of your servers |
-| **Box key** (X25519) | `box.json`, the secret in the key store | Sealing *to* this device: your settings key reaches it sealed to this key ([0454](../decisions/0454-one-place-holds-your-identity.md)); sealed spaces will use it too |
-| **Device statement** (a signature) | `vouched.json`, and said in each workspace | Your identity's word naming this device's signing key and its box key, and, for a browser, what it is and the server device it signs in through. A key counts as a person's only by such a statement ([0702](../decisions/0702-one-holder-and-devices.md)). Numbered by your identity as it signs, and the higher number counts, so an older one passed on again brings nothing back ([0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md)) |
+| **Box key** (X25519) | `box.json`, the secret in the key store | Sealing *to* this device: your settings key, a space's key and your server device's key reach it sealed to this key ([0454](../decisions/0454-one-place-holds-your-identity.md)), where it has no X-Wing key named |
+| **X-Wing key** (ML-KEM-768 with X25519) | `xwing.json`, the secret in the key store (on an iPhone for now, in the file, read by the app) | Sealing to this device safe from a quantum computer ([0755](../decisions/0755-sealed-to-devices-against-a-quantum-computer.md)): once your identity names it, a space's key and your server device's key are sealed to it rather than the box key, and your settings key too once every computer of yours has one. Named in your identity's next act, with nothing asked of you, as the device's own word for it is checked by the signer |
+| **Device statement** (a signature) | `vouched.json`, and said in each workspace | Your identity's word naming this device's signing key and its box key (its X-Wing key in a statement of its own beside it), and, for a browser, what it is and the server device it signs in through. A key counts as a person's only by such a statement ([0702](../decisions/0702-one-holder-and-devices.md)). Numbered by your identity as it signs, and the higher number counts, so an older one passed on again brings nothing back ([0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md)) |
 | **Credentials** (a Zotero key, a reMarkable pairing, a backup site's token) | The key store, by name (`features.device-remarkable/pairing`); shared with your other computers through your settings, sealed by the settings key | Reaching the outside services they are for |
 | **The app's access code** | Kept with where the app's hub listens, from one start to the next ([0244](../decisions/0244-kept-in-the-menu-bar.md)) | The app's window talking to the host it runs on this computer, and nothing else |
 
@@ -65,7 +76,7 @@ In `.git/kuraa/` (see above).
 
 | Code | What it does |
 |---|---|
-| **Pairing words** | A new device of yours made yours, or your identity moved: four words find the other device, two more are the secret, never sent ([0171](../decisions/0171-pairing-words.md), [0430](../decisions/0430-pairing-words-opaque-in-the-render-page.md)) |
+| **Pairing words** | A new device of yours made yours, or your identity moved: of four words, the first two find the other device, the other two are the secret, never sent. Shown once they can be found; the device typing them looks for a minute, and says what failed: wrong words, the other reached but not paired with, found but not reachable (a router between), or not found ([0171](../decisions/0171-pairing-words.md), [0430](../decisions/0430-pairing-words-opaque-in-the-render-page.md), [0748](../decisions/0748-pairing-words-found-when-typed.md)) |
 | **A server's pairing words** (`kuraa-host server pair`, `admin-words`) | Becoming a server's owner, or an admin of it ([0442](../decisions/0442-your-servers-take-your-new-workspaces.md), [0456](../decisions/0456-pairing-makes-a-servers-people.md)) |
 | **A relay's key** | Made anew each time a device starts its relay, kept nowhere; a relay run on its own keeps `~/.kuraa/relay.json`, so the key people named goes on working |
 
@@ -95,9 +106,11 @@ Not in the app: the **updater key** (`~/.tauri`), which signs each release the d
 signing** certificates in the Keychain of whoever builds; and the store profiles kept as CI secrets. See
 [Releasing](Releasing.md) and [The desktop app](Desktop-app.md).
 
-## Coming with sealed spaces
+## Sealed spaces
 
-[0073](../decisions/0073-encrypted-spaces.md), proposed, not built: a **key for each space**, made anew whenever
-someone stops reading it, each sealing the one before; **lockboxes** holding it for every reader's devices (their box
-keys) and backup keys; and, on a server that is your device, **your key there** sealed by your passkey and for your
-devices, opened while you are there.
+[0073](../decisions/0073-encrypted-spaces.md): a **key for each space**, made anew whenever someone stops reading it,
+each sealing the one before; **lockboxes** holding it for every reader's devices (to their X-Wing keys where named,
+else their box keys) and backup keys; and, on a server that is your device, **your key there** sealed by your passkey
+and for your devices, opened while you are there. In a sealed workspace, carriers (servers, and computers that keep
+full history) keep the lockboxes sealed with X-Wing and pass them on, so a reader away when its key changed takes the
+new one from any of them ([0755](../decisions/0755-sealed-to-devices-against-a-quantum-computer.md)).

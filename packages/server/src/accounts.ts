@@ -1138,7 +1138,7 @@ export class Accounts {
     const box = device.box ?? kept?.box;
     if (!box) throw new AccountRefused(400, TOO_OLD);
     const n = statementNumber();
-    const proof = signHex('identity', { secretKey: secret }, statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n));
+    const proof = signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n));
     if (!kept) account.devices.push({ key: device.signing, name: device.name, added: this.now(), box });
     else if (kept.box !== box) {
       kept.box = box;
@@ -1177,7 +1177,7 @@ export class Accounts {
     // signing in again says nothing new in its workspaces.
     const same = kept?.n !== undefined && kept.id === account.person && kept.name === account.name && kept.personKey === personKey && kept.box === box;
     const n = same ? kept.n! : statementNumber(kept?.n);
-    const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: signHex('identity', { secretKey: secret }, statementMessage(serverDevice, account.person, account.name, box, undefined, undefined, n)), box, n };
+    const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(serverDevice, account.person, account.name, box, undefined, undefined, n)), box, n };
     await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
       `A browser signed in to ${this.o.name} with your account, to your workspaces there.\n\nIf it was not you, remove the browser from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);
     return { vouched, ...(account.you ? { you: account.you } : {}) };
@@ -1332,7 +1332,7 @@ export class Accounts {
     let out: Awaited<ReturnType<Accounts['act']>>;
     if (act.kind === 'revoke') {
       account.devices = account.devices.filter((d) => d.key !== act.key);
-      out = { revoked: { key: act.key, proof: signHex('identity', { secretKey: secret }, revokeKeyMessage(act.key)), by, ...(act.lost ? { lost: true as const } : {}) } };
+      out = { revoked: { key: act.key, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, revokeKeyMessage(act.key)), by, ...(act.lost ? { lost: true as const } : {}) } };
     } else if (act.kind === 'vouch') {
       out = { vouched: this.vouch(account, unlocked, { signing: act.key, name: act.name, ...(act.box ? { box: act.box } : {}) }) };
     } else if (act.kind === 'name') {

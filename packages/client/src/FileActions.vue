@@ -33,6 +33,8 @@ const props = defineProps<{
   shared?: boolean;
   /** This person owns the workspace (0110): New private file says nothing first, as it is theirs alone (0687). */
   youOwn?: boolean;
+  /** Sealed (0073, step 5): a private file is yours alone, unless the owner reads everything by the workspace's rule. */
+  sealed?: { ownerReads: boolean } | null;
   /** What features add to a file's menu (0082), after its own items. */
   featureItems?: (path: string) => ContextItem[];
   /** What the navigation views add to ＋ (0087), after New file and New folder. */
@@ -402,12 +404,13 @@ const PRIVATE_NOTICE_SEEN = 'kuraa.privateFileNoticeSeen';
  * New private file (0687): a document of the default kind, in `folder`, made at once into a space its maker alone
  * reads (the host's `private`), so nothing of it, not even its name, reaches the others. Anyone but the owner is told
  * first, until they ask not to be, that the owner can still open it; who reads it is said beside it after, as always.
+ * Sealed (0073, step 5), nothing is said where it is theirs alone: only where the owner reads everything by its rule.
  */
 async function newPrivate(folder: string) {
   if (!(await mayMake(folder))) return;
   const store = browserStorage().local;
-  if (!props.youOwn && store.get(PRIVATE_NOTICE_SEEN) !== '1') {
-    const said = await askConfirmChecked(S.readers.privateNotice, S.readers.privateCreate, S.readers.privateDontShow);
+  if (!props.youOwn && (!props.sealed || props.sealed.ownerReads) && store.get(PRIVATE_NOTICE_SEEN) !== '1') {
+    const said = await askConfirmChecked(props.sealed ? S.readers.privateNoticeOwnerReads : S.readers.privateNotice, S.readers.privateCreate, S.readers.privateDontShow);
     if (!said.yes) return;
     if (said.checked) store.set(PRIVATE_NOTICE_SEEN, '1');
   }

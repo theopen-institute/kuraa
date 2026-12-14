@@ -1,4 +1,4 @@
-// Past versions let go of and fetched back over the peer network (0745): a member's device lets go of a version once
+// Past versions let go of and fetched back over the peer network (0756): a member's device lets go of a version once
 // the workspace's server, its whole copy, has proved it holds it; a read of it fetches it back from the server; and
 // the device keeps syncing by its own packs. On a local DHT, as servers-network.test.ts.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -72,7 +72,7 @@ async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> 
   return h;
 }
 
-describe('past versions let go of, with a server as the whole copy (0745)', () => {
+describe('past versions let go of, with a server as the whole copy (0756)', () => {
   it('lets a version go once the server proves it holds it, fetches it back from the server when read, and syncs on', async () => {
     const ada = await createPerson('Ada', join(tmp('person'), 'person.json'));
     const dirA = tmp('ada');
@@ -122,7 +122,7 @@ describe('past versions let go of, with a server as the whole copy (0745)', () =
   });
 });
 
-describe('past versions let go of in a sealed workspace, its server a carrier (0745, step 8)', () => {
+describe('past versions let go of in a sealed workspace, its server a carrier (0756, step 8)', () => {
   it('lets a version of a space go once the server proves it holds the blocks of Ada’s log that hold it, and reads it from them', async () => {
     const ada = await createPerson('Ada', join(tmp('person'), 'person.json'));
     const dirA = tmp('ada');

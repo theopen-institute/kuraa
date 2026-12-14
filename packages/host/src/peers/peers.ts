@@ -11,6 +11,7 @@
 // trust: between two devices that merge differently (another version of
 // kuraa), only the one with the lower key makes the merges, and the other
 // takes them.
+import type { Held } from '../selfWrites.js';
 import type { WakeAddress } from './wake.js';
 // Of the host, its type alone (0601): what it passes on is taken where it is made, so the peer layer brings nothing of
 // the host's own (its formats, session server, HTTP server, hub) with it.
@@ -27,7 +28,6 @@ import type { DataChannel, PeerData } from './data.js';
 import { deviceFor, type KeysKnown, type Person, type Vouched } from './person.js';
 import type { Role } from './policy.js';
 import type { JoinRole } from './policyOps.js';
-import type { KeyPair } from '../keys.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import type { Offer } from './offers.js';
 import type { RenderAsk, WorkRun } from './work.js';
@@ -36,12 +36,13 @@ import type { WaitingRuns } from './waiting.js';
 import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { paced, SAVING_BATTERY, type Paced } from '../paces.js';
 import { Bringing } from './bringing.js';
-import { Members, type LinkInfo, type PeopleInfo } from './members.js';
+import { Members, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
 import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
-import type { Founding } from './foundAgain.js';
+import type { Founding } from './founding.js';
+import type { SigningKey } from '../signer.js';
 
 /** How soon this device tells the others its device data changed (run outputs), in ms: sooner than branches, which come in bursts. */
 const DATA_ANNOUNCE_MS = 20;
@@ -70,7 +71,7 @@ export interface PeerOptions {
   /** How this computer answers a server device of its person's asking for their workspaces (0467): given only your settings' peers, on a computer that keeps your identity. */
   yoursAnswer?: YoursAnswerer;
   /** This computer's signing key (person.ts); default: the one this computer keeps, made on first use. Tests give their own. */
-  signing?: KeyPair;
+  signing?: SigningKey;
   /** Where the keys this computer's person revoked are kept (person.ts, revokedFile): a server device's own, beside its identity. */
   revokedFile?: string;
   /** How long a device is dialled for, and when the workspace is looked up again while one is missing, in ms (PeerNode; tests). */
@@ -103,6 +104,8 @@ export interface PeerOptions {
   tunnelAfterMs?: number;
   /** Spaces between readers' devices by their sealed packs alone (0073 step 3b, NodeOptions.spacesSealedOnly). */
   spacesSealedOnly?: boolean;
+  /** The current content alone, not the full history: no carrying for others (0073 step 6, NodeOptions.currentContent). */
+  currentContent?: boolean;
   /**
    * A node that has just joined this workspace (join.ts, with `keep`), still
    * connected: gone on with (PeerNode.becomeMember) instead of starting another.
@@ -178,13 +181,13 @@ export interface PeersStatus {
    */
   removed: boolean;
   /**
-   * Removed, with no way back in (0138): this copy may be founded again alone, a workspace of its own with this person
-   * its owner (foundAgain, 0740).
+   * Removed, with no way back in (0138): the UI suggests claiming ownership (0753), a workspace of its own with this
+   * person its owner.
    */
   mayFoundAlone: boolean;
   /**
    * Never started (0712, step 5): made by a Kuraa from before 0712, it is judged no more and waits for its owner to
-   * begin it again. `mayBegin`: this person is its owner and may (foundAgain, alone), from nothing; else they wait for a link.
+   * begin it again. `mayBegin`: this person is its owner, whom the UI suggests claiming it (0753), from nothing; else they wait for a link.
    */
   waiting?: { mayBegin: boolean };
   /**
@@ -210,6 +213,8 @@ export interface PeersStatus {
   tooLarge?: string;
   /** How far the workspace's policy has settled here (0504); null with no base yet. */
   settling: Settling | null;
+  /** Records this device made too many of lately, by kind, held back (0745: selfWrites.ts). */
+  writesHeld: Held[];
 }
 
 /** A device's kuraa beside this one's, from the protocol it speaks; null: the same, or not known. */
@@ -476,6 +481,7 @@ export class Peers {
       rooms: this.roomsGiven,
       data: this.makeData !== null,
       spacesSealedOnly: this.opts.spacesSealedOnly,
+      ...(this.opts.currentContent !== undefined ? { currentContent: this.opts.currentContent } : {}),
       ...deviceFor(this.opts, this.host.keys),
     };
   }
@@ -688,7 +694,6 @@ export class Peers {
     return this.paths.agree(path);
   }
 
-  /** Seal the workspace (0073, *Decided* 15): the owner's word. */
   /** Let go of every space held, as a carrier (0073, step 4): their refs, what was fetched of them, and their files. */
   private async dropSpaces(): Promise<void> {
     try {
@@ -699,9 +704,21 @@ export class Peers {
     }
   }
 
+  /** Seal the workspace (0073, *Decided* 15): the owner's word. */
   async seal(): Promise<void> {
     await this.node.identity.seal(await this.node.signingKeyNow());
     await this.node.membersChanged();
+  }
+
+  /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): the owner's word. */
+  async ownerReads(on: boolean): Promise<void> {
+    await this.node.identity.ownerReads(on, await this.node.signingKeyNow());
+    await this.node.membersChanged();
+  }
+
+  /** Say no, as a reader of a file's space, to whom its audience proposes (0073, step 5): pathRules.ts. */
+  declineReaders(path: string): Promise<void> {
+    return this.paths.decline(path);
   }
 
   publications(path: string): Promise<PublicationsInfo> {
@@ -768,6 +785,16 @@ export class Peers {
     return this.members.mayComeBack();
   }
 
+  /** Whether your settings wait, since the 0.29 releases, to be started in place by this device (0750). */
+  mayStartLate(): Promise<boolean> {
+    return this.members.mayStartLate();
+  }
+
+  /** Your settings, waiting since the 0.29 releases, started in place (0750). */
+  startLate(): Promise<boolean> {
+    return this.members.startLate();
+  }
+
   keysOf(person: string): Promise<KeysKnown> {
     return this.members.keysOf(person);
   }
@@ -784,18 +811,33 @@ export class Peers {
     return this.members.settleAgain();
   }
 
-  /** Founding the workspace again (0688: foundAgain.ts, Host.foundAgain). */
-  founding(): Promise<Founding | null> {
-    return this.members.founding();
+  /** The claim of ownership this person would make (0753: founding.ts, Host.fork). */
+  founding(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<Founding> {
+    return this.members.founding(o);
   }
 
-  /** Said where it is founded again from, before leaving it (0689). */
+  /** The claim's notice, said before leaving (0689, 0753). */
   announceFounding(f: Founding): Promise<void> {
     return this.members.announceFounding(f);
   }
 
-  foundAgain(f: Founding | null): Promise<void> {
-    return this.members.foundAgain(f);
+  /** What claiming ownership here would do, for its dialog (0753). */
+  claimPlan(): Promise<ClaimPlan> {
+    return this.members.claimPlan();
+  }
+
+  fork(f: Founding): Promise<void> {
+    return this.members.fork(f);
+  }
+
+  /** The claim of ownership a link is for, as this copy's notices say (0753). */
+  claimOf(link: { granter: string }): Promise<ClaimShown | null> {
+    return this.members.claimOf(link);
+  }
+
+  /** That this person joins the claim a link is for, said before leaving (0753). */
+  sayJoined(link: { genesis: string; granter: string }): Promise<void> {
+    return this.members.sayJoined(link);
   }
 
   /** What People proposes (0702, H5) done, as this person chose to: spaces carried over, places given back. */
@@ -857,14 +899,31 @@ export class Peers {
       devices,
       removed,
       mayFoundAlone: removed && (await this.mayFoundAlone()),
-      ...((await this.node.policy()).policy.waiting ? { waiting: { mayBegin: await this.mayFoundAlone() } } : {}),
+      ...((await this.node.policy()).policy.waiting ? { waiting: await this.waiting() } : {}),
       mayComeBack: removed && (await this.mayComeBack()),
       ...(removed && (await id.addedBefore()) ? { addedBefore: true as const } : {}),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
       settling: this.node.settling,
+      writesHeld: this.node.identity.writes.list(),
     };
+  }
+
+  /**
+   * A workspace waiting for its owner (0712, step 5): whether this person may begin it again, and whose fresh start of it
+   * is on record and not followed (0747), naming this person its owner (`you`) or someone else, by name: the start of
+   * the least ID, as every device would follow it.
+   */
+  private async waiting(): Promise<{ mayBegin: boolean; startedBy?: { you: boolean; name: string } }> {
+    const id = this.node.identity;
+    const owner = await id.startNotFollowed();
+    const mayBegin = await this.mayFoundAlone();
+    if (!owner) return { mayBegin };
+    const { me } = await this.node.policy();
+    if (owner === me) return { mayBegin, startedBy: { you: true, name: '' } };
+    const name = (await id.people()).find((p) => p.key === owner)?.name;
+    return { mayBegin, startedBy: { you: false, name: name || `${owner.slice(0, 8)}…` } };
   }
 
   /** Stop. The write rules go on judging what syncs bring in until `judging` (a push to the online copies under way) is done. */

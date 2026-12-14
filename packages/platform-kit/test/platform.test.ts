@@ -112,9 +112,35 @@ describe("the key store's unlock (0578)", () => {
     expect(said).toEqual([['keyStore', 'unlock', 'identity/ab', 'add Ada’s iPhone to your devices']]);
     answer = null;
     expect(await store.unlock!('identity/ab', 'x')).toBeNull();
+    // Anything else neither a secret nor none (0748): thrown, never read as none, which would forget the key (0702, M7).
+    for (answer of [undefined, false, '', {}] as unknown[]) {
+      if (answer === '') expect(await store.unlock!('identity/ab', 'x')).toBe('');
+      else await expect(store.unlock!('identity/ab', 'x')).rejects.toThrow('neither a secret nor none');
+    }
     answer = { declined: true };
     await expect(store.unlock!('identity/ab', 'x')).rejects.toBeInstanceOf(PresenceDeclined);
     await expect(store.unlock!('identity/ab', 'x')).rejects.toMatchObject({ presenceDeclined: true });
+  });
+});
+
+describe("the key store's asks of the app's signer (0743)", () => {
+  it('holds, makes and holds for an act, never reading an answer it does not know as none', async () => {
+    const said: unknown[][] = [];
+    let answer: unknown = true;
+    const store = makePlatform({ keyStore: '1.2' }, async (service, method, args) => (said.push([service, method, ...args]), answer)).get('keyStore')!;
+    expect(await store.hold!('signing/ab', 'sign', 'ab')).toBe(true);
+    answer = null;
+    expect(await store.hold!('signing/ab', 'sign', 'ab')).toBeNull();
+    for (answer of [undefined, 'secret', {}] as unknown[]) await expect(store.hold!('signing/ab', 'sign', 'ab')).rejects.toThrow('neither held nor none');
+    answer = { declined: true };
+    await expect(store.unlockHold!('identity/ab', 'x', 'ab')).rejects.toBeInstanceOf(PresenceDeclined);
+    answer = false;
+    expect(await store.unlockHold!('identity/ab', 'x', 'ab')).toBe(false);
+    answer = 'ab'.repeat(32);
+    expect(await store.make!('signing/', 'sign')).toBe('ab'.repeat(32));
+    answer = 'not a key';
+    await expect(store.make!('signing/', 'sign')).rejects.toThrow('No key was made');
+    expect(said[0]).toEqual(['keyStore', 'hold', 'signing/ab', 'sign', 'ab']);
   });
 });
 

@@ -440,7 +440,7 @@ export function longOnThread(repo: LibgitRepository, env: Record<string, string>
           threads.long.open(opened);
           const done = await threads.long.call(h, key, args, (v) => v);
           // Packs housekeeping took away there, let go of here too (0613 L21); and those written again without what
-          // was let go of (0745).
+          // was let go of (0756).
           if ((key === 'tidy' || key === 'dropVersions') && done) await target.letGo();
           return done;
         } catch (e) {

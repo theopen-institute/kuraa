@@ -4,7 +4,6 @@
 // moment ago, or one bringing an invite link, let in one at a time; else turned away, saying why. Part of a
 // workspace's node (node.ts), which it reaches through HearingContext.
 import type { Capability } from './policy.js';
-import type { KeyPair } from '../keys.js';
 import type { Member, WorkspaceIdentity } from './config.js';
 import type { Identity } from './identity.js';
 import type { Access } from './access.js';
@@ -18,6 +17,7 @@ import { belongs } from './topics.js';
 import { isVersion, heardNewerProtocol, heardRelease } from './versions.js';
 import { minProtocolFor, PROTOCOL, protocolsMeet, readHeads, readData, type ControlMessage, type PeerLink } from './link.js';
 import { saidByPeer } from './said.js';
+import type { SigningKey } from '../signer.js';
 
 /** The most devices of another kuraa version remembered (versions), so one that keeps connecting cannot grow it. */
 const MAX_VERSIONS = 256;
@@ -66,7 +66,7 @@ export interface HearingContext {
   membersChanged(except?: PeerLink): Promise<void>;
   /** Say what this device holds of the space keys its person reads (0073, spaceKeyring.ts). */
   sayKeys(link: PeerLink): void;
-  signingKeyNow(): Promise<KeyPair>;
+  signingKeyNow(): Promise<SigningKey>;
   /** A link let in: the listener counts it no longer (connections.ts, settle). */
   settle(conn: PeerLink['conn']): void;
   /** The workspace's base carried over a link let in (baseKeeper.ts, carry). */

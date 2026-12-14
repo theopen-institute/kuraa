@@ -95,7 +95,7 @@ export interface Settings {
    */
   deviceSlots: Record<string, string>;
   /**
-   * Past versions of large files (0745): kept on this device (the default), or fetched when opened, let go of where a
+   * Past versions of large files (0756): kept on this device (the default), or fetched when opened, let go of where a
    * whole copy proves it holds them. One for all the device's workspaces. Kept as `saveBattery` is (PUT
    * /hub/api/past-versions): changed at once, nothing opened again.
    */

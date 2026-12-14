@@ -23,19 +23,21 @@ import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityStat
 import { edSigner } from './keyKinds.js';
 import { backupNamed, backupOf } from './backupKey.js';
 import { readVouched } from './approvals.js';
-import { boxKeys } from '../boxKey.js';
+import { boxKeys, xwingKeys } from '../boxKey.js';
+import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, revokeKey, type Revoked } from './revoked.js';
-import { adoptLog, keepMoveInPending, keepVouched, movedAway, movedWithout, moveHere, moveInPending, moveOffer, newerLog, requestKey, stopMove, takeFromServer, takeMove, type MoveInPending, type ServerMoveOffer } from './holder.js';
-import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
+import { adoptLog, keepMoveInPending, keepVouched, type AskedKey, movedAway, movedWithout, moveHere, moveInPending, moveOffer, newerLog, requestKey, stopMove, takeFromServer, takeMove, type MoveInPending, type ServerMoveOffer } from './holder.js';
+import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from '../keys.js';
 import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
 import { folderStoreOf } from '../folderStores.js';
-import { createPairOnly, forgetKeyFile, outOfStore, readPair, signingPair, storedPair, writePair, type StoredPair } from '../storedKeys.js';
+import { createPairOnly, forgetKeyFile, outOfStore, ownSigningKeys, readPair, signingPair, storedPair, writePair, type StoredPair } from '../storedKeys.js';
 import { HttpError } from '../errors.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from '../newerData.js';
 import { isHexKey } from './shapes.js';
 import { lineOf, readLine } from './lines.js';
-import { signHex } from '../signer.js';
+import { checkActs, hold, signer, signHex, type HeldKey, type SigningKey } from '../signer.js';
+import { actPermits, actWords, type ActSaid } from '../signerActs.js';
 
 export interface Person {
   name: string;
@@ -292,9 +294,10 @@ export class IdentityKeyNeeded extends HttpError {
  * The identity's key pair, in hand, to sign with; IdentityKeyNeeded where this computer has not its secret half, and
  * IdentityNotAsked where it is in the key store, not read for an act (0578: identityKey, unlocked).
  */
-export function identityKeyOf(p: Person): KeyPair {
-  if (!p.secretKey) throw p.inStore ? new IdentityNotAsked() : new IdentityKeyNeeded();
-  return { publicKey: p.publicKey, secretKey: p.secretKey };
+export function identityKeyOf(p: Person): SigningKey {
+  const inHand = identityInHand(p);
+  if (!inHand) throw p.inStore ? new IdentityNotAsked() : new IdentityKeyNeeded();
+  return inHand;
 }
 
 // The person's presence for an act (0578) ----------------------------------------
@@ -310,13 +313,46 @@ export function identityKeyOf(p: Person): KeyPair {
 /** Whether this device holds the identity's key: in hand (file, memory), or in the key store (`inStore`). */
 export const holdsIdentity = (p: Person): boolean => !!p.secretKey || !!p.inStore;
 
-/** An act the person started (identityAct): what the system's dialog says of it, and the identity keys read for it. */
+/**
+ * An act the person started (identityAct): what the system's dialog says of it, and the identity keys read for it, which
+ * the signer holds for it alone (0743, step 1c), by their public halves.
+ */
 interface Act {
   reason: string;
-  keys: Map<string, Buffer>;
+  held: Set<string>;
   over: boolean;
+  /** Whether what runs while the key is held for an act (whileIdentityHeld) ran in it: once an act. */
+  heldRan?: boolean;
+  /** What it is, declared (0743, step 5): the dialog's words made from it, and what the identity's key signs in it. */
+  said?: ActSaid;
+  /** The identity's keys read for it from the key store (identityKey), which sign only what it signs. */
+  read: Set<string>;
 }
+
+/** An act as declared: what it said, else this device's own word alone, in the host's words. */
+const saidOf = (a: Act): ActSaid => a.said ?? { t: 'own', what: a.reason };
+
+// What a key read for an act signs, checked here as the app's signer checks it (signerActs.ts), whichever signer
+// answers: an act declared wrongly is refused in development and the tests, not first by a person's app.
+checkActs((key, message) => {
+  const a = actNow();
+  if (!a?.read.has(key)) return null;
+  const said = saidOf(a);
+  return actPermits(said, message, (k) => ownSigningKeys.has(k)) ? null : `your identity's key was read to ${actWords(said)}, which signs no such message`;
+});
 const acting = new AsyncLocalStorage<Act>();
+
+/** How many acts in hand hold each key the signer holds for acts: let go of as the last of them ends. */
+const heldForActs = new Map<string, number>();
+
+/** A key the signer holds for `a`, until it ends: given to it here, or read into it by the app's key store (0743). */
+function holdForAct(a: Act, key: SecretPair | HeldKey): void {
+  if (key.secretKey) hold('sign', { publicKey: key.publicKey, secretKey: key.secretKey });
+  const pub = key.publicKey.toString('hex');
+  if (a.held.has(pub)) return;
+  a.held.add(pub);
+  heldForActs.set(pub, (heldForActs.get(pub) ?? 0) + 1);
+}
 
 /**
  * Do `act`, which the person has just started, in which the identity's key may be read from the key store (identityKey),
@@ -324,14 +360,31 @@ const acting = new AsyncLocalStorage<Act>();
  * Whatever was read is let go of as it ends, never kept for another (0702, low: keys lent from one request to the next
  * went with the approvals that lent them).
  */
-export async function identityAct<T>(reason: string, act: () => Promise<T>): Promise<T> {
-  const a: Act = { reason, keys: new Map(), over: false };
+export async function identityAct<T>(reason: string, act: () => Promise<T>, said?: ActSaid): Promise<T> {
+  const a: Act = { reason, held: new Set(), over: false, read: new Set(), ...(said ? { said } : {}) };
   try {
     return await acting.run(a, act);
   } finally {
     a.over = true;
-    a.keys.clear();
+    for (const pub of a.held) {
+      const left = (heldForActs.get(pub) ?? 1) - 1;
+      if (left > 0) heldForActs.set(pub, left);
+      else {
+        heldForActs.delete(pub);
+        signer().forget('sign', pub);
+      }
+    }
+    a.held.clear();
   }
+}
+
+/**
+ * What the act in hand is, said where it is known only once the act has begun (a key made for it): before the
+ * identity's key is read for it, which is then held for what it says.
+ */
+export function declareAct(said: ActSaid): void {
+  const a = actNow();
+  if (a && !a.read.size) a.said = said;
 }
 
 /** The act in hand, if any and not over. */
@@ -341,15 +394,18 @@ const actNow = (): Act | null => {
 };
 
 /** A key in hand for the act in hand (made, recovered, lent by a server, read): not asked for again in it. */
-function remember(key: KeyPair): void {
-  actNow()?.keys.set(key.publicKey.toString('hex'), key.secretKey);
+function remember(key: SecretPair): void {
+  const a = actNow();
+  if (a) holdForAct(a, key);
 }
 
-/** The identity's key where it is in hand without asking: its file, memory, or read for the act in hand. Null where not. */
-export function identityInHand(p: Person): KeyPair | null {
+/**
+ * The identity's key where it is in hand without asking: its file or memory (its secret with it), or read for the act in
+ * hand (held by the signer, its public half alone). Null where not.
+ */
+export function identityInHand(p: Person): SigningKey | null {
   if (p.secretKey) return { publicKey: p.publicKey, secretKey: p.secretKey };
-  const read = actNow()?.keys.get(p.publicKey.toString('hex'));
-  return read ? { publicKey: p.publicKey, secretKey: read } : null;
+  return actNow()?.held.has(p.publicKey.toString('hex')) ? { publicKey: p.publicKey } : null;
 }
 
 /** Refused (403) where the person did not say it was them when asked (0578): nothing was done. Its kind, for the page's words. */
@@ -375,17 +431,28 @@ export class IdentityNotAsked extends Error {
  * person's presence once in it. IdentityKeyNeeded where this device has it nowhere; IdentityNotConfirmed where they
  * declined; IdentityNotAsked outside an act.
  */
-export async function identityKey(p: Person): Promise<KeyPair> {
+export async function identityKey(p: Person): Promise<SigningKey> {
   const inHand = identityInHand(p);
-  if (inHand) return inHand;
+  if (inHand) {
+    // In its file (development, a host with no app's key store): in hand without asking, so in any act.
+    if (p.secretKey) await runWhileHeld(p);
+    return inHand;
+  }
   if (!p.inStore) throw new IdentityKeyNeeded();
   const a = actNow();
   const ks = systemKeyStore();
   if (!a) throw new IdentityNotAsked();
   if (!ks) throw new IdentityKeyNeeded();
-  let text: string | null;
+  // Read into the app's signer, never given to the host (0743, step 2), where the app's is the signer this host asks.
+  const intoSigner = signer().kind !== 'in-host' && ks.store.unlockHold ? ks.store.unlockHold.bind(ks.store) : null;
+  // The act declared (0743, step 5): the app's signer words its dialog from it, and signs with the key only what it
+  // signs; where the host reads the key itself, its dialog says the same words.
+  const said = saidOf(a);
+  let text: string | boolean | null;
   try {
-    text = ks.store.unlock ? await ks.store.unlock(p.inStore.name, a.reason) : await ks.store.get(p.inStore.name);
+    text = intoSigner
+      ? await intoSigner(p.inStore.name, a.reason, p.publicKey.toString('hex'), JSON.stringify(said))
+      : ks.store.unlock ? await ks.store.unlock(p.inStore.name, actWords(said)) : await ks.store.get(p.inStore.name);
   } catch (e) {
     if ((e as { presenceDeclined?: unknown }).presenceDeclined === true) throw new IdentityNotConfirmed();
     ks.log(`identity: the key store did not give its key: ${(e as Error).message}`);
@@ -397,18 +464,39 @@ export async function identityKey(p: Person): Promise<KeyPair> {
     await forgetKeyStore(p.inStore.file, p.inStore.name).catch((e: Error) => ks.log(`identity: could not forget a key store item that is gone: ${e.message}`));
     throw new IdentityKeyNeeded('Your identity’s key is no longer in this computer’s key store: recover your identity with your recovery key, or move it here from a device that has it');
   }
-  const k = keyFromSecret(text);
+  const k = text === true ? { publicKey: p.publicKey } : keyFromSecret(text);
   if (!k || !k.publicKey.equals(p.publicKey)) throw new HttpError(500, 'The system’s key store does not have your identity’s key as this device knows it');
-  a.keys.set(p.publicKey.toString('hex'), k.secretKey);
-  // This device's own vouch made as the identity is now (its key, its name), while the key is in hand (vouchOwn).
-  await vouchOwn({ ...p, secretKey: k.secretKey }, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s own vouch not kept: ${e.message}`));
-  return k;
+  holdForAct(a, k);
+  a.read.add(p.publicKey.toString('hex'));
+  // This device's own vouch made as the identity is now (its key, its name), while the key is held for the act (vouchOwn).
+  await vouchOwn(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s own vouch not kept: ${e.message}`));
+  await nameOwnXwing(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s X-Wing key not named: ${e.message}`));
+  await runWhileHeld(p);
+  return { publicKey: p.publicKey };
 }
 
-/** `p` with its key in hand for the act in hand (identityKey), for what signs at once (vouchFor, moveOffer…). */
-export async function unlocked(p: Person): Promise<Person> {
-  const k = await identityKey(p);
-  return { ...p, secretKey: k.secretKey };
+/**
+ * What else is done while the identity's key is held for an act, whatever the act: your devices' X-Wing keys named
+ * (0755: hub-person.ts, nameXwings), which the signer signs only with each device's own word for its key; the holder's
+ * carries (0754). Each hub adds its own, and takes them away as it closes. Once an act, the first time the key is had
+ * in it; what they sign with it, any act's words permit.
+ */
+const whileHeld = new Set<(p: Person) => Promise<unknown>>();
+export function whileIdentityHeld(f: (p: Person) => Promise<unknown>): () => void {
+  whileHeld.add(f);
+  return () => whileHeld.delete(f);
+}
+
+async function runWhileHeld(p: Person): Promise<void> {
+  const a = actNow();
+  if (!a || a.heldRan || !whileHeld.size) return;
+  a.heldRan = true;
+  for (const f of [...whileHeld]) await f(p).catch((e: Error) => systemKeyStore()?.log(`identity: what runs while its key is held did not: ${e.message}`));
+}
+
+/** `p`, its key in hand for the act in hand (identityKey: held by the signer for it), for what signs at once (vouchFor, moveOffer…). */
+export async function unlocked(p: Person): Promise<Person & { key: SigningKey }> {
+  return { ...p, key: await identityKey(p) };
 }
 
 /**
@@ -418,7 +506,7 @@ export async function unlocked(p: Person): Promise<Person> {
  * identity: a file or memory has it in hand.
  */
 async function vouchOwn(p: Person, file: string): Promise<void> {
-  if (!p.secretKey || identityHome(file) !== 'store') return;
+  if (!identityInHand(p) || identityHome(file) !== 'store') return;
   const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
   // As a device, naming its box key (0702); made again where an older one does not.
   const box = (await boxKeys(file)).publicKey.toString('hex');
@@ -426,6 +514,20 @@ async function vouchOwn(p: Person, file: string): Promise<void> {
   // Numbered (0713): one from before made again, past the number of the one kept.
   if (now && now.id === p.id && now.personKey === p.publicKey.toString('hex') && now.name === p.name && !now.held && now.box === box && now.n !== undefined) return;
   await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing, p.name, { box, after: now?.n })));
+}
+
+/**
+ * This device's X-Wing key named by the identity it keeps in the key store (0755), as its own vouch is (vouchOwn): in any
+ * act, while the key is held for it; again where the identity's key changed. Said in each workspace (self.ts).
+ */
+async function nameOwnXwing(p: Person, file: string): Promise<void> {
+  if (!identityInHand(p) || identityHome(file) !== 'store') return;
+  const signing = await signingKey(signingFile(file));
+  const k = signing.publicKey.toString('hex');
+  const xwing = (await xwingKeys(file)).publicKey.toString('hex');
+  const now = await xwingNamedHere(k, xwing, file);
+  if (now && now.person === p.id && now.personKey === p.publicKey.toString('hex')) return;
+  await keepXwingNamed(nameXwing(p, k, xwing, xwingWord(signing, xwing), now?.n), file);
 }
 
 /**
@@ -515,7 +617,7 @@ export async function readPerson(file = personFile()): Promise<Person | null> {
  * recovery key made now. The same for every process upgrading it at once: the
  * recovery key is made once (keys.ts), and the first event is dated 0.
  */
-async function upgrade(file: string, name: string, k: KeyPair): Promise<Person> {
+async function upgrade(file: string, name: string, k: SecretPair): Promise<Person> {
   const recovery = await storedPair(recoveryFile(file), RECOVERY, () => crypto.keyPair());
   const events = [incept(k, recovery, 0, backupOf(recovery))];
   const p: Person = { name, ...k, ...logOf(events, k) };
@@ -680,7 +782,7 @@ export function youOf(v: unknown): YouGiven | null {
   };
 }
 
-function decodeLine(code: string, prefix: string, what: string): { name: string; key: KeyPair; events: unknown } {
+function decodeLine(code: string, prefix: string, what: string): { name: string; key: SecretPair; events: unknown } {
   if (!code.trim().startsWith(`${prefix}:`)) throw new Error(`Not ${what} (it starts with ${prefix}:)`);
   const v = readLine(code, prefix);
   if (!v) throw new Error(`This ${what.replace(/^an? /, '')} is damaged`);
@@ -746,7 +848,7 @@ async function recoveryHereAt(file: string): Promise<string | null> {
  * The recovery key on this computer, if it is the one the identity committed to: from the key store where its file
  * names it (refused, KeyStoreUnavailable, where the store cannot give it now).
  */
-async function recoveryKeyHere(file: string): Promise<KeyPair | null> {
+async function recoveryKeyHere(file: string): Promise<SecretPair | null> {
   const at = await recoveryHereAt(file);
   // Its public half checked against the secret's as it is read (readPair).
   return at ? readPair(at, RECOVERY) : null;
@@ -807,7 +909,7 @@ export function readRecoveryLine(line: string): { id: string; name: string; keys
  * device's: refused where a rotation known anywhere revealed it already (0702, H2), as it would rotate a second time at
  * a place it rotated once, a dispute nothing settles. Its key, its identity's log as it is now, and whose it is.
  */
-export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = [], file = personFile()): Promise<{ id: string; name: string; key: KeyPair; state: IdentityState; now: Person | null }> {
+export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = [], file = personFile()): Promise<{ id: string; name: string; key: SecretPair; state: IdentityState; now: Person | null }> {
   const { name, key, events } = decodeLine(line, 'kuraa-recovery', 'a recovery key');
   if (!Array.isArray(events)) throw new Error('This recovery key is damaged');
   const known = (events as unknown[]).map(readEvent).filter((e): e is KeyEvent => !!e);
@@ -864,25 +966,6 @@ export async function recoverPerson(line: string, keep: string[], file = personF
     // The new signing key vouched for, as the old one was (write).
     await vouchOwn(p, file);
   }
-  return p;
-}
-
-/**
- * Recover an identity kept here with its recovery key (0170: a server device's, for
- * someone who only uses a browser), the next recovery key made somewhere else,
- * of which only the public half is given: the key used becomes the identity's,
- * kept here as before; the next is theirs alone. Only the identity kept at
- * `file`: another's recovery key is refused, and nothing here changes.
- */
-export async function recoverPersonFor(line: string, keep: string[], nextRecoveryPublic: string, file: string, backup?: string): Promise<Person> {
-  const { name, key } = decodeLine(line, 'kuraa-recovery', 'a recovery key');
-  const now = await readPerson(file);
-  if (!now) throw new Error('No identity is kept here to recover');
-  const state = resolve(now.events);
-  if (!state || nextDigest(key.publicKey.toString('hex')) !== state.events[state.events.length - 1]!.next) throw new Error('This recovery key is not the one this identity is waiting for (another identity’s, or one used already)');
-  const log = [...state.events, rotate(state.events, key, publicKeyOf(nextRecoveryPublic), keep, Date.now(), backup)];
-  const p: Person = { name: now.name || name, ...key, ...logOf(log, key) };
-  await write(file, p);
   return p;
 }
 
@@ -986,7 +1069,7 @@ export function signingFile(person = personFile()): string {
  * This computer's signing key, made the first time it is asked for: its secret half in the system's key store where the
  * app offers one (0576: storedKeys.ts), else in its file.
  */
-export function signingKey(file = signingFile()): Promise<KeyPair> {
+export function signingKey(file = signingFile()): Promise<HeldKey> {
   return signingPair(file);
 }
 
@@ -1094,21 +1177,6 @@ async function movedWithoutSeen(p: Person, file: string): Promise<{ movedWithout
 /** Said where an identity's line is pasted (0702): retired, as its key is never copied. */
 export const LINE_RETIRED = 'Your identity’s line is no longer taken (0702: its key is never copied): use the words this device shows, typed on the device holding your identity, or your recovery key';
 
-/**
- * Sign in again on a device whose signing key its identity revoked (0433: removed from another device of yours): only
- * as the identity kept here (another's is refused, saying whose), with its recovery key (recoveryLine), which recovers
- * it, keeping `known` (the keys workspaces know to be yours) but this device's old one. Or by the words this device
- * shows, typed on the device holding your identity, elsewhere (pairing). Never its line any more (0702).
- */
-export async function signInAgain(line: string, known: string[], file = personFile()): Promise<Person> {
-  const now = await readPerson(file);
-  if (!now) throw new Error('No identity is kept on this device: sign in as on a new one');
-  const typed = line.trim();
-  if (!typed.startsWith('kuraa-recovery:')) throw new Error(LINE_RETIRED);
-  const who = readRecoveryLine(typed);
-  if (who.id !== now.id) throw new Error(`These are ${who.name || 'someone else'}’s keys, not ${now.name}’s: sign in again with ${now.name}’s`);
-  return recoverPerson(typed, known, file);
-}
 
 // A person's keys deleted from a device (0402, step 3) -------------------------
 //
@@ -1167,7 +1235,6 @@ export class PersonKeys {
   readonly renewDeclined = () => renewDeclined(this.file);
   readonly recoverPerson = (line: string, keep: string[], undo: readonly string[] = [], heard: readonly KeyEvent[] = []) => recoverPerson(line, keep, this.file, undo, heard);
   readonly recoveryJudged = (line: string, heard: readonly KeyEvent[] = []) => recoveryJudged(line, heard, this.file);
-  readonly signInAgain = (line: string, known: string[]) => signInAgain(line, known, this.file);
   readonly signingKey = () => signingKey(signingFile(this.file));
   readonly revokedKeys = () => revokedKeys(revokedFile(this.file));
   readonly forgetRevoked = (keys: string[]) => forgetRevoked(keys, revokedFile(this.file));
@@ -1176,9 +1243,9 @@ export class PersonKeys {
   readonly revokeKey = (key: string, o: { lost?: boolean } = {}) => revokeKey(key, this.file, o);
   readonly vouchedHere = () => vouchedHere(this.file);
   readonly requestKey = () => requestKey(this.file);
-  readonly keepVouched = (v: unknown, asked: { key: KeyPair; pending: boolean; file?: string; box?: string }) => keepVouched(v, asked, asked.file ?? this.file);
+  readonly keepVouched = (v: unknown, asked: AskedKey) => keepVouched(v, asked, asked.file ?? this.file);
   readonly moveHere = () => moveHere(this.file);
-  readonly takeMove = (given: unknown, key: KeyPair, at = this.file) => takeMove(given, key, at);
+  readonly takeMove = (given: unknown, key: SecretPair, at = this.file) => takeMove(given, key, at);
   readonly movedAway = (given: unknown, to: string) => movedAway(given, to, this.file);
   readonly adoptLog = (events: KeyEvent[]) => adoptLog(events, this.file);
   readonly moveOffer = (p: Person, to: string, keep: string[]) => moveOffer(p, to, keep, this.file);
@@ -1187,7 +1254,7 @@ export class PersonKeys {
   /** Whether the identity's log, as the workspaces have it (`heard`), went on from this device's: to follow first (principle 4). */
   readonly behindLog = (p: Person, heard: readonly KeyEvent[]) => newerLog(p.events, heard, p.id) !== null;
   readonly stopMove = (keep: string[]) => stopMove(keep, this.file);
-  readonly takeFromServer = (offer: ServerMoveOffer, made: { to: KeyPair; next: KeyPair }) => takeFromServer(offer, made, this.file);
+  readonly takeFromServer = (offer: ServerMoveOffer, made: { to: SecretPair; next: SecretPair }) => takeFromServer(offer, made, this.file);
   readonly keepOwnVouch = (v: Vouched) => keepOwnVouch(v, this.file);
   readonly sayName = () => sayName(this.file);
   readonly personInfo = (known: string[] = [], about?: KeysKnown) => personInfo(known, about, this.file);
@@ -1212,7 +1279,7 @@ export interface DeviceFor {
   /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
   vouched?: Vouched;
   /** This computer's signing key for its person; undefined: the one this computer keeps (made on first use). Tests give theirs. */
-  signing?: KeyPair;
+  signing?: SigningKey;
   /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
   revokedFile?: string;
   /**

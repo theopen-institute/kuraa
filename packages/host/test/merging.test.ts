@@ -96,7 +96,7 @@ describe('mergeCommits', () => {
     expect(git(dir, 'ls-tree', '--name-only', r.commit).split('\n')).toEqual(['gone.md', 'notes.md', 'plot.conflict-' + second.slice(0, 7) + '.png', 'plot.png']);
   });
 
-  it('merges a binary file both sides changed without what both started from, which a device may have let go of (0745)', async () => {
+  it('merges a binary file both sides changed without what both started from, which a device may have let go of (0756)', async () => {
     const dir = repo();
     const base = git(dir, 'rev-parse', 'main:plot.png');
     const ada = branch(dir, 'ada', 'Ada', { 'plot.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 9]) });

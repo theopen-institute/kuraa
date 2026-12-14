@@ -13,6 +13,7 @@ import {
 } from '../src/peers/person.js';
 import { revokedFile, revokeKey } from '../src/peers/revoked.js';
 import { adoptLog } from '../src/peers/holder.js';
+import { SignRefused } from '../src/signer.js';
 
 /** The system's key store, as the app gives it: `unlock` asks the person (here: `confirm`), each reason it gave kept. */
 function presenceStore(confirm = true) {
@@ -76,28 +77,37 @@ describe('the identity’s key, read only for an act you start (0578)', () => {
     expect(() => vouchFor(p, SIGNING)).toThrow(IdentityNotAsked);
     expect(store.asked).toEqual([]);
 
-    const proofs = await identityAct('add Bo’s iPhone to your devices', async () => {
-      const first = vouchFor(await unlocked(p), SIGNING);
-      // Several signatures, and the person read again, in one act: asked once.
-      const again = (await readPerson())!;
-      const second = vouchFor(await unlocked(again), 'cd'.repeat(32));
-      return [first, second];
-    });
-    expect(store.asked).toEqual(['add Bo’s iPhone to your devices']);
+    const BO = 'cd'.repeat(32);
+    const proofs = await identityAct(
+      'add Bo’s iPhone to your devices',
+      async () => {
+        const first = vouchFor(await unlocked(p), BO);
+        // Several signatures, and the person read again, in one act: asked once.
+        const again = (await readPerson())!;
+        const second = vouchFor(await unlocked(again), BO, 'Ada', { held: true });
+        // Nothing the act did not say (0743, step 5): another key's vouch refused, as the app's signer refuses it.
+        expect(() => vouchFor(again, SIGNING)).toThrow(SignRefused);
+        return [first, second];
+      },
+      { t: 'add', name: 'Bo’s iPhone', key: BO },
+    );
+    // The dialog's words made from the act, not the host's (0743, step 5).
+    expect(store.asked).toEqual(['add “Bo’s iPhone” (cdcdcdcd…) to your devices']);
     expect(proofs.map((v) => v.personKey)).toEqual([made.publicKey.toString('hex'), made.publicKey.toString('hex')]);
     // Never read by `get`, and let go of once the act is over.
     expect(store.read).toEqual([]);
     expect(identityInHand(p)).toBeNull();
     expect((await readPerson())!.secretKey).toBeNull();
     // Another act asks again.
-    await identityAct('remove a device from yours', () => revokeKey(SIGNING));
-    expect(store.asked).toEqual(['add Bo’s iPhone to your devices', 'remove a device from yours']);
+    await identityAct('remove a device from yours', () => revokeKey(SIGNING), { t: 'remove', name: 'old laptop', key: SIGNING });
+    expect(store.asked).toEqual(['add “Bo’s iPhone” (cdcdcdcd…) to your devices', 'remove “old laptop” (abababab…) from your devices']);
   });
 
   it('refuses the act where the person declines, and keeps nothing of it', async () => {
     await createPerson('Ada');
     store.confirm = false;
-    const refused = identityAct('remove a device from yours', () => revokeKey(SIGNING));
+    const removal = { t: 'remove', name: 'old laptop', key: SIGNING } as const;
+    const refused = identityAct('remove a device from yours', () => revokeKey(SIGNING), removal);
     await expect(refused).rejects.toBeInstanceOf(IdentityNotConfirmed);
     // Said to the page as its own kind, for its words (strings.ts: errors.notConfirmed).
     expect(errorBody(await refused.catch((e: unknown) => e))).toMatchObject({ kind: 'not-confirmed' });
@@ -105,7 +115,7 @@ describe('the identity’s key, read only for an act you start (0578)', () => {
     expect(identityInHand((await readPerson())!)).toBeNull();
     // Confirmed the next time: done.
     store.confirm = true;
-    await identityAct('remove a device from yours', () => revokeKey(SIGNING));
+    await identityAct('remove a device from yours', () => revokeKey(SIGNING), removal);
     expect(readFileSync(revokedFile(), 'utf8')).toContain(SIGNING);
   });
 

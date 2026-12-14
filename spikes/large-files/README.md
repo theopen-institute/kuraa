@@ -80,6 +80,6 @@ the store synchronously, on the host's git thread (0266), so a fetch blocks that
 
 ## Since
 
-[0745](../../docs/decisions/0745-past-versions-of-large-files-fetched-when-opened.md) takes the spike's findings but
+[0756](../../docs/decisions/0756-past-versions-of-large-files-fetched-when-opened.md) takes the spike's findings but
 not its store. The host fetches what an operation will read before it calls libgit2, so nothing fetches on the git
 thread and es-git is not changed. Kuraa's own housekeeping and packs replace the git program's on a device that let go.

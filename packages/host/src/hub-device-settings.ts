@@ -15,7 +15,7 @@ import type { KeptHost } from './index.js';
 import type { YouKeeper } from './youStore.js';
 import { letGoListFor, setPastVersionsFetched, versionSourceFor } from './letGo.js';
 
-/** Past versions of large files on this device (0745), as Settings › Host shows them. */
+/** Past versions of large files on this device (0756), as Settings › Host shows them. */
 export interface PastVersions {
   /** Fetched when opened (let go of where a whole copy proves it holds them); else kept on this device. */
   fetched: boolean;
@@ -44,7 +44,7 @@ export class DeviceSettings {
     setPastVersionsFetched(p.o.settings?.current.pastVersions === 'fetched');
   }
 
-  /** Past versions of large files (0745): the device's choice, and how each workspace open stands. */
+  /** Past versions of large files (0756): the device's choice, and how each workspace open stands. */
   async pastVersions(): Promise<PastVersions> {
     const workspaces: PastVersions['workspaces'] = [];
     for (const [id, { host }] of this.p.hosts) {
@@ -54,7 +54,7 @@ export class DeviceSettings {
     return { fetched: this.p.o.settings?.current.pastVersions === 'fetched', workspaces };
   }
 
-  /** Change it (0745): kept at once, nothing opened again; each workspace's keeping told, to let go or fetch back. */
+  /** Change it (0756): kept at once, nothing opened again; each workspace's keeping told, to let go or fetch back. */
   async setPastVersions(given: unknown): Promise<PastVersions> {
     if (!this.p.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
     const parsed = z.object({ fetched: z.boolean() }).safeParse(given);

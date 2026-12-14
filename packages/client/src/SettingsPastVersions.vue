@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Host, beside Disk use (0745): past versions of large files kept on this device, or fetched when opened,
+// Settings › Host, beside Disk use (0756): past versions of large files kept on this device, or fetched when opened,
 // one choice for the device, kept at once by its hub (nothing opened again). Under it, each workspace where it says
 // something: what this device let go of, a workspace no whole copy of which is reached (its past versions stay here),
 // or what is being fetched back. The owner's alone, as the folders are (0047).

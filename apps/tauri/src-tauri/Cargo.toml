@@ -52,12 +52,17 @@ reqwest = { version = "0.13", default-features = false }
 keyring = "4"
 # Its entries built with store-specific modifiers (keystore.rs: Windows credentials kept on this machine, not roaming).
 keyring-core = "1"
+# The app's signer (src/keystore.rs, host.rs; decision 0743): this device's keys held apart from the host.
+kuraa-signer = { path = "../../signer" }
+zeroize = "1"
 # The system's Trash (src/trash.rs, decision 0545): the Trash on a Mac, the Recycle Bin on Windows, freedesktop's on Linux.
 trash = "5"
 
 # The iOS app's own (src/mobile.rs, 0399): its Swift, as a plugin (apps/ios/plugin).
 [target.'cfg(target_os = "ios")'.dependencies]
 tauri-plugin-kuraa-ios = { path = "../../ios/plugin" }
+# The app's signer (src/signer_ios.rs, decision 0743, step 4), as a computer's.
+kuraa-signer = { path = "../../signer" }
 objc2-avf-audio = { version = "0.3", default-features = false, features = ["AVAudioSession", "AVAudioSessionTypes", "AVAudioSessionRoute"] }
 
 # A Mac's and an iPhone's alike: the system's voices (src/speech.rs, 0254) and the app's player for reading aloud

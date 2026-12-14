@@ -97,6 +97,25 @@ everything, which the app says the first time (until you tick **Don't show this 
 ("Only you and the owner can read this document"). The owner's file list leaves out files whose readers do not
 include them, to keep it tidy: Workspace settings lists them under **Not in your file list**, each with **Open**.
 
+**A sealed workspace** ([decision 0073](../decisions/0073-encrypted-spaces.md), step 5) is read by each file's readers
+alone. Its owner seals it with **Seal…**, first under Workspace settings' **Permissions**, which says how the workspace
+is read; a sealed workspace stays sealed, and everyone in it needs Kuraa 0.30 or later to keep syncing. From then on
+the owner reads only what names them, and the workspace's servers keep its files without being able to read them
+(*Servers*). A new private file is then yours alone, and nothing is said first. The owner may still read everything,
+as the workspace's rule: **I read everything in it, as its owner**, under **Permissions**. Files made after it are
+the owner's to read at once; for each file already there, its readers are asked, under **Permissions** (**Yes**,
+**No**, or all at once) or in the file's **Permissions…**, and the owner reads it once one of them says yes. The rule
+is said to everyone, and to whoever is invited: pasting an invite link under **Add a workspace** says how its
+workspace is read before joining. Choosing who reads a file then offers **The workspace's owner**, whoever has the
+role. Turned off, the owner reads only what names them from then on, keeping what they had.
+
+In a sealed workspace every member's computer passes on, sealed, the files it does not read, as a server does
+([decision 0073](../decisions/0073-encrypted-spaces.md), step 6): two readers who are never online at the same time
+sync through any computer that meets them both, with no server. So a computer keeps a whole copy of the workspace,
+open where it reads, sealed where it does not; a phone keeps only what its person reads, and passes on nothing. What a
+colleague's computer learns of a file it cannot read is what a server learns: that it changes, when, and by whom, never
+what is in it.
+
 **Who is in** is a signed policy every device holds alike, so no device takes
 a removal from someone who is not an admin. Whoever makes a workspace is its first admin, and its
 owner. An invite link puts whoever joins
@@ -157,20 +176,30 @@ an admin, **Block…** beside someone else's (blocking its key, for good), and
 new one and is recognised as its successor ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Their place as a
 member: on the lost identity's view, an admin sure it is them chooses **Lost their identity?** › **Invite back in their
 place…**, a link for one person whose holder takes the old one's place as they join: its groups, roles and what it
-could read and change, the old identity taken out, and the new one shown as *continues …*. Or the new identity is
-invited as anyone is, and on its view an admin gives it the old one's place (**Lost identity**, *Takes the place of*,
-**Give their place…**). The owner gives an admin's place; the owner's own is not given this way
-([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): the workspace is founded again. **Found again…**,
-at the foot of Workspace settings, is for anyone with a copy but its owner: the owner's new identity, opening the
-workspace's folder (**Add a workspace… › An existing folder** offers **Found it again**), or someone in it, who leaves
-it. Their copy becomes the workspace founded again with them its owner, its groups, permissions and spaces as they
-were; whoever does not trust them founds it again themselves. The others open an invite link from them and
-choose **Continue there**: their copy goes on in it, their places given back
-([0688](../decisions/0688-a-workspace-founded-again.md)): by the founder's computer, or by any other admin there who
-may give each, as they accept it under People (**Accept…**), admins by the owner.
-Those who stay see under People who founded it again, to ask them for a link. A workspace founded again stays sealed
-if it was: a sealed space opens to its new owner once one of its readers who follows agrees
-([0740](../decisions/0740-lost-identity-tidied.md)). Someone else who lost their identity is invited back by an admin
+could read and change, the old identity taken out, and the new one shown as *continues …*. Where the new identity is
+in the workspace already, the same section gives it the place there and then (*Already here with their new identity?*,
+**Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). The owner gives an admin's place; the owner's own is never given
+([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): ownership passes only by someone **claiming**
+it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts a new beginning of it, with the
+claimant its owner and its permissions and spaces as their copy has them; their copy leaves the workspace for good,
+and everyone else stays where they are unless they choose to join. **Claim ownership…**, in Workspace settings, is for
+anyone with a copy, and takes them through it in steps: what a claim is (with who owns the workspace and when their
+devices were last seen, who else is in it, and any claims made already); whether they are its owner under a new
+identity (they **reclaim** it: wherever a permission or space named the owner, it names them) or not (their claim
+**contests** the owner's, and is shown so); what comes along (everyone's places, offered back as each joins; sealed
+spaces that come along only once one of their readers joins; invite links that stop; servers to add again); and the
+workspace's name typed to confirm. The owner's page under People says the same for anyone else (**Lost their
+identity?**), and People suggests it where a copy can take part no more. The owner's new identity claims it from the
+workspace's folder (**Add a workspace… › An existing folder** offers **Claim ownership…** or **Make a copy…**, a
+separate workspace of one's own with the files and history, never syncing). The others open an invite link from the
+claimant and choose **Join the claim** (*Join Ana's claim?*, with what the claim says): their copy goes on in it, their
+places given back ([0688](../decisions/0688-a-workspace-founded-again.md)): by the claimant's computer, or by any other
+admin there who may give each, as they accept it under People (**Accept…**), admins by the owner. The claimant's People
+says who is still in the workspace before, to send links to. Those who stay see each claim under People, by whom, in
+whose place, and who has joined it, until they join one or **Dismiss** it (then it is folded under *Claims of
+ownership*); several claims are several offers, none of them *the* workspace. A claim stays sealed if the workspace
+was: a sealed space opens to its new owner once one of its readers who joins agrees
+([0740](../decisions/0740-lost-identity-tidied.md)), and each reader's notice says which of their spaces wait for them. Someone else who lost their identity is invited back by an admin
 (**Invite back in their place…** on their page, which then says while the link is unused). Spaces the admin could not change are proposed under People to their maker or the owner, carried over as they
 accept (**Accept…**), never by themselves ([0702](../decisions/0702-one-holder-and-devices.md)), and comments and
 annotations by the lost identity name it *(now …)* ([0689](../decisions/0689-continuity-carried-further.md)). Admins have
@@ -194,9 +223,9 @@ to begin it again, has **Join again…** beside the message in People: the new i
 for that workspace alone. It joins into a new folder, which takes the removed copy's place in the list, the old folder
 left where it is; a link for the workspace begun again goes on in the same folder, unless this copy was removed, which
 joins into a new folder all the same ([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way
-back in (blocked, or no one left to invite it) may **Found again…**: its copy goes on as a workspace
+back in (blocked, or no one left to invite it) is offered **Claim ownership…**: its copy goes on as a workspace
 of its own, you its owner, its files, history, permissions and private folders as they were, and no one in the old one
-is told ([0138](../decisions/0138-a-blocked-computer-starts-afresh.md), [0740](../decisions/0740-lost-identity-tidied.md)). From the command line, `pnpm host
+is told ([0138](../decisions/0138-a-blocked-computer-starts-afresh.md), [0740](../decisions/0740-lost-identity-tidied.md), [0753](../decisions/0753-recovery-made-simple.md)). From the command line, `pnpm host
 devices` and `people` list them; `remove-device`, `role <person> admin|member`, `remove-person`,
 `name` and `fork` manage them. Paired devices
 are git remotes (`kuraa://<device key>`): `git log laptop/main` shows what a device has.
@@ -250,7 +279,11 @@ somewhere safe (then it is removed from the computer, the key store's copy too: 
 system's key store where the app has one, [0577](../decisions/0577-the-recovery-key-in-the-key-store.md)); where it
 was made here but is neither here nor said to be saved (lost in a crash), You says so, with **I have it
 saved**; and with it
-**Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key
+**Something wrong with your identity?** recovers your identity on any computer. It asks in turn
+([0753](../decisions/0753-recovery-made-simple.md)): whether a device or server of yours still keeps your identity (then remove the device lost, from Your
+devices, where **Remove…** blocks it and recovers your identity in one go); whether you have your recovery key (then
+the recovery, below, the same wherever it is done: here, signing in on a device removed, or `kuraa-host person recover`);
+and, neither, a new identity in its place (below). Recovering what the old key
 signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). It first gathers your
 identity's log from your workspaces, and refuses a recovery key that was used before (use the one saved after it); it
 ends on a key made on that device, never the recovery key you typed, and a new recovery key to save
@@ -270,11 +303,11 @@ being left ([0727](../decisions/0727-devices-of-before-removed-and-added-again.m
 added before 0.29, says so in Settings › You and in each workspace's People (not that it was removed), and **Sign in
 again** brings it back: where your identity is kept on it, by confirming it is you; where a server keeps it, with your
 passkey there; else as any device removed ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). A
-workspace made before 0.29 that waits for you, its owner, to begin it again offers **Begin again…** once it has. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
+workspace made before 0.29 that waits for you, its owner, to begin it again offers **Claim ownership…** once it has. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
-and you go on as a new identity: you found again the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)); if your identity was moved twice from one place (its key in two hands), the move
+and you go on as a new identity: you claim the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Settings › You's **Something wrong with your identity?** leads there when you have neither a device keeping your identity nor its recovery key (saying first, where your identity works on this device, to make a new one only if someone else may have it): on a device that still has the lost identity, **Make a new identity in its place…** signs out of it, keeping it there, and the new identity made then takes your settings, themes and credentials from it; You lists its workspaces, with **Claim ownership…** for each it owned (reclaiming it) and, for the others, which admins to ask to invite you back ([0753](../decisions/0753-recovery-made-simple.md)). Servers are paired again, and devices added again ([0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)); if your identity was moved twice from one place (its key in two hands), the move
 your recovery key was used after counts, and otherwise neither does, until you recover it
 ([0702](../decisions/0702-one-holder-and-devices.md)). One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
@@ -299,7 +332,7 @@ passcode, and confirmed with your passkey.
 **Move your identity to a server account…** takes one held on this device there (your recovery key stays yours), and
 **Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted; so
 does recovering your identity with your recovery key, where the account kept it. From the command line, `pnpm host
-person [create | recovery [saved] | recover <recovery key> | revoke <key>]`;
+person [create | recovery [saved] | recover <recovery key> [--keep <key>]... | revoke <key>]` (a recovery keeps the keys it suggests, or those given with `--keep`, as Settings › You does, [0753](../decisions/0753-recovery-made-simple.md));
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,

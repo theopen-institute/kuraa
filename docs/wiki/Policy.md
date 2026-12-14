@@ -58,12 +58,11 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | Taking someone out (`remove-person`), or leaving | `revoke`, with the commits the remover had (its *cutoff*) |
 | Block… a computer; a key lost or stolen | `drop` of its key, for good |
 | Make owner… (`owner`) | `owner` |
-| Lost identity › Give their place… on a new identity's page ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)) | `grant`s, `perm`s and `space`s naming the new identity where the old one was, then the old one's `revoke`; and a `continues` record, which only shows it. Spaces the admin may not change are proposed to whoever may, and carried over only as they accept ([0702](../decisions/0702-one-holder-and-devices.md)) |
+| Lost their identity? › Give them the place… on the lost identity's page ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md), [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)) | `grant`s, `perm`s and `space`s naming the new identity where the old one was, then the old one's `revoke`; and a `continues` record, which only shows it. Spaces the admin may not change are proposed to whoever may, and carried over only as they accept ([0702](../decisions/0702-one-holder-and-devices.md)) |
 | Invite back in their place… ([0738](../decisions/0738-a-lost-identity-succeeded.md)) | an ordinary link for one person; its place kept on the admin's device alone, given by the same operations as Give their place… as the join counts |
-| Found again… ([0689](../decisions/0689-continuity-carried-further.md); anyone with a copy but its owner, [0738](../decisions/0738-a-lost-identity-succeeded.md); alone, where 0138's Start afresh was, [0740](../decisions/0740-lost-identity-tidied.md)) | a `founded` record (taken only from someone who left by themselves), which only says things; places are given back by ordinary `grant`s, as accepted. No `claims` record any more (0740) |
+| Claim ownership… (`POST /api/peers/fork`: a fork, for anyone with a copy, [0753](../decisions/0753-recovery-made-simple.md); before it Found again…, [0689](../decisions/0689-continuity-carried-further.md), [0738](../decisions/0738-a-lost-identity-succeeded.md), [0740](../decisions/0740-lost-identity-tidied.md)) | the claimant's `revoke` of themselves where they are in it, then, in their copy, a new `genesis` and its `start`; a `founded` record in the workspace before, reclaiming the owner's place or contesting it (`contests`), which only says things; a `joined` record from each who joins it, naming it. Both taken only from someone who left by themselves. Places are given back by ordinary `grant`s, as accepted |
 | A file's or folder's Permissions… (`rule`) | `rule`, `perm`, `space` |
 | Publish, and taking a page down | `publish`, `unpublish` |
-| Begin again… on a workspace never started (below) | a new `genesis` and its `start` |
 | Sealing the workspace, the owner's alone (`POST /api/workspace/seal`; not yet offered in the app), and a reader agreeing to whom someone who does not read a file added to its readers (`POST /api/audience/agree`) ([0073](../decisions/0073-encrypted-spaces.md)) | `sealed`, once; the agreement a `space` saying its audience again |
 
 Who may make which is the table in [docs/policy.md](../policy.md#operations).
@@ -224,10 +223,10 @@ is let in again by a link made under the start, as anyone new. Of two starts, ev
 ID. Invite links made before a start let no one in.
 
 **A workspace never started** (its owner's device never ran that release) waits for its owner: nothing under its
-genesis is judged, and nothing about who is in it can change. Its owner's device offers **Begin again…** in Workspace
-settings › Devices: the workspace begun again from nothing, its genesis made again and a start after it, its owner its
+genesis is judged, and nothing about who is in it can change. Its owner's device offers **Claim ownership…** in Workspace
+settings › People ([0753](../decisions/0753-recovery-made-simple.md)): the workspace begun again from nothing, its genesis made again and a start after it, its owner its
 one admin, and a new secret; its files, their history and who signs with which key stay, and the others come back by a
-link. Anyone else is told it waits for its owner, or founds it again
+link. Anyone else is told it waits for its owner, or claims it
 ([0688](../decisions/0688-a-workspace-founded-again.md)), from nothing too.
 
 The version of the protocol devices speak to each other, which each says in its hello, is another thing.

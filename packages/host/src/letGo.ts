@@ -1,4 +1,4 @@
-// Past versions of large files a device let go of, fetched when something reads them (0745).
+// Past versions of large files a device let go of, fetched when something reads them (0756).
 //
 // A device keeps every commit and tree, and every file in the workspace now; it may let go of past versions of large
 // files, which stay in the history (the same commits, ids and signatures) and are fetched from a whole copy when
@@ -18,7 +18,7 @@ import { SPACES } from './spaces.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 
-/** A file this large or larger has its past versions let go of where the device's setting says (0745). */
+/** A file this large or larger has its past versions let go of where the device's setting says (0756). */
 export const LARGE_FILE_BYTES = 1 << 20;
 /** Challenges worked out for each version before it is let go of: one asked then, the rest kept for later. */
 const CHALLENGES = 4;
@@ -39,7 +39,7 @@ export interface LetGoItem {
   /** Challenges about it, worked out while it was here, to ask a whole copy now and then (each asked once). */
   challenges?: { word: string; proof: string }[];
   /**
-   * In a sealed space (0745, step 8): the pack of this device's own log that holds it whole (the log, the pack's
+   * In a sealed space (0756, step 8): the pack of this device's own log that holds it whole (the log, the pack's
    * envelope's index, its entry's place). Its challenges are about the blocks that hold it, as sealed, which a carrier
    * keeps; it is fetched as those blocks, opened here.
    */
@@ -55,12 +55,12 @@ export interface WholeCopies {
   /** The answer to each version's word, from a whole copy that says it has it; none where none does. */
   prove(asked: { oid: string; item: LetGoItem; word: string }[]): Promise<Map<string, string>>;
   /**
-   * Where a version of a sealed space is held whole in this device's own log (0745, step 8), and the blocks that hold
+   * Where a version of a sealed space is held whole in this device's own log (0756, step 8), and the blocks that hold
    * it as sealed, which its challenges are worked out over. Null where it is not (its challenges then about itself).
    */
   sealed?(space: string, oid: string): Promise<{ place: NonNullable<LetGoItem['sealed']>; raw: Buffer } | null>;
   /**
-   * The blocks of this device's own sealed logs (0745, step 8): cleared where a carrier proves it holds them, while the
+   * The blocks of this device's own sealed logs (0756, step 8): cleared where a carrier proves it holds them, while the
    * device lets go of past versions; fetched back where it keeps them again. How many.
    */
   lend?(): Promise<number>;
@@ -350,7 +350,7 @@ export function fetchingFirst(repo: Repository, fetch: () => FetchVersions | nul
 }
 
 /**
- * One round of letting go (0745), housekeeping's: the past versions of files of `minBytes` or more that no ref's tree
+ * One round of letting go (0756), housekeeping's: the past versions of files of `minBytes` or more that no ref's tree
  * has now (no branch, space, peer's or Kuraa's own), found in what each commit of the workspace's branches and spaces
  * changed, each with where a whole copy finds it (its space, that commit, its path). Each is read, its challenges
  * worked out, and one of them asked of the whole copies: only a version one answers rightly is put in the list, and
@@ -432,7 +432,7 @@ let fetchedWhenOpened = false;
 const told = new Set<() => void>();
 
 /**
- * The device's setting (Settings › Host, 0745): past versions of large files fetched when opened (let go of where a
+ * The device's setting (Settings › Host, 0756): past versions of large files fetched when opened (let go of where a
  * whole copy proves it has them), or kept on this device (and any let go of fetched back). One for all its workspaces.
  */
 export function setPastVersionsFetched(on: boolean): void {
@@ -476,7 +476,7 @@ export async function fetchBack(repo: Repository, copies: WholeCopies): Promise<
 }
 
 /**
- * A few versions let go of, each asked of the whole copies by its next challenge (0745, *Whole copies* 5): whether
+ * A few versions let go of, each asked of the whole copies by its next challenge (0756, *Whole copies* 5): whether
  * every one was answered rightly. None asked (nothing let go of, no challenge left), true.
  */
 export async function audit(repo: Repository, copies: WholeCopies, o: { count?: number } = {}): Promise<boolean> {
@@ -492,7 +492,7 @@ export async function audit(repo: Repository, copies: WholeCopies, o: { count?: 
 }
 
 /**
- * A workspace's past versions kept as the device's setting says (0745), now and then and as the setting changes:
+ * A workspace's past versions kept as the device's setting says (0756), now and then and as the setting changes:
  * fetched when opened, a whole copy audited and then a round of letting go; kept, any let go of fetched back. A whole
  * copy that answers a challenge wrongly, or not at all, is said, and what was let go of fetched back while it can be.
  * Nothing where no whole copy is reached now.

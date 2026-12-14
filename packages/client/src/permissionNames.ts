@@ -8,6 +8,8 @@ export function permissionNamer(people: PeopleInfo | null): (who: string) => str
   const changers = people?.changers === 'chosen' && people.changersGroup ? `group:${people.changersGroup}` : null;
   return (w) => {
     if (w === 'admins') return S.permissions.admins;
+    // The owner as such (0073, step 5): whoever has the role, in a sealed workspace.
+    if (w === 'owner') return S.permissions.theOwner;
     if (w === changers) return S.rules.changersWords;
     if (w.startsWith('group:') || w.startsWith('email:')) return w.slice(6);
     const p = people?.people.find((x) => x.id === w);

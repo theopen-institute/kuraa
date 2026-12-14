@@ -13,9 +13,22 @@
 // The identity's key (`identity/<public key>`, after a person's folder on a device several people use) is given only
 // with the person's presence (0578: `unlock`, presence.rs), for an act they started, never by `get`: no call of the
 // host's reads it without the system asking that it is them.
+//
+// The app's signer (0743, step 2: apps/signer) holds this device's signing and box keys, and the identity's for an act
+// you start: read into it from the store (`hold`, `unlockHold`) or made there (`make`), never given to the host, which
+// asks the signer by their public halves over the channel it was started with (host.rs). `get` gives none of them.
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
 
+use kuraa_signer::{Kind, Signer};
 use serde_json::{json, Value};
+
+/// The app's signer: the keys the host asks it to use, held for as long as the app runs (the host started again, its
+/// code updated, asks the same one).
+pub fn signer() -> Arc<Mutex<Signer>> {
+    static SIGNER: OnceLock<Arc<Mutex<Signer>>> = OnceLock::new();
+    SIGNER.get_or_init(|| Arc::new(Mutex::new(Signer::new()))).clone()
+}
 
 /// The service each secret is kept under.
 const SERVICE: &str = "Kuraa";
@@ -58,6 +71,30 @@ fn is_recovery(name: &str) -> bool {
     parts.next() == Some("recovery") && key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// Whether a name is one of this device's keys the signer holds (`signing/<public key>`, `box/<public key>`, or
+/// `xwing/<its first 64 hex digits>`, 0755, alone or after a person's folder): given to the signer alone, never by `get`.
+fn is_held(name: &str) -> Option<Kind> {
+    let mut parts = name.rsplit('/');
+    let key = parts.next().unwrap_or_default();
+    if key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    match parts.next() {
+        Some("signing") => Some(Kind::Sign),
+        Some("box") => Some(Kind::Box),
+        Some("xwing") => Some(Kind::Xwing),
+        _ => None,
+    }
+}
+
+/// The key kept by this name read into the signer: whether it is `public`'s (held, then), or null where none is kept.
+fn hold(name: &str, kind: Kind, public: &str) -> Result<Value, String> {
+    let Value::String(secret) = read(name)? else { return Ok(Value::Null) };
+    let secret = zeroize::Zeroizing::new(secret);
+    let held = signer().lock().unwrap_or_else(|e| e.into_inner()).hold_kept(kind, &secret);
+    Ok(json!(matches!(held, Ok(ref key) if key == public)))
+}
+
 /// The secret kept by this name, or null.
 fn read(name: &str) -> Result<Value, String> {
     match entry(name)?.get_password() {
@@ -78,7 +115,55 @@ fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presen
     match method {
         "get" if is_identity(name) => Err("Your identity’s key is given only once you confirm it is you (keyStore.unlock).".into()),
         "get" if is_recovery(name) => Err("Your recovery key is given only once you confirm it is you (keyStore.unlock).".into()),
+        "get" if is_held(name).is_some() => Err("This device’s keys are read only into the app’s signer (keyStore.hold).".into()),
         "get" => read(name),
+        "hold" => {
+            let kind = match (is_held(name), args.get(1).and_then(Value::as_str)) {
+                (Some(Kind::Sign), Some("sign")) => Kind::Sign,
+                (Some(Kind::Box), Some("box")) => Kind::Box,
+                (Some(Kind::Xwing), Some("xwing")) => Kind::Xwing,
+                _ => return Err("Only this device’s signing, box and X-Wing keys are held so.".into()),
+            };
+            hold(name, kind, args.get(2).and_then(Value::as_str).unwrap_or_default())
+        }
+        "make" => {
+            let kind = match args.get(1).and_then(Value::as_str) {
+                Some("sign") if name.ends_with("signing/") => Kind::Sign,
+                Some("box") if name.ends_with("box/") => Kind::Box,
+                Some("xwing") if name.ends_with("xwing/") => Kind::Xwing,
+                _ => return Err("Only this device’s signing, box and X-Wing keys are made so.".into()),
+            };
+            let (public, kept) = signer().lock().unwrap_or_else(|e| e.into_inner()).make(kind);
+            // An X-Wing key by its first 64 hex digits (0755): the whole is longer than some stores take a name.
+            let named = format!("{name}{}", public.get(..64).unwrap_or(&public));
+            if let Err(e) = entry(&named).and_then(|en| en.set_password(&kept).map_err(|e| e.to_string())) {
+                signer().lock().unwrap_or_else(|e| e.into_inner()).forget(kind, &public);
+                return Err(e);
+            }
+            Ok(json!(public))
+        }
+        "unlockHold" => {
+            if !is_identity(name) {
+                return Err("Only your identity’s key is held so.".into());
+            }
+            entry(name)?;
+            // The act it is read for (0743, step 5): the dialog worded from it, and the key, held, signing only what it
+            // signs. A host from before declares none: its words, as before.
+            let act = args.get(3).and_then(Value::as_str).map(kuraa_signer::Act::parse).transpose().map_err(|e| e.to_string())?;
+            let reason = act.as_ref().map(kuraa_signer::Act::words).unwrap_or_else(|| args.get(1).and_then(Value::as_str).unwrap_or_default().to_string());
+            let public = args.get(2).and_then(Value::as_str).unwrap_or_default();
+            match ask(&reason) {
+                crate::presence::Presence::Declined => Ok(json!({ "declined": true })),
+                crate::presence::Presence::Confirmed | crate::presence::Presence::Unavailable => match act {
+                    Some(act) => {
+                        let Value::String(secret) = read(name)? else { return Ok(Value::Null) };
+                        let secret = zeroize::Zeroizing::new(secret);
+                        Ok(json!(signer().lock().unwrap_or_else(|e| e.into_inner()).hold_for_act(&secret, public, act)))
+                    }
+                    None => hold(name, Kind::Sign, public),
+                },
+            }
+        }
         "unlock" => {
             entry(name)?;
             let reason = args.get(1).and_then(Value::as_str).unwrap_or_default();
@@ -142,6 +227,21 @@ mod tests {
     }
 
     #[test]
+    fn this_devices_keys_are_given_to_the_signer_alone() {
+        let key = "ab".repeat(32);
+        assert_eq!(is_held(&format!("signing/{key}")), Some(Kind::Sign));
+        assert_eq!(is_held(&format!("people/ada/box/{key}")), Some(Kind::Box));
+        assert_eq!(is_held(&format!("xwing/{key}")), Some(Kind::Xwing));
+        assert_eq!(is_held(&format!("device/{key}")), None);
+        assert_eq!(is_held("settings-key"), None);
+        assert!(answer("get", &[json!(format!("signing/{key}"))]).unwrap_err().contains("signer"));
+        // Held only as what it is, made only where its name says what it is.
+        assert!(answer("hold", &[json!(format!("signing/{key}")), json!("box"), json!(key)]).is_err());
+        assert!(answer("make", &[json!("signing/"), json!("box")]).is_err());
+        assert!(answer("unlockHold", &[json!(format!("signing/{key}")), json!("x"), json!(key)]).is_err());
+    }
+
+    #[test]
     fn an_identity_is_given_only_by_unlock_and_never_when_declined() {
         let name = format!("identity/{}", "ab".repeat(32));
         // Refused before the store is touched: no get reads it.
@@ -158,5 +258,23 @@ mod tests {
             assert_eq!(declined.unwrap(), json!({ "declined": true }));
             assert_eq!(*asked.borrow(), "add Ada’s iPhone to your devices");
         }
+    }
+
+    #[test]
+    fn an_act_is_asked_in_the_signers_words_not_the_hosts() {
+        let key = "ab".repeat(32);
+        let name = format!("identity/{key}");
+        let act = json!({ "t": "add", "name": "Ada’s iPhone", "key": "cd".repeat(32) }).to_string();
+        let asked = std::cell::RefCell::new(String::new());
+        let declined = answer_with("unlockHold", &[json!(name), json!("do something else entirely"), json!(key), json!(act)], |r| {
+            *asked.borrow_mut() = r.to_string();
+            crate::presence::Presence::Declined
+        });
+        if keyring::Entry::store_status().is_ok() {
+            assert_eq!(declined.unwrap(), json!({ "declined": true }));
+            assert_eq!(*asked.borrow(), "add “Ada’s iPhone” (cdcdcdcd…) to your devices");
+        }
+        // Not an act: refused before anything is asked.
+        assert!(answer_with("unlockHold", &[json!(name), json!("x"), json!(key), json!(r#"{"t":"steal"}"#)], |_| unreachable!()).is_err());
     }
 }

@@ -17,6 +17,11 @@
 // log's signer (CARRY_MOST), lets go of a log whose signer reads its space no more, and clears what the log's own
 // device says it keeps no more (its older snapshot).
 //
+// **Any device a carrier** (step 6): in a sealed workspace a device that keeps the full history (a computer; a phone
+// keeps the current content) carries, in the same way, every log of the spaces its person does not read, as it reads
+// those they do: a whole copy of the workspace, in plain of what it reads, sealed of what it does not. So every device
+// there is told every log, and takes a log passed on by any device of the workspace, each judged by its signer.
+//
 // A **personal backup** on a git server (step 4c) holds each of its person's devices' own logs as git holds anything,
 // unable to read them: under `refs/kuraa/packs/<space>/<log>`, a commit of the log's binding and the blocks its device
 // keeps, each as Hypercore stores it, sealed (`blocks/<index>`). The same block is the same blob, so a backup is sent only
@@ -45,7 +50,7 @@ import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { checkReached } from './objectCheck.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
-import { signHex } from '../signer.js';
+import { openBlock, sealBlock, signHex, type EpochKey, type SigningKey } from '../signer.js';
 
 /** Where the packs of another device's log are taken to: `<signing key>/<space>/heads/<branch>`. Hidden from every fetch. */
 export const SEALED_SPACES = 'refs/kuraa/sealed-spaces/';
@@ -88,9 +93,9 @@ export class NoKey extends Error {}
 
 /** A space's keys as Hypercore's encryption provider: `current` seals what is appended; any epoch this device opens, opens. */
 export class SpaceSealing implements Encryption {
-  current: { epoch: string; key: Buffer } | null = null;
+  current: { epoch: string; key: EpochKey } | null = null;
 
-  constructor(private readonly open: (epoch: string) => Promise<Buffer | null>) {}
+  constructor(private readonly open: (epoch: string) => Promise<EpochKey | null>) {}
 
   padding(): number {
     return EPOCH + NONCE() + TAG();
@@ -99,27 +104,19 @@ export class SpaceSealing implements Encryption {
   encrypt(index: number, block: Buffer, _fork: number, core: { key: Buffer | null }): void {
     if (!this.current) throw new Error('no epoch to seal under');
     const head = block.subarray(0, this.padding());
-    const body = block.subarray(this.padding());
+    const { nonce, tag } = sealBlock(this.current.key, placeOf(core, index), block.subarray(this.padding()));
     Buffer.from(this.current.epoch, 'hex').copy(head, 0);
-    const nonce = head.subarray(EPOCH, EPOCH + NONCE());
-    sodium.randombytes_buf(nonce);
-    sodium.crypto_aead_xchacha20poly1305_ietf_encrypt_detached(body, head.subarray(EPOCH + NONCE()), body, placeOf(core, index), null, nonce, this.current.key);
+    nonce.copy(head, EPOCH);
+    tag.copy(head, EPOCH + NONCE());
   }
 
   async decrypt(index: number, block: Buffer, core: { key: Buffer | null }): Promise<void> {
     const head = block.subarray(0, this.padding());
-    const body = block.subarray(this.padding());
     const epoch = head.subarray(0, EPOCH).toString('hex');
     const key = await this.open(epoch);
     if (!key) throw new NoKey(`no key here for epoch ${epoch.slice(0, 8)}…`);
-    // sodium-native throws where it does not open; a binding that answers false instead is taken as well.
-    let ok: boolean | undefined;
-    try {
-      ok = sodium.crypto_aead_xchacha20poly1305_ietf_decrypt_detached(body, null, body, head.subarray(EPOCH + NONCE()), placeOf(core, index), head.subarray(EPOCH, EPOCH + NONCE()), key);
-    } catch {
-      ok = false;
-    }
-    if (ok === false) throw new Error(`block ${index} does not open under its epoch`);
+    const seal = { nonce: head.subarray(EPOCH, EPOCH + NONCE()), tag: head.subarray(EPOCH + NONCE()) };
+    if (!openBlock(key, placeOf(core, index), block.subarray(this.padding()), seal)) throw new Error(`block ${index} does not open under its epoch`);
   }
 }
 
@@ -160,7 +157,7 @@ export interface Envelope {
   blocks: number;
   bytes: number;
   /**
-   * A pack's large files held whole (0745, step 8), by id: where each entry starts in the pack and how long it is, so
+   * A pack's large files held whole (0756, step 8), by id: where each entry starts in the pack and how long it is, so
    * one is fetched as the blocks that hold it. None where it has none (or was written before).
    */
   large?: Record<string, [number, number]>;
@@ -205,7 +202,7 @@ export interface SealedPacksContext {
   readonly keyring: SpaceKeyring;
   personOfDevice(device: string): string | null;
   links(): Iterable<PeerLink>;
-  signingKeyNow(): Promise<KeyPair>;
+  signingKeyNow(): Promise<SigningKey>;
   closing(): boolean;
   log(m: string): void;
   /** A pack taken in moved a device's refs of a space (`by`: the signing key its log is bound to): brought in (0073 step 3b). */
@@ -213,6 +210,13 @@ export interface SealedPacksContext {
   /** Whether this device carries, and whether another does (0073, step 4: a server of a sealed workspace). */
   carrier(): boolean;
   isCarrier(device: string): boolean;
+  /** Whether the workspace is sealed (0073, *Decided* 15): every device told every log, any device's taken. */
+  sealed(): boolean;
+  /**
+   * Whether this device, a person's, carries the logs of the spaces its person does not read (0073, step 6): in a
+   * sealed workspace, where it keeps the full history (a computer), not the current content alone (a phone).
+   */
+  carriesForOthers(): boolean;
   /** The signing key a device signs with here: whether a log is its own. */
   signingKeyOf(device: string): Promise<string | null>;
 }
@@ -230,7 +234,7 @@ export interface Snapshot {
   at: number;
   blocks: number;
   bytes?: number;
-  /** Its large files held whole, as its envelope says (0745). */
+  /** Its large files held whole, as its envelope says (0756). */
   large?: Record<string, [number, number]>;
 }
 
@@ -246,7 +250,7 @@ interface State {
   carried?: Record<string, { binding: PackLogBinding; snapshots?: number[] }>;
 }
 
-/** Where this device's own log holds a large file whole (0745, step 8): the pack's envelope's index, the entry's place in it. */
+/** Where this device's own log holds a large file whole (0756, step 8): the pack's envelope's index, the entry's place in it. */
 interface OwnPlace {
   at: number;
   entry: [number, number];
@@ -269,7 +273,7 @@ export function blocksOf(place: SealedPlace): [number, number] {
 /** The last two snapshots, with one more. */
 const lastTwo = (list: Snapshot[] | undefined, s: Snapshot) => [...(list ?? []).filter((x) => x.at !== s.at), s].sort((x, y) => x.at - y.at).slice(-2);
 
-/** Where a version is held whole in a sealed snapshot (0745): the log, its snapshot's envelope's index, the entry's place in its pack. */
+/** Where a version is held whole in a sealed snapshot (0756): the log, its snapshot's envelope's index, the entry's place in its pack. */
 export interface SealedPlace {
   log: string;
   at: number;
@@ -424,7 +428,7 @@ export class SealedPacks {
     const { core, sealing } = await this.core(binding, true);
     if (!before) Object.assign(binding, bindLog(this.ctx.workspace(), space, core.key!.toString('hex'), me));
     // A snapshot where the log has none (its first pack), or the packs since the last come to as much as it. Never from
-    // a device that let go of past versions (0745, *Whole copies* 7): a snapshot is a whole history, and a log clears
+    // a device that let go of past versions (0756, *Whole copies* 7): a snapshot is a whole history, and a log clears
     // its older packs once one is written. Its packs build on the last, as ever; a log's first is for another to write.
     const newest = before?.snapshots?.at(-1);
     const letGo = existsSync(letGoFile(await git.gitDir()));
@@ -453,7 +457,7 @@ export class SealedPacks {
     const at = core.length;
     await core.append([Buffer.from(JSON.stringify(envelope)), ...blocks]);
     const snapshots = snapshot ? lastTwo(before?.snapshots, { at, blocks: blocks.length, bytes: data.length, ...(large ? { large } : {}) }) : (before?.snapshots ?? []);
-    // Where each large file is, in this log (0745): kept while the pack is, the newest place of each.
+    // Where each large file is, in this log (0756): kept while the pack is, the newest place of each.
     const floor = snapshots.length > 1 ? snapshots[0]!.at : (snapshots[0]?.at ?? 0);
     const places = Object.fromEntries(Object.entries(before?.large ?? {}).filter(([, p]) => p.at >= floor));
     for (const [oid, entry] of Object.entries(large ?? {})) places[oid] = { at, entry };
@@ -466,7 +470,7 @@ export class SealedPacks {
   }
 
   /**
-   * Where a pack holds its large files whole (0745, step 8), from its index, made as a pack taken in makes it (in a
+   * Where a pack holds its large files whole (0756, step 8), from its index, made as a pack taken in makes it (in a
    * quarantine, dropped after). None where it holds none, or the index could not be made (said).
    */
   private async largeIn(data: Buffer): Promise<Record<string, [number, number]> | undefined> {
@@ -514,9 +518,10 @@ export class SealedPacks {
     const state = await this.load();
     const r = await this.readers();
     const person = this.ctx.personOfDevice(link.key);
-    // To a carrier, every log (0073, step 4); to anyone else, those of spaces its person reads. A carrier says those
-    // it keeps, where its own devices said their latest snapshot is.
-    const toCarrier = this.ctx.isCarrier(link.key);
+    // To a carrier, every log (0073, step 4); in a sealed workspace, to every device, any of which may carry (step 6);
+    // else, those of spaces its person reads. A carrier says those it keeps, where its own devices said their latest
+    // snapshot is.
+    const toCarrier = this.ctx.isCarrier(link.key) || this.ctx.sealed();
     const carried = Object.values(state.carried ?? {}).map((x) => ({ binding: x.binding, snapshots: x.snapshots?.map((at) => ({ at, blocks: 0 })) }));
     const logs: Said[] = [...Object.values(state.mine), ...Object.values(state.theirs), ...carried]
       .filter((x) => toCarrier || r.reads(person, x.binding.space))
@@ -533,7 +538,7 @@ export class SealedPacks {
 
   sayAll(): void {
     // Who reads may have changed: a carrier lets go of the logs of those who read their spaces no more.
-    if (this.ctx.carrier()) void this.letGoOfOld().catch((e: Error) => this.ctx.log(`peers: carried pack logs: ${e.message}`));
+    if (this.ctx.carrier() || Object.keys(this.state?.carried ?? {}).length) void this.letGoOfOld().catch((e: Error) => this.ctx.log(`peers: carried pack logs: ${e.message}`));
     for (const link of this.ctx.links()) void this.say(link).catch((e: Error) => this.ctx.log(`peers: could not say pack logs: ${e.message}`));
     // Logs said before this device could judge them, judged again now (take).
     for (const [core, { link, said }] of this.unjudged) {
@@ -553,8 +558,12 @@ export class SealedPacks {
     if (this.ctx.carrier()) return this.takeCarried(link, m);
     const r = await this.readers();
     const sender = this.ctx.personOfDevice(link.key);
-    // A carrier passes on readers' logs (0073, step 4): taken from it as from a reader, each still judged by its signer.
-    const fromCarrier = this.ctx.isCarrier(link.key);
+    // A carrier passes on readers' logs (0073, step 4), as any device of a sealed workspace may (step 6): taken from it
+    // as from a reader, each still judged by its signer.
+    const fromCarrier = this.ctx.isCarrier(link.key) || this.ctx.sealed();
+    const carries = this.ctx.carriesForOthers();
+    /** Logs of spaces this device's person does not read, bound to a reader's key: carried (step 6). */
+    const forOthers: unknown[] = [];
     const me = (await this.ctx.signingKeyNow()).publicKey.toString('hex');
     const mine = r.personOfKey.get(me);
     const state = await this.load();
@@ -566,12 +575,21 @@ export class SealedPacks {
       if (!b || b.by === me || Object.values(state.mine).some((x) => x.binding.core === b.core)) continue;
       // Where the log's latest snapshot is, as the device says: read from there by one that has not read so far (readLog).
       const latest = saidSnapshot(v);
+      // Not read here, its signer reading it: carried, where this device carries for others (step 6).
+      if (carries && !r.reads(mine, b.space) && r.reads(r.personOfKey.get(b.by), b.space)) {
+        forOthers.push(v);
+        continue;
+      }
       const known = state.theirs[b.core];
       if (known) {
         again = true;
         if (latest !== undefined && latest > known.taken && latest > (known.latest ?? -1) && (fromCarrier || r.reads(sender, b.space))) {
           known.latest = latest;
           added = true;
+        } else if (latest !== undefined && latest > known.taken && latest > (known.latest ?? -1)) {
+          // Said, so that a reader back that never takes a carried change can be told apart in a log (a reader waited for
+          // one on CI, once, with nothing here to say why): the device saying it was not known as a carrier, nor a reader.
+          this.ctx.log(`peers: a newer snapshot of pack log ${b.core.slice(0, 8)}… said by ${link.key.slice(0, 8)}… not taken: not known here as a carrier, nor as reading its space`);
         }
         continue;
       }
@@ -585,6 +603,7 @@ export class SealedPacks {
       state.theirs[b.core] = latest === undefined ? { binding: b, taken: 0 } : { binding: b, taken: 0, latest };
       added = true;
     }
+    if (forOthers.length) await this.takeCarried(link, { ...m, logs: forOthers as LogsMessage['logs'] });
     if (!added && !again) return;
     if (added) await this.save();
     await this.open();
@@ -662,16 +681,24 @@ export class SealedPacks {
       x.range?.destroy();
       x.range = null;
     }
-    this.ctx.log(`peers: the pack logs of ${by.slice(0, 8)}… are over what this server carries for one device (${Math.round(CARRY_MOST / 1024 ** 3)} GiB): no more of them taken`);
+    this.ctx.log(`peers: the pack logs of ${by.slice(0, 8)}… are over what this device carries for one device (${Math.round(CARRY_MOST / 1024 ** 3)} GiB): no more of them taken`);
   }
 
-  /** A carrier lets go of the logs whose signers read their spaces no more: cleared, and forgotten. */
+  /**
+   * A carrier lets go of the logs whose signers read their spaces no more: cleared, and forgotten. A person's device
+   * (step 6) too of those of spaces its person reads now (followed as a reader's, as they are said again), and of all
+   * it carries once it carries for others no more.
+   */
   private async letGoOfOld(): Promise<void> {
     const state = await this.load();
     const r = await this.readers();
+    const server = this.ctx.carrier();
+    const carries = this.ctx.carriesForOthers();
+    const mine = server ? undefined : r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
     let gone = false;
     for (const [key, x] of Object.entries(state.carried ?? {})) {
-      if (r.reads(r.personOfKey.get(x.binding.by), x.binding.space)) continue;
+      const keep = r.reads(r.personOfKey.get(x.binding.by), x.binding.space) && (server || (carries && !r.reads(mine, x.binding.space)));
+      if (keep) continue;
       const open = this.carriedOpen.get(key);
       open?.range?.destroy();
       if (open) await open.core.clear(0, open.core.length).catch(() => undefined);
@@ -817,7 +844,7 @@ export class SealedPacks {
           if (fresh.length >= BLOCKS_AT_ONCE) await write();
         }
         if (fresh.length) await write();
-        // What this device cleared once a carrier held it (0745, step 8) kept as it was.
+        // What this device cleared once a carrier held it (0756, step 8) kept as it was.
         for (const path of there.keys()) if (!kept.has(path) && !(Number(path) < (mine.lent ?? 0) && keptBy(mine.snapshots, Number(path)))) edits.set(`blocks/${path}`, null);
         const latest = mine.snapshots?.at(-1)?.at;
         const said: Said = latest === undefined ? mine.binding : { ...mine.binding, snapshot: latest };
@@ -898,7 +925,7 @@ export class SealedPacks {
   }
 
   /**
-   * Where a version is held whole in a space's logs (0745, step 8), as their envelopes said: the log, the pack's
+   * Where a version is held whole in a space's logs (0756, step 8), as their envelopes said: the log, the pack's
    * envelope, its entry's place. This device's own log first (any pack of it kept), else a snapshot of another's
    * (`own`: not), the newest first. None where none lists it.
    */
@@ -920,7 +947,7 @@ export class SealedPacks {
   }
 
   /**
-   * A version read out of a snapshot (0745, step 8): only the blocks its entry spans, fetched from whoever has them (a
+   * A version read out of a snapshot (0756, step 8): only the blocks its entry spans, fetched from whoever has them (a
    * carrier) where they are not here, opened by the space's keys, and checked against its id. Null where it cannot be.
    */
   async versionFrom(place: SealedPlace, oid: string): Promise<Buffer | null> {
@@ -947,7 +974,7 @@ export class SealedPacks {
   }
 
   /**
-   * A device that let go of past versions (0745, step 8) keeps none of the blocks of its own logs a carrier holds: those
+   * A device that let go of past versions (0756, step 8) keeps none of the blocks of its own logs a carrier holds: those
    * it still holds that its snapshots keep (0073, *Decided* 11), in runs, each asked of the carriers by a challenge about
    * them as sealed (`prove`) and cleared here once one answers rightly; how far each log is cleared so kept (`lent`),
    * which its personal backup keeps as it was. A device that keeps its past versions again fetches them back. How many
@@ -1034,7 +1061,7 @@ export class SealedPacks {
   }
 
   /**
-   * The blocks of this device's own log a place spans, as sealed (0745, step 8): what a challenge to a carrier is worked
+   * The blocks of this device's own log a place spans, as sealed (0756, step 8): what a challenge to a carrier is worked
    * out over. Null where the log is another's, or a block is not here.
    */
   async rawBlocks(place: SealedPlace): Promise<Buffer | null> {
@@ -1052,7 +1079,7 @@ export class SealedPacks {
   }
 
   /**
-   * A carrier's answer to a challenge about blocks of a log it keeps (0745, step 8): SHA-256 of the word and the blocks,
+   * A carrier's answer to a challenge about blocks of a log it keeps (0756, step 8): SHA-256 of the word and the blocks,
    * as sealed, one after another. Only from blocks held here: null where one is not, or it keeps no such log.
    */
   async proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null> {

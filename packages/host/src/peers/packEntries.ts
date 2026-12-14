@@ -1,4 +1,4 @@
-// Where a pack holds each large file whole (0745, step 8): a sealed snapshot says so in its envelope, so that a device
+// Where a pack holds each large file whole (0756, step 8): a sealed snapshot says so in its envelope, so that a device
 // that let go of one version fetches the few blocks that hold it, not the whole snapshot. A pack is git's (version 2):
 // a header, then each object as a header of its kind and size (for a change of another, the base it names) and its
 // bytes deflated. Where each starts, and which object it is, is its index's (as libgit2's indexer writes it, on every

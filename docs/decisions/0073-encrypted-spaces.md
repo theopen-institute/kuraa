@@ -5,7 +5,7 @@ area: people
 # 0073 · Sealed spaces: kept and passed on by devices that cannot read them
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md) and [0745](0745-past-versions-of-large-files-fetched-when-opened.md).
+> Changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md) and [0756](0756-past-versions-of-large-files-fetched-when-opened.md).
 <!-- /made -->
 
 **Status: in progress (step 0 built); amended 2026-12-13 after [0702](0702-one-holder-and-devices.md), its questions decided by the
@@ -253,16 +253,17 @@ devices as carriers once the owner no longer reads, and keeps copies across the 
 - **More copies to open later.** Packs are sealed with a symmetric cipher, which holds up. Lockboxes are X25519, which
   a future quantum computer could open. So lockboxes stay with readers' devices and are never given to carriers.
 
-So carrying is chosen, not owed:
+Carrying follows what a device keeps, not a choice made by space (*Decided*, 16, which replaces 12):
 
-- **Each device carries within a budget.** Computers carry by default, up to a size; phones do not. With Hypercore, a
-  carrier can hold part of a log and fetch only recent packs.
-- **Each space's readers choose how widely it is carried**: by its readers alone (as today, nothing shown to members), by
-  the workspace's carriers, or by servers alone. (A space carried by its readers alone is carried by none of the
-  workspace's servers either, unless it is a reader's device.)
-- **By default** (*Decided*, 12): by servers, where the workspace has any; a space read by a group also by members'
-  computers, but only where the workspace has no server; a space of named people, or an Only-you file, by its readers and
-  servers, never by colleagues' computers. Each space's readers widen or narrow it.
+- **A device of full history is a whole copy of the workspace**: in plain, of what it reads; sealed, of what it does
+  not. It carries every space it does not read, whoever reads it, with no budget of its own.
+- **A device of current content keeps only what it needs to work, and carries nothing for others.**
+- **For now, computers keep full history and phones current content.** How a device chooses its mode is
+  for the record of large files to come (tier 2, its past versions), which takes this principle on.
+- The first cost above stays, and is the price of the rule: a colleague's computer learns when each space changes, a
+  space of named people's too. Who reads each space it already knew (*Decided*, 14).
+- A carrier still keeps no more than `CARRY_MOST` (20 GiB) of one signer's logs: a guard against a device filling
+  others' disks, not a budget anyone sets.
 
 ## Rooms through a carrier
 
@@ -620,8 +621,61 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    0687 replaced), said where readers and servers are said: *Kept sealed on* server, and the owner no longer named among
    every file's readers. With it, *the owner reads everything* as a workspace's rule: shown before anyone joins and in
    every readers line (*You, Cy and the owner*), and put to the readers of each space already there.
-6. **Any device a carrier:** budgets, the defaults (*Decided*, 12), and each space's readers choosing how widely it is
-   carried.
+   - **5a, the rules.** *Built.* In a sealed workspace the owner reads a space only where its audience holds them, as
+     its readers agreed to it (`Policy.mayRead`, `spaceHolds`); `readAll` is no one's there. Unsealed, as 0110 has it.
+     - The owner as an audience: `owner`, which holds whoever has the role, so that a handed-on role hands on the
+       reading, as 0110 had it. Only in a sealed workspace: refused in any other, which no older device judges.
+     - *The owner reads everything* is the owner's operation `owner-reads` (`on`, or off), in a sealed workspace only,
+       said in a fresh start (`ownerReads`). On, a space made after it names `owner` at once, its maker's device
+       sealing for the owner's as for any reader; each space there already has `owner` proposed, as an audience
+       widened by someone who does not read it is (step 2b): the owner reads it once one of its readers says yes.
+       Off, `owner` taken from every space at once, from what was agreed to as well, so the next epoch is sealed
+       without the owner; a space read by the owner alone by the rule names them by name instead.
+     - A reader says no to what a space proposes by saying the audience agreed to again (`decline`, as `agree` says
+       the latest again): whom it proposed is taken out, and nothing was sealed for them. One reader's yes is enough,
+       as in step 2b; a no taken back only by whoever may change the space proposing again.
+     - Founded again in a lost owner's place (0740), `owner` then names the founder: it waits for a reader's yes, as
+       their own name does.
+     - Routes: `POST /api/workspace/owner-reads` (`on`), the owner's; `POST /api/audience/decline` (`path`), a reader's.
+     - Readers lines say, in a sealed workspace, who reads by the audience agreed to alone, the owner among them only
+       where it names them (*You, Cy and the owner*, for `owner`); unsealed, as 0110.
+     - PROTOCOL 26, SEALED_PROTOCOL 26: a device of 0.29 would send the owner every space of a sealed workspace, and
+       drop the rule as unreadable, so it is not synced with there; elsewhere nothing changes. The first release with
+       it is a minor one (0.30), with 5b.
+   - **5b, the app.** *Built.*
+     - Workspace settings' **Permissions** says first how the workspace is read: the owner and its servers reading
+       everything, or sealed. The owner seals it there (**Seal…**, asked first: it stays sealed, and everyone needs the
+       release that seals to go on syncing), and says whether they read everything (**I read everything in it, as its
+       owner**); everyone else is told where they do.
+     - Readers are asked there, by a file of each space that proposes someone they have not agreed to (**Yes**, **No**,
+       or all at once; `RulesInfo.asked`), and in a file's **Permissions…** (`readers.asked`).
+     - The Permissions dialog offers **The workspace's owner** (`owner`) among whom to choose, in a sealed workspace,
+       and says who else reads: no one, or the owner by the rule. New private file says nothing first where it is
+       yours alone.
+     - Said before anyone joins: an invite link says how its workspace is read (`s:r`, readers only; `s:o`, the owner
+       too), unsigned as its maker's name is, as once in the policy says it; **Add a workspace** says it as a link is
+       pasted (`POST /hub/api/invite-about`).
+     - Where servers are said, in a sealed workspace: that a server keeps the files only some people read without
+       being able to read them (at first *it knows who is in the workspace, never what is in it*, which holds only from
+       step 8: corrected with step 6).
+     - The owner's **Not in your file list** stays, for what they kept from before the workspace was sealed: said as
+       no longer reaching them, as whoever is taken out of a space keeps what they had (0072).
+6. **Any device a carrier**, by the device's mode (*Decided*, 16). *Built.*
+   - In a sealed workspace a device of full history that is no server (`carriesForOthers`: a computer, as `programsHere`
+     says; `PeerOptions.currentContent` says otherwise) takes the logs it is passed of spaces it does not read, signed
+     by a device of a current reader, and keeps them whole, unopened, as a server does (4a): it carries them on to
+     readers who lack them, and lets go of them as a server does, once their signer no longer reads or the device comes
+     to read the space itself.
+   - Every device of a sealed workspace is told every log a device it meets reads, and takes logs passed on by any
+     device, judged by their signer, not by who passed them: so two readers never online at once sync through any
+     member's computer that meets them both, with no server.
+   - A device of current content (a phone) takes only the logs of spaces its person reads.
+   - A reader reads through a carrier only with the space's key, which reaches it from a reader's device alone
+     (lockboxes are never given to carriers): one who went away before its lockbox came, or after an epoch made while
+     it was away, waits for a reader's device to meet it. The test asks this of its readers first.
+     Lifted by [0755](0755-sealed-to-devices-against-a-quantum-computer.md), built: carriers keep the epochs and the
+     lockboxes sealed with X-Wing, and pass them on.
+   - Nothing new on screen: what a carrier learns is said where servers are, and the cost is the rule's.
 7. **Rooms through a carrier.**
 8. **The workspace's own history sealed**, so that a server that is no one's device reads nothing but the policy, and
    makes no merges.
@@ -671,6 +725,9 @@ recommendations"*:
    one would keep nothing the link gives away. Each lockbox says how it is sealed, so that X25519 with ML-KEM can come
    beside it without a break, sealing only the current epoch's key again, as that opens those before. Looked at again
    once the link can be sealed so too.
+   *Changed by [0755](0755-sealed-to-devices-against-a-quantum-computer.md):* with carriers keeping lockboxes at rest
+   (step 6) and a server device's vault key already so, lockboxes and the rest sealed to devices are sealed with X-Wing
+   too, and carriers keep them.
 10. **Your copy on a server that is your device: thrown away as you leave, rebuilt as you return**, from a snapshot
     sealed by your key and the packs that came meanwhile; a plain copy found as it starts deleted first (*A server that
     is your device reads only while you are there*). Its known limit: between a crash and the next start, your copy is
@@ -681,7 +738,7 @@ recommendations"*:
 11. **Carriers keep packs until a snapshot**, and a snapshot holds the space's whole history: the last two snapshots and
     the packs after the newer. A carrier is still a backup; a snapshot sealed at the current epoch opens to no one who
     stopped reading before it.
-12. **How widely a space is carried, by default:** by servers always, where there are any; a space read by a group by
+12. *Replaced by 16.* **How widely a space is carried, by default:** by servers always, where there are any; a space read by a group by
     members' computers too, only where the workspace has no server, as many already read it; a space of named people,
     or an Only-you file, never by colleagues' computers, as *"Ana and Ben's space changes every night"* is what a
     colleague should not learn. Each space's readers widen or narrow it.
@@ -701,6 +758,13 @@ recommendations"*:
     sending plain git to a carrier. The way before stays only to judge a workspace not yet marked; its code goes once the
     owner's own workspaces carry the marker, as 0712's step 5 did for the old judging. The other way, a protocol every
     device must speak at once, would stop every workspace together, and leave its owner no moment to choose.
+16. **Carrying follows a device's mode, not each space's choice** (the owner, 2026-12-14: *"This idea of a "budget"
+    feels unnecessarily complicated. I thought the design here was just two modes: full history and current content."*).
+    A device of full history is a whole copy of the workspace: in plain, of what it reads; sealed, of what it does not.
+    A device of current content keeps only what it needs to work, and carries nothing for others. For now computers keep
+    full history and phones current content; the record of large files to come gives the choice of mode, by the same
+    principle. It replaces 12, and the choice by space and the budgets: a colleague's computer now learns when a
+    space of named people changes, which 12 kept from it, while who reads it was already known (14).
 
 ## Elsewhere
 
@@ -723,3 +787,4 @@ A plain `git clone` of a carrier gets sealed blobs. A remote helper that opens p
 ## Not decided
 
 - **The keys' own process:** how it is asked, and what it shows before signing (step 4, a record of its own).
+  *Settled by [0743](0743-the-keys-in-a-signer-of-their-own.md).*

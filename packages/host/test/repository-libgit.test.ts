@@ -600,7 +600,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(gitStatus(nd)).toBe(gitStatus(pd));
   });
 
-  it('refuses to move forward to a commit with a version not on this device, and writes nothing (0745)', async () => {
+  it('refuses to move forward to a commit with a version not on this device, and writes nothing (0756)', async () => {
     const dir = history();
     const n = new LibgitRepository(lg!, dir);
     opened.push(n);
@@ -626,7 +626,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(await n.branch()).toBe(was);
   });
 
-  it('pairs renames by likeness only among versions on this device, and by the same content where one is not (0745)', async () => {
+  it('pairs renames by likeness only among versions on this device, and by the same content where one is not (0756)', async () => {
     const dir = history();
     const n = new LibgitRepository(lg!, dir);
     opened.push(n);

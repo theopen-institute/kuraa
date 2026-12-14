@@ -4,8 +4,8 @@
 // comes, is the host's (deviceData.ts: its components' shelves), given to the peer layer as PeerData; a host without
 // it gives none, and its devices say no data refs and take none.
 import type { Repository } from '../repository.js';
-import type { KeyPair } from '../keys.js';
 import { isHexKey } from './shapes.js';
+import type { SigningKey } from '../signer.js';
 
 /** Each device's data for each channel: `refs/kuraa/data/<channel>/<device key>`. */
 export const DATA = 'refs/kuraa/data/';
@@ -39,7 +39,7 @@ export interface DataChannel {
   /** This device's key. */
   myKey: string;
   /** The key this device's commits are signed with. */
-  signing: () => Promise<KeyPair>;
+  signing: () => Promise<SigningKey>;
   /** The workspace's devices: key and name. */
   members: () => Promise<{ key: string; name: string }[]>;
   /** The signing key a device says it signs with (hex), or null if it has not said. */

@@ -20,12 +20,14 @@ import { usePeers } from './polling.js';
 import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
+import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import {
   deviceState, deviceSync, offersOf, isAdmin, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
   type Device, type Info, type Member, type RoleChoice, type Who,
 } from './peopleView.js';
 
-const props = defineProps<{ api: HostApi; who: Who }>();
+/** `workspaceName`: typed to confirm a claim of ownership, from the owner's page (0753). */
+const props = defineProps<{ api: HostApi; who: Who; workspaceName?: string }>();
 const emit = defineEmits<{ back: [] }>();
 // The people and their computers, read every 3 s while shown (polling.ts).
 const { info, load } = usePeers(() => props.api);
@@ -123,33 +125,6 @@ async function remove() {
 }
 
 /**
- * Whom this person may take the place of (0686), as you could give it: others here, not you, not the owner, an admin
- * only where you make admins (the owner). None where you may not.
- */
-const placesOf = computed<{ id: string; name: string }[]>(() => {
-  const x = i.value;
-  if (!x || m.value?.kind !== 'person' || m.value.p.you || !isAdmin(x) || !x.canInvite || x.removed) return [];
-  const next = m.value.p.id;
-  return (x.people?.people ?? [])
-    .filter((p) => p.id !== next && !p.you && p.role !== 'owner' && (p.role === 'member' || !!x.people?.assignsAdmins))
-    .map((p) => ({ id: p.id, name: nameOf(p) }));
-});
-const lostChosen = ref('');
-async function takePlace() {
-  if (m.value?.kind !== 'person') return;
-  const next = m.value.p;
-  const lost = placesOf.value.find((p) => p.id === lostChosen.value);
-  if (!lost || !(await askConfirm(S.people.takesPlaceAsk(nameOf(next), lost.name), S.people.takesPlaceButton.replace(/…$/, ''), true))) return;
-  note.value = null;
-  let left = 0;
-  await act(async () => {
-    left = (await props.api.recognise(next.id, lost.id)).spacesLeft;
-  });
-  lostChosen.value = '';
-  if (!error.value && left) note.value = S.people.takesPlaceLeft(left);
-}
-
-/**
  * Invited back in their place (0738): a link for one person, made by you, an admin who may give this place (never the
  * owner's: founded again instead), whose holder takes it as their join counts. Shown once made, to copy.
  */
@@ -160,6 +135,12 @@ const mayInviteBack = computed(() => {
   return p.role !== 'owner' && (p.role === 'member' || !!x.people?.assignsAdmins);
 });
 const backLink = ref<string | null>(null);
+/**
+ * The owner's page, for anyone else (0753): their place is never given; the workspace goes on without them, and anyone
+ * may claim ownership where what is the owner's alone is needed.
+ */
+const ownerLost = computed(() => m.value?.kind === 'person' && m.value.p.role === 'owner' && !m.value.p.you && !!i.value && !i.value.removed);
+const claiming = ref(false);
 async function inviteBack() {
   if (m.value?.kind !== 'person') return;
   const p = m.value.p;
@@ -169,6 +150,31 @@ async function inviteBack() {
     backLink.value = (await props.api.createLink({ hours: 24 * 7, once: true, place: p.id })).link;
   });
 }
+/**
+ * Or given to their new identity, already here (0686, 0752): on the lost one's page too, beside the link, so both ways of
+ * giving a place are in one spot. Anyone here but them, you and the owner, may be the new identity.
+ */
+const newIdentities = computed<{ id: string; name: string }[]>(() => {
+  const x = i.value;
+  if (!mayInviteBack.value || m.value?.kind !== 'person') return [];
+  const lost = m.value.p.id;
+  return (x?.people?.people ?? []).filter((p) => p.id !== lost && !p.you && p.role !== 'owner').map((p) => ({ id: p.id, name: nameOf(p) }));
+});
+const nextChosen = ref('');
+async function givePlace() {
+  if (m.value?.kind !== 'person') return;
+  const lost = m.value.p;
+  const next = newIdentities.value.find((p) => p.id === nextChosen.value);
+  if (!next || !(await askConfirm(S.people.takesPlaceAsk(next.name, nameOf(lost)), S.people.givePlaceButton.replace(/…$/, ''), true))) return;
+  note.value = null;
+  let left = 0;
+  await act(async () => {
+    left = (await props.api.recognise(next.id, lost.id)).spacesLeft;
+  });
+  nextChosen.value = '';
+  if (!error.value && left) note.value = S.people.takesPlaceLeft(left);
+}
+
 async function copyBack() {
   try {
     await navigator.clipboard.writeText(backLink.value ?? '');
@@ -213,7 +219,7 @@ async function rename(current: string) {
         <span :class="['device-dot', 'member-dot', memberState(i, m).dot]" aria-hidden="true" />
         <span class="member-state" data-testid="member-state">{{ memberState(i, m).text }}</span>
       </div>
-      <p class="menu-facts">{{ m.kind === 'server' ? S.servers.about : m.p.role === 'owner' ? S.people.ownerTitle : m.p.role === 'admin' ? S.people.adminTitle : S.people.memberTitle }}</p>
+      <p class="menu-facts">{{ m.kind === 'server' ? (i.people?.sealed ? S.servers.aboutSealed : S.servers.about) : m.p.role === 'owner' ? S.people.ownerTitle : m.p.role === 'admin' ? S.people.adminTitle : S.people.memberTitle }}</p>
       <!-- Whether it holds your latest work (0112): taking it in for a moment (0459), behind after that. -->
       <p v-if="m.kind === 'server' && holding" :class="['menu-facts', { warn: holding.state === 'behind' }]" data-testid="server-holding">{{ holding.state === 'holds' ? S.servers.holdsMine : holding.state === 'taking' ? S.servers.takingMine : S.servers.behind(time(new Date(holding.since).toISOString())) }}</p>
       <!-- And how it says it stands (0121): room on its disk, when it last took in work. -->
@@ -252,20 +258,8 @@ async function rename(current: string) {
       <p v-if="note" class="menu-facts" role="status" data-testid="device-note">{{ note }}</p>
       <RemoveDeviceDialog v-if="removingOwn" :name="removingOwn.name" :seen="removingOwn.lastSeen ?? null" :remove="removeOwn" :device-key="removingOwn.key" :person="ownPerson" @cancel="removingOwn = null" @removed="ownRemoved" />
 
-      <!-- A new identity of someone who lost theirs (0686): given their place, by an admin sure it is them. -->
-      <div v-if="placesOf.length" class="member-place" data-testid="member-place">
-        <h4 class="menu-subhead">{{ S.people.takesPlace }}</h4>
-        <p class="menu-facts">{{ S.people.takesPlaceAbout(m.kind === 'person' ? nameOf(m.p) : '') }}</p>
-        <div class="member-place-row">
-          <select v-model="lostChosen" :aria-label="S.people.takesPlaceOf" :disabled="busy" data-testid="member-place-lost">
-            <option value="" disabled>{{ S.people.takesPlaceChoose }}</option>
-            <option v-for="p in placesOf" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
-          <button type="button" :disabled="busy || !lostChosen" data-testid="member-place-give" @click="takePlace">{{ S.people.takesPlaceButton }}</button>
-        </div>
-      </div>
-
-      <!-- Someone here who lost their identity (0738): invited back in their place, by a link whose holder takes it. -->
+      <!-- Someone here who lost their identity: invited back in their place by a link whose holder takes it (0738), or
+           their place given to their new identity already here (0686). Both on their page, in one place (0752). -->
       <details v-if="m.kind === 'person' && mayInviteBack" class="member-place" data-testid="member-invite-back" :open="!!backLink || !!m.p.invitedBack">
         <summary class="menu-subhead">{{ S.people.inviteBack }}</summary>
         <p class="menu-facts">{{ S.people.inviteBackAbout(nameOf(m.p)) }}</p>
@@ -276,7 +270,24 @@ async function rename(current: string) {
           <div class="menu-actions"><button type="button" data-testid="member-invite-back-copy" @click="copyBack">{{ S.common.copy }}</button></div>
         </template>
         <div v-else class="menu-actions"><button type="button" :disabled="busy" data-testid="member-invite-back-make" @click="inviteBack">{{ S.people.inviteBackButton }}</button></div>
+        <template v-if="newIdentities.length">
+          <p class="menu-facts">{{ S.people.givePlaceAbout(nameOf(m.p)) }}</p>
+          <div class="member-place-row" data-testid="member-place">
+            <select v-model="nextChosen" :aria-label="S.people.givePlaceTo" :disabled="busy" data-testid="member-place-next">
+              <option value="" disabled>{{ S.people.givePlaceChoose }}</option>
+              <option v-for="p in newIdentities" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+            <button type="button" :disabled="busy || !nextChosen" data-testid="member-place-give" @click="givePlace">{{ S.people.givePlaceButton }}</button>
+          </div>
+        </template>
       </details>
+
+      <details v-if="m.kind === 'person' && ownerLost" class="member-place" data-testid="member-owner-lost">
+        <summary class="menu-subhead">{{ S.people.inviteBack }}</summary>
+        <p class="menu-facts">{{ S.people.ownerLost(nameOf(m.p)) }}</p>
+        <div class="menu-actions"><button type="button" data-testid="member-claim" @click="claiming = true">{{ S.claim.open }}</button></div>
+      </details>
+      <ClaimOwnershipDialog v-if="claiming" :api="api" :workspace="workspaceName ?? ''" @cancel="claiming = false" @claimed="claiming = false; emit('back')" />
 
       <div v-if="mayRemove || mayBlockServer" class="member-remove">
         <template v-if="mayRemove">
@@ -290,7 +301,11 @@ async function rename(current: string) {
       </div>
       <ErrorBanner v-if="error" :error="error" inline />
     </section>
-    <p v-else-if="info" class="menu-facts" data-testid="member-gone">{{ S.people.gone }}</p>
+    <template v-else-if="info">
+      <p class="menu-facts" data-testid="member-gone">{{ S.people.gone }}</p>
+      <!-- Their place just given to their new identity (0752): what is left to carry over, said here as they go. -->
+      <p v-if="note" class="menu-facts" role="status" data-testid="device-note">{{ note }}</p>
+    </template>
   </div>
 </template>
 

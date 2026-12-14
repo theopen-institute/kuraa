@@ -257,7 +257,7 @@ export const settingsStrings = {
     recordCount: message('{count, plural, one {# record} other {# records}}', 'count'),
   }, 'diskUse'),
 
-  /** Settings › Host, beside Disk use (0745): past versions of large files kept on this device, or fetched when opened. */
+  /** Settings › Host, beside Disk use (0756): past versions of large files kept on this device, or fetched when opened. */
   pastVersions: messages('core', {
     legend: 'Past versions of large files',
     hint: 'Earlier versions of files of 1 MB or more, such as PDFs and pictures. Fetched when opened, this device keeps only those a server that keeps the whole history has shown it holds, and fetches one back when you open it. Your files as they are now, and the history itself, always stay here.',
@@ -287,6 +287,8 @@ export const settingsStrings = {
     recordsFast: message('{day, plural, one {# record was} other {# records were}} made in the last day, more than in the whole week before ({week}). Records are kept for good and copied to every device, so this is worth looking into.', 'day', 'week'),
     repeats: message('{count, plural, one {# record is} other {# records are}} in the order more than once. This is a fault in Kuraa, not anything you did, and worth reporting.', 'count'),
     see: 'See People',
+    notCarried: message('Not brought up to this version of Kuraa: {what} ({why}). It is tried again each time the workspace opens.', 'what', 'why'),
+    carried: message('Brought up to this version of Kuraa since it started: {what}.', 'what'),
   }, 'health'),
 
   /** Settings › Workspace, How it is kept (0744): what the workspace is made of, layer by layer, counted. */

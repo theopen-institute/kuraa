@@ -29,6 +29,18 @@ export interface KeyRow {
  */
 export const addedBefore = (k: { thisComputer: boolean; held?: boolean; stated?: boolean }): boolean => !k.thisComputer && !k.held && k.stated === false;
 
+/**
+ * The device keeping your identity, by its signing key (0454): this one where it has the key, else the one your settings
+ * name (`said`, written by the holder). Your settings naming this device while it has not the key (0748: written when it
+ * had it, and not yet told where it went, or the key gone from its key store) name no one: `goneHere` then, and the key
+ * not known.
+ */
+export function identityHolder(o: { keyHere: boolean; signing: string; said: string | null }): { key: string | null; goneHere: boolean } {
+  if (o.keyHere) return { key: o.signing, goneHere: false };
+  if (o.said !== null && o.said === o.signing) return { key: null, goneHere: true };
+  return { key: o.said, goneHere: false };
+}
+
 /** A browser signing in through a server device: its key, its whole name, and its name within the server device's row (without the server). */
 export interface BrowserRow {
   key: string;

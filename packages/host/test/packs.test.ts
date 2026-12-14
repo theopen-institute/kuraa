@@ -45,7 +45,7 @@ function repo(): string {
   return dir;
 }
 
-/** A version let go of, as a device does (0745): its loose object taken away. */
+/** A version let go of, as a device does (0756): its loose object taken away. */
 function letGo(dir: string, oid: string): void {
   const at = join(dir, '.git', 'objects', oid.slice(0, 2), oid.slice(2));
   expect(existsSync(at)).toBe(true);
@@ -199,7 +199,7 @@ for (const [serverKind, server] of kinds) {
         expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
       });
 
-      it.skipIf(serverKind !== 'libgit2')('sends a file changed whole where the version it changed is not on this device (0745)', async () => {
+      it.skipIf(serverKind !== 'libgit2')('sends a file changed whole where the version it changed is not on this device (0756)', async () => {
         const a = repo();
         const words = Array.from({ length: 6000 }, () => randomBytes(4).toString('hex')).join(' ');
         commitFile(a, 'chapter.md', `${words}\n`);
@@ -216,7 +216,7 @@ for (const [serverKind, server] of kinds) {
         expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
       });
 
-      it('asks again for a pack with no change of a version it let go of, and takes that (0745)', async () => {
+      it('asks again for a pack with no change of a version it let go of, and takes that (0756)', async () => {
         const a = repo();
         const words = Array.from({ length: 6000 }, () => randomBytes(4).toString('hex')).join(' ');
         commitFile(a, 'chapter.md', `${words}\n`);

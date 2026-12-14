@@ -622,7 +622,7 @@ describe('a hub', () => {
     expect(h.hub.hostOf('thesis')!.host.budget.budget()).toEqual({ battery: 'spend', data: 'spend', online: true });
   });
 
-  it('keeps past versions as its owner chooses, at once and apart from the settings that open workspaces again (0745)', async () => {
+  it('keeps past versions as its owner chooses, at once and apart from the settings that open workspaces again (0756)', async () => {
     const root = temp('kuraa-hub-past-');
     const settings = join(temp('kuraa-hub-past-settings-'), 'settings.json');
     const h = await startHub({ root, settings: new SettingsStore(settings), hosts: { timings: FAST } });

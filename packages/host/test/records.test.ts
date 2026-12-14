@@ -8,7 +8,10 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink } from '../src/peers/invite.js';
-import { judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Standing } from '../src/peers/records.js';
+import { judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, xwingKeyMessage, type Standing } from '../src/peers/records.js';
+import { nameXwing, readXwingStatement, xwingWord } from '../src/peers/xwingNamed.js';
+import { identitiesOf, whoOf } from '../src/peers/who.js';
+import { xwingMake } from '../src/signerCore.js';
 import { createPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
 import { eventHash, identityId, incept, move, moveText, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { adoptLog, moveOffer } from '../src/peers/holder.js';
@@ -125,7 +128,7 @@ describe('records a device makes about itself', () => {
     const server = crypto.keyPair();
     const boIdentity = identity();
     const mallory = crypto.keyPair();
-    const named = (signer: { secretKey: Buffer }, o: { keyName?: string; server?: string; keyNameProof?: string } = {}) => {
+    const named = (signer: { publicKey: Buffer; secretKey: Buffer }, o: { keyName?: string; server?: string; keyNameProof?: string } = {}) => {
       const v = vouchFor(ws.id, browser, boIdentity, 'Bo', undefined, null);
       const { sig: _sig, by: _by, v: _v, ...body } = v;
       return signRecord({ ...body, keyName: 'Safari, on example.org', server: hex(server), keyNameProof: sign(keyNameMessage(hex(browser), boIdentity.id, 'Safari, on example.org', hex(server)), signer, 'identity'), ...o }, bo);
@@ -232,6 +235,43 @@ describe('records a device makes about itself', () => {
     expect(await id.personOf(me)).toEqual({ key: made.id, name: 'Ada Lovelace' });
     expect((await id.records()).filter((r) => r.kind === 'vouch')).toHaveLength(1);
     expect((await id.records()).filter((r) => r.kind === 'key-event')).toHaveLength(1);
+  });
+
+  it('a device’s X-Wing key named by its identity, with the device’s own word for it, and only so (0755)', async () => {
+    const made = await createPerson('Ada', join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json'));
+    const { id } = repo();
+    await id.found();
+    const key = crypto.keyPair();
+    await id.signsWith(key);
+    await id.vouch(made, key, { box: BOX });
+    const k = hex(key);
+    const xwing = xwingMake().publicKey.toString('hex');
+    const named = nameXwing(made, k, xwing, xwingWord(key, xwing));
+    expect(readXwingStatement(named)).toEqual(named);
+    await id.xwingNamed(named);
+    await id.xwingNamed(named);
+    const records = await id.records();
+    const said = records.filter((r) => r.kind === 'xwing');
+    expect(said).toHaveLength(1);
+    expect(readRecord(said[0])).not.toBeNull();
+    expect(whoOf(records, identitiesOf(records)).xwings.get(k)).toBe(xwing);
+    expect(await id.xwingSaid(k, xwing)).toEqual(named);
+    // The identity names no X-Wing key its device did not say: another key's word, or none, is no statement.
+    const other = crypto.keyPair();
+    expect(() => nameXwing(made, k, xwing, xwingWord(other, xwing))).toThrow();
+    const { sig: _sig, by: _by, v: _v, at: _at, ...body } = said[0]!;
+    const forged = signRecord({ ...body, keyProof: crypto.sign(xwingKeyMessage(k, xwing), other.secretKey).toString('hex') }, bo);
+    expect(readRecord(forged)).toBeNull();
+    // A later statement is kept in its place; one by another identity’s key counts for nothing.
+    const xwing2 = xwingMake().publicKey.toString('hex');
+    await id.xwingNamed(nameXwing(made, k, xwing2, xwingWord(key, xwing2), named.n));
+    const after = await id.records();
+    expect(after.filter((r) => r.kind === 'xwing')).toHaveLength(1);
+    expect(whoOf(after, identitiesOf(after)).xwings.get(k)).toBe(xwing2);
+    const mallory = await createPerson('Mallory', join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json'));
+    await id.xwingNamed(nameXwing({ ...mallory, id: made.id }, k, xwing, xwingWord(key, xwing), named.n + 10));
+    const third = await id.records();
+    expect(whoOf(third, identitiesOf(third)).xwings.get(k)).toBe(xwing2);
   });
 
   it('an identity renamed (0292): its file keeps its keys, and every key of theirs goes by the latest name said for any', async () => {

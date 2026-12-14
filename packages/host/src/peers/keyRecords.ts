@@ -12,9 +12,11 @@ import { identityKeyOf, statementNumber, type Person, type Vouched } from './per
 import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import { ownWrapped, person0, type Who } from './who.js';
+import type { SigningKey } from '../signer.js';
+import { readXwingStatement, type XwingStatement } from './xwingNamed.js';
 
 /** What a record of a key made here carries besides its kind and subject (Identity.decide). */
-type Said = { held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; policyHeads?: string[]; lost?: true; writer?: string };
+type Said = { xwing?: string; held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; policyHeads?: string[]; lost?: true; writer?: string };
 
 /**
  * How a key is named (nameKey, 0550 and 0713) by the identity in hand: a statement anew for a key whose latest names its
@@ -56,7 +58,7 @@ export class KeyRecords {
    * Say, in this workspace, that this device's commits are signed with this key: its binding (0713), signed by the key.
    * Again where the key, the device's name or its log changes, or where the one said is from before bindings were numbered.
    */
-  async signsWith(key: KeyPair): Promise<void> {
+  async signsWith(key: SigningKey): Promise<void> {
     if (!(await this.ctx.workspace())) return;
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
     const name = await this.ctx.deviceName();
@@ -169,6 +171,28 @@ export class KeyRecords {
     // Marked held where the identity said so (0174: a server device approved from the app): the mark is in what it signed. As a
     // device, naming its box key, where it said so (0702), numbered where it is a statement (0713).
     await this.ctx.decide('vouch', k, { person: v.id, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: sign(vouchMessage(k, v.id, v.name, held, v.box), key, 'device'), ...(held ? { held: true as const } : {}), ...(v.box !== undefined ? { box: v.box } : {}), ...stated });
+  }
+
+  /**
+   * Say, in this workspace, a device's X-Wing key as its identity named it (0755): any of its person's devices may, and
+   * any member passes it on. Not where it has it, or a later statement by the same identity key.
+   */
+  async xwingNamed(s: XwingStatement): Promise<void> {
+    if (!(await this.ctx.workspace())) return;
+    const theirs = (await this.ctx.records()).filter((r) => r.kind === 'xwing' && r.person === s.person && r.personKey === s.personKey && r.subject === s.key);
+    if (theirs.some((r) => r.proof === s.proof || (r.n ?? 0) >= s.n)) return;
+    await this.ctx.decide('xwing', s.key, { person: s.person, personKey: s.personKey, proof: s.proof, keyProof: s.keyProof, xwing: s.xwing, n: s.n });
+  }
+
+  /** The latest statement this workspace has naming `xwing` for `key` (0755), by any identity key; null where none. */
+  async xwingSaid(key: string, xwing: string): Promise<XwingStatement | null> {
+    if (!(await this.ctx.workspace())) return null;
+    let best: XwingStatement | null = null;
+    for (const r of await this.ctx.records()) {
+      if (r.kind !== 'xwing' || r.subject !== key || r.xwing !== xwing || (best && best.personKey === r.personKey && best.n >= r.n!)) continue;
+      best = readXwingStatement({ key, person: r.person, personKey: r.personKey, xwing, keyProof: r.keyProof, proof: r.proof, n: r.n }) ?? best;
+    }
+    return best;
   }
 
   /**

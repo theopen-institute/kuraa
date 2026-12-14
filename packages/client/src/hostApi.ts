@@ -8,7 +8,7 @@ import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
 import type { PairingOffer, PairingState } from './hubApi.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -210,6 +210,14 @@ export class HostApi {
   /** Who reads a file: everyone in the workspace (null), or an audience (people's IDs, `group:<name>`, `admins`) (0066). */
   setAudience(path: string, audience: string[] | null) { return this.json<FileAccess>('/api/audience', { method: 'POST', body: JSON.stringify({ path, audience }) }); }
   /** Say who may change a path (people's IDs, `group:<name>`, `admins`); none takes the rule away. */
+  /** Yes, as a reader of a file in a sealed workspace, to whom its audience proposes (0073, step 2b). */
+  agreeToReaders(path: string) { return this.json<FileAccess>('/api/audience/agree', { method: 'POST', body: JSON.stringify({ path }) }); }
+  /** No, as a reader of a file in a sealed workspace, to whom its audience proposes (0073, step 5). */
+  declineReaders(path: string) { return this.json<FileAccess>('/api/audience/decline', { method: 'POST', body: JSON.stringify({ path }) }); }
+  /** Seal the workspace (0073, *Decided* 15): the owner's, for good. */
+  sealWorkspace() { return this.json<{ sealed: true }>('/api/workspace/seal', { method: 'POST' }); }
+  /** Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's. */
+  setOwnerReads(on: boolean) { return this.json<{ ownerReads: boolean }>('/api/workspace/owner-reads', { method: 'POST', body: JSON.stringify({ on }) }); }
   setRule(path: string, by: string[]) { return this.json<RulesInfo>('/api/rules', { method: 'POST', body: JSON.stringify({ path, by }) }); }
   /** Put someone in a group as admin or member, or take them out (null). */
   setGroupRole(group: string, who: string, role: 'admin' | 'member' | null) { return this.json<RulesInfo>(`/api/groups/${encodeURIComponent(group)}`, { method: 'POST', body: JSON.stringify({ who, role }) }); }
@@ -253,7 +261,10 @@ export class HostApi {
    * Found the workspace again (0688): in its owner's place, who lost their identity; or alone (0138, 0740), out of it
    * with no way back in or beginning it again as its owner (0712), a workspace of your own. This copy the one founded.
    */
-  foundAgain() { return this.json<{ ok: boolean }>('/api/peers/found-again', { method: 'POST' }); }
+  /** Claim ownership (0753): a fork of this copy, you its owner; `reclaims`, you say you are its owner under a new identity. */
+  /** What claiming ownership here would do (0753), for its dialog. */
+  claimPlan() { return this.json<ClaimPlan>('/api/peers/claim'); }
+  fork(o: { reclaims?: boolean; offer?: boolean } = {}) { return this.json<{ ok: boolean }>('/api/peers/fork', { method: 'POST', body: JSON.stringify(o) }); }
   /** What People proposes (0702, H5) done: spaces carried over, places given back. */
   acceptProposals() { return this.json<PeopleInfo>('/api/peers/proposals', { method: 'POST' }); }
   settleAgain() { return this.json<{ ok: boolean }>('/api/peers/settle-again', { method: 'POST' }); }
@@ -292,8 +303,9 @@ export class HostApi {
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
   /** You on this computer, through the host; null where it is not the host's to manage (one open to the network). */
   person() { return this.json<{ person: PersonInfo | null }>('/api/person').then((r) => r.person); }
+  /** What this device signed (0743, step 5); null where its signer keeps no list. */
+  personSigned() { return this.json<{ signed: SignedLogInfo | null }>('/api/person/signed').then((r) => r.signed); }
   revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
-  personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
   personAgainHere() { return this.json('/api/person/again/here', { method: 'POST', body: '{}' }); }
   createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
   /** The device showing these words, asking to be yours (0454): what it is called and its key, for you to answer (0473 W4). */
@@ -326,6 +338,8 @@ export class HostApi {
   recoverySaved() { return this.json('/api/person/recovery/saved', { method: 'POST' }); }
   /** No recovery key to renew your identity with (0736): asked no more. */
   renewDeclined() { return this.json('/api/person/renew/declined', { method: 'POST' }); }
+  /** The lost identity this one took the place of here (0752), or null. */
+  succeeds() { return this.json<{ succeeds: SucceedsInfo | null }>('/api/person/succeeds').then((r) => r.succeeds); }
   previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[]; suggested?: string[]; vouched?: { key: string; by: string; at: number }[]; revoked?: { key: string; names: string[] }[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }
   recover(line: string, keep: string[], undo: string[] = []) { return this.json('/api/person/recover', { method: 'POST', body: JSON.stringify({ line, keep, undo }) }); }
   /** The credentials kept here, by component and account (0454): never the credential itself. */

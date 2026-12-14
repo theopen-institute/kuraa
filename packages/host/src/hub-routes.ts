@@ -18,6 +18,7 @@ import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origin
 import { serveRenderTool } from './render-page.js';
 import { serveComponentFile } from './component-packages.js';
 import { identityAct, type PersonKeys } from './peers/person.js';
+import { decodeLink, type InviteLink } from './peers/invite.js';
 import type { YouKeeper } from './youStore.js';
 import type { YourServers } from './yourServers.js';
 import type { ServerSettingsChange } from './peers/serverAdd.js';
@@ -67,7 +68,8 @@ export interface HubOwn {
   shown(w: HubWorkspace): ShownWorkspace;
   deviceServers(): Promise<unknown>;
   keysHere(): Promise<unknown>;
-  signInAgain(line: string): Promise<unknown>;
+  signInAgain(line: string, o?: { keep?: readonly string[]; undo?: readonly string[] }): Promise<unknown>;
+  signInPreview(line: string): Promise<unknown>;
   log(m: string): void;
   gate(): RequestGate;
   pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void;
@@ -223,10 +225,18 @@ const peopleRoutes: HubRoute[] = [
     });
     return send(c.res, 200, await c.own.keysHere());
   }),
+  // Signing in again with a recovery key where your keys were deleted (0402, 0753): the keys to keep shown first, as at
+  // every door that recovers (preview), then kept as chosen (`keep`, `undo`), else those suggested.
+  route('POST', '/hub/api/people/sign-in/preview', 'owner', async (c) => {
+    if (!peopleOr404(c)) return;
+    const { line } = await readChecked(c.req, z.object({ line: z.string().trim().min(1) }, { error: 'Your recovery key (line)' }));
+    return send(c.res, 200, await c.own.signInPreview(line));
+  }),
   route('POST', '/hub/api/people/sign-in', 'owner', async (c) => {
     if (!peopleOr404(c)) return;
-    const { line } = await readChecked(c.req, z.object({ line: z.string().trim().min(1) }, { error: 'The words your other device shows, your identity’s line, or your recovery key (line)' }));
-    return send(c.res, 200, await c.own.signInAgain(line));
+    const key = z.string().regex(/^[0-9a-f]{64}$/);
+    const { line, keep, undo } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), keep: z.array(key).optional(), undo: z.array(key).optional() }, { error: 'Your recovery key (line), and the keys to keep as yours (keep, undo)' }));
+    return send(c.res, 200, await c.own.signInAgain(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }));
   }),
   route('POST', '/hub/api/people/forget', 'owner', async (c) => {
     const people = peopleOr404(c);
@@ -242,7 +252,8 @@ const peopleRoutes: HubRoute[] = [
     const { hub, own, req, res } = c;
     const people = peopleOr404(c);
     if (!people) return;
-    const b = await readChecked(req, z.object({ folder: z.string().nullable(), remove: z.boolean().optional(), force: z.boolean().optional(), deleteKeys: z.boolean().optional() }, { error: 'Whose folder to switch to (folder), or null to sign out; whether to remove your workspaces (remove) and your keys (deleteKeys) from this device' }));
+    const b = await readChecked(req, z.object({ folder: z.string().nullable(), remove: z.boolean().optional(), force: z.boolean().optional(), deleteKeys: z.boolean().optional(), succeed: z.boolean().optional() }, { error: 'Whose folder to switch to (folder), or null to sign out; whether to remove your workspaces (remove) and your keys (deleteKeys) from this device; or (succeed) to make a new identity in your place, all kept' }));
+    if (b.succeed && (b.folder !== null || b.remove || b.deleteKeys)) return send(res, 400, { error: 'A new identity in your place is made as you sign out, keeping everything of yours here' });
     const folder = b.folder;
     if (folder !== null && !(await people.list()).some((p) => p.folder === folder)) return send(res, 404, { error: 'No one by that folder is kept on this device' });
     // Your workspaces removed as you go only once their work is held elsewhere, unless you say so again (force).
@@ -253,9 +264,10 @@ const peopleRoutes: HubRoute[] = [
     // Your keys deleted: this device's key revoked by your identity first, as you ask, your presence asked where the key
     // store keeps it (0578); declined, nothing is done.
     const holder = b.deleteKeys ? await own.keys().readPerson() : null;
-    const revocation = holder?.inStore ? await identityAct('sign out and delete your keys from this device', () => own.keys().ownRevocation()) : null;
+    const ownKey = holder?.inStore ? (await own.keys().signingKey()).publicKey.toString('hex') : null;
+    const revocation = holder?.inStore && ownKey ? await identityAct('sign out and delete your keys from this device', () => own.keys().ownRevocation(), { t: 'remove', name: 'this device', key: ownKey }) : null;
     // Answered first: the switch closes this hub, and the page waits for the next and loads again.
-    res.once('finish', () => void people.switchTo(folder, { remove: b.remove === true, deleteKeys: b.deleteKeys === true, ...(revocation ? { revocation } : {}) }).catch((e: Error) => own.log(`could not switch: ${e.message}`)));
+    res.once('finish', () => void people.switchTo(folder, { remove: b.remove === true, deleteKeys: b.deleteKeys === true, ...(revocation ? { revocation } : {}), ...(b.succeed ? { succeed: true } : {}) }).catch((e: Error) => own.log(`could not switch: ${e.message}`)));
     return send(res, 202, { ok: true });
   }),
   // Anything else of theirs: the owner's still, and no route (said once it is known there are people here).
@@ -272,7 +284,7 @@ const deviceRoutes: HubRoute[] = [
   // What the workspaces here take on the disk (0742): the owner's, as their folders are (0047).
   route('GET', '/hub/api/disk', 'owner', async ({ hub, res }) => send(res, 200, await hub.diskUse())),
   route('PUT', '/hub/api/saving', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setSaveChoices(await readChecked(req, z.unknown())))),
-  // Past versions of large files (0745): kept here or fetched when opened, the owner's, as the folders are.
+  // Past versions of large files (0756): kept here or fetched when opened, the owner's, as the folders are.
   route('GET', '/hub/api/past-versions', 'owner', async ({ hub, res }) => send(res, 200, await hub.pastVersions())),
   route('PUT', '/hub/api/past-versions', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setPastVersions(await readChecked(req, z.unknown())))),
   // The features for you and for this device, with no workspace open (0417 §10); this device's choices of its own.
@@ -316,6 +328,20 @@ const ownerRoutes: HubRoute[] = [
   route('GET', '/hub/api/acknowledgments', 'token', async ({ hub, res }) => send(res, 200, { acknowledgments: await hub.acknowledgments() })),
   route('PUT', '/hub/api/settings', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.saveSettings(await readBody(req)))),
   // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them.
+  // What an invite link says before anyone joins by it (0073, step 5): who made it, and how its workspace is read
+  // (`open`: not sealed, the owner and its servers reading everything). Null where it is no link.
+  route('POST', '/hub/api/invite-about', 'owner', async ({ req, res }) => {
+    const text = ((await readBody(req)) as { invitation?: unknown } | null)?.invitation;
+    const read = (): InviteLink | null => {
+      try {
+        return typeof text === 'string' ? decodeLink(text) : null;
+      } catch {
+        return null;
+      }
+    };
+    const l = read();
+    send(res, 200, l ? { by: l.issuer.name, reading: l.reading ?? 'open' } : null);
+  }),
   route('GET', '/hub/api/backup-offers', 'owner', async ({ hub, res }) => send(res, 200, { offers: await hub.backupOffers() })),
   // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
   route('POST', '/hub/api/components', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path))),

@@ -474,6 +474,12 @@ describe('one hub on a device', () => {
       expect(((await wrong.json()) as { error: string }).error).toMatch(/Bo’s keys, not Ada’s/);
       expect(existsSync(people.personFileOf(adaF))).toBe(false);
 
+      // What it would keep shown first, as at every door that recovers (0753); this device's old key never among it.
+      const preview = await api('/hub/api/people/sign-in/preview', { line: recovery });
+      expect(preview.status).toBe(200);
+      const chosen = (await preview.json()) as { id: string; name: string; keys: string[] };
+      expect(chosen).toMatchObject({ id: ada.id, name: 'Ada' });
+      expect(chosen.keys).not.toContain(before);
       // Her recovery key: her identity here again, a new key for this device, the old one's revocation kept to be said.
       const back = await api('/hub/api/people/sign-in', { line: recovery });
       expect(back.status).toBe(200);

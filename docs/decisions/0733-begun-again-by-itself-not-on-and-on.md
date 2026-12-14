@@ -4,6 +4,10 @@ area: sync
 ---
 # 0733 · Begun again by itself, not on and on
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0745](0745-what-kuraa-writes-by-itself.md).
+<!-- /made -->
+
 Interprets [0504](0504-the-policy-settled.md)'s step 4, settling begun again by the owner's device by itself where most
 of those it counts on are out; follows [0731](0731-a-device-on-another-log-is-not-out.md).
 

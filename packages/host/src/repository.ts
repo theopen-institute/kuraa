@@ -374,7 +374,7 @@ export interface Repository {
    * `takePack` writes into the pack as it takes it: 0073's spike). Each `have` must be here, and wholly there. Written
    * to `file` as it is made, never whole in memory (a server sends a first copy of a large workspace so); how many
    * bytes it has. `thin: false`: no delta of a version the receiver has, each sent whole or as a delta of one in the
-   * pack, for a receiver that let go of the version a delta would name (0745).
+   * pack, for a receiver that let go of the version a delta would name (0756).
    */
   writePack(want: string[], have: string[], file: string, o?: { thin?: boolean }): Promise<number>;
   /** A pack taken in as it comes: its objects stored and indexed, not checked (the caller checks what it reaches). */
@@ -387,7 +387,7 @@ export interface Repository {
    */
   tidy(): Promise<boolean>;
   /**
-   * Past versions let go of (0745): taken out of the history's objects, loose and packed, and nothing else with them
+   * Past versions let go of (0756): taken out of the history's objects, loose and packed, and nothing else with them
    * (housekeeping.ts, `dropObjects`); how many are no longer here. Only versions a whole copy has confirmed, put in the
    * device's list first (letGo.ts).
    */

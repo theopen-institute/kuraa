@@ -5,7 +5,7 @@
 //
 //   asking:   a frame { want: ref prefixes, have: commits it has, thin?: false }; it keeps its end open until it has
 //             read all, then closes the stream (closed first by the serving end, what was not yet read would be lost).
-//             `thin: false` (0745): no delta of a version it has, asked again by a device that let go of the one a
+//             `thin: false` (0756): no delta of a version it has, asked again by a device that let go of the one a
 //             thin pack named (its indexer refuses the pack, keeping nothing of it)
 //   serving:  a frame { refs: name → commit, those of the prefixes it may give that person; size }, then the pack
 //
@@ -241,7 +241,7 @@ export interface PackFetch {
   idleMs?: number;
   /** How it goes, said as it goes. */
   onProgress?(said: string): void;
-  /** No delta of a version this device has (0745: asked again where it let go of the one a thin pack named). */
+  /** No delta of a version this device has (0756: asked again where it let go of the one a thin pack named). */
   thin?: false;
 }
 
@@ -294,7 +294,7 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
         try {
           await held.repo.takePack(progress(reader.bytes(size)));
         } catch (e) {
-          // A thin pack whose delta names a version this device let go of (0745): refused whole, and to be asked again
+          // A thin pack whose delta names a version this device let go of (0756): refused whole, and to be asked again
           // with none (fetchPack's caller does, once).
           if (have.length && o.thin !== false && /delta|base/i.test((e as Error).message)) return { ok: false, said: (e as Error).message, thinRefused: true };
           throw e;

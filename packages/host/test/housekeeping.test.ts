@@ -160,7 +160,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect(everything(dir)).toEqual(before);
   });
 
-  it('takes away past versions let go of, loose and packed, and nothing else with them (0745)', async () => {
+  it('takes away past versions let go of, loose and packed, and nothing else with them (0756)', async () => {
     const { dir, objects, repo } = repository();
     const version = () => {
       writeFileSync(join(dir, 'paper.pdf'), randomBytes(20_000));
@@ -187,7 +187,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect(await repo.dropVersions([first, second])).toBe(0);
   });
 
-  it('leaves a kept pack as it is, and says that what it holds is still here (0745)', async () => {
+  it('leaves a kept pack as it is, and says that what it holds is still here (0756)', async () => {
     const { dir, objects, repo } = repository();
     writeFileSync(join(dir, 'paper.pdf'), randomBytes(20_000));
     git(dir, 'add', '-A');

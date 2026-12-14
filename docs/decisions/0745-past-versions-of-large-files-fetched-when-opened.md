@@ -184,7 +184,9 @@ default everywhere. Where a workspace has no whole copy, the setting says so for
    no whole copy reached, or what is being fetched back. *Kept on this device* is the default until the default is
    decided (*Not decided*).
 8. **Sealed spaces**: carriers as whole copies, a fetch through a snapshot's blocks (*Not decided*), and snapshots only
-   from whole histories. Built with 0073's steps.
+   from whole histories. Built with 0073's steps. *Snapshots only from whole histories built* (`sealedPacks.ts`): a
+   device whose list is there writes no snapshot, its packs building on the last, and leaves a log's first pack to
+   another. Not tried by a test: no device lets go in a sealed workspace until a carrier is its whole copy.
 
 ## Not decided
 

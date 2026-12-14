@@ -26,7 +26,9 @@
 // Hypercore leaves before each block, the epoch's name (32 bytes), a random nonce (24) and XChaCha20-Poly1305's tag
 // (16); the log's key and the block's index its associated data, so a block opens only where it was written. A carrier
 // (step 4) keeps the blocks as they are, padding and all, and opens none.
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
+import { letGoFile } from '../letGo.js';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
@@ -371,9 +373,16 @@ export class SealedPacks {
     const binding = before?.binding ?? { space, core: '', by: '', sig: '' };
     const { core, sealing } = await this.core(binding, true);
     if (!before) Object.assign(binding, bindLog(this.ctx.workspace(), space, core.key!.toString('hex'), me));
-    // A snapshot where the log has none (its first pack), or the packs since the last come to as much as it.
+    // A snapshot where the log has none (its first pack), or the packs since the last come to as much as it. Never from
+    // a device that let go of past versions (0745, *Whole copies* 7): a snapshot is a whole history, and a log clears
+    // its older packs once one is written. Its packs build on the last, as ever; a log's first is for another to write.
     const newest = before?.snapshots?.at(-1);
-    const snapshot = !newest || (before?.since ?? 0) >= (newest.bytes ?? 0);
+    const letGo = existsSync(letGoFile(await git.gitDir()));
+    if (letGo && !newest) {
+      this.ctx.log(`peers: a space's first pack not sealed here: this device let go of past versions, and a first pack holds the whole history`);
+      return;
+    }
+    const snapshot = !letGo && (!newest || (before?.since ?? 0) >= (newest.bytes ?? 0));
     // Built on what the last pack carried, of it what is still here (a branch taken away and its commits gone: not).
     const builds: string[] = [];
     if (!snapshot) for (const oid of new Set(Object.values(before?.refs ?? {}))) if (await git.has(oid)) builds.push(oid);

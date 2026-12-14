@@ -55,6 +55,11 @@ export interface PersonScope {
    */
   accountServer?(): void;
   /**
+   * A server made one of your devices by its address (0702) kept among your servers, as one (0073, step 4b): for each
+   * computer of yours to ask it to open while you are away. None on a host on its own.
+   */
+  keepServerDevice?(line: { name: string; key: string; at: string }): Promise<void>;
+  /**
    * The server keeping your identity, by name, where it gives you this workspace (its own id) to keep (0698): not left
    * from your app while it keeps your identity. Null where none does.
    */

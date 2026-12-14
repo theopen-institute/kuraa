@@ -2054,6 +2054,22 @@ export class Hub {
   }
 
   /**
+   * The box keys of a person's devices, as their identity named them in its statements (0702), in the workspaces here:
+   * those a server device seals its vault key to, for an ask from a device of theirs (0073, step 4b).
+   */
+  async boxesOf(person: string): Promise<string[]> {
+    await this.opened();
+    const out = new Set<string>();
+    for (const e of this.entries) {
+      const node = this.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      const boxes = (await node.identity.sealing().catch(() => null))?.people.get(person)?.boxes ?? [];
+      for (const b of boxes) out.add(b);
+    }
+    return [...out];
+  }
+
+  /**
    * An identity's log as the workspaces here know it, the longest of them (0453, C1: what an approval's log may not
    * fall short of); null where none knows it.
    */

@@ -38,6 +38,10 @@ export interface ServerDeviceMaking {
   /** The key it would sign with as theirs, and its box key (0702: named in their statement for it as a device). */
   keyFor(person: string): Promise<{ key: string; box: string }>;
   make(person: CheckedIdentity, vouched: unknown, you: unknown): Promise<{ link: string; expires: number }>;
+  /** Its key as sealed to a device of their person's, by its box key (0073, step 4b). */
+  vaultFor(person: string, box: string): Promise<string | null>;
+  /** Their server device opened for a while, by its key as a device of theirs opened it (0073, step 4b). */
+  openFor(person: string, vault: Buffer): Promise<{ until: number }>;
 }
 
 export interface PairedOptions {
@@ -281,6 +285,7 @@ export class Paired {
     }
     const role = this.people.roleOf(me.id);
     if (r.t === 'device-key' || r.t === 'device') return this.device(r, me, role);
+    if (r.t === 'device-vault' || r.t === 'device-open') return this.openDevice(r, me);
     if (r.t !== 'add') return this.answerAs(r, me, role);
     if (!r.link.trim().startsWith('kuraa-invite:')) return role ? { t: 'refused', message: 'that is not an invite link' } : { t: 'refused', message: NO_ROLE };
     const as = role ?? (await this.byAccount(r.link.trim(), me));
@@ -336,6 +341,25 @@ export class Paired {
       const made = await d.make(me, r.vouched, r.you);
       this.o.log?.(`people: ${me.name} made this server one of their devices`);
       return { t: 'device', ...made };
+    } catch (e) {
+      return { t: 'refused', message: (e as Error).message };
+    }
+  }
+
+  /**
+   * Your server device opened by a device of yours (0073, step 4b; its Decided, 7): its key as sealed to that device's box
+   * key, which the device opens; then given back, for the server device to start with for a while. From a device alone,
+   * which its vouch names a box key for: the identity's own key names none.
+   */
+  private async openDevice(r: Extract<AddRequest, { t: 'device-vault' | 'device-open' }>, me: CheckedIdentity): Promise<AddAnswer> {
+    const d = this.o.devices?.();
+    if (!d) return { t: 'refused', message: 'this server serves no browsers: it keeps no devices of yours' };
+    if (!me.device?.box) return { t: 'refused', message: 'ask from a device of yours whose box key your identity names' };
+    try {
+      if (r.t === 'device-vault') return { t: 'device-vault', vault: await d.vaultFor(me.id, me.device.box) };
+      const opened = await d.openFor(me.id, Buffer.from(r.vault, 'hex'));
+      this.o.log?.(`people: ${me.name}'s server device opened by a device of theirs`);
+      return { t: 'device-open', ...opened };
     } catch (e) {
       return { t: 'refused', message: (e as Error).message };
     }

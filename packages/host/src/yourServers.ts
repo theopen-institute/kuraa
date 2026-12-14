@@ -37,6 +37,9 @@ export function serversKey(person: { secretKey: Buffer }): Buffer {
   return hkdf('sha256', person.secretKey, 'kuraa-your-servers', 'seal/1', 32);
 }
 
+/** A server kept only as one of your devices (0073, step 4b): no role there, keeping nothing of yours. Not shown among your servers. */
+const deviceOnly = (s: YourServer): boolean => !!s.device && !s.role && !s.account;
+
 /** A server's entry, as sealed. */
 export interface YourServer extends ServerLine {
   /** Whether a new workspace made on a computer of yours is offered to it, ticked (on when paired). */
@@ -60,6 +63,11 @@ export interface YourServer extends ServerLine {
   joined?: string[];
   /** The workspaces it gives you to keep (0698), as it last said: not left from your app. */
   kept?: string[];
+  /**
+   * It is one of your devices (0702): kept so that each computer of yours can ask it to open while you are away (0073,
+   * step 4b). One you have no role on and that keeps nothing of yours is not shown among your servers.
+   */
+  device?: true;
   /** What it sets for you (0699), as it last said: laid over your settings while it keeps your identity. */
   sets?: SetForYou;
 }
@@ -139,7 +147,7 @@ export function openServer(keys: Buffer | readonly Buffer[], serverKey: string, 
   // A claim is used once, as it is paired: never kept. (A pairing, 0442's, checkLine leaves out.)
   const { claim, ...kept } = line;
   void claim;
-  return { ...kept, newWorkspaces: v.newWorkspaces !== false, paired: typeof v.paired === 'number' ? v.paired : 0, ...(v.role === 'owner' || v.role === 'admin' ? { role: v.role } : {}), ...(typeof v.recovered === 'number' && v.recovered > 0 ? { recovered: v.recovered } : {}), ...(v.account === true ? { account: true as const } : {}), ...(v.keeps === true ? { keeps: true as const } : {}), ...(Array.isArray(v.handed) ? { handed: ids(v.handed) } : {}), ...(Array.isArray(v.joined) ? { joined: ids(v.joined) } : {}), ...(Array.isArray(v.kept) ? { kept: ids(v.kept) } : {}), ...(setsOf(v.sets) ? { sets: setsOf(v.sets)! } : {}), ...(o!.by > 0 ? { stale: true as const } : {}) };
+  return { ...kept, newWorkspaces: v.newWorkspaces !== false, paired: typeof v.paired === 'number' ? v.paired : 0, ...(v.role === 'owner' || v.role === 'admin' ? { role: v.role } : {}), ...(typeof v.recovered === 'number' && v.recovered > 0 ? { recovered: v.recovered } : {}), ...(v.account === true ? { account: true as const } : {}), ...(v.keeps === true ? { keeps: true as const } : {}), ...(v.device === true ? { device: true as const } : {}), ...(Array.isArray(v.handed) ? { handed: ids(v.handed) } : {}), ...(Array.isArray(v.joined) ? { joined: ids(v.joined) } : {}), ...(Array.isArray(v.kept) ? { kept: ids(v.kept) } : {}), ...(setsOf(v.sets) ? { sets: setsOf(v.sets)! } : {}), ...(o!.by > 0 ? { stale: true as const } : {}) };
 }
 
 export const sealServer = (key: Buffer, s: YourServer) => seal(key, s, serverSetting(s.key));
@@ -284,7 +292,8 @@ export class YourServers {
       // off; 0638: its settings changed, a workspace let go of): as it, its key read for the act (0578); anything else as
       // this device, where its key is not in hand.
       const identity = identityOnly(request, person.id);
-      const a = await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: await this.signer(person, identity), ...(ms ? { ms } : {}) });
+      const device = request.t === 'device-vault' || request.t === 'device-open';
+      const a = await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: await this.signer(person, identity, device), ...(ms ? { ms } : {}) });
       const at = Date.now();
       this.heard.set(s.at, { at });
       // Its name as it says it now (0645), where it says one this app takes as a name.
@@ -333,7 +342,22 @@ export class YourServers {
    * Who asks: your identity where its secret is in hand, else this device as vouched for (0473 W1). `identity`: as your
    * identity, its key read from the key store for the act in hand, asking for your presence (0578), where it is kept there.
    */
-  private async signer(person: Person, identity = false): Promise<IdentitySigner> {
+  private async signer(person: Person, identity = false, device = false): Promise<IdentitySigner> {
+    // As this device itself, where the request is a device's (0073, step 4b: its box key named), its identity here or not.
+    if (device) {
+      let d = await this.o.device?.().catch(() => null);
+      // On the computer holding your identity, which keeps no vouch for itself: its word for this device's key and box
+      // key, said here (the server counts it while that key is your identity's).
+      if ((!d || !d.vouched.box) && person.secretKey) {
+        const { vouchFor } = await import('./peers/person.js');
+        const { boxKeys } = await import('./boxKey.js');
+        const signing = await this.o.keys.signingKey();
+        const box = (await boxKeys(this.o.keys.file)).publicKey.toString('hex');
+        d = { secretKey: signing.secretKey, vouched: vouchFor(person, signing.publicKey.toString('hex'), person.name, { box }) };
+      }
+      if (!d || d.vouched.id !== person.id || d.vouched.held || !d.vouched.box) throw new HttpError(409, 'This device has no box key your identity names: it cannot open your server device');
+      return { ...person, secretKey: null, device: d };
+    }
     if (person.secretKey) return person;
     if (identity && person.inStore) return (await import('./peers/person.js')).unlocked(person);
     const d = await this.o.device?.().catch(() => null);
@@ -357,7 +381,7 @@ export class YourServers {
 
   /** Your servers, as a page is shown them; null where your settings are not kept here. */
   async list(): Promise<ServerShown[] | null> {
-    return (await this.open())?.servers.map(shown) ?? null;
+    return (await this.open())?.servers.filter((s) => !deviceOnly(s)).map(shown) ?? null;
   }
 
   /**
@@ -412,6 +436,41 @@ export class YourServers {
     await o.store.changeServers({ [s.key]: sealServer(o.key, s) });
     if (!before?.account || !!before.keeps !== keeps) this.o.log(`your servers: ${s.name} keeps your identity${keeps ? ' and your workspaces (0697)' : ''}`);
     return s;
+  }
+
+  /**
+   * A server made one of your devices (0702): kept among yours, marked so, for each computer of yours to ask it to open
+   * while you are away (0073, step 4b). Not shown among your servers where you have no role there and it keeps nothing of
+   * yours. Not where your settings are not open here, or this computer waits for their key: null.
+   */
+  async keepDevice(line: ServerLine): Promise<YourServer | null> {
+    const o = await this.open();
+    if (!o?.key) return null;
+    const before = o.servers.find((x) => x.key === line.key);
+    if (before?.device && before.at === line.at) return before;
+    const s: YourServer = before ? { ...before, at: line.at, device: true } : { name: line.name, key: line.key, at: line.at, newWorkspaces: false, paired: Date.now(), device: true };
+    await o.store.changeServers({ [s.key]: sealServer(o.key, s) });
+    this.o.log(`your servers: ${s.name} is one of your devices, asked to open while you are away (0073)`);
+    return s;
+  }
+
+  /**
+   * Your server device on a server of yours opened by this device (0073, step 4b; its Decided, 7): the server device's key
+   * as sealed to this device's box key asked for, opened here, and given back for it to start with, for a while; until when.
+   */
+  async openDevice(serverKey: string): Promise<{ until: number }> {
+    const o = await this.opened();
+    const s = o.servers.find((x) => x.key === serverKey && x.device);
+    if (!s) throw new HttpError(404, 'No server of yours keeps a device of yours by that key');
+    const sealed = await this.ask(s, o.person, { t: 'device-vault' });
+    if (sealed.t !== 'device-vault') throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
+    if (!sealed.vault) throw new HttpError(409, `${s.name} keeps no key for this device yet: it seals one for each device of yours as your server device there next stops`);
+    const { boxKeys, openSealedTo } = await import('./boxKey.js');
+    const vault = openSealedTo(await boxKeys(this.o.keys.file), sealed.vault);
+    if (!vault) throw new HttpError(409, `${s.name} keeps a key for another box key of this device's: it seals one for this one as your server device there next stops`);
+    const a = await this.ask(s, o.person, { t: 'device-open', vault: vault.toString('hex') });
+    if (a.t !== 'device-open') throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
+    return { until: a.until };
   }
 
   /** A workspace it gives you (0698), its own id, joined or found in: not joined again. */
@@ -655,6 +714,7 @@ export class YourServers {
     return asYou(`make ${s.name} one of your devices`, async () => {
       const made = await deviceAsked((request) => this.ask(s, person, request), s.name, person, you);
       this.o.log(`your servers: ${s.name} made one of your devices`);
+      await this.keepDevice(s).catch((e: Error) => this.o.log(`your servers: ${s.name} not kept as one of your devices: ${e.message}`));
       return made;
     });
   }

@@ -1034,6 +1034,8 @@ const personRoutes: Route<PersonHere>[] = [
     const you = forServerDevice(await youSource(host));
     const made = await keys.identityAct(`make ${line.name} (${serverName(address)}) one of your devices`, async () => makeServerDevice(line, await keys.unlocked(p), you, bootstrapOf(host)));
     host.log(`${line.name} made one of your devices (0702)`);
+    // Kept among your servers, for each computer of yours to ask it to open while you are away (0073, step 4b).
+    await host.person.keepServerDevice?.(line).catch((e: Error) => host.log(`${line.name} not kept among your servers: ${e.message}`));
     send(res, 201, { ...made, name: line.name });
   }),
   // Your new name said by your identity (0578: renamed while its key is in the key store, 0292): asked for your presence.

@@ -123,6 +123,7 @@ export class HubPerson {
     youJoin: async (src) => this.p.you()?.join(src),
     deviceName: async () => (await this.p.deviceName()).name,
     accountServer: () => this.p.accountServer(),
+    keepServerDevice: async (line) => void (await this.p.servers()?.keepDevice(line)),
     keptBy: (workspace) => this.p.keptBy(workspace),
     ownedAlone: (id) => this.ownedAlone(id),
   };

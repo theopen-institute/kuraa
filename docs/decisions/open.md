@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-260 not decided and 386 left for later, in 290 records.
-259 not decided and 386 left for later, in 290 records.
+261 not decided and 386 left for later, in 291 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 67
@@ -17,10 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 80
-- [Identity, keys and permissions](#identity-keys-and-permissions): 55
 - [Sync, history and backups](#sync-history-and-backups): 79
-- [Identity, keys and permissions](#identity-keys-and-permissions): 54
+- [Identity, keys and permissions](#identity-keys-and-permissions): 56
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -1624,17 +1621,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Devices keeping the log only from the last rotation on: What came before a rotation is settled; a device that has followed it could keep the identity's state there and the events after.
 - The backup key's X-Wing half (0755, Later): where the log names it, a hash of its 1,216-byte public key, not the key, so that each rotation stays short.
 
+### [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md) A reader's key carried once its X-Wing key is named, and a key long awaited said
+
+*Not decided* ([Not decided](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md#not-decided)):
+
+- A device's X-Wing key named with the device: 0755 names a new device's key in the act that adds it, and the holder's own at once where its identity's key is in hand; other devices of a person wait for the holder's…
+
 ### [0778](0778-every-workspace-sealed-without-asking.md) Every workspace sealed without asking: new ones from their start, the others by their owner's device
 
 *Not decided* ([Not decided](0778-every-workspace-sealed-without-asking.md#not-decided)):
 
 - 0670 under load: Whether anything else of a device held back's work reaches it in a sealed workspace when devices are slow: the test that failed once, above, to be run under load with the peers' log before 0.33.
 - Your settings' store: It is founded unsealed still (`YouStore`, `unsealed`), as before: it has one reader, you, and no Permissions to seal it from, and servers that keep it for a browser may read it.
-### [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md) A reader's key carried once its X-Wing key is named, and a key long awaited said
-
-*Not decided* ([Not decided](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md#not-decided)):
-
-- A device's X-Wing key named with the device: 0755 names a new device's key in the act that adds it, and the holder's own at once where its identity's key is in hand; other devices of a person wait for the holder's…
 
 ## Hosts, hubs and servers
 

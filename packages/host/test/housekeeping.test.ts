@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
@@ -12,7 +12,7 @@ import { dropObjects, gather, indexIds, looseIds, packsIn } from '../src/houseke
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { rm } from 'node:fs/promises';
-import { letGoOfFiles, whenLetGo } from '../src/heldFiles.js';
+import { whenLetGo } from '../src/heldFiles.js';
 
 const lg = libgit();
 const dirs: string[] = [];
@@ -50,17 +50,6 @@ const everything = (dir: string) => git(dir, 'cat-file', '--batch-all-objects', 
 /** Many loose objects: blobs written by libgit2, until git's count of them (folder 17, times 256) is past `n`. */
 async function loose(repo: LibgitRepository, objects: string, n: number): Promise<void> {
   for (let i = 0; !existsSync(join(objects, '17')) || readdirSync(join(objects, '17')).length * 256 <= n; i++) await repo.writeBlob(`blob ${i}\n`);
-}
-
-/** A later round of letting go, the repository let go of first (collected), as a host's next is: what it took away. */
-async function laterRound(repo: LibgitRepository, ids: string[]): Promise<number> {
-  for (let i = 1; ; i++) {
-    repo.close();
-    await letGoOfFiles();
-    await new Promise((r) => setTimeout(r, 50 * i));
-    const n = await repo.dropVersions(ids);
-    if (n || i >= 10) return n;
-  }
 }
 
 describe.skipIf(!lg)('housekeeping without the git program', () => {
@@ -185,11 +174,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     const now = version();
     const [packed] = packsIn(objects);
     const before = everything(dir);
-    // On Windows the pack libgit2 read to write the new one is held open till collected: the loose one taken away
-    // now, the packed one by a later round, once the repository has let go of it (and not written again then).
-    const windows = process.platform === 'win32';
-    expect(await repo.dropVersions([first, second])).toBe(windows ? 1 : 2);
-    if (windows) expect(await laterRound(repo, [first])).toBe(1);
+    expect(await repo.dropVersions([first, second])).toBe(2);
     // Exactly those two gone; the pack that held the first written again without it.
     expect(everything(dir)).toEqual(before.filter((l) => !l.startsWith(first) && !l.startsWith(second)));
     expect(packsIn(objects).map((p) => p.name)).not.toContain(packed!.name);
@@ -219,6 +204,22 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect(packsIn(objects).map((p) => p.name)).not.toContain(old!.name);
     expect(everything(dir)).toEqual(before.filter((l) => !l.startsWith(paper)));
     void repo;
+  });
+
+  it('takes away the file of a pack whose index went, once left an hour (0756: held open on Windows)', () => {
+    const { objects } = repository();
+    const packDir = join(objects, 'pack');
+    mkdirSync(packDir, { recursive: true });
+    const left = join(packDir, 'pack-0123456789abcdef0123456789abcdef01234567.pack');
+    const fresh = join(packDir, 'pack-89abcdef0123456789abcdef0123456789abcdef.pack');
+    writeFileSync(left, 'PACK');
+    writeFileSync(fresh, 'PACK');
+    const hourAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(left, hourAgo, hourAgo);
+    expect(dropObjects({ objects, drop: new Set(['0'.repeat(40)]), build: () => Buffer.alloc(0), take: () => undefined }).dropped).toBe(0);
+    expect(existsSync(left)).toBe(false);
+    // One being written now (its index comes after it) left as it is.
+    expect(existsSync(fresh)).toBe(true);
   });
 
   it('leaves a kept pack as it is, and says that what it holds is still here (0756)', async () => {

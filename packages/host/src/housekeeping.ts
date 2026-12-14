@@ -165,8 +165,7 @@ export interface Dropping {
  * loose one's file removed; a pack that holds one written again without it, and taken away only once the new pack
  * holds every other object it held (as `gather` takes packs away). Packs kept (`.keep`) are left as they are. How many
  * of `drop` are no longer here, how many packs were written again, and those written again whose old files are still
- * held open (Windows: libgit2 read them to write the new one), with what of `drop` they hold, to be taken away once let
- * go of (`takePackAway`).
+ * held open, index and all, with what of `drop` they hold, to be taken away by a later round.
  */
 export function dropObjects(o: Dropping): { dropped: number; packsRewritten: number; held: { name: string; ids: string[] }[] } {
   const gone = new Set<string>();
@@ -183,6 +182,7 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
     } catch { /* not empty */ }
   }
   const packDir = join(o.objects, 'pack');
+  leftWithoutIndex(packDir);
   let packsRewritten = 0;
   const stillIn = new Set<string>();
   const held: { name: string; ids: string[] }[] = [];
@@ -234,8 +234,9 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
 }
 
 /**
- * A pack's files removed, the index first, so no reader takes a pack without one. Whether it is gone: on Windows a
- * file another handle holds open is left, to be tried again once let go of (heldFiles.ts).
+ * A pack's files removed, the index first, so no reader takes a pack without one. Whether it is gone: its index is,
+ * so neither git nor libgit2 reads it again (both find packs by their indexes). On Windows the pack's own file, held
+ * open by a repository that read it, is left: taken away by a later round (`leftWithoutIndex`).
  */
 export function takePackAway(packDir: string, name: string): boolean {
   for (const ext of ['idx', 'pack', 'rev', 'bitmap', 'mtimes']) {
@@ -243,7 +244,26 @@ export function takePackAway(packDir: string, name: string): boolean {
       rmSync(join(packDir, `${name}.${ext}`), { force: true });
     } catch { /* in use (Windows) */ }
   }
-  return !existsSync(join(packDir, `${name}.pack`));
+  return !existsSync(join(packDir, `${name}.idx`));
+}
+
+/** How long a pack's file is left without its index before it is taken as one whose index went: one being written
+ * has its index written after it, within moments. */
+const LEFT_MS = 60 * 60 * 1000;
+
+/** A pack's files whose index went (`takePackAway`, its file held open then) taken away, once an hour old. */
+function leftWithoutIndex(packDir: string): void {
+  const files = new Set(safeList(packDir));
+  for (const f of files) {
+    const m = /^(pack-[0-9a-f]+)\.pack$/.exec(f);
+    if (!m || files.has(`${m[1]}.idx`)) continue;
+    try {
+      if (Date.now() - statSync(join(packDir, f)).mtimeMs < LEFT_MS) continue;
+    } catch {
+      continue;
+    }
+    takePackAway(packDir, m[1]!);
+  }
 }
 
 /** A file or folder written to the disk itself, not only to the system's cache. */

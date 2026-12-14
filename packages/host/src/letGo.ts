@@ -255,17 +255,27 @@ export class LetGoList {
     let changed = false;
     for (const o of oids) changed = all.delete(o) || changed;
     if (!changed) return;
-    if (all.size) await this.save();
-    else await rm(this.file, { force: true });
+    await this.save();
     this.tellIf(before);
   }
 
-  private async save(): Promise<void> {
-    const all = await this.all();
-    await mkdir(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, `${JSON.stringify({ version: 1, items: Object.fromEntries(all) })}\n`);
-    await rename(tmp, this.file);
+  private saving: Promise<void> = Promise.resolve();
+
+  /**
+   * The list written as it is now, one write at a time: two at once wrote the same temporary file, and the second's
+   * rename found it gone (a round's challenges taken as an audit took others). Emptied, its file goes.
+   */
+  private save(): Promise<void> {
+    const run = this.saving.then(async () => {
+      const all = await this.all();
+      if (!all.size) return rm(this.file, { force: true });
+      await mkdir(dirname(this.file), { recursive: true });
+      const tmp = `${this.file}.tmp`;
+      await writeFile(tmp, `${JSON.stringify({ version: 1, items: Object.fromEntries(all) })}\n`);
+      await rename(tmp, this.file);
+    });
+    this.saving = run.catch(() => undefined);
+    return run;
   }
 }
 
@@ -369,13 +379,20 @@ export class OpenedList {
     await this.save();
   }
 
-  private async save(): Promise<void> {
-    const all = await this.all();
-    if (!all.size) return rm(this.file, { force: true });
-    await mkdir(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, `${JSON.stringify({ version: 1, opened: Object.fromEntries(all) })}\n`);
-    await rename(tmp, this.file);
+  private saving: Promise<void> = Promise.resolve();
+
+  /** Written as it is now, one write at a time, as the list of what was let go of is (LetGoList.save). */
+  private save(): Promise<void> {
+    const run = this.saving.then(async () => {
+      const all = await this.all();
+      if (!all.size) return rm(this.file, { force: true });
+      await mkdir(dirname(this.file), { recursive: true });
+      const tmp = `${this.file}.tmp`;
+      await writeFile(tmp, `${JSON.stringify({ version: 1, opened: Object.fromEntries(all) })}\n`);
+      await rename(tmp, this.file);
+    });
+    this.saving = run.catch(() => undefined);
+    return run;
   }
 }
 

@@ -1,7 +1,7 @@
 // Invite links: signed by the device that made them, checked by any member.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { checkLink, decodeLink, encodeLink, linkMessage, type InviteLink } from '../src/peers/invite.js';
+import { checkLink, decodeLink, encodeLink, linkMessage, TOO_OLD, type InviteLink } from '../src/peers/invite.js';
 
 const issuer = crypto.keyPair();
 const ws = { id: 'ab'.repeat(16), secret: 'cd'.repeat(32), forkedFrom: null };
@@ -13,8 +13,9 @@ function make(expires: number, o: { key?: typeof issuer; once?: boolean } = {}):
   const once = o.once ?? false;
   const id = '0123456789abcdef';
   const through = [first.publicKey.toString('hex')];
-  const message = Buffer.from(`kuraa-invite\0${ws.id}\0${id}\0${expires}\0${once ? 'once' : 'anyone'}\0${key.publicKey.toString('hex')}\0${through.join(',')}`);
-  return { workspace: ws, topic: null, issuer: { key: key.publicKey.toString('hex'), name: 'desk' }, through, id, expires, once, signature: crypto.sign(message, key.secretKey).toString('hex') };
+  const topic = 'ef'.repeat(32);
+  const message = Buffer.from(`kuraa-invite\0${ws.id}\0${id}\0${expires}\0${once ? 'once' : 'anyone'}\0${key.publicKey.toString('hex')}\0${through.join(',')}\0${topic}`);
+  return { workspace: { id: ws.id, forkedFrom: null }, topic, issuer: { key: key.publicKey.toString('hex'), name: 'desk' }, through, id, expires, once, signature: crypto.sign(message, key.secretKey).toString('hex') };
 }
 
 /** A link as made since 0050: its own topic, and no secret. */
@@ -22,7 +23,7 @@ function makeWithTopic(expires: number): InviteLink {
   const id = 'fedcba9876543210';
   const topic = 'ab'.repeat(32);
   const message = Buffer.from(`kuraa-invite\0${ws.id}\0${id}\0${expires}\0anyone\0${issuer.publicKey.toString('hex')}\0\0${topic}`);
-  return { workspace: { id: ws.id, secret: null, forkedFrom: null }, topic, issuer: { key: issuer.publicKey.toString('hex'), name: 'desk' }, through: [], id, expires, once: false, signature: crypto.sign(message, issuer.secretKey).toString('hex') };
+  return { workspace: { id: ws.id, forkedFrom: null }, topic, issuer: { key: issuer.publicKey.toString('hex'), name: 'desk' }, through: [], id, expires, once: false, signature: crypto.sign(message, issuer.secretKey).toString('hex') };
 }
 
 const ok = { workspace: ws.id, members: [issuer.publicKey.toString('hex')], revoked: [] };
@@ -46,13 +47,20 @@ describe('invite links', () => {
     expect(() => decodeLink(`kuraa-invite:${Buffer.from('a|b').toString('base64url')}`)).toThrow('damaged');
   });
 
+  // 0754: a link made before 0050, the workspace's secret in place of a topic, is too old to join by.
+  it('from before 0050, the secret in place of a topic, are refused as too old', () => {
+    const fields = Buffer.from(encodeLink(make(0)).slice('kuraa-invite:'.length), 'base64url').toString().split('|');
+    fields[1] = ws.secret;
+    expect(() => decodeLink(`kuraa-invite:${Buffer.from(fields.join('|')).toString('base64url')}`)).toThrow(TOO_OLD);
+  });
+
   // 0665: a fork's link says the workspace it came from, which the device joining takes as its own: signed with the rest.
   it('sign the workspace a fork came from: changed or left out, the link is not its maker’s', () => {
     const forkedFrom = `${'ef'.repeat(16)}@${'12'.repeat(20)}`;
     const id = '0123456789abcdef';
     const topic = 'ab'.repeat(32);
     const signature = crypto.sign(linkMessage(ws.id, id, 0, false, issuer.publicKey.toString('hex'), [], topic, undefined, undefined, undefined, forkedFrom), issuer.secretKey).toString('hex');
-    const fork: InviteLink = { workspace: { id: ws.id, secret: null, forkedFrom }, topic, issuer: { key: issuer.publicKey.toString('hex'), name: 'desk' }, through: [], id, expires: 0, once: false, signature };
+    const fork: InviteLink = { workspace: { id: ws.id, forkedFrom }, topic, issuer: { key: issuer.publicKey.toString('hex'), name: 'desk' }, through: [], id, expires: 0, once: false, signature };
     expect(checkLink(decodeLink(encodeLink(fork)), ok)).toBeNull();
     expect(checkLink({ ...fork, workspace: { ...fork.workspace, forkedFrom: `${'cd'.repeat(16)}@${'12'.repeat(20)}` } }, ok)).toBe('the link is not signed by the device it names');
     expect(checkLink({ ...fork, workspace: { ...fork.workspace, forkedFrom: null } }, ok)).toBe('the link is not signed by the device it names');

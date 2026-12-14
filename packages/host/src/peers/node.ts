@@ -782,10 +782,9 @@ export class PeerNode {
     await this.self.ensurePerson();
     await this.self.syncPerson();
     steps.begin('writing the workspace’s policy down');
-    // The policy written down, if there is none: a workspace made now has its own genesis; one this
-    // device was in from before, everyone an admin. A device joining writes none: it takes the workspace's.
+    // The policy written down, if there is none: a workspace made now has its own genesis. A device joining writes
+    // none: it takes the workspace's.
     if (!ws && found && !joinAs) await this.self.ensureGenesis(true);
-    else if (ws && !this.o.joining) await this.self.ensureGenesis(false);
     // Links this device revoked, or made and expired, unlinked in the policy, where their grants could still let someone in.
     if (ws && !this.o.joining) await this.identity.unlinkStale(await this.signingKeyNow()).catch((e: Error) => this.o.log(`peers: could not unlink old invite links: ${e.message}`));
     // What the records say, applied, in case a record was kept and this device stopped before applying it.

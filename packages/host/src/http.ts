@@ -1864,6 +1864,9 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
   // Served by the git program alone (0248, 0285): a host with libgit2 alone (a phone, a computer with no git program, or
   // its owner's setting) serves no git to git, and says so (git shows the status: 501).
   if (!hasGitProgram(host.git)) throw new HttpError(501, 'This host serves no git to git: it has no git program (Kuraa 0285). Clone the workspace from a computer that has one.');
+  // A server of a sealed workspace holds none of its history in the clear (0757): nothing of it to serve.
+  const node = host.peers?.node;
+  if (node?.withholdsBranches(node.myKey)) throw new HttpError(403, 'This server carries the workspace sealed, and holds none of its history in the clear (Kuraa 0757). Clone it from a member’s computer.');
   const pathInfo = '/.git' + url.pathname.replace(/^\/git/, '');
   if (url.pathname.endsWith('/git-receive-pack') || url.searchParams.get('service') === 'git-receive-pack') {
     // A push updates the working tree, which must be clean: commit open rooms first.

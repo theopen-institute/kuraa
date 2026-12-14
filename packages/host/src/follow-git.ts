@@ -58,6 +58,10 @@ export class FollowGit {
    */
   async ensureFormat(): Promise<void> {
     if (pausedBecause(this.gitState)) return;
+    // Not in a copy whose history has not come yet (0757: a server device's of a sealed workspace, from the sealed
+    // packs): a commit of its own would be a root apart from the workspace's, merged with it as it comes. The history
+    // brings the file its devices wrote; where it still lacks something, written as the host next opens.
+    if (!(await this.host.git.head())) return;
     const want = this.host.features.formatWritten();
     if (!want.length) return;
     let was = '';

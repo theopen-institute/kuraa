@@ -146,6 +146,47 @@ describe('a server device (0170)', () => {
     expect(spacesIn(boW.path)).toBe('');
   }, 180_000);
 
+  it('in a sealed workspace, is copied from the server’s sealed packs, the server holding none of its history (0757, step 3)', async () => {
+    const { h: a } = await desktop('Ada');
+    const s = await server();
+    const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
+    const { h: c, person: cy } = await desktop('Cy', { invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }) });
+    await until(async () => (await a.host.peers!.people()).people.length === 2, 20_000, 'Cy in');
+    await until(() => existsSync(join(w.path, 'notes.md')), 30_000, 'the notes on the server');
+
+    // The owner seals the workspace: the server lets go of its copy, and carries the members' sealed packs of it.
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await until(() => !existsSync(join(w.path, 'notes.md')) && git(w.path, 'for-each-ref', 'refs/heads/') === '', 30_000, 'the server’s copy let go of');
+
+    // Cy's server device, copied from the server: nothing fetched in the clear, its history brought in from the sealed
+    // packs the server carries, once a member's computer has sealed the workspace's key for it. (Fetching no branch by
+    // plain git from the members' computers either, online here to seal it the key: from the packs alone.)
+    const cySigning = crypto.keyPair();
+    // Its own box key named (its hub's, from the person file it keeps): the workspace's key is sealed to it.
+    const { boxKeys, personFile } = await import('@kuraa-writer/host');
+    const box = (await boxKeys(personFile())).publicKey.toString('hex');
+    const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'), cy.name, { box });
+    const cyServerDevice = await serverDevice('cy', { vouched, signing: cySigning, branchesSealedOnly: true });
+    expect(cyServerDevice.hub.personFile).toBe(personFile());
+    const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(cy.id))[0]!.workspace);
+    expect(src).not.toBeNull();
+    const cyW = await cyServerDevice.hub.copyFrom(src!);
+    await until(() => existsSync(join(cyW.path, 'notes.md')), 60_000, 'the notes on Cy’s server device, from the sealed packs');
+    expect(readFileSync(join(cyW.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
+    // The workspace's one history, Ada's, with no root of the copy's own.
+    await until(() => git(cyW.path, 'rev-parse', 'HEAD') === git(a.host.dir, 'rev-parse', 'HEAD'), 20_000, 'Ada’s history on Cy’s server device');
+    expect(git(cyW.path, 'rev-list', '--max-parents=0', 'HEAD')).toBe(git(a.host.dir, 'rev-list', '--max-parents=0', 'HEAD'));
+
+    // What Cy changes there reaches Ada, and the server still holds none of it.
+    writeFileSync(join(cyW.path, 'notes.md'), '# Notes\n\nThe heron came back at dusk.\n');
+    const serverDeviceHost = (cyServerDevice.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.get(cyW.id)!;
+    await serverDeviceHost.host.serial(() => serverDeviceHost.host.commitPaths(['notes.md'], 'Heron'));
+    await until(() => readFileSync(join(a.host.dir, 'notes.md'), 'utf8').includes('heron'), 30_000, 'Cy’s change from her server device on Ada’s computer');
+    expect(git(w.path, 'for-each-ref', 'refs/heads/')).toBe('');
+    expect(existsSync(join(w.path, 'notes.md'))).toBe(false);
+    void c;
+  }, 180_000);
+
   it('is copied from a server whose public address is a name: its DHT node, named so, looked up, not thrown on', async () => {
     // A name, as a server's --public-address is; with a DHT node of its own on a fixed port, which members are told of
     // by that name. The DHT takes an IPv4 address alone: taken as it was, the name stopped each member's first hello

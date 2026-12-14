@@ -3,6 +3,7 @@
 import { libgit, libgitError, libgitPath } from '@kuraa-writer/git-native';
 import { gitVersion } from './git.js';
 import { GitProgram } from './gitProgram.js';
+import { fetchingFirst, versionSourceFor } from './letGo.js';
 import type { Repository } from './repository.js';
 import { libgitLongOnly, libgitThreads, longOnThread, ThreadedRepository } from './repositoryThreaded.js';
 import { LibgitRepository } from './repositoryLibgit.js';
@@ -98,9 +99,12 @@ export function repositoryAt(dir: string, env: Record<string, string> = {}, o: {
   const lg = libgit()!;
   // libgit2-alone: no git program beside it, as on a phone (0221), so what still needs one says so (NotHere).
   const program = git === 'libgit2-alone' ? null : GitProgram.at(dir, env);
+  // Past versions this device let go of fetched before anything reads them (0756), from the whole copies the
+  // workspace's node reaches; where nothing was let go of, each call is the repository's own.
+  const fetching = (r: Repository) => fetchingFirst(r, () => versionSourceFor(dir)?.get ?? null);
   // On libgit2's own threads, so it never holds the host's (0266); in place where no worker can start here.
-  if (libgitThreads()) return ThreadedRepository.at(dir, env, program);
+  if (libgitThreads()) return fetching(ThreadedRepository.at(dir, env, program));
   // Or in place, its long calls alone on a thread, started for them (the notes host's, 0601).
-  if (libgitLongOnly()) return longOnThread(new LibgitRepository(lg, dir, env, program), env);
-  return new LibgitRepository(lg, dir, env, program);
+  if (libgitLongOnly()) return fetching(longOnThread(new LibgitRepository(lg, dir, env, program), env));
+  return fetching(new LibgitRepository(lg, dir, env, program));
 }

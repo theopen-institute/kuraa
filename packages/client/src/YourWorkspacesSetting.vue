@@ -2,13 +2,14 @@
 // Settings › You › Your workspaces, beneath their order and keys (decisions 0376, 0484): those you are in that your
 // other devices hold and this one does not, each with the devices that hold it, as the workspaces' menu and the welcome (0387) offer them. Copy here… asks
 // first and copies it as the menu's Open here… does (the app's, so Settings closes for it). Shown only where this
-// device keeps your settings (or they are on their way) and workspaces may be added here; asked of the hub as You
-// opens, and again every few seconds while it is open, with how far this device has heard from your others (0461).
+// device keeps your settings and workspaces may be added here, and only while there is one to copy (or, in a browser
+// on a server, your other devices to ask): with none, nothing is said, nor how far this device has heard from your
+// others (0763). Asked of the hub as You opens, and again every few seconds while it is open, so one arriving shows.
 import HelpTip from './HelpTip.vue';
 import type { HubApi, YourWorkspace } from './hubApi.js';
 import { S } from './strings.js';
 import YoursOffered from './YoursOffered.vue';
-import { useYoursNow } from './yoursNow.js';
+import { useYoursNow, yoursAskLine } from './yoursNow.js';
 
 const props = defineProps<{ hub: HubApi }>();
 const emit = defineEmits<{ copy: [w: YourWorkspace] }>();
@@ -18,9 +19,9 @@ const { now, asking, error, ask } = useYoursNow(() => props.hub);
 </script>
 
 <template>
-  <div v-if="now" class="yours-elsewhere" data-testid="settings-yours">
+  <div v-if="now && (now.workspaces.length || yoursAskLine(now))" class="yours-elsewhere" data-testid="settings-yours">
     <h5 class="yours-elsewhere-head">{{ S.settings.yoursElsewhere }}<HelpTip :text="S.settings.yoursHereAbout" :about="S.settings.yoursElsewhere" /></h5>
-    <YoursOffered :now="now" none testid="settings-yours" :asking="asking" :ask-error="error" @copy="(w) => emit('copy', w)" @ask="ask" />
+    <YoursOffered :now="now" quiet testid="settings-yours" :asking="asking" :ask-error="error" @copy="(w) => emit('copy', w)" @ask="ask" />
   </div>
 </template>
 

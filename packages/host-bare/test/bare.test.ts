@@ -4,6 +4,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -203,6 +204,33 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       // Sealed at rest on every disk, those of the devices that wrote and read it too; a control kept plain is found.
       controlFoundOnDisk: true, packWordsOnDisk: { ada: false, carrier: false, bo: false },
     });
+    expect(underBare).toEqual(underNode);
+  });
+
+  it('reads a large file out of a pack, by its entry alone, as Node does: bare-zlib inflating it, its id checked (0756, step 8)', () => {
+    // A pack and its index as git makes them: a file of 1.5 MiB that does not pack smaller, and a small one.
+    const repo = temp('kuraa-pack-');
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+    git('init', '-q');
+    const photo = Buffer.from(Array.from({ length: 1536 * 1024 }, (_, i) => ((i * 2654435761) >>> 24) ^ (i & 0xff)));
+    writeFileSync(join(repo, 'photo.bin'), photo);
+    writeFileSync(join(repo, 'notes.md'), '# Notes\n');
+    git('add', '-A');
+    git('-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'Photo');
+    git('repack', '-a', '-d', '-q');
+    const packs = join(repo, '.git', 'objects', 'pack');
+    const name = readdirSync(packs).find((f) => f.endsWith('.pack'))!.slice(0, -5);
+    const dir = temp('kuraa-pack-probe-');
+    writeFileSync(join(dir, 'pack.pack'), readFileSync(join(packs, `${name}.pack`)));
+    writeFileSync(join(dir, 'pack.idx'), readFileSync(join(packs, `${name}.idx`)));
+    const probe = (cmd: string, file: string) => {
+      const out = execFileSync(cmd, [join(HERE, '../dist', file), ...(cmd === BARE ? [`KURAA_PROBE_DIR=${dir}`] : [])], { encoding: 'utf8', timeout: 60_000 * SLOW, env: { ...process.env, KURAA_PROBE_DIR: dir } });
+      return JSON.parse(/^PROBE (.*)$/m.exec(out)![1]!) as { files: { oid: string; bytes: number | null; sha256: string | null }[]; wrong: string };
+    };
+    const underNode = probe(process.execPath, 'pack-entries-probe.cjs');
+    const underBare = probe(BARE, 'pack-entries-probe.bundle');
+    expect(underNode.files).toEqual([expect.objectContaining({ oid: git('rev-parse', 'HEAD:photo.bin'), bytes: photo.length, sha256: createHash('sha256').update(photo).digest('hex') })]);
+    expect(underNode.wrong).toBe('refused');
     expect(underBare).toEqual(underNode);
   });
 

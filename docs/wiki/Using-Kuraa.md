@@ -35,7 +35,17 @@ A flag given at start wins over its setting, and the window says so. The desktop
 At its foot, **Disk use**, for the host's owner: what each workspace takes on this computer's disk, its folder (with how
 many files), its history (with how many versions) and Kuraa's records for it (with how many records), the whole, and how
 much is free on the disk; added up from the disk each time Settings opens
-([0742](../decisions/0742-disk-use-in-settings-host.md)).
+([0742](../decisions/0742-disk-use-in-settings-host.md)). Above it, **Past versions of large files**: *kept on this
+device* (the full history: every device's default, phones too), or *fetched when opened* (the current content). Kept,
+the device is a whole copy of what it reads, and in a sealed workspace carries, sealed, what others read. Fetched when
+opened, it lets go of earlier versions of files of 1 MB or more once a device that keeps the whole history (a server, or
+someone's computer) has shown it holds them, fetches one back when it is opened and keeps it for 30 days after it was
+last opened, and carries nothing for others; the files as they are now, and the history itself, always stay. Changed
+back to *kept*, it fetches them all back, as it does at once for a space it no longer reads. With no such device
+reached, it keeps its past versions. Keeping a whole copy is the workspace owner's to see to: the workspace's Health
+alone says when no device is known to keep the whole history, or only one that other devices rely on, when one answered
+wrongly for what it holds, and what could not be fetched back
+([0756](../decisions/0756-past-versions-of-large-files-fetched-when-opened.md)).
 
 ## Writing
 
@@ -770,7 +780,11 @@ Below it, the workspace folder; right-click the space below the files for a new 
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](../decisions/0023-file-icons.md)). A PDF opens in a tab like any file,
 drawn by pdf.js, its text there to select and copy; it is shown, never changed
-([decision 0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)). Where comments are on, text selected in it is
+([decision 0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)). Its controls (its pages, zoom out and in, fit to the
+width, Find) are in a bar at the top of its pane, where a document's formatting bar is, between Back and Forward and its
+⋯ menu, drawn as that bar is; an image's, a book's and an office document's are there too, the same way, and each has the
+⋯ menu a document has, with what applies to a file: **Open in…**, the shortcuts, Delete
+([decision 0764](../decisions/0764-a-shown-files-bar-where-the-formatting-bar-is.md)). Where comments are on, text selected in it is
 **highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
 ([decision 0202](../decisions/0202-highlights-and-comments-on-pdfs.md)); the speech bubble at its foot opens the Comments panel,
@@ -784,7 +798,7 @@ kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.m
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
-document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. It is drawn as it prints, without the grey lines an editor draws around a table that has no borders, and in its own fonts: those this computer has, or those Google Fonts has openly, fetched once (a document waits a few seconds for them at most) ([0765](../decisions/0765-office-documents-drawn-as-printed-in-their-own-fonts.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
 highlighted, commented on, coded, quoted and read aloud as a PDF's is, from the bar above a passage you select, each kept
 by its chapter and its words ([decision 0693](../decisions/0693-books-and-office-documents-read-aloud.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its text ([decision 0303](../decisions/0303-a-new-document-starts-in-its-text.md)),
@@ -797,7 +811,7 @@ workspace name to move it to the top level; each move is committed. In the deskt
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
 ([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). To open what is in front of you in another app (a
-PDF in Preview, a document in another editor), choose **Open in…** from its ⋯ menu (on a PDF, an image or a book, at the end of the bar above it): on a computer, a list of the apps
+PDF in Preview, a document in another editor), choose **Open in…** from its ⋯ menu (a PDF's, an image's and a book's too): on a computer, a list of the apps
 that open it, the usual one first (on Windows, the system's own *Open with*); on an iPhone or iPad, the system's Open
 In… sheet. The other app gets the file as it is, with what you just typed in it
 ([decision 0527](../decisions/0527-open-in-another-app.md)). The other way, files or folders dropped on a

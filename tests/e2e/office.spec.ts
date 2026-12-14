@@ -40,12 +40,12 @@ test('an office document offers to download LibreOffice where it is not on this 
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const path = await openDocx(page, 'The harbour at low tide');
-  const doc = page.getByTestId('shown-file').getByTestId('office-document');
+  const doc = page.getByTestId('shown-file');
   await expect(doc.getByTestId('office-download')).toBeVisible();
   await expect(doc.getByTestId('office-download')).toHaveText(/Download LibreOffice \(about \d+ MB\)/);
-  // Shown, not opened as text: no editor, no document menu.
+  // Shown, not opened as text: no editor; its ⋯ menu a file's (0764).
   await expect(page.getByTestId('editor')).toHaveCount(0);
-  await expect(page.getByTestId('document-menu-button')).toHaveCount(0);
+  await expect(page.getByTestId('document-menu-button')).toBeVisible();
   expect(readFileSync(join(E2E.dir, path)).equals(tinyDocx('The harbour at low tide'))).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -56,7 +56,7 @@ test('an office document is drawn by LibreOffice, typed in, and saved back as Wo
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const path = await openDocx(page, 'The harbour at low tide');
-  const doc = page.getByTestId('shown-file').getByTestId('office-document');
+  const doc = page.getByTestId('shown-file');
   // Its pages, in tiles painted by LibreOffice.
   await expect(doc.locator('img.format-office-tile[src^="blob:"]').first()).toBeVisible({ timeout: 60_000 });
   await expect(doc.getByTestId('office-status')).toHaveText('Saved');
@@ -88,7 +88,7 @@ test('a spreadsheet: its headers, sheets and cells; a cell typed in and saved ba
   page.on('pageerror', (e) => errors.push(e.message));
   const sheets = [{ name: 'Tides', rows: [['Harbour', 3], ['Pier', 5]] }, { name: 'Notes', rows: [['Low tide']] }];
   const path = await openFile(page, `office/tides-${Date.now().toString(36)}.xlsx`, tinyXlsx(sheets), 5);
-  const doc = page.getByTestId('shown-file').getByTestId('office-document');
+  const doc = page.getByTestId('shown-file');
   await expect(doc.locator('img.format-office-tile[src^="blob:"]').first()).toBeVisible({ timeout: 60_000 });
 
   // Its columns and rows named beside the grid, its sheets as tabs, the cell and what is in it above.
@@ -136,7 +136,7 @@ test('a presentation: its slides drawn small beside the one shown; a slide added
   page.on('pageerror', (e) => errors.push(e.message));
   const slides = [{ name: 'Harbour', text: 'The harbour at low tide' }, { name: 'Boats', text: 'Boats on the mud' }];
   const path = await openFile(page, `office/talk-${Date.now().toString(36)}.odp`, tinyOdp(slides), 5);
-  const doc = page.getByTestId('shown-file').getByTestId('office-document');
+  const doc = page.getByTestId('shown-file');
   await expect(doc.locator('img.format-office-tile[src^="blob:"]').first()).toBeVisible({ timeout: 60_000 });
 
   // Each slide drawn small; the first the one shown.

@@ -250,6 +250,22 @@ export interface WorkspaceHealthInfo {
   files: { counts: Record<'documents' | 'pictures' | 'pdfs' | 'data' | 'other', number>; bytes: number; largest: { path: string; bytes: number }[] } | null;
   /** What carried it to how this version has it (0754) since Kuraa started there, and what could not be (`why`). None from a host before. */
   carries?: { id: string; record: string; what: string; at: number; carried: boolean; why?: string }[];
+  /**
+   * Its past versions of large files (0756): this device's mode, what it let go of, how the devices that keep the whole
+   * history last answered for it (when, how many asked, wrongly, not at all), and what could not be fetched back. None
+   * from a host before.
+   */
+  pastVersions?: {
+    fetched: boolean;
+    letGo: { versions: number; bytes: number };
+    checked: { at: number; asked: number; wrong: number; unanswered: number } | null;
+    lacking: { at: number; versions: number } | null;
+  } | null;
+  /**
+   * The whole copies of it the host knows of (0756), the owner's to keep: itself where it keeps the full history, the
+   * servers, and the devices that said they keep it; with how many devices the workspace has. None from a host before.
+   */
+  wholeCopies?: { devices: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] } | null;
 }
 
 /** Who may change a file (0066): whether you may, and the rule that says so. */

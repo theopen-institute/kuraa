@@ -863,7 +863,7 @@ test('a pinch zooms an image and a PDF, each its own (0345); the page itself is 
   await expect(page.getByTestId(`file:${pdf}`)).toBeVisible({ timeout: 15_000 });
   await page.getByTestId(`file:${pdf}`).tap();
   const view = page.getByTestId('pdf-view');
-  const fit = view.getByRole('button', { name: 'Fit width' });
+  const fit = page.getByTestId('shown-file').getByRole('button', { name: 'Fit width' });
   await expect(fit).toHaveAttribute('aria-pressed', 'true');
   const canvas = view.locator('.format-pdf-page canvas').first();
   await expect(canvas).toBeVisible();

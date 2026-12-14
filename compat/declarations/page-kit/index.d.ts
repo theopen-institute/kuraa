@@ -2245,7 +2245,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.surfaces': "2.4";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
-    readonly 'shown.view': "1.2";
+    readonly 'shown.view': "1.3";
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.2";
     readonly 'shell.settings': "1.1";

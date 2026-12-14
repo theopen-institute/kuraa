@@ -56,6 +56,13 @@ export interface DiskUse {
   disk: { free: number; size: number } | null;
 }
 
+/** Past versions of large files on this device (0756): kept here, or fetched when opened; each workspace open, as it stands. */
+export interface PastVersions {
+  fetched: boolean;
+  /** `versions`, `bytes`: what this device let go of. */
+  workspaces: { id: string; name: string; versions: number; bytes: number }[];
+}
+
 /** A workspace you are in, held by another computer of yours and not by this one (0376): offered in the workspaces' menu. */
 /** A server you are paired with (0442, 0456), as the hub shows it. */
 export interface YourServer {
@@ -842,6 +849,20 @@ export class HubApi extends HostApi {
   /** Change what this device saves (0389): kept at once. */
   setSaveChoices(choices: Partial<SaveChoices>) {
     return this.json<SaveChoices>('/hub/api/saving', { method: 'PUT', body: JSON.stringify(choices) });
+  }
+
+  /** Past versions of large files here (0756); null where the hub does not say (an older one) or the page is not its owner's. */
+  async pastVersions(): Promise<PastVersions | null> {
+    try {
+      return await this.json<PastVersions>('/hub/api/past-versions');
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /** Fetched when opened, or kept on this device (0756): kept at once. */
+  setPastVersions(fetched: boolean) {
+    return this.json<PastVersions>('/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched }) });
   }
 
   /**

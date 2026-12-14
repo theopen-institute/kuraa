@@ -1,7 +1,7 @@
 ---
 status: done
 area: formats
-changes: [0207, 0646]
+changes: [0207, 0646, 0764]
 ---
 # 0763 · Fields and settings for every file
 
@@ -27,6 +27,8 @@ two steps proposed (the menu; the fields 0207 held), *"do both steps"*.
   it is (a PDF, an image, an Office file) is open. Settings › Document is of that file: its fields, and in a shared
   workspace its permissions, said with **Change…** where you may change them ([0646](0646-a-documents-permissions-in-its-settings.md),
   [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md), [0691](0691-a-documents-permissions-said-in-its-settings.md)).
+- **A shown file's ⋯ menu has Document settings…** too ([0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md)
+  left it out, as such a file had no settings then).
 - **A file's menu no longer has Permissions…**: it was a second way to the same dialog. 0646 kept it in the menu for
   files and folders alike; a folder, which has no settings, keeps it.
 

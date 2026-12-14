@@ -20,6 +20,9 @@
     },
     "requires": {
       "kuraa.format": "4.0"
+    },
+    "uses": {
+      "shown.view": "1.3"
     }
   },
   "exports": {
@@ -33,8 +36,10 @@
     "linkedom": "^0.18.15"
   },
   "dependencies": {
+    "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/format-kit": "workspace:*",
     "foliate-js": "github:johnfactotum/foliate-js#78914aef4466eb960965702401634c2cb348e9b1",
+    "lucide": "^1.87.0",
     "vue": "^3.5.45"
   }
 }

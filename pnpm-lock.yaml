@@ -1323,12 +1323,18 @@ importers:
 
   packages/format-epub:
     dependencies:
+      '@kuraa-writer/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
       foliate-js:
         specifier: github:johnfactotum/foliate-js#78914aef4466eb960965702401634c2cb348e9b1
         version: https://codeload.github.com/johnfactotum/foliate-js/tar.gz/78914aef4466eb960965702401634c2cb348e9b1(patch_hash=25b240ce0cb57d19e825865ba4b1b183e5b035dfef245559ccb4bc6f4ee33f7c)
+      lucide:
+        specifier: ^1.87.0
+        version: 1.87.0
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1342,12 +1348,18 @@ importers:
 
   packages/format-image:
     dependencies:
+      '@kuraa-writer/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
       '@use-gesture/vanilla':
         specifier: 10.3.1
         version: 10.3.1
+      lucide:
+        specifier: ^1.87.0
+        version: 1.87.0
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1367,12 +1379,18 @@ importers:
 
   packages/format-office:
     dependencies:
+      '@kuraa-writer/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
+      lucide:
+        specifier: ^1.87.0
+        version: 1.87.0
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1504,6 +1522,9 @@ importers:
 
   packages/format-pdf:
     dependencies:
+      '@kuraa-writer/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
@@ -1513,6 +1534,9 @@ importers:
       '@use-gesture/vanilla':
         specifier: 10.3.1
         version: 10.3.1
+      lucide:
+        specifier: ^1.87.0
+        version: 1.87.0
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1

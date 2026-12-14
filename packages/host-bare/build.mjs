@@ -303,6 +303,8 @@ if (!argv.includes('--ios')) await bundle('programs-probe', join(HERE, 'src/prog
 if (!argv.includes('--ios')) await bundle('policy-base-probe', join(HERE, 'src/policy-base-probe.ts'), start);
 // A space's pack log sealed by epoch, carried by a device with no key (../host/spike/sealed, 0073's spike), under Bare.
 if (!argv.includes('--ios')) await bundle('sealed-carrier-probe', join(HERE, '../host/spike/sealed/carrier-probe.ts'), start);
+// Large files read out of a pack (src/pack-entries-probe.ts, 0756 step 8) under Bare, whose zlib is bare-zlib.
+if (!argv.includes('--ios')) await bundle('pack-entries-probe', join(HERE, 'src/pack-entries-probe.ts'), start);
 // espeak's process under Bare (src/espeak-runner.ts, 0367), and Kokoro saying a passage (src/kokoro-probe.ts), for
 // bare.test.ts: ONNX Runtime's binding from onnxruntime-node's own folder for this computer, as the app's bundle loads it
 // from where it was fetched (its bindingPlugin). On a computer: a phone starts no program, and speaks with its own.
@@ -325,7 +327,7 @@ if (measured.length) {
   await bundle('micro-worker', join(HERE, 'src/micro-worker.ts'), GLOBALS);
   await bundle('wire-probe', join(HERE, 'src/wire-probe.ts'), GLOBALS);
 }
-if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'notes', 'sync-floor-probe', 'git-worker', 'programs-probe', 'policy-base-probe', 'sealed-carrier-probe', 'espeak', 'kokoro-probe', ...measured]) pack(name, OUT);
+if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'notes', 'sync-floor-probe', 'git-worker', 'programs-probe', 'policy-base-probe', 'sealed-carrier-probe', 'pack-entries-probe', 'espeak', 'kokoro-probe', ...measured]) pack(name, OUT);
 else {
   // For the iOS app (apps/ios, 0275): the phone's host and libgit2's thread, and every native addon they load made a
   // framework by bare-link, as the app links them. bare-link follows no map of Node's names, so it is given an entry

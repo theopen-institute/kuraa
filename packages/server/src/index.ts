@@ -476,7 +476,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   try {
     await writePrivate(file, JSON.stringify(address, null, 1));
   } catch (e) {
-    o.log?.(`could not write ${file} (${(e as Error).message}): kuraa-host server join and list cannot find this server until it can`);
+    o.log?.(`could not write ${file} (${(e as Error).message}): kuraa server join and list cannot find this server until it can`);
   }
   return {
     hub, key, data, ...(web ? { web } : {}),
@@ -551,7 +551,7 @@ export async function readAddress(data = defaultServerData(), o: { waitMs?: numb
       // Left by a server stopped hard (its process gone): not one running; one may be starting.
       if (typeof a.pid !== 'number' || processAlive(a.pid)) return a as ServerAddress;
     }
-    if (Date.now() >= until) throw new Error(`No server is running from ${resolve(data)}: start it (as a service: systemctl --user start kuraa; by hand: kuraa-host server, or pnpm server)`);
+    if (Date.now() >= until) throw new Error(`No server is running from ${resolve(data)}: start it (as a service: systemctl --user start kuraa; by hand: kuraa server, or pnpm server)`);
     await new Promise((r) => setTimeout(r, 500));
   }
 }

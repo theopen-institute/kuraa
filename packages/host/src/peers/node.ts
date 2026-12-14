@@ -127,7 +127,7 @@ export interface NodeOptions extends DeviceFor {
   savingBattery?: () => boolean;
   /** Where this device can be woken (0400) as these peers start: said again by `sayWake` as it changes. */
   wake?: () => WakeAddress | null;
-  /** Relays run by someone (relay.ts, `kuraa-host relay`), by key: gone through when no member offers one. */
+  /** Relays run by someone (relay.ts, `kuraa relay`), by key: gone through when no member offers one. */
   relays?: string[];
   /** Offer the workspace's other members a relay (relay.ts) when this network allows. Default: yes. */
   offerRelay?: boolean;

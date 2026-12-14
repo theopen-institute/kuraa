@@ -17,14 +17,14 @@ exactly one folder, a git working tree (`--init` makes it one), and nothing can 
 app. Either way it is the same kind of host, a hub
 ([decision 0030](../decisions/0030-one-kind-of-server.md)).
 
-`pnpm host help` (released, `kuraa-host help`) lists every command, and `pnpm host help <command>` (or
+`pnpm host help` (released, `kuraa help`) lists every command, and `pnpm host help <command>` (or
 `<command> --help`) explains one, with its options and examples; `help run` gives the options below. A command or
 option typed wrong is answered with the nearest one, or the command whose option it is
 ([decision 0506](../decisions/0506-a-command-line-that-says-and-helps.md)).
 
 The host says each step as it starts (each workspace as it opens), then prints its URL, the access token, a link that
 opens the client with the token filled in, and for `--dir` a `git clone` command, and says *ready*; while it runs, it
-says each device of a workspace as it connects and goes. `--dir` with `--init` makes the folder if it is not there. Run as a service (`kuraa-host install --service`), it
+says each device of a workspace as it connects and goes. `--dir` with `--init` makes the folder if it is not there. Run as a service (`kuraa install --service`), it
 leaves the token out, as its output is a log file.
 
 **Whoever has the access code of a host listening only on this computer is its owner**, as the
@@ -52,8 +52,8 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--workspaces` | Settings, else `~/Kuraa Workspaces` | Where new workspaces go (their list kept in it). See below | Settings: New workspaces |
 | `--bootstrap` | Hyperswarm's | DHT nodes for finding devices (`host:port`), for a private network | Settings: Other computers › Advanced |
 | `--relay` | none | Relays to connect through when computers cannot connect directly, by key (`pnpm host relay` runs one) | Settings: Other computers › Advanced |
-| `--peer-port`, `--public-address` | none (`kuraa-host server`: 5872) | A server's: take devices' connections over TCP on this port, and where they reach it (`host` or `host:port`), for networks that block UDP; told to members and put in invite links | Command line only |
-| `--dht-port`, `--no-serve-dht` | any (`kuraa-host server`: 5872), serving | A server's: its DHT node on a fixed port, for members to start from; never serving the public DHT | Command line only |
+| `--peer-port`, `--public-address` | none (`kuraa server`: 5872) | A server's: take devices' connections over TCP on this port, and where they reach it (`host` or `host:port`), for networks that block UDP; told to members and put in invite links | Command line only |
+| `--dht-port`, `--no-serve-dht` | any (`kuraa server`: 5872), serving | A server's: its DHT node on a fixed port, for members to start from; never serving the public DHT | Command line only |
 | `--flush-ms`, `--commit-ms` | 2000, 30000 | Write to disk after this long idle; commit after this long idle | Settings: Saving › Advanced (in seconds) |
 | `--engine` | `r` | Which engines run code: `--engine r`, or `--engine none`. See below | Settings: Run R code |
 | `--env` | the only one loaded | Where code runs, by environment: `--env podman` | Settings: Where code runs (shown when there is a choice) |

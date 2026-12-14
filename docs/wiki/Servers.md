@@ -17,9 +17,16 @@ p=$(node -p 'process.platform + "-" + process.arch')   # this computer's, as the
 curl -L https://github.com/<owner>/<repo>/releases/download/v$v/kuraa-server-$v-$p.tar.gz | tar xz
 node kuraa-server-*/kuraa-host.mjs install --service -- --workspaces ~/kuraa
 # Installed kuraa in ~/.kuraa/server, with a service (systemd on Linux, launchd on macOS) that runs
-# ~/.kuraa/server/kuraa-host --auto-update --workspaces ~/kuraa, with an access code of its own.
+# ~/.kuraa/server/kuraa --auto-update --workspaces ~/kuraa, with an access code of its own.
 systemctl --user daemon-reload && systemctl --user enable --now kuraa   # as it says
 ```
+
+Its command is `kuraa` (`~/.kuraa/server/kuraa`), and on Linux and macOS installing links `~/.local/bin/kuraa` to it,
+so a shell with that folder on its `PATH` runs it as `kuraa`, as the commands below are written. Ubuntu's and Debian's
+shells take that folder once it is there, at the next login; elsewhere install says the line to add (macOS:
+`export PATH="$HOME/.local/bin:$PATH"` in `~/.zprofile`). A server installed before keeps `kuraa-host` until 0.33 and
+is given `kuraa`, and the link, by its next update
+([decision 0762](../decisions/0762-the-command-is-kuraa.md)).
 
 The flags after `--` are the server's (`--host`, `--port`, `--workspaces`, as above). For devices on
 networks that block UDP (many companies and universities), and to be where the workspace's devices
@@ -36,7 +43,7 @@ and a server meant to stay on one version is run without `--auto-update`
 ([decisions 0112](../decisions/0112-server-hardening.md), [0284](../decisions/0284-a-server-takes-every-release.md)). Removed
 from a workspace by its owner, a server keeps its copy a week (`--keep-removed-days`), then deletes it. `install --service --no-auto-update`
 makes a service that does not update itself: whoever runs it updates it, as below. Its
-service starts it again; the version before is kept. `~/.kuraa/server/kuraa-host update` takes the
+service starts it again; the version before is kept. `kuraa update` takes the
 latest by hand, for the next start; `--version` says which runs. Run from the repository (`pnpm
 host`), a server does not update itself: `git pull`, `pnpm install` and `pnpm web:build`.
 
@@ -56,7 +63,7 @@ its page under People says so. It still reads the files everyone in the workspac
 you (below) and makes an invite link for any other server
 ([decision 0507](../decisions/0507-add-a-server-one-dialog.md)).
 
-It is the same program as the host above, in its server role: `kuraa-host server`. For a computer
+It is the same program as the host above, in its server role: `kuraa server`. For a computer
 that runs one unattended, install the release (as above) with a service that runs it as a server,
 updating itself and started again whenever it stops:
 
@@ -66,14 +73,14 @@ sudo ufw allow 5872/tcp && sudo ufw allow 5872/udp                      # member
 node kuraa-server-*/kuraa-host.mjs install --service -- server --public-address kuraa.example.org
 systemctl --user daemon-reload && systemctl --user enable --now kuraa   # as it says (launchd on macOS)
 loginctl enable-linger "$USER"                                         # to run while no one is logged in
-~/.kuraa/server/kuraa-host server join 'kuraa-invite:…'                # the owner's link for a server
-~/.kuraa/server/kuraa-host server list                                 # what it holds, and whether each took it in
-~/.kuraa/server/kuraa-host server status                               # how it stands: release, updates, members, latest work
-~/.kuraa/server/kuraa-host server remove <id>                          # let a workspace go (its copy here taken away)
-~/.kuraa/server/kuraa-host help server                                 # every option of a server, and its commands
+kuraa server join 'kuraa-invite:…'                                      # the owner's link for a server
+kuraa server list                                                       # what it holds, and whether each took it in
+kuraa server status                                                     # how it stands: release, updates, members, latest work
+kuraa server remove <id>                                                # let a workspace go (its copy here taken away)
+kuraa help server                                                       # every option of a server, and its commands
 ```
 
-Each command explains itself: `kuraa-host server help <command>`, or `<command> --help`. Running, a server says
+Each command explains itself: `kuraa server help <command>`, or `<command> --help`. Running, a server says
 what it does in its log: each workspace as it opens, each member's device as it connects and goes, and once an hour
 how it stands ([Running a server](../running-a-server.md#ports-logs-and-updates)).
 
@@ -85,11 +92,11 @@ one of its people: its **owner** if it has none yet, otherwise an **admin**
 [0451](../decisions/0451-a-servers-owner-and-admins.md), [0456](../decisions/0456-pairing-makes-a-servers-people.md)):
 
 ```sh
-~/.kuraa/server/kuraa-host server pair          # four words, for ten minutes: whoever types them is its owner if it has none, else an admin
-~/.kuraa/server/kuraa-host server pair --owner  # words making whoever types them the owner (the owner before stays an admin)
-~/.kuraa/server/kuraa-host server people        # its owner and admins, by identity
-~/.kuraa/server/kuraa-host server owner <id>    # an admin made the owner
-~/.kuraa/server/kuraa-host server unadmin <id>  # an admin, or the owner, taken off (the start of the id is enough)
+kuraa server pair                 # four words, for ten minutes: whoever types them is its owner if it has none, else an admin
+kuraa server pair --owner         # words making whoever types them the owner (the owner before stays an admin)
+kuraa server people               # its owner and admins, by identity
+kuraa server owner <id>           # an admin made the owner
+kuraa server unadmin <id>         # an admin, or the owner, taken off (the start of the id is enough)
 ```
 
 It is opt-in: a server no one has paired with has no owner and no admins, and is run from its command line alone, by
@@ -102,7 +109,7 @@ Workspace settings lists people ([decision 0647](../decisions/0647-your-servers-
 - **Its name is the server's** ([0645](../decisions/0645-a-servers-name-follows-the-server.md)): its `--name`, or the
   name set in its settings, else its domain or address. It says it each time it answers, and the app keeps what it
   says, on every device of yours: a server whose domain changed shows its new one as You next opens, without pairing
-  it again. Two servers of one name show the start of each one's key beside it (`kuraa-host server key` says it there).
+  it again. Two servers of one name show the start of each one's key beside it (`kuraa server key` says it there).
 - **A dot before its name** says whether this device reaches it, asked as You opens: pulsing while it asks, coloured
   where the server answered, orange with *not reached* where it did not (hover for why). A server that answered
   anything in the last minute is not asked again, as it takes only thirty requests a minute from one address.
@@ -269,11 +276,11 @@ HTTPS is needed (passkeys need it, and a fixed domain), in one of three ways:
 
 ```sh
 # Certificates from Let's Encrypt (it asks on port 80; renewed by the server):
-kuraa-host server --public-address kuraa.example.org --web-domain kuraa.example.org --acme-email you@example.org
+kuraa server --public-address kuraa.example.org --web-domain kuraa.example.org --acme-email you@example.org
 # Certificates of your own (taken again when they change on the disk):
-kuraa-host server … --web-domain kuraa.example.org --tls-cert /etc/ssl/kuraa.crt --tls-key /etc/ssl/kuraa.key
+kuraa server … --web-domain kuraa.example.org --tls-cert /etc/ssl/kuraa.crt --tls-key /etc/ssl/kuraa.key
 # Behind a proxy that does HTTPS (the server listens on 127.0.0.1:4323, plain HTTP):
-kuraa-host server … --web-domain kuraa.example.org --behind-proxy
+kuraa server … --web-domain kuraa.example.org --behind-proxy
 ```
 
 Ports below 1024 (443, and 80 for Let's Encrypt) need leave for an ordinary user on Linux
@@ -340,20 +347,20 @@ is kept outside both. Whoever runs the server sets up:
 
 - **where the key lives:** `KURAA_ACCOUNTS_RECOVERY_KEY` (64 hex digits) from a secret store, or a file outside the data
   folder given by `--accounts-recovery-key-file` (or `KURAA_ACCOUNTS_RECOVERY_KEY_FILE`): the server refuses one inside
-  it. `kuraa-host server accounts new-recovery-key <file>` makes one;
+  it. `kuraa server accounts new-recovery-key <file>` makes one;
 - **that backups leave it out:** a backup holding both the data folder and the key opens every account. Keep a copy of
   the key apart; lost, accounts open by their passkeys alone.
 
 ```sh
 KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
-  kuraa-host server … --web-domain kuraa.example.org --accounts --mail-from 'Kuraa <kuraa@example.org>'
+  kuraa server … --web-domain kuraa.example.org --accounts --mail-from 'Kuraa <kuraa@example.org>'
 ```
 
 `--smtp` takes the mail server's address in place of `KURAA_SMTP` (but a flag is seen by anyone listing the
 computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains. Or turn accounts
 on, with their mail server, from the app: **Accounts**, under Settings in the server's own view in Your servers (above), with
 **Send a test mail** to try it.
-`kuraa-host server accounts` lists them (address, name, how many devices and passkeys, since when), never a key.
+`kuraa server accounts` lists them (address, name, how many devices and passkeys, since when), never a key.
 
 **Adding people** ([0642](../decisions/0642-people-added-by-a-servers-owner.md)): under **People with accounts**, in
 the server's own view, the server's owner gives an address and, if they like, a name, and the server mails an invitation at once,

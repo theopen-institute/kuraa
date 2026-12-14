@@ -1,4 +1,4 @@
-// One program, two roles (decision 0099): `kuraa-host` a host, `kuraa-host server` a server; a service runs it
+// One program, two roles (decision 0099): `kuraa` a host, `kuraa server` a server; a service runs it
 // with --auto-update before its flags, and it is still the role asked for, updating itself.
 import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -45,6 +45,6 @@ describe('one program, by role (0099)', () => {
     installServer({ here, version: '0.1.0', root, service: true, updates: 'off', args: ['server'], platform: 'linux', home, node: '/usr/bin/node' });
     const off = /^ExecStart=(.*)$/m.exec(readFileSync(join(home, '.config', 'systemd', 'user', 'kuraa.service'), 'utf8'))![1]!.split(' ');
     expect(roleOf(off.slice(2))).toEqual({ role: 'server', args: [], autoUpdate: false });
-    expect(said.join('\n')).toContain('kuraa-host server join <invite link for a server>');
+    expect(said.join('\n')).toContain(`${join(root, 'kuraa')} server join <invite link for a server>`);
   });
 });

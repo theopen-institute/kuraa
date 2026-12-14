@@ -1,4 +1,4 @@
-// Joining a workspace on a device that does not have it yet (CLI: kuraa-host
+// Joining a workspace on a device that does not have it yet (CLI: kuraa
 // join <invite link>): make the folder a repository of the workspace, find a
 // device of it, be let in, learn the other members, fetch, and check out the
 // branch.

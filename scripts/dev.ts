@@ -12,7 +12,7 @@
 // this repository (git-ignored), or --workspaces. The first time, it starts with a
 // Scratch workspace holding a sample file, a repository of its own (never the
 // checkout its folder is in; a list naming that is mended as it starts). --dir
-// serves one folder instead, as `kuraa-host --dir` does.
+// serves one folder instead, as `kuraa --dir` does.
 //
 // Its Preferences (the hub's settings, decision 0047) are kept in
 // .dev-workspaces/settings.json, or beside --workspaces, or in --settings (pnpm try
@@ -144,7 +144,7 @@ const host = run('host', bin('tsx'), [
   // here; KURAA_YOU=off leaves it alone.
   KURAA_YOU: process.env.KURAA_YOU ?? 'read',
   // Called <computer>-dev to other devices, not by the computer's name as the desktop app on it is.
-  // A device given a name (renamed in the Devices section, or kuraa-host name) keeps it.
+  // A device given a name (renamed in the Devices section, or kuraa name) keeps it.
   KURAA_DEVICE_NAME: process.env.KURAA_DEVICE_NAME || `${hostname().replace(/\.local$/, '')}-dev`,
   // The git folders of the workspaces it makes kept with them (0700), not in your ~/.kuraa beside the app's: a worktree's
   // .dev-workspaces taken away takes them too.

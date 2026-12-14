@@ -257,7 +257,7 @@ export interface YourServerAbout {
   started: number;
   service: boolean;
   disk: { free: number; total: number } | null;
-  workspaces: { id: string; name: string; in: boolean; out?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
+  workspaces: { id: string; name: string; in: boolean; out?: string; opening?: boolean; error?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
 }
 
 /** A server of yours handed a new workspace as it was made (0442), and why not where it was not. */

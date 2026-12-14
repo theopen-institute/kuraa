@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-262 not decided and 386 left for later, in 292 records.
+263 not decided and 386 left for later, in 293 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 67
@@ -18,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 80
 - [Identity, keys and permissions](#identity-keys-and-permissions): 56
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
 - [How Kuraa is made](#how-kuraa-is-made): 30
@@ -1803,6 +1803,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0742-disk-use-in-settings-host.md#later)):
 
 - A way to make a large history smaller from here (git's own tidying), or to say which files make it large.
+
+### [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md) A server holds a workspace once, and says why one is not in
+
+*Not decided* ([Not decided](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md#not-decided)):
+
+- Two copies of one workspace both open and in (no way known to make them now): which to keep.
 
 ## Components and the core
 

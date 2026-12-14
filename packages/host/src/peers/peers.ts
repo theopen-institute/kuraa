@@ -104,6 +104,8 @@ export interface PeerOptions {
   tunnelAfterMs?: number;
   /** Spaces between readers' devices by their sealed packs alone (0073 step 3b, NodeOptions.spacesSealedOnly). */
   spacesSealedOnly?: boolean;
+  /** The workspace's branches by sealed packs alone (0757, a test's: NodeOptions.branchesSealedOnly). */
+  branchesSealedOnly?: boolean;
   /** The current content alone, not the full history: no carrying for others (0073 step 6, NodeOptions.currentContent). */
   currentContent?: boolean;
   /**
@@ -482,6 +484,7 @@ export class Peers {
       rooms: this.roomsGiven,
       data: this.makeData !== null,
       spacesSealedOnly: this.opts.spacesSealedOnly,
+      ...(this.opts.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
       ...(this.opts.currentContent !== undefined ? { currentContent: this.opts.currentContent } : {}),
       ...deviceFor(this.opts, this.host.keys),
     };

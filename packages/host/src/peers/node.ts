@@ -108,6 +108,11 @@ export interface NodeOptions extends DeviceFor {
    */
   spacesSealedOnly?: boolean;
   /**
+   * The workspace's branches by the everyone-space's sealed packs alone (0757), as `spacesSealedOnly` has spaces: plain
+   * git fetches none. A test's, to see a copy take its history from the packs a server carries.
+   */
+  branchesSealedOnly?: boolean;
+  /**
    * Whether this device keeps the current content alone, not the full history (0073, step 6): it carries nothing for
    * others in a sealed workspace. Default: a phone does (programsHere), a computer keeps the full history.
    */
@@ -148,7 +153,7 @@ export interface NodeOptions extends DeviceFor {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'currentContent'> & DeviceFor;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'currentContent'> & DeviceFor;
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -573,7 +578,7 @@ export class PeerNode {
         return member ? this.links.get(member.key) : undefined;
       },
       spacesSealedOnly: () => !!this.o.spacesSealedOnly,
-      branchesWithheld: () => this.access.withholdsBranches(this.myKey),
+      branchesWithheld: () => !!this.o.branchesSealedOnly || this.access.withholdsBranches(this.myKey),
     }, o.maxFetchBytes);
     // Going away and coming back, and a round in the background, and what they reach of this node.
     this.away = new Away({

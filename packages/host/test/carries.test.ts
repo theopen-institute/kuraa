@@ -12,6 +12,7 @@ import { carry, type AnyCarry, type Contexts } from '../src/carries/carry.js';
 import { CARRIES } from '../src/carries/index.js';
 import { carriedIn, carryDevice, carryHolder, carrySettings, carryWorkspace, forgetCarried } from '../src/carries/run.js';
 import settingsStartedLate from '../src/carries/settings-started-late.js';
+import workspaceSealed from '../src/carries/workspace-sealed.js';
 import type { Host } from '../src/host.js';
 import { Identity } from '../src/peers/identity.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
@@ -234,5 +235,47 @@ describe('each carry in the list', () => {
     expect(await carrySettings(ctx, [settingsStartedLate as AnyCarry])).toEqual([]);
     expect((await id.records()).length).toBe(records);
     expect(await id.pin()).toBe(made);
+  });
+
+  // 0778: a workspace is sealed from its start; one made before, unsealed, is sealed by its owner's device as it opens.
+  it('workspace-sealed: a new workspace sealed from its start; an older one sealed by its owner alone; twice, nothing made', async () => {
+    const made = async (o: { unsealed?: boolean }) => {
+      const dir = folder();
+      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+      const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
+      await id.found();
+      const ada = person('Ada');
+      const adaKey = crypto.keyPair();
+      await id.signsWith(adaKey);
+      await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
+      await id.ensureGenesis(ada.id, adaKey, true, o);
+      return { dir, id, adaKey };
+    };
+    // Made now: sealed in its start, with nothing for the carry to do.
+    const fresh = await made({});
+    expect((await fresh.id.policy()).sealed).toBe(true);
+    expect(await fresh.id.maySeal(fresh.adaKey)).toBe(false);
+
+    // Made as before 0778: unsealed, the owner reading everything.
+    const { dir, id, adaKey } = await made({ unsealed: true });
+    expect((await id.policy()).sealed).toBe(false);
+    const ctxAs = (key: ReturnType<typeof crypto.keyPair>, server = false) => ({
+      id: 'w', dir, log: () => undefined, server,
+      host: { peers: { maySeal: () => id.maySeal(key), seal: () => id.seal(key) } } as unknown as Host,
+    });
+    // Not by a device whose person is not the owner, nor on a server.
+    const other = crypto.keyPair();
+    expect(await carryWorkspace(ctxAs(other), [workspaceSealed as AnyCarry])).toEqual([]);
+    expect(await carryWorkspace(ctxAs(adaKey, true), [workspaceSealed as AnyCarry])).toEqual([]);
+    expect((await id.policy()).sealed).toBe(false);
+    // By the owner's: sealed, readers only.
+    expect(await carryWorkspace(ctxAs(adaKey), [workspaceSealed as AnyCarry])).toMatchObject([{ id: 'workspace-sealed', carried: true }]);
+    const policy = await id.policy();
+    expect(policy.sealed).toBe(true);
+    expect(policy.ownerReads).toBe(false);
+    const records = (await id.records()).length;
+    // Again: not needed, nothing made.
+    expect(await carryWorkspace(ctxAs(adaKey), [workspaceSealed as AnyCarry])).toEqual([]);
+    expect((await id.records()).length).toBe(records);
   });
 });

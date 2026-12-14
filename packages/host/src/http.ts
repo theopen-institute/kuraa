@@ -1524,13 +1524,6 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.ownerReads(on));
     send(res, 200, { ownerReads: on });
   }),
-  // The workspace sealed (0073, *Decided* 15): the owner's word, said once.
-  route('POST', '/api/workspace/seal', async ({ host, res }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
-    await allowed(() => peers.seal());
-    send(res, 200, { sealed: true });
-  }),
   // A file's pages published (0268): listed; published (or one updated, `update`, to the file as it is now); unpublished.
   route('GET', '/api/publications', async ({ host, res, q }) => {
     const peers = host.peers;

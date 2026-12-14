@@ -380,11 +380,16 @@ describe('devices on a host', () => {
       const ids = async (fresh = false) => ((await (await api(`/api/devices/marks?path=paper.md${fresh ? '&fresh=1' : ''}`)).json()) as Marks).marks.map((m) => m.id.split(':')[3]);
       // Listed afresh (nothing sent yet), the listing kept a while.
       expect(await ids(true)).toEqual([]);
+      // A send from here lets go of what was kept: the document sent listed at once (0780).
       expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(200);
-      expect(await ids()).toEqual([]);
-      // The device says it changed (a tablet synced): listed afresh when next asked.
+      const first = SENT[0]!.item.id;
+      expect(new Set(await ids())).toEqual(new Set([first]));
+      // What reached the tablet otherwise (a copy made there of what was sent): the listing kept, until the device
+      // says it changed (a tablet synced), then listed afresh when next asked.
+      SENT.push({ ...SENT[0]!, item: { ...SENT[0]!.item, id: `doc-${++serial}` } });
+      expect(new Set(await ids())).toEqual(new Set([first]));
       for (const fn of [...HEARING]) fn();
-      expect(new Set(await ids())).toEqual(new Set([SENT[0]!.item.id]));
+      expect(new Set(await ids())).toEqual(new Set([first, SENT[1]!.item.id]));
     } finally {
       await second.close();
       rmSync(other, { recursive: true, force: true });

@@ -1348,12 +1348,17 @@ export class PeerNode {
     return this.serverWord.serversLeftBehind(release);
   }
 
-  /** What a device does by its kind (0121: Policy.can), as the records said when the members last changed. */
   /** Whether this device keeps the full history (0073 step 6, 0756): its option, else the device's setting. */
   private fullHistory(): boolean {
     return !(this.o.currentContent ?? pastVersionsFetched());
   }
 
+  /** A round of keeping past versions now (0768: the versions opened lately let go of at once), done when it is. */
+  pastVersionsRound(): Promise<void> {
+    return this.pastVersions.round();
+  }
+
+  /** What a device does by its kind (0121: Policy.can), as the records said when the members last changed. */
   can(device: string, cap: Capability): boolean {
     return this.access.can(device, cap);
   }

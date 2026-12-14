@@ -1203,6 +1203,11 @@ export class Hub {
     return this.device.setPastVersions(given);
   }
 
+  /** A workspace's versions fetched when opened let go of now (0768). */
+  letGoOpened(given: unknown): Promise<PastVersions> {
+    return this.device.letGoOpened(given);
+  }
+
   /** What the workspaces here take on the disk (0742), for Settings › Host. */
   private readonly diskReader = new DiskUseReader({ root: () => this.root, entries: () => this.entries });
   diskUse(): Promise<DiskUse> {

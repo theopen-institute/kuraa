@@ -238,8 +238,11 @@ describe('a round of letting go', () => {
     const repo = fetchingFirst(h.inner, () => h.copies.get);
     expect((await repo.fileAt(h.c1, 'paper.pdf'))!.subarray(0, 10).toString()).toBe('%PDF-1.7 1');
     expect(here(h.dir, p1)).toBe(true);
-    const at = (JSON.parse(readFileSync(openedFile(gitDir), 'utf8')) as { opened: Record<string, number> }).opened[p1]!;
+    const { at, bytes } = (JSON.parse(readFileSync(openedFile(gitDir), 'utf8')) as { opened: Record<string, { at: number; bytes: number }> }).opened[p1]!;
     expect(Math.abs(Date.now() - at)).toBeLessThan(60_000);
+    // Its size kept beside it, said in Settings › Host (0768).
+    expect(bytes).toBe(5011);
+    expect(await openedListFor(gitDir).held()).toEqual({ versions: 1, bytes: 5011 });
     // Opened within the 30 days: the round leaves it here, though a whole copy has it; the other stays let go of.
     expect(await letGoRound(h.inner, h.copies, { minBytes: 1000 })).toEqual({ versions: 0, bytes: 0 });
     expect(here(h.dir, p1)).toBe(true);
@@ -252,6 +255,21 @@ describe('a round of letting go', () => {
     expect(existsSync(openedFile(gitDir))).toBe(false);
     // A version this device let go of, the list's file still says, apart from what was opened.
     expect(existsSync(letGoFile(gitDir))).toBe(true);
+  });
+
+  it('lets a version fetched when opened go at once once the list of those opened is cleared (0768), a whole copy having it', async () => {
+    const h = history();
+    await letGoRound(h.inner, h.copies, { minBytes: 1000 });
+    const p1 = h.id(`${h.c1}:paper.pdf`);
+    const gitDir = join(h.dir, '.git');
+    await fetchingFirst(h.inner, () => h.copies.get).fileAt(h.c1, 'paper.pdf');
+    expect(here(h.dir, p1)).toBe(true);
+    expect(await letGoRound(h.inner, h.copies, { minBytes: 1000 })).toEqual({ versions: 0, bytes: 0 });
+    await openedListFor(gitDir).clear();
+    expect(await openedListFor(gitDir).held()).toEqual({ versions: 0, bytes: 0 });
+    expect(existsSync(openedFile(gitDir))).toBe(false);
+    expect(await letGoRound(h.inner, h.copies, { minBytes: 1000 })).toEqual({ versions: 1, bytes: 5011 });
+    expect(here(h.dir, p1)).toBe(false);
   });
 
   it('fetches back every version let go of when the device keeps them again, and the list goes with the last', async () => {

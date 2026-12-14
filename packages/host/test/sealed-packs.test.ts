@@ -196,7 +196,9 @@ describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
     expect((await api(b, '/api/audience/agree', { method: 'POST', body: JSON.stringify({ path: 'plan.md' }) })).status).toBe(200);
     await until(async () => (await sealedFor()).size > before.size, 30_000, 'the space’s key sealed for Ada too');
     await until(() => !!refOr(dirA, spaceRef) && refOr(dirA, spaceRef) === refOr(dirB, spaceRef), 45_000, 'the space on Ada’s device once Bo agreed');
-    expect(readFileSync(join(dirA, 'plan.md'), 'utf8')).toContain('Cy brings cake');
+    // The file is written into her folder after the ref is set (taken from the sealed refs, then brought out): waited
+    // on, not read at once (it lagged the ref on 0.29.3's candidate).
+    await until(() => existsSync(join(dirA, 'plan.md')) && readFileSync(join(dirA, 'plan.md'), 'utf8').includes('Cy brings cake'), 30_000, 'Bo’s change in Ada’s folder');
   }, 150_000);
 
   it('readers only (step 5): the owner is sent no space that does not name them, until a reader says yes to the owner’s rule', async () => {

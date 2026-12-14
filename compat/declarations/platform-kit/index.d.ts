@@ -486,10 +486,12 @@ interface KeyStoreService {
     /**
      * The identity's signing key kept by this name read into the app's signer once the person says it is them, as
      * `unlock` asks (0578), never given to the host: true where it is held now; false where the key kept is not
-     * `publicKey`'s; null where none is kept; refused with `PresenceDeclined` where they do not say it is them.
+     * `publicKey`'s; null where none is kept; refused with `PresenceDeclined` where they do not say it is them. `act`: the
+     * act it is read for, declared (JSON, the host's signerActs.ts): the app words its dialog from it, not from `reason`,
+     * and its signer signs with the key, for that act, only what the act signs (0743, step 5).
      * @since platform.keyStore 1.2
      */
-    unlockHold?(name: string, reason: string, publicKey: string): Promise<boolean | null>;
+    unlockHold?(name: string, reason: string, publicKey: string, act?: string): Promise<boolean | null>;
 }
 /** The person did not say it was them when the system asked (0578: KeyStoreService.unlock): nothing is given. */
 declare class PresenceDeclined extends Error {

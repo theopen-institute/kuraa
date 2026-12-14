@@ -195,6 +195,7 @@ export interface PeersStatus {
    * in again on this device (a new signing key, POST /api/person/again) brings this copy back in.
    */
   mayComeBack: boolean;
+  // TRANSITION(0727, until 0.31): with Identity.addedBefore
   /**
    * Out only because its person vouched for this device's key before statements (0702, 0727: Identity.addedBefore), not
    * removed by anyone: signing in again brings it back.
@@ -785,6 +786,7 @@ export class Peers {
     return this.members.mayComeBack();
   }
 
+  // TRANSITION(0750, until 0.31): with carries/settings-started-late (and startLate below)
   /** Whether your settings wait, since the 0.29 releases, to be started in place by this device (0750). */
   mayStartLate(): Promise<boolean> {
     return this.members.mayStartLate();

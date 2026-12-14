@@ -152,9 +152,9 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey && !o.inPlace) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
   // A link carries no secret (0050): the members are found by its own topic, and by dialling the
-  // devices it names; the secret comes with the welcome. A link made before carries the secret.
+  // devices it names; the secret comes with the welcome.
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
-  const joinAs = l.topic ? { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key, ...l.through], tcp: l.hints?.tcp ?? [] } : undefined;
+  const joinAs = { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key, ...l.through], tcp: l.hints?.tcp ?? [] };
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
   const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
   let said = '';
@@ -166,7 +166,6 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     if (p.step === 'letting-in') log('found a device of the workspace; being let in…');
     if (p.step === 'looking' && p.slowNetwork) log('this network makes direct connections take a few tries: this may take a minute or two');
   };
-  if (l.workspace.secret) await node.identity.adopt({ ...l.workspace, secret: l.workspace.secret });
   // The workspace's genesis, as the link's grant names it: no other policy counts here (0066).
   if (l.grant?.genesis) await node.identity.setPin(l.grant.genesis);
   if (o.name) await node.identity.setDeviceName(o.name);

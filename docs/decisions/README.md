@@ -48,12 +48,12 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 94 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 104 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 105 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 48 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
-- [How Kuraa is made](#how-kuraa-is-made): 48 records
-- [Open](#open): 40 records proposed, decided or in progress
+- [How Kuraa is made](#how-kuraa-is-made): 49 records
+- [Open](#open): 41 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -593,7 +593,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done |
 | [0070](0070-an-owner.md) | An owner, above the admins | done |
 | [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md) |
-| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | in progress; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md) |
+| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | in progress; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md) |
 | [0078](0078-restrictive-wins.md) | Restrictive wins, clashes shown, workspaces from before founded again, and four features gone | done; changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md) |
 | [0110](0110-the-owner-reads-everything.md) | The owner, and the workspace's servers, read everything | done; changed by [0687](0687-new-private-file.md) |
 | [0111](0111-people-first.md) | People, each with a view of their own | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0503](0503-people-said-by-their-dots.md) |
@@ -685,6 +685,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) | A new identity made in the place of a lost one, and the ways back laid out by where you stand | done; changed by [0753](0753-recovery-made-simple.md) |
 | [0753](0753-recovery-made-simple.md) | Recovery made simple: one recovery, and ownership claimed by a fork | done |
 | [0755](0755-sealed-to-devices-against-a-quantum-computer.md) | Sealed to devices against a quantum computer, so carriers can keep lockboxes | done |
+| [0757](0757-the-workspaces-own-history-sealed.md) | The workspace's own history sealed: servers that are no one's device read nothing but the policy | decided |
 
 ## Hosts, hubs and servers
 
@@ -706,9 +707,9 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0046](0046-desktop-preferences.md) | The desktop app's Preferences set what a host's flags set; what stays a flag, and why | done; changed by [0047](0047-browser-equals-desktop.md), [0048](0048-shared-workspaces-always-sync.md) |
 | [0052](0052-the-server-updates-itself.md) | The server, released on its own, updates itself | done; changed by [0477](0477-a-server-restarts-to-an-update-at-once.md), [0492](0492-smaller-downloads.md) |
 | [0079](0079-host-not-server.md) | Host, not server | done |
-| [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md) |
+| [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md), [0757](0757-the-workspaces-own-history-sealed.md) |
 | [0103](0103-workspaces-out-of-cloud-folders.md) | Workspaces out of cloud storage folders, and a hub that answers at once | done; changed by [0509](0509-the-hubs-workspaces-in-its-own-process.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md), [0741](0741-the-workspace-shown-opened-first.md) |
-| [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md) |
+| [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0757](0757-the-workspaces-own-history-sealed.md) |
 | [0121](0121-server-review.md) | Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one | done; changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
 | [0153](0153-a-hold-counts-workspaces-that-open.md) | A hold counts the workspaces that open | replaced by [0284](0284-a-server-takes-every-release.md) |
 | [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
@@ -911,7 +912,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0265](0265-the-host-under-bare-in-the-tests.md) | The host under Bare, in the tests | done |
 | [0272](0272-every-release-from-its-candidate.md) | Every release from its candidate branch | done; changed by [0341](0341-a-release-commit-checked-for-its-version.md), [0416](0416-a-release-starts-by-pushing-main.md) |
 | [0295](0295-ci-for-libgit2-before-its-pin.md) | CI for libgit2, before its pin and on every platform | done; changed by [0337](0337-libgit2-checks-by-the-pin-and-what-they-reach.md) |
-| [0308](0308-testflight-from-the-release.md) | TestFlight from the release | done |
+| [0308](0308-testflight-from-the-release.md) | TestFlight from the release | done; changed by [0758](0758-testflight-after-the-release.md) |
 | [0335](0335-the-reviews-small-fixes.md) | The review's small fixes | done |
 | [0337](0337-libgit2-checks-by-the-pin-and-what-they-reach.md) | libgit2 in Check: the pinned build, and only where a push reaches its tests | done |
 | [0341](0341-a-release-commit-checked-for-its-version.md) | A release commit checked for its version; flaky tests said, and fixed by the release | done |
@@ -929,13 +930,14 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0580](0580-tests-leave-the-keychain-alone.md) | The tests leave your Keychain alone | done |
 | [0582](0582-pnpm-dev-reads-your-settings.md) | `pnpm dev` reads your settings | done |
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
-| [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done |
+| [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done; changed by [0758](0758-testflight-after-the-release.md) |
 | [0684](0684-ci-s-longest-jobs-in-parts.md) | CI's longest jobs in parts | done |
 | [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md) |
 | [0704](0704-what-the-records-leave-open.md) | What the records leave open, in one list | done |
 | [0707](0707-kuraa-under-the-agpl.md) | Kuraa under the GNU AGPL, with a permission for app stores | done |
 | [0725](0725-a-release-on-main-not-tested-again.md) | A release on main not tested again | done |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
+| [0758](0758-testflight-after-the-release.md) | TestFlight after the release | done |
 
 ## Open
 
@@ -943,9 +945,9 @@ Records proposed, decided or in progress, and not replaced, in every area.
 
 | # | Decision | Where it stands |
 |---|---|---|
-| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | in progress; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md) |
+| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | in progress; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md) |
 | [0082](0082-annotations.md) | Annotations: coding and comments, kept beside the documents, as a feature (proposed) | in progress; changed by [0299](0299-comments-and-coding-on-one-base.md) |
-| [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md) |
+| [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md), [0757](0757-the-workspaces-own-history-sealed.md) |
 | [0136](0136-what-a-review-of-the-whole-application-found.md) | What a review of the whole application found, and what changed | in progress; changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) |
 | [0137](0137-before-a-public-release.md) | Before a public release | in progress |
 | [0146](0146-components-own-extension-points.md) | Components' own extension points | in progress; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md) |
@@ -983,3 +985,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
 | [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress |
+| [0757](0757-the-workspaces-own-history-sealed.md) | The workspace's own history sealed: servers that are no one's device read nothing but the policy | decided |

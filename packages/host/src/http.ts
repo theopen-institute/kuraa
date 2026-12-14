@@ -952,6 +952,7 @@ const personRoutes: Route<PersonHere>[] = [
     });
     send(res, 200, { said });
   }),
+  // TRANSITION(0727, until 0.31): signing in again for a device added before 0.29
   // Signing in again where your identity is kept on this device and this device was added before Kuraa 0.29 (0727):
   // nothing revoked its key; your identity states it as a device of yours now (vouchOwn), asking for your presence, and
   // every copy starts again with it. Where a server keeps your identity, its sign-in does this (account-routes.ts).
@@ -1227,6 +1228,7 @@ const pairingRoutes: Route<PersonHere>[] = [
       answer = async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown; you?: unknown };
         await keysDo(async () => void (await keys.keepVouched(r.vouched, asked)));
+        // TRANSITION(0755, until 0.32): a holder from before 0755 answers no X-Wing statement
         // Its X-Wing key as your identity named it in the same act (0755); none from a holder from before.
         await keys.keepXwingAnswered(r.xwing, asked).catch((e: Error) => host.log(`this device’s X-Wing key: ${e.message}`));
         // A new signing key (another identity's was here): each copy starts again with it, as signing in again does.

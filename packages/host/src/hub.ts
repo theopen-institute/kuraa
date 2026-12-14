@@ -1348,6 +1348,7 @@ export class Hub {
     }
   }
 
+  // TRANSITION(0700, until 0.30): git folders moved out of workspaces made before 0700; its second half (0705) until 0.31
   /**
    * A workspace made before 0700, its git folder still in its folder, moved beside it as it opens (step 4), where this
    * hub keeps them so and nothing else on the computer shares its folders (KURAA_SHARE_FOLDERS, `pnpm try`). Said in
@@ -1363,6 +1364,7 @@ export class Hub {
       this.log(`[${e.id}] its git folder stays in it: ${(err as Error).message}`);
     }
     try {
+      // TRANSITION(0705, until 0.31): a history kept where everyone's were before 0705, moved into its person's folder
       const to = await moveHistoryHome(e.dir, this.repositories);
       if (to) this.log(`[${e.id}] its git folder moved into its person's folder, to ${to}`);
     } catch (err) {
@@ -1400,6 +1402,7 @@ export class Hub {
     const noted = async (gitDir: string) => !!e.repository && (await realpath(gitDir).catch(() => gitDir)) === (await realpath(e.repository).catch(() => e.repository));
     if (state.kind === 'moved') return resolve(state.from) === resolve(e.dir) || (await noted(state.gitDir));
     if (state.kind === 'here') return noted(state.gitDir);
+    // TRANSITION(0700, until 0.30): a folder made before 0700, its git folder in it, found again as the workspace's
     if (state.kind !== 'inside' || !(await madeByKuraa(dir))) return false;
     const known = this.ownIds.get(e.id);
     return !known || known === (await repositoryAt(dir).setting('kuraa.workspace').catch(() => null));
@@ -1470,6 +1473,7 @@ export class Hub {
       steps.begin('finding its history');
       if (!init) await this.repositoryChecked(e);
       await this.claimFolder(e.dir);
+      // TRANSITION(0705, until 0.31): goes with repositoryMovedOut's last half (its 0700 half may go at 0.30)
       // One made before 0700, its git folder still in it, moved beside it (step 4), once nothing here holds it.
       steps.begin('keeping its history beside it');
       if (!init) await this.repositoryMovedOut(e);

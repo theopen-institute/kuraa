@@ -162,6 +162,7 @@ export class DevicePeople {
     return folder === FIRST ? base : join(base, 'people', folder);
   }
 
+  // TRANSITION(0705, until 0.31): the first person's files moved into people/<f>/; making the first person's folder on a new device stays
   /**
    * The device's first person given a folder of their own (0705), as the app starts, before any hub: where they are still
    * in the device's folder (FIRST), everything of theirs moved into it (all but the device's own, DEVICE_OWN), and their

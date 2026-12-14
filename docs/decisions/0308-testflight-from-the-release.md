@@ -4,6 +4,10 @@ area: process
 ---
 # 0308 · TestFlight from the release
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0758](0758-testflight-after-the-release.md).
+<!-- /made -->
+
 [0291](0291-kuraa-on-an-iphone-and-in-testflight.md) sent the iOS app to App Store Connect from the owner's Mac
 (`node apps/ios/build.mjs --archive --upload`). [0221](0221-a-host-on-phones.md)'s step 10 asked for a job in
 `release.yml`. This is that job: each release made with `pnpm release` sends the iOS app to TestFlight beside the

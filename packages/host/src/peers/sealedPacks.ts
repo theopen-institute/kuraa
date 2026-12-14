@@ -11,6 +11,14 @@
 // its latest snapshot (said beside the log's binding), never reading what came before; and each device that holds a
 // log keeps its last two snapshots and the packs after the newer, clearing the rest (0073, *Decided* 11).
 //
+// A log's first pack builds on what the device has taken of the space from others' logs, where it has taken any (0757):
+// its readers have that too, so a device new to a space sends only what it adds, and its own first snapshot comes once
+// its packs come to about as much as the snapshot it built on.
+//
+// In a sealed workspace its own history is a space too (0757), the **everyone-space** (`Policy.everyone`), read by every
+// person in it: each member's device packs the workspace's branches (`refs/heads/*`) in a log of it, and they are
+// brought in from there as a space's are (bringing.ts).
+//
 // A **carrier** (step 4: a server of a sealed workspace) reads no space. It is told every reader's log of the
 // workspace, keeps each bound to a current reader's signing key whole, unopened (no key: its blocks as they came,
 // sealed), and so passes them on to readers who meet it and not each other. It counts what it keeps against each
@@ -49,8 +57,12 @@ import { SPACES } from '../spaces.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { checkReached } from './objectCheck.js';
+import { everyoneSpace } from './policy.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import { openBlock, sealBlock, signHex, type EpochKey, type SigningKey } from '../signer.js';
+
+/** The workspace's own branches: what the everyone-space's packs carry (0757). */
+const HEADS = 'refs/heads/';
 
 /** Where the packs of another device's log are taken to: `<signing key>/<space>/heads/<branch>`. Hidden from every fetch. */
 export const SEALED_SPACES = 'refs/kuraa/sealed-spaces/';
@@ -244,7 +256,11 @@ export interface Snapshot {
  * where a device said the latest is, not yet read).
  */
 interface State {
-  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; large?: Record<string, OwnPlace>; lent?: number; lentChecks?: LentCheck[] }>;
+  /**
+   * `base`: where its first pack built on others' logs (0757), about how large their snapshot was: its own comes then.
+   * `large`, `lent`, `lentChecks`: where its large files are, and its blocks cleared once a carrier held them (0756).
+   */
+  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; base?: number; large?: Record<string, OwnPlace>; lent?: number; lentChecks?: LentCheck[] }>;
   theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number }>;
   /** A carrier's (step 4): the logs it keeps, unopened, and where their own devices said their last two snapshots are. */
   carried?: Record<string, { binding: PackLogBinding; snapshots?: number[]; unread?: number }>;
@@ -381,10 +397,13 @@ export class SealedPacks {
     return { core, sealing };
   }
 
-  /** Who reads a space for sealing (its audience alone, as step 2's keys), and whose each signing key is. */
-  private async readers(): Promise<{ reads(person: string | null | undefined, space: string): boolean; personOfKey: Map<string, string> }> {
+  /**
+   * Who reads a space for sealing (its audience alone, as step 2's keys), and whose each signing key is; and, where the
+   * workspace is sealed, the ID its own history is sealed under (0757), else null.
+   */
+  private async readers(): Promise<{ reads(person: string | null | undefined, space: string): boolean; personOfKey: Map<string, string>; everyone: string | null }> {
     const [policy, sealing] = await Promise.all([this.ctx.identity.policy(), this.ctx.identity.sealing()]);
-    return { reads: (person, space) => !!person && policy.audienceReaders(space).has(person), personOfKey: sealing.personOfKey };
+    return { reads: (person, space) => !!person && policy.audienceReaders(space).has(person), personOfKey: sealing.personOfKey, everyone: policy.sealed ? policy.everyone : null };
   }
 
   /** Carry the logs over a link let in (Corestore's replication on the link members already have), once the store is open. */
@@ -417,6 +436,11 @@ export class SealedPacks {
         const m = /^refs\/spaces\/([0-9a-f]{32})\/heads\/(.+)$/.exec(name);
         if (m) bySpace.set(m[1]!, { ...bySpace.get(m[1]!), [m[2]!]: oid });
       }
+      // The workspace's own history, in a sealed workspace (0757): its branches, packed as the everyone-space's.
+      if (r.everyone) {
+        const heads = Object.fromEntries((await git.refs(HEADS)).map(({ name, oid }) => [name.slice(HEADS.length), oid]));
+        if (Object.keys(heads).length) bySpace.set(r.everyone, heads);
+      }
       for (const [space, refs] of bySpace) {
         if (!r.reads(mine, space)) continue;
         try {
@@ -441,19 +465,26 @@ export class SealedPacks {
     const binding = before?.binding ?? { space, core: '', by: '', sig: '' };
     const { core, sealing } = await this.core(binding, true);
     if (!before) Object.assign(binding, bindLog(this.ctx.workspace(), space, core.key!.toString('hex'), me));
-    // A snapshot where the log has none (its first pack), or the packs since the last come to as much as it. Never from
-    // a device that let go of past versions (0756, *Whole copies* 7): a snapshot is a whole history, and a log clears
-    // its older packs once one is written. Its packs build on the last, as ever; a log's first is for another to write.
+    // A log's first pack builds on what this device has taken of the space from others' logs, where it has taken any
+    // (0757): their readers have it too, so a device need not send the whole history again, nor hold it.
+    const others = before ? null : await this.takenOfOthers(space, me);
+    // A snapshot where the log has none (its first pack, unless it built on others'; then once its packs come to about
+    // as much as their snapshot did), or the packs since the last come to as much as it. Never from a device that let
+    // go of past versions (0756, *Whole copies* 7): a snapshot is a whole history, and a log clears its older packs
+    // once one is written. Its packs build on the last, as ever; its first on others', or, with none taken, not at all.
     const newest = before?.snapshots?.at(-1);
+    const since = before?.since ?? 0;
     const letGo = existsSync(letGoFile(await git.gitDir()));
-    if (letGo && !newest) {
-      this.ctx.log(`peers: a space's first pack not sealed here: this device let go of past versions, and a first pack holds the whole history`);
+    if (letGo && !before && !others?.builds.length) {
+      this.ctx.log(`peers: a space's first pack not sealed here: this device let go of past versions, and no other reader's log of it is taken here to build on`);
       return;
     }
-    const snapshot = !letGo && (!newest || (before?.since ?? 0) >= (newest.bytes ?? 0));
+    const snapshot = !letGo && (newest ? since >= (newest.bytes ?? 0) : others ? !others.builds.length : since >= (before?.base ?? 0));
     // Built on what the last pack carried, of it what is still here (a branch taken away and its commits gone: not).
-    const builds: string[] = [];
-    if (!snapshot) for (const oid of new Set(Object.values(before?.refs ?? {}))) if (await git.has(oid)) builds.push(oid);
+    // Where a commit built on is gone from every log a reader reads (a branch forced back), the reader waits for this
+    // log's next snapshot, read from as soon as it is said (takeFrom).
+    const builds: string[] = others?.builds ?? [];
+    if (!snapshot && before) for (const oid of new Set(Object.values(before.refs))) if (await git.has(oid)) builds.push(oid);
     const want = [...new Set(Object.values(refs))];
     const tmp = join(this.ctx.stateDir(), `pack-${randomBytes(6).toString('hex')}.pack`);
     let data: Buffer;
@@ -471,16 +502,43 @@ export class SealedPacks {
     const at = core.length;
     await core.append([Buffer.from(JSON.stringify(envelope)), ...blocks]);
     const snapshots = snapshot ? lastTwo(before?.snapshots, { at, blocks: blocks.length, bytes: data.length, ...(large ? { large } : {}) }) : (before?.snapshots ?? []);
+    const base = before?.base ?? (others?.builds.length ? others.base : undefined);
     // Where each large file is, in this log (0756): kept while the pack is, the newest place of each.
     const floor = snapshots.length > 1 ? snapshots[0]!.at : (snapshots[0]?.at ?? 0);
     const places = Object.fromEntries(Object.entries(before?.large ?? {}).filter(([, p]) => p.at >= floor));
     for (const [oid, entry] of Object.entries(large ?? {})) places[oid] = { at, entry };
-    state.mine[space] = { binding, refs, snapshots, since: snapshot ? 0 : (before?.since ?? 0) + data.length, ...(Object.keys(places).length ? { large: places } : {}) };
+    state.mine[space] = {
+      binding,
+      refs,
+      snapshots,
+      since: snapshot ? 0 : since + data.length,
+      ...(base !== undefined && !snapshots.length ? { base } : {}),
+      ...(Object.keys(places).length ? { large: places } : {}),
+      // Its blocks cleared once a carrier held them, kept as they were (lendOwn, auditLent).
+      ...(before?.lent !== undefined ? { lent: before.lent } : {}),
+      ...(before?.lentChecks?.length ? { lentChecks: before.lentChecks } : {}),
+    };
     await this.save();
-    if (snapshot) {
-      await this.clear(core, snapshots);
-      this.sayAll();
+    if (snapshot) await this.clear(core, snapshots);
+    // Said where its latest snapshot is now, or, a new log that built on others', that it is.
+    if (snapshot || !before) this.sayAll();
+  }
+
+  /**
+   * The tips this device has taken of a space from other devices' logs (SEALED_SPACES), still here, for a first pack to
+   * build on; and about how large the latest snapshot taken of those logs is.
+   */
+  private async takenOfOthers(space: string, me: KeyPair): Promise<{ builds: string[]; base: number }> {
+    const git = this.ctx.git();
+    const own = me.publicKey.toString('hex');
+    const builds = new Set<string>();
+    for (const { name, oid } of await git.refs(SEALED_SPACES)) {
+      const m = /^([0-9a-f]{64})\/([0-9a-f]{32})\/heads\//.exec(name.slice(SEALED_SPACES.length));
+      if (m && m[1] !== own && m[2] === space && builds.size < 1000 && (await git.has(oid))) builds.add(oid);
     }
+    let base = 0;
+    for (const t of Object.values((await this.load()).theirs)) if (t.binding.space === space) base = Math.max(base, (t.snapshots?.at(-1)?.blocks ?? 0) * BLOCK);
+    return { builds: [...builds], base };
   }
 
   /**
@@ -952,9 +1010,11 @@ export class SealedPacks {
   /**
    * Where a version is held whole in a space's logs (0756, step 8), as their envelopes said: the log, the pack's
    * envelope, its entry's place. This device's own log first (any pack of it kept), else a snapshot of another's
-   * (`own`: not), the newest first. None where none lists it.
+   * (`own`: not), the newest first. None where none lists it. The workspace's own history (`''`, as letGo names it)
+   * is the everyone-space's (0757).
    */
   async whereIs(space: string, oid: string, o: { own?: boolean } = {}): Promise<SealedPlace | null> {
+    if (space === '') space = everyoneSpace(this.ctx.workspace());
     const state = await this.load();
     const own = state.mine[space];
     const p = own?.binding.core ? own.large?.[oid] : undefined;

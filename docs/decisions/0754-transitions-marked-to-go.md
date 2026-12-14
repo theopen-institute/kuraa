@@ -73,6 +73,14 @@ hold only a transition's code are marked too, and go with it. A carry is marked 
 2. Carries: the folder, the list, the runner at each place, the log and Health lines; a carry's tests. *Built.* Then what
    carries devices now, written elsewhere, moved into it as each is next changed: the first, your settings waiting since
    the 0.29 releases started in place ([0750](0750-your-settings-started-late-in-place.md)), `settings-started-late`.
+3. The transitions written before, sorted (2026-12-14: every place saying "from before", "legacy" and the like, read).
+   Those that fall due at 0.30 to 0.32 are marked where they are: what carries devices among them (0700's git folders,
+   0705's person folders, 0673's settings signed again) is marked, not moved, as each goes within two releases and
+   moving it would need runner moments of its own (a workspace before its host starts, the device before any hub).
+   *Marked.* Those due already, or dead since 0.29.0 (no device older than protocol 24 syncs), go in branches of their
+   own by area: peers below protocol 24, settings keys from before 0454 and 0298, the device's leftovers (an identity
+   file from before logs refused, not read as none), browser storage and older hosts, the server's self-update, and the
+   release's scripts with a release. What is kept for good is left unmarked (below).
 
 ## Not marked
 

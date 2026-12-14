@@ -174,6 +174,13 @@ export function documentsBeside(path: string): string[] {
   return out;
 }
 
+/**
+ * The workspace's own history as a space (0757, 0073 step 8): in a sealed workspace, its branches are sealed as a
+ * space whose audience is everyone in it, under this ID, made from the workspace's so that every device knows it
+ * without a record. No space operation may name it (judging.ts).
+ */
+export const everyoneSpace = (workspace: string): string => sha256(`kuraa-everyone-space\0${workspace}`).slice(0, 32);
+
 /** A private path, as a permission names it: its hash, in this workspace (0069). */
 export const hashedPath = (workspace: string, path: string) => `h:${sha256(`kuraa-path\0${workspace}\0${path}`)}`;
 
@@ -369,6 +376,8 @@ export class Policy {
     if (this.isServer(id)) return space === null || (!this.sealed && this.spaces.has(space));
     if (!id || !this.role(id)) return false;
     if (space === null) return true;
+    // The workspace's own history, sealed as a space (0757): everyone in it reads it.
+    if (this.sealed && space === this.everyone) return true;
     return this.spaces.has(space) && ((!this.sealed && this.isOwner(id)) || this.spaceHolds(space, id));
   }
 
@@ -392,6 +401,16 @@ export class Policy {
     return new Set(this.persons().filter((id) => this.audienceHolds(s.audience, id) && !this.audienceHolds(s.agreed!, id)));
   }
 
+  /** The ID of the workspace's own history as a space (0757: everyoneSpace), whose readers are everyone in it once it is sealed. */
+  get everyone(): string {
+    return everyoneSpace(this.workspace);
+  }
+
+  /** The spaces sealed for their readers (0073): each the policy names, and, sealed, the workspace's own history (0757). */
+  sealedSpaces(): string[] {
+    return this.sealed ? [...this.spaces.keys(), this.everyone] : [...this.spaces.keys()];
+  }
+
   /** The people in the workspace: no server. */
   private persons(): string[] {
     return [...(this.groups.get(WORKSPACE)?.keys() ?? [])].filter((id) => /^[0-9a-f]{64}$/.test(id) && !this.isServer(id) && !!this.role(id));
@@ -402,7 +421,10 @@ export class Policy {
    * holds; no server (a carrier), and the owner only where the audience names them. Whom its key is sealed for.
    */
   audienceReaders(space: string): Set<string> {
-    if (!this.founded || !this.spaces.has(space)) return new Set();
+    if (!this.founded) return new Set();
+    // The workspace's own history, sealed as a space (0757): every person in the workspace.
+    if (this.sealed && space === this.everyone) return new Set(this.persons());
+    if (!this.spaces.has(space)) return new Set();
     return new Set(this.persons().filter((id) => this.spaceHolds(space, id)));
   }
 

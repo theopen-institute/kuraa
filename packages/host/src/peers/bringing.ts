@@ -442,7 +442,7 @@ export class Bringing {
     // Each on its own (0071): one that fails (a file in the way, the policy not here yet) holds up none of the others.
     for (const { branch, oid } of await this.branchesOf(remote)) {
       try {
-        if (await this.bringBranch(branch, oid, link, forwardOnly)) retry = true;
+        if (await this.bringBranch(branch, oid, { key: link.key, name: link.remote ?? branch, link }, forwardOnly)) retry = true;
       } catch (e) {
         this.host.log(`peers: bringing in ${branch} from ${remote} failed: ${(e as Error).message}`);
         retry = true;
@@ -628,12 +628,20 @@ export class Bringing {
     const forwardOnly = this.takesMergesOf(device);
     let retry = false;
     const prefix = `${SEALED_SPACES}${by}/${space}/heads/`;
+    // The workspace's own history, sealed as a space (0757): its packs brought into the workspace's branches, as a
+    // device's fetched branches are.
+    const everyone = (await this.node.identity.policy()).everyone === space;
     for (const { name, oid } of await this.host.git.refs(prefix)) {
       const branch = name.slice(prefix.length);
       try {
-        if (await this.bringSpace(space, branch, oid, from, forwardOnly, `sealed/${name}`)) retry = true;
+        if (everyone) {
+          if (await this.bringBranch(branch, oid, from, forwardOnly)) retry = true;
+        } else if (await this.bringSpace(space, branch, oid, from, forwardOnly, `sealed/${name}`)) retry = true;
       } catch (e) {
-        if (!this.spaceFailed(e as Error, from, branch, `sealed/${name}`, oid)) retry = true;
+        if (everyone) {
+          this.host.log(`peers: ${from.name}’s work on ${branch} not brought in: ${(e as Error).message}`);
+          retry = true;
+        } else if (!this.spaceFailed(e as Error, from, branch, `sealed/${name}`, oid)) retry = true;
       }
     }
     return retry;
@@ -657,9 +665,10 @@ export class Bringing {
    * Bring a device's commit into a branch (Host.bringBranch). `forwardOnly`: only
    * if no merge is needed (the other device will make it, and this one take it then).
    * The commit as checked, not its ref again (a fetch may move that meanwhile).
-   * Whether it waits for the workspace's policy (tried again).
+   * Whether it waits for the workspace's policy (tried again). From a link, or from
+   * the device's sealed packs of the workspace's own history (0757), its link or none.
    */
-  private async bringBranch(branch: string, oid: string, link: PeerLink, forwardOnly: boolean): Promise<boolean> {
+  private async bringBranch(branch: string, oid: string, source: From, forwardOnly: boolean): Promise<boolean> {
     const mineNow = async () => (await this.host.git.resolve(`refs/heads/${branch}`)) ?? '';
     // Held already: nothing to do, and nothing waits in the queue for it (0071).
     if (await this.holds(await mineNow(), oid)) return false;
@@ -668,11 +677,17 @@ export class Bringing {
       const current = await this.host.branchName();
       const mine = await mineNow();
       if (await this.holds(mine, oid)) return false;
-      const from = link.remote ?? branch;
-      // Or held by a device that merges this one's work (mergerHolds): its merge taken, once made.
-      const merger = (l: PeerLink, remote: string) => this.host.git.commitAt(`refs/remotes/${remote}/${branch}`).then((fetched) => [l.heads?.[branch], fetched]);
-      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(link.key, oid, merger)))) {
-        if (forwardOnly && !this.waiting.has(`${from}/${branch}`) && this.node.mergesDiffer(link.key)) this.host.log(`peers: ${from} merges differently from this device (another version of kuraa?); its work on ${branch} comes in once it has merged this device's`);
+      const from = source.name;
+      // Or held by a device that merges this one's work (mergerHolds): its merge taken, once made; what it said, fetched,
+      // or sealed (0757: its packs of the workspace's own history, by the key it signs with).
+      const everyone = (await this.node.identity.policy()).everyone;
+      const merger = async (l: PeerLink, remote: string) => {
+        const signs = await this.node.identity.signingKeyOf(l.key);
+        const sealed = signs ? await this.host.git.commitAt(`${SEALED_SPACES}${signs}/${everyone}/heads/${branch}`) : null;
+        return [l.heads?.[branch], await this.host.git.commitAt(`refs/remotes/${remote}/${branch}`), sealed];
+      };
+      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(source.key, oid, merger)))) {
+        if (forwardOnly && !this.waiting.has(`${from}/${branch}`) && this.node.mergesDiffer(source.key)) this.host.log(`peers: ${from} merges differently from this device (another version of kuraa?); its work on ${branch} comes in once it has merged this device's`);
         this.waiting.add(`${from}/${branch}`);
         return false;
       }
@@ -680,13 +695,14 @@ export class Bringing {
       let outcome;
       try {
         // Waiting for the policy is known before the room's edits are committed for it (0071).
-        const waits = await this.policyWaits(mine || null, oid, link.key);
+        const waits = await this.policyWaits(mine || null, oid, source.key);
         if (waits.length) throw new WaitingForPolicy(waits);
-        this.bringing = link.key;
+        this.bringing = source.key;
         outcome = await this.host.bringBranch(branch, oid).finally(() => void (this.bringing = null));
       } catch (e) {
         if (!(e instanceof WaitingForPolicy)) throw e;
-        this.askFor(link, e.heads);
+        // Asked of its device where it is connected; else the policy comes with the records, from whichever device has it.
+        if (source.link) this.askFor(source.link, e.heads);
         // The policy travels with the records, which come with every hello: soon (retryLater, retryNow).
         if (!this.waitingForPolicy.has(`${from}/${branch}`)) this.host.log(`peers: ${from}'s work on ${branch} is ${e.message}`);
         this.waitingForPolicy.add(`${from}/${branch}`);

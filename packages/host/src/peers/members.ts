@@ -581,6 +581,12 @@ export class Members {
     return !!person && (await this.node.identity.mayFoundAlone(person.id, await this.node.signingKeyNow()));
   }
 
+  /** Whether it waits to be started late by this device (0750), from its records alone (0754's carries ask it first). */
+  async mayStartLate(): Promise<boolean> {
+    const person = await this.node.me();
+    return !!person && (await this.node.identity.mayStartLate(person.id, await this.node.signingKeyNow()));
+  }
+
   /** Started late, in place, by this device, where it waits (0750: Identity.startLate; your settings). Whether it was. */
   async startLate(): Promise<boolean> {
     const person = await this.node.me();

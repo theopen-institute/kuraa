@@ -1,0 +1,238 @@
+// The carries (0754): each run where it applies, asked first whether it is needed from the state, then carried, then asked
+// again; what each came to said in the log and kept for the place's Health; carried twice, the second time nothing is
+// needed and nothing changes. The holder's in an act on the identity, once an act. And each carry in the list, its old
+// state set up, carried twice.
+import { afterEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import { carry, type AnyCarry, type Contexts } from '../src/carries/carry.js';
+import { CARRIES } from '../src/carries/index.js';
+import { carriedIn, carryDevice, carryHolder, carrySettings, carryWorkspace, forgetCarried } from '../src/carries/run.js';
+import settingsStartedLate from '../src/carries/settings-started-late.js';
+import type { Host } from '../src/host.js';
+import { Identity } from '../src/peers/identity.js';
+import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
+import { identityAct, identityKey, whileIdentityHeld, type Person } from '../src/peers/person.js';
+import { makeOp, type PolicyOp } from '../src/peers/policyOps.js';
+import { signRecord } from '../src/peers/records.js';
+import { repositoryAt } from '../src/repositoryAt.js';
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  forgetCarried();
+});
+
+function folder(): string {
+  const d = mkdtempSync(join(tmpdir(), 'kuraa-carries-'));
+  dirs.push(d);
+  return d;
+}
+
+/** A log to read back. */
+function logged() {
+  const lines: string[] = [];
+  return { lines, log: (m: string) => void lines.push(m) };
+}
+
+/** A carry of the form an older version left in a folder: `old.txt` renamed `new.txt`, its words kept. Counts its runs. */
+function renames<S extends 'device' | 'workspace' | 'settings'>(scope: S, dirOf: (c: Contexts[S]) => string) {
+  const ran = { needed: 0, carried: 0 };
+  const c = carry<S>({
+    id: `renamed-${scope}`,
+    record: '0754',
+    version: '0.30.0',
+    scope,
+    what: 'old.txt named new.txt',
+    needed: async (x) => (ran.needed++, existsSync(join(dirOf(x), 'old.txt'))),
+    carry: async (x) => {
+      ran.carried++;
+      const d = dirOf(x);
+      if (!existsSync(join(d, 'old.txt'))) return;
+      writeFileSync(join(d, 'new.txt'), readFileSync(join(d, 'old.txt')));
+      rmSync(join(d, 'old.txt'));
+    },
+  });
+  return { c: c as unknown as AnyCarry, ran };
+}
+
+const fakeHost = {} as Host;
+
+describe('a carry run where it applies (0754)', () => {
+  it('in a workspace as it opens: carried once, said in the log and its Health; twice, nothing needed, nothing changed', async () => {
+    const dir = folder();
+    writeFileSync(join(dir, 'old.txt'), 'words');
+    const { c, ran } = renames('workspace', (x) => x.dir);
+    const { lines, log } = logged();
+    const ctx = { id: 'w', dir, host: fakeHost, log, server: false };
+    const first = await carryWorkspace(ctx, [c]);
+    expect(first).toMatchObject([{ id: 'renamed-workspace', record: '0754', carried: true }]);
+    expect(readFileSync(join(dir, 'new.txt'), 'utf8')).toBe('words');
+    expect(existsSync(join(dir, 'old.txt'))).toBe(false);
+    expect(lines).toEqual(['carried (0754, renamed-workspace): old.txt named new.txt']);
+    expect(carriedIn(dir)).toMatchObject([{ id: 'renamed-workspace', carried: true, what: 'old.txt named new.txt' }]);
+    const at = statSync(join(dir, 'new.txt')).mtimeMs;
+    // Again, as at the next opening: asked, not needed, not carried, nothing said.
+    expect(await carryWorkspace(ctx, [c])).toEqual([]);
+    expect(ran).toEqual({ needed: 3, carried: 1 });
+    expect(statSync(join(dir, 'new.txt')).mtimeMs).toBe(at);
+    expect(lines).toHaveLength(1);
+    // What it carried kept for Health since the start.
+    expect(carriedIn(dir)).toHaveLength(1);
+  });
+
+  it('a workspace that comes later (moved, copied, restored) carried as the first was, from its state alone', async () => {
+    const { c } = renames('workspace', (x) => x.dir);
+    const [a, b] = [folder(), folder()];
+    writeFileSync(join(a, 'old.txt'), 'a');
+    await carryWorkspace({ id: 'a', dir: a, host: fakeHost, log: () => undefined, server: false }, [c]);
+    // B brought here afterwards, as an older version left it.
+    writeFileSync(join(b, 'old.txt'), 'b');
+    expect(await carryWorkspace({ id: 'b', dir: b, host: fakeHost, log: () => undefined, server: false }, [c])).toMatchObject([{ carried: true }]);
+    expect(readFileSync(join(b, 'new.txt'), 'utf8')).toBe('b');
+    // A restored from a backup, old again: carried again.
+    rmSync(join(a, 'new.txt'));
+    writeFileSync(join(a, 'old.txt'), 'a');
+    expect(await carryWorkspace({ id: 'a', dir: a, host: fakeHost, log: () => undefined, server: false }, [c])).toMatchObject([{ carried: true }]);
+  });
+
+  it('only the carries of the scope asked: on the device, in your settings, each its own', async () => {
+    const dir = folder();
+    writeFileSync(join(dir, 'old.txt'), 'x');
+    const device = renames('device', (x) => x.person);
+    const settings = renames('settings', (x) => x.dir);
+    const list = [device.c, settings.c];
+    expect(await carrySettings({ dir, host: fakeHost, log: () => undefined, server: false }, list)).toMatchObject([{ id: 'renamed-settings' }]);
+    expect(device.ran).toEqual({ needed: 0, carried: 0 });
+    writeFileSync(join(dir, 'old.txt'), 'x');
+    expect(await carryDevice({ person: dir, root: dir, log: () => undefined, server: false }, list)).toMatchObject([{ id: 'renamed-device' }]);
+    expect(settings.ran.carried).toBe(1);
+    // And twice: nothing.
+    expect(await carryDevice({ person: dir, root: dir, log: () => undefined, server: false }, list)).toEqual([]);
+  });
+
+  it('one that throws, or is still needed after, said as not carried, with why, in the log and Health; the next go on', async () => {
+    const dir = folder();
+    writeFileSync(join(dir, 'old.txt'), 'x');
+    const throws = carry({ id: 'throws', record: '0754', version: '0.30.0', scope: 'workspace', what: 'a thing', needed: async () => true, carry: async () => { throw new Error('the disk is full'); } });
+    const stays = carry({ id: 'stays', record: '0754', version: '0.30.0', scope: 'workspace', what: 'another', needed: async () => true, carry: async () => undefined });
+    const unsure = carry({ id: 'unsure', record: '0754', version: '0.30.0', scope: 'workspace', what: 'a third', needed: async () => { throw new Error('unreadable'); }, carry: async () => undefined });
+    const { c } = renames('workspace', (x) => x.dir);
+    const { lines, log } = logged();
+    const out = await carryWorkspace({ id: 'w', dir, host: fakeHost, log, server: false }, [throws, stays, unsure, c] as AnyCarry[]);
+    expect(out.map((o) => [o.id, o.carried, o.why])).toEqual([
+      ['throws', false, 'the disk is full'],
+      ['stays', false, 'still needed after carrying'],
+      ['unsure', false, 'could not tell whether it was needed: unreadable'],
+      ['renamed-workspace', true, undefined],
+    ]);
+    expect(lines[0]).toBe('not carried (0754, throws): a thing: the disk is full');
+    expect(carriedIn(dir).filter((o) => !o.carried)).toHaveLength(3);
+  });
+
+  it('one run at a time in a place: asked again meanwhile, it runs once more after, seeing what the first did', async () => {
+    const dir = folder();
+    writeFileSync(join(dir, 'old.txt'), 'x');
+    const { c, ran } = renames('settings', (x) => x.dir);
+    const ctx = { dir, host: fakeHost, log: () => undefined, server: false };
+    const [a, b] = await Promise.all([carrySettings(ctx, [c]), carrySettings(ctx, [c])]);
+    // Both waited for the same runs: the first carried, the second found nothing needed.
+    expect(a).toEqual(b);
+    expect(a).toMatchObject([{ carried: true }]);
+    expect(ran.carried).toBe(1);
+  });
+});
+
+function person(name: string): Person & { key: ReturnType<typeof crypto.keyPair> } {
+  const key = crypto.keyPair();
+  const icp = incept(key, crypto.keyPair());
+  return { name, publicKey: key.publicKey, secretKey: key.secretKey, id: identityId(icp), events: [icp] as KeyEvent[], key };
+}
+
+describe("the holder's carries (0754)", () => {
+  it('run in an act on the identity, while its key is held, once an act; twice, nothing needed', async () => {
+    const ada = person('Ada');
+    const said: string[] = [];
+    let state = 'old';
+    const c = carry({
+      id: 'holder-says', record: '0754', version: '0.30.0', scope: 'holder', what: 'your identity says it anew',
+      needed: async () => state === 'old',
+      // What only the identity signs, signed with its key in hand for the act, nothing asked.
+      carry: async ({ person: p }) => {
+        const k = await identityKey(p);
+        said.push(k.publicKey.toString('hex'));
+        state = 'new';
+      },
+    });
+    const runs: number[] = [];
+    const stop = whileIdentityHeld(async (p) => runs.push((await carryHolder({ person: p, log: () => undefined, server: false }, [c])).length));
+    try {
+      // Outside an act: nothing.
+      await identityKey(ada);
+      expect(runs).toEqual([]);
+      await identityAct('say your name', async () => {
+        await identityKey(ada);
+        await identityKey(ada);
+      });
+      expect(runs).toEqual([1]);
+      expect(said).toEqual([ada.publicKey.toString('hex')]);
+      // The next act: asked again, nothing needed.
+      await identityAct('say your name', () => identityKey(ada));
+      expect(runs).toEqual([1, 0]);
+      expect(said).toHaveLength(1);
+    } finally {
+      stop();
+    }
+  });
+});
+
+describe('each carry in the list', () => {
+  it('names its own file, a scope, the version it came in', () => {
+    const ids = CARRIES.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const c of CARRIES) {
+      expect(c.record).toMatch(/^\d{4}$/);
+      expect(c.version).toMatch(/^\d+\.\d+\.\d+$/);
+    }
+  });
+
+  // 0750: your settings' store, founded before 0712 and never started by 0.29.1, waits for you, its one person: started
+  // in place by any computer of yours, once.
+  it('settings-started-late: a store waiting since the 0.29 releases started in place; twice, nothing made', async () => {
+    const dir = folder();
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+    const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
+    const ws = await id.found();
+    const ada = person('Ada');
+    const adaKey = crypto.keyPair();
+    await id.signsWith(adaKey);
+    await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
+    // As 0.29.0 left it: a genesis naming Ada, an operation under it, pinned to the genesis with no start after it.
+    const genesis = makeOp(ws.id, { t: 'genesis', admins: [ada.id], legacy: false }, [], adaKey);
+    const ops = [genesis, makeOp(ws.id, { t: 'perm', path: 'notes/', write: [ada.id] } as PolicyOp, [genesis.id], adaKey)];
+    const relay = crypto.keyPair();
+    await id.takeRecords(ops.map((e) => signRecord({ kind: 'policy', workspace: ws.id, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, relay)));
+    await id.setPin(genesis.id);
+    expect((await id.policy()).waiting).toBe(true);
+    // The store's host as the carry reads it: its peers, as this device's person and key.
+    const peers = {
+      mayStartLate: () => id.mayStartLate(ada.id, adaKey),
+      startLate: async () => !!(await id.startLate(ada.id, adaKey)),
+    };
+    const ctx = { dir, host: { peers } as unknown as Host, log: () => undefined, server: false };
+    expect(await carrySettings(ctx, [settingsStartedLate as AnyCarry])).toMatchObject([{ id: 'settings-started-late', carried: true }]);
+    const made = await id.pin();
+    expect(made).not.toBe(genesis.id);
+    expect(await id.followStart(() => undefined)).toBe(true);
+    expect((await id.policy()).waiting).toBe(false);
+    expect((await id.workspace())!.secret).toBe(ws.secret);
+    const records = (await id.records()).length;
+    // Again: not needed, nothing made.
+    expect(await carrySettings(ctx, [settingsStartedLate as AnyCarry])).toEqual([]);
+    expect((await id.records()).length).toBe(records);
+    expect(await id.pin()).toBe(made);
+  });
+});

@@ -91,7 +91,8 @@ import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf } from './peers/person.js';
+import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf, whileIdentityHeld } from './peers/person.js';
+import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
@@ -563,6 +564,8 @@ export class Hub {
   private readonly personDir: string | null;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts), never a default's (0479). */
   readonly personFile: string;
+  /** Stops the holder's carries (0754) running in acts on this hub's person, as it closes. */
+  private holderCarries: (() => void) | null = null;
   private readonly keys: PersonKeys;
   /** Adding and removing, one at a time. */
   private readonly serial = serialQueue();
@@ -839,6 +842,12 @@ export class Hub {
     // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
     if (!process.env.KURAA_PERSON) await keepToOwner(kuraaHome()).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
     await this.checkDataFormat();
+    // What carries this person's Kuraa on the device to how this version has it (0754), before any workspace opens.
+    if (!this.newerData) await carryDevice({ person: dirname(this.personFile), root: this.root, log: (m) => this.log(m), server: !!this.o.server });
+    // And what is carried in the next act on your identity, where this device holds it, while its key is held for it.
+    this.holderCarries ??= whileIdentityHeld(async (p) => {
+      if (p.id === (await this.keys.readPerson().catch(() => null))?.id) await carryHolder({ person: p, log: (m) => this.log(m), server: !!this.o.server });
+    });
     // The environments loaded, so that a setting naming one no longer there is passed over.
     if (this.o.settings || this.renderPage) await this.components.loadComponents();
     if (this.o.folder) {
@@ -1521,6 +1530,8 @@ export class Hub {
       if (this.owner && !this.o.server && this.platform.has('keyStore')) void readEveryKept(h.host).catch((err: Error) => this.log(`[${e.id}] credentials: ${err.message}`));
       // Told as open (0629): the comments on its imports sent back from now on (across.ts), parts for you told.
       this.hosts.set(e.id, h);
+      // What carries it to how this version has it (0754), in each workspace as it opens; said in its Health.
+      void carryWorkspace({ id: e.id, dir: e.dir, host: h.host, log: (m) => this.log(`[${e.id}] ${m}`), server: !!this.o.server });
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
       if (this.services.wakeAt) h.host.peers?.node.sayWake(this.services.wakeAt);
       this.errors.delete(e.id);
@@ -2899,6 +2910,8 @@ export class Hub {
 
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
+    this.holderCarries?.();
+    this.holderCarries = null;
     // Each open workspace's row on the closing page at once (0412): its host says `saving` only once what is under way
     // below has been waited for, and until then the page showed nothing being saved.
     for (const [id, h] of this.hosts) o.step?.({ phase: 'saving', workspace: id, name: h.host.name });

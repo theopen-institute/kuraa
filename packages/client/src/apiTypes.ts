@@ -249,6 +249,8 @@ export interface WorkspaceHealthInfo {
   } | null;
   history: { versions: number; since: number | null; lastWeek: number; by: { name: string; versions: number }[] } | null;
   files: { counts: Record<'documents' | 'pictures' | 'pdfs' | 'data' | 'other', number>; bytes: number; largest: { path: string; bytes: number }[] } | null;
+  /** What carried it to how this version has it (0754) since Kuraa started there, and what could not be (`why`). None from a host before. */
+  carries?: { id: string; record: string; what: string; at: number; carried: boolean; why?: string }[];
 }
 
 /** Who may change a file (0066): whether you may, and the rule that says so. */

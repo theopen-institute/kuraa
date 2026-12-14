@@ -30,6 +30,7 @@ import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, 
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, unsignedSaid, type Judge, type Since } from './settingsTaken.js';
 import { isHexKey } from './peers/shapes.js';
 import { signHex, type SigningKey } from './signer.js';
+import { carrySettings } from './carries/index.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -169,6 +170,14 @@ export class YouKeeper {
     if (text === this.lastText) return;
     this.lastText = text;
     this.o.changed?.();
+    this.carry();
+  }
+
+  /** Your settings' carries (0754), as they open here and as they change: each asks its own whether it is needed. */
+  private carry(): void {
+    const r = this.running;
+    if (!r || this.closed) return;
+    void carrySettings({ dir: this.o.dir, host: r.host, log: (m) => this.o.log(`[${this.logAs}] ${m}`), server: false });
   }
 
   private get lockFile(): string {
@@ -290,8 +299,8 @@ export class YouKeeper {
       log: (m) => this.o.log(`[${this.logAs}] ${m}`),
     });
     await this.running.host.git.setSetting(OWNER_KEY, person.id).catch(() => undefined);
-    // Waiting since the 0.29 releases (0712, step 5): started in place, you its one person (0750).
-    void this.running.host.peers?.startLate().catch((e: Error) => this.o.log(`[${this.logAs}] not started: ${e.message}`));
+    // What carries your settings to how this version has it (0754: their store waiting since the 0.29 releases among them).
+    this.carry();
     this.lastText = await this.fileText();
     this.unwatch = this.running.host.onRefsChanged(() => void this.refsMoved().catch(() => undefined));
     // Opened (again): pages that asked meanwhile were answered from their own; they ask again.

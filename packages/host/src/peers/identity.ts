@@ -795,6 +795,18 @@ export class Identity {
    * or said why not: 0747), nor where its owner may have changed (no start of it could be followed). Its ID; null, none.
    */
   async startLate(person: string, key: KeyPair): Promise<string | null> {
+    const late = await this.lateStart(person, key);
+    // Not pinned: where the policy begins is worked out from the records (0746), and followStart says it moved.
+    return late && this.making.makePolicy({ t: 'start', from: late.genesis, state: startStateOf(late.policy) }, key, late.after);
+  }
+
+  /** Whether it waits to be started late by this person's device (startLate), from its records alone: nothing made (0754's carries ask it). */
+  async mayStartLate(person: string, key: KeyPair): Promise<boolean> {
+    return !!(await this.lateStart(person, key));
+  }
+
+  /** What a late start (startLate) would be made from: the genesis, the policy, the operations it comes after; null where none may be. */
+  private async lateStart(person: string, key: KeyPair): Promise<{ genesis: string; policy: Policy; after: string[] } | null> {
     const ws = await this.workspace();
     const genesis = await this.pin();
     if (!ws || !genesis) return null;
@@ -806,8 +818,7 @@ export class Identity {
     if ((await this.who(records)).personOf.get(key.publicKey.toString('hex'))?.key !== person) return null;
     const heads = new Set(ops.map((r) => r.subject));
     for (const r of ops) for (const p of r.parents ?? []) heads.delete(p);
-    // Not pinned: where the policy begins is worked out from the records (0746), and followStart says it moved.
-    return this.making.makePolicy({ t: 'start', from: genesis, state: startStateOf(policy) }, key, [...heads].sort());
+    return { genesis, policy, after: [...heads].sort() };
   }
 
   /**

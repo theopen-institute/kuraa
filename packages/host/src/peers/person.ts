@@ -320,6 +320,8 @@ interface Act {
   reason: string;
   held: Set<string>;
   over: boolean;
+  /** Whether what runs while the key is held for an act (whileIdentityHeld) ran in it: once an act. */
+  heldRan?: boolean;
   /** What it is, declared (0743, step 5): the dialog's words made from it, and what the identity's key signs in it. */
   said?: ActSaid;
   /** The identity's keys read for it from the key store (identityKey), which sign only what it signs. */
@@ -430,7 +432,11 @@ export class IdentityNotAsked extends Error {
  */
 export async function identityKey(p: Person): Promise<SigningKey> {
   const inHand = identityInHand(p);
-  if (inHand) return inHand;
+  if (inHand) {
+    // In its file (development, a host with no app's key store): in hand without asking, so in any act.
+    if (p.secretKey) await runWhileHeld(p);
+    return inHand;
+  }
   if (!p.inStore) throw new IdentityKeyNeeded();
   const a = actNow();
   const ks = systemKeyStore();
@@ -463,7 +469,26 @@ export async function identityKey(p: Person): Promise<SigningKey> {
   a.read.add(p.publicKey.toString('hex'));
   // This device's own vouch made as the identity is now (its key, its name), while the key is held for the act (vouchOwn).
   await vouchOwn(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s own vouch not kept: ${e.message}`));
+  await runWhileHeld(p);
   return { publicKey: p.publicKey };
+}
+
+/**
+ * What else is done while the identity's key is held for an act, whatever the act: the holder's carries (0754: each hub
+ * adds its runner, and takes it away as it closes). Once an act, the first time the key is had in it; what they sign
+ * with it, any act's words permit.
+ */
+const whileHeld = new Set<(p: Person) => Promise<unknown>>();
+export function whileIdentityHeld(f: (p: Person) => Promise<unknown>): () => void {
+  whileHeld.add(f);
+  return () => whileHeld.delete(f);
+}
+
+async function runWhileHeld(p: Person): Promise<void> {
+  const a = actNow();
+  if (!a || a.heldRan || !whileHeld.size) return;
+  a.heldRan = true;
+  for (const f of [...whileHeld]) await f(p).catch((e: Error) => systemKeyStore()?.log(`identity: what runs while its key is held did not: ${e.message}`));
 }
 
 /** `p`, its key in hand for the act in hand (identityKey: held by the signer for it), for what signs at once (vouchFor, moveOffer…). */

@@ -82,11 +82,16 @@ test('an admin, sure of it, gives a new identity the place of the one it lost (0
     const bea = await open(browser, c!, 'Bea');
     await expect(ada.getByTestId('person:Bea')).toBeVisible({ timeout: 20_000 });
     await expect(bea.getByTestId('person:Bo')).toBeVisible({ timeout: 20_000 });
-    // Bea is Bo's new identity: Ada, sure of it, gives her Bo's place on her view.
-    await ada.getByTestId('person:Bea').click();
-    await ada.getByTestId('member-place-lost').selectOption({ label: 'Bo' });
+    // Bea is Bo's new identity: Ada, sure of it, gives her Bo's place, on Bo's page beside the link (0752).
+    await ada.getByTestId('person:Bo').click();
+    await ada.getByTestId('member-invite-back').locator('summary').click();
+    await ada.getByTestId('member-place-next').selectOption({ label: 'Bea' });
     await ada.getByTestId('member-place-give').click();
-    await ada.getByTestId('ask').getByRole('button', { name: 'Give their place' }).click();
+    await ada.getByTestId('ask').getByRole('button', { name: 'Give them the place' }).click();
+    // Bo is out once it is given: his page says so.
+    await expect(ada.getByTestId('member-gone')).toBeVisible({ timeout: 20_000 });
+    await ada.getByTestId('member-back').click();
+    await ada.getByTestId('person:Bea').click({ timeout: 20_000 });
     await expect(ada.getByTestId('member-continues')).toContainText('continues Bo', { timeout: 20_000 });
     await ada.getByTestId('member-back').click();
     await expect(ada.getByTestId('person:Bo')).toHaveCount(0, { timeout: 20_000 });

@@ -374,12 +374,11 @@ export const peopleStrings = {
     continuesSomeone: 'someone who left',
     /** A lost identity's name where what it made is shown (0689): comments, annotations, coding. */
     continuedAs: (was: string, now: string) => (was === now ? `${was} (before)` : `${was} (now ${now})`),
-    /** Giving a new identity the place of someone who lost theirs (0686), on the new one's page. */
-    takesPlace: 'Lost identity',
-    takesPlaceAbout: (name: string) => `If ${name} is someone here who lost their identity and made a new one, give this one their place: their groups, roles, and what they could read and change. The old identity is taken out.`,
-    takesPlaceOf: 'Takes the place of',
-    takesPlaceChoose: 'Choose someone…',
-    takesPlaceButton: 'Give their place…',
+    /** Giving the place of someone who lost their identity to their new one, already here (0686), on the lost one's page (0752). */
+    givePlaceAbout: (name: string) => `Already here with their new identity? Give it ${name}’s place now instead.`,
+    givePlaceTo: 'Their new identity',
+    givePlaceChoose: 'Choose their new identity…',
+    givePlaceButton: 'Give them the place…',
     takesPlaceAsk: (next: string, lost: string) =>
       `Give ${next} the place of ${lost}? Do this only once you are sure ${next} is ${lost} — ask them something only they would know, or check with them in person. ${lost}’s old identity is taken out of the workspace with every computer of theirs, and what they made here stays theirs.`,
     /** Someone here who lost their identity, invited back in their place by a link (0738), on their page. */

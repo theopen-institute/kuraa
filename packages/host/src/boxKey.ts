@@ -81,6 +81,14 @@ export function keepBoxKeys(person: string, pair: BoxKeys): Promise<void> {
   return writePrivate(boxFile(person), keyJson(pair));
 }
 
+/** An X-Wing key made now, for a device not yet made (0778: a server device, named as it is added); kept by keepXwingKeys. */
+export const newXwingKeys = (): BoxKeys => xwingMake();
+
+/** An X-Wing key made before (newXwingKeys) kept beside `person`, as its box key is (keepBoxKeys). */
+export function keepXwingKeys(person: string, pair: BoxKeys): Promise<void> {
+  return writePrivate(xwingFile(person), keyJson(pair));
+}
+
 /** Sealed to a box key's public half (libsodium's sealed box): only its secret half opens it. Base64url. */
 export function sealTo(boxPublic: Buffer, plain: Buffer): string {
   const out = Buffer.alloc(plain.length + sodium.crypto_box_SEALBYTES);

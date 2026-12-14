@@ -414,7 +414,7 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
   const peers = h.peers;
   if (!peers) throw new Error('Not syncing yet');
   const { readPerson } = await import('./peers/person.js');
-  const { deviceRequest, keepVouched, requestKey } = await import('./peers/holder.js');
+  const { deviceRequest, keepVouched, keepXwingAnswered, requestKey } = await import('./peers/holder.js');
   const { readVouched } = await import('./peers/approvals.js');
   const mine = await readPerson(o.file);
   const others = async () => (await peers.node.identity.people()).filter((p) => p.key !== mine?.id);
@@ -426,10 +426,11 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
   const { offerPairing } = await import('./peers/pairing.js');
   return new Promise((resolve, reject) => {
     let made: { name: string } | null = null;
-    const offer = offerPairing('device', deviceRequest(key, o.name, asked.box), {
+    // With its X-Wing key and its word for it (0778), so the holder names it as it adds this app, as for any device.
+    const offer = offerPairing('device', deviceRequest(key, o.name, asked.box, asked.xwing), {
       bootstrap: o.bootstrap,
       answer: async (reply) => {
-        const r = JSON.parse(reply) as { vouched?: unknown };
+        const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown };
         const vouched = readVouched(r.vouched, key, asked.box);
         if (!vouched) throw new Error('That answer does not vouch for this device’s key');
         if (!(await others()).some((p) => p.key === vouched.id)) throw new Error(`${vouched.name} is not in these notes: invite Kuraa to them first`);
@@ -437,6 +438,8 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
         const { policy, me } = await peers.node.policy();
         if (me && policy.founded && policy.isOwner(me)) await peers.makeOwner(vouched.id);
         await keepVouched(r.vouched, asked, o.file);
+        // Its X-Wing key as their identity named it in the same act; none from a holder from before 0755.
+        await keepXwingAnswered(r.xwing, asked, o.file).catch((e: Error) => h.log(`this app’s X-Wing key: ${e.message}`));
         made = { name: vouched.name };
         h.log(`this app is one of ${vouched.name}’s devices now, vouched for by their identity’s holder (0454)`);
         return JSON.stringify({ ok: true });

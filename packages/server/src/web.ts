@@ -876,8 +876,10 @@ export class Web {
       const box = await this.o.serverDevices.deviceBox(person);
       const unlocked = await accounts.unlock(account, passkey.id, prf);
       const had = this.o.serverDevices.byPerson(person);
-      const got = await accounts.vouchServerDevice(account, unlocked, async () => ({ key, box }), had ? await this.o.serverDevices.vouched(had.id) : null);
-      const serverDevice = await this.o.serverDevices.approve(got.vouched, forServerDevice(got.you));
+      // Its X-Wing key too, where it is not made yet (0778): named by the identity kept here in the same act.
+      const xwing = this.o.serverDevices.deviceXwing(person);
+      const got = await accounts.vouchServerDevice(account, unlocked, async () => ({ key, box, ...xwing }), had ? await this.o.serverDevices.vouched(had.id) : null);
+      const serverDevice = await this.o.serverDevices.approve(got.vouched, forServerDevice(got.you), got.xwing);
       // The server device's keys (0709), opened as the account's are: by the passkey's PRF, or the account's vault key, both of
       // which then wrap the server device's vault key too, the passkey's wrap kept on it, in the account (0713).
       const vault = await this.o.serverDevices.unlock(serverDevice.id, { passkey: passkey.id, prf, account: unlocked.vault });

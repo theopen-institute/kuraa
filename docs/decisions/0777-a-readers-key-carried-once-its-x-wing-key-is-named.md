@@ -5,6 +5,10 @@ changes: [0755, 0073]
 ---
 # 0777 · A reader's key carried once its X-Wing key is named, and a key long awaited said
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0778](0778-an-x-wing-key-named-as-each-device-is-added.md).
+<!-- /made -->
+
 **Status: built.**
 
 > The owner (2026-12-14), of the stall the sealed-pack tests met after v0.31.0 (a reader back from being away that never
@@ -41,4 +45,5 @@ that epoch (`NoKey`, read again whenever keys came, never said).
 
 - **A device's X-Wing key named with the device.** 0755 names a new device's key in the act that adds it, and the
   holder's own at once where its identity's key is in hand; other devices of a person wait for the holder's next act.
-  Naming them sooner (an act of its own, or at the holder's next start) would leave step 1 less to do.
+  Naming them sooner (an act of its own, or at the holder's next start) would leave step 1 less to do. *Done in
+  [0778](0778-an-x-wing-key-named-as-each-device-is-added.md), for each way a device is added.*

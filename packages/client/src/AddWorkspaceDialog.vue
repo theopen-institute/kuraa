@@ -15,6 +15,8 @@ import { serverKeyStart } from './labels.js';
 import { S } from './strings.js';
 import { askConfirm } from './ask.js';
 import { ApiError } from './hostApi.js';
+import type { ClaimShown } from './apiTypes.js';
+import { claimWords } from './claims.js';
 import { vFocus } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
 import ModalDialog from './ModalDialog.vue';
@@ -184,11 +186,12 @@ async function submit() {
       try {
         w = await props.hub.join(invitation.value.trim(), id, false, props.rejoin?.id);
       } catch (e) {
-        // A workspace this computer has a copy of, founded again (0688): that copy continues there, if they say so.
-        const body = e instanceof ApiError && e.status === 409 ? (e.body as { foundedAgain?: unknown; link?: unknown } | undefined) : undefined;
+        // A workspace this computer has a copy of, a claim of ownership of it (0688, 0753): that copy joins it, if they say so.
+        const body = e instanceof ApiError && e.status === 409 ? (e.body as { foundedAgain?: unknown; link?: unknown; claim?: ClaimShown } | undefined) : undefined;
         const here = body?.foundedAgain;
         if (typeof here !== 'string') throw e;
-        if (!(await askConfirm(S.addWorkspace.goOnAsk(here), S.addWorkspace.goOnButton))) return;
+        const c = body?.claim;
+        if (!(await askConfirm(c ? S.addWorkspace.joinClaimAsk(c.claimant.name ?? S.claim.someone, claimWords(c)) : S.addWorkspace.goOnAsk(here), S.addWorkspace.goOnButton))) return;
         // Four words are spent once they have fetched the link: asked again by the link they fetched.
         w = await props.hub.join(typeof body?.link === 'string' ? body.link : invitation.value.trim(), id, true, props.rejoin?.id);
       }

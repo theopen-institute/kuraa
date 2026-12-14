@@ -36,12 +36,12 @@ import type { WaitingRuns } from './waiting.js';
 import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { paced, SAVING_BATTERY, type Paced } from '../paces.js';
 import { Bringing } from './bringing.js';
-import { Members, type LinkInfo, type PeopleInfo } from './members.js';
+import { Members, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
 import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
-import type { Founding } from './foundAgain.js';
+import type { Founding } from './founding.js';
 import type { SigningKey } from '../signer.js';
 
 /** How soon this device tells the others its device data changed (run outputs), in ms: sooner than branches, which come in bursts. */
@@ -179,13 +179,13 @@ export interface PeersStatus {
    */
   removed: boolean;
   /**
-   * Removed, with no way back in (0138): this copy may be founded again alone, a workspace of its own with this person
-   * its owner (foundAgain, 0740).
+   * Removed, with no way back in (0138): the UI suggests claiming ownership (0753), a workspace of its own with this
+   * person its owner.
    */
   mayFoundAlone: boolean;
   /**
    * Never started (0712, step 5): made by a Kuraa from before 0712, it is judged no more and waits for its owner to
-   * begin it again. `mayBegin`: this person is its owner and may (foundAgain, alone), from nothing; else they wait for a link.
+   * begin it again. `mayBegin`: this person is its owner, whom the UI suggests claiming it (0753), from nothing; else they wait for a link.
    */
   waiting?: { mayBegin: boolean };
   /**
@@ -803,18 +803,33 @@ export class Peers {
     return this.members.settleAgain();
   }
 
-  /** Founding the workspace again (0688: foundAgain.ts, Host.foundAgain). */
-  founding(): Promise<Founding | null> {
-    return this.members.founding();
+  /** The claim of ownership this person would make (0753: founding.ts, Host.fork). */
+  founding(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<Founding> {
+    return this.members.founding(o);
   }
 
-  /** Said where it is founded again from, before leaving it (0689). */
+  /** The claim's notice, said before leaving (0689, 0753). */
   announceFounding(f: Founding): Promise<void> {
     return this.members.announceFounding(f);
   }
 
-  foundAgain(f: Founding | null): Promise<void> {
-    return this.members.foundAgain(f);
+  /** What claiming ownership here would do, for its dialog (0753). */
+  claimPlan(): Promise<ClaimPlan> {
+    return this.members.claimPlan();
+  }
+
+  fork(f: Founding): Promise<void> {
+    return this.members.fork(f);
+  }
+
+  /** The claim of ownership a link is for, as this copy's notices say (0753). */
+  claimOf(link: { granter: string }): Promise<ClaimShown | null> {
+    return this.members.claimOf(link);
+  }
+
+  /** That this person joins the claim a link is for, said before leaving (0753). */
+  sayJoined(link: { genesis: string; granter: string }): Promise<void> {
+    return this.members.sayJoined(link);
   }
 
   /** What People proposes (0702, H5) done, as this person chose to: spaces carried over, places given back. */

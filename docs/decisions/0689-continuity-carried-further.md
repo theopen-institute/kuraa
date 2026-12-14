@@ -52,4 +52,5 @@ never more"), and the operations people could already make.
   lost identity's commits show the name it went by. A commit trailer naming the identity would let it say who they are now.
 - **Presence.** Carets and monograms use the name each client gives itself, the new identity's own: nothing to carry. *Dropped: nothing to carry.*
 - **The founder's word without the founder.** An admin present cannot make admins; a workspace whose founder is away
-  for good is founded again once more.
+  for good is founded again once more. *Settled by [0753](0753-recovery-made-simple.md): anyone may claim ownership,
+  and each person chooses whether to join; no rule decides.*

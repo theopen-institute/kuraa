@@ -74,6 +74,7 @@ import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './wo
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
 import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, madeByKuraa, moveHistoryHome, moveOutIfFree, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
+import type { ClaimShown } from './peers/members.js';
 import type { SecretPair } from './keys.js';
 import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
@@ -342,13 +343,13 @@ export interface ServerRole {
 
 /** A workspace as the hub keeps it. */
 /**
- * A link for a workspace this hub holds a copy of, founded again (0688): the page asks whether that copy goes on there
- * (the join asked again, `goOn`), by the copy's name.
+ * A link for a workspace this hub holds a copy of, a claim of ownership of it (0688, 0753): the page asks whether that
+ * copy joins it (the join asked again, `goOn`), by the copy's name and, where its notice is here, the claim.
  */
 export class FoundedAgainHere extends HttpError {
   /** `link`: the invite link, where it was fetched by a code's words (spent once fetched): asked again with it, not them. */
-  constructor(readonly foundedAgain: string, readonly link?: string) {
-    super(409, `This link is for ${foundedAgain}, founded again by someone in it: your copy here can go on there`);
+  constructor(readonly foundedAgain: string, readonly link?: string, readonly claim?: ClaimShown | null) {
+    super(409, `This link is for a claim of ownership of ${foundedAgain}: your copy here can join it`);
   }
 }
 
@@ -1947,7 +1948,7 @@ export class Hub {
           const peers = here ? this.hosts.get(here.id)?.host.peers : undefined;
           const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
           if (here && peers && !out && (await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null })) === null) {
-            if (!goOn) throw new FoundedAgainHere(here.name, words ? invitation : undefined);
+            if (!goOn) throw new FoundedAgainHere(here.name, words ? invitation : undefined, link.grant ? await peers.claimOf(link.grant).catch(() => null) : null);
             this.joiningWorkspaces.add(workspace);
             return { goOn: here, workspace };
           }
@@ -2367,7 +2368,7 @@ export class Hub {
     this.mayOwn();
     this.mayAdd();
     if (typeof path !== 'string' || !isAbsolute(path)) throw new HttpError(400, 'Choose a folder on this computer');
-    if (as !== undefined && as !== 'device' && as !== 'own' && as !== 'found') throw new HttpError(400, 'Open a copy as a device of yours (device), as a workspace of your own (own), or founded again (found)');
+    if (as !== undefined && as !== 'device' && as !== 'own' && as !== 'claim') throw new HttpError(400, 'Open a copy as a device of yours (device), as a copy of your own (own), or to claim ownership of (claim)');
     let isDir = false;
     try {
       isDir = (await lstat(path)).isDirectory();
@@ -2384,13 +2385,7 @@ export class Hub {
       await this.copyMadeOurs(info.repoRoot, as);
     }
     const added = await this.addFolder(info.repoRoot ?? info.dir, !info.repoRoot);
-    // Founded again at once (0738): the owner's new identity, from a copy of a workspace it is not in.
-    if (as === 'found') {
-      const host = this.hosts.get(added.id)?.host;
-      if (!host) throw new HttpError(409, 'The copy opened, but could not be founded again: use Found again… in its settings');
-      await host.foundAgain();
-      return this.list().find((w) => w.id === added.id)!;
-    }
+    // To claim ownership of (0738, 0753): opened as this device's copy; the claim is the app's dialog's, on it.
     return added;
   }
 
@@ -2461,10 +2456,10 @@ export class Hub {
     if (!copied) return;
     if (!as) throw Object.assign(new HttpError(409, `${dir} is a copy of another device’s workspace`), { copied: { ...copied, path: dir } });
     if (as === 'device' && copied.kind !== 'yours') throw new HttpError(409, 'Only a copy of a workspace you are in, and not on your list already, opens as a device of yours');
-    if (as === 'found' && copied.kind !== 'theirs') throw new HttpError(409, 'Only a copy of a workspace you are not in, and not on your list already, is founded again as it opens');
-    // Founded again (0738): this device's copy of it first, as a device anew; its workspace kept, to be founded again.
-    await makeCopyOurs(dir, as === 'found' ? 'device' : as);
-    this.log(`${dir}: a copy of another device's workspace, opened as ${as === 'device' ? 'a device of yours anew' : as === 'found' ? 'this device’s copy, to be founded again' : 'a workspace of your own'}`);
+    if (as === 'claim' && copied.kind !== 'theirs') throw new HttpError(409, 'Only a copy of a workspace you are not in, and not on your list already, is opened to claim ownership of');
+    // To claim ownership of (0738, 0753): this device's copy of it first, as a device anew; its workspace kept, to claim.
+    await makeCopyOurs(dir, as === 'claim' ? 'device' : as);
+    this.log(`${dir}: a copy of another device's workspace, opened as ${as === 'device' ? 'a device of yours anew' : as === 'claim' ? 'this device’s copy, to claim ownership of' : 'a workspace of your own'}`);
   }
 
   /**

@@ -65,3 +65,5 @@ Three things did not follow that shape:
   backup of the person's settings store, sealed with a key they no longer have, cannot be read either.
 - **Found again is open to anyone with a copy but its owner** (0738), so whether its owner is really lost rests on the
   person's word, as the button's question says. Nothing in the records can tell a lost owner from one who is away.
+  *Settled by [0753](0753-recovery-made-simple.md): a claim is open to anyone, the owner too, and says itself a reclaim
+  or a contest, so everyone sees both where the owner is still around.*

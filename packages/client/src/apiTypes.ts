@@ -309,7 +309,8 @@ export interface RulesInfo {
 export interface SucceedsInfo {
   name: string;
   carried: { at: number; settings: number; themes: number; credentials: number } | null;
-  workspaces: { id: string; name: string; dir: string; place: 'owner' | 'in' | 'out' | 'yours' | null }[];
+  /** `admins`, where it was in one otherwise (0753): whom to ask to invite you back in your place. */
+  workspaces: { id: string; name: string; dir: string; place: 'owner' | 'in' | 'out' | 'yours' | null; admins?: string[] }[];
 }
 
 export interface PeopleInfo {
@@ -322,7 +323,10 @@ export interface PeopleInfo {
   /** Whether you make, unmake and take out admins: the owner. */
   assignsAdmins?: boolean;
   /** Founded again (0689) by someone who has left, in the place of its owner who lost their identity: ask them for a link. */
-  foundedAgain?: { by: { id: string; name: string | null }; owner: { id: string; name: string | null } };
+  /** The claims of ownership made in it (0753), the newest first, each with who joined it. */
+  claims?: ClaimShown[];
+  /** In a claim (0753): those offered a place who have not joined yet, still in the workspace before. */
+  stillBefore?: Named[];
   /** Yours to decide (0702, H5): spaces to carry over to someone's new identity (0689), places to give back (0688). */
   proposed?: { spaces: number; places: number };
   /**
@@ -498,4 +502,23 @@ export interface RenderInfo {
   /** Why it cannot be rendered now, if it cannot. */
   unavailable: string | null;
   renders: RenderState[];
+}
+
+/** Someone, by their identity and name where known. */
+export interface Named { id: string; name: string | null }
+
+/** A claim of ownership made in a workspace (0753): by whom, whose ownership, reclaimed or contested, who joined it. */
+export interface ClaimShown { claimant: Named; owner: Named; reclaims: boolean; genesis: string; at: number; joined: Named[]; /** Sealed: your spaces that wait for you to come along. */ waitsForYou?: (string | null)[] }
+
+/** What claiming ownership of a workspace here would do (0753), for the Claim ownership dialog (the host's ClaimPlan). */
+export interface ClaimPlan {
+  you: string;
+  owner: Named | null;
+  inIt: boolean;
+  people: (Named & { role: 'owner' | 'admin' | 'member' })[];
+  places: { reclaiming: number; contesting: number };
+  claims: ClaimShown[];
+  sealed: { path: string | null; readers: Named[] }[];
+  links: number;
+  servers: { key: string; name: string }[];
 }

@@ -1,12 +1,12 @@
 ---
-status: decided
+status: done
 area: people
 changes: [0138, 0686, 0688, 0689, 0708, 0712, 0738, 0740, 0752]
 ---
 # 0753 · Recovery made simple: one recovery, and ownership claimed by a fork
 
 **Status: decided by the owner (2026-12-14), from a review of the code on main of how a lost identity is recovered
-from; to be built.** The
+from; built.** The
 owner asked for *"comprehensive functionality with less complexity"*: clean mechanisms in the code, a less cluttered UI.
 On the owner's place they decided: *"If the owner becomes unavailable, the correct path forward is to refound the
 workspace. Each participant can choose to join or not join based on their own understanding of the situation"*; no rule
@@ -88,7 +88,9 @@ What the review found:
   keep ticked as suggested, the revoked keys to take back, *Recover*, then the new recovery key to save and the
   credentials to change. Opened from Settings › You, from the remove dialog's *Block and recover*, from the away
   sign-in, from the removed banner's *I have my recovery key*, and by *Renew…* (0736) and *Stop the move* (0702) after
-  their own step. The preview route serves the away sign-in too, so no door recovers without showing the choice.
+  their own step. The preview route serves the away sign-in too, so no door recovers without showing the choice. The
+  remove dialog keeps its own steps (block the device, then recover), as blocking comes first there; its recovery is
+  the same operation, by the same route.
 
 ### 2. Claiming ownership is a fork (C for the owner, and D)
 
@@ -96,8 +98,9 @@ The owner's place passes only by someone claiming ownership, and a claim is a fo
 a copy, and four layers on it, each a convenience that can be left out without changing what a fork is. No rule decides
 who carries on; each person decides whether to join a claim, by the link they are sent, or to stay.
 
-**The primitive: `fork`** (Identity's `fork` in place of `foundAgain`/`beginAgain`; Host's `fork` in place of
-`foundAgain`; `POST /api/peers/fork` in place of `found-again`).
+**The primitive: `fork`** (Identity's `forkUnder` in place of `foundAgain`/`beginAgain`, as Identity's `fork` already
+makes a copy a workspace of a new ID; Host's `fork` in place of `foundAgain`; `POST /api/peers/fork` in place of
+`found-again`).
 
 - **What it does**, as founding again does today: this copy, if in the workspace, leaves it on record (a copy follows
   one genesis); its policy, links, secrets and base are let go of; a new secret; a new genesis, pinned, whose start
@@ -128,7 +131,7 @@ those who stay hear of the claim by its link. People lists **every** notice that
 Several claims are several offers: *Two claims of ownership: Ana's (Bo and Cy have joined), Dee's (no one yet).* None
 is *the* workspace. Each person **joins a claim** (by its link) or **stays**, which needs nothing. A notice is shown
 until its reader joins a claim or dismisses it; then it is listed, folded, under *Claims of ownership* at the foot of
-People.
+People. Dismissed in the browser, for the person (0173): what they have read, not what the workspace keeps.
 
 **Layer 3: places offered.** The roles the copied policy had (`founding`'s roles, kept with the fork as the notice
 carries them) are given back to each person as they join (`placesToGive`), as far as whoever gives them may. On unless
@@ -137,7 +140,8 @@ the claimant says not.
 **Layer 4: joining in place.** Joining a claim with a copy of the workspace here keeps the copy: the old policy let go
 of, the new genesis pinned, let in by the link (`goOnIn`, `leaveFor`). The hub asks first (`FoundedAgainHere`), now as
 *Join Ana's claim?* with the notice's words where this copy has one. The leave it puts on record names the genesis it
-goes on in, so those who stay see who joined each claim. Each person who joins brings their copy's history: everything
+goes on in (a `joined` record, signed by their signing key, taken from them as `founded` is once they are out), so
+those who stay see who joined each claim. Each person who joins brings their copy's history: everything
 the old workspace had when they left it.
 
 **In the code**, the primitive lives where it is (Identity, start.ts) and the layers in one module of their own
@@ -230,15 +234,19 @@ five doors' own recoveries, three gates and a mode.
 ## Steps
 
 1. `recoverIdentity`; every door calls it; person.ts `signInAgain`, `recoverPersonFor` and `POST /api/person/again`
-   removed; the command line's `--keep`.
-2. `RecoveryPanel.vue`, opened from each door; the away sign-in shows the choice (the preview route on the hub).
+   removed; the command line's `--keep`. *Built.*
+2. `RecoveryPanel.vue`, opened from each door; the away sign-in shows the choice (the preview route on the hub). *Built.*
 3. `fork`: one primitive in Identity and Host, ungated, reclaiming an argument; `POST /api/peers/fork` in place of
    `found-again`; the layers moved into `founding.ts`; the notice made with or without reclaiming; every notice that
-   counts listed; the leave naming the genesis it goes on in.
+   counts listed; the leave naming the genesis it goes on in. *Built.* A link names the claim's pin (its start) and the
+   signing key that granted it, not its genesis: the copy joining finds the claim by its granter's notice, or by the
+   joined record of the granter's person, among the records it has.
 4. *Claim ownership…*, the dialog of steps, reached from the places above; *Begin again* and the second *Found
    again…* in People made it; the notices listed and worded as claims, with who joined, dismissed into *Claims of
    ownership*; *Join Ana's claim?* as the hub asks; who is still in the workspace before; sealed spaces waiting for a
-   reader; the owner's page. *Open as my own* renamed *Make a copy…*.
+   reader; the owner's page. *Open as my own* renamed *Make a copy…*. *Built* (`ClaimOwnershipDialog.vue`,
+   `GET /api/peers/claim` for what it says; Open a folder… opens the copy, then the dialog).
 5. Settings › You's one section with three questions; the guard on *Make a new identity in its place…*; the succession
-   list saying what is open for each workspace, and the servers and devices to add again.
-6. The wiki: Keys-and-codes, Policy, Working-together, Using-Kuraa, Known-limits.
+   list saying what is open for each workspace, and the servers and devices to add again. *Built.*
+6. The wiki: Keys-and-codes, Policy, Working-together, Using-Kuraa, Known-limits. *Built* (Policy and Working-together
+   said it; the others did not).

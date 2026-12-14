@@ -3,7 +3,7 @@
 // section made with `messages('core', …, '<section>')` (0269), so a language pack may give its plain strings;
 // strings.ts puts them together as `S`.
 import { messages } from '@kuraa-writer/language-kit';
-import { list, listOf, quote } from './wording.js';
+import { either, list, listOf, quote } from './wording.js';
 
 export const identityStrings = {
   /** This device's name (0332): asked when Kuraa first starts here, and in Settings › You. */
@@ -94,11 +94,15 @@ export const identityStrings = {
     addBrowserAbout: 'Type the four words the server’s sign-in page shows.',
     /** Settings › You: who you are here, your recovery key and the keys (0484). */
     identityHead: 'Your identity',
-    lost: 'Lost a device, or someone has your identity?',
+    lost: 'Something wrong with your identity?',
+    /** 0753: asked in turn. */
+    troubleDevice: 'Do you still have a device, or a server, keeping your identity?',
+    troubleDeviceWhat: 'Then you can still act as yourself. If a device of yours is lost or stolen, remove it from Your devices above: where it kept your identity, its Remove… blocks it and recovers your identity in one go. If none is lost, there is nothing to do.',
+    troubleKey: 'Do you have your recovery key?',
+    worksHere: 'Your identity works on this device. Make a new one only if someone else may have it and you can’t recover it.',
     lostAbout: 'With your recovery key, recover it: your identity gets a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
     /** 0752: lost for good (no recovery key, no device or server keeping it), succeeded by a new identity (0738). */
-    lostForGood: 'Lost your identity for good?',
-    lostForGoodAbout: 'Without your recovery key, and with no device or server of yours keeping your identity, it can’t be taken back. Make a new identity instead: it takes your settings, themes and credentials from this device. Found again the workspaces you owned, and ask an admin of each of the others to invite you back in your place.',
+    lostForGoodAbout: 'Without your recovery key, and with no device or server of yours keeping your identity, it can’t be taken back. Make a new identity instead: it takes your settings, themes and credentials from this device. Then ask an admin of each workspace you were in to invite you back in your place. For a workspace you owned, claim ownership of it: from its folder here, or from a copy anyone in it sends you (Send a copy…), opened with Open a folder….',
     makeNewInPlace: 'Make a new identity in its place…',
     makeNewInPlaceAsk: (name: string) => `Sign out of ${name} and make a new identity in its place? ${name} stays on this device, with its workspaces. Your settings, themes and credentials are taken over by the new one once it is made.`,
     makeNewInPlaceButton: 'Sign out and make a new one',
@@ -109,12 +113,14 @@ export const identityStrings = {
       return `${what.length ? `Taken from it: ${list(what)}.` : 'Nothing of yours was left to take from it.'} Pair your servers again, and add your other devices.`;
     },
     carrying: 'Your settings, themes and credentials are taken from it as your settings open.',
-    earlierOwner: 'You owned it: found it again, as its owner.',
+    earlierOwner: 'You owned it: claim ownership of it, reclaiming it as its owner.',
     earlierIn: 'Ask an admin of it to invite you back in your place.',
+    earlierInAsk: (admins: string[]) => `Ask ${either(admins)}, an admin of it, to invite you back in your place.`,
     earlierYours: 'You are in it again.',
     earlierOut: 'You were no longer in it.',
     earlierGone: 'Its folder is no longer here.',
-    foundAgainHere: 'Found again',
+    /** 0753: what does not come along to a new identity by itself. */
+    earlierAgain: 'Your servers and your other devices knew the lost identity: pair each server again (Your servers), and add each device again (Add a device…).',
     signInHere: 'Sign in here as you from another device',
     signInHereAbout: 'Show four words here and type them on the device holding your identity (Settings › You › Add a device…).',
     replaceAsk: (name: string) => `This device stops working as ${name}. To let someone else use Kuraa here, sign out instead.`,

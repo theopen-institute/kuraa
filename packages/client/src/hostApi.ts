@@ -8,7 +8,7 @@ import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
 import type { PairingOffer, PairingState } from './hubApi.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -261,7 +261,10 @@ export class HostApi {
    * Found the workspace again (0688): in its owner's place, who lost their identity; or alone (0138, 0740), out of it
    * with no way back in or beginning it again as its owner (0712), a workspace of your own. This copy the one founded.
    */
-  foundAgain() { return this.json<{ ok: boolean }>('/api/peers/found-again', { method: 'POST' }); }
+  /** Claim ownership (0753): a fork of this copy, you its owner; `reclaims`, you say you are its owner under a new identity. */
+  /** What claiming ownership here would do (0753), for its dialog. */
+  claimPlan() { return this.json<ClaimPlan>('/api/peers/claim'); }
+  fork(o: { reclaims?: boolean; offer?: boolean } = {}) { return this.json<{ ok: boolean }>('/api/peers/fork', { method: 'POST', body: JSON.stringify(o) }); }
   /** What People proposes (0702, H5) done: spaces carried over, places given back. */
   acceptProposals() { return this.json<PeopleInfo>('/api/peers/proposals', { method: 'POST' }); }
   settleAgain() { return this.json<{ ok: boolean }>('/api/peers/settle-again', { method: 'POST' }); }

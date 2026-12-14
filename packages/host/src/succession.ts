@@ -70,9 +70,13 @@ export async function writeSucceeds(personDir: string, s: Succeeds): Promise<voi
  */
 export type EarlierPlace = 'owner' | 'in' | 'out' | 'yours';
 
-/** A workspace of the lost identity's, with its place there; `place` null where the folder is gone or says nothing. */
+/**
+ * A workspace of the lost identity's, with its place there; `place` null where the folder is gone or says nothing.
+ * `admins`, in it otherwise (0753): who to ask to invite you back in your place, by name.
+ */
 export interface EarlierWorkspacePlace extends EarlierWorkspace {
   place: EarlierPlace | null;
+  admins?: string[];
 }
 
 /** The lost identity's place in each of its workspaces, as each copy here says (Settings › You lists them, 0752); `me` the new one. */
@@ -80,15 +84,20 @@ export async function earlierPlaces(s: Succeeds, me: string | null): Promise<Ear
   const out: EarlierWorkspacePlace[] = [];
   for (const w of s.workspaces) {
     let place: EarlierPlace | null = null;
+    let admins: string[] | undefined;
     try {
       const git = repositoryAt(w.dir);
       const id = new Identity(git, join(await git.gitDir(), 'kuraa'));
       const policy = (await id.workspace()) ? await id.policy() : null;
       if (policy?.founded) place = me && policy.role(me) ? 'yours' : policy.isOwner(s.person) ? 'owner' : policy.role(s.person) ? 'in' : 'out';
+      if (policy && place === 'in') {
+        const names = new Map((await id.people()).map((p) => [p.key, p.name]));
+        admins = policy.people().filter((p) => p.id !== s.person && policy.isAdmin(p.id)).map((p) => names.get(p.id) || `${p.id.slice(0, 8)}…`);
+      }
     } catch {
       place = null;
     }
-    out.push({ ...w, place });
+    out.push({ ...w, place, ...(admins?.length ? { admins } : {}) });
   }
   return out;
 }

@@ -1358,9 +1358,16 @@ const peerRoutes: Route[] = [
     send(res, 200, { ok: true, revoked });
   }),
 
-  // Founded again (0688): its owner lost their identity; you take their place, this copy the workspace founded again.
-  route('POST', '/api/peers/found-again', async ({ host, res }) => {
-    await allowed(() => host.foundAgain());
+  // Claim ownership (0753): a fork of this copy, you its owner; reclaiming where you say you are the owner, the places
+  // offered back unless `offer` is false.
+  route('GET', '/api/peers/claim', async ({ host, res }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(409, 'Turn syncing on to claim ownership of this workspace');
+    send(res, 200, await allowed(() => peers.claimPlan()));
+  }),
+  route('POST', '/api/peers/fork', async ({ host, req, res }) => {
+    const body = await readBody(req);
+    await allowed(() => host.fork({ reclaims: body.reclaims === true, offer: body.offer !== false }));
     send(res, 200, { ok: true });
   }),
 

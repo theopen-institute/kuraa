@@ -296,12 +296,8 @@ export const shellStrings = {
     /** Leave this workspace… chosen by its owner when no one else is in it (0545): no one to hand it to. */
     leaveAlone: (name: string) => `No one else is in ${quote(name)}, so there is no one to leave it to. To be rid of it, use Delete this workspace…`,
     /** Founding the workspace again in the place of an owner who lost their identity (0688). */
-    foundAgain: 'Found again…',
-    foundAgainTitle: 'If the owner lost their identity, you or someone else, found this workspace again with you its owner',
-    foundAgainAbout: 'For when the owner lost their identity, whether you were the owner and made a new one or it was someone else. Your copy becomes the workspace founded again, with you its owner: its groups, permissions and spaces as they were. Send the others an invite link; each who opens it chooses whether to continue there, with their place given back. Whoever would rather not can found it again themselves. A sealed space you could not read stays sealed: it opens to you once one of its readers continues with you and agrees.',
-    foundAgainAsk: (name: string) => `Found ${quote(name)} again, with you its owner? Do this only if its owner lost their identity: you, under the identity you had, or someone else. Your copy becomes the workspace founded again; if you are in the old one, you leave it. Everyone else stays in the old one until they open an invite link from you and choose to continue there; their places are given back as they come.`,
-    foundAgainButton: 'Found again',
-    foundAgainDone: 'Founded again. Invite the others under People: each who opens your link can continue here, with their place given back.',
+    /** 0753: beside Claim ownership…, what it is. */
+    claimAbout: 'For when the owner lost their identity, or the workspace needs a new owner. Claiming ownership starts a new beginning of this workspace with you its owner: your copy goes its own way, with its files and history. Everyone else stays where they are unless they choose to join your claim, by an invite link from you; their places are offered back as they join. The dialog takes you through it step by step.',
     leaveWorkspace: 'Leave this workspace…',
     leaveTitle: 'Take yourself out of this workspace; everyone in it is told',
     leaveAbout: 'You are taken out, on all your computers, and everyone is told. You keep your copy; someone can invite you back.',

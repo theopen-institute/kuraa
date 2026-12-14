@@ -8,7 +8,7 @@ import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState } from './hubApi.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -202,6 +202,8 @@ export class HostApi {
   /** Whether you may make a file in a folder ('' the top), by the rules there (0508); a host from before says nothing: you may. */
   async mayMake(folder: string) { return (await this.json<{ may?: boolean }>(`/api/access/make?folder=${encodeURIComponent(folder)}`)).may !== false; }
   rules() { return this.json<RulesInfo>('/api/rules'); }
+  /** What the workspace is made of, counted (0744): its owner's and admins'. */
+  health() { return this.json<WorkspaceHealthInfo>('/api/health'); }
   /** Make a clash's losing change again, on purpose, after both (0078). */
   redoClash(op: string) { return this.json<RulesInfo>(`/api/clashes/${encodeURIComponent(op)}/redo`, { method: 'POST' }); }
   /** Found a workspace from before 0066 again, as its owner (0078). */

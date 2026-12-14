@@ -14,7 +14,7 @@ import type { Identity } from '../src/peers/identity.js';
 import type { PeerLink } from '../src/peers/link.js';
 import { checkMessage } from '../src/peers/messages.js';
 import { SpaceKeyring } from '../src/peers/spaceKeyring.js';
-import { epochId, makeEpoch, makeLockbox, openBack, openLockbox, readSpaceKeyRecord, SpaceKeys, type BoxPair } from '../src/peers/spaceKeys.js';
+import { makeEpoch, makeLockbox, openBack, openLockbox, readSpaceKeyRecord, SpaceKeys, type BoxPair } from '../src/peers/spaceKeys.js';
 import { evaluate, startAfter } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
@@ -151,7 +151,7 @@ describe('a space’s keys', () => {
     expect(openLockbox(l, box())).toBeNull();
     const lie = makeLockbox(WS, SPACE, first.epoch.id, second.key, hex(b), signer);
     expect(openLockbox(lie, b)).toBeNull();
-    expect(epochId(WS, SPACE, first.key)).toBe(first.epoch.id);
+    expect(first.key).toBe(first.epoch.id);
   });
 
   it('are no one’s to seal under but a reader’s: an epoch made by anyone else is no head', () => {

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-248 not decided and 377 left for later, in 281 records.
+247 not decided and 377 left for later, in 280 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 75
-- [Identity, keys and permissions](#identity-keys-and-permissions): 44
+- [Identity, keys and permissions](#identity-keys-and-permissions): 43
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1390,12 +1390,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not yet](0072-ranks-devices-and-changes-not-kept.md#not-yet)):
 
 - A server that puts changes in order (no timestamps yet); encryption (0073); cutoffs for spaces the remover cannot read (0066).
-
-### [0073](0073-encrypted-spaces.md) Sealed spaces: kept and passed on by devices that cannot read them
-
-*Not decided* ([Not decided](0073-encrypted-spaces.md#not-decided)):
-
-- The keys' own process: how it is asked, and what it shows before signing (step 4, a record of its own).
 
 ### [0078](0078-restrictive-wins.md) Restrictive wins, clashes shown, workspaces from before founded again, and four features gone
 

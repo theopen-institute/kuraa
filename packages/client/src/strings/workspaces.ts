@@ -173,6 +173,7 @@ export const workspacesStrings = {
     serverBehind: (server: string, since: string) => `The server ${server} has not taken in your work since ${since}.`,
     serverFull: (server: string) => `The server ${server} has stopped taking in work: its disk is nearly full.`,
     noServer: (since: string) => `No server or other device has connected since ${since}. This device may have been removed from the workspace while it was away.`,
+    keyAwaited: 'Some work shared with you has not opened on this device yet: its key comes from the device of another person it is shared with. It opens once one of them is online.',
     /** The light's words for what clicking it does. */
     more: 'Click to try again and see more.',
     /** A workspace not open: clicking its warning opens it. */

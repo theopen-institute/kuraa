@@ -150,3 +150,25 @@ describe('how a workspace syncs, as facts (0417 §6: kuraa.sync-state)', () => {
     expect(troubleOf(service.now(), NOW)).toEqual(['This device was removed from the workspace, so it no longer syncs with the others.']);
   });
 });
+
+describe('a backup failure tried again before it is said to fail (0781)', () => {
+  const unreached = { error: 'fatal: unable to access: Could not resolve host: github.com', errorKind: 'remote-unreachable' };
+  const lightOf = (t: Partial<SyncTargetInfo>) => healthOf(syncStateOf(null, [target(t)], NOW), NOW);
+  it('is yellow while one that may pass is tried again: the site not reached, or of no kind known', () => {
+    expect(lightOf({ ...unreached, failingSince: NOW - MIN, failures: 1 })).toBe('delayed');
+    expect(lightOf({ error: 'error: RPC failed; HTTP 502', failingSince: NOW - 2 * MIN, failures: 2 })).toBe('delayed');
+    const [line] = syncTrouble(null, [target({ ...unreached, failingSince: NOW - MIN, failures: 1 })], NOW);
+    expect(line).toMatch(/^Personal backup: a sync did not go through, and is being tried again\./);
+  });
+  it('is red once it has lasted ten minutes over two tries', () => {
+    expect(lightOf({ ...unreached, failingSince: NOW - 11 * MIN, failures: 1 })).toBe('delayed');
+    expect(lightOf({ ...unreached, failingSince: NOW - 11 * MIN, failures: 3 })).toBe('failing');
+  });
+  it('is red at once where someone must act: a sign-in refused, the copy not found', () => {
+    expect(lightOf({ error: 'fatal: Authentication failed', errorKind: 'remote-auth', failingSince: NOW, failures: 1 })).toBe('failing');
+    expect(lightOf({ error: "fatal: repository 'x' not found", errorKind: 'remote-missing', failingSince: NOW, failures: 1 })).toBe('failing');
+  });
+  it('is red as before where the host does not say since when', () => {
+    expect(lightOf(unreached)).toBe('failing');
+  });
+});

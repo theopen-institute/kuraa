@@ -199,14 +199,16 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     const from = chosen.value;
     for (const w of list) {
       const source = w.on[0] ?? (w.backups?.[0] ? `your backup at ${w.backups[0]}` : '');
-      const saying = { kind: 'info' as const, text: S.workspaceSwitcher.copying(w.name, source) };
+      const backup = w.backups?.[0];
+      // A computer of yours looked for first, not said to be copied from until it answers (0781): it may be off.
+      const saying = { kind: 'info' as const, text: w.on[0] ? S.workspaceSwitcher.copyingStep(w.name, w.on[0], 'looking', null, backup) : S.workspaceSwitcher.copying(w.name, source) };
       notice.value = saying;
       // As the list says how its copy goes (read every second meanwhile): finding your device, connecting, how far.
       // Said in the same notice, while it is still the one shown (one dismissed, or another said since, stays so).
       let shown = saying;
       const following = watch(() => hub.value?.find((x) => x.workspace === w.id && x.copy)?.copy, (copy) => {
         if (!copy || notice.value !== shown) return;
-        shown = { kind: 'info', text: S.workspaceSwitcher.copyingStep(w.name, copy.from ?? source, copy.step, S.addWorkspace.howFar(copy.copied)) };
+        shown = { kind: 'info', text: S.workspaceSwitcher.copyingStep(w.name, copy.from ?? source, copy.step, S.addWorkspace.howFar(copy.copied), backup) };
         notice.value = shown;
       });
       try {

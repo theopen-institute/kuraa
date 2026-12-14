@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-261 not decided and 386 left for later, in 291 records.
+262 not decided and 386 left for later, in 292 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 79
+- [Sync, history and backups](#sync-history-and-backups): 80
 - [Identity, keys and permissions](#identity-keys-and-permissions): 56
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 67
@@ -1405,6 +1405,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0769-packs-that-leave-past-versions-out.md#later)):
 
 - How long fetched versions are kept, as a setting, if asked for: 30 days for now.
+
+### [0781](0781-what-a-copy-and-a-backup-say-of-how-they-stand.md) What a copy and a backup say of how they stand
+
+*Not decided* ([Not decided](0781-what-a-copy-and-a-backup-say-of-how-they-stand.md#not-decided)):
+
+- A phone back from the background shows its links as they were until they time out (15 seconds without word).
 
 ## Identity, keys and permissions
 

@@ -152,8 +152,9 @@ export const workspacesStrings = {
     openHere: 'Download',
     copying: (name: string, from: string) => `Downloading ${quote(name)} from ${from}…`,
     /** The same, once the copy says how it is going: asking your devices (on a server, as you confirm), connecting, how far. */
-    copyingStep: (name: string, from: string, step: string | null, howFar: string | null) => {
-      if (step === 'looking') return `Downloading ${quote(name)}: finding ${from}… It needs Kuraa open.`;
+    copyingStep: (name: string, from: string, step: string | null, howFar: string | null, backup?: string) => {
+      // Looking for your computer, not yet copying from it (0781): what it comes from instead where it is off.
+      if (step === 'looking') return backup ? `Downloading ${quote(name)}: looking for ${from}, else from your backup at ${backup}…` : `Downloading ${quote(name)}: looking for ${from}… It needs Kuraa open.`;
       if (step === 'letting-in') return `Downloading ${quote(name)}: connecting to ${from}…`;
       if (step === 'copying') return `Downloading ${quote(name)} from ${from}${howFar ? `: ${howFar}` : '…'}`;
       if (step === 'opening') return `Opening ${quote(name)}…`;
@@ -167,6 +168,8 @@ export const workspacesStrings = {
   /** What keeps a workspace from syncing as it should (0377): the light beside its name, and its row in the workspaces' menu. */
   syncTrouble: messages('core', {
     online: (error: string) => `Personal backup: the last sync did not go through. ${error}${/[.!?…]$/.test(error) ? '' : '.'} It is tried again by itself.`,
+    /** A failure that may pass, being tried again (0781): nothing to do yet. */
+    onlineRetrying: (error: string) => `Personal backup: a sync did not go through, and is being tried again. ${error}${/[.!?…]$/.test(error) ? '' : '.'}`,
     removed: 'This device was removed from the workspace, so it no longer syncs with the others.',
     newer: (device: string) => `${device} runs a newer Kuraa: the two do not sync until this one is updated.`,
     older: (device: string) => `${device} runs an older Kuraa: the two do not sync until it is updated.`,

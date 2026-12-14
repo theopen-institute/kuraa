@@ -25,6 +25,11 @@ import { signHex } from './signer.js';
 
 /** How long a copy of one of your workspaces waits for a computer of yours to answer, where a backup is there to fall back on (0445). */
 const YOURS_REACH_MS = 15_000;
+/**
+ * The same where none of the computers that hold it has been seen in the last minute (0781): most likely off, so the
+ * backup is not kept waiting for them; a moment still, for one that has only just come online.
+ */
+const YOURS_UNSEEN_MS = 5_000;
 /** How old a server device's ask for your workspaces may be when a computer of yours answers it (0467): its passkey waited for too. */
 const SERVER_DEVICE_ASK_MS = 5 * 60_000;
 /** A server device no computer of its person's is connected to now (0467). */
@@ -279,7 +284,7 @@ export class HubYours {
       if (devices) {
         try {
           // With a backup to fall back on, your computers are waited for a while only.
-          return { node: await this.p.copyFromDevices(dir, id, devices.src, devices.also, backups.length ? (this.p.o.yoursReachMs ?? YOURS_REACH_MS) : undefined, tell) };
+          return { node: await this.p.copyFromDevices(dir, id, devices.src, devices.also, backups.length ? (this.p.o.yoursReachMs ?? (devices.connected ? YOURS_REACH_MS : YOURS_UNSEEN_MS)) : undefined, tell) };
         } catch (e) {
           if (!(e instanceof Unreached) || !backups.length) throw e;
           this.p.log(`[${id}] ${e.message}: copied from its backup instead`);

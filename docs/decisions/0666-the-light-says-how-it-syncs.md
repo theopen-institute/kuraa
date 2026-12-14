@@ -5,6 +5,10 @@ changes: [0377, 0391]
 ---
 # 0666 · The light says how the workspace syncs
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0781](0781-what-a-copy-and-a-backup-say-of-how-they-stand.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-12); built.** It changes what the light beside the workspace's name shows
 ([0377](0377-sync-with-nothing-to-press.md)'s warning, and the connection light before it), which sync trouble the
 host notifies of ([0391](0391-the-platform-for-the-host.md)'s `sync` notice), and the offline banner.

@@ -44,7 +44,7 @@
 // (step 4) keeps the blocks as they are, padding and all, and opens none.
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import { challengesFor, LARGE_FILE_BYTES, letGoFile, letGoListFor, unaccountedFor, type LetGoItem, type WholeCopies } from './letGo.js';
+import { challengesFor, LARGE_FILE_BYTES, letGoFile, letGoListFor, openedListFor, unaccountedFor, type LetGoItem, type WholeCopies } from './letGo.js';
 import { fileFromEntry, largeEntries } from './packEntries.js';
 import { MAX_PROVED_BLOCKS, type BlocksAsked } from './pastVersions.js';
 import { join } from 'node:path';
@@ -677,7 +677,12 @@ export class SealedPacks {
         for (const [oid, bytes] of carry) if ((await git.writeBlob(bytes)) !== oid) return null;
         p = await git.writePackLeaving(want, [], tmp);
       } finally {
-        await git.dropVersions([...carry.keys()]);
+        // Let go of again: those still let go of (0815). One opened meanwhile (fetched back, taken off the list, kept
+        // as opened) is the device's again, never dropped unlisted.
+        const keptOpened = new Set(await openedListFor(await git.gitDir()).kept());
+        const again: string[] = [];
+        for (const oid of carry.keys()) if ((await list.get(oid)) && !keptOpened.has(oid)) again.push(oid);
+        if (again.length) await git.dropVersions(again);
       }
       if (p.left.some(([oid]) => !away[oid])) return null;
     }

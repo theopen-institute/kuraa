@@ -1,5 +1,6 @@
 // What a hub is given and what its modules share of it, as types alone (hub.ts; 0792 R5): its options (HubOptions,
-// each module taking those it reads), a workspace as the hub keeps it, lists it and copies or joins it here, a server's
+// those every hub takes and one kind's alone, 0831 R6: a computer's, a server's, a server device's; each module taking
+// those it reads), a workspace as the hub keeps it, lists it and copies or joins it here, a server's
 // part and what it is given of the hub, and what the hub is told of the people on its device (deviceHub.ts). A leaf, so
 // the hub's modules (hub-*.ts) and those it uses name them without importing hub.ts, which imports them.
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -17,12 +18,34 @@ import type { PeerNode } from './peers/node.js';
 import type { YouKeeperOptions } from './youStore.js';
 import type { Away, PersonHere } from './devicePeople.js';
 
-export interface HubOptions {
+/** What every hub takes, whatever its kind (HubOptions): where its workspaces are, where it listens, their hosts. */
+export interface HubCommonOptions {
   /**
    * Where new workspaces are made, one folder each (--workspaces). Not with
    * `folder`. Without either, the settings' folder for new workspaces, else `defaultRoot`.
    */
   root?: string;
+  /** Where the hub keeps its list of workspaces. Default: `<root>/.kuraa-workspaces.json`. */
+  registry?: string;
+  /** The access code: whoever gives it may use every workspace. None for one made at random; an empty one is refused. */
+  token?: string;
+  host?: string;
+  port?: number;
+  /** For every workspace's host: formats, running code, timings, identity, logging. */
+  hosts?: Omit<HostOptions, 'dir' | 'token' | 'keys' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'person' | 'run' | 'requests'> & {
+    /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
+    run?: Partial<RunOptions>;
+  };
+  /** Syncing with other devices, for the workspaces that are shared: joined from an invite link, or that invited someone. */
+  peers?: PeerOptions;
+  log?: (m: string) => void;
+}
+
+/**
+ * A computer's hub (0047): the device's app's (deviceEntry.ts: the desktop app, the iPhone's), the command line's (`kuraa`,
+ * `pnpm host`), `pnpm dev`'s. Its person's own, whose owner is whoever uses it while it listens on this computer alone.
+ */
+export interface AppHubOptions extends HubCommonOptions {
   /** Where new workspaces go when neither `root` nor the settings say (defaultWorkspacesFolder). */
   defaultRoot?: string | (() => string);
   /**
@@ -51,8 +74,6 @@ export interface HubOptions {
    * removed from the app, and no list kept. `init` makes it a git repository if it is not.
    */
   folder?: { dir: string; init?: boolean };
-  /** Where the hub keeps its list of workspaces. Default: `<root>/.kuraa-workspaces.json`. */
-  registry?: string;
   /**
    * Whether the workspaces this hub makes keep their git folders beside their folders, not in them (0700): on the
    * folder's disk, in this account's `.kuraa` folder, the folder holding a pointer. Default: yes.
@@ -69,10 +90,6 @@ export interface HubOptions {
    * `peers` are all, and there is nothing to change from the app.
    */
   settings?: SettingsStore;
-  /** The access code: whoever gives it may use every workspace. None for one made at random; an empty one is refused. */
-  token?: string;
-  host?: string;
-  port?: number;
   /** The built web client, served at `/`. */
   staticDir?: string;
   /**
@@ -95,46 +112,10 @@ export interface HubOptions {
    * connects at RENDER_PAGE_PATH, and is served the programs at RENDER_TOOLS_PATH.
    */
   renderPage?: boolean;
-  /** For every workspace's host: formats, running code, timings, identity, logging. */
-  hosts?: Omit<HostOptions, 'dir' | 'token' | 'keys' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'person' | 'run' | 'requests'> & {
-    /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
-    run?: Partial<RunOptions>;
-  };
-  /** Syncing with other devices, for the workspaces that are shared: joined from an invite link, or that invited someone. */
-  peers?: PeerOptions;
-  /**
-   * A server (0099; @kuraa-writer/server runs one, and gives its part: 0311): every workspace's host has no person, its
-   * devices in as the server's; workspaces come by links for a server, and none is made here. Headless: no app, no
-   * workspace's API, no rooms; only its own routes (`server list`, `status`, its metrics …) and joining.
-   */
-  server?: ServerRole;
-  /**
-   * A server's (0099): the device key it is in a workspace as, by the workspace's
-   * id, kept apart from the workspace's folder, so a join tried again (or the
-   * workspace joined again) is the same device, not one more the others look for.
-   */
-  deviceKeyFor?: (workspace: string) => Promise<SecretPair>;
   /** How long a copy of one of your workspaces waits for your computers that hold it before it comes from its backup (0445). */
   yoursReachMs?: number;
   /** How long it waits for one of its servers, where none of your computers answered (0789). */
   serversReachMs?: number;
-  /**
-   * false: no owner's features, though it listens on this computer alone (0170:
-   * a server device, used from a browser through its server, whose settings, folders and
-   * identity are not its person's to change from the app).
-   */
-  owner?: boolean;
-  /**
-   * A server device's (0382): its person keeps personal backups from it, as from a computer of theirs, with tokens they give it,
-   * kept in `credentials` (HostOptions.deviceBackups).
-   */
-  deviceBackups?: { credentials: string };
-  /**
-   * A server device's (0385, 0427 §5): the credentials its person keeps in it (their devices' pairings, a feature's that says
-   * `serverDevice: true`), as on a computer of theirs, kept in `folder` (HostOptions.deviceCredentials); the devices let go of as
-   * the hub stops.
-   */
-  deviceCredentials?: { folder: string };
   /**
    * On a device that several people use (0402): whose hub this is (their folder, the first person's too: 0705), the
    * people kept there, and the switch to another, which the app's host makes by starting their hub in place of this
@@ -145,7 +126,7 @@ export interface HubOptions {
   /**
    * Whose hub this is, by their identity's file (person.ts): on a device several people use, the person `people` says
    * (0479), so that nothing of theirs is read from a default that is the first person's. Default: personFile(), the one
-   * person this computer keeps (the command line, `pnpm dev`, a server's own).
+   * person this computer keeps (the command line, `pnpm dev`).
    */
   personFile?: string;
   /**
@@ -153,31 +134,98 @@ export interface HubOptions {
    * Default: the hub's person's (`people`).
    */
   systemSearch?: { owner: string };
-  /** false: no new workspace is made here (0170: a server device holds what its person is in, or joins by a link). */
-  create?: boolean;
-  /** What this hub's devices are called in workspaces they join or copy (0170: a server device, not the computer's own name, which its server has). */
+  /** What this hub's devices are called in workspaces they join or copy. Default: the settings' name, else the computer's. */
   deviceName?: string;
   /**
    * Your settings' workspace (0205): its folder, beside your identity (youDir). Kept by the hub of the computer you
-   * run Kuraa on (the desktop app, `pnpm host`), only while it is its owner's (0047) and not a server's; off without.
-   * On a server device (0384), `serverDevice`: kept for its person, joined from their computer or founded by their browser's key; its
-   * page asks for them though it is not the hub's owner; nothing sealed is opened, and no workspaces are listed (0376).
+   * run Kuraa on (the desktop app, `pnpm host`), only while it is its owner's (0047); off without. `readOnly`: read,
+   * never written (`pnpm dev`, by default: 0582).
    */
-  you?: { dir: string; serverDevice?: NonNullable<YouKeeperOptions['serverDevice']>; readOnly?: boolean };
+  you?: { dir: string; readOnly?: boolean; serverDevice?: never };
+}
+
+/**
+ * A server's hub (0099; @kuraa-writer/server runs one, and gives its part: 0311): every workspace's host has no person, its
+ * devices in as the server's; workspaces come by links for a server, and none is made here. Headless: no app, no
+ * workspace's API, no rooms; only its own routes (`server list`, `status`, its metrics …) and joining.
+ */
+export interface ServerHubOptions extends HubCommonOptions {
+  /** Its part (0311): its routes, how its workspaces open, what it does each minute. */
+  server: ServerRole;
   /**
-   * A server device's (0539): the server it is on, as its pairing words name it (its name, its key) and as it counts the server device's
+   * The device key it is in a workspace as, by the workspace's id, kept apart from the workspace's folder, so a join
+   * tried again (or the workspace joined again) is the same device, not one more the others look for.
+   */
+  deviceKeyFor?: (workspace: string) => Promise<SecretPair>;
+}
+
+/**
+ * A server device's hub (0170, 0384; @kuraa-writer/server's serverDeviceProcess.ts): a server made someone's device, used
+ * from their browser through its server, listening on the server's loopback alone. No owner's features: its settings,
+ * folders and identity are not its person's to change from the app.
+ */
+export interface ServerDeviceHubOptions extends HubCommonOptions {
+  /** No owner here, though it listens on this computer alone (0170): what says the hub is a server device's. */
+  owner: false;
+  /** false: no new workspace is made here (0170: a server device holds what its person is in, or joins by a link). */
+  create?: boolean;
+  /** Its person's page, as their browser reaches it through the server (the built web client, served at `/`). */
+  staticDir?: string;
+  /**
+   * Its person's identity's file (0781): the keys its statement names, beside its signing key in its own folder, never
+   * the server process's own person's. Default: personFile().
+   */
+  personFile?: string;
+  /** What its devices are called in workspaces they join or copy, not the computer's own name, which its server has. */
+  deviceName?: string;
+  /**
+   * The device key it is in a workspace as, by the workspace's id, kept apart from the workspace's folder, so a join
+   * tried again (or the workspace joined again) is the same device, not one more the others look for.
+   */
+  deviceKeyFor?: (workspace: string) => Promise<SecretPair>;
+  /**
+   * Its person keeps personal backups from it (0382), as from a computer of theirs, with tokens they give it, kept in
+   * `credentials` (HostOptions.deviceBackups).
+   */
+  deviceBackups?: { credentials: string };
+  /**
+   * The credentials its person keeps in it (0385, 0427 §5: their devices' pairings, a feature's that says
+   * `serverDevice: true`), as on a computer of theirs, kept in `folder` (HostOptions.deviceCredentials); the devices let
+   * go of as the hub stops.
+   */
+  deviceCredentials?: { folder: string };
+  /**
+   * Your settings' workspace (0384), kept for its person: joined from their computer or founded by their browser's key;
+   * its page asks for them though it is not the hub's owner; nothing sealed is opened, and no workspaces are listed
+   * (0376). Without it, none kept here.
+   */
+  you?: { dir: string; serverDevice: NonNullable<YouKeeperOptions['serverDevice']>; readOnly?: never };
+  /**
+   * The server it is on (0539), as its pairing words name it (its name, its key) and as it counts the server device's
    * person (its owner, an admin, or neither), for Settings › You › Your servers in their browser. Asked of the server
    * process by a server device's own (0795), so it may take a moment.
    */
   deviceServer?: () => DeviceServer | null | Promise<DeviceServer | null>;
   /**
-   * A server device's (0649): the file where the list of your workspaces your computers or your browser last gave it is kept, so
-   * it is still had after the server device stops and starts again: by their names and where each is, as its server saw them
+   * The file where the list of your workspaces your computers or your browser last gave it is kept (0649), so it is
+   * still had after the server device stops and starts again: by their names and where each is, as its server saw them
    * when given (0467), beside the server device's own keys, never in your settings. Without it, kept in memory alone.
    */
   serverDeviceListed?: string;
-  log?: (m: string) => void;
 }
+
+/** Each of a kind's own options absent from the others', so that a hub's are one kind's alone. */
+type Alone<T, Others> = T & { [K in Exclude<Others extends unknown ? keyof Others : never, keyof T>]?: never };
+
+/**
+ * What a hub is given (hub.ts): what every hub takes (HubCommonOptions), and what its kind takes, one kind's alone: a
+ * computer's (AppHubOptions), a server's (`server`: ServerHubOptions) or a server device's (`owner: false`:
+ * ServerDeviceHubOptions). What it does by its kind is said once, in its profile (hub-profile.ts).
+ */
+export type HubOptions =
+  | Alone<AppHubOptions, ServerHubOptions | ServerDeviceHubOptions>
+  | Alone<ServerHubOptions, AppHubOptions | ServerDeviceHubOptions>
+  | Alone<ServerDeviceHubOptions, AppHubOptions | ServerHubOptions>;
 
 /** The server a server device is on (0539), as its person's page is told it. */
 export interface DeviceServer {

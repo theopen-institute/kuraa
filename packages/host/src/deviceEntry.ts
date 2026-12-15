@@ -15,7 +15,7 @@ import { randomBytes } from './base/crypto.js';
 import { readIfThereSync } from './base/files.js';
 import { DeviceHub, type DeviceHubOptions, type PersonStart } from './deviceHub.js';
 import { FIRST } from './devicePeople.js';
-import { startHub, type HubOptions, type RunningHub } from './hub.js';
+import { startHub, type AppHubOptions, type RunningHub } from './hub.js';
 import { lastResort } from './lastresort.js';
 import { DeviceMemory } from './memory.js';
 import { Device } from './device.js';
@@ -183,7 +183,7 @@ export interface DeviceHubFor {
    */
   address: { keptIn: string } | HubAddress;
   /** Its other options: where their workspaces are, their settings, the features it has, what it serves, its log. */
-  hub: Omit<HubOptions, GivenHere>;
+  hub: Omit<AppHubOptions, GivenHere>;
 }
 
 /**

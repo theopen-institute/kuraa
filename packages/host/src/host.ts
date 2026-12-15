@@ -78,6 +78,7 @@ import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
 import { OutsideFiles } from './outside-files.js';
+import { WorkspaceFolder } from './workspace-folder.js';
 import { OutsideMoves } from './outside-moves.js';
 import { FollowGit } from './follow-git.js';
 import { RoomDesk } from './room-desk.js';
@@ -280,6 +281,11 @@ export class Host implements HostPorts, HostServed {
   /** The spaces this device holds: files read only by an audience (spaces.ts, 0066); set at start. */
   spaces!: Spaces;
   readonly dir: string;
+  private folderSeen: WorkspaceFolder | null = null;
+  /** Whether its folder is the workspace's now (0820): asked before a save, and before what changed outside is committed. */
+  get folder(): WorkspaceFolder {
+    return (this.folderSeen ??= new WorkspaceFolder(this.dir));
+  }
   readonly token: string;
   /** Who may talk to it from a web page (origins.ts). */
   readonly requests: RequestGate;
@@ -390,6 +396,8 @@ export class Host implements HostPorts, HostServed {
     },
     // A move made in the file browser, done as the app does one (0800).
     moves: new OutsideMoves(this),
+    // Many deleted at once asked of the person first (0820).
+    asks: true,
   });
   /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */
   private readonly outside: OutsideChanges = new OutsideChanges(this, {
@@ -1805,6 +1813,16 @@ export class Host implements HostPorts, HostServed {
   /** Commit a room after a wait (the usual one, or `ms`). */
   commitSoon(name: string, ms = this.timings.idleCommitMs): void {
     this.desk.saving.commitSoon(name, ms);
+  }
+
+  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0820). */
+  heldDeletions(): string[] {
+    return this.outsideFiles.held();
+  }
+
+  /** The person's answer to the deletions held (0820): they go for everyone, or are put back as last committed. */
+  answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]> {
+    return this.serial(() => this.outsideFiles.answerHeld(answer));
   }
 
   /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds (file-list.ts). */

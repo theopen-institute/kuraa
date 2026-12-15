@@ -22,6 +22,7 @@ import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { mergeJudged, mergeSignature, NotBrought, remakeMergeTree, type JudgedMerge, type MergeGate, type MergeOutcome } from './merging.js';
 import { notKeptAt } from './not-kept.js';
 import { OutsideFiles, type OutsideFilesHost } from './outside-files.js';
+import { WorkspaceFolder } from './workspace-folder.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import type { SyncHost } from './peers/sync-host.js';
 import type { Repository } from './repository.js';
@@ -63,6 +64,11 @@ const SAVED_SIDES: [MergeSide, MergeSide] = [{ by: 'This device' }, { by: 'Anoth
 
 export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   readonly dir: string;
+  private folderSeen: WorkspaceFolder | null = null;
+  /** Whether its folder is the notes' now (0820). */
+  get folder(): WorkspaceFolder {
+    return (this.folderSeen ??= new WorkspaceFolder(this.dir));
+  }
   readonly git: Repository;
   readonly mergeSignature: string;
   readonly serial = serialQueue();

@@ -174,6 +174,8 @@ export interface PortOptions {
 export interface HostCore {
   readonly options: PortOptions;
   readonly dir: string;
+  /** Whether its folder is the workspace's now (0820: not where its disk was taken away). */
+  readonly folder: { here(): Promise<boolean> };
   readonly workspace: string;
   readonly name: string;
   readonly timings: HostTimings;

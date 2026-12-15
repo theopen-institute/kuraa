@@ -5,6 +5,10 @@ changes: [0338, 0373, 0809]
 ---
 # 0818 · Files written whole everywhere, and a folder emptied deletes nothing
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0820](0820-deletions-made-outside-asked.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-15), the fourth and last phase of the fixes 0809, 0814 and 0815 began; built.**
 The review of where Kuraa could lose or damage work (0809) left upkeep for last:
 - every whole file the host and the server write written as 0338 writes one, and kept so;
@@ -82,4 +86,4 @@ Two of these found losses, closed here (3 and 2).
 ## Not decided
 
 - Whether files held as gone (step 3) should be said in the app, not only in the log: a person who deleted
-  `.kuraa/format.json` by hand, with documents, would see those deletions wait until the file is back.
+  `.kuraa/format.json` by hand, with documents, would see those deletions wait until the file is back. *Settled by [0820](0820-deletions-made-outside-asked.md): many deletions are asked in the app, and the sign is no longer used.*

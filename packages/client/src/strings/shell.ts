@@ -258,6 +258,15 @@ export const shellStrings = {
     retrying: 'Kuraa keeps trying. Your edits are kept in the meantime.',
   }, 'saving'),
 
+  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0820). */
+  heldDeletions: messages('core', {
+    title: (n: number) => `${count(n, 'file', 'files')} deleted outside Kuraa.`,
+    body: 'They are not deleted for anyone else yet, in case it was a mistake (a folder emptied by another program, say).',
+    delete: 'Delete for everyone',
+    restore: 'Put them back',
+    which: (paths: string[]) => (paths.length > 12 ? `${paths.slice(0, 12).join('\n')}\n…and ${paths.length - 12} more` : paths.join('\n')),
+  }, 'held deletions'),
+
   menu: messages('core', {
     source: 'Source',
     /** The formatting bar over the text, on a computer (0396), shown or not. */

@@ -667,6 +667,29 @@ describe('a hub', () => {
     expect(h.hub.device.pastVersionsSetting.fetched).toBe(false);
   });
 
+  it('keeps each hub’s past versions setting its own, where one process holds the hubs of several people (0479, 0831 R7)', async () => {
+    const start = async (name: string) => {
+      const h = await startHub({ root: temp(`kuraa-hub-past-${name}-`), settings: new SettingsStore(join(temp(`kuraa-hub-past-${name}-settings-`), 'settings.json')), hosts: { timings: FAST } });
+      running.push(h);
+      await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
+      return h;
+    };
+    const fetched = async (h: RunningHub) => ((await (await call(h, '/hub/api/past-versions')).json()) as { fetched: boolean }).fetched;
+    const ada = await start('ada');
+    await call(ada, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: true }) });
+    // Another person's hub started in the same process, theirs kept as unset: Ada's workspaces still fetch when opened.
+    const bea = await start('bea');
+    expect([await fetched(ada), await fetched(bea)]).toEqual([true, false]);
+    expect(ada.hub.hostOf('thesis')!.host.pastVersions.fetched).toBe(true);
+    expect(bea.hub.hostOf('thesis')!.host.pastVersions.fetched).toBe(false);
+    // Each one's change is theirs alone.
+    await call(bea, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: true }) });
+    await call(ada, '/hub/api/past-versions', { method: 'PUT', body: JSON.stringify({ fetched: false }) });
+    expect([await fetched(ada), await fetched(bea)]).toEqual([false, true]);
+    expect(ada.hub.hostOf('thesis')!.host.pastVersions.fetched).toBe(false);
+    expect(bea.hub.hostOf('thesis')!.host.pastVersions.fetched).toBe(true);
+  });
+
   it('joins a workspace from an invite link, as a device that syncs, called what it calls itself; a rename on either reaches the other', async () => {
     const source = temp('kuraa-hub-src-');
     git(source, 'init', '-q', '-b', 'main');

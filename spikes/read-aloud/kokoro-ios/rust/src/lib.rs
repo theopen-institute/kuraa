@@ -1,0 +1,245 @@
+//! Kokoro run by ONNX Runtime from Rust (0812, step 1): the spike that says whether an iPhone can render Kokoro in the
+//! app's own player. It loads the model, runs each passage of the fixture (the ids Kuraa's Kokoro makes on a computer,
+//! make-fixture.ts) with the voice's style, and says how long each took against how long it is said, the app's memory
+//! as iOS counts it (its footprint, and its peak), and whether the audio and durations are the Mac's (reference.json).
+//!
+//! The same code on a Mac (`cargo run --release -- <dir>`) and on an iPhone (`kokoro_spike_run`, from the spike app).
+use std::ffi::{CStr, CString, c_char};
+use std::path::Path;
+use std::time::Instant;
+
+use ort::session::Session;
+use ort::value::Tensor;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+#[derive(Deserialize)]
+struct Fixture {
+    voice: String,
+    passages: Vec<FixturePassage>,
+}
+
+#[derive(Deserialize)]
+struct FixturePassage {
+    name: String,
+    runs: Vec<Vec<i64>>,
+}
+
+#[derive(Deserialize)]
+struct RefPassage {
+    name: String,
+    runs: Vec<RefRun>,
+}
+
+#[derive(Deserialize)]
+struct RefRun {
+    samples: usize,
+    durations: Vec<f64>,
+}
+
+/// How a bench is run: which model file, which provider, how many threads, how many rounds.
+#[derive(Deserialize, Clone)]
+#[serde(default)]
+pub struct Options {
+    /// The model's file in the folder: model_fp16.onnx, model.onnx (fp32).
+    pub model: String,
+    /// cpu, coreml-ane (CPU and Neural Engine), coreml-all (and the GPU), coreml-cpu.
+    pub provider: String,
+    /// Threads for one operator (0: ONNX Runtime's choice).
+    pub threads: usize,
+    /// Rounds over every passage (the first is cold).
+    pub rounds: usize,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options { model: "model_fp16.onnx".into(), provider: "cpu".into(), threads: 0, rounds: 2 }
+    }
+}
+
+#[derive(Serialize)]
+struct PassageResult {
+    name: String,
+    round: usize,
+    ids: usize,
+    ms: f64,
+    said_s: f64,
+    rtf: f64,
+    /// Whether each run gave the Mac's number of samples, and the most any duration differs from the Mac's (frames).
+    same_samples: bool,
+    duration_diff: f64,
+}
+
+/// `struct task_vm_info` (<mach/task_info.h>, packed to 4) as far as `ledger_phys_footprint_peak` (rev 3), and room for
+/// what later revisions add: what iOS counts an app's memory by.
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+#[repr(C, packed(4))]
+struct TaskVmInfo {
+    virtual_size: u64,
+    region_count: i32,
+    page_size: i32,
+    resident_size: u64,
+    resident_size_peak: u64,
+    sizes: [u64; 14],
+    phys_footprint: u64,
+    min_address: u64,
+    max_address: u64,
+    ledger_phys_footprint_peak: i64,
+    later: [u64; 16],
+}
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+const TASK_VM_INFO: libc::task_flavor_t = 22;
+
+/// The app's memory as iOS counts it (its footprint), its peak, and what more it may take (iOS alone), in MB.
+pub fn memory() -> Value {
+    #[cfg(any(target_os = "ios", target_os = "macos"))]
+    unsafe {
+        let mut info: TaskVmInfo = std::mem::zeroed();
+        let mut count = (std::mem::size_of::<TaskVmInfo>() / 4) as libc::mach_msg_type_number_t;
+        #[allow(deprecated)]
+        let task = libc::mach_task_self();
+        let ok = libc::task_info(task, TASK_VM_INFO, &mut info as *mut _ as libc::task_info_t, &mut count) == libc::KERN_SUCCESS;
+        let mb = |b: u64| (b as f64 / 1_048_576.0).round();
+        #[cfg(target_os = "ios")]
+        let left = {
+            unsafe extern "C" {
+                fn os_proc_available_memory() -> usize;
+            }
+            Some(mb(os_proc_available_memory() as u64))
+        };
+        #[cfg(not(target_os = "ios"))]
+        let left: Option<f64> = None;
+        if ok {
+            let (footprint, peak) = (info.phys_footprint, info.ledger_phys_footprint_peak);
+            return json!({ "footprint_mb": mb(footprint), "peak_mb": mb(peak as u64), "left_mb": left });
+        }
+    }
+    json!(null)
+}
+
+/// ONNX Runtime's environment: one a process.
+fn environment() -> Result<&'static ort::environment::Environment, String> {
+    static ENV: std::sync::OnceLock<Result<ort::environment::Environment, String>> = std::sync::OnceLock::new();
+    ENV.get_or_init(|| ort::init().with_name("kokoro-spike").build().map_err(|e| e.to_string())).as_ref().map_err(Clone::clone)
+}
+
+fn session(dir: &Path, o: &Options) -> Result<Session, String> {
+    let mut b = Session::builder(environment()?).map_err(|e| e.to_string())?;
+    if o.threads > 0 {
+        b = b.with_intra_threads(o.threads).map_err(|e| e.to_string())?;
+    }
+    #[cfg(any(target_os = "ios", target_os = "macos"))]
+    if let Some(units) = o.provider.strip_prefix("coreml-") {
+        use ort::ep::coreml::{CoreML, ComputeUnits};
+        let units = match units {
+            "ane" => ComputeUnits::CPUAndNeuralEngine,
+            "all" => ComputeUnits::All,
+            "cpu" => ComputeUnits::CPUOnly,
+            _ => return Err(format!("No such provider: {}", o.provider)),
+        };
+        b = b.with_execution_providers([CoreML::default().with_compute_units(units).build().error_on_failure()]).map_err(|e| e.to_string())?;
+    }
+    b.commit_from_file(dir.join(&o.model)).map_err(|e| e.to_string())
+}
+
+/// One run of the model: its samples and each id's duration (frames of 600 samples).
+fn run(s: &mut Session, ids: &[i64], styles: &[f32]) -> Result<(usize, Vec<f64>), String> {
+    let e = |e: ort::Error| e.to_string();
+    let n = ids.len().min(509);
+    let mut input = Vec::with_capacity(ids.len() + 2);
+    input.push(0);
+    input.extend_from_slice(ids);
+    input.push(0);
+    let len = input.len();
+    let style = styles[n * 256..n * 256 + 256].to_vec();
+    let out = s
+        .run(ort::inputs! {
+            "input_ids" => Tensor::from_array(([1usize, len], input)).map_err(e)?,
+            "style" => Tensor::from_array(([1usize, 256], style)).map_err(e)?,
+            "speed" => Tensor::from_array(([1usize], vec![1.0f32])).map_err(e)?,
+        })
+        .map_err(e)?;
+    let (_, wave) = out["waveform"].try_extract_tensor::<f32>().map_err(e)?;
+    let durations: Vec<f64> = match out["durations"].try_extract_tensor::<f32>() {
+        Ok((_, d)) => d.iter().map(|x| *x as f64).collect(),
+        Err(_) => out["durations"].try_extract_tensor::<i64>().map_err(e)?.1.iter().map(|x| *x as f64).collect(),
+    };
+    Ok((wave.len(), durations))
+}
+
+/// The bench, over a folder holding the model, fixture.json, reference.json and the voice's .bin: a report, as JSON.
+pub fn bench(dir: &Path, o: &Options) -> Result<Value, String> {
+    let read = |f: &str| std::fs::read(dir.join(f)).map_err(|e| format!("{f}: {e}"));
+    let fixture: Fixture = serde_json::from_slice(&read("fixture.json")?).map_err(|e| e.to_string())?;
+    let reference: Vec<RefPassage> = serde_json::from_slice(&read("reference.json")?).map_err(|e| e.to_string())?;
+    let bytes = read(&format!("{}.bin", fixture.voice))?;
+    let styles: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
+    let before = memory();
+    let began = Instant::now();
+    let mut s = session(dir, o)?;
+    let load_ms = began.elapsed().as_secs_f64() * 1000.0;
+    let loaded = memory();
+    let mut results = Vec::new();
+    for round in 0..o.rounds.max(1) {
+        for p in &fixture.passages {
+            let r = reference.iter().find(|r| r.name == p.name);
+            let t = Instant::now();
+            let mut samples = 0;
+            let mut same = true;
+            let mut diff: f64 = 0.0;
+            for (i, ids) in p.runs.iter().enumerate() {
+                let (n, durations) = run(&mut s, ids, &styles)?;
+                samples += n;
+                if let Some(rr) = r.and_then(|r| r.runs.get(i)) {
+                    same &= rr.samples == n;
+                    for (a, b) in durations.iter().zip(&rr.durations) {
+                        diff = diff.max((a - b).abs());
+                    }
+                }
+            }
+            let ms = t.elapsed().as_secs_f64() * 1000.0;
+            let said_s = samples as f64 / 24_000.0;
+            results.push(PassageResult { name: p.name.clone(), round, ids: p.runs.iter().map(Vec::len).sum(), ms, said_s, rtf: ms / 1000.0 / said_s, same_samples: same, duration_diff: diff });
+        }
+    }
+    let warm: Vec<&PassageResult> = results.iter().filter(|r| r.round > 0 || o.rounds <= 1).collect();
+    let (ms, said): (f64, f64) = warm.iter().fold((0.0, 0.0), |(a, b), r| (a + r.ms, b + r.said_s));
+    Ok(json!({
+        "model": o.model,
+        "provider": o.provider,
+        "threads": o.threads,
+        "load_ms": load_ms.round(),
+        "memory_before": before,
+        "memory_loaded": loaded,
+        "memory_after": memory(),
+        "first_clause_cold_ms": results.first().map(|r| r.ms.round()),
+        "rtf_warm": ms / 1000.0 / said,
+        "passages": results,
+    }))
+}
+
+/// The spike app's entry: the bench over `dir` with `options` (JSON, may be empty), its report as JSON (freed by
+/// `kokoro_spike_free`). A failure is reported as `{ "error": … }`.
+///
+/// # Safety
+/// `dir` and `options` are C strings (options may be null).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kokoro_spike_run(dir: *const c_char, options: *const c_char) -> *mut c_char {
+    let dir = unsafe { CStr::from_ptr(dir) }.to_string_lossy().into_owned();
+    let o: Options = if options.is_null() { Options::default() } else { serde_json::from_str(&unsafe { CStr::from_ptr(options) }.to_string_lossy()).unwrap_or_default() };
+    let report = match std::panic::catch_unwind(|| bench(Path::new(&dir), &o)) {
+        Ok(Ok(v)) => v,
+        Ok(Err(e)) => json!({ "error": e }),
+        Err(_) => json!({ "error": "panicked" }),
+    };
+    CString::new(report.to_string()).unwrap_or_default().into_raw()
+}
+
+/// # Safety
+/// `s` is what `kokoro_spike_run` returned.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kokoro_spike_free(s: *mut c_char) {
+    if !s.is_null() {
+        drop(unsafe { CString::from_raw(s) });
+    }
+}

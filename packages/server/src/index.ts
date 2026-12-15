@@ -32,6 +32,7 @@ import { isLoopback, keptKey, lockForProcess, meetingPoint, processAlive, server
 import { ServerDevices } from './serverDevices.js';
 import { Paired } from './paired.js';
 import { ServerMeeting } from './meeting.js';
+import { SettingsKept } from './settingsKept.js';
 import { GivenWorkspaces } from './given.js';
 import { ForPeople } from './forPeople.js';
 import type { PeopleShown } from './people.js';
@@ -325,7 +326,16 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // The workspaces it gives its accounts' people (0698), with them; and what it sets for them (0699).
   let given: GivenWorkspaces | null = null;
   let forPeople: ForPeople | null = null;
+  // The settings' stores it carries, sealed, each as its person's (0821): given back to their recovery key at the meeting point.
+  const settingsKept = new SettingsKept({ data, ...(o.log ? { log: o.log } : {}) });
+  // The meeting point, made below once the server runs: told as a store is carried, to wait for its person too.
+  let meeting: ServerMeeting | null = null;
+  await settingsKept.start();
   const paired = new Paired({
+    keepSettings: async (person, workspace) => {
+      await settingsKept.keep(person, workspace);
+      void meeting?.refresh().catch(() => undefined);
+    },
     settings,
     accounts: () => accounts,
     given: () => given,
@@ -480,12 +490,13 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   }
   // The meeting point (0806, step 2): waiting for its people, for a device of theirs with nothing but their recovery key.
   // Not started (no DHT): said, and the server goes on.
-  const meeting = new ServerMeeting({
+  meeting = new ServerMeeting({
     signing, name: () => pairedName, hub: hub.hub, log: o.log,
     ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}),
     dht: { port: o.dhtPort ?? PEER_PORT, ...(o.serveDht === false ? { ephemeral: true } : {}) },
-    people: () => [...paired.people.everyone(), ...(serverDevices?.list() ?? []).map((e) => ({ id: e.person, name: e.name }))],
+    people: () => [...paired.people.everyone(), ...(serverDevices?.list() ?? []).map((e) => ({ id: e.person, name: e.name })), ...settingsKept.people()],
     youOf: async (person) => serverDevices?.youSourceOf(person) ?? null,
+    settingsOf: (person) => settingsKept.of(person),
   });
   await meeting.start().catch((e: Error) => o.log?.(`meeting point: not waiting for its people (${e.message}); a device of theirs with only their recovery key will not find this server until it starts again`));
   const address: ServerAddress = { url: hub.url, token: hub.token, key, pid: process.pid, version: o.version ?? null, updates: o.updates ?? 'off' };
@@ -510,8 +521,9 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         mail?.close();
         await certs?.close().catch(() => undefined);
         await serverDevices?.close().catch(() => undefined);
-        await meeting.close().catch(() => undefined);
+        await meeting?.close().catch(() => undefined);
         await paired.close().catch(() => undefined);
+        await settingsKept.close().catch(() => undefined);
         await hub.close();
       } finally {
         // Only its own: another started since in the same folder keeps its.

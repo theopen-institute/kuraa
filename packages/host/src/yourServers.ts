@@ -170,9 +170,23 @@ export interface YourServersOptions {
   redeem: (typed: string) => Promise<string>;
   /** Your settings' store as a server made your device takes it (0384, youStore.ts's forServerDevice); null where none is kept. */
   youSource?: () => Promise<unknown>;
+  /**
+   * Your settings' store as your servers are handed it to carry, sealed (0821): whether a server (its key) is among its
+   * servers, a link for a server to it, that link taken back; null where it is not open here.
+   */
+  settingsFor?: () => SettingsForServers | null;
+  /** What this computer is called, for a server's log of what it was handed. */
+  by?: () => Promise<string>;
   /** DHT bootstrap servers, as this computer's devices use (none: the public network). */
   bootstrap: () => unknown[] | undefined;
   log: (m: string) => void;
+}
+
+/** Your settings' store as it is handed to your servers (0821; YourServersOptions.settingsFor). */
+export interface SettingsForServers {
+  holds(serverKey: string): Promise<boolean>;
+  link(): Promise<string>;
+  revoke(link: string): Promise<void>;
 }
 
 const NOT_KEPT = 'Your settings are not kept by this host, so it keeps no servers of yours';
@@ -203,6 +217,8 @@ export class YourServers {
   /** When each server (by its DHT key) last answered any request, and what it refused then (0520). */
   private readonly heard = new Map<string, { at: number; why?: string }>();
   /** What each server (by its DHT key) last said of its owner and admins, and when (0528): shown again within the minute. */
+  /** Servers that refused to carry your settings (0821), not asked again while this computer runs. */
+  private readonly settingsRefused = new Set<string>();
   private readonly saidPeople = new Map<string, { at: number; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null }>();
   /** The release each server (by its DHT key) last said it runs, with its people: shown beside its name. */
   private readonly releases = new Map<string, string>();
@@ -411,6 +427,9 @@ export class YourServers {
       role: a.role,
     };
     await o.store.changeServers({ [s.key]: sealServer(sealingKey(o), s) });
+    // Your settings carried by it too, sealed (0821): asked again, as it may have refused before you had a role there.
+    this.settingsRefused.delete(s.key);
+    void this.keepSettings().catch((e: Error) => this.o.log(`your settings: ${e.message}`));
     return shown(s);
   }
 
@@ -601,6 +620,37 @@ export class YourServers {
     } catch (e) {
       await this.noRole(o, e);
       throw e;
+    }
+  }
+
+  /**
+   * Your settings' store handed to each server of yours that does not carry it yet (0821): one where you have a role,
+   * or that keeps the workspaces you own (0697). It carries it sealed, as any sealed workspace, reading none of it, and
+   * gives it back to your recovery key. One that refuses (an older server, or you have no role there now) is not asked
+   * again until this computer starts again; one not reached is, next time.
+   */
+  async keepSettings(): Promise<void> {
+    const at = this.o.settingsFor?.();
+    const o = at ? await this.open() : null;
+    if (!at || !o) return;
+    for (const s of o.servers) {
+      if (deviceOnly(s) || !(s.role || s.keeps) || this.settingsRefused.has(s.key)) continue;
+      if (await at.holds(s.key).catch(() => true)) continue;
+      let link: string;
+      try {
+        link = await at.link();
+      } catch (e) {
+        this.o.log(`your settings: no link for your servers to carry them: ${(e as Error).message}`);
+        return;
+      }
+      try {
+        await this.ask(s, o.person, { t: 'keep-settings', link, by: (await this.o.by?.().catch(() => '')) ?? '' });
+        this.o.log(`your settings: handed to ${s.name} to carry, sealed`);
+      } catch (e) {
+        await at.revoke(link).catch(() => undefined);
+        if (e instanceof HttpError && e.status === 400) this.settingsRefused.add(s.key);
+        this.o.log(`your settings: not handed to ${s.name} to carry: ${(e as Error).message}`);
+      }
     }
   }
 

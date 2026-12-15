@@ -5,6 +5,10 @@ changes: [0806]
 ---
 # 0819 · One recovery, pushed or pulled
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0821](0821-your-servers-carry-your-settings-sealed.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-15); built.** Asked how 0806's server-based recovery and the open idea of a
 member's link at the door differ, and whether they could be one process with two ways in, *push* (you name a server)
 and *pull* (you are handed an invite), the owner said: *"Yes, write the record and build it."*

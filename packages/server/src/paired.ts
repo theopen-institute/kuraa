@@ -6,7 +6,8 @@
 //   none, else an admin (0456); with `--owner`, the owner. The owner's `admin-words` make an admin.
 // - It listens on the DHT under a key pair made from its signing key (serverAdd.ts). Each request says whose it is (an
 //   identity, signed over its connection): `add` joins by the link, as `server join` would, for the owner or an admin
-//   (only a link for a server, the workspace's owner's, lets it in); the rest are the roles' own.
+//   (only a link for a server, the workspace's owner's, lets it in); `keep-settings` joins their settings' store so, to
+//   carry it sealed as theirs (0821); the rest are the roles' own.
 // - Its settings and how it stands (0638, settings.ts): shown to its owner and admins; changed, a test mail sent,
 //   restarted and a workspace let go of by its owner (changing them, and letting one go, as their identity).
 // - Its name as it is now, beside each answer (0645): what its line would carry, a new name taking effect as it starts.
@@ -58,6 +59,11 @@ export interface PairedOptions {
   dht?: { port?: number; ephemeral?: boolean };
   /** Joins a workspace by an invite link for a server, as `server join` does. */
   join: (link: string) => Promise<unknown>;
+  /**
+   * A person's settings' store, joined by a link for a server, carried from now on as theirs (0821: settingsKept.ts).
+   * Not given: it carries no one's settings, and refuses them.
+   */
+  keepSettings?: (person: { id: string; name: string }, workspace: string) => Promise<void>;
   /**
    * Whether a signing key was removed from its person's devices in a workspace this server holds (0473 W1): a device
    * so removed asks nothing more as its person.
@@ -287,8 +293,18 @@ export class Paired {
     const role = this.people.roleOf(me.id);
     if (r.t === 'device-key' || r.t === 'device') return this.device(r, me, role);
     if (r.t === 'device-vault' || r.t === 'device-open') return this.openDevice(r, me);
-    if (r.t !== 'add') return this.answerAs(r, me, role);
+    if (r.t !== 'add' && r.t !== 'keep-settings') return this.answerAs(r, me, role);
     if (!r.link.trim().startsWith('kuraa-invite:')) return role ? { t: 'refused', message: 'that is not an invite link' } : { t: 'refused', message: NO_ROLE };
+    // Your settings' store to carry, sealed (0821): by a link for a server to it, as a workspace is handed over, and kept
+    // as yours once joined.
+    let settings: string | null = null;
+    if (r.t === 'keep-settings') {
+      const keep = this.o.keepSettings;
+      if (!keep) return { t: 'refused', message: 'this server carries no one’s settings' };
+      const l = await readInviteLink(r.link.trim()).catch(() => null);
+      if (l?.grant?.role !== 'server') return { t: 'refused', message: 'that is not an invite link for a server' };
+      settings = l.workspace.id;
+    }
     const as = role ?? (await this.byAccount(r.link.trim(), me));
     if (!as) return { t: 'refused', message: NO_ROLE };
     if (typeof as === 'object') return { t: 'refused', message: as.refused };
@@ -302,8 +318,11 @@ export class Paired {
       if ('refused' in hand) return { t: 'refused', message: hand.refused };
       handed = hand.done;
     }
-    this.o.log?.(`people: a workspace handed over by ${me.name}, ${as === 'account' ? 'whose identity it keeps' : `its ${as}`}${r.by ? `, from ${r.by}` : ''}`);
-    const joining = this.o.join(r.link.trim());
+    this.o.log?.(`people: ${settings ? 'their settings, sealed,' : 'a workspace'} handed over by ${me.name}, ${as === 'account' ? 'whose identity it keeps' : `its ${as}`}${r.by ? `, from ${r.by}` : ''}`);
+    const joining = this.o.join(r.link.trim()).then(async (joined) => {
+      if (settings) await this.o.keepSettings!({ id: me.id, name: me.name }, settings);
+      return joined;
+    });
     void joining.then(handed, handed);
     const quick = await Promise.race([
       joining.then(() => null, (e: Error) => e),
@@ -367,7 +386,7 @@ export class Paired {
   }
 
   /** The rest, each as an identity: a claim honoured; the people listed; anyone leaving; the owner's acts. */
-  private async answerAs(r: Exclude<AddRequest, { t: 'add' }>, me: CheckedIdentity, role: ServerPeopleRole | null): Promise<AddAnswer> {
+  private async answerAs(r: Exclude<AddRequest, { t: 'add' | 'keep-settings' }>, me: CheckedIdentity, role: ServerPeopleRole | null): Promise<AddAnswer> {
     if (r.t === 'claim') {
       const got = await this.people.claim(r.claim, me);
       // Its offer paired now (`server pair` says so), the role given.

@@ -6,7 +6,7 @@ changes: [0616, 0702, 0708, 0753, 0755, 0761]
 # 0806 · The recovery key: it rotates, it opens, and it finds
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0819](0819-one-recovery-pushed-or-pulled.md).
+> Changed by [0819](0819-one-recovery-pushed-or-pulled.md) and [0821](0821-your-servers-carry-your-settings-sealed.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-15); all six steps built (0, 4, 1, 5, 2, 3: step 4 before step 1, by the owner's word:

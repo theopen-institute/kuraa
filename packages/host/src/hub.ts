@@ -90,6 +90,7 @@ import { forServerDevice, YouKeeper } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
 import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
+import { decodeLink } from './peers/invite.js';
 import { PersonKeys, personOf } from './peers/personKeys.js';
 import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
@@ -607,6 +608,22 @@ export class Hub implements HubServed {
         redeem: (typed) => redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'server'),
         // Your settings' store, for a server made your device to take (0702, 0384): never what is sealed.
         youSource: async () => forServerDevice(await this.you?.source().catch(() => null)),
+        // Your settings' store, for your servers to carry sealed (0821): handed by a link for a server, as a workspace is.
+        // From its devices syncing already: no page reaches the store, so it needs no host's leave to make invitations.
+        settingsFor: () => {
+          const h = you.host?.host;
+          const peers = h?.peers;
+          if (!h || !peers) return null;
+          return {
+            holds: async (key) => (await peers.people()).servers.some((s) => s.key === key),
+            link: async () => {
+              await h.ensureName();
+              return peers.inviteLink({ hours: 24 * 7, once: true, role: 'server' });
+            },
+            revoke: async (link) => void (await peers.revokeLink(decodeLink(link).id)),
+          };
+        },
+        by: async () => this.joinName() ?? (await this.deviceName()).name,
         bootstrap: () => this.peerOptions().bootstrap,
         log: (m) => this.log(m),
       });
@@ -618,6 +635,7 @@ export class Hub implements HubServed {
         this.accountTimer = setInterval(() => {
           void this.giving.accountServer.run();
           void this.giving.givenLinks.topUp();
+          void this.servers?.keepSettings().catch((e: Error) => this.log(`your settings: ${e.message}`));
         }, 60 * 60_000);
         this.accountTimer.unref?.();
       }
@@ -629,6 +647,8 @@ export class Hub implements HubServed {
             setTimeout(() => {
               void this.giving.accountServer.run();
               void this.giving.givenLinks.topUp();
+              // Your settings carried, sealed, by each server of yours (0821).
+              void this.servers?.keepSettings().catch((e: Error) => this.log(`your settings: ${e.message}`));
             }, 60_000).unref?.();
           }
         }).catch((e: Error) => this.youFailed(e));

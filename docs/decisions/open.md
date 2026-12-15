@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-281 not decided and 392 left for later, in 310 records.
+283 not decided and 392 left for later, in 310 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 91
-- [Identity, keys and permissions](#identity-keys-and-permissions): 57
+- [Identity, keys and permissions](#identity-keys-and-permissions): 59
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -1726,12 +1726,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Devices keeping the log only from the last rotation on: What came before a rotation is settled; a device that has followed it could keep the identity's state there and the events after.
 
-### [0778](0778-every-workspace-sealed-without-asking.md) Every workspace sealed without asking: new ones from their start, the others by their owner's device
-
-*Not decided* ([Not decided](0778-every-workspace-sealed-without-asking.md#not-decided)):
-
-- Your settings' store: It is founded unsealed still (`YouStore`, `unsealed`), as before: it has one reader, you, and no Permissions to seal it from, and servers that keep it for a browser may read it.
-
 ### [0781](0781-a-server-devices-own-keys.md) A server device's own keys
 
 *Not decided* ([Not decided](0781-a-server-devices-own-keys.md#not-decided)):
@@ -1757,6 +1751,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether members' devices also wait at the meeting points of the people in their workspaces' (by their backup keys), so that even pulling needs no link: one topic more on each device for each person it works with.
 - Spaces only you read, recovered from a member's computer alone: in a sealed workspace a device of full history carries the sealed packs and X-Wing lockboxes of the spaces its person does not read (0073, step 6;…
+
+### [0821](0821-your-servers-carry-your-settings-sealed.md) Your servers carry your settings, sealed
+
+*Not decided* ([Not decided](0821-your-servers-carry-your-settings-sealed.md#not-decided)):
+
+- Whether a reader takes a pack log made by a key a recovery cut, as far as a carrier holds it (as 0806 step 5 does for key records), should step 4's cause be that: what a lost device wrote while it was yours, and…
+- Whether a server's list shows a settings' store as whose settings it is, rather than as a workspace of no name.
+- A server unpaired keeps carrying your settings, sealed, until you take it out of the store (no way in the app yet).
 
 ## Hosts, hubs and servers
 

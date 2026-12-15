@@ -28,7 +28,20 @@ import type { YouKeeper } from './youStore.js';
 import type { YourServers } from './yourServers.js';
 import type { ServerSettingsChange } from './peers/serverAdd.js';
 import type { PersonHere } from './person-scope.js';
-import type { Entry, Hub, HubOptions, HubWorkspace, ShownWorkspace } from './hub.js';
+import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
+import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
+import type { Across } from './across.js';
+import type { RenderPage } from './render-page.js';
+import type { PutAway } from './putAway.js';
+import type { SettingsView } from './settings.js';
+import type { PastVersions } from './hub-device-settings.js';
+import type { DiskUse } from './diskUse.js';
+import type { NewerData } from './newerData.js';
+import type { YoursNow } from './yourWorkspaces.js';
+import type { ServerShown } from './yourServers.js';
+import type { ServerGivenShown } from './peers/serverAdd.js';
+import type { BackupMade, BackupOffer } from './backupMaking.js';
+import type { CopiedHere, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
 /** What a server answers to anything but its own few routes (0099). */
 export const HEADLESS = 'This is a Kuraa server: it serves no app, and shows nothing of the workspaces it holds (its `server list` command says which)';
@@ -55,6 +68,60 @@ export type Gate = 'token' | 'owner' | 'yours' | 'serverDevice' | 'add';
 
 /** A route's gates: one, several, or those for the request (as its query asks more of it). */
 export type Gates = Gate | readonly Gate[] | ((url: URL) => Gate | readonly Gate[]);
+
+/**
+ * What the hub's routes reach of it (hub.ts's Hub implements it; 0792 R5): its options they read, and its public face, as
+ * a port, so this module need not import the hub, which imports it. What they are given beyond it is HubOwn.
+ */
+export interface HubServed {
+  readonly o: Pick<HubOptions, 'people' | 'you' | 'server' | 'staticDir' | 'hosts'>;
+  readonly token: string;
+  readonly owner: boolean;
+  readonly renderPage: RenderPage | null;
+  readonly across: Pick<Across, 'moveAcross' | 'moveAllAcross' | 'importAcross' | 'importStandingOf' | 'updateImportOf'>;
+  newerDataHere(): NewerData | null;
+  listing(): HubList;
+  create(name: string, servers?: readonly string[], backups?: readonly string[], progress?: string): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }>;
+  backupOffers(): Promise<BackupOffer[]>;
+  join(invitation: string, progress?: string, goOn?: boolean, replaces?: string): Promise<HubWorkspace>;
+  joinStatus(progress: string): JoinStatus | null;
+  fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }>;
+  openFolder(path: unknown, init: boolean, as?: unknown): Promise<HubWorkspace>;
+  folders(path: string | null, hidden?: boolean): Promise<FolderListing>;
+  found(id: string, path: string): Promise<HubWorkspace>;
+  move(id: string): Promise<HubWorkspace>;
+  remove(id: string, o?: { putAway?: boolean }): Promise<PutAway | null>;
+  mayDelete(id: string): Promise<string | null>;
+  deleteWorkspace(id: string): Promise<PutAway | null>;
+  onlyHereOf(id: string): Promise<boolean>;
+  onlyHere(): Promise<{ id: string; name: string }[]>;
+  yoursNow(): Promise<YoursNow | null>;
+  serverDeviceAskYours(): Promise<YoursNow | null>;
+  openYours(workspace: string): Promise<CopiedHere>;
+  yourServers(): Promise<ServerShown[] | null>;
+  giveToServer(serverKey: string, workspace: string): Promise<void>;
+  workspacesForServer(serverKey: string): Promise<ServerWorkspace[]>;
+  giveWorkspace(serverKey: string, workspace: string, whom: { domains: string[]; emails: string[]; kept: boolean }): Promise<ServerGivenShown[]>;
+  ungiveWorkspace(serverKey: string, workspace: string): Promise<ServerGivenShown[]>;
+  deviceName(): Promise<{ name: string; chosen: boolean }>;
+  setDeviceName(given: string): Promise<{ name: string; chosen: boolean }>;
+  saveChoices(): SaveChoices;
+  setSaveChoices(given: unknown): Promise<SaveChoices>;
+  pastVersions(): Promise<PastVersions>;
+  setPastVersions(given: unknown): Promise<PastVersions>;
+  letGoOpened(given: unknown): Promise<PastVersions>;
+  diskUse(): Promise<DiskUse>;
+  scopedFeatures(): FeatureStatus[];
+  deviceFeatures(): Record<string, boolean> | null;
+  setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>>;
+  deviceSlots(): Record<string, string> | null;
+  setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>>;
+  settingsView(): Promise<SettingsView>;
+  saveSettings(v: unknown): Promise<SettingsView>;
+  acknowledgments(): Promise<Acknowledgment[]>;
+  addComponent(from: unknown): Promise<SettingsView>;
+  removeComponent(id: string): Promise<SettingsView>;
+}
 
 /** What the routes are given of the hub's own, beyond its public face (Hub.forRoutes). */
 export interface HubOwn {
@@ -85,7 +152,7 @@ export interface HubOwn {
 }
 
 export interface HubContext {
-  hub: Hub;
+  hub: HubServed;
   own: HubOwn;
   req: IncomingMessage;
   res: ServerResponse;
@@ -709,7 +776,7 @@ async function answer(c: Omit<HubContext, 'params'>, routes: readonly HubRoute[]
 }
 
 /** The app's page, its index.html told whose it is where several people use the device. */
-function servePage(hub: Hub, own: HubOwn, req: IncomingMessage, res: ServerResponse): void {
+function servePage(hub: HubServed, own: HubOwn, req: IncomingMessage, res: ServerResponse): void {
   // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a server device's
   // page does by the server device (0173). The first person's says nothing, and keeps it as before (0705: their folder too).
   const folder = hub.o.people?.first ? undefined : hub.o.people?.folder;
@@ -718,7 +785,7 @@ function servePage(hub: Hub, own: HubOwn, req: IncomingMessage, res: ServerRespo
 
 /** What an open path of the hub's is given. */
 export interface HubAsked extends OpenAsked {
-  hub: Hub;
+  hub: HubServed;
   own: HubOwn;
 }
 
@@ -746,7 +813,7 @@ export const HUB_OPEN: readonly OpenPath<HubAsked>[] = [
 ];
 
 /** Every request to the hub: its API, a workspace's (passed to its host), your identity's, and the app's own files. */
-export async function hubRequest(hub: Hub, own: HubOwn, req: IncomingMessage, res: ServerResponse): Promise<void> {
+export async function hubRequest(hub: HubServed, own: HubOwn, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = requestUrl(req);
   if (!url) return send(res, 400, { error: 'Bad request' });
   const w = /^\/w\/([a-z0-9-]+)(\/.*)?$/.exec(url.pathname);

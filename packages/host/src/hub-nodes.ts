@@ -1,0 +1,236 @@
+// What the workspaces a hub holds say of themselves, asked across them (hub.ts; 0792 R5): which is a workspace's by its
+// own id, those a person is in, their devices' sealing keys and identity's log as the workspaces know them (0702, 0453),
+// a page published from one (0268), the servers a release would leave behind (0293), what you own for the server keeping
+// your identity (0697), whether a key was dropped, revoked or left out (0072, 0433, 0709), a workspace as its device here
+// knows it for another to copy (0170), and those with work no other device holds (0402).
+import { existsSync } from 'node:fs';
+import { repositoryAt } from './repositoryAt.js';
+import { publishedPage, type PublishedPage } from './publications.js';
+import type { KeptHost } from './host-start.js';
+import type { DeviceSource, Entry } from './hub-types.js';
+import type { WorkspaceHeld } from './hub-accountServer.js';
+
+/** A page published from a sealed workspace, asked of its server (0757): made by a reader's server device, while one runs. */
+const SEALED_PAGE = 'This page is shown while someone who reads it is signed in to this server. Try again later.';
+
+/** What the workspaces' answers are given of the hub. */
+export interface HubNodesPort {
+  /** The workspaces on its list. */
+  entries(): Entry[];
+  /** Their hosts, while open. */
+  readonly hosts: ReadonlyMap<string, KeptHost>;
+  /** Once every workspace that was opening has opened (or could not). */
+  opened(): Promise<void>;
+  log(m: string): void;
+}
+
+export class HubNodes {
+  constructor(private readonly p: HubNodesPort) {}
+
+  /** The entry whose folder is of a workspace (by its id), if this hub holds it. */
+  async heldWorkspace(workspace: string): Promise<Entry | null> {
+    for (const e of this.p.entries()) {
+      // One whose folder is gone holds nothing (0151): listed, with why, but git cannot run there, and no join waits on it.
+      if (!existsSync(e.dir)) continue;
+      // An open one by its devices' id (0783): a copy whose settings cannot be read just now is still the one held.
+      const id = this.p.hosts.get(e.id)?.host.peers?.node.ws.id ?? ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? '');
+      if (id === workspace) return e;
+    }
+    return null;
+  }
+
+  /**
+   * The workspaces this hub holds whose policy has this person in (0170: what a
+   * server offers someone signed in to it), each by the hub's id, the
+   * workspace's own id and its name.
+   */
+  async workspacesOf(person: string): Promise<{ id: string; workspace: string; name: string }[]> {
+    await this.p.opened();
+    const out: { id: string; workspace: string; name: string }[] = [];
+    for (const e of this.p.entries()) {
+      const node = this.p.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      const { policy } = await node.policy();
+      if (!policy.role(person)) continue;
+      out.push({ id: e.id, workspace: node.ws.id, name: e.name });
+    }
+    return out;
+  }
+
+  /**
+   * The box keys of a person's devices, as their identity named them in its statements (0702), in the workspaces here,
+   * each with the key to seal to for it: the X-Wing key their identity named for that device (0755), else the box key.
+   * Those a server device seals its vault key for, for an ask from a device of theirs (0073, step 4b).
+   */
+  async sealsOf(person: string): Promise<Map<string, string>> {
+    await this.p.opened();
+    const out = new Map<string, string>();
+    for (const e of this.p.entries()) {
+      const node = this.p.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      const s = await node.identity.sealing().catch(() => null);
+      if (!s) continue;
+      for (const [key, p] of s.personOfKey) {
+        const box = s.boxOfKey.get(key);
+        if (p !== person || !box) continue;
+        const seal = s.sealOfKey.get(key) ?? box;
+        // An X-Wing key named in any workspace here is taken over a box key alone (one that knows the naming, one not yet).
+        if (!out.has(box) || seal.length > out.get(box)!.length) out.set(box, seal);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * An identity's log as the workspaces here know it, the longest of them (0453, C1: what an approval's log may not
+   * fall short of); null where none knows it.
+   */
+  async identityLog(person: string): Promise<import('./peers/kel.js').KeyEvent[] | null> {
+    await this.p.opened();
+    let longest: import('./peers/kel.js').KeyEvent[] | null = null;
+    for (const e of this.p.entries()) {
+      const node = this.p.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      const state = await node.identity.identityState(person).catch(() => null);
+      if (state && !state.disputed && state.events.length > (longest?.length ?? 0)) longest = state.events;
+    }
+    return longest;
+  }
+
+  /**
+   * A page published from a workspace this hub holds (0268), by its publication's ID: as its policy has it now, made
+   * from this device's own copy; null where no workspace here has it published, or it is not to be served.
+   */
+  async publishedPage(id: string): Promise<PublishedPage | null> {
+    if (!/^[0-9a-f]{32}$/.test(id)) return null;
+    await this.p.opened();
+    let sealed = false;
+    for (const e of this.p.entries()) {
+      const host = this.p.hosts.get(e.id)?.host;
+      const node = host?.peers?.node;
+      if (!host || !node || e.removedAt) continue;
+      const { policy } = await node.policy();
+      const pub = policy.publications.get(id);
+      if (!pub) continue;
+      // A server of a sealed workspace holds nothing of it to make a page from (0757): a server device of someone who
+      // reads it makes it, while it runs (the server's web side asks them: ServerDevices.publishedPage).
+      if (node.withholdsBranches(node.myKey)) {
+        sealed = true;
+        continue;
+      }
+      return publishedPage(host, policy.workspace, pub);
+    }
+    return sealed ? { waiting: SEALED_PAGE } : null;
+  }
+
+  /**
+   * The servers of this hub's workspaces that a release speaking `release` would no longer sync with, and that will not
+   * follow it on their own (0293: the desktop app asks before it updates itself): by the workspace's name, the
+   * server's, and the release it last said it runs.
+   */
+  async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ workspace: string; server: string; release: string | null }[]> {
+    await this.p.opened();
+    const out: { workspace: string; server: string; release: string | null }[] = [];
+    for (const e of this.p.entries()) {
+      const node = this.p.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      for (const s of await node.serversLeftBehind(release).catch(() => [])) out.push({ workspace: e.name, server: s.name, release: s.release });
+    }
+    return out;
+  }
+
+  /**
+   * The workspaces here that sync, as `me` is in them (0697: handed to the server keeping your identity): whether you own
+   * each (its policy founded, you its owner), and the servers in it.
+   */
+  async workspacesHeld(me: string): Promise<WorkspaceHeld[]> {
+    await this.p.opened();
+    const out: WorkspaceHeld[] = [];
+    for (const e of this.p.entries()) {
+      const node = this.p.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      try {
+        const [{ policy }, ws] = await Promise.all([node.policy(), node.identity.workspace()]);
+        if (!ws) continue;
+        out.push({ entry: e.id, id: ws.id, name: e.name, owned: policy.founded && policy.isOwner(me), servers: policy.servers });
+      } catch (err) {
+        this.p.log(`[${e.id}] not read for the server keeping your identity: ${(err as Error).message}`);
+      }
+    }
+    return out;
+  }
+
+  /** Whether any workspace this hub holds has blocked a signing key (a drop, 0072): a server device's, cut off (0170). */
+  async keyDropped(key: string): Promise<boolean> {
+    for (const e of this.p.entries()) {
+      const node = this.p.hosts.get(e.id)?.host.peers?.node;
+      if (node && (await node.policy()).policy.out.keys.has(key)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether a signing key is no longer its person's in a workspace here: revoked by them (Remove…, 0433), or left out
+   * when their identity was recovered (0453, M1: a server device so removed is signed out, as one blocked is).
+   */
+  async keyRevoked(key: string): Promise<boolean> {
+    for (const e of this.p.entries()) {
+      const node = this.p.hosts.get(e.id)?.host.peers?.node;
+      if (node && (await node.identity.cutKeys().catch(() => new Map())).has(key)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether a person's identity no longer keeps a signing key it vouched for, in a workspace here: left out when they
+   * moved their identity off a server or recovered it (a rotation or move that does not list it, kel.ts: vouchCounts),
+   * before any device of theirs has revoked it. Never while their identity is in dispute (droppedKeys). A server device so left
+   * out is ended (0709).
+   */
+  async keyLeftOut(person: string, key: string): Promise<boolean> {
+    for (const e of this.p.entries()) {
+      const node = this.p.hosts.get(e.id)?.host.peers?.node;
+      if (node && (await node.identity.droppedKeys(person).catch(() => [] as string[])).includes(key)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * A workspace this hub holds, by its own id, as its device here knows it (0170):
+   * for a server device on this computer to copy (copyFrom). Null if not held, or not open.
+   */
+  async source(workspace: string): Promise<DeviceSource | null> {
+    await this.p.opened();
+    const e = await this.heldWorkspace(workspace);
+    return e ? this.sourceOf(e) : null;
+  }
+
+  /** A workspace on the list as its device here knows it: null where it is not open, or does not sync. */
+  async sourceOf(e: Entry): Promise<DeviceSource | null> {
+    const h = this.p.hosts.get(e.id);
+    const node = h?.host.peers?.node;
+    const ws = node && (await node.identity.workspace());
+    if (!h || !node || !ws?.secret) return null;
+    return {
+      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: (await h.host.branchName()) ?? 'HEAD', records: await node.identity.records() },
+      // Dialled over TCP on this computer where it takes connections so, else found as any device is (the DHT).
+      from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
+      name: e.name,
+    };
+  }
+
+  /**
+   * The workspaces with work no other device is known to hold (0402: before their copies are removed from the device):
+   * each by id and name. One that does not sync has nothing elsewhere.
+   */
+  async onlyHere(): Promise<{ id: string; name: string }[]> {
+    await this.p.opened();
+    const out: { id: string; name: string }[] = [];
+    for (const e of this.p.entries()) {
+      const peers = this.p.hosts.get(e.id)?.host.peers;
+      const only = peers ? await peers.onlyHere().catch(() => ['?']) : ['?'];
+      if (only.length) out.push({ id: e.id, name: e.name });
+    }
+    return out;
+  }
+}

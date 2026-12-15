@@ -581,15 +581,15 @@ describe('a hub', () => {
     // The hub's settings saved from a page that loaded them before: the name stays.
     const view = (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown> };
     await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, deviceName: null, saveSeconds: 30 }) });
-    expect(await device(h)).toEqual({ name: 'Ada’s Mac', chosen: true });
+    expect(await device(h)).toEqual({ name: 'Ada’s Mac', chosen: true, release: null });
     // A workspace shared later takes it as it opens; so does the next start.
     shared(join(root, 'diary'), 'b');
     h = await restart(h);
     await until(() => { try { return git(join(root, 'diary'), 'config', 'kuraa.devicename') === 'Ada’s Mac'; } catch { return false; } }, 10_000, 'the name in the diary');
-    expect(await device(h)).toEqual({ name: 'Ada’s Mac', chosen: true });
+    expect(await device(h)).toEqual({ name: 'Ada’s Mac', chosen: true, release: null });
     // Renamed from a workspace's Devices: the device's, in all of them.
     expect((await call(h, '/w/diary/api/peers/name', { method: 'POST', body: JSON.stringify({ name: 'Studio' }) })).status).toBeLessThan(300);
-    expect(await device(h)).toEqual({ name: 'Studio', chosen: true });
+    expect(await device(h)).toEqual({ name: 'Studio', chosen: true, release: null });
     expect(git(join(root, 'thesis'), 'config', 'kuraa.devicename')).toBe('Studio');
     // A name must be something.
     expect((await call(h, '/hub/api/device', { method: 'PUT', body: JSON.stringify({ name: '   ' }) })).status).toBe(400);

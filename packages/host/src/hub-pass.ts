@@ -11,8 +11,8 @@ import { MAX_BODY, requestUrl, sameToken, send, tokenOf } from './http-core.js';
 import { openPathOf } from './open-paths.js';
 import { corsHeaders, upgradeAllowed, type RequestGate } from './origins.js';
 import type { RenderPage } from './render-page.js';
-import type { Entry, HubOptions } from './hub.js';
-import type { KeptHost } from './index.js';
+import type { Entry, HubOptions } from './hub-types.js';
+import type { KeptHost } from './host-start.js';
 
 /**
  * What a workspace still opening answers before it has opened (its host told the hub it can): what is read of it from
@@ -22,7 +22,7 @@ const EARLY = new Set(['/api/workspace', '/api/tree', '/api/files']);
 
 /** What handing on is given of the hub. */
 export interface HubPassPort {
-  readonly o: HubOptions;
+  readonly o: Pick<HubOptions, 'hosts' | 'server'>;
   /** The access code, which a workspace's host asks too. */
   readonly token: string;
   /** Who may talk to it from a web page (origins.ts). */

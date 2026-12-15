@@ -210,8 +210,14 @@ export class RecordStore {
     return this.handOut(list);
   }
 
-  /** None (no file, or one set aside): a change only where there were some before. */
+  /**
+   * None (no file, or one set aside): a change only where there were some before. What was cached of the file let go
+   * of, or the next record kept would be kept to it and write every record it had back (a file removed by another
+   * process, or set aside as damaged).
+   */
   private none(): MemberRecord[] {
+    this.recordsCache = null;
+    this.held = null;
     if (!this.absent) {
       this.changed();
       this.absent = true;

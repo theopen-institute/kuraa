@@ -3,7 +3,6 @@
 // Word or OpenDocument file's custom properties); else beside it, in its own files' folder (`report.pdf.files/
 // fields.yml`, `fieldsFileOf`), YAML, which moves, is copied, deleted and shared with it as its other own files are
 // (0109). For Document settings, which shows and changes them for any file, as YAML: what a header's form edits.
-import { existsSync } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import { fieldsFileOf, shownTypeFor, type ShownProperties } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
@@ -11,7 +10,7 @@ import { isMap, parseDocument, stringify } from 'yaml';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { deleteFile, type MovesHost } from './file-moves.js';
-import { writeAtomic } from './files.js';
+import { exists, writeAtomic } from './files.js';
 import type { HostPorts } from './host-ports.js';
 
 /** What a file's fields need of the host (0792 R1: its port): a file of them taken away as deleteFile takes it. */
@@ -87,7 +86,7 @@ export async function readFileFields(host: FieldsHost, path: string): Promise<Fi
  */
 export async function writeFileFields(host: FieldsHost, path: string, text: string | null, by: PresenceUser | null): Promise<boolean> {
   const abs = host.resolvePath(path);
-  if (!existsSync(abs)) throw new HttpError(404, 'No such file');
+  if (!(await exists(abs))) throw new HttpError(404, 'No such file');
   const at = fieldsPlaceOf(host, path);
   if (at.place === 'header') throw new HttpError(400, `${path} keeps its fields in its header: its own form changes them.`);
   const fields = fieldsFromYaml(text);
@@ -115,7 +114,7 @@ export async function writeFileFields(host: FieldsHost, path: string, text: stri
 
   // Beside it: as typed (its comments and order kept), or taken away where none is left.
   if (!Object.keys(fields).length) {
-    if (!existsSync(host.resolvePath(at.file))) return false;
+    if (!(await exists(host.resolvePath(at.file)))) return false;
     await deleteFile(host, at.file, { message, by: creditFor(by) });
     return true;
   }

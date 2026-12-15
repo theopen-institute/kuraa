@@ -31,7 +31,7 @@
 import type { PublishedPage } from './publications.js';
 import { randomBytes } from './crypto.js';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -903,7 +903,7 @@ export class Hub implements HubServed {
   private noteShown(id: string): void {
     if (id === this.shownLast || this.o.server) return;
     this.shownLast = id;
-    void writeFile(this.shownFile, `${id}\n`).catch((e: Error) => this.log(`which workspace was shown could not be kept: ${e.message}`));
+    void writeAtomic(this.shownFile, `${id}\n`).catch((e: Error) => this.log(`which workspace was shown could not be kept: ${e.message}`));
   }
 
   /**

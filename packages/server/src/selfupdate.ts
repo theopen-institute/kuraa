@@ -31,10 +31,10 @@ import { createHash, createPublicKey, verify as verifySignature, randomBytes } f
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import { chmodSync, closeSync, cpSync, existsSync, fsyncSync, lstatSync, openSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, cpSync, existsSync, fchmodSync, fsyncSync, lstatSync, openSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
-import { compareVersions, isVersion, PROTOCOL } from '@kuraa-writer/host';
+import { compareVersions, isVersion, PROTOCOL, syncTree } from '@kuraa-writer/host';
 
 /** What a server build knows of itself (scripts/build-server.mjs). */
 export interface ServerBuild {
@@ -137,10 +137,12 @@ export const currentVersion = (root: string) => readFileSync(join(root, 'current
  * A file of the folder's written whole and on the disk before it is put in place: a power cut leaves the one before,
  * never an empty one (which the launcher could not start from).
  */
-function writeWhole(file: string, text: string): void {
+function writeWhole(file: string, text: string, o: { mode?: number } = {}): void {
   const next = `${file}.next`;
-  const fd = openSync(next, 'w');
+  const fd = openSync(next, 'w', o.mode ?? 0o666);
   try {
+    // The mode it is to have before it takes the name: a launcher is never there unable to run (0816).
+    if (o.mode !== undefined && process.platform !== 'win32') fchmodSync(fd, o.mode);
     writeSync(fd, text);
     fsyncSync(fd);
   } finally {
@@ -201,8 +203,7 @@ export function markGood(root: string, version: string, o: { home?: string; node
   }
   const file = join(root, 'kuraa-host.mjs');
   if (readMark(root, 'kuraa-host.mjs') === LAUNCHER.trim()) return false;
-  writeFileSync(`${file}.next`, LAUNCHER);
-  renameSync(`${file}.next`, file);
+  writeWhole(file, LAUNCHER);
   return true;
 }
 
@@ -288,6 +289,7 @@ export async function installArchive(root: string, archive: Buffer, version: str
   const tmp = await mkdtemp(join(root, 'versions', '.incoming-'));
   try {
     const file = join(tmp, archiveName(version));
+    // eslint-disable-next-line kuraa/write-whole -- the archive, made afresh in a folder of its own and unpacked from there
     await writeFile(file, archive);
     await promisify(execFile)('tar', ['-xzf', file, '-C', tmp]);
     const unpacked = join(tmp, `kuraa-server-${version}`);
@@ -301,6 +303,9 @@ export async function installArchive(root: string, archive: Buffer, version: str
     const have = Number(process.versions.node.split('.')[0]);
     if (needs !== null && have < needs) throw new Error(`kuraa ${version} needs Node ${needs} or later, and this is Node ${process.versions.node}: update Node, then run kuraa install again`);
     const to = join(root, 'versions', version);
+    // On the disk itself before it is named the one to run (0816): a stop after would otherwise start one with files
+    // a disk wrote late, empty.
+    await syncTree(unpacked);
     await rm(to, { recursive: true, force: true });
     await rename(unpacked, to);
   } finally {
@@ -411,9 +416,8 @@ function writeCommands(root: string, node: string): void {
   // The launcher by its whole path, not beside $0: run through the link, $0 is the link (0762).
   const sh = (a: string) => `'${a.replace(/'/g, `'\\''`)}'`;
   for (const name of names) {
-    writeFileSync(join(root, name), `#!/bin/sh\nexec ${sh(node)} ${sh(join(root, 'kuraa-host.mjs'))} "$@"\n`);
-    chmodSync(join(root, name), 0o755);
-    writeFileSync(join(root, `${name}.cmd`), `@"${node}" "%~dp0kuraa-host.mjs" %*\r\n`);
+    writeWhole(join(root, name), `#!/bin/sh\nexec ${sh(node)} ${sh(join(root, 'kuraa-host.mjs'))} "$@"\n`, { mode: 0o755 });
+    writeWhole(join(root, `${name}.cmd`), `@"${node}" "%~dp0kuraa-host.mjs" %*\r\n`);
   }
 }
 
@@ -465,7 +469,7 @@ export function installServer(o: { here: string; version: string; root: string; 
     cpSync(o.here, to, { recursive: true });
   }
   setCurrent(root, o.version);
-  writeFileSync(join(root, 'kuraa-host.mjs'), LAUNCHER);
+  writeWhole(join(root, 'kuraa-host.mjs'), LAUNCHER);
   const node = o.node ?? process.execPath;
   writeCommands(root, node);
   const platform = o.platform ?? process.platform;
@@ -485,7 +489,7 @@ export function installServer(o: { here: string; version: string; root: string; 
       const p = a.replace(/%/g, '%%').replace(/\$/g, '$$$$');
       return /^[\w@+=:,./-]+$/.test(p) ? p : `"${p.replace(/(["\\`])/g, '\\$1')}"`;
     };
-    writeFileSync(file, [
+    writeWhole(file, [
       '[Unit]',
       'Description=kuraa server',
       'After=network-online.target',
@@ -523,7 +527,7 @@ export function installServer(o: { here: string; version: string; root: string; 
     mkdirSync(dirname(file), { recursive: true });
     const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const log = join(root, 'kuraa.log');
-    writeFileSync(file, `<?xml version="1.0" encoding="UTF-8"?>
+    writeWhole(file, `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>

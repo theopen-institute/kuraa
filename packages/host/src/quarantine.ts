@@ -26,9 +26,12 @@ export async function quarantineOf(main: Repository, make: (gitDir: string) => R
   await mkdir(join(dir, 'objects', 'pack'), { recursive: true });
   await mkdir(join(dir, 'objects', 'info'), { recursive: true });
   await mkdir(join(dir, 'refs'), { recursive: true });
+  // A repository made afresh in a folder of its own, let go of if anything fails.
+  /* eslint-disable kuraa/write-whole */
   await writeFile(join(dir, 'HEAD'), 'ref: refs/heads/main\n');
   await writeFile(join(dir, 'config'), '[core]\n\trepositoryformatversion = 0\n\tbare = true\n');
   await writeFile(join(dir, 'objects', 'info', 'alternates'), `${objects}\n`);
+  /* eslint-enable kuraa/write-whole */
   const repo = make(dir);
   let done = false;
   let closed = false;

@@ -2,7 +2,8 @@
 // when each device was last seen, what each server last said of its kuraa (0293), kept in .git/kuraa/hints.json, soon after each change (once for a burst of them)
 // and at closing; and what a member's hello says about reaching it. Part of a workspace's node (node.ts), which reads
 // and changes the hints themselves (data) and reaches its DHT through HintsContext.
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { writeAtomic } from './base/files.js';
 import { join } from 'node:path';
 import type { ControlMessage } from './link.js';
 import { dhtNodeAt } from './dht.js';
@@ -79,7 +80,7 @@ export class HintsStore {
   save(): void {
     if (this.flushed) return;
     clearTimeout(this.hintsTimer);
-    this.hintsTimer = setTimeout(() => void writeFile(this.hintsFile, JSON.stringify(this.data), { mode: 0o600 }).catch(() => undefined), 1000);
+    this.hintsTimer = setTimeout(() => void writeAtomic(this.hintsFile, JSON.stringify(this.data), { mode: 0o600 }).catch(() => undefined), 1000);
     this.hintsTimer.unref();
   }
 
@@ -94,7 +95,7 @@ export class HintsStore {
     this.flushed = true;
     if (this.hintsTimer) {
       clearTimeout(this.hintsTimer);
-      await writeFile(this.hintsFile, JSON.stringify(this.data), { mode: 0o600 }).catch(() => undefined);
+      await writeAtomic(this.hintsFile, JSON.stringify(this.data), { mode: 0o600 }).catch(() => undefined);
     }
   }
 

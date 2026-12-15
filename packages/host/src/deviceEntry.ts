@@ -90,6 +90,7 @@ function keepAddress(file: string, address: { port: number | undefined; token: s
   try {
     mkdirSync(dirname(file), { recursive: true });
     const partial = `${file}.${process.pid}.tmp`;
+    // eslint-disable-next-line kuraa/write-whole -- written beside it and renamed; the hub's address, made again at each start
     writeFileSync(partial, `${JSON.stringify(address, null, 2)}\n`, { mode: 0o600 });
     chmodSync(partial, 0o600);
     renameSync(partial, file);

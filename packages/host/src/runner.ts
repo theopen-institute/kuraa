@@ -111,6 +111,7 @@ export const DATA_MARKER = '.kuraa-data';
 /** Mark a folder as one kuraa keeps packages and tools in (made if need be); once is enough. */
 export async function markDataDir(dir: string): Promise<void> {
   await mkdir(dir, { recursive: true });
+  // eslint-disable-next-line kuraa/write-whole -- a mark that is there or not; its words are never read
   await writeFile(join(dir, DATA_MARKER), 'kuraa keeps packages and tools in this folder.\n', { flag: 'wx' }).catch((e: NodeJS.ErrnoException) => {
     if (e.code !== 'EEXIST') throw e;
   });

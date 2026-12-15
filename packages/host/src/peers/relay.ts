@@ -18,7 +18,8 @@
 // workspace's node offers the same one, rather than each running its own.
 import { randomBytes } from './base/crypto.js';
 import { useDht } from './dht.js';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { writeAtomic } from './base/files.js';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Server as BlindRelay } from 'blind-relay';
@@ -129,6 +130,6 @@ export async function keptRelayKey(file = relayKeyFile()): Promise<SecretPair> {
   } catch { /* none yet */ }
   const seed = randomBytes(32);
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, JSON.stringify({ seed: seed.toString('hex') }), { mode: 0o600 });
+  await writeAtomic(file, JSON.stringify({ seed: seed.toString('hex') }), { mode: 0o600 });
   return HyperDHT.keyPair(seed);
 }

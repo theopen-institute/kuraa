@@ -14,12 +14,13 @@
 // back, and sealed as it next stops. Between the crash and then, it is plain on the disk.
 import { hkdfSync } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
-import { open, rename, rm, writeFile } from 'node:fs/promises';
+import { open, rename, rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import sodium from 'sodium-universal';
 import tar from 'tar-fs';
+import { syncTree, writeAtomic } from '@kuraa-writer/host';
 
 /** What of a server device's folder is its person's work, sealed as they leave; the rest (its keys' public halves, its vouch, its sessions) is read before its vault is open. */
 export const SEALED_NAMES = ['workspaces', 'you', 'credentials', 'yours-listed.json'] as const;
@@ -189,7 +190,7 @@ export async function openCopy(dir: string, id: string, vault: Buffer): Promise<
     return 'plain';
   }
   if (!existsSync(sealed)) {
-    await writeFile(join(dir, PLAIN), JSON.stringify({ since: Date.now() }), { mode: 0o600 });
+    await writeAtomic(join(dir, PLAIN), JSON.stringify({ since: Date.now() }), { mode: 0o600 });
     return 'none';
   }
   // What a sealing cut short left plain is older than the sealed copy: deleted. As is an opening cut short.
@@ -203,8 +204,12 @@ export async function openCopy(dir: string, id: string, vault: Buffer): Promise<
     await settledAway(into);
     throw e;
   }
+  // What was unpacked put on the disk itself before the sealed copy goes (0816): a stop after, and a disk that wrote late
+  // would otherwise come back with its files empty, and nothing sealed left to open again.
+  await syncTree(into);
   for (const n of SEALED_NAMES) if (existsSync(join(into, n))) await rename(join(into, n), join(dir, n));
-  await writeFile(join(dir, PLAIN), JSON.stringify({ since: Date.now() }), { mode: 0o600 });
+  await syncTree(dir, { within: false });
+  await writeAtomic(join(dir, PLAIN), JSON.stringify({ since: Date.now() }), { mode: 0o600 });
   await rm(into, { recursive: true, force: true });
   await rm(sealed, { force: true });
   return 'opened';

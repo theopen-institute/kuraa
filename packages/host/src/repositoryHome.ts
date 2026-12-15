@@ -5,9 +5,10 @@
 // <path>`, git's own way), and the git folder recording the folder it belongs to (`kuraa.folder`), so that an open tells
 // a folder moved by hand from a duplicate, and a copy from elsewhere (its pointer leading nowhere) from both.
 import { randomBytes } from './crypto.js';
-import { cp, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { syncTree, writeAtomic } from './peers/base/files.js';
 import { homePersonFile, kuraaHome } from './peers/person.js';
 import { lockForProcess } from './processLock.js';
 import { repositoryAt } from './repositoryAt.js';
@@ -118,10 +119,18 @@ export async function repositoriesFor(folder: string, home: string): Promise<{ d
   }
 }
 
+/**
+ * A folder's pointer to its git folder, written whole or not at all (0816): one cut short by a stop (a file of no length,
+ * as a disk that writes late leaves it) would leave the folder seeming to have no history.
+ */
+async function writePointer(folder: string, gitDir: string): Promise<void> {
+  await writeAtomic(join(folder, '.git'), `gitdir: ${gitDir.split(sep).join('/')}\n`);
+}
+
 /** A git folder kept beside its folder, given back: the pointer written (the full path) and the folder recorded in it. */
 async function pointTo(folder: string, gitDir: string): Promise<void> {
   // The pointer is written in place of what was there: a `.git` file is git's own pointer to a git folder elsewhere.
-  await writeFile(join(folder, '.git'), `gitdir: ${gitDir.split(sep).join('/')}\n`);
+  await writePointer(folder, gitDir);
   await repositoryAt(folder).setSetting(FOLDER_SETTING, await real(folder));
 }
 
@@ -150,9 +159,9 @@ async function moveDir(from: string, to: string): Promise<void> {
   const copying = `${to}.kuraa-copying-${randomBytes(3).toString('hex')}`;
   try {
     await cp(from, copying, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
-    await lasting(copying);
+    await syncTree(copying);
     await rename(copying, to);
-    await lasting(dirname(to), false);
+    await syncTree(dirname(to), { within: false });
   } catch (e) {
     await rm(copying, { recursive: true, force: true }).catch(() => undefined);
     throw e;
@@ -160,26 +169,6 @@ async function moveDir(from: string, to: string): Promise<void> {
   await rm(from, { recursive: true, force: true });
 }
 
-/** A folder put on the disk itself: each file in it, and each folder (where the system lets one be synced), its own too. */
-async function lasting(dir: string, within = true): Promise<void> {
-  if (within) {
-    for (const e of await readdir(dir, { withFileTypes: true })) {
-      const at = join(dir, e.name);
-      if (e.isDirectory()) await lasting(at);
-      else if (e.isFile()) {
-        const fh = await open(at, 'r');
-        try {
-          await fh.sync();
-        } finally {
-          await fh.close();
-        }
-      }
-    }
-  }
-  // A folder's names: on Windows a folder cannot be opened so, and on macOS it gives nothing; not worth failing for.
-  const fh = await open(dir, 'r').catch(() => null);
-  if (fh) await fh.sync().catch(() => undefined).finally(() => void fh.close());
-}
 
 /**
  * Keep a folder's history beside it: its `.git` folder moved out, on the same disk, and a pointer left in its place.
@@ -244,7 +233,7 @@ export async function moveHistoryHome(folder: string, home: string): Promise<str
   } catch (e) {
     // Never a folder left pointing nowhere: moved back, and pointed to, as it was.
     await rename(to, s.gitDir);
-    await writeFile(join(folder, '.git'), `gitdir: ${s.gitDir.split(sep).join('/')}\n`);
+    await writePointer(folder, s.gitDir);
     await lock.release();
     throw e;
   }
@@ -267,7 +256,7 @@ export async function bringRepositoryIn(folder: string): Promise<void> {
     await moveDir(gitDir, pointer);
   } catch (e) {
     // Never a folder left with no history (0809): pointing to it again, where it stayed.
-    await writeFile(pointer, said);
+    await writeAtomic(pointer, said);
     throw e;
   }
   await repositoryAt(folder).unsetSetting(FOLDER_SETTING).catch(() => undefined);
@@ -315,7 +304,7 @@ async function foundOnDisk(folder: string, pointer: string): Promise<string | nu
   if (at < 0) return null;
   const there = join(await diskTop(folder), ...parts.slice(at));
   if (!(await isDir(there))) return null;
-  await writeFile(join(folder, '.git'), `gitdir: ${there.split(sep).join('/')}\n`);
+  await writePointer(folder, there);
   return there;
 }
 
@@ -341,7 +330,7 @@ async function foundInHome(folder: string, pointer: string, home?: string): Prom
   const places = [...(home ? [join(home, name)] : []), ...homes.map((k) => join(k, ...tail)), ...(process.env.KURAA_REPOSITORIES ? [join(process.env.KURAA_REPOSITORIES, name)] : [])];
   for (const there of new Set(places)) {
     if (resolve(there) === resolve(pointer) || !(await isDir(there))) continue;
-    await writeFile(join(folder, '.git'), `gitdir: ${there.split(sep).join('/')}\n`);
+    await writePointer(folder, there);
     return there;
   }
   return null;

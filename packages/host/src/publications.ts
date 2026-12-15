@@ -9,6 +9,7 @@
 import { hashing } from './crypto.js';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { writeAtomic } from './files.js';
 import { WORKSPACE_BIBLIOGRAPHY, isFormerLibraryChoice } from '@kuraa-writer/kernel';
 import type { HostPorts } from './host-ports.js';
 import { hashedPath, type Publication } from './peers/policy.js';
@@ -57,7 +58,8 @@ export async function publishedPage(host: PublishedHost, workspace: string, pub:
   if (had) return { html: had, version: pub.version, path };
   const made = await render(host, pub, path, text, dir);
   if (!made) return { waiting: 'This page could not be shown. Whoever published it can publish it again.' };
-  await writeFile(kept, made);
+  // Whole or not at all (0816): a page cut short would be served as it is from then on.
+  await writeAtomic(kept, made);
   return { html: made, version: pub.version, path };
 }
 
@@ -88,6 +90,7 @@ async function renderOnce(host: PublishedHost, pub: Publication, path: string, t
   const type = host.typeFor(path);
   const source = text.toString('utf8');
   const converted = renderer.reads?.includes('pandoc') && type?.toPandoc ? type.toPandoc(source) : source;
+  // eslint-disable-next-line kuraa/write-whole -- the render's input, made afresh in its own folder, read once
   await writeFile(input, converted === source ? text : converted);
   const read = snapshotReader(host, pub);
   // The workspace's own bibliography (0195), as the snapshot has it.
@@ -96,6 +99,7 @@ async function renderOnce(host: PublishedHost, pub: Publication, path: string, t
   if (refs && !isFormerLibraryChoice(refs.toString('utf8'))) {
     const at = join(root, ...WORKSPACE_BIBLIOGRAPHY.split('/'));
     await mkdir(dirname(at), { recursive: true });
+    // eslint-disable-next-line kuraa/write-whole -- the render's input, made afresh in its own folder, read once
     await writeFile(at, refs);
     bibliography.bibliography = [at];
   }

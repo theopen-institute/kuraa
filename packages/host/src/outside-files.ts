@@ -9,6 +9,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import { pausedBecause, type GitState } from './git-state.js';
 import { MAX_FILE_BYTES, readNoFollow, TREE_READ_MOST, unportablePath } from './files.js';
 import { describeEdit } from './messages.js';
+import { FORMAT_FILE } from './workspaceFormat.js';
 import type { Peers } from './peers/peers.js';
 import type { OutsideMove } from './outside-moves.js';
 import type { Repository } from './repository.js';
@@ -23,6 +24,9 @@ export const SYSTEM_FILE = /(^|\/)(\.DS_Store|Thumbs\.db|ehthumbs\.db|desktop\.i
 
 /** How long, at most, a sweep waits for git to finish an operation run outside the app before it looks again. */
 const PAUSED_RETRY_MS = 5000;
+
+/** How long files gone from a folder emptied by no one's choice wait before they are looked at again (0816). */
+const HELD_GONE_MS = 30_000;
 
 /** Why a new file is not committed where a space keeps one at its path on another branch (0613 H2). */
 const KEPT_ELSEWHERE = 'Not synced: fewer people read a file of this name on another branch. Rename it to sync it';
@@ -79,6 +83,8 @@ export class OutsideFiles {
   private closed = false;
   /** What a turn's moves left to follow once it is done (0800): permissions, folders' orders, components told. */
   private afterTurn: (() => Promise<void>)[] = [];
+  /** Whether files gone are held now (the folder emptied: 0816), said once for as long as they are. */
+  private heldGone = false;
 
   constructor(private readonly host: OutsideFilesHost, private readonly port: OutsideFilesPort) {}
 
@@ -158,8 +164,15 @@ export class OutsideFiles {
       let st: Stats | null = null;
       try {
         st = await lstat(this.host.resolvePath(f.path, { link: 'self' }));
-      } catch {
-        // Gone, or not to be reached (a folder in its path become a link): as git has it.
+      } catch (e) {
+        // Gone, or not to be reached (a folder in its path become a link): as git has it. Not where the disk could not
+        // say (a disk's error, a network drive dropped, too many files open): looked at again, never taken for deleted
+        // (0816).
+        const code = (e as NodeJS.ErrnoException).code;
+        if (code && code !== 'ENOENT' && code !== 'ENOTDIR') {
+          unsettled.push(f.path);
+          continue;
+        }
       }
       if (st && !st.isFile()) continue;
       if (!st && f.kind === 'new') continue;
@@ -170,6 +183,17 @@ export class OutsideFiles {
       }
       settled.push({ f, st });
     }
+    // A folder emptied by no one's choice (0816): its disk taken away (a Linux mount point left empty), a sync program
+    // clearing it a moment, the folder itself gone. Every file reads as deleted, and a commit of that would delete them
+    // on every device. Told by the file every workspace has (0208) gone with the rest: no deletion committed, looked at
+    // again until the files are back, or the folder is put away (0700).
+    const gone = settled.filter(({ f }) => f.kind === 'gone');
+    if (gone.length > 1 && (await this.emptied())) {
+      if (!this.heldGone) this.host.log(`${gone.length} files are gone from the workspace's folder, ${FORMAT_FILE} with them: not committed as deleted (a disk taken away, or a folder emptied by another program); looked at again`);
+      this.heldGone = true;
+      this.again(gone.map(({ f }) => f.path), HELD_GONE_MS);
+      settled.splice(0, settled.length, ...settled.filter(({ f }) => f.kind !== 'gone'));
+    } else this.heldGone = false;
     // Moves made in the file browser (0800): done as the app does one, what is kept beside a document with it; the rest
     // as before. Only where something went and something came.
     const moves = this.port.moves && settled.some(({ f }) => f.kind === 'gone') && settled.some(({ f }) => f.kind === 'new') ? await this.port.moves.find(settled.map(({ f }) => f)) : [];
@@ -235,6 +259,16 @@ export class OutsideFiles {
       });
     }
     return out;
+  }
+
+  /** Whether the workspace's folder has lost the file every workspace has (0208), which its last commit holds. */
+  private async emptied(): Promise<boolean> {
+    try {
+      await lstat(this.host.resolvePath(FORMAT_FILE));
+      return false;
+    } catch {
+      return (await this.host.textAt('HEAD', FORMAT_FILE).catch(() => null)) !== null;
+    }
   }
 
   /** Why a file is not committed, in words for the file list; null where it is. */

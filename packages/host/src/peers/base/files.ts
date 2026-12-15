@@ -3,7 +3,7 @@
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from './crypto.js';
 import { constants, lstatSync, readdirSync } from 'node:fs';
-import { chmod, link, lstat, mkdir, open, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
+import { chmod, link, lstat, mkdir, open, readdir, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
 
@@ -209,6 +209,39 @@ async function syncFolder(dir: string): Promise<void> {
   if (!fh) return;
   await fh.sync().catch(() => undefined);
   await fh.close().catch(() => undefined);
+}
+
+/**
+ * A folder put on the disk itself before what it replaces goes (0809, 0816): each file in it synced, and each folder
+ * (where the system lets one be), its own too; `within: false`, the folder's names alone (a file or folder renamed into
+ * it). On Windows a file is synced only where it opens to be written (FlushFileBuffers refuses one opened to read, and
+ * git's objects are read-only there): one that does not is left to the disk, never a reason to fail the move.
+ */
+export async function syncTree(dir: string, o: { within?: boolean } = {}): Promise<void> {
+  if (o.within ?? true) {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const at = join(dir, e.name);
+      if (e.isDirectory()) await syncTree(at);
+      else if (e.isFile()) await syncFile(at);
+    }
+  }
+  // A folder's names: on Windows a folder cannot be opened so, and on macOS it gives nothing; not worth failing for.
+  const fh = await open(dir, 'r').catch(() => null);
+  if (fh) await fh.sync().catch(() => undefined).finally(() => void fh.close());
+}
+
+async function syncFile(at: string): Promise<void> {
+  const windows = process.platform === 'win32';
+  const fh = await open(at, windows ? 'r+' : 'r').catch((e: NodeJS.ErrnoException) => {
+    if (windows && (e.code === 'EPERM' || e.code === 'EACCES' || e.code === 'EBUSY')) return null;
+    throw e;
+  });
+  if (!fh) return;
+  try {
+    await fh.sync();
+  } finally {
+    await fh.close();
+  }
 }
 
 /**

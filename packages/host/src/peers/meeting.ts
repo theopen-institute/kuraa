@@ -21,7 +21,7 @@ import c from 'compact-encoding';
 import HyperDHT, { type KeyPair, type NoiseSocket } from 'hyperdht';
 import Protomux from 'protomux';
 import { openSealedTo, sealToKey } from '../boxKey.js';
-import { hashing, hkdf } from '../crypto.js';
+import { hashing, hkdf } from './base/crypto.js';
 import type { DeviceSource } from '../hub.js';
 import type { YouSource } from '../youStore.js';
 import { isYourWorkspace } from '../yourWorkspaces.js';

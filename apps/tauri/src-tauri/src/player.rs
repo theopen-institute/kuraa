@@ -5,9 +5,11 @@
 // lock screen, Control Center and the keyboard's media keys.
 //
 // - The system's voices it renders itself (speech.rs), a few passages ahead, so that a reading needs nothing of the
-//   page once given. Other voices (Kokoro, a cloud service: the host's) the page renders and gives it, asked for as
-//   they are wanted (`want`), a few ahead: a Mac's page goes on running in a hidden window, and the phone's host has
-//   no voices of its own.
+//   page once given. Other voices (Kokoro, a cloud service: the host's) it asks the host for itself, a few ahead, at
+//   the route the reading names (`host`, 0811: made by the core, with its token, never by the page), so that the
+//   reading goes on where the page is suspended (an iPhone in the background); and while it reads with one, it says
+//   it needs the host (`on_host_needed`: the iPhone's keeps its host from idling). Where none is named, or the host
+//   does not answer, it asks the page (`want`), which renders the passage and gives it.
 // - One thread of its own holds the audio (AVAudioEngine: a player node, then a time-pitch unit for the speed, which
 //   keeps the pitch) and all a reading's state; everything else sends it commands. Each passage is scheduled at a
 //   known place in the player node's time, so that where it is, and the word being said, are read from the node's
@@ -42,10 +44,36 @@ pub struct Start {
     pub at: usize,
     pub rate: f32,
     pub title: String,
+    pub host: Option<HostAsk>,
+}
+
+/// Where the player asks the host for each passage itself (0811): the route's address, on this device; its headers;
+/// a body (JSON) for each passage.
+#[derive(Clone)]
+pub struct HostAsk {
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub bodies: Vec<String>,
+}
+
+impl HostAsk {
+    /// As the core gives it (`{ url, headers, bodies }`): only a host on this device (loopback), a body for each passage.
+    fn from_json(v: &Value, passages: usize) -> Option<HostAsk> {
+        let url = v["url"].as_str()?;
+        let rest = url.strip_prefix("http://")?;
+        let host = rest.split(['/', '?']).next().unwrap_or_default();
+        let name = host.rsplit_once(':').map(|(n, _)| n).unwrap_or(host);
+        if !matches!(name, "127.0.0.1" | "localhost" | "[::1]") {
+            return None;
+        }
+        let headers = v["headers"].as_object()?.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect();
+        let bodies: Vec<String> = v["bodies"].as_array()?.iter().filter_map(|b| b.as_str().map(String::from)).collect();
+        (bodies.len() == passages).then(|| HostAsk { url: url.to_string(), headers, bodies })
+    }
 }
 
 impl Start {
-    /// A reading as the page sends it: `{ id, voice?, passages, passage, at, rate, title }`.
+    /// A reading as the page sends it: `{ id, voice?, passages, passage, at, rate, title, host? }`.
     pub fn from_json(v: &Value) -> Result<Start, String> {
         let id = v["id"].as_str().filter(|s| !s.is_empty()).ok_or("A reading needs an id.")?.to_string();
         let passages: Vec<String> = v["passages"].as_array().map(|a| a.iter().map(|p| p.as_str().unwrap_or_default().to_string()).collect()).unwrap_or_default();
@@ -59,11 +87,12 @@ impl Start {
         Ok(Start {
             id,
             voice: v["voice"].as_str().filter(|s| !s.is_empty()).map(String::from),
-            passages,
             passage,
             at: v["at"].as_u64().unwrap_or(0) as usize,
             rate: (v["rate"].as_f64().unwrap_or(1.0) as f32).clamp(0.25, 4.0),
             title: v["title"].as_str().unwrap_or_default().to_string(),
+            host: HostAsk::from_json(&v["host"], passages.len()),
+            passages,
         })
     }
 }
@@ -87,10 +116,16 @@ pub use none::{control, give, offered, read};
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use apple::{control, give, offered, read};
+#[cfg(target_os = "ios")]
+pub use apple::on_host_needed;
+
+/// Told whether the player needs the host (0811): true while it reads, not paused, with a voice it asks the host for.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+pub type HostNeeded = Arc<dyn Fn(bool) + Send + Sync>;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod apple {
-    use super::{Start, Tell};
+    use super::{HostAsk, HostNeeded, Start, Tell};
     use base64::Engine;
     use block2::RcBlock;
     use objc2::rc::{autoreleasepool, Retained};
@@ -126,6 +161,18 @@ mod apple {
     /// Passages the system's voices rendered, kept across readings: one begun again (after an edit, a voice chosen
     /// back) says them at once.
     const KEEP: usize = 6;
+
+    /// How long the host may take to say a passage (a cloud service's, over the network) before the page is asked.
+    const HOST_WAIT: Duration = Duration::from_secs(60);
+
+    /// Who is told whether the player needs the host (an iPhone's, Host.swift): set once, as the app starts.
+    static HOST_NEEDED: OnceLock<HostNeeded> = OnceLock::new();
+
+    /// Tell `needed` whether the player needs the host: whenever that changes (0811).
+    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    pub fn on_host_needed(needed: HostNeeded) {
+        let _ = HOST_NEEDED.set(needed);
+    }
 
     /// Whether the app offers its player: where the system's voices render (speech.rs), as they and it need the same.
     pub fn offered() -> bool {
@@ -172,6 +219,8 @@ mod apple {
     enum Cmd {
         Read(Start, Tell),
         Given { id: String, passage: usize, said: Result<Passage, String> },
+        /// The host did not give a passage the player asked it for: the page is asked instead.
+        Unanswered { id: String, passage: usize },
         Pause(Option<String>, By),
         Resume(Option<String>, By),
         Toggle,
@@ -247,6 +296,36 @@ mod apple {
         Ok(Passage { rate, samples, words })
     }
 
+    /// The host asked for a passage (0811), as the page would ask it: given to the player, else the page asked.
+    fn ask_host(id: String, passage: usize, host: Arc<HostAsk>) {
+        static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+        let client = CLIENT.get_or_init(|| reqwest::Client::builder().timeout(HOST_WAIT).build().unwrap_or_default()).clone();
+        tauri::async_runtime::spawn(async move {
+            let Some(body) = host.bodies.get(passage).cloned() else {
+                return send(Cmd::Unanswered { id, passage });
+            };
+            let mut asked = client.post(&host.url).body(body);
+            for (name, value) in &host.headers {
+                asked = asked.header(name.as_str(), value.as_str());
+            }
+            let said = match asked.send().await {
+                Ok(r) if r.status().is_success() => r.bytes().await.ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()),
+                Ok(r) => {
+                    eprintln!("kuraa: the host answered {} for passage {passage}: the page is asked", r.status());
+                    None
+                }
+                Err(e) => {
+                    eprintln!("kuraa: the host not reached for passage {passage} ({e}): the page is asked");
+                    None
+                }
+            };
+            match said.map(|v| passage_of(&v)) {
+                Some(Ok(p)) => send(Cmd::Given { id, passage, said: Ok(p) }),
+                _ => send(Cmd::Unanswered { id, passage }),
+            }
+        });
+    }
+
     enum Slot {
         /// Asked for (rendering, or asked of the page).
         Wanted,
@@ -266,6 +345,8 @@ mod apple {
     struct Reading {
         id: String,
         voice: Option<String>,
+        /// Where the host is asked for each passage, where the voice is the host's (0811).
+        host: Option<Arc<HostAsk>>,
         texts: Vec<String>,
         title: String,
         tell: Tell,
@@ -412,6 +493,8 @@ mod apple {
         rendering_for: &'static Mutex<String>,
         /// Passages rendered lately: the voice, the text, the passage.
         kept: VecDeque<(String, String, Arc<Passage>)>,
+        /// Whether the host was last told needed (0811).
+        host_needed: bool,
     }
 
     impl Player {
@@ -430,7 +513,7 @@ mod apple {
                     }
                 })
                 .expect("the player's renderer");
-            Player { audio: None, reading: None, render, rendering_for, kept: VecDeque::new() }
+            Player { audio: None, reading: None, render, rendering_for, kept: VecDeque::new(), host_needed: false }
         }
 
         fn run(mut self, rx: Receiver<Cmd>) {
@@ -454,7 +537,19 @@ mod apple {
                     if self.reading.is_some() {
                         self.tick();
                     }
+                    self.tell_host_needed();
                 });
+            }
+        }
+
+        /// Whether the player needs the host, told where it changed: while it reads, not paused, with the host's voice.
+        fn tell_host_needed(&mut self) {
+            let needed = self.reading.as_ref().is_some_and(|r| r.host.is_some() && r.paused.is_none());
+            if needed != self.host_needed {
+                self.host_needed = needed;
+                if let Some(tell) = HOST_NEEDED.get() {
+                    tell(needed);
+                }
             }
         }
 
@@ -484,6 +579,12 @@ mod apple {
                         Ok(p) => Slot::Ready(p),
                         Err(e) => Slot::Failed(e),
                     });
+                }
+                Cmd::Unanswered { id, passage } => {
+                    let Some(r) = self.reading.as_mut().filter(|r| r.id == id) else { return };
+                    if matches!(r.slots.get(&passage), Some(Slot::Wanted)) {
+                        r.tell("want", json!({ "passage": passage }));
+                    }
                 }
                 Cmd::Pause(id, by) => {
                     if self.mine(id.as_deref()) {
@@ -588,6 +689,8 @@ mod apple {
             let rate = start.rate;
             self.reading = Some(Reading {
                 id: start.id,
+                // A voice the app renders needs no host.
+                host: start.host.filter(|_| start.voice.is_none()).map(Arc::new),
                 voice: start.voice,
                 texts: start.passages,
                 title: start.title,
@@ -758,11 +861,12 @@ mod apple {
                     }
                 }
                 r.slots.insert(k, Slot::Wanted);
-                match &r.voice {
-                    Some(voice) => {
+                match (&r.voice, &r.host) {
+                    (Some(voice), _) => {
                         let _ = self.render.send((r.id.clone(), k, voice.clone(), r.texts[k].clone()));
                     }
-                    None => r.tell("want", json!({ "passage": k })),
+                    (None, Some(host)) => ask_host(r.id.clone(), k, host.clone()),
+                    (None, None) => r.tell("want", json!({ "passage": k })),
                 }
             }
             // And scheduled, in turn, once ready.
@@ -947,5 +1051,36 @@ mod apple {
                 });
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HostAsk, Start};
+    use serde_json::json;
+
+    fn ask(url: &str, bodies: usize) -> serde_json::Value {
+        json!({ "url": url, "headers": { "authorization": "Bearer t", "content-type": "application/json" }, "bodies": vec!["{}"; bodies] })
+    }
+
+    #[test]
+    fn asks_only_a_host_on_this_device_with_a_body_for_each_passage() {
+        let ok = HostAsk::from_json(&ask("http://127.0.0.1:47213/api/features/read-aloud/say", 2), 2).expect("loopback");
+        assert_eq!(ok.bodies.len(), 2);
+        assert!(ok.headers.contains(&("authorization".into(), "Bearer t".into())));
+        assert!(HostAsk::from_json(&ask("http://localhost:5173/api/features/read-aloud/say", 1), 1).is_some());
+        for elsewhere in ["https://127.0.0.1/say", "http://example.com/say", "http://127.0.0.1.example.com/say", "http://example.com/?127.0.0.1", "http://user@example.com:1/say", "file:///etc"] {
+            assert!(HostAsk::from_json(&ask(elsewhere, 1), 1).is_none(), "{elsewhere}");
+        }
+        assert!(HostAsk::from_json(&ask("http://127.0.0.1:1/say", 1), 2).is_none(), "a body for each passage");
+        assert!(HostAsk::from_json(&json!(null), 1).is_none());
+    }
+
+    #[test]
+    fn a_reading_takes_its_host_where_given() {
+        let start = Start::from_json(&json!({ "id": "r", "passages": ["One.", "Two."], "title": "T", "host": ask("http://127.0.0.1:1/say", 2) })).unwrap();
+        assert_eq!(start.passages.len(), 2);
+        assert!(start.voice.is_none() && start.host.is_some());
+        assert!(Start::from_json(&json!({ "id": "r", "passages": ["One."] })).unwrap().host.is_none());
     }
 }

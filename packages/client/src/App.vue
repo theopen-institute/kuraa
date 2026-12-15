@@ -1038,12 +1038,9 @@ const { followGone, filesApi } = useRenames();
 // the host says in them handled here, what was typed carried across a replaced room or a rename (rooms.ts). Each
 // editor opens its room through the service, a pane's held by its group.
 const rooms = useRooms({
-  api: () => api.value,
-  settings: () => settings.value,
   // A file's type as the whole list says it, not only the files it shows: a document's own files (0109) and the app's
   // (`.kuraa-notes.md`) open in an editor inside a component's view (the inspector's notes, 0210), held by no pane.
   typeOf: (p) => typeAt(p) ?? registry.value.get(fileByPath.value.get(p)?.type ?? ''),
-  run: () => workspace.value?.run ?? null,
   me: (feature) => features.value.find((f) => f.feature.id === feature)?.status.me ?? null,
   committed: () => void historyKey.value++,
   filesChanged: () => treeSoon(),
@@ -1057,7 +1054,6 @@ const rooms = useRooms({
   // A room held by none (an editor inside a component's view) asks the host; until then, typed in where the workspace is
   // known not to be shared, which has no rules.
   writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
-  savingBattery,
 });
 roomsLate.value = rooms;
 /** The files shown in the panes now: each group's tab shown, where it is a file. */

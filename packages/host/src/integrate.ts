@@ -49,7 +49,7 @@ export class Integrator {
     const n = aside.paths.length;
     const files = n >= 3 && n <= 10 ? (await this.host.git.list(head, { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length : 0;
     const by = await this.host.git.log({ from: [next], not: [head], paths: aside.paths.slice(0, 50), merges: 'none', max: 20 }).catch(() => []);
-    await aside.done({ by: [...new Set(by.map((c) => c.author.name).filter(Boolean))], files });
+    await aside.done({ by: [...new Set(by.map((c) => c.author.name).filter(Boolean))], files, from: head });
   }
 
   /** The tree of the merge of two commits as this device makes it, plainly (to check another's merge: peers/gate.ts). */

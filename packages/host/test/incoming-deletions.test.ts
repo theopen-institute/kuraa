@@ -82,6 +82,21 @@ describe('files another device deletes (0822)', () => {
     expect(h.host.deletedElsewhere.notices()).toEqual([]);
   });
 
+  it('are put back for everyone by whoever could have deleted them, as they were before (0824)', async () => {
+    const { dir, h, fromBo } = await setUp(12);
+    await fromBo((clone) => {
+      for (let i = 1; i <= 11; i++) unlinkSync(join(clone, 'chapters', `${i}.md`));
+    });
+    const [told] = h.host.deletedElsewhere.notices();
+    expect(await h.host.putBackDeletedElsewhere(told!.id)).toHaveLength(11);
+    expect(readFileSync(join(dir, 'chapters', '7.md'), 'utf8')).toBe('# Chapter 7\n');
+    // Committed, for every device: the history has them again, in a commit saying whose deletion it undid.
+    expect(git(dir, 'ls-tree', '-r', '--name-only', 'HEAD')).toContain('chapters/7.md');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Put back 11 files Bo deleted');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    expect(h.host.deletedElsewhere.notices()).toEqual([]);
+  });
+
   it('a few are put in the Trash without a word; a file moved there is moved here, not put away', async () => {
     const { dir, h, trashed, fromBo } = await setUp(6);
     await fromBo((clone) => {

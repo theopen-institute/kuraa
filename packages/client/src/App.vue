@@ -1295,6 +1295,16 @@ async function answerHeld(answer: 'delete' | 'restore') {
     fail(e);
   }
 }
+/** Files deleted on another device put back for everyone (0824): those you may change. */
+async function putBackDeletedElsewhere(id: string) {
+  try {
+    await api.value.putBackDeletedElsewhere(id);
+    await loadLink();
+    await refreshTree();
+  } catch (e) {
+    fail(e);
+  }
+}
 /** A notice of files deleted on another device, put away here (0822), seen. */
 async function seenDeletedElsewhere(id: string) {
   try {
@@ -1663,6 +1673,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     <!-- Many files deleted on another device, put away on this one (0822): told once. -->
     <div v-for="d in link?.deletedElsewhere ?? []" :key="d.id" class="banner info" role="status" data-testid="deleted-elsewhere-banner">
       <strong :title="'kept' in d.where ? d.where.kept : undefined">{{ S.deletedElsewhere.title(d.count, d.by) }}</strong> {{ 'trash' in d.where ? S.deletedElsewhere.trash : S.deletedElsewhere.kept(30) }}
+      <button type="button" data-testid="deleted-elsewhere-put-back" :title="S.deletedElsewhere.putBackTitle" @click="putBackDeletedElsewhere(d.id)">{{ S.deletedElsewhere.putBack }}</button>
       <button type="button" data-testid="deleted-elsewhere-ok" @click="seenDeletedElsewhere(d.id)">{{ S.deletedElsewhere.ok }}</button>
     </div>
     <ErrorBanner v-if="error && !(hubNewer && newerData(error))" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>

@@ -6,7 +6,7 @@ changes: [0814, 0821]
 # 0822 · Deletions from other devices put away, never removed outright
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0823](0823-what-is-kept-found-again.md).
+> Changed by [0823](0823-what-is-kept-found-again.md) and [0824](0824-put-back-for-everyone.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-15), after 0821 found how they were applied; built.** When another device's
@@ -46,6 +46,7 @@ their folder had nowhere to look for them.
 
 - A button beside the bar, *Put them back for everyone*: a commit that undoes another person's deletion, for whoever may
   change those files (the write rules decide), and a word in it that says it is an undo. *Who, settled by the owner
-  (2026-12-15): anyone who could delete them may put them back.*
+  (2026-12-15): anyone who could delete them may put them back. Done in
+  [0824](0824-put-back-for-everyone.md).*
 - The notes app's host, which brings work in its own way (`notes-host.ts`), removes notes another device deleted outright
   still. *Done in [0823](0823-what-is-kept-found-again.md).*

@@ -1844,6 +1844,40 @@ export class Host implements HostPorts, HostServed {
     return this.serial(() => this.outsideFiles.answerHeld(answer));
   }
 
+  /**
+   * Files another device deleted, told to the person (0822), put back for everyone (0824): each as the commit before the
+   * deletion had it, where nothing is there now, and only those the person may change (who could delete them may put
+   * them back: the owner, 2026-12-15); committed as a change of theirs, into the space they were in, if one. What was
+   * put back; the notice seen.
+   */
+  putBackDeletedElsewhere(id: string): Promise<string[]> {
+    return this.serial(async () => {
+      const told = this.deletedElsewhere.notices().find((t) => t.id === id);
+      if (!told) throw new HttpError(404, 'That deletion is not told of here any more');
+      const back: string[] = [];
+      for (const p of told.paths) {
+        const abs = this.resolvePath(p, { link: 'self' });
+        if (existsSync(abs)) continue;
+        if (this.peers && !(await this.peers.access(p)).canWrite) continue;
+        const bytes = await this.git.fileAt(told.from, p);
+        if (!bytes) continue;
+        const entry = (await this.git.list(told.from, { paths: [p], mayFail: true }))[0];
+        await mkdir(dirname(abs), { recursive: true });
+        await writeAtomic(abs, bytes, { executable: entry?.mode === '100755' });
+        back.push(p);
+      }
+      if (back.length) {
+        const message = `Put back ${back.length === 1 ? back[0] : `${back.length} files`}${told.by.length ? ` ${told.by.join(' and ')} deleted` : ' deleted on another device'}`;
+        if (told.space) await this.commitIntoSpace(told.space, back, message);
+        else await this.commitPaths(back, message, [], [], { told: true });
+        this.filesChanged(back, { rooms: true });
+      }
+      this.deletedElsewhere.dismiss(id);
+      this.log(`put back for everyone ${back.length} of ${told.paths.length} files deleted on another device`);
+      return back;
+    });
+  }
+
   /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds (file-list.ts). */
   listFiles(): Promise<string[]> {
     return this.files.listFiles();

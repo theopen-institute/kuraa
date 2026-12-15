@@ -6,7 +6,7 @@ changes: [0373, 0723, 0818]
 # 0821 · Deletions made outside the app asked, and a folder taken away paused
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0822](0822-deletions-from-other-devices-put-away.md).
+> Changed by [0822](0822-deletions-from-other-devices-put-away.md) and [0824](0824-put-back-for-everyone.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-15); built.** Files deleted outside the app are committed, and so deleted on

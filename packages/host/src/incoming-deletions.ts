@@ -14,6 +14,12 @@ export interface DeletedElsewhere {
   at: string;
   /** How many files were put away. */
   count: number;
+  /** Which, from the workspace's top. */
+  paths: string[];
+  /** The commit that still had them, from which they are put back for everyone (0824). */
+  from: string;
+  /** The space they were in, if one (0066). */
+  space?: string;
   /** Who made the commits that deleted them, as they signed them. */
   by: string[];
   /** Where they went: the system's Trash, or kept by Kuraa (its folder). */
@@ -35,8 +41,11 @@ export interface IncomingDeletionsOptions {
 /** Files linked aside before a change that removes them (keep): put away once it is made (done), or forgotten (drop). */
 export interface KeptAside {
   readonly paths: readonly string[];
-  /** The change was made: what was linked aside put away; told where many (`many`, of `files` the workspace had). */
-  done(o: { by: string[]; files: number }): Promise<void>;
+  /**
+   * The change was made: what was linked aside put away; told where many (of `files` the workspace had), with the commit
+   * that still had them (`from`) and their space, if one, to put them back from.
+   */
+  done(o: { by: string[]; files: number; from: string; space?: string }): Promise<void>;
   /** The change was not made: nothing put away. */
   drop(): Promise<void>;
 }
@@ -77,13 +86,13 @@ export class IncomingDeletions {
     }
     return {
       paths: kept,
-      done: async ({ by, files }) => {
+      done: async ({ by, files, from, space }) => {
         const went = await this.o.away(top);
         await rm(hold, { recursive: true, force: true });
         if ('gone' in went) return;
         this.o.log(`${kept.length} files deleted on another device put ${'trash' in went ? 'in the Trash' : `away in ${went.kept}`}`);
         if (manyGone(kept.length, files)) {
-          this.told = [...this.told.slice(-9), { id: randomBytes(8).toString('hex'), at: new Date().toISOString(), count: kept.length, by, where: went }];
+          this.told = [...this.told.slice(-9), { id: randomBytes(8).toString('hex'), at: new Date().toISOString(), count: kept.length, paths: kept, from, ...(space ? { space } : {}), by, where: went }];
         }
       },
       drop: () => rm(hold, { recursive: true, force: true }),

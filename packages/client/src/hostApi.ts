@@ -268,6 +268,8 @@ export class HostApi {
    * keep your identity (`move`). Its id, its words, and when it ends.
    */
   offerPairing(kind: 'invite' | 'device' | 'move', line?: string) { return this.json<PairingOffer>('/api/pair', { method: 'POST', body: JSON.stringify({ kind, line }) }); }
+  /** A pairing code about to be asked for (0836): the host makes ready for it ahead, so the words come sooner. */
+  async pairAhead(): Promise<void> { await this.json<{ ok: boolean }>('/api/pair/ahead', { method: 'POST' }); }
   /** How a pairing code shown here is going. */
   pairingState(id: string) { return this.json<{ state: PairingState }>(`/api/pair/${encodeURIComponent(id)}`).then((r) => r.state); }
   /** Stop showing a pairing code. */

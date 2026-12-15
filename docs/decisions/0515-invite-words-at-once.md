@@ -6,7 +6,7 @@ changes: [0171]
 # 0515 · An invite's words at once, each way said
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0518](0518-a-join-copied-from-another.md).
+> Changed by [0518](0518-a-join-copied-from-another.md) and [0836](0836-pairing-words-sooner-and-seen-coming.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-08), of the invite dialog with a link made: *"Can I create the words automatically when

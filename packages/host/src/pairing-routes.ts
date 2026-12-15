@@ -157,8 +157,9 @@ export const pairingRoutes: Route<PersonHere>[] = [
     const offers = host.person.pairings.offers;
     const now = Date.now();
     for (const [id, o] of offers) if (o.state !== 'waiting' && now - o.at > OFFER_KEPT_MS) offers.delete(id);
-    const { OFFER_MS, offerPairing } = await pairing();
-    const offer = offerPairing(kind, shown, { bootstrap: bootstrapOf(host), opaque: host.options.opaque, ...(answer ? { answer } : {}) });
+    const { OFFER_MS, offerAhead, offerPairing } = await pairing();
+    const bootstrap = bootstrapOf(host);
+    const offer = offerPairing(kind, shown, { bootstrap, opaque: host.options.opaque, ...(answer ? { answer } : {}) });
     // Shown only once it can be found by them (0748): words typed before the offer was announced found no one. Until
     // then the page says it is making a code.
     let late: NodeJS.Timeout | undefined;
@@ -172,11 +173,20 @@ export const pairingRoutes: Route<PersonHere>[] = [
       await offer.cancel();
       throw new HttpError(503, standing.message);
     }
+    // The next code's swarm made now (0836), for words asked again: Make another, or Stop and Show the words.
+    host.person.pairings.ahead = true;
+    offerAhead({ bootstrap });
     const id = randomBytes(16).toString('base64url');
     const entry: Offered = { offer, state: 'waiting', at: now };
     offers.set(id, entry);
     void offer.done.then((end) => Object.assign(entry, { state: end, at: Date.now() }));
     send(res, 201, { id, code: offer.code, expires: now + OFFER_MS });
+  }),
+  // A code about to be asked for (0836: a dialog opened that shows one): its swarm made ahead, its own key announced.
+  route('POST', '/api/pair/ahead', async ({ host, res }) => {
+    host.person.pairings.ahead = true;
+    (await pairing()).offerAhead({ bootstrap: bootstrapOf(host) });
+    send(res, 200, { ok: true });
   }),
   route('GET', /^\/api\/pair\/([A-Za-z0-9_-]{22})$/, async ({ host, res, params }) => {
     const o = host.person.pairings.offers.get(params[0]!);

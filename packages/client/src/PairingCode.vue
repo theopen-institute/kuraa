@@ -2,7 +2,8 @@
 // A pairing code shown (0171): four words for another computer to type while
 // both have Kuraa open, instead of a line copied and pasted. Made when shown,
 // watched until taken, expired or refused, and called off when no longer shown. Watched through the page's query
-// cache (0363, 0497): asked every second, once at a time, each code's answers kept under it.
+// cache (0363, 0497): asked every second, once at a time, each code's answers kept under it. While it is made, its box is
+// shown already, the words forming in it (0836).
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
 import type { PairingOffer, PairingSource, PairingState } from './api.js';
 import { useForApi } from './forApi.js';
@@ -56,6 +57,9 @@ onBeforeUnmount(() => {
   if (offer.value && state.value === 'waiting') void props.source.cancel(offer.value.id).catch(() => undefined);
 });
 
+/** The words' places while they are made: four, of a word's widths. */
+const PLACEHOLDERS = ['6ch', '4ch', '3ch', '5ch'].map((ch, i) => ({ i, ch }));
+
 const minutes = computed(() => (offer.value ? Math.max(1, Math.round((offer.value.expires - Date.now()) / 60_000)) : 10));
 const said = computed(() => {
   switch (state.value) {
@@ -71,7 +75,13 @@ const said = computed(() => {
 <template>
   <div class="pairing-code" data-testid="pairing">
     <p class="naming-hint">{{ about }}</p>
-    <p v-if="!offer && !error" class="naming-hint">{{ S.pairing.getting }}</p>
+    <!-- Being made (0836): the words' box at once, four words forming in it, so nothing is mistaken for done. -->
+    <template v-if="!offer && !error">
+      <output class="pairing-words making" aria-busy="true" data-testid="pairing-making">
+        <span v-for="w in PLACEHOLDERS" :key="w.i" class="pairing-word-forming" :style="{ '--i': w.i, width: w.ch }" aria-hidden="true" />
+      </output>
+      <p class="naming-hint" role="status">{{ S.pairing.getting }}</p>
+    </template>
     <template v-if="offer">
       <output class="pairing-words" :class="{ done: state !== 'waiting' }" data-testid="pairing-code">{{ offer.code }}</output>
       <p class="naming-hint" role="status" data-testid="pairing-state" :data-state="state">{{ said }}</p>

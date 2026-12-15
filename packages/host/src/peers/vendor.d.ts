@@ -29,6 +29,7 @@ declare module 'hyperswarm' {
       relayThrough?: (force: boolean) => Buffer | null;
     });
     keyPair: KeyPair;
+    destroyed: boolean;
     connections: Set<SwarmConnection>;
     /** Connections it dialled: tried, and opened. */
     stats: { connects: { client: { attempted: number; opened: number } } };

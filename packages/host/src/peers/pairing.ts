@@ -165,6 +165,73 @@ export interface PairOffer {
 }
 
 /**
+ * How long a swarm made ahead for the next offer (0836) waits to be taken before it is let go of: for *Make another*,
+ * or a link chosen in a dialog just opened.
+ */
+const AHEAD_MS = 3 * 60_000;
+/** Swarms made ahead, listening already, by the DHT they are on (useDht's bootstrap servers): one at most for each. */
+const ahead = new Map<string, { swarm: Promise<Hyperswarm | null>; timer: ReturnType<typeof setTimeout> }>();
+const dhtOf = (bootstrap: unknown[] | undefined) => (bootstrap ? JSON.stringify(bootstrap.map(bootstrapNode)) : 'public');
+
+/** A swarm on the process's DHT node, listening: its own key announced, found by whoever comes to its topic. */
+async function listening(bootstrap: unknown[] | undefined): Promise<Hyperswarm> {
+  const swarm = new Hyperswarm({ dht: await useDht(bootstrap?.map(bootstrapNode)) });
+  // No offer's yet: no one knows a topic of it, and whoever connects is let go of.
+  swarm.on('connection', (conn) => conn.destroy());
+  try {
+    await swarm.listen();
+  } catch (e) {
+    await swarm.destroy().catch(() => undefined);
+    throw e;
+  }
+  return swarm;
+}
+
+/**
+ * Make a swarm ahead for the next offer on this DHT (0836), if none is made: its own key announced now, so that an
+ * offer waits for its nameplate's announce alone, half what it did. Let go of if not taken in AHEAD_MS.
+ */
+export function offerAhead(o: Pick<PairOptions, 'bootstrap'> = {}): void {
+  const id = dhtOf(o.bootstrap);
+  const had = ahead.get(id);
+  if (had) return void had.timer.refresh();
+  const swarm = listening(o.bootstrap).catch(() => null);
+  const timer = setTimeout(() => {
+    if (ahead.get(id)?.swarm === swarm) ahead.delete(id);
+    void swarm.then((s) => s?.destroy()).catch(() => undefined);
+  }, AHEAD_MS);
+  timer.unref?.();
+  ahead.set(id, { swarm, timer });
+}
+
+/** Let go of the swarms made ahead (a host closing; tests). */
+export async function dropAhead(): Promise<void> {
+  const all = [...ahead.values()];
+  ahead.clear();
+  for (const a of all) clearTimeout(a.timer);
+  await Promise.all(all.map((a) => a.swarm.then((s) => s?.destroy()).catch(() => undefined)));
+}
+
+/**
+ * A swarm listening, for an offer: the one made ahead on its DHT, if there is one, else one made now. The offer's own
+ * handler for connections is to be added: the one turning them away is taken off.
+ */
+async function swarmFor(bootstrap: unknown[] | undefined): Promise<Hyperswarm> {
+  const id = dhtOf(bootstrap);
+  const had = ahead.get(id);
+  let swarm: Hyperswarm | null = null;
+  if (had) {
+    ahead.delete(id);
+    clearTimeout(had.timer);
+    swarm = await had.swarm;
+    if (swarm?.destroyed) swarm = null;
+  }
+  swarm ??= await listening(bootstrap);
+  swarm.removeAllListeners('connection');
+  return swarm;
+}
+
+/**
  * Offer `line` (an invite link, a server's line, a device's request) to whoever types the code made
  * here, until it is taken, `ms` passes, or ATTEMPTS logins were answered
  * without it being taken. A kind answered (0454): `answer` takes the reply and
@@ -194,14 +261,23 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
   const opaque = opaqueSteps(o.opaque);
   const ready = (async () => {
     const password = passwordOf(code);
-    // The record, made here and kept here: the server's own registration of the password.
-    const serverSetup = await opaque.createSetup();
-    const reg = await opaque.startRegistration({ password });
-    const { registrationResponse } = await opaque.createRegistrationResponse({ serverSetup, userIdentifier: USER, registrationRequest: reg.registrationRequest });
-    const { registrationRecord } = await opaque.finishRegistration({ password, registrationResponse, clientRegistrationState: reg.clientRegistrationState, keyStretching: STRETCH });
-    const dht = await useDht(o.bootstrap?.map(bootstrapNode));
-    if (ended) return void (await dht.destroy());
-    swarm = new Hyperswarm({ dht });
+    // Its swarm listening (made ahead, or now: its own key announced) while OPAQUE's record is made (0836).
+    const listened = swarmFor(o.bootstrap);
+    listened.catch(() => undefined);
+    let serverSetup: string, registrationRecord: string;
+    try {
+      // The record, made here and kept here: the server's own registration of the password.
+      serverSetup = await opaque.createSetup();
+      const reg = await opaque.startRegistration({ password });
+      const { registrationResponse } = await opaque.createRegistrationResponse({ serverSetup, userIdentifier: USER, registrationRequest: reg.registrationRequest });
+      ({ registrationRecord } = await opaque.finishRegistration({ password, registrationResponse, clientRegistrationState: reg.clientRegistrationState, keyStretching: STRETCH }));
+    } catch (e) {
+      void listened.then((s) => s.destroy()).catch(() => undefined);
+      throw e;
+    }
+    const made = await listened;
+    if (ended) return void (await made.destroy().catch(() => undefined));
+    swarm = made;
     swarm.on('connection', (conn) => {
       if (ended) return void conn.destroy();
       conns.add(conn);

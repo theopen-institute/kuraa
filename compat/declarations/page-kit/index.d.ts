@@ -1,12 +1,12 @@
 import { Theme } from '../theme-kit/index.js';
+import { ImageToAdd, FormatPage, DocumentType as DocumentType$1, HighlightLanguage, WorkspaceFiles, OpenDocumentHeader } from '../format-kit/index.js';
+export { FilePlaces, FileSelection, ImageToAdd, PageLayer, PassageMark } from '../format-kit/index.js';
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
 import { ServicePoint, Json, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, ContributionPoint, Contributed, Contribution, Offer, AnyTranslation, Anchor } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 export * from '../feature-kit/storage.js';
 import { PlatformServiceName, PlatformServices, PopupMenu } from '../platform-kit/index.js';
 export { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickService, PickedFile, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, ShareService, Shared, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SpeechService as SystemSpeech, SystemVoice } from '../platform-kit/index.js';
-import { ImageToAdd, FormatPage, DocumentType as DocumentType$1, HighlightLanguage, WorkspaceFiles, OpenDocumentHeader } from '../format-kit/index.js';
-export { FilePlaces, FileSelection, ImageToAdd, PageLayer, PassageMark } from '../format-kit/index.js';
 import { EditorView, FormatEditor, ProseMirrorRoom } from '../prosemirror-kit/index.js';
 import { Node, Mark, Schema } from 'prosemirror-model';
 
@@ -102,6 +102,18 @@ interface PackageResult {
     /** A fresh session is needed to use what changed (e.g. system libraries were added). */
     restart: boolean;
 }
+/** A package as a workspace has it (0014), as the run contract's package managers list it and the page shows it. */
+interface PackageInfo {
+    name: string;
+    version: string;
+    /** In the workspace's own library, or part of the environment (its image). */
+    source: 'workspace' | 'environment';
+}
+/**
+ * A format a document is rendered to, by its id: one of Kuraa's own ('html', 'docx', 'pdf', 'epub'), or one a renderer
+ * describes (0196, step 9), its id its publisher's (`acme.slides`).
+ */
+type RenderFormat = string;
 
 interface ParsedDocument {
     text: string;
@@ -1541,7 +1553,7 @@ interface DocumentMenuContext {
      */
     view(): EditorView | null;
     /** The open document's header, as panels have it. */
-    header(): DocumentHeader | null;
+    header(): OpenDocumentFields | null;
     /** The open document as its surface gives it (`OpenDocument`, 0423 §3): its common reads, any editor's; null while it opens. */
     opened(): OpenDocument | null;
 }
@@ -2430,7 +2442,7 @@ interface SurfaceDocument {
     /** Its state for the surface's feature, while it is open. */
     state(): FeatureState | null;
     /** Its header (front matter), where its format has one and it is open and ready; changing it is an edit as any other. */
-    header(): DocumentHeader | null;
+    header(): OpenDocumentFields | null;
     /** When it was last written to its file, and how many edits made here have not reached the host yet. */
     sync(): {
         path: string;
@@ -2818,15 +2830,18 @@ type SettingsPlace = {
     id?: string;
 };
 
-/** The open document's header fields (0094), as YAML has them. */
-interface DocumentHeader {
-    /** A field's value (a string, a number, a list, …), or undefined where it has none. */
-    get(key: string): unknown;
-    /** Set fields (undefined or null takes one away), as one edit; the rest of the header, its comments among it, as it is. */
-    set(fields: {
-        [key: string]: unknown;
-    }): void;
-}
+/**
+ * The open document's header fields (0094), as panels and menus are given them: format-kit's `OpenDocumentHeader`, its
+ * fields alone (its text is a header form's). Each field set as one edit, the rest of the header, its comments among
+ * it, as it is. Not the kernel's `DocumentHeader` (format-kit gives it), which is a type's header, the one object every
+ * reader of a header uses.
+ */
+type OpenDocumentFields = Pick<OpenDocumentHeader, 'get' | 'set'>;
+/**
+ * The open document's header fields, under the name a type's header has (the kernel's `DocumentHeader`, format-kit's).
+ * @deprecated Since 0792 R7: `OpenDocumentFields`. Kept until page-kit's next planned major (0434 §2).
+ */
+type DocumentHeader = OpenDocumentFields;
 /** A match to open a file at (0089). */
 interface MatchTarget {
     /** 1-based line of the file (or of the open document's text) the match was on. */
@@ -2836,11 +2851,7 @@ interface MatchTarget {
     query: string;
     caseSensitive: boolean;
 }
-/**
- * A format a document renders to (the host's renders, 0041), by its id: Kuraa's own ('html', 'docx', 'pdf', 'epub'),
- * or one a renderer on the host describes (0196, step 9: `acme.slides`). What each is, `RenderInfo.described` says.
- */
-type RenderFormat = string;
+
 /** A format as people see it and as its output is named (0196, step 9). */
 interface RenderFormatInfo {
     id: RenderFormat;
@@ -3388,13 +3399,6 @@ interface CodeSessionStatus {
         at: number;
     } | null;
 }
-/** A package as the workspace has it (0014). */
-interface PackageInfo {
-    name: string;
-    version: string;
-    /** In the workspace's own library, or the environment's. */
-    source: 'workspace' | 'environment';
-}
 
 /** The tools this computer has or may download (0045). */
 interface ToolService {
@@ -3650,4 +3654,4 @@ declare function droppedTree(items: readonly DroppedItem[]): Promise<{
 }>;
 
 export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

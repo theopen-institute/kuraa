@@ -74,6 +74,18 @@ declare const commentMarks: (id: string) => {
     start: string;
     end: string;
 };
+/**
+ * Links the host resolved for a render (0182: a document by its id, `doc:k7f3q2`), by their address as written: where
+ * each goes (`#…`, a section of a book joined from several), or null for its words alone; and, for one whose text is its
+ * address (an autolink), the text it reads as (null: as written). What a component resolving them gives (host-kit's
+ * `RenderLinks.resolve`), and what a renderer is given (run-kit's `RenderRequest.links`).
+ */
+type ResolvedLinks = {
+    [href: string]: {
+        to: string | null;
+        text: string | null;
+    };
+};
 
 /** The images that can be added: those every browser shows, and SVG (only ever shown as an image). @since feature-kit 5.0 */
 type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
@@ -1918,13 +1930,7 @@ interface RenderOf {
         [path: string]: string;
     };
 }
-/** Links resolved for a render (run-kit's RenderLinks): by address, where each goes (null: its words alone), and the text an autolink reads as. */
-type ResolvedLinks = {
-    [href: string]: {
-        to: string | null;
-        text: string | null;
-    };
-};
+
 /**
  * What a feature's person part is given (0298, step 1): the base, what the person's formats read, and its points' contributions.
  * @since kuraa.host.person 1.0

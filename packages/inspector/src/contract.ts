@@ -4,7 +4,7 @@
 // and details, its words, its bookmarks); and where notes are kept. Types,
 // a token and pure functions: no framework and no state.
 import { contributionPoint } from '@kuraa-writer/feature-kit';
-import type { DocumentHeader, SurfaceDocument } from '@kuraa-writer/page-kit';
+import type { OpenDocumentFields, SurfaceDocument } from '@kuraa-writer/page-kit';
 import { filesFolderOf } from '@kuraa-writer/feature-kit/workspace';
 
 /**
@@ -16,7 +16,7 @@ export interface InspectorHere {
   /** The open document's path; null in a workspace's section with none open. */
   path(): string | null;
   /** The open document's header (its front matter), where its format has one and it is ready. */
-  header(): DocumentHeader | null;
+  header(): OpenDocumentFields | null;
   /** The open document's live view, while it is ready. */
   view: SurfaceDocument['view'];
   /** Be told when the open document is edited, or its state changes. Returns how to stop. */

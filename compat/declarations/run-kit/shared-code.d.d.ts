@@ -39,6 +39,30 @@ interface PackageResult {
     /** A fresh session is needed to use what changed (e.g. system libraries were added). */
     restart: boolean;
 }
+/** A package as a workspace has it (0014), as the run contract's package managers list it and the page shows it. */
+interface PackageInfo {
+    name: string;
+    version: string;
+    /** In the workspace's own library, or part of the environment (its image). */
+    source: 'workspace' | 'environment';
+}
+/**
+ * A format a document is rendered to, by its id: one of Kuraa's own ('html', 'docx', 'pdf', 'epub'), or one a renderer
+ * describes (0196, step 9), its id its publisher's (`acme.slides`).
+ */
+type RenderFormat = string;
+/**
+ * Links the host resolved for a render (0182: a document by its id, `doc:k7f3q2`), by their address as written: where
+ * each goes (`#…`, a section of a book joined from several), or null for its words alone; and, for one whose text is its
+ * address (an autolink), the text it reads as (null: as written). What a component resolving them gives (host-kit's
+ * `RenderLinks.resolve`), and what a renderer is given (run-kit's `RenderRequest.links`).
+ */
+type ResolvedLinks = {
+    [href: string]: {
+        to: string | null;
+        text: string | null;
+    };
+};
 
 /**
  * A shell command updating apt's package lists, trying up to three times while
@@ -417,11 +441,7 @@ interface Engine {
     /** If the engine renders documents (R: R Markdown and Markdown, to HTML, Word and PDF). */
     render?: DocumentRenderer;
 }
-/**
- * A format a document is rendered to, by its id: one of Kuraa's own (`STANDARD_FORMATS`: 'html', 'docx', 'pdf',
- * 'epub'), or one a renderer describes (`describes`; 0196, step 9), its id its publisher's (`acme.slides`).
- */
-type RenderFormat = string;
+
 /** A format as people see it and as its output is named and sent (0196, step 9). */
 interface RenderFormatInfo {
     id: RenderFormat;
@@ -484,17 +504,13 @@ type ToolUse = {
      */
     canDownload: boolean;
 };
+
 /**
- * Links the host resolved for a render (0182: a document by its id, `doc:k7f3q2`), by their address as
- * written: where each goes (`#…`, a section of a book joined from several), or null for its words alone;
- * and, for one whose text is its address (an autolink), the text it reads as (null: as written).
+ * Links the host resolved for a render (0182): host-kit's `ResolvedLinks` under the name run-kit gave them, which is
+ * host-kit's contribution point's (`RenderLinks`, what resolves them).
+ * @deprecated Since 0792 R7: `ResolvedLinks`. Kept until run-kit's next planned major (0434 §2).
  */
-type RenderLinks = {
-    [href: string]: {
-        to: string | null;
-        text: string | null;
-    };
-};
+type RenderLinks = ResolvedLinks;
 /**
  * A block's drawing, for a render (0196, step 12): the block's language (its first class, lowercase) and its text, as
  * renderDrawingText has it, and the drawing, an SVG file in the render's scratch (relative to it: `drawings/….svg`).
@@ -521,7 +537,7 @@ interface RenderRequest {
      */
     resources?: string[];
     /** Links resolved by the host (0182): a renderer that cannot change them leaves them as they are. */
-    links?: RenderLinks;
+    links?: ResolvedLinks;
     /**
      * Blocks drawn by block renderers (0196, step 12): each fenced block of the language whose text is the one given
      * (renderDrawingText: its lines' ends `\n`, nothing blank at its end) shown as the drawing in place of the block,
@@ -763,12 +779,6 @@ interface DocumentRenderer {
     takesComments?: RenderFormat[];
     render(ctx: RenderContext, req: RenderRequest): Promise<RenderResult>;
 }
-interface PackageInfo {
-    name: string;
-    version: string;
-    /** In the workspace's own library, or part of the environment (its image). */
-    source: 'workspace' | 'environment';
-}
 
 interface PackageContext extends ComponentContext {
     /** Commit files the manager changed in the workspace (its manifest), crediting whoever asked. */
@@ -907,5 +917,5 @@ interface SharedRuns {
     cleared(ids: string[]): void;
 }
 
-export { TOOL_REPLY_PREFIX as $, APT_UPDATE as A, DEFAULT_POLICY as D, MADE_FROM_NAMED as M, STANDARD_FORMATS as W, checkMadeFrom as a4, commentMarks as a5, renderDrawingText as a6, RUNS_SERVICE as t };
-export type { RenderRequest as B, ChunkOutput as C, Engine as E, RenderResult as F, RenderTools as G, RendererContext as H, ImageRecipe as I, JobFiles as J, RendererPage as K, RunBasis as L, RunRecord as N, RunRequest as O, PackageContext as P, RunResult as Q, Renderer as R, RunState as S, Tool as T, RunStep as U, RunsService as V, SandboxProcess as X, SentComment as Y, SharedRuns as Z, StartRequest as _, Environment as a, ToolCommand as a0, ToolParts as a1, ToolUse as a2, WebAssemblyJobs as a3, ChunkRef as b, ComponentContext as c, ConvertRequest as d, ConvertResult as e, ConvertedComment as f, DocumentRenderer as g, EngineContext as h, EngineSession as i, EnvironmentStatus as j, MadeFrom as k, Mount as l, PackageInfo as m, PackageManager as n, PackageResult as o, PathView as p, Policy as q, ProgramJob as r, ProgramRun as s, RenderContext as u, RenderDrawing as v, RenderFormat as w, RenderFormatInfo as x, RenderLinks as y, RenderPageFile as z };
+export { APT_UPDATE as A, DEFAULT_POLICY as D, MADE_FROM_NAMED as M, STANDARD_FORMATS as X, TOOL_REPLY_PREFIX as a0, checkMadeFrom as a5, commentMarks as a6, renderDrawingText as a7, RUNS_SERVICE as t };
+export type { StartRequest as $, RenderRequest as B, ChunkOutput as C, Engine as E, RenderResult as F, RenderTools as G, RendererContext as H, ImageRecipe as I, JobFiles as J, RendererPage as K, ResolvedLinks as L, RunBasis as N, RunRecord as O, PackageContext as P, RunRequest as Q, Renderer as R, RunResult as S, Tool as T, RunState as U, RunStep as V, RunsService as W, SandboxProcess as Y, SentComment as Z, SharedRuns as _, Environment as a, ToolCommand as a1, ToolParts as a2, ToolUse as a3, WebAssemblyJobs as a4, ChunkRef as b, ComponentContext as c, ConvertRequest as d, ConvertResult as e, ConvertedComment as f, DocumentRenderer as g, EngineContext as h, EngineSession as i, EnvironmentStatus as j, MadeFrom as k, Mount as l, PackageInfo as m, PackageManager as n, PackageResult as o, PathView as p, Policy as q, ProgramJob as r, ProgramRun as s, RenderContext as u, RenderDrawing as v, RenderFormat as w, RenderFormatInfo as x, RenderLinks as y, RenderPageFile as z };

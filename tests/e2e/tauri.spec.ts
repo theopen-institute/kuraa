@@ -942,7 +942,7 @@ test('the system’s voices (a Mac’s), for reading aloud: a passage rendered w
   const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
   try {
     await openNotes(app);
-    expect(await app.evaluate<Record<string, string>>(`window.kuraaPlatform.report`)).toMatchObject({ speech: '1.1' }); // 1.1: with the app's own player (0695)
+    expect(await app.evaluate<Record<string, string>>(`window.kuraaPlatform.report`)).toMatchObject({ speech: '1.2' }); // 1.1: with the app's own player (0695); 1.2: the player asks the host for each passage itself (0811)
     const voices = await app.evaluate<{ id: string; language: string; quality: string }[]>(`window.kuraaPlatform.call('speech', 'voices', [])`);
     expect(voices.length).toBeGreaterThan(0);
     // Rendered: its audio, and a mark at each word, as ranges of the passage, in order. Not every voice says where its

@@ -157,7 +157,7 @@ describe('the hub’s routes', () => {
         reached.add(found!.route);
       }
       // A route added to the table is added here too, with the gate it is meant to have.
-      expect(reached.size).toBe(table.length);
+      expect(table.filter((r) => !reached.has(r)).map((r) => `${r.method} ${String(r.path)}`)).toEqual([]);
     }
   });
 

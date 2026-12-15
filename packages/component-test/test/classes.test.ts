@@ -65,6 +65,8 @@ describe('class names, each a component’s own (0426 §3)', () => {
   it('reads every selector of the styles, keyframes’ steps not among them', () => {
     expect(stylesProblems('@keyframes a-in { from { opacity: 0 } } @media (hover: none) { .a-x, .a-x > li { color: red } }', ['a-'])).toEqual([]);
     expect(stylesProblems('.a-x:has(.b), :is(.a-x) span {}', ['a-'])).toEqual([expect.stringMatching(/":is\(\.a-x\) span" names none/)]);
+    // A highlight of its own name counts as its own (0790); another's does not.
+    expect(stylesProblems('::highlight(a-word) { background: yellow } ::highlight(b-word) {}', ['a-'])).toEqual([expect.stringMatching(/"::highlight\(b-word\)" names none/)]);
   });
 
   it('reads a nested rule as under the rule it is nested in (CSS nesting: pdf.js’s viewer stylesheet), not alone', () => {

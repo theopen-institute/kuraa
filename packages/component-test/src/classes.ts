@@ -68,6 +68,11 @@ export function stylesProblems(css: string, prefixes: readonly string[]): string
         for (let p = c.parent; p && p !== selector; p = p.parent) if (p.type === 'pseudo') return;
         if (own(c.value)) named = true;
       });
+      // A custom highlight of its own (`::highlight(read-aloud-word)`, 0790): named as its classes are, it paints only the
+      // ranges the component itself registers under that name.
+      selector.walkPseudos((p) => {
+        if (p.value.toLowerCase() === '::highlight' && own(p.nodes.map(String).join('').trim())) named = true;
+      });
       if (!named) problems.push(`its styles' selector "${selector.toString().trim()}" names none of its own classes (each starting "${prefixes[0]}"): it would style what others draw`);
     }
   });

@@ -188,6 +188,8 @@ test('the owner’s new identity opens the old folder and reclaims the workspace
       await page.getByTestId('add-workspace-folder').click();
       await page.getByTestId('add-workspace-submit').click();
       const picker = page.getByTestId('folder-picker');
+      // Its first place (home) said first: arriving while the path is typed, it would be typed into, not over.
+      await expect(picker.getByTestId('folder-picker-path')).not.toHaveValue('');
       await picker.getByTestId('folder-picker-path').fill(w.dir);
       await picker.getByTestId('folder-picker-path').press('Enter');
       await expect(picker.getByTestId('folder-picker-path')).toHaveValue(w.dir);

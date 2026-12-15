@@ -34,9 +34,12 @@ export function heldAdd(held: Held, r: MemberRecord): void {
   if (byPerson(r.kind)) add(held.said, saidKey(r), r);
 }
 
-/** No longer held (a record of a kind only the latest of is kept). */
+/** No longer held (a record of a kind only the latest of is kept; or past its maker's share, 0793). */
 export function heldDrop(held: Held, r: MemberRecord): void {
   held.sigs.delete(r.sig);
+  // An event, or an operation, is held once whoever passed it on (keepRecord).
+  if (r.kind === 'key-event' && r.event) held.events.delete(eventHash(r.event));
+  if (r.kind === 'policy') held.ops.delete(r.subject);
   const lists = aboutItself(r.kind) ? held.about : byPerson(r.kind) ? held.said : null;
   const key = aboutItself(r.kind) ? `${r.kind}\0${r.by}` : saidKey(r);
   const left = lists?.get(key)?.filter((x) => x !== r);

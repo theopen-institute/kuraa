@@ -146,7 +146,7 @@ export interface YourServerStatus {
 }
 
 /** What a server's owner may set from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate';
 
 /** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
 export interface YourServerSettings {
@@ -164,6 +164,8 @@ export interface YourServerSettings {
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
   deviceBackups: boolean;
   deviceCredentials: boolean;
+  /** The memory each server device's process may take for its JavaScript, in MiB (0795). */
+  deviceMemory: number;
   keepRemovedDays: number;
   autoUpdate: boolean;
   /** Given on its command line, which wins: not changed from the app. */
@@ -192,6 +194,7 @@ export interface YourServerSettingsChange {
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
   deviceBackups?: boolean;
   deviceCredentials?: boolean;
+  deviceMemory?: number | null;
   keepRemovedDays?: number;
   autoUpdate?: boolean;
 }

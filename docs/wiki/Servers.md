@@ -154,7 +154,8 @@ to its owner and its admins, each in a card of its own:
 - **Its settings**, which its owner changes, in four cards saved together (**Settings**, **Server devices**,
   **Accounts**, **Mail**; their **Save** beneath them stays at the window's foot while there are changes): its **name** (in pairing words, on its sign-in page and in the app, on
   its row once it restarts with it; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
-  **updates itself**, what **server devices** may keep (people's personal backups, their credentials), and **accounts** with
+  **updates itself**, what **server devices** may keep (people's personal backups, their credentials) and how much memory
+  each may take (`--device-memory`, below), and **accounts** with
   their mail: on or off, the addresses allowed, whether their people's workspaces are kept there too, the address mail is sent from, and the mail server (host, port, user,
   password, TLS from the start). **Send a test mail** tries the mail server saved. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
@@ -265,6 +266,16 @@ plain until they next come back and leave. So a passkey must be one that gives a
 Firefox, by a phone, or by a password manager that supports it; another is refused, and a server device from before is sealed
 by the first such passkey that signs in or is added (its other sessions are signed out). There is no way back in by
 mail: someone who has lost every passkey makes the server one of their devices again, from a device of theirs.
+
+Each server device runs in **a process of its own**
+([decision 0795](../decisions/0795-each-server-device-in-a-process-of-its-own.md)): started as its person signs in,
+stopped as above, its keys opened in that process alone (handed to it by the server, never on its command line), with
+its own LibreOffice, and at most the memory the server's setting **Memory for each person's server device** allows
+(`--device-memory <MB>`; by default a quarter of the computer's, between 512 and 2048). One that runs out of memory, or
+dies, takes no one else's with it: it starts again at its person's next request. What is still shared: the server's
+user on its computer (and so its files, Podman's containers and their images), whoever runs the server, and the page
+it serves, which unlocks your keys ([0137](../decisions/0137-before-a-public-release.md)). A separate user for each
+person is not taken: it would need the server to run as root.
 
 What your computers keep sealed in your settings is never opened in a browser on a server, as the server could then
 read it too: your servers' pairings, the credentials your computers share, and which workspaces you are in

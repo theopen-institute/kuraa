@@ -10,6 +10,7 @@
 // again). One that would stop it starting (accounts with no mail) is refused as it is saved, and said and left out if
 // it is found so as it starts: nothing set from the app keeps the server from starting.
 import { existsSync, readFileSync } from 'node:fs';
+import { totalmem } from 'node:os';
 import { join } from 'node:path';
 import * as z from 'zod';
 import { writePrivate, type ServerSettingKey, type ServerSettingsChange, type ServerSettingsChanged, type ServerSettingsShown, type ServerSmtpShown } from '@kuraa-writer/host';
@@ -34,6 +35,8 @@ export interface ServerSettings {
   /** What server devices may keep (0382, 0385): their people's personal backups, their credentials. */
   deviceBackups?: boolean;
   deviceCredentials?: boolean;
+  /** The memory each server device's process may take for its JavaScript, in MiB (0795): one person's never all the server's. */
+  deviceMemory?: number;
   /** How long a workspace's copy is kept once its owner takes the server out (0112). */
   keepRemovedDays?: number;
   /** Whether a release updates itself (0052, 0284). */
@@ -42,7 +45,7 @@ export interface ServerSettings {
 
 export type SettingKey = ServerSettingKey;
 export type { ServerSettingsChange, ServerSettingsShown };
-export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp', 'deviceBackups', 'deviceCredentials', 'keepRemovedDays', 'autoUpdate'];
+export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp', 'deviceBackups', 'deviceCredentials', 'deviceMemory', 'keepRemovedDays', 'autoUpdate'];
 /** Accounts' own: given on the command line (--accounts), all of them are the command line's. */
 export const ACCOUNT_KEYS: readonly SettingKey[] = ['accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp'];
 
@@ -52,6 +55,17 @@ export type SettingsChanged = ServerSettingsChanged;
 /** How many changes are kept to show. */
 const CHANGES_KEPT = 20;
 export const DEFAULT_KEEP_REMOVED_DAYS = 7;
+/** The least and most a server device's process may be given (deviceMemory), in MiB. */
+export const DEVICE_MEMORY_LEAST = 256;
+export const DEVICE_MEMORY_MOST = 65_536;
+
+/**
+ * The memory a server device's process may take for its JavaScript (V8's old space, `--max-old-space-size`), in MiB,
+ * unless its owner says (0795: `--device-memory`, or from the app): a quarter of the computer's, between 512 MiB and 2 GiB.
+ */
+export function defaultDeviceMemory(): number {
+  return Math.max(512, Math.min(2048, Math.floor(totalmem() / 1024 ** 2 / 4)));
+}
 /** How long a test mail is waited for. */
 const TEST_MAIL_MS = 12_000;
 
@@ -79,6 +93,7 @@ export const settingsChange = z.object({
   }).nullable().optional(),
   deviceBackups: z.boolean().optional(),
   deviceCredentials: z.boolean().optional(),
+  deviceMemory: z.number().int().min(DEVICE_MEMORY_LEAST).max(DEVICE_MEMORY_MOST).nullable().optional(),
   keepRemovedDays: z.number().int().min(0).max(3650).optional(),
   autoUpdate: z.boolean().optional(),
 }).strict();
@@ -119,6 +134,7 @@ const keptShape = z.object({
   smtp: z.string().optional().catch(undefined),
   deviceBackups: z.boolean().optional().catch(undefined),
   deviceCredentials: z.boolean().optional().catch(undefined),
+  deviceMemory: z.number().int().min(DEVICE_MEMORY_LEAST).max(DEVICE_MEMORY_MOST).optional().catch(undefined),
   keepRemovedDays: z.number().int().min(0).optional().catch(undefined),
   autoUpdate: z.boolean().optional().catch(undefined),
 });
@@ -231,6 +247,7 @@ export class ServerSettingsFile {
       smtp: smtp ? { host: smtp.host, port: smtp.port, user: smtp.user, secure: smtp.secure, password: smtp.password } : null,
       deviceBackups: s.deviceBackups !== false,
       deviceCredentials: s.deviceCredentials !== false,
+      deviceMemory: s.deviceMemory ?? defaultDeviceMemory(),
       keepRemovedDays: s.keepRemovedDays ?? DEFAULT_KEEP_REMOVED_DAYS,
       autoUpdate: s.autoUpdate ?? !!this.o.applied.autoUpdate,
       fixed: [...this.o.fixed],
@@ -277,6 +294,7 @@ export class ServerSettingsFile {
     }
     set('deviceBackups', c.deviceBackups);
     set('deviceCredentials', c.deviceCredentials);
+    set('deviceMemory', c.deviceMemory);
     set('keepRemovedDays', c.keepRemovedDays);
     set('autoUpdate', c.autoUpdate);
     if (next.accounts) {

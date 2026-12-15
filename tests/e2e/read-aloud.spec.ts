@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
 import { chapterWith, selectIn, simpleBook } from './epubs.js';
 import { pagesPdf } from './pdfs.js';
+import { menuOnSelection, rightClickSelection } from './shownMenu.js';
 import { openComponents } from './settings.js';
 import { tinyDocx } from '../../packages/format-office/test/files.js';
 
@@ -487,7 +488,7 @@ test('a PDF read aloud from a passage selected: the word being said marked over 
   const layer = page.getByTestId('shown-file').locator('.textLayer').first();
   await expect(layer).toContainText('By evening the quay');
 
-  // A passage selected: Read Aloud beside it reads from there.
+  // A passage selected: Read Aloud in its right-click menu reads from there.
   await layer.evaluate((el) => {
     const span = [...el.querySelectorAll('span')].find((s) => s.textContent!.includes('The tide came'))!;
     const r = document.createRange();
@@ -497,6 +498,7 @@ test('a PDF read aloud from a passage selected: the word being said marked over 
     window.getSelection()!.addRange(r);
     span.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
   });
+  await menuOnSelection(page);
   await page.getByTestId('read-aloud-selection').click();
   const player = page.getByTestId('read-aloud-player');
   await expect(player).toHaveAttribute('data-state', 'playing');
@@ -529,10 +531,11 @@ test('an EPUB read aloud from a passage selected: the word being said marked ove
   await expect.poll(() => chapterWith(page, 'By evening the quay').then(Boolean), { timeout: 15_000 }).toBe(true);
   const chapter = (await chapterWith(page, 'By evening the quay'))!;
 
-  // A passage selected: Read Aloud beside it reads from there, once the book's places are offered.
+  // A passage selected: Read Aloud in its right-click menu reads from there, once the book's places are offered.
   await expect
     .poll(async () => {
       await selectIn(chapter, 'The tide');
+      await rightClickSelection(page, chapter);
       return page.getByTestId('read-aloud-selection').isVisible();
     })
     .toBe(true);
@@ -567,11 +570,20 @@ test('a Word document read aloud from a passage selected: the word being said ma
   const doc = page.getByTestId('shown-file').getByTestId('office-document');
   await expect(doc.locator('.format-office-tiles img').first()).toBeVisible({ timeout: 60_000 });
 
-  // A passage selected in LibreOffice, with the keys from the document's start: Read Aloud beside it, once the selection
-  // has settled and its place is known, reads from there.
+  // A passage selected in LibreOffice, with the keys from the document's start: Read Aloud in the right-click menu,
+  // which waits for the selection to settle and its place to be known, reads from there.
   await page.keyboard.press(`${MOD}+Home`);
   for (let i = 0; i < 'The tide'.length; i++) await page.keyboard.press('Shift+ArrowRight');
-  await expect(page.getByTestId('read-aloud-selection')).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(
+      async () => {
+        if (await page.getByTestId('context-menu').isVisible()) await page.keyboard.press('Escape');
+        await doc.locator('.format-office-tiles img').first().click({ button: 'right', position: { x: 40, y: 40 } });
+        return page.getByTestId('read-aloud-selection').isVisible();
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
   await page.getByTestId('read-aloud-selection').click();
   const player = page.getByTestId('read-aloud-player');
   await expect(player).toHaveAttribute('data-state', 'playing');

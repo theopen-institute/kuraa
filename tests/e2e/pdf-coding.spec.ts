@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
 import { pagesPdf } from './pdfs.js';
+import { menuOnSelection } from './shownMenu.js';
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
@@ -41,6 +42,7 @@ async function select(page: Page, words: string) {
 
 /** Code the passage selected (or the PDF as a whole), naming a code in the code box. */
 async function code(page: Page, begin: string, name: string) {
+  if (begin === 'pdf-code') await menuOnSelection(page);
   await page.getByTestId(begin).click();
   const box = page.getByTestId('codebox');
   await expect(box).toBeVisible();

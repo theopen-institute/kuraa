@@ -5,7 +5,7 @@
 import type { SyncHost } from './sync-host.js';
 import type { PeerNode } from './node.js';
 import type { Offer } from './offers.js';
-import { offersHere } from '../offers.js';
+import { offersHere } from './offersHere.js';
 import { runsMessage } from '../run-messages.js';
 import { Work, type RenderAnswer, type RenderAsk, type WorkRun } from './work.js';
 import { WaitingRuns } from './waiting.js';

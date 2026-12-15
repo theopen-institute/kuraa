@@ -100,7 +100,11 @@ function write(source: string, given: string | null): string {
   // The functions that load what a string names, or show another element (image-set("x.png"), src("x"), element(#x)),
   // besides url(): none of them in a drawing.
   const loads = /(?:^|[^\w-])(?:-[a-z]+-)?(?:image-set|image|cross-fade|element|src)\s*\(/i;
-  const unsafe = (value: string) => /expression\s*\(|javascript:|@import|-moz-binding|behavior\s*:/i.test(value) || loads.test(value) || /url\(/i.test(value.replace(/url\(\s*(["']?)#[^"')\s]*\1\s*\)/gi, ''));
+  const reaches = (value: string) => /expression\s*\(|javascript:|@import|-moz-binding|behavior\s*:/i.test(value) || loads.test(value) || /url\(/i.test(value.replace(/url\(\s*(["']?)#[^"')\s]*\1\s*\)/gi, ''));
+  // CSS reads an escape as the character it names, in a function's name too (`\75rl(…)` is `url(…)`, `u\rl(…)` as
+  // well): a value with one is looked at as CSS reads it, and refused where that has a function that loads or shows
+  // anything, even one of its own (`url(#…)` escaped would never have its id renamed).
+  const unsafe = (value: string) => reaches(value) || (value.includes('\\') && (reaches(cssUnescaped(value)) || /url\s*\(/i.test(cssUnescaped(value))));
 
   const css = (text: string, where: string, inline: boolean): string => {
     let tree: Root;
@@ -181,6 +185,15 @@ function write(source: string, given: string | null): string {
   };
 
   return element(root, true);
+}
+
+/** CSS's text with its escapes read: `\75 ` (hex, and the white space ending it) and `\r` (any other character). */
+function cssUnescaped(text: string): string {
+  return text.replace(/\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|([^\n\r\f0-9a-fA-F]))/g, (_m, hex: string | undefined, char: string | undefined) => {
+    if (char !== undefined) return char;
+    const code = Number.parseInt(hex!, 16);
+    return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '\ufffd' : String.fromCodePoint(code);
+  });
 }
 
 function localName(name: string): string {

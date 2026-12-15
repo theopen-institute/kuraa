@@ -124,8 +124,8 @@ fn answered(signer: &Mutex<Signer>, op: u8, f: &[&[u8]]) -> Result<Vec<u8>, Refu
             answer_of(OK, &[&s.sign(role, text(f[1])?, f[2])?])
         }
         op::OPEN => {
-            want(f, 2)?;
-            match s.open(text(f[0])?, f[1]) {
+            want(f, 3)?;
+            match s.open(text(f[0])?, f[1], text(f[2])?)? {
                 Some(plain) => answer_of(OK, &[&plain]),
                 None => yes_no(false),
             }

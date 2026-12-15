@@ -377,12 +377,22 @@ export interface Standing {
   managers: Set<string> | null;
   /** The person each device is (as its signing key's vouch says), where known: a person revokes their own keys (0071). */
   persons?: Map<string, string>;
+  /**
+   * The person each device's key is or was (who.ts, personOfKey: a key revoked or left behind is still whose it was), for
+   * a revocation it passes on: a device of the person's whose own key was revoked (by a thief holding the identity's key,
+   * say) still passes the person's word on, as who.ts counts it (ownWrapped); else that word reached only the devices
+   * that took it before (0792, A2).
+   */
+  once?: Map<string, string>;
   /** Now, as this device's clock says (ms). */
   now?: number;
 }
 
 /** What a device that may come back (0433) says of who it is now: the key it signs with, its vouch, its person's log. */
 const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
+
+/** Records whose word is wholly their makers' signatures, whoever passes them on: taken from a device out too (judge). */
+const OWN_WORD = new Set<RecordKind>(['key-event', 'vouch', 'xwing', 'policy']);
 
 /** Records whose word is in their own signatures, by people and keys, not in the device that made them (0072): taken from whoever passes them on. */
 export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'continues' || k === 'founded' || k === 'joined' || k === 'xwing';
@@ -397,13 +407,17 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   if (r.by === s.self) return 'take';
   // Where the workspace went on (0689), and who joined a claim (0753), is said by someone leaving it: taken however late
   // it comes; from someone taken out by another, not (0702, M15).
-  if (s.removed.has(r.by) && !(s.back?.has(r.by) && COMING_BACK.has(r.kind)) && !((r.kind === 'founded' || r.kind === 'joined') && s.left?.has(r.by))) return 'refuse';
+  // A person's key events and statements, and policy operations, are their makers' word in their own signatures, taken
+  // from anyone (selfProven): from a device out too (0792, A2), as from one never seen, which it can make itself be with a
+  // key of its own. Refused, they reached the devices that took them before it was out, and no others: an identity in
+  // dispute on some and not on others, an operation its revoker had seen counting on some alone.
+  if (s.removed.has(r.by) && !OWN_WORD.has(r.kind) && !(s.back?.has(r.by) && (COMING_BACK.has(r.kind) || r.kind === 'revoke-key')) && !((r.kind === 'founded' || r.kind === 'joined') && s.left?.has(r.by))) return 'refuse';
   if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no
   // one else may wrap their signature with commits of their own choosing. An admin's device too (0708), which may drop
   // any device with its commits as the cutoff already: so a revocation reaches a workspace where the person has no
   // other device in, and by the order alone for the policy (who.ts, ownWrapped).
-  if (r.kind === 'revoke-key') return s.persons?.get(r.by) === r.person || !!s.managers?.has(r.by) ? 'take' : 'wait';
+  if (r.kind === 'revoke-key') return s.persons?.get(r.by) === r.person || s.once?.get(r.by) === r.person || !!s.managers?.has(r.by) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   if (!s.members.has(r.by)) return 'wait';
   // The workspace's secret, invite links and their revocation (0099): a person's device's to say, not a server's (a

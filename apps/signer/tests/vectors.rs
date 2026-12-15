@@ -90,25 +90,29 @@ fn opens_what_was_sealed_to_its_box_key() {
     let (s, v) = held();
     let b = v["keys"]["box"]["publicKey"].as_str().unwrap();
     for o in v["opens"].as_array().unwrap() {
-        let opened = s.open(b, &bytes(&o["sealed"]));
+        let opened = s.open(b, &bytes(&o["sealed"]), "kuraa-settings-key").unwrap();
         assert_eq!(opened, o["plain"].as_str().map(|p| unhex(p).unwrap()));
     }
-    assert_eq!(s.open(&"00".repeat(32), &bytes(&v["opens"][0]["sealed"])), None);
+    assert_eq!(s.open(&"00".repeat(32), &bytes(&v["opens"][0]["sealed"]), "kuraa-settings-key").unwrap(), None);
 }
 
 #[test]
-fn opens_what_was_sealed_xwing_1_to_its_xwing_key_as_the_host_seals_it() {
+fn opens_what_was_sealed_xwing_2_to_its_xwing_key_for_its_purpose_as_the_host_seals_it() {
     let (s, v) = held();
     let x = v["keys"]["xwing"]["publicKey"].as_str().unwrap();
     for o in v["xwingOpens"].as_array().unwrap() {
-        assert_eq!(s.open(x, &bytes(&o["sealed"])), o["plain"].as_str().map(|p| unhex(p).unwrap()));
+        let purpose = o["purpose"].as_str().unwrap();
+        assert_eq!(s.open(x, &bytes(&o["sealed"]), purpose).unwrap(), o["plain"].as_str().map(|p| unhex(p).unwrap()), "{o}");
     }
-    // Sealed here: opened by the key alone; a byte changed, not at all.
-    let mut sealed = kuraa_signer::signer::xwing_seal(&unhex(x).unwrap(), b"to a device").unwrap();
-    assert_eq!(s.open(x, &sealed).as_deref(), Some(&b"to a device"[..]));
+    // Sealed here: opened by the key alone, for its purpose alone; a byte changed, not at all.
+    let mut sealed = kuraa_signer::signer::xwing_seal(&unhex(x).unwrap(), b"to a device", "kuraa-settings-key").unwrap();
+    assert_eq!(s.open(x, &sealed, "kuraa-settings-key").unwrap().as_deref(), Some(&b"to a device"[..]));
+    assert_eq!(s.open(x, &sealed, "kuraa-account-vault").unwrap(), None);
     let last = sealed.len() - 1;
     sealed[last] ^= 1;
-    assert_eq!(s.open(x, &sealed), None);
+    assert_eq!(s.open(x, &sealed, "kuraa-settings-key").unwrap(), None);
+    assert!(kuraa_signer::signer::xwing_seal(&unhex(x).unwrap(), b"x", "").is_err());
+    assert!(kuraa_signer::signer::xwing_seal(&unhex(x).unwrap(), b"x", "kuraa-settings-key\0").is_err());
     // Not its own public half: not held.
     let mut other = Signer::new();
     assert!(other.adopt(Kind::Xwing, &bytes(&v["keys"]["xwing"]["secretKey"]), Some(&[7u8; 1216])).is_err());
@@ -122,10 +126,33 @@ fn opens_and_seals_a_lockbox_to_an_xwing_key() {
     let x = v["keys"]["xwing"]["publicKey"].as_str().unwrap();
     let later = sp["later"]["id"].as_str().unwrap();
     assert!(!s.lockbox_open(x, &bytes(&sp["later"]["xwingLockbox"]), w, "elsewhere", later));
+    // Sealed for another epoch's lockbox (0802): opens as this one's for neither signer.
+    assert!(!s.lockbox_open(x, &bytes(&sp["later"]["xwingLockboxElsewhere"]), w, space, later));
     assert!(s.lockbox_open(x, &bytes(&sp["later"]["xwingLockbox"]), w, space, later));
     let again = s.lockbox_seal(later, x).unwrap();
     let (mut t, _) = held();
     assert!(t.lockbox_open(x, &again, w, space, later));
+    // Sealed `xwing-1` before 0802: opened still (TRANSITION).
+    let (mut u, _) = held();
+    assert!(u.lockbox_open(x, &bytes(&sp["later"]["xwingLockboxBefore"]), w, space, later));
+}
+
+#[test]
+fn gives_the_host_no_lockbox_s_key_whatever_it_asks_it_opened_as() {
+    let (mut s, v) = held();
+    let sp = &v["space"];
+    let x = v["keys"]["xwing"]["publicKey"].as_str().unwrap();
+    let b = v["keys"]["box"]["publicKey"].as_str().unwrap();
+    let later = sp["later"]["id"].as_str().unwrap();
+    let lockbox = bytes(&sp["later"]["xwingLockbox"]);
+    for purpose in ["kuraa-settings-key", "kuraa-server-device-vault", "kuraa-account-vault"] {
+        assert_eq!(s.open(x, &lockbox, purpose).unwrap(), None);
+    }
+    assert!(s.open(x, &lockbox, &format!("kuraa-lockbox:{later}")).is_err());
+    assert!(s.open(b, &bytes(&sp["later"]["lockbox"]), "kuraa-lockbox").is_err());
+    assert!(s.lockbox_open(b, &bytes(&sp["later"]["lockbox"]), sp["workspace"].as_str().unwrap(), sp["space"].as_str().unwrap(), later));
+    let sealed = s.lockbox_seal(later, x).unwrap();
+    assert_eq!(s.open(x, &sealed, "kuraa-settings-key").unwrap(), None);
 }
 
 #[test]
@@ -185,7 +212,10 @@ fn answers_asks_as_frames() {
     assert_eq!(refused[0], REFUSED);
     assert!(String::from_utf8_lossy(&refused[5..]).contains("signs no"));
     let b = v["keys"]["box"]["publicKey"].as_str().unwrap();
-    assert_eq!(answer(&s, &ask_of(op::OPEN, &[b.as_bytes(), &bytes(&v["opens"][1]["sealed"])]))[0], NO);
+    assert_eq!(answer(&s, &ask_of(op::OPEN, &[b.as_bytes(), &bytes(&v["opens"][1]["sealed"]), b"kuraa-settings-key"]))[0], NO);
+    // Opened for nothing the host is given: refused.
+    assert_eq!(answer(&s, &ask_of(op::OPEN, &[b.as_bytes(), &bytes(&v["opens"][0]["sealed"]), b"kuraa-lockbox"]))[0], REFUSED);
+    assert_eq!(answer(&s, &ask_of(op::OPEN, &[b.as_bytes(), &bytes(&v["opens"][0]["sealed"])]))[0], REFUSED);
     // Cut short, or unknown: refused, never a panic.
     assert_eq!(answer(&s, &[op::SIGN, 9, 0, 0])[0], REFUSED);
     assert_eq!(answer(&s, &[200])[0], REFUSED);

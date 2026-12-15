@@ -1,8 +1,9 @@
 // EPUBs, a shown type (0460): which files they are, and what their view lists, says and keeps.
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DOMParser as LinkedomParser } from 'linkedom';
 import { isShownType, shownTypeFor } from '@kuraa-writer/kernel';
 import { epubFile, epubIcon } from '../src/index.js';
-import { scrubbedCss } from '../src/view/book.js';
+import { CHAPTER_CSP, scrubbed, scrubbedCss } from '../src/view/book.js';
 import { bookStyles, contentsLines, isLocked, MAX_SIZE, MIN_SIZE, percentText, placeOf, stepSize } from '../src/view/where.js';
 
 describe('the EPUB format', () => {
@@ -103,5 +104,72 @@ describe('nothing fetched from outside a book', () => {
     expect(scrubbedCss('p { background: url(images/a.png) }')).toBe('p { background: url(images/a.png) }');
     expect(scrubbedCss('@import "https://example.org/x.css";\np {}')).toBe('\np {}');
     expect(scrubbedCss('@import url(https://example.org/x.css);p{}')).toBe('p{}');
+  });
+
+  it('empties them however they are written: escaped, without a space, in an image set (0792 A6)', () => {
+    expect(scrubbedCss('@import"https://example.org/x.css";p{}')).toBe('p{}');
+    expect(scrubbedCss('p { background: \\75rl(https://example.org/pixel.png) }')).toBe('p { background: url("") }');
+    expect(scrubbedCss('p { background: u\\rl(https://example.org/pixel.png) }')).toBe('p { background: url("") }');
+    expect(scrubbedCss('p { background: url(https\\3a //example.org/pixel.png) }')).toBe('p { background: url("") }');
+    expect(scrubbedCss('p { background: url("ht\\9 tps://example.org/pixel.png") }')).toBe('p { background: url("") }');
+    expect(scrubbedCss('p { background: image-set("https://example.org/a.png" 1x, "b.png" 2x) }')).toBe('p { background: url("") }');
+    expect(scrubbedCss("p { background: -webkit-image-set('//example.org/a.png' 1x) }")).toBe('p { background: url("") }');
+    expect(scrubbedCss('p { background: image-set(url(https://example.org/a.png) 1x) }')).toBe('p { background: image-set(url("") 1x) }');
+    // The book's own, and what loads nothing, as they were.
+    expect(scrubbedCss('p { background: image-set("a.png" 1x, url(blob:http://localhost/2) 2x) }')).toBe('p { background: image-set("a.png" 1x, url(blob:http://localhost/2) 2x) }');
+    expect(scrubbedCss('p { width: calc(var(--x) * 2); color: rgb(0 0 0); content: "\\201C" }')).toBe('p { width: calc(var(--x) * 2); color: rgb(0 0 0); content: "\\201C" }');
+  });
+});
+
+describe('nothing in a book runs', () => {
+  // As the page has them, linkedom's here (its documents written out by their toString).
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const before = { DOMParser: globals.DOMParser, XMLSerializer: globals.XMLSerializer };
+  beforeAll(() => {
+    globals.DOMParser = LinkedomParser;
+    globals.XMLSerializer = class {
+      serializeToString(d: { toString(): string }) {
+        return d.toString();
+      }
+    };
+  });
+  afterAll(() => Object.assign(globals, before));
+  const chapter = (head: string, body: string) => `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink"><head>${head}<title>T</title></head><body>${body}</body></html>`;
+
+  it('takes out what would run, however it is written, and gives the chapter a policy that lets nothing run', () => {
+    const out = scrubbed(chapter(
+      '<base href="https://example.org/"/><meta http-equiv="refresh" content="0;url=https://example.org/"/><script src="a.js"></script>',
+      [
+        '<p onclick="alert(1)" ONMOUSEOVER="alert(2)">Hello</p>',
+        '<a href="javascript:alert(3)">one</a><a href="java&#x09;script:alert(4)">two</a><a href=" &#x0A;JavaScript:alert(5)">three</a>',
+        '<iframe srcdoc="&lt;script&gt;alert(6)&lt;/script&gt;"></iframe>',
+        '<svg xmlns="http://www.w3.org/2000/svg"><a><set attributeName="href" to="javascript:alert(7)"/><animate attributeName="href" values="#a;javascript:alert(8)"/><text>x</text></a></svg>',
+        '<form action="javascript:alert(9)"><button formaction="javascript:alert(10)">go</button></form>',
+        '<img src="https://example.org/pixel.png" alt="p"/><img src="images/a.png" alt="a"/>',
+        '<a href="chapter2.xhtml">next</a><a href="https://example.org/">the web</a>',
+      ].join(''),
+    ), 'application/xhtml+xml');
+    expect(out).not.toMatch(/<script|<base|refresh|onclick|onmouseover|srcdoc|alert\(/i);
+    expect(out).not.toContain('https://example.org/pixel.png');
+    // The book's own, and a link to the web (followed only when clicked, outside the app), kept.
+    expect(out).toContain('images/a.png');
+    expect(out).toContain('href="chapter2.xhtml"');
+    expect(out).toContain('href="https://example.org/"');
+    expect(out).toContain('<p>Hello</p>');
+    // Its own policy first in its head.
+    const meta = /<head>(<meta [^>]*>)/.exec(out)?.[1] ?? '';
+    expect(meta).toContain('http-equiv="Content-Security-Policy"');
+    expect(meta).toContain(`content="${CHAPTER_CSP}"`);
+  });
+
+  it('scrubs a chapter that says its parser failed, rather than letting it through as it is', () => {
+    const out = scrubbed(chapter('', '<parsererror xmlns="http://www.w3.org/1999/xhtml">x</parsererror><script>alert(1)</script><p onclick="alert(2)">p</p>'), 'application/xhtml+xml');
+    expect(out).not.toMatch(/<script|onclick/);
+  });
+
+  it('gives no head to a chapter without one: every place in it stays where it was', () => {
+    const out = scrubbed('<html xmlns="http://www.w3.org/1999/xhtml"><body><p>p</p></body></html>', 'application/xhtml+xml');
+    expect(out).not.toContain('<head');
+    expect(out).toContain('<p>p</p>');
   });
 });

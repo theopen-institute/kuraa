@@ -2,7 +2,7 @@
 // it went), its branch deleted or its folder gone outside the app, or read by others now than it was opened for; what
 // a room held is never lost, but kept where it went, beside where it was, or in its space.
 import { basename, dirname } from 'node:path';
-import { rm } from 'node:fs/promises';
+import { lstat, rm } from 'node:fs/promises';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { isFolder, present, readNoFollow, writeAtomic } from './files.js';
 import { blobId } from './git.js';
@@ -144,21 +144,32 @@ export class RoomClosing {
     rec.dirty = rec.uncommitted = false;
     await this.port.unmarkWritten(rec);
     await this.port.removeUnsaved(rec.key);
-    this.host.log(`${rec.path} is gone with its folder: its room is closed${to ? `, what it held at ${to}` : ''}`);
+    this.host.log(`${rec.path} is gone (moved, or with its folder): its room is closed${to ? `, what it held at ${to}` : ''}`);
     this.closeGone(rec, to);
   }
 
-  /** Where a room's file went in another program, if that can be told: a file of its name, as the room last wrote it, in no commit. */
-  private async movedOutside(rec: RoomRecord): Promise<string | null> {
+  /**
+   * Where a room's file went in another program, if that can be told: a file in no commit, as the room last wrote it,
+   * of its name; else (renamed in the file browser, 0800) the one such file of another name. Only files of its size are read.
+   */
+  async movedOutside(rec: RoomRecord): Promise<string | null> {
     const name = basename(rec.path);
+    const size = Buffer.byteLength(rec.previous.text);
+    const others: string[] = [];
     for (const p of new Set(await this.host.git.files({ others: true }))) {
-      if (!p || p === rec.path || basename(p) !== name) continue;
+      if (!p || p === rec.path) continue;
+      const abs = this.host.resolvePath(p, { link: 'self' });
+      if ((await lstat(abs).catch(() => null))?.size !== size) continue;
       if (await this.host.git.has(`HEAD:${p}`)) continue;
       try {
-        if (blobId(await readNoFollow(this.host.resolvePath(p))) === rec.lastHash) return p;
-      } catch { /* gone, or not to be read */ }
+        if (blobId(await readNoFollow(abs)) !== rec.lastHash) continue;
+      } catch {
+        continue; // gone, or not to be read
+      }
+      if (basename(p) === name) return p;
+      others.push(p);
     }
-    return null;
+    return others.length === 1 ? others[0]! : null;
   }
 
   /**

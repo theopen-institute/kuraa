@@ -34,7 +34,8 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
   members in the five days before), four holes found on 13 December (0708). Property tests (fast-check) that play
   forks, rotations, revocations, recoveries and concurrent policy operations against each other, on several devices
   taking them in different orders, asserting that every device comes to the same people, keys and policy, and that
-  nothing revoked or cut signs or changes anything after its cut. Fix what they find.
+  nothing revoked or cut signs or changes anything after its cut. Fix what they find. *Done (identity-properties):
+  [0801](0801-the-identity-played-on-several-devices.md).*
   - **F1.** `peers/intake.ts:20-27, 183-189`: one cap of 50,000 records of who people are for the whole workspace
     (`PEOPLE_RECORDS_MOST`), no quota per maker, counted before the maker is shown to be in. A member or a stolen
     device can fill it; then every batch with a vouch, a new device's key or a key event throws `PeopleTooMany` on
@@ -43,10 +44,14 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
     taken. *Done (people-quota): [0793](0793-each-makers-share-of-records-of-who-people-are.md).*
 - **A3. Sealed spaces** (`peers/sealedPacks.ts`, 1,522 lines no test imports directly; `spaceKeyring.ts`,
   `spaceKeys.ts`, `workspaceSecret.ts`, `xwingNamed.ts`): what a carrier that is not a reader learns, keys after a
-  reader is removed, epochs on rejoin, a log replayed or cut short. Tests of `sealedPacks.ts` of its own.
+  reader is removed, epochs on rejoin, a log replayed or cut short. Tests of `sealedPacks.ts` of its own. *Done
+  (sealed-audit): a reader taken out had what their device wrote after still taken in; epochs made by the dozen left
+  every later one unread; what a carrier sees said in the wiki.*
   - **F2.** `xwing-1`'s associated data is the constant `kuraa-xwing-1` (`signerCore.ts:363`): binds neither the
     recipient nor the purpose. A sealing that binds both, the old one read until no device needs it (a TRANSITION).
+    *Done (sealed-audit): [0802](0802-sealed-to-a-device-for-what-it-is.md).*
   - **F3.** `spaceKeyring.ts:17`'s head comment says nothing seals with these keys yet: stale, in a file that matters.
+    *Done (sealed-audit).*
 - **A4. Server accounts and recovery** (`server/src/accounts.ts`, `vault.ts`, the account flows in `web.ts`,
   `host/src/account-routes.ts`): 3,833 lines changed in five days.
   - **F4.** `web.ts:281-300`: where the server keeps a recovery copy (`accounts.recovers`), a proven address alone adds
@@ -72,10 +77,23 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
     macOS, a handle-relative open on Windows), or writing by the workspace's real path with O_NOFOLLOW_ANY on macOS.*
 - **A6. The page as an attack surface:** one bearer token unlocks everything, code runs included.
   - **F7.** The desktop app sets `"csp": null` (`apps/tauri/src-tauri/tauri.conf.json:16`): a CSP of its own, at least
-    the page's.
+    the page's. *Done (page-surface): it covers only the app's own pages, which Tauri serves (the starting page, the
+    launcher, the closing and updates windows, the iPhone's starting page), each of which had a policy of its own in a
+    meta already; the hub's page, which the windows go to, is the hub's (`http://127.0.0.1`) and carries the web
+    client's. Its inline scripts let in by the hashes Tauri adds; styles left `'unsafe-inline'`, as the bridge puts a
+    `<style>` in. The desktop app's shell changes: the next release is a whole-app update (0223).*
   - Read the sanitizers member content passes through: EPUB chapters in a same-origin frame (`format-epub`), KaTeX
     through `innerHTML` (`text-editor/src/nodeviews.ts:55`), imported SVG (`drawing-check`), and any other `innerHTML`
-    or `v-html` of what a workspace holds.
+    or `v-html` of what a workspace holds. *Done (page-surface): an EPUB chapter that said `<parsererror>` was let
+    through unscrubbed, a `java&#9;script:` address, a frame's `srcdoc`, a `<base>` and an SVG `<set to="javascript:…">`
+    were kept (the page's policy still stopped them running), and a stylesheet's `\75rl(…)`, `@import"…"` and
+    `image-set("…")` fetched from the web: scrubbed, and each chapter with a head carries a policy of its own that lets
+    nothing run (a `blob:` frame takes the page's only where the browser follows CSP 3). The frame keeps the page's
+    origin: foliate-js lays it out through its document. A drawing's CSS escapes (`\75rl(https://…)`) passed the check:
+    read as CSS reads them. KaTeX (`trust: false`) found sound, a property test kept. A Zotero link attachment's address
+    is a link only where it is http(s). Mermaid (`securityLevel: 'strict'`, then the drawing check), DAGitty (DOM built
+    by its API), the preview (`sandbox=""`), PDF (pdf.js 6, no scripting, no eval), Office (pictures), release notes
+    (Markdown without HTML, https links) and the editor's links and images (`safeUrl`) found sound.*
 - **A7. Rooms and links from other devices.**
   - **F8.** `peers/rooms.ts:316-327` `takes()`: the maker of a room's feature edits is the origin the relaying link
     claims, so a writer can put annotations under another writer's name.

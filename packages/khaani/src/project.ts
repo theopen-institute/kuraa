@@ -113,7 +113,10 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   void codebook?.ready().then(() => (allCodes.value = codebook.codes()));
   void load();
   const stopMessage = ctx.onMessage(() => void load());
-  const stopChange = nav.onChange(() => void load());
+  // Not for one file edited alone (0834: a title typed, not yet the host's).
+  const stopChange = nav.onChange((file) => {
+    if (!file) void load();
+  });
   onBeforeUnmount(() => {
     stopMessage();
     stopChange();

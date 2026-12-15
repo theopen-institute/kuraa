@@ -302,8 +302,11 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
       if (!g) return;
       menu(passages.filter((x) => x.from < g.to && g.from < x.to), { left: rect.left, top: rect.top, bottom: rect.bottom });
     }),
-    // Others' codings come by git: read again when the host says files changed.
-    ctx.files.onChange(() => void load()),
+    // Others' codings come by git: read again when the host says files changed, not for one file edited alone here
+    // (0834: a title typed).
+    ctx.files.onChange((file) => {
+      if (!file) void load();
+    }),
   ];
   // The codebook changed (a code renamed, recoloured, merged): drawn again.
   codes.listeners.add(draw);

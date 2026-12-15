@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Device, thisDevice } from '../src/device.js';
 import { DeviceHub } from '../src/deviceHub.js';
 import { startHub, type RunningHub } from '../src/hub.js';
@@ -44,6 +44,22 @@ describe("the device's own state", () => {
     expect(other.tools.at(data)).not.toBe(store);
     await d.close();
     expect(d.tools.at(data)).not.toBe(store);
+  });
+
+  it('tells every listener on it of a credential changed, a feature’s of its own, and no one once closed', async () => {
+    const d = new Device();
+    const [any, cover, other] = [vi.fn(), vi.fn(), vi.fn()];
+    d.credentialChanges.on(any);
+    d.credentialChanges.onFeature('cover', cover);
+    new Device().credentialChanges.on(other);
+    d.credentialChanges.changed('features.cover/key');
+    d.credentialChanges.changed('online/github.com');
+    expect(any.mock.calls).toEqual([['features.cover/key'], ['online/github.com']]);
+    expect(cover).toHaveBeenCalledTimes(1);
+    expect(other).not.toHaveBeenCalled();
+    await d.close();
+    d.credentialChanges.changed('features.cover/key');
+    expect(any).toHaveBeenCalledTimes(2);
   });
 
   it('is closed by the device’s hubs once they have all stopped', async () => {

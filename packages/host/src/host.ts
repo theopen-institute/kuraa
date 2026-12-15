@@ -17,7 +17,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
-import { BACKUP_TOKENS, featureCredential, onCredentialChanged, onFeatureCredentialChanged, siteSignIn } from './credentialed.js';
+import { BACKUP_TOKENS, featureCredential, siteSignIn } from './credentialed.js';
 import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
@@ -714,7 +714,7 @@ export class Host implements HostPorts, HostServed {
       this.onRefsChanged(() => backups.changed());
       // A site's token given here, or taken from your other computers (0440): each backup there that it may let in
       // tried again at once, not at the next round.
-      this.stopTokenWatch = onCredentialChanged((name) => {
+      this.stopTokenWatch = this.device.credentialChanges.on((name) => {
         if (name.startsWith(`${BACKUP_TOKENS}/`)) void backups.retryFailed().catch(() => undefined);
       });
       backups.refresh();
@@ -2272,7 +2272,7 @@ export class Host implements HostPorts, HostServed {
       },
       deviceShelf: (id, maxBytes) => this.shelves.shelf(id, maxBytes),
       credential: (feature, name) => featureCredential(this, feature, name),
-      onCredentialsChange: (feature, fn) => onFeatureCredentialChanged(feature, fn),
+      onCredentialsChange: (feature, fn) => this.device.credentialChanges.onFeature(feature, fn),
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),

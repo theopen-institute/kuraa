@@ -101,7 +101,8 @@ import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import PaneDivider from './PaneDivider.vue';
 import NavDivider from './NavDivider.vue';
-import PaneGroup, { type PaneGroupApp } from './PaneGroup.vue';
+import PaneGroup from './PaneGroup.vue';
+import { makePaneApp } from './paneApp.js';
 import { usePaneViews } from './paneViews.js';
 import WindowRow from './WindowRow.vue';
 import { useWindowRow } from './windowRow.js';
@@ -526,8 +527,6 @@ const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;
-const overPanels = fh.overPanels;
-const footPanels = fh.footPanels;
 
 // The page alone (0120): asked by a component (composition mode); left by Escape, by leaving full screen, or when no
 // document is open (pageAlone.ts).
@@ -1554,23 +1553,17 @@ function paneStyle(group: string) {
   const r = placed.value.groups[group];
   return r ? { left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` } : { display: 'none' };
 }
-/** What a pane reads of the app, and does to it (PaneGroup.vue): read as it is drawn, so it follows the app as before. */
-const paneApp: PaneGroupApp = {
-  get ready() { return ready.value; },
-  get editingSettings() { return editingSettings.value; },
-  get api() { return api.value; },
-  get settings() { return settings.value; },
-  get workspace() { return workspace.value; },
-  get shell() { return props.shell; },
-  get shownDrawn() { return shownDrawn.value; },
-  get docMenu() { return docMenu.value; },
-  get features() { return features.value; },
-  get overPanels() { return overPanels.value; },
-  get footPanels() { return footPanels.value; },
-  get path() { return path.value; },
-  get openSync() { return openSync.value; },
-  drops,
+/** What a pane reads of the app, and does to it (PaneGroup.vue; paneApp.ts). */
+const paneApp = makePaneApp(shellState, {
+  shell: () => props.shell,
+  shownDrawn,
+  docMenu,
+  openSync,
+  narrow: oneAtATime,
   fh,
+  docs,
+  openSettingsAt,
+  drops,
   paneStyle,
   activateGroup,
   shownTabs,
@@ -1579,7 +1572,6 @@ const paneApp: PaneGroupApp = {
   tabMenu,
   paneMenu,
   splitPane,
-  get narrow() { return oneAtATime.value; },
   // ＋ in a pane's tabs (0352): a new document in a new tab there, as the sidebar's ＋ makes one; held, one chosen.
   newTab: (group) => {
     draftIn = group;
@@ -1599,15 +1591,7 @@ const paneApp: PaneGroupApp = {
   linkAct,
   showPage,
   fileAt,
-  documentOf: (group) => docs.of(group),
-  documentTick: (group) => docs.tick(group),
-  documentView: (group) => docs.view(group),
-  // Where no surface in use opens a document: at the component that would (its manifest names the point; 0613 §4.8).
-  editorSettings: () => {
-    const id = fh.documentSurfaceOffered.value;
-    openSettingsAt({ section: 'components', kind: 'features', ...(id ? { id } : {}) });
-  },
-};
+});
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
 // one, and of the workspace (its name, its id: 0379).

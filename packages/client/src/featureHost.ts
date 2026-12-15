@@ -9,7 +9,7 @@ import type { Format } from '@kuraa-writer/format-kit';
 import { computed, ref, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { KURAA_FILE_MARKS, SHELL_VIEWS, type Page, type CodeSession, type FileMark, type NavigationFile, type Elsewhere, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type FormatsService, type Room } from '@kuraa-writer/page-kit';
+import { KURAA_FILE_MARKS, type Page, type CodeSession, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type FormatsService, type Room } from '@kuraa-writer/page-kit';
 import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import type { KeyOwner } from './commands.js';
@@ -20,7 +20,7 @@ import { contributedTo, pointRefusals, providerFor, providersFor, slotProvided, 
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
 import type { DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
-import { readSurfaces, type Refusal } from './surfaces.js';
+import type { Refusal } from './surfaces.js';
 import { editorLayer } from './editorLayer.js';
 import { explain } from './errors.js';
 import { showHost } from '@kuraa-writer/feature-ui/queries';
@@ -35,6 +35,8 @@ import { useFeatureCommands } from './featureCommands.js';
 import { useFeatureStatus } from './featureStatus.js';
 import { SURFACE, usePanels } from './panels.js';
 import { useShownFrame } from './shownFrame.js';
+import { useFeatureNavigation } from './featureNavigation.js';
+export type { NavigationSlot } from './featureNavigation.js';
 
 
 export interface FeatureHostOptions {
@@ -484,28 +486,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   });
   const ownPoints = (id: string): FeaturePoints | undefined => manifestPoints.value.get(id);
 
-  // Navigation (0087; 0417 §2): a surface in the navigation region places it, views show the files. Until the host has
-  // said how features stand for the workspace (and with none open), the page parts that draw navigation or what it
-  // shows (`{ navigation: true }`) are used, as on by default, so the page does not start without them and then change.
-  const navFeatures = computed<ActiveFeature[]>(() => {
-    if (settled.value) return features.value;
-    const assumed: FeatureStatus[] = Object.values(clients())
-      .filter((f) => f.navigation)
-      .map((f) => {
-        const points = ownPoints(f.id);
-        return { id: f.id, label: f.id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: false, companions: [], me: null, ...(points ? { points } : {}) };
-      });
-    return activeFeatures(clients(), assumed, contexts);
-  });
-  /**
-   * What is started: the features in use, and until the host has said how features stand, the page parts that draw
-   * navigation or what it shows, as assumed (0417 §3: `{ navigation: true }`), whose contributions exist only while they
-   * run. A page part's started so is kept running once the host has said, where it is in use, and stopped where not.
-   */
-  const startable = computed((): ActiveFeature[] => {
-    if (settled.value) return features.value;
-    const ids = new Set(features.value.map((f) => f.feature.id));
-    return [...features.value, ...navFeatures.value.filter((f) => f.feature.navigation && !ids.has(f.feature.id))];
+  const { startable, navigationSurfaces, navigation, layoutFailed, layoutCouldNotDraw, fallback, views } = useFeatureNavigation({
+    settled, ready, features, clients, contexts, ownPoints, surfaces, chosen: () => chosenFor('navigation'),
   });
 
   // Page parts in use are started, and stopped when they go out of use or another workspace opens: their own close,
@@ -544,39 +526,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
     activated.clear();
     failedToStart.clear();
   }
-  /** The surfaces in the navigation region (0417 §2), in the order features are listed: the navigation slot's candidates. */
-  const navigationSurfaces = computed((): NavigationSlot[] => {
-    const placed = settled.value ? surfaces.value : readSurfaces(navFeatures.value).surfaces;
-    return navFeatures.value.flatMap((f): NavigationSlot[] => placed
-      .filter((x) => x.active === f && x.surface.place.region === 'navigation')
-      .map((x) => ({ active: f, key: `surface:${x.surface.id}`, id: x.surface.id, surface: x.surface })));
-  });
-  /**
-   * Navigation in use (0087; 0417 §2, §7: the navigation region, a slot): the surface this device chose (Settings › This
-   * device), else the first, among the features' surfaces in the navigation region. Its key: `surface:<id>`.
-   */
-  const navigation = computed((): NavigationSlot | null => {
-    const slots = navigationSurfaces.value;
-    const chosen = chosenFor('navigation');
-    return slots.find((x) => x.id === chosen) ?? slots[0] ?? null;
-  });
-  /** The navigation that could not draw itself (its key), if one could not (0189): taken as none. */
-  const layoutFailed = ref<string | null>(null);
-  /** Navigation's mount threw: navigation is the core's menu, as with none, rather than an empty column. */
-  function layoutCouldNotDraw(key: string) {
-    layoutFailed.value = key;
-  }
-  /**
-   * No surface gives navigation (or the one there is could not draw itself, or says it is not navigation, a bar of its
-   * own): the core's own menu at the upper left. A surface in the navigation region gives it (it offers the workspaces
-   * and Settings).
-   */
-  const fallback = computed(() => {
-    const n = navigation.value;
-    return !n || n.surface.navigation === false || layoutFailed.value === n.key;
-  });
-  /** The views of the files (`shell.views`, 0424), for whichever navigation is in place: the shell keeps their keys. */
-  const views = computed(() => (ready.value ? contributedTo(navFeatures.value, SHELL_VIEWS).map(({ active, value: view }) => ({ active, view })) : []));
   /**
    * The slots as Settings offers them (0417 §7), each with what may fill it: a page's provider, the features in use that
    * fill it; a host's one-answer point, the features on whose manifests name it (the host asks them); the folder's text,
@@ -655,14 +604,5 @@ interface ManifestPoints {
   may?: readonly string[];
 }
 
-/** What gives navigation (0417 §2): a surface in the navigation region. */
-export interface NavigationSlot {
-  active: ActiveFeature;
-  /** `surface:<id>`. */
-  key: string;
-  /** The surface's id: what this person's choice names. */
-  id: string;
-  surface: Surface;
-}
 
 export type FeatureHost = ReturnType<typeof useFeatureHost>;

@@ -2,14 +2,15 @@
 // written. FORMAT_API_VERSION and _MINOR and BLOCK_API_VERSION and _MINOR are read from here; what each minor added
 // is said beside its constant; each member added within a major is marked `@since`, bare (`@since 3.2`) for
 // kuraa.format, `@since kuraa.block 1.1` for a block renderer's (kuraa-component check reads them, 0403 step 6). Plain
-// data, nothing imported.
+// data, nothing imported but the kernel's version of a point.
 //
 // Beside each version, the point's kind (0468): a contribution point or a service point. A contribution point whose
 // owner passes what it gathers on to other components, through a service point or a frame of its own, is a provider
 // contract, and says what passes it on ("passed on by …").
 
-/** A point's version, as people and manifests write it: '3.2'. */
-export type PointVersion = `${number}.${number}`;
+// A point's version, and it as numbers: the kernel's, one for every kit (0792 R7).
+import { versionParts, type PointVersion } from '@kuraa-writer/kernel/points';
+export { versionParts, type PointVersion };
 
 /** format-kit's points, by id. */
 export const POINTS = Object.freeze({
@@ -48,10 +49,3 @@ export const POINTS = Object.freeze({
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
  */
 export const SERVED = Object.freeze({} as const satisfies { readonly [id: string]: readonly PointVersion[] });
-
-/** A point's version as numbers: '3.2' → { major: 3, minor: 2 }. */
-export function versionParts(version: PointVersion): { major: number; minor: number } {
-  const at = /^(\d+)\.(\d+)$/.exec(version);
-  if (!at) throw new Error(`"${version}" is not a point's version (major.minor)`);
-  return { major: Number(at[1]), minor: Number(at[2]) };
-}

@@ -98,18 +98,26 @@ export class HubNodes {
   }
 
   /**
-   * The workspaces this hub syncs, each by its own ID: whose meeting places its devices wait at (0819), for anyone in one
-   * who has only their recovery key and a link to it.
+   * The meeting places this hub's devices wait at (0819): in each workspace it syncs, one for each person in it whose log
+   * names a backup key now, not in dispute, for that person with only their recovery key and a link to the workspace.
+   * None for someone taken out or gone.
    */
-  async meetingPlaces(): Promise<string[]> {
+  async meetingPlaces(): Promise<{ workspace: string; backup: string }[]> {
     await this.p.opened();
-    const out = new Set<string>();
+    const { backupNamed } = await import('./peers/backupKey.js');
+    const out = new Map<string, { workspace: string; backup: string }>();
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
       if (!node || e.removedAt || !node.ws.secret) continue;
-      out.add(node.ws.id);
+      const { policy } = await node.policy();
+      for (const p of await node.identity.people().catch(() => [])) {
+        if (!policy.role(p.key)) continue;
+        const state = await node.identity.identityState(p.key).catch(() => null);
+        const backup = state && !state.disputed ? backupNamed(state.events) : null;
+        if (backup) out.set(`${node.ws.id}\0${backup}`, { workspace: node.ws.id, backup });
+      }
     }
-    return [...out];
+    return [...out.values()];
   }
 
   /**

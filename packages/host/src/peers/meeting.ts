@@ -17,11 +17,12 @@
 // - What is found is checked by the device asking it: the log must be the identity the recovery key is for, whole and not in
 //   dispute, and it must name this backup key now. Nothing a server says is believed beyond that. Its workspaces are copied
 //   as any are, by their own devices' word.
-// - A workspace has a meeting place too (0819): made from its ID, which an invite link carries, and every device in it
-//   waits there, a member's as a server's. It answers the holder of the backup key of someone in that workspace, in the
-//   same way, with their log and the workspaces of theirs it holds (`member` where it is no server). So a device given a
-//   link by someone you work with finds you where no server of yours answers: the one process, pushed (your servers,
-//   found from the key or by their address) or pulled (a link handed to you).
+// - Each person in a workspace has a meeting place there too (0819): made from the workspace's ID, which an invite link
+//   carries, and their backup key, and every device in the workspace waits at it, a member's as a server's. It answers
+//   the holder of that backup key in the same way, with their log and the workspaces of theirs it holds (`member` where
+//   it is no server). So a device given a link by someone you work with finds you where no server of yours answers: the
+//   one process, pushed (your servers, found from the key or by their address) or pulled (a link handed to you). A link
+//   alone finds no one there: whoever looks must know a backup key of someone in it too.
 import c from 'compact-encoding';
 import HyperDHT, { type KeyPair, type NoiseSocket } from 'hyperdht';
 import Protomux from 'protomux';
@@ -58,11 +59,12 @@ export function meetingTopic(backup: string): Buffer {
 }
 
 /**
- * Where the devices of a workspace (its ID, hex) wait for its people (0819): its meeting place on the DHT, found by
- * anyone given a link to it, answering only the holder of a backup key of someone in it.
+ * Where the devices of a workspace (its ID) wait for one of its people, by the backup key (hex) their log names now
+ * (0819): their meeting place there on the DHT, found by the holder of that key given a link to the workspace. Made from
+ * both, so that a link alone (forwarded, or kept by someone since taken out) shows no one which devices wait there.
  */
-export function meetingPlaceOf(workspace: string): Buffer {
-  return hashing('sha256').update(`${MEETING_PROTOCOL}\0workspace\0`).update(workspace).digest();
+export function meetingPlaceOf(workspace: string, backup: string): Buffer {
+  return hashing('sha256').update(`${MEETING_PROTOCOL}\0workspace\0`).update(workspace).update('\0').update(Buffer.from(backup, 'hex')).digest();
 }
 
 /** The key pair a server waits under at the meeting point: made from its signing key's secret, the same at each start. */
@@ -133,8 +135,8 @@ export interface MeetingListenOptions {
   keyPair: KeyPair;
   /** The backup keys (hex) of the people it waits for: each one's topic announced. */
   backups: () => Promise<string[]>;
-  /** The workspaces (their IDs) whose meeting places it waits at too (0819): each announced. */
-  places?: () => Promise<string[]>;
+  /** The workspaces (their IDs) whose meeting places it waits at too, each for a backup key of someone in it (0819). */
+  places?: () => Promise<{ workspace: string; backup: string }[]>;
   /** What to say to the holder of a backup key, or null where the server has nothing for it. */
   answer: (backup: string) => Promise<MeetingAnswer | null>;
   log?: (m: string) => void;
@@ -200,7 +202,7 @@ export async function listenAtMeeting(o: MeetingListenOptions): Promise<MeetingP
   const announce = async () => {
     const topics = [
       ...(await o.backups().catch(() => [])).filter(isHexKey).map(meetingTopic),
-      ...(await (o.places?.() ?? Promise.resolve([])).catch(() => [] as string[])).map(meetingPlaceOf),
+      ...(await (o.places?.() ?? Promise.resolve([])).catch(() => [] as { workspace: string; backup: string }[])).filter((p) => isHexKey(p.backup)).map((p) => meetingPlaceOf(p.workspace, p.backup)),
     ];
     const now = new Set(topics.map((t) => t.toString('hex')));
     await Promise.all([...now].map((t) => dht.announce(Buffer.from(t, 'hex'), o.keyPair).finished().catch((e: Error) => o.log?.(`meeting point: not announced (${e.message})`))));
@@ -298,7 +300,7 @@ export async function askMeetingPoint(id: string, recovery: { secretKey: Buffer 
   try {
     const asking = new Set<Promise<void>>();
     const seen = new Set<string>();
-    const lookup = dht.lookup(o.workspace !== undefined ? meetingPlaceOf(o.workspace) : meetingTopic(backup));
+    const lookup = dht.lookup(o.workspace !== undefined ? meetingPlaceOf(o.workspace, backup) : meetingTopic(backup));
     const stop = setTimeout(() => lookup.destroy(), Math.max(0, until - Date.now()));
     stop.unref?.();
     try {

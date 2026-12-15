@@ -1385,8 +1385,8 @@ export class Hub implements HubServed {
     return this.nodes.backupXwingOf(person, backup);
   }
 
-  /** The workspaces it syncs, by their own IDs: whose meeting places a server waits at too (0819; hub-nodes.ts). */
-  meetingPlaces(): Promise<string[]> {
+  /** The meeting places of the workspaces it syncs, one for each person in each: a server waits at them too (0819; hub-nodes.ts). */
+  meetingPlaces(): Promise<{ workspace: string; backup: string }[]> {
     return this.nodes.meetingPlaces();
   }
 

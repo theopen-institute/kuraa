@@ -31,11 +31,16 @@ each workspace as yourself, one of your devices, since you are still in it.
    - **Pushed**: your servers, found by the key alone at your backup key's meeting point, or one named by its address.
    - **Pulled**: a link handed to you by someone in one of your workspaces. Its workspace's meeting place is asked, and
      your backup key's too, together.
-2. **A workspace has a meeting place**, made from its ID (`meetingPlaceOf`), which every invite link carries. Every
-   device that syncs a workspace waits there: a person's hub for the workspaces it holds, and a server for the
-   workspaces it holds as well as at its people's backup keys. The link is used for nothing else: proving the backup key
-   is what lets anyone answer, so it grants nothing new, and any link to the workspace does, even one used up or
-   expired. Workspace IDs are no secret from anyone given a link; what waits at the place answers no one else.
+2. **Each person in a workspace has a meeting place there**, made from the workspace's ID, which every invite link
+   carries, and the backup key their log names now (`meetingPlaceOf`). Every device that syncs a workspace waits at each
+   of its people's places: a person's hub for the workspaces it holds, and a server for the workspaces it holds as well
+   as at its people's backup keys. The link is used for nothing else: proving the backup key is what lets anyone
+   answer, so it grants nothing new, and any link to the workspace does, even one used up or expired. Made from both,
+   not from the ID alone, so that a link by itself (forwarded, or kept by someone since taken out) finds no device and
+   shows no one which devices wait there or where they are: to find one, you must know a backup key of someone in the
+   workspace too, which only their recovery key and the workspace's own records give. It costs one announcement on the
+   DHT for each person in each workspace a device holds, made again as people come and as backup keys change (looked
+   at every minute).
 3. **A member's device answers** the holder of the backup key of someone in a workspace it holds: that person's log
    (the longest the workspaces there know), and each workspace there that they are in now, as a device of theirs copies
    it from this one. Not their settings, which only a server device of theirs keeps. It answers no one taken out of a
@@ -57,8 +62,9 @@ each workspace as yourself, one of your devices, since you are still in it.
 1. **The meeting place and its answer**: `meetingPlaceOf`, `listenAtMeeting`'s `places`, `askMeetingPoint`'s
    `workspace`, `Met.member`, `together`'s `members` (meeting.ts). *Built.*
 2. **A hub's devices wait at their workspaces' places** (hub-meeting.ts): started once the hub syncs a workspace, on the
-   network its workspaces use, under a key pair made anew at each start; looked at again as a workspace opens and every
-   minute (one that begins to sync waits within a minute); answering from `HubNodes.meetingFor`. A server waits at its
+   network its workspaces use, under a key pair made anew at each start, at one place for each person in each; looked at
+   again as a workspace opens and every minute (one that begins to sync, a person come in or a backup key named waits
+   within a minute); answering from `HubNodes.meetingFor`. A server waits at its
    workspaces' places on its own meeting point, and answers someone in one who is not one of its people from the same.
    *Built.*
 3. **The door takes a link** (`findByRecoveryKey`: a `kuraa-invite:` code asks the workspace's place and your backup

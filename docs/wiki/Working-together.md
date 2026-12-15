@@ -308,8 +308,8 @@ it (or the one whose address you give), shows your identity, your servers, your 
 and **Recover** recovers it there; your settings and your workspaces then come as on any computer of yours, copied from
 those servers, your sealed spaces opened with the key ([0806](../decisions/0806-the-recovery-key-opens-and-finds.md)).
 With no server of yours, an invite link to one of your workspaces from someone in it does the same in *Where to look*:
-every device in a workspace waits at a meeting place made from its ID, and answers the recovery key's holder of anyone
-in it with their identity and the workspaces there they are in, so you come back as yourself, still in them, with no one
+every device in a workspace waits for each person in it at a meeting place made from the workspace's ID and that
+person's recovery key (so a link alone finds no one), and answers the recovery key's holder with their identity and the workspaces there they are in, so you come back as yourself, still in them, with no one
 letting you in again; that person's device must be on, with Kuraa open. Only your servers give back your settings
 ([0819](../decisions/0819-one-recovery-pushed-or-pulled.md)).
 It lists every key your identity vouched for, with when, ticking

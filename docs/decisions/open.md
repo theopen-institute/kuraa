@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-281 not decided and 380 left for later, in 311 records.
+279 not decided and 380 left for later, in 311 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 45
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
-- [How Kuraa is made](#how-kuraa-is-made): 39
+- [How Kuraa is made](#how-kuraa-is-made): 37
 
 ## Writing in the editor
 
@@ -2295,11 +2295,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Windows signing: by SignPath Foundation's free programme for open-source projects, which this licence makes Kuraa eligible for (0140's open item).
 
 ### [0831](0831-what-the-core-audit-of-15-december-found.md) What the core audit of 15 December found
-
-*Not decided* ([Not decided](0831-what-the-core-audit-of-15-december-found.md#not-decided)):
-
-- Your account's passkey routes (`account-routes.ts`: `/api/person/account/passkeys`, `…/link`, `…/remove`, `…/email-passkeys`) were never behind `managePerson`, and R4 kept them so: where a host does not manage its…
-- Whether the client's `checkShared` becomes a query (R9b left it): as one, a workspace opened again shows its last answer at once, where now a document stays read-only until it is asked again.
 
 *Later* ([Later](0831-what-the-core-audit-of-15-december-found.md#later)):
 

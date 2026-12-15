@@ -1,6 +1,7 @@
 // The host's HTTP API's answers and requests, as the client reads and sends them (api.ts's).
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { Theme } from '@kuraa-writer/theme-kit';
+import type { PairingOffer, PairingState } from '@kuraa-writer/core-routes';
 
 /** Your settings as the hub keeps them (0205): each absent where never set. */
 export interface YouSettings {
@@ -91,9 +92,6 @@ export interface SyncTargetInfo {
 }
 
 
-/** A pairing code shown (0171): waiting for the other computer, or how it ended. */
-export type PairingState = 'waiting' | 'paired' | 'expired' | 'refused' | 'cancelled';
-export interface PairingOffer { id: string; code: string; expires: number }
 /** Where a pairing code comes from and is watched: for an invite link, or your identity. */
 export interface PairingSource {
   start(): Promise<PairingOffer>;

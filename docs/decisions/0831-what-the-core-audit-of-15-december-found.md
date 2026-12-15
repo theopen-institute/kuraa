@@ -197,7 +197,7 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   each workspace's node and read by its Health; the setting an object (`PastVersionsSetting`) each hub's own, made from
   its person's settings, given to its workspaces' hosts and nodes, those joining or copying and your settings' host,
   not the `Device`'s, which every person's hub on the device shares; a test with two people's hubs in one process.*
-- R10c: `HubOwn`'s six forwards to `HubPerson` (your identity's routes) as a part of the hub of their own.
+- R10c: `HubOwn`'s six forwards to `HubPerson` (your identity's routes) as a part of the hub of their own. *Done (worktree-hub-person): `HubParts.person`, the view of `HubPerson` your identity's routes call; `HubOwn` keeps none of them.*
 - R10e: the core's routes still written out (your identity, accounts, pairing, credentials, tools, renders, features,
   outside links, drawings, themes, styles, languages, companions; the hub's and the formats'), declared in
   `@kuraa-writer/core-routes` with `apiTypes.ts`'s types for them; then one error shape (`ApiError`, `RouteError`).

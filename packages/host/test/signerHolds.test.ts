@@ -122,7 +122,7 @@ describe('this device’s keys held by the app’s signer (0743, step 2)', () =>
     expect(onFile(boxFile()).keyStore).toBe(`people/ada/box/${hex(box.publicKey)}`);
     const sealed = Buffer.alloc(5 + sodium.crypto_box_SEALBYTES);
     sodium.crypto_box_seal(sealed, Buffer.from('hello'), box.publicKey);
-    expect(openSealed(box, sealed)?.toString()).toBe('hello');
+    expect(openSealed(box, sealed, 'kuraa-settings-key')?.toString()).toBe('hello');
     // Asked again: the same, the store not asked again; nothing asked of it by `get`.
     expect(hex((await signingKey()).publicKey)).toBe(hex(signing.publicKey));
     expect(hex((await boxKeys()).publicKey)).toBe(hex(box.publicKey));
@@ -136,20 +136,20 @@ describe('this device’s keys held by the app’s signer (0743, step 2)', () =>
     expect(x.publicKey.length).toBe(1216);
     const name = `people/ada/xwing/${hex(x.publicKey).slice(0, 64)}`;
     expect(onFile(xwingFile())).toEqual({ publicKey: hex(x.publicKey), keyStore: name, format: 1 });
-    expect(openSealed(x, xwingSeal(x.publicKey, Buffer.from('hello')))?.toString()).toBe('hello');
+    expect(openSealed(x, xwingSeal(x.publicKey, Buffer.from('hello'), 'kuraa-settings-key'), 'kuraa-settings-key')?.toString()).toBe('hello');
     // Asked again, and after the signer let go of it: the same key, read from the store.
     expect(hex((await xwingKeys()).publicKey)).toBe(hex(x.publicKey));
     forgetHeld('');
     signer().forget('xwing', hex(x.publicKey));
     expect(hex((await xwingKeys()).publicKey)).toBe(hex(x.publicKey));
-    expect(openSealed(x, xwingSeal(x.publicKey, Buffer.from('again')))?.toString()).toBe('again');
+    expect(openSealed(x, xwingSeal(x.publicKey, Buffer.from('again'), 'kuraa-settings-key'), 'kuraa-settings-key')?.toString()).toBe('again');
     expect(app.asked).toEqual(['make people/ada/xwing/', `hold ${name}`]);
     // A store before 1.3 (the iPhone's): not asked to make one; kept as box keys were before the signer, and held.
     rmSync(xwingFile());
     forgetHeld('');
     useKeyStore(app.store, () => undefined, false);
     const y = await xwingKeys();
-    expect(openSealed(y, xwingSeal(y.publicKey, Buffer.from('there')))?.toString()).toBe('there');
+    expect(openSealed(y, xwingSeal(y.publicKey, Buffer.from('there'), 'kuraa-settings-key'), 'kuraa-settings-key')?.toString()).toBe('there');
     expect(app.asked.filter((a) => a.startsWith('make'))).toEqual(['make people/ada/xwing/']);
   });
 

@@ -34,7 +34,8 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
   members in the five days before), four holes found on 13 December (0708). Property tests (fast-check) that play
   forks, rotations, revocations, recoveries and concurrent policy operations against each other, on several devices
   taking them in different orders, asserting that every device comes to the same people, keys and policy, and that
-  nothing revoked or cut signs or changes anything after its cut. Fix what they find.
+  nothing revoked or cut signs or changes anything after its cut. Fix what they find. *Done (identity-properties):
+  [0801](0801-the-identity-played-on-several-devices.md).*
   - **F1.** `peers/intake.ts:20-27, 183-189`: one cap of 50,000 records of who people are for the whole workspace
     (`PEOPLE_RECORDS_MOST`), no quota per maker, counted before the maker is shown to be in. A member or a stolen
     device can fill it; then every batch with a vouch, a new device's key or a key event throws `PeopleTooMany` on
@@ -43,10 +44,14 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
     taken. *Done (people-quota): [0793](0793-each-makers-share-of-records-of-who-people-are.md).*
 - **A3. Sealed spaces** (`peers/sealedPacks.ts`, 1,522 lines no test imports directly; `spaceKeyring.ts`,
   `spaceKeys.ts`, `workspaceSecret.ts`, `xwingNamed.ts`): what a carrier that is not a reader learns, keys after a
-  reader is removed, epochs on rejoin, a log replayed or cut short. Tests of `sealedPacks.ts` of its own.
+  reader is removed, epochs on rejoin, a log replayed or cut short. Tests of `sealedPacks.ts` of its own. *Done
+  (sealed-audit): a reader taken out had what their device wrote after still taken in; epochs made by the dozen left
+  every later one unread; what a carrier sees said in the wiki.*
   - **F2.** `xwing-1`'s associated data is the constant `kuraa-xwing-1` (`signerCore.ts:363`): binds neither the
     recipient nor the purpose. A sealing that binds both, the old one read until no device needs it (a TRANSITION).
+    *Done (sealed-audit): [0802](0802-sealed-to-a-device-for-what-it-is.md).*
   - **F3.** `spaceKeyring.ts:17`'s head comment says nothing seals with these keys yet: stale, in a file that matters.
+    *Done (sealed-audit).*
 - **A4. Server accounts and recovery** (`server/src/accounts.ts`, `vault.ts`, the account flows in `web.ts`,
   `host/src/account-routes.ts`): 3,833 lines changed in five days.
   - **F4.** `web.ts:281-300`: where the server keeps a recovery copy (`accounts.recovers`), a proven address alone adds

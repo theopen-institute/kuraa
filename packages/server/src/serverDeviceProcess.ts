@@ -564,7 +564,7 @@ class DeviceSide {
         try {
           devices = {};
           for (const [box, key] of await this.hub.hub.sealsOf(s.person)) {
-            if (/^[0-9a-f]{64}$/.test(box) && /^([0-9a-f]{64}|[0-9a-f]{2432})$/.test(key)) devices[box] = sealToKey(key, vault);
+            if (/^[0-9a-f]{64}$/.test(box) && /^([0-9a-f]{64}|[0-9a-f]{2432})$/.test(key)) devices[box] = sealToKey(key, vault, 'kuraa-server-device-vault');
           }
         } catch (e) {
           devices = null;

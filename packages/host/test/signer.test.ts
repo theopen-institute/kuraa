@@ -54,10 +54,10 @@ describe('the signer (0742, step 1): a key signs only what its role says', () =>
     sodium.crypto_box_keypair(pk, sk);
     const sealed = Buffer.alloc(5 + sodium.crypto_box_SEALBYTES);
     sodium.crypto_box_seal(sealed, Buffer.from('hello'), pk);
-    expect(openSealed({ publicKey: pk, secretKey: sk }, sealed)?.toString()).toBe('hello');
+    expect(openSealed({ publicKey: pk, secretKey: sk }, sealed, 'kuraa-settings-key')?.toString()).toBe('hello');
     sealed.writeUInt8(sealed.readUInt8(sealed.length - 1) ^ 1, sealed.length - 1);
-    expect(openSealed({ publicKey: pk, secretKey: sk }, sealed)).toBeNull();
-    expect(openSealed({ publicKey: pk, secretKey: sk }, Buffer.alloc(3))).toBeNull();
+    expect(openSealed({ publicKey: pk, secretKey: sk }, sealed, 'kuraa-settings-key')).toBeNull();
+    expect(openSealed({ publicKey: pk, secretKey: sk }, Buffer.alloc(3), 'kuraa-settings-key')).toBeNull();
   });
 
   it('names a key by its public half: one it does not hold, it signs with for no one', () => {

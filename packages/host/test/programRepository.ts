@@ -6,12 +6,12 @@
 // tests' measure of libgit2, which answers as git does (repository-libgit.test.ts).
 import { execFileSync } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { randomBytes } from '../src/crypto.js';
-import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { Git, killGroup, LITERAL_PATHS } from '../src/git.js';
+import { killGroup } from '../src/git.js';
+import { LITERAL_PATHS, TestGit } from './testGit.js';
 import type { Program } from '../src/programs.js';
 import {
   parseCommit, type Change, type Commit, type CommitFiles, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Ref,
@@ -76,7 +76,7 @@ class ObjectReader {
   private waiting: { name: string; done(v: { type: string; data: Buffer } | null): void; fail(e: Error): void }[] = [];
   private buf: Buffer = Buffer.alloc(0);
 
-  constructor(private readonly git: Git) {}
+  constructor(private readonly git: TestGit) {}
 
   read(names: string[]): Promise<({ type: string; data: Buffer } | null)[]> {
     if (!names.length) return Promise.resolve([]);
@@ -151,7 +151,7 @@ export class ProgramRepository implements Repository {
   /** What the host's program does (fetching, pushing, serving, tidying), as it does it. */
   private readonly program: GitProgram;
 
-  constructor(readonly git: Git) {
+  constructor(readonly git: TestGit) {
     this.reader = new ObjectReader(git);
     this.program = new GitProgram(git);
   }
@@ -162,7 +162,7 @@ export class ProgramRepository implements Repository {
 
   /** A repository at `dir`, its commits by these (GIT_AUTHOR_NAME and the like). */
   static at(dir: string, env: Record<string, string> = {}): ProgramRepository {
-    return new ProgramRepository(new Git(dir, env));
+    return new ProgramRepository(new TestGit(dir, env));
   }
 
   // —— Where it is, and making one ——
@@ -349,6 +349,12 @@ export class ProgramRepository implements Repository {
 
   async has(rev: string): Promise<boolean> {
     return (await this.git.run(['cat-file', '-e', rev], { allowFail: true, env: LITERAL_PATHS })).code === 0;
+  }
+
+  async missing(oids: string[]): Promise<string[]> {
+    if (!oids.length) return [];
+    const out = await this.git.out(['cat-file', '--batch-check=%(objectname)'], { input: `${oids.join('\n')}\n` });
+    return out.split('\n').filter((l) => l.endsWith(' missing')).map((l) => l.split(' ')[0]!);
   }
 
   async fileAt(rev: string, path: string): Promise<Buffer | null> {
@@ -798,9 +804,10 @@ export class ProgramRepository implements Repository {
     return quarantineOf(this, (dir) => ProgramRepository.at(dir));
   }
 
-  async unpack(packFile: string): Promise<void> {
-    // Its delta bases all in it (a thin one's written into it as it was taken): unpack-objects needs nothing else.
-    await this.git.run(['unpack-objects', '-q'], { input: await readFile(packFile) });
+  async unpack(ids: string[], from: Repository): Promise<void> {
+    // By git's own: packed again from the quarantine, whole, and unpacked here.
+    const pack = execFileSync('git', ['--git-dir', await from.gitDir(), 'pack-objects', '--stdout', '-q'], { input: `${ids.join('\n')}\n`, maxBuffer: 1 << 30 });
+    await this.git.run(['unpack-objects', '-q'], { input: pack });
   }
 
   tidy(): Promise<boolean> {
@@ -814,13 +821,10 @@ export class ProgramRepository implements Repository {
     return dropObjects({
       objects,
       drop: new Set(ids),
-      build: (some) => execFileSync('git', ['pack-objects', '--stdout', '-q'], { cwd: dir, input: `${some.join('\n')}\n`, maxBuffer: 1 << 30 }),
-      take: (pack) => void execFileSync('git', ['index-pack', '--stdin'], { cwd: dir, input: pack }),
+      write: (some) => some.length
+        ? `pack-${execFileSync('git', ['pack-objects', '-q', join(objects, 'pack', 'pack')], { cwd: dir, input: `${some.join('\n')}\n`, encoding: 'utf8' }).trim()}`
+        : null,
     }).dropped;
-  }
-
-  serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {
-    return this.program.serveFetch(stream, o);
   }
 
   serveHttp(env: Record<string, string>, o: { hooks: string }): Served {

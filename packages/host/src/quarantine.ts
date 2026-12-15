@@ -10,26 +10,12 @@
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { letGoOfFiles, whenLetGo } from './heldFiles.js';
+import { durable } from './housekeeping.js';
+import { packIndexIds } from './pack-index.js';
 import type { Quarantine, Repository } from './repository.js';
 
 /** Fewer objects than this in a pack: kept loose (git's fetch.unpackLimit, by default). */
 export const UNPACK_BELOW = 100;
-
-/** A pack index's object ids (version 2, as git and libgit2 write, or 1); `what` names it where it is of another version. */
-export function packIndex(idx: Buffer, idBytes = 20, what = 'a pack'): string[] {
-  const v2 = idx.length >= 8 && idx.readUInt32BE(0) === 0xff744f63;
-  if (v2 && idx.readUInt32BE(4) !== 2) throw new Error(`${what}: a pack index of version ${idx.readUInt32BE(4)}`);
-  const fanout = v2 ? 8 : 0;
-  const count = idx.readUInt32BE(fanout + 255 * 4);
-  const ids: string[] = [];
-  const start = fanout + 256 * 4;
-  // Version 2: the ids one after another; version 1: each after its offset (four bytes).
-  for (let i = 0; i < count; i++) {
-    const at = v2 ? start + i * idBytes : start + i * (4 + idBytes) + 4;
-    ids.push(idx.toString('hex', at, at + idBytes));
-  }
-  return ids;
-}
 
 /** A quarantine for `main`'s objects, its repository made by `make` (the same git as main's). */
 export async function quarantineOf(main: Repository, make: (gitDir: string) => Repository): Promise<Quarantine> {
@@ -61,6 +47,12 @@ export async function quarantineOf(main: Repository, make: (gitDir: string) => R
   };
   return {
     repo,
+    async ids() {
+      const pack = join(dir, 'objects', 'pack');
+      const out: string[] = [];
+      for (const p of (await readdir(pack)).filter((f) => f.endsWith('.idx'))) out.push(...packIndexIds(await readFile(join(pack, p)), p));
+      return out;
+    },
     async keep() {
       if (done) throw new Error('This quarantine is done with');
       const pack = join(dir, 'objects', 'pack');
@@ -68,18 +60,21 @@ export async function quarantineOf(main: Repository, make: (gitDir: string) => R
       const large: string[] = [];
       for (const p of files.filter((f) => f.endsWith('.pack'))) {
         const base = p.slice(0, -'.pack'.length);
-        const ids = packIndex(await readFile(join(pack, `${base}.idx`)));
-        if (ids.length < UNPACK_BELOW) await main.unpack(join(pack, p), ids, repo);
+        const ids = packIndexIds(await readFile(join(pack, `${base}.idx`)), p);
+        if (ids.length < UNPACK_BELOW) await main.unpack(ids, repo);
         else large.push(base);
       }
       // Its repository closed before its packs are moved: on Windows a pack it still holds open cannot be.
       if (large.length) close();
       for (const base of large) {
         // The pack before its index (a reader finds a pack by its index: never an index without its pack), and
-        // what else git wrote for it (its reverse index) between.
+        // what else git wrote for it (its reverse index) between; each on the disk itself first, as git's fetch has
+        // its packs (core.fsync), so the refs set to what it holds never name a pack a power cut left short.
         const own = files.filter((f) => f.startsWith(`${base}.`));
         const order = (f: string) => (f.endsWith('.pack') ? 0 : f.endsWith('.idx') ? 2 : 1);
+        for (const f of own) durable(join(pack, f));
         for (const f of own.sort((a, b) => order(a) - order(b))) await whenLetGo(() => rename(join(pack, f), join(objects, 'pack', f)));
+        durable(join(objects, 'pack'));
       }
       await drop();
     },
@@ -87,12 +82,23 @@ export async function quarantineOf(main: Repository, make: (gitDir: string) => R
   };
 }
 
-/** Incoming folders left an hour or more (a drop that could not take one away, a stop part way): taken away now. */
+/** How long an incoming folder is left untouched before it is taken for one nothing will finish. */
+const LEFT_MS = 3600_000;
+
+/**
+ * Incoming folders left an hour or more (a drop that could not take one away, a stop part way): taken away now. Left
+ * means nothing written in it for that long: the folder's own time is its making's (a pack is written in a folder
+ * under it), so the newest of it and its pack folder's files is when it was last written; a fetch still coming,
+ * however long, writes its pack as it comes (its idle limit is minutes), and is never taken for one left.
+ */
 async function sweep(objects: string): Promise<void> {
   const names = await readdir(objects).catch(() => [] as string[]);
+  const mtime = (p: string) => stat(p).then((s) => s.mtimeMs, () => 0);
   for (const name of names.filter((n) => n.startsWith('incoming-'))) {
     const at = join(objects, name);
-    const old = await stat(at).then((s) => Date.now() - s.mtimeMs > 3600_000, () => false);
-    if (old) await rm(at, { recursive: true, force: true }).catch(() => undefined);
+    const pack = join(at, 'objects', 'pack');
+    const times = [await mtime(at), await mtime(pack)];
+    for (const f of await readdir(pack).catch(() => [] as string[])) times.push(await mtime(join(pack, f)));
+    if (Date.now() - Math.max(...times) > LEFT_MS) await rm(at, { recursive: true, force: true }).catch(() => undefined);
   }
 }

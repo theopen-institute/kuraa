@@ -16,24 +16,23 @@
 // and the repository's size (0258).
 //
 // What it hands to the git program, where the computer has it (`program`), and says it cannot do (NotHere)
-// where not: serving other devices by git's protocol (`/git`, upload-pack: servers' own, 0248).
+// where not: serving git itself by its protocol (`/git`, http-backend: servers' own, 0248).
 import { type Zippable, zipSync } from 'fflate';
 import { existsSync, lstatSync, statSync } from 'node:fs';
 import { chmod, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
-import type { Duplex } from 'node:stream';
 import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, RemoteCallbacks, IndexStage, Libgit, Odb as EsOdb, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa-writer/git-native';
 import {
   NotHere, parseCommit,
-  type Change, type Commit, type CommitFiles, type Entry, type LogOptions, type Login, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
-  type PackLeaving, type Repository, type Served, type Signature, type Status, type TreeEntry,
+  type Change, type Commit, type CommitFiles, type Entry, type LogOptions, type Login, type NetworkOptions, type NetworkResult, type PackBounds, type Quarantine, type Ref,
+  type RefUpdate, type PackLeaving, type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
 import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
-import { letGoFile } from './letGo.js';
-import { readTree, type StoredEntry } from './peers/objectCheck.js';
+import { letGoFile, unaccountedFor } from './letGo.js';
+import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
 import { existsExactly, type Folder, nestedRepos } from './worktree-paths.js';
 
@@ -103,8 +102,9 @@ function under(name: string, prefixes: string[]): boolean {
 }
 
 /**
- * Whether a repository has the git program to hand (it is the program's, or libgit2 has it beside it): so it fetches
- * by git's protocol and serves it. libgit2 alone, as on a phone (0260), does neither: only packs of Kuraa's own.
+ * Whether a repository has the git program to hand (it is the program's, or libgit2 has it beside it): so it serves git
+ * itself at `/git`, and fetches from online copies with the person's own credentials. libgit2 alone, as on a phone
+ * (0260), does neither.
  */
 export function hasGitProgram(repo: Repository): boolean {
   // libgit2's, here or on its thread (repositoryThreaded.ts), says whether it has one beside it; the program's is it.
@@ -184,10 +184,6 @@ export class LibgitRepository implements Repository {
     return this.program;
   }
 
-  private idBytes(): number {
-    return 20;
-  }
-
   // —— Where it is, and making one ——
 
   async gitDir(): Promise<string> {
@@ -223,11 +219,6 @@ export class LibgitRepository implements Repository {
     // already here, nothing lost. libgit2 sets what git sets (whether file modes hold here, names' case).
     this.opened = await this.lg.initRepository(this.dir, branch ? { initialHead: branch } : {});
     this.asStored = false;
-  }
-
-  async objectFormat(): Promise<string> {
-    // libgit2 as built opens only SHA-1 repositories.
-    return 'sha1';
   }
 
   setAuthor(who: { name: string; email: string }): void {
@@ -547,6 +538,11 @@ export class LibgitRepository implements Repository {
     return (await this.resolve(rev)) !== null;
   }
 
+  async missing(oids: string[]): Promise<string[]> {
+    const odb = await this.odb();
+    return oids.filter((o) => !odb.exists(o));
+  }
+
   async fileAt(rev: string, path: string): Promise<Buffer | null> {
     const oid = await this.resolve(`${rev}:${path}`);
     if (!oid) return null;
@@ -606,7 +602,7 @@ export class LibgitRepository implements Repository {
     const got = await this.object(oid);
     if (got?.type !== 'tree') throw new Error(`git has no tree ${oid}`);
     // Read as what a pack brings is (objectCheck.ts): one reading of git's trees.
-    const entries = readTree(got.data, this.idBytes());
+    const entries = readTree(got.data);
     if (typeof entries === 'string') throw new Error(`${entries} (${oid})`);
     return entries;
   }
@@ -1431,9 +1427,9 @@ export class LibgitRepository implements Repository {
     const repo = await this.repo();
     // Thin where the receiver has commits (0073's spike): each file and tree changed sent as a delta of the version it
     // has, not whole again, as libgit2's pack builder cannot (Kuraa's addition, es-git's writeThinPack, with libgit2's
-    // own delta encoder). An older build of libgit2 has none: the whole pack, as before. Nor where this device let go
-    // of a version a delta would be made from (0756: its builder reads each), nor where asked for none.
-    if (have.length && o.thin !== false && typeof (repo as { writeThinPack?: unknown }).writeThinPack === 'function') {
+    // own delta encoder). Not where this device let go of a version a delta would be made from (0756: its builder reads
+    // each), nor where asked for none.
+    if (have.length && o.thin !== false) {
       try {
         return await repo.writeThinPack(want, have, file);
       } catch (e) {
@@ -1517,17 +1513,24 @@ export class LibgitRepository implements Repository {
     }
   }
 
-  async takePack(chunks: AsyncIterable<Uint8Array>): Promise<void> {
-    const writer = (await this.odb()).packwriter();
-    for await (const chunk of chunks) writer.append(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength));
-    writer.commit();
+  async takePack(chunks: AsyncIterable<Uint8Array>, bounds: PackBounds = {}): Promise<void> {
+    const writer = (await this.odb()).packwriter(bounds);
+    try {
+      for await (const chunk of chunks) writer.append(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength));
+      writer.commit();
+    } catch (e) {
+      // Given up: its file let go of now, not once the repository is collected (on Windows, till then its folder could
+      // not be taken away). TRANSITION(0804, until 0.33): a libgit2 pinned before 0804 has no abort, and leaves it so.
+      (writer as { abort?: () => void }).abort?.();
+      throw e;
+    }
   }
 
   quarantine(): Promise<Quarantine> {
     return quarantineOf(this, (dir) => new LibgitRepository(this.lg, dir));
   }
 
-  async unpack(_packFile: string, ids: string[], from: Repository): Promise<void> {
+  async unpack(ids: string[], from: Repository): Promise<void> {
     // Each read from the quarantine's pack and written here, where libgit2 writes an object of its own.
     const odb = await this.odb();
     const kinds: Record<string, 'Blob' | 'Tree' | 'Commit' | 'Tag'> = { blob: 'Blob', tree: 'Tree', commit: 'Commit', tag: 'Tag' };
@@ -1576,23 +1579,32 @@ export class LibgitRepository implements Repository {
     return done.dropped;
   }
 
-  /** Housekeeping's pack made of objects, and taken in (0256). */
-  private async packing(): Promise<{ build(ids: string[]): Buffer; take(pack: Buffer): void }> {
+  /**
+   * Housekeeping's pack made of objects (0256), written with its index straight into the pack folder, as it is made:
+   * never whole in memory (a folder of recordings packed was gigabytes in one buffer). Its name, by its writer.
+   */
+  private async packing(): Promise<{ write(ids: string[]): string | null }> {
     const repo = await this.repo();
+    const folder = join(await this.gitDir(), 'objects', 'pack');
     return {
-      build: (ids) => {
+      write: (ids) => {
         const builder = repo.packBuilder();
         for (const id of ids) {
           try {
             builder.insert(id);
           } catch { /* not to be read (a file cut short): left as it is */ }
         }
-        return builder.writeBuffer();
-      },
-      take: (pack) => {
-        const writer = this.odbOf(repo).packwriter();
-        writer.append(pack);
-        writer.commit();
+        // TRANSITION(0804, until 0.33): a libgit2 pinned before 0804 has no writeInto: the pack made whole, taken in as a
+        // fetched one is, and found as the one not there before.
+        if (typeof (builder as { writeInto?: unknown }).writeInto !== 'function') {
+          const before = new Set(packsIn(join(folder, '..')).map((p) => p.name));
+          const writer = this.odbOf(repo).packwriter();
+          writer.append(builder.writeBuffer());
+          writer.commit();
+          return packsIn(join(folder, '..')).find((p) => !before.has(p.name))?.name ?? null;
+        }
+        const name = builder.writeInto(folder);
+        return name ? `pack-${name}` : null;
       },
     };
   }
@@ -1612,12 +1624,33 @@ export class LibgitRepository implements Repository {
     }
   }
 
-  async fetch(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean; checkObjects?: boolean } = {}): Promise<NetworkResult> {
-    // Git's own where there is a git program: the person's credential helpers and SSH settings (0248).
-    if (this.program) return this.program.fetch(remote, refspecs, o);
-    // Every object checked as git checks a fetch from a device: devices fetch by packs where there is no program
-    // (peers/packs.ts, which checks them so).
-    if (o.checkObjects) throw new NotHere('Fetching from another device by git\'s own protocol');
+  async fetch(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean } = {}): Promise<NetworkResult> {
+    // What it brings checked as what a device's pack brings is (objectCheck.ts, 0804): the refs it set are those it was
+    // asked for, each where it was where what they reach is not sound, and the fetch said to have failed.
+    const into = refspecs.map((s) => s.slice(s.indexOf(':') + 1).replace(/\*$/, '')).filter(Boolean);
+    const before = into.length ? await this.refs(...into) : [];
+    const r = await this.fetchUnchecked(remote, refspecs, o);
+    if (!r.ok || !into.length) return r;
+    const after = await this.refs(...into);
+    const was = new Map(before.map((x) => [x.name, x.oid]));
+    const tips = [...new Set(after.filter((x) => was.get(x.name) !== x.oid).map((x) => x.oid))];
+    if (!tips.length) return r;
+    const problem = await checkReached(this, tips, before.map((x) => x.oid), { blobs: unaccountedFor(await this.gitDir()) })
+      .catch((e: Error) => e.message);
+    if (!problem) return r;
+    const now = new Map(after.map((x) => [x.name, x.oid]));
+    await this.setRefs([
+      ...after.filter((x) => was.get(x.name) !== x.oid).map((x) => ({ name: x.name, oid: was.get(x.name) ?? null })),
+      ...before.filter((x) => !now.has(x.name)).map((x) => ({ name: x.name, oid: x.oid })),
+    ], { mayFail: true });
+    return { ok: false, out: r.out, said: `refused what ${remote} sent: ${problem}` };
+  }
+
+  private async fetchUnchecked(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean }): Promise<NetworkResult> {
+    // Git's own where there is a git program: the person's credential helpers and SSH settings (0248). Its housekeeping
+    // not started by the fetch where this device let go of past versions (0756): git's repack stops at the first it
+    // lacks, and would fail at every fetch (Kuraa's own does it here: tidy).
+    if (this.program) return this.program.fetch(remote, refspecs, { ...o, autoGc: !existsSync(letGoFile(await this.gitDir())) });
     const repo = await this.repo();
     const r = repo.getRemote(remote);
     const outOfBounds = await this.unconfined(remote, r.url(), o);
@@ -1736,10 +1769,6 @@ export class LibgitRepository implements Repository {
     }
   }
 
-  async serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {
-    return this.other('Serving a fetch').serveFetch(stream, o);
-  }
-
   serveHttp(env: Record<string, string>, o: { hooks: string }): Served {
     return this.other('Serving git over HTTP').serveHttp(env, o);
   }
@@ -1766,9 +1795,7 @@ function limitedTo(paths: string[] | undefined): Pick<StatusOptions, 'pathspecs'
  * to es-git. Not `statuses`, whose list (two diffs, 32 KB or more however few the files) waits for its `Statuses` to be
  * collected, and in the host's libgit2 thread was found never to be: about 35 MB an hour kept, a list each few seconds.
  */
-function statusList(repo: EsRepository, options: StatusOptions): { path: string; status: EsStatus }[] {
-  return repo.statusList(options);
-}
+const statusList = (repo: EsRepository, options: StatusOptions): { path: string; status: EsStatus }[] => repo.statusList(options);
 
 /** A path as the workspace names it: `/`-separated, no `./` before nor `/` after; the whole workspace ''. */
 const workspacePath = (p: string): string => p.replace(/\\/g, '/').replace(/^(\.\/)+|\/+$/g, '').replace(/^\.$/, '');

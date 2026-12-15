@@ -20,6 +20,9 @@ import { writeAtomic } from './files.js';
 
 export const SPACES = 'refs/spaces/';
 export const spaceRef = (id: string, branch: string) => `${SPACES}${id}/heads/${branch}`;
+/** Whose a branch is: '' the workspace's (refs/heads/), a space's id (refs/spaces/<id>/heads/), else undefined. */
+export const spaceOfRef = (name: string): string | undefined =>
+  name.startsWith('refs/heads/') ? '' : /^refs\/spaces\/([0-9a-f]{32})\/heads\//.exec(name)?.[1];
 /** The workspace's own history on a branch (HEAD where none is named). */
 const ownRef = (branch: string | null) => (branch ? `refs/heads/${branch}` : 'HEAD');
 const BEGIN = '# kuraa: the files of spaces this device holds (written by kuraa; do not edit)';

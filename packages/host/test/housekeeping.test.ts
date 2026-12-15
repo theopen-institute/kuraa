@@ -200,7 +200,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     execFileSync('git', ['pack-objects', '-q', join(objects, 'pack', 'pack')], { cwd: dir, input: `${rest.join('\n')}\n` });
     expect(packsIn(objects)).toHaveLength(2);
     const before = everything(dir);
-    expect(dropObjects({ objects, drop: new Set([paper]), build: () => { throw new Error('written again'); }, take: () => undefined })).toEqual({ dropped: 1, packsRewritten: 1, held: [] });
+    expect(dropObjects({ objects, drop: new Set([paper]), write: () => { throw new Error('written again'); } })).toEqual({ dropped: 1, packsRewritten: 1, held: [] });
     expect(packsIn(objects).map((p) => p.name)).not.toContain(old!.name);
     expect(everything(dir)).toEqual(before.filter((l) => !l.startsWith(paper)));
     void repo;
@@ -216,7 +216,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     writeFileSync(fresh, 'PACK');
     const hourAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
     utimesSync(left, hourAgo, hourAgo);
-    expect(dropObjects({ objects, drop: new Set(['0'.repeat(40)]), build: () => Buffer.alloc(0), take: () => undefined }).dropped).toBe(0);
+    expect(dropObjects({ objects, drop: new Set(['0'.repeat(40)]), write: () => null }).dropped).toBe(0);
     expect(existsSync(left)).toBe(false);
     // One being written now (its index comes after it) left as it is.
     expect(existsSync(fresh)).toBe(true);
@@ -232,17 +232,17 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     const [pack] = packsIn(objects);
     writeFileSync(join(objects, 'pack', `${pack!.name}.keep`), '');
     const before = everything(dir);
-    expect(dropObjects({ objects, drop: new Set([paper]), build: () => { throw new Error('nothing to build'); }, take: () => undefined })).toEqual({ dropped: 0, packsRewritten: 0, held: [] });
+    expect(dropObjects({ objects, drop: new Set([paper]), write: () => { throw new Error('nothing to write'); } })).toEqual({ dropped: 0, packsRewritten: 0, held: [] });
     expect(everything(dir)).toEqual(before);
     void repo;
   });
 
   it('does nothing where neither limit is passed, or where they are 0', () => {
     const { objects } = repository();
-    let built = 0;
-    const o = { objects, build: () => (built++, Buffer.alloc(0)), take: () => undefined };
+    let written = 0;
+    const o = { objects, write: () => (written++, null) };
     expect(gather({ ...o, looseLimit: 0, packLimit: 0 })).toBeNull();
     expect(gather(o)).toBeNull();
-    expect(built).toBe(0);
+    expect(written).toBe(0);
   });
 });

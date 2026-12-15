@@ -4,13 +4,14 @@
 // state set up, carried twice.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { carry, type AnyCarry, type Contexts } from '../src/carries/carry.js';
 import { CARRIES } from '../src/carries/index.js';
 import { carriedIn, carryDevice, carryHolder, carrySettings, carryWorkspace, forgetCarried } from '../src/carries/run.js';
+import gitHelperGone from '../src/carries/git-helper-gone.js';
 import settingsStartedLate from '../src/carries/settings-started-late.js';
 import workspaceSealed from '../src/carries/workspace-sealed.js';
 import type { Host } from '../src/host.js';
@@ -277,5 +278,21 @@ describe('each carry in the list', () => {
     // Again: not needed, nothing made.
     expect(await carryWorkspace(ctxAs(adaKey), [workspaceSealed as AnyCarry])).toEqual([]);
     expect((await id.records()).length).toBe(records);
+  });
+
+  it('git-helper-gone: the helper git fetched from devices with, and its port file, taken away; twice, nothing done', async () => {
+    const dir = folder();
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+    const state = join(dir, '.git', 'kuraa');
+    mkdirSync(join(state, 'bin'), { recursive: true });
+    writeFileSync(join(state, 'bin', 'git-remote-kuraa'), '#!/bin/sh\n');
+    writeFileSync(join(state, 'peer.json'), '{}');
+    writeFileSync(join(state, 'kept.json'), '{}');
+    const ctx = { id: 'w', dir, log: () => undefined, server: false, host: { git: repositoryAt(dir) } as unknown as Host };
+    expect(await carryWorkspace(ctx, [gitHelperGone as AnyCarry])).toMatchObject([{ id: 'git-helper-gone', carried: true }]);
+    expect(existsSync(join(state, 'bin'))).toBe(false);
+    expect(existsSync(join(state, 'peer.json'))).toBe(false);
+    expect(existsSync(join(state, 'kept.json'))).toBe(true);
+    expect(await carryWorkspace(ctx, [gitHelperGone as AnyCarry])).toEqual([]);
   });
 });

@@ -19,7 +19,6 @@ import type { SecretPair } from '../keys.js';
 import type { Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import type { Ref, Repository } from '../repository.js';
-import { GitBridge } from './bridge.js';
 import { bootstrapNode, useDht } from './dht.js';
 import { weekOf, weeklyKeyPair } from './topics.js';
 import { isRelayKey, useRelay } from './relay.js';
@@ -81,6 +80,8 @@ export interface NodeOptions extends DeviceFor {
   /** The branch a joining device should start on. */
   branch(): Promise<string>;
   log(m: string): void;
+  /** The host's turn for changing the repository (its commits, the work it brings in), where it has one (0804). */
+  serial?<T>(fn: () => Promise<T>): Promise<T>;
   /** Joining: the invite link to present to the workspace's devices. */
   ticket?: string;
   /** Joining: any device the link's maker vouches for lets this one in. */
@@ -242,7 +243,6 @@ export class PeerNode {
    * the week change (weeklyKeys).
    */
   private weekly = { of: new Map<string, string>(), keys: new Map<string, string[]>(), for: '' };
-  readonly bridge: GitBridge;
   /** Whom this device is for, and the key it signs with (self.ts). */
   private readonly self: Self;
   /** Letting a device in: by a link, one at a time; weighing what a stranger shows (admission.ts). */
@@ -625,7 +625,6 @@ export class PeerNode {
       closing: () => this.closing,
       links: () => this.links,
       myKey: () => this.myKey,
-      binDir: () => this.bridge.binDir,
       // Nor to a device held back (0670): it fetches nothing of this one's until another shows it in still.
       isOut: (device) => this.isOut(device) || this.heldBack(device),
       can: (device, cap) => this.can(device, cap),
@@ -642,14 +641,13 @@ export class PeerNode {
       // A server is a whole copy where it reads (the policy's `wholeCopy`); a person's device may be, by its mode, which
       // it alone knows: asked, it answers or refuses.
       mayBeWholeCopy: (device) => this.can(device, 'wholeCopy') || !this.access.isServerDevice(device),
-      letGoBy: (device) => !!this.saying.offersOf(device)?.offers.some((x) => x.work === 'letGo'),
       branchesWithheld: () => !!this.o.branchesSealedOnly || this.access.withholdsBranches(this.myKey),
       readsNoSpace: () => this.readsNoSpace(),
       letGoOfSpaces: () => this.events.carrying?.(),
     }, o.maxFetchBytes);
     // Past versions this device let go of fetched from the whole copies it is linked to (0756).
     this.unsetVersionSource = setVersionSource(this.o.dir, () => this.transfer.versionSource());
-    this.pastVersions = new PastVersionsKeeping({ repo: () => this.o.git, copies: () => this.transfer.versionSource(), log: (s) => this.o.log(`peers: ${s}`) });
+    this.pastVersions = new PastVersionsKeeping({ repo: () => this.o.git, copies: () => this.transfer.versionSource(), log: (s) => this.o.log(`peers: ${s}`), ...(o.serial ? { turn: o.serial } : {}) });
     this.saying.sayOffers(this.offersNow());
     this.unsetKeepSaid = onPastVersionsChanged(() => this.saying.sayOffers(this.offersNow()));
     void this.hearLetGo();
@@ -785,6 +783,8 @@ export class PeerNode {
       myKey: () => this.myKey,
       // Versions a snapshot left out listed (0769): fetched back now by a device of full history, as its round does.
       versionsListed: () => void this.pastVersions.round(),
+      // A file a sealed pack's snapshots hold, missing here, fetched from a whole copy before the pack is refused (0804).
+      wholeCopies: () => this.transfer.versionSource(),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({
@@ -804,17 +804,6 @@ export class PeerNode {
       takeRecords: (link, records) => this.takeRecords(link, records),
       reach: () => this.reaching.reach(),
       log: (m) => this.o.log(m),
-    });
-    this.bridge = new GitBridge({
-      stateDir: o.stateDir,
-      // As much as it may, but never past the room on the disk less what is kept free (0121).
-      maxBytes: () => this.transfer.maxBytes(),
-      log: (m) => this.o.log(m),
-      open: (key, service, protocol) => {
-        const link = this.links.get(key);
-        if (!link?.accepted) return `the device ${key.slice(0, 8)}… is not connected`;
-        return link.openGit(service, protocol);
-      },
     });
   }
 
@@ -890,8 +879,6 @@ export class PeerNode {
     }
     // The workspace's base, opened, or made on its owner's device (0504): not waited for.
     this.keepBase();
-    steps.begin('starting its git helper');
-    await this.bridge.start();
     steps.begin('reading what it remembers of the others');
     await this.hintsStore.read();
     if (this.closing) return;
@@ -1891,6 +1878,5 @@ export class PeerNode {
     await timed('transfers ending', this.transfer.settled());
     await timed('the relay', this.net.release());
     await timed(this.quitting ? 'the DHT' : 'the DHT, its notices taken back', this.swarmTransport.close());
-    await timed('the bridge', this.bridge.close());
   }
 }

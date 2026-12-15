@@ -1,13 +1,43 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index ebdf0a3..996a0b0 100644
+index ebdf0a3..342a334 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -114,9 +114,12 @@ dependencies = [
+@@ -2,6 +2,12 @@
+ # It is not intended for manual editing.
+ version = 4
+ 
++[[package]]
++name = "adler2"
++version = "2.0.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
++
+ [[package]]
+ name = "android-tzdata"
+ version = "0.1.1"
+@@ -90,6 +96,15 @@ version = "0.8.7"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
+ 
++[[package]]
++name = "crc32fast"
++version = "1.5.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
++dependencies = [
++ "cfg-if",
++]
++
+ [[package]]
+ name = "ctor"
+ version = "0.11.1"
+@@ -113,13 +128,27 @@ version = "0.0.0"
+ dependencies = [
   "bitflags",
   "chrono",
++ "flate2",
   "git2",
 + "libc",
-+ "libz-sys",
   "napi",
   "napi-build",
   "napi-derive",
@@ -15,7 +45,38 @@ index ebdf0a3..996a0b0 100644
   "thiserror",
  ]
  
-@@ -676,6 +679,12 @@ dependencies = [
++[[package]]
++name = "flate2"
++version = "1.1.11"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
++dependencies = [
++ "crc32fast",
++ "miniz_oxide",
++ "zlib-rs",
++]
++
+ [[package]]
+ name = "form_urlencoded"
+ version = "1.2.1"
+@@ -489,6 +518,16 @@ version = "2.7.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "f52b00d39961fc5b2736ea853c9cc86238e165017a493d1d5c8eac6bdc4cc273"
+ 
++[[package]]
++name = "miniz_oxide"
++version = "0.9.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
++dependencies = [
++ "adler2",
++ "simd-adler32",
++]
++
+ [[package]]
+ name = "napi"
+ version = "3.8.6"
+@@ -676,12 +715,24 @@ dependencies = [
   "syn",
  ]
  
@@ -28,74 +89,49 @@ index ebdf0a3..996a0b0 100644
  [[package]]
  name = "shlex"
  version = "1.3.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "0fda2ff0d084019ba4d7c6f371c95d8fd75ce3524c3cb8fb653a3023f6323e64"
+ 
++[[package]]
++name = "simd-adler32"
++version = "0.3.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
++
+ [[package]]
+ name = "slab"
+ version = "0.4.11"
+@@ -1008,3 +1059,9 @@ dependencies = [
+  "quote",
+  "syn",
+ ]
++
++[[package]]
++name = "zlib-rs"
++version = "0.6.9"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac"
 diff --git a/Cargo.toml b/Cargo.toml
-index 9ad5166..8a4d75d 100644
+index 9ad5166..18aad7d 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -13,6 +13,11 @@ git2        = { version = "=0.20.4", features = ["vendored-libgit2", "vendored-o
  napi        = { version = "3.5.0", default-features = false, features = ["napi6", "chrono_date"] }
  napi-derive = "3.3.0"
  thiserror   = "2.0.3"
-+# Kuraa: a thin pack written beside libgit2 (thinpack.rs): zlib as libgit2 links it, the C library's free, and the
-+# pack's SHA-1 trailer.
++# Kuraa: a thin pack written beside libgit2 (thinpack.rs): the C library's free and the pack's SHA-1 trailer; and
++# zlib, to write a pack's objects (thinpack.rs) and look at those of one taken in (packguard.rs) a piece at a time.
++flate2      = "1.0"
 +libc        = "0.2"
-+libz-sys    = { version = "1.1", default-features = false }
 +sha1_smol   = "1.0"
  
  [build-dependencies]
  napi-build = "2.3.0"
-diff --git a/src/commit.rs b/src/commit.rs
-index 86f3b8b..45e2d63 100644
---- a/src/commit.rs
-+++ b/src/commit.rs
-@@ -264,6 +264,42 @@ impl Commit {
-     self.inner.tree_id().to_string()
-   }
- 
-+  #[napi]
-+  /// Get the ids of this commit's parents, in order.
-+  ///
-+  /// No attempts are made to fetch an object from the ODB.
-+  ///
-+  /// @category Commit/Methods
-+  ///
-+  /// @signature
-+  /// ```ts
-+  /// class Commit {
-+  ///   parentIds(): string[];
-+  /// }
-+  /// ```
-+  ///
-+  /// @returns IDs of the parents: none for a root commit, two or more for a merge.
-+  pub fn parent_ids(&self) -> Vec<String> {
-+    self.inner.parent_ids().map(|id| id.to_string()).collect()
-+  }
-+
-+  #[napi]
-+  /// Get the number of parents of this commit.
-+  ///
-+  /// @category Commit/Methods
-+  ///
-+  /// @signature
-+  /// ```ts
-+  /// class Commit {
-+  ///   parentCount(): number;
-+  /// }
-+  /// ```
-+  ///
-+  /// @returns Number of parents.
-+  pub fn parent_count(&self) -> u32 {
-+    self.inner.parent_count() as u32
-+  }
-+
-   #[napi]
-   /// Get the tree pointed to by a commit.
-   ///
 diff --git a/src/error.rs b/src/error.rs
-index fb8f42e..76dbe16 100644
+index fb8f42e..9f984ee 100644
 --- a/src/error.rs
 +++ b/src/error.rs
-@@ -10,6 +10,12 @@ pub enum Error {
+@@ -10,6 +10,16 @@ pub enum Error {
    InvalidTime,
    #[error("signature not found")]
    SignatureNotFound,
@@ -105,14 +141,18 @@ index fb8f42e..76dbe16 100644
 +  PackwriterDone,
 +  #[error("the transaction was committed already")]
 +  TransactionDone,
++  #[error("the pack builder was written already")]
++  PackBuilderDone,
++  #[error("pack refused: {0}")]
++  PackRefused(String),
  }
  
  impl From<Error> for napi::Error {
-@@ -20,6 +26,9 @@ impl From<Error> for napi::Error {
+@@ -20,6 +30,9 @@ impl From<Error> for napi::Error {
        Error::Utf8Error(e) => napi::Error::new(napi::Status::GenericFailure, format!("utf8 error: {e}")),
        Error::InvalidTime => napi::Error::new(napi::Status::GenericFailure, format!("{value}")),
        Error::SignatureNotFound => napi::Error::new(napi::Status::GenericFailure, format!("{value}")),
-+      Error::Io(_) | Error::PackwriterDone | Error::TransactionDone => {
++      Error::Io(_) | Error::PackwriterDone | Error::TransactionDone | Error::PackBuilderDone | Error::PackRefused(_) => {
 +        napi::Error::new(napi::Status::GenericFailure, format!("{value}"))
 +      }
      }
@@ -120,23 +160,12 @@ index fb8f42e..76dbe16 100644
  }
 diff --git a/src/graph.rs b/src/graph.rs
 new file mode 100644
-index 0000000..792e134
+index 0000000..eebb0c9
 --- /dev/null
 +++ b/src/graph.rs
-@@ -0,0 +1,117 @@
-+use crate::reference::Reference;
+@@ -0,0 +1,75 @@
 +use crate::repository::Repository;
-+use napi::bindgen_prelude::*;
 +use napi_derive::napi;
-+
-+#[napi(object)]
-+/// How many commits each of two commits has that the other does not.
-+pub struct AheadBehind {
-+  /// Commits `local` has that `upstream` does not.
-+  pub ahead: u32,
-+  /// Commits `upstream` has that `local` does not.
-+  pub behind: u32,
-+}
 +
 +#[napi(object)]
 +/// Options to create a reference.
@@ -177,68 +206,37 @@ index 0000000..792e134
 +  }
 +
 +  #[napi]
-+  /// How many commits each of two commits has that the other does not.
-+  ///
-+  /// @category Repository/Methods
-+  /// @signature
-+  /// ```ts
-+  /// class Repository {
-+  ///   graphAheadBehind(local: string, upstream: string): AheadBehind;
-+  /// }
-+  /// ```
-+  ///
-+  /// @param {string} local - ID(SHA1) of one commit.
-+  /// @param {string} upstream - ID(SHA1) of the other.
-+  /// @returns How far `local` is ahead of `upstream`, and behind it.
-+  pub fn graph_ahead_behind(&self, local: String, upstream: String) -> crate::Result<AheadBehind> {
-+    let (ahead, behind) = self
-+      .inner
-+      .graph_ahead_behind(git2::Oid::from_str(&local)?, git2::Oid::from_str(&upstream)?)?;
-+    Ok(AheadBehind {
-+      ahead: ahead as u32,
-+      behind: behind as u32,
-+    })
-+  }
-+
-+  #[napi]
 +  /// Create a reference pointing to an object, or move one.
 +  ///
++  /// Returns the id it now points to, not a `Reference`: a wrapped reference
++  /// lives as long as its repository (napi-rs frees it only with its owner),
++  /// and a host that moves refs all day would keep every one.
++  ///
 +  /// @category Repository/Methods
 +  /// @signature
 +  /// ```ts
 +  /// class Repository {
-+  ///   createReference(name: string, oid: string, options?: CreateReferenceOptions | null): Reference;
++  ///   createReference(name: string, oid: string, options?: CreateReferenceOptions | null): string;
 +  /// }
 +  /// ```
 +  ///
 +  /// @param {string} name - Full name of the reference (`refs/heads/main`).
 +  /// @param {string} oid - ID(SHA1) it is to point to.
 +  /// @param {CreateReferenceOptions} [options] - Whether to overwrite, and only where it points where expected.
-+  /// @returns The reference.
++  /// @returns ID(SHA1) the reference points to.
 +  /// @throws Throws error if it is there already (without `force`), or does not point to `currentId`.
-+  pub fn create_reference(
-+    &self,
-+    this: napi::bindgen_prelude::Reference<Repository>,
-+    env: Env,
-+    name: String,
-+    oid: String,
-+    options: Option<CreateReferenceOptions>,
-+  ) -> crate::Result<Reference> {
++  pub fn create_reference(&self, name: String, oid: String, options: Option<CreateReferenceOptions>) -> crate::Result<String> {
 +    let id = git2::Oid::from_str(&oid)?;
 +    let (force, current, message) = match options {
 +      Some(o) => (o.force.unwrap_or(false), o.current_id, o.log_message.unwrap_or_default()),
 +      None => (false, None, String::new()),
 +    };
 +    let current = current.map(|c| git2::Oid::from_str(&c)).transpose()?;
-+    let inner = this.share_with(env, |repo| {
-+      match current {
-+        Some(c) => repo.inner.reference_matching(&name, id, true, c, &message),
-+        None => repo.inner.reference(&name, id, force, &message),
-+      }
-+      .map_err(crate::Error::from)
-+      .map_err(|e| e.into())
-+    })?;
-+    Ok(Reference { inner })
++    match current {
++      Some(c) => self.inner.reference_matching(&name, id, true, c, &message)?,
++      None => self.inner.reference(&name, id, force, &message)?,
++    };
++    Ok(id.to_string())
 +  }
 +}
 diff --git a/src/index.rs b/src/index.rs
@@ -319,7 +317,7 @@ index dd3a462..a13ba46 100644
    /// Get the Index file for this repository.
    ///
 diff --git a/src/lib.rs b/src/lib.rs
-index 5ccbcbf..540042a 100644
+index 5ccbcbf..292d8ba 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -12,6 +12,7 @@ pub mod commit;
@@ -330,21 +328,23 @@ index 5ccbcbf..540042a 100644
  mod error;
  pub mod ignore;
  pub mod index;
-@@ -20,7 +21,9 @@ pub mod mailmap;
+@@ -20,7 +21,10 @@ pub mod mailmap;
  pub mod merge;
  pub mod note;
  pub mod object;
 +pub mod odb;
  pub mod oid;
 +pub mod packbuilder;
++mod packguard;
  pub mod rebase;
  pub mod reference;
  pub mod reflog;
-@@ -34,7 +37,9 @@ pub mod stash;
+@@ -34,7 +38,10 @@ pub mod stash;
  pub mod status;
  pub mod submodule;
  pub mod tag;
 +pub mod thinpack;
++pub mod timeouts;
  pub mod tracing;
 +pub mod transaction;
  pub mod tree;
@@ -352,14 +352,15 @@ index 5ccbcbf..540042a 100644
  pub mod worktree;
 diff --git a/src/odb.rs b/src/odb.rs
 new file mode 100644
-index 0000000..b56fc99
+index 0000000..4d7c795
 --- /dev/null
 +++ b/src/odb.rs
-@@ -0,0 +1,227 @@
+@@ -0,0 +1,284 @@
 +use crate::object::ObjectType;
 +use crate::repository::Repository;
 +use napi::bindgen_prelude::*;
 +use napi_derive::napi;
++use crate::packguard::PackGuard;
 +use std::io::Write;
 +
 +#[napi(object)]
@@ -428,8 +429,16 @@ index 0000000..b56fc99
 +  ///
 +  /// @param {string} oid - Git object ID(SHA1) to read.
 +  /// @returns The object's type and raw content, or `null` if it does not exist.
-+  pub fn find(&self, oid: String) -> Option<OdbObject> {
-+    self.read(oid).ok()
++  /// @throws Throws error where it cannot be read for another reason (a pack cut short, too many files open).
++  pub fn find(&self, oid: String) -> crate::Result<Option<OdbObject>> {
++    match self.inner.read(git2::Oid::from_str(&oid)?) {
++      Ok(object) => Ok(Some(OdbObject {
++        kind: object.kind().into(),
++        data: object.data().to_vec().into(),
++      })),
++      Err(e) if e.code() == git2::ErrorCode::NotFound => Ok(None),
++      Err(e) => Err(e.into()),
++    }
 +  }
 +
 +  #[napi]
@@ -493,18 +502,29 @@ index 0000000..b56fc99
 +  /// Make a writer that takes in a pack, as it comes, into the database.
 +  ///
 +  /// Append the pack's bytes to it, then commit it: the pack is indexed and
-+  /// stored, its objects then readable.
++  /// stored, its objects then readable. Or abort it: nothing of it is kept.
++  ///
++  /// Given bounds, each object is held to them as its bytes come, before the
++  /// indexer makes it: a delta may make at most `maxDeltaBytes` (the indexer
++  /// holds what it makes whole in memory), and every object together at most
++  /// `maxInflatedBytes`. A pack that says more is refused, and aborted.
 +  ///
 +  /// @category Odb/Methods
 +  /// @signature
 +  /// ```ts
 +  /// class Odb {
-+  ///   packwriter(): OdbPackwriter;
++  ///   packwriter(options?: PackwriterOptions | null): OdbPackwriter;
 +  /// }
 +  /// ```
 +  ///
++  /// @param {PackwriterOptions} [options] - What the pack's objects may make.
 +  /// @returns A writer of a pack into this database.
-+  pub fn packwriter(&self, this: Reference<Odb>, env: Env) -> crate::Result<OdbPackwriter> {
++  pub fn packwriter(&self, this: Reference<Odb>, env: Env, options: Option<PackwriterOptions>) -> crate::Result<OdbPackwriter> {
++    let bound = |n: Option<f64>| n.filter(|n| n.is_finite() && *n >= 0.0).map(|n| n as u64).unwrap_or(u64::MAX);
++    let guard = options.and_then(|o| {
++      (o.max_delta_bytes.is_some() || o.max_inflated_bytes.is_some())
++        .then(|| PackGuard::new(bound(o.max_delta_bytes), bound(o.max_inflated_bytes)))
++    });
 +    let inner = this.share_with(env, |odb| {
 +      odb
 +        .inner
@@ -513,14 +533,24 @@ index 0000000..b56fc99
 +        .map_err(crate::Error::from)
 +        .map_err(|e| e.into())
 +    })?;
-+    Ok(OdbPackwriter { inner })
++    Ok(OdbPackwriter { inner, guard })
 +  }
++}
++
++#[napi(object)]
++/// What the objects of a pack taken in may make (`Odb.packwriter`).
++pub struct PackwriterOptions {
++  /// The most one delta may make, in bytes.
++  pub max_delta_bytes: Option<f64>,
++  /// The most one whole object of the pack may make, in bytes.
++  pub max_inflated_bytes: Option<f64>,
 +}
 +
 +#[napi]
 +/// A writer that takes a pack into an object database (`Odb.packwriter()`).
 +pub struct OdbPackwriter {
 +  pub(crate) inner: SharedReference<Odb, Option<git2::OdbPackwriter<'static>>>,
++  guard: Option<PackGuard>,
 +}
 +
 +#[napi]
@@ -537,12 +567,39 @@ index 0000000..b56fc99
 +  /// ```
 +  ///
 +  /// @param {Buffer} data - The next bytes of the pack.
++  /// @throws Throws error where the pack says more than its bounds let it make (it is aborted then).
 +  pub fn append(&mut self, data: Buffer) -> crate::Result<()> {
++    if self.inner.is_none() {
++      return Err(crate::Error::PackwriterDone);
++    }
++    if let Some(guard) = self.guard.as_mut() {
++      if let Err(why) = guard.feed(data.as_ref()) {
++        self.abort();
++        return Err(crate::Error::PackRefused(why));
++      }
++    }
 +    let writer = self.inner.as_mut().ok_or(crate::Error::PackwriterDone)?;
-+    writer
-+      .write_all(data.as_ref())
-+      .map_err(|e| crate::Error::Io(e.to_string()))?;
++    if let Err(e) = writer.write_all(data.as_ref()) {
++      self.abort();
++      return Err(crate::Error::Io(e.to_string()));
++    }
 +    Ok(())
++  }
++
++  #[napi]
++  /// Give the pack up: what was written of it is taken away, and its file let
++  /// go of, now (not when its database is collected). Nothing where it was
++  /// committed or aborted already.
++  ///
++  /// @category OdbPackwriter/Methods
++  /// @signature
++  /// ```ts
++  /// class OdbPackwriter {
++  ///   abort(): void;
++  /// }
++  /// ```
++  pub fn abort(&mut self) {
++    drop(self.inner.take());
 +  }
 +
 +  #[napi]
@@ -585,10 +642,10 @@ index 0000000..b56fc99
 +}
 diff --git a/src/packbuilder.rs b/src/packbuilder.rs
 new file mode 100644
-index 0000000..4d3a8af
+index 0000000..f94d387
 --- /dev/null
 +++ b/src/packbuilder.rs
-@@ -0,0 +1,235 @@
+@@ -0,0 +1,177 @@
 +use crate::repository::Repository;
 +use crate::revwalk::Revwalk;
 +use napi::bindgen_prelude::*;
@@ -600,8 +657,18 @@ index 0000000..4d3a8af
 +/// Objects are added, then the pack is written: its objects stored as deltas
 +/// against each other where that is smaller. Give an object's path where it is
 +/// known (`insert(oid, path)`): objects of like names are compared for deltas.
++///
++/// A builder is written once: writing it lets go of what it holds (its list of
++/// objects, its window of deltas) at once, not when its repository is collected,
++/// as a wrapped value otherwise is.
 +pub struct PackBuilder {
-+  pub(crate) inner: SharedReference<Repository, git2::PackBuilder<'static>>,
++  pub(crate) inner: SharedReference<Repository, Option<git2::PackBuilder<'static>>>,
++}
++
++impl PackBuilder {
++  fn builder(&mut self) -> crate::Result<&mut git2::PackBuilder<'static>> {
++    self.inner.as_mut().ok_or(crate::Error::PackBuilderDone)
++  }
 +}
 +
 +#[napi]
@@ -620,59 +687,8 @@ index 0000000..4d3a8af
 +  /// @param {string} oid - Git object ID(SHA1) to add.
 +  /// @param {string} [name] - The object's path, used to find objects to make deltas against.
 +  pub fn insert(&mut self, oid: String, name: Option<String>) -> crate::Result<()> {
-+    self.inner.insert_object(git2::Oid::from_str(&oid)?, name.as_deref())?;
-+    Ok(())
-+  }
-+
-+  #[napi]
-+  /// Add a commit, its tree and everything in it, to the pack.
-+  ///
-+  /// @category PackBuilder/Methods
-+  /// @signature
-+  /// ```ts
-+  /// class PackBuilder {
-+  ///   insertCommit(oid: string): void;
-+  /// }
-+  /// ```
-+  ///
-+  /// @param {string} oid - ID(SHA1) of the commit.
-+  pub fn insert_commit(&mut self, oid: String) -> crate::Result<()> {
-+    self.inner.insert_commit(git2::Oid::from_str(&oid)?)?;
-+    Ok(())
-+  }
-+
-+  #[napi]
-+  /// Add a tree and everything in it to the pack.
-+  ///
-+  /// @category PackBuilder/Methods
-+  /// @signature
-+  /// ```ts
-+  /// class PackBuilder {
-+  ///   insertTree(oid: string): void;
-+  /// }
-+  /// ```
-+  ///
-+  /// @param {string} oid - ID(SHA1) of the tree.
-+  pub fn insert_tree(&mut self, oid: String) -> crate::Result<()> {
-+    self.inner.insert_tree(git2::Oid::from_str(&oid)?)?;
-+    Ok(())
-+  }
-+
-+  #[napi]
-+  /// Add an object and, for a commit or a tree, everything it refers to.
-+  ///
-+  /// @category PackBuilder/Methods
-+  /// @signature
-+  /// ```ts
-+  /// class PackBuilder {
-+  ///   insertRecursive(oid: string, name?: string | null): void;
-+  /// }
-+  /// ```
-+  ///
-+  /// @param {string} oid - Git object ID(SHA1) to add.
-+  /// @param {string} [name] - The object's path, used to find objects to make deltas against.
-+  pub fn insert_recursive(&mut self, oid: String, name: Option<String>) -> crate::Result<()> {
-+    self.inner.insert_recursive(git2::Oid::from_str(&oid)?, name.as_deref())?;
++    let id = git2::Oid::from_str(&oid)?;
++    self.builder()?.insert_object(id, name.as_deref())?;
 +    Ok(())
 +  }
 +
@@ -690,57 +706,12 @@ index 0000000..4d3a8af
 +  ///
 +  /// @param {Revwalk} revwalk - The walk: commits pushed, and those hidden that the other side has.
 +  pub fn insert_walk(&mut self, revwalk: &mut Revwalk) -> crate::Result<()> {
-+    self.inner.insert_walk(&mut revwalk.inner)?;
++    self.builder()?.insert_walk(&mut revwalk.inner)?;
 +    Ok(())
 +  }
 +
 +  #[napi]
-+  /// Set the number of threads used to look for deltas (0: as many as the computer has).
-+  ///
-+  /// @category PackBuilder/Methods
-+  /// @signature
-+  /// ```ts
-+  /// class PackBuilder {
-+  ///   setThreads(threads: number): number;
-+  /// }
-+  /// ```
-+  ///
-+  /// @param {number} threads - Number of threads.
-+  /// @returns The number of threads that will be used.
-+  pub fn set_threads(&mut self, threads: u32) -> u32 {
-+    self.inner.set_threads(threads)
-+  }
-+
-+  #[napi]
-+  /// How many objects the pack holds.
-+  ///
-+  /// @category PackBuilder/Methods
-+  /// @signature
-+  /// ```ts
-+  /// class PackBuilder {
-+  ///   objectCount(): number;
-+  /// }
-+  /// ```
-+  pub fn object_count(&self) -> u32 {
-+    self.inner.object_count() as u32
-+  }
-+
-+  #[napi]
-+  /// How many objects have been written.
-+  ///
-+  /// @category PackBuilder/Methods
-+  /// @signature
-+  /// ```ts
-+  /// class PackBuilder {
-+  ///   written(): number;
-+  /// }
-+  /// ```
-+  pub fn written(&self) -> u32 {
-+    self.inner.written() as u32
-+  }
-+
-+  #[napi]
-+  /// Write the pack, and return it.
++  /// Write the pack, and return it. The builder is done with after.
 +  ///
 +  /// @category PackBuilder/Methods
 +  /// @signature
@@ -752,13 +723,15 @@ index 0000000..4d3a8af
 +  ///
 +  /// @returns The pack's bytes.
 +  pub fn write_buffer(&mut self) -> crate::Result<Buffer> {
++    let mut builder = self.inner.take().ok_or(crate::Error::PackBuilderDone)?;
 +    let mut buf = git2::Buf::new();
-+    self.inner.write_buf(&mut buf)?;
++    builder.write_buf(&mut buf)?;
 +    Ok(buf.to_vec().into())
 +  }
 +
 +  #[napi]
-+  /// Write the pack to a file, as it is made: never whole in memory.
++  /// Write the pack to a file, as it is made: never whole in memory. The
++  /// builder is done with after.
 +  ///
 +  /// The file is made (or emptied) and written in the pieces the builder gives.
 +  ///
@@ -772,14 +745,15 @@ index 0000000..4d3a8af
 +  ///
 +  /// @param {string} path - Where to write the pack.
 +  /// @returns How many bytes the pack has.
++  /// @throws Throws the file's own error (the disk full, say) where writing it failed.
 +  pub fn write_file(&mut self, path: String) -> crate::Result<f64> {
 +    use std::io::Write;
-+    let file = std::fs::File::create(&path)
-+      .map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
++    let mut builder = self.inner.take().ok_or(crate::Error::PackBuilderDone)?;
++    let file = std::fs::File::create(&path).map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
 +    let mut out = std::io::BufWriter::new(file);
 +    let mut failed: Option<std::io::Error> = None;
 +    let mut written: u64 = 0;
-+    self.inner.foreach(|piece| match out.write_all(piece) {
++    let done = builder.foreach(|piece| match out.write_all(piece) {
 +      Ok(()) => {
 +        written += piece.len() as u64;
 +        true
@@ -788,14 +762,38 @@ index 0000000..4d3a8af
 +        failed = Some(e);
 +        false
 +      }
-+    })?;
++    });
++    // The file's own error first: stopped by it, libgit2 says only that its callback stopped it.
 +    if let Some(e) = failed {
 +      return Err(crate::Error::Io(format!("{path}: {e}")));
 +    }
-+    out
-+      .flush()
-+      .map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
++    done?;
++    out.flush().map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
 +    Ok(written as f64)
++  }
++
++  #[napi]
++  /// Write the pack and its index into a folder (a repository's
++  /// `objects/pack`), as it is made: never whole in memory. The builder is done
++  /// with after.
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   writeInto(folder: string): string | null;
++  /// }
++  /// ```
++  ///
++  /// @param {string} folder - Where the pack and its index go.
++  /// @returns The pack's name (`pack-<name>.pack`), or `null` where it holds no object.
++  pub fn write_into(&mut self, folder: String) -> crate::Result<Option<String>> {
++    let mut builder = self.inner.take().ok_or(crate::Error::PackBuilderDone)?;
++    if builder.object_count() == 0 {
++      return Ok(None);
++    }
++    builder.write(std::path::Path::new(&folder), 0)?;
++    Ok(builder.name().map(|n| n.to_string()))
 +  }
 +}
 +
@@ -818,10 +816,365 @@ index 0000000..4d3a8af
 +      repo
 +        .inner
 +        .packbuilder()
++        .map(Some)
 +        .map_err(crate::Error::from)
 +        .map_err(|e| e.into())
 +    })?;
 +    Ok(PackBuilder { inner })
++  }
++}
+diff --git a/src/packguard.rs b/src/packguard.rs
+new file mode 100644
+index 0000000..524fd2a
+--- /dev/null
++++ b/src/packguard.rs
+@@ -0,0 +1,348 @@
++// Kuraa: what a pack taken in may make, looked at as it comes, before libgit2's indexer makes it. Each object's size is
++// said before its bytes (a whole object's in its header; a delta's result at the head of the delta, once inflated), and
++// an indexer resolving a delta holds its base and the whole result in memory: a pack of a few megabytes could say an
++// object of many gigabytes and have the indexer make it (a delta copying a large base again and again). So each object
++// is held to what it may be before any is resolved: a delta, its base and its result, to what a pack builder deltifies;
++// a whole object to what the disk has room for. Not all of them together: a history of many small changes to a large
++// file makes many times its pack's size, and is no less sound for it.
++use flate2::{Decompress, FlushDecompress, Status};
++
++const OBJ_COMMIT: u8 = 1;
++const OBJ_TAG: u8 = 4;
++const OBJ_OFS_DELTA: u8 = 6;
++const OBJ_REF_DELTA: u8 = 7;
++
++enum State {
++  /// The pack's 12 bytes: `PACK`, its version, how many objects.
++  Header,
++  /// An object's type and size.
++  EntryHead { shift: u32 },
++  /// An offset delta's base, as a distance back.
++  OfsBase { bytes: u32 },
++  /// A reference delta's base, as an id.
++  RefBase { left: usize },
++  /// The object's bytes, deflated.
++  Body,
++  /// The pack's checksum, after every object.
++  Trailer,
++}
++
++pub(crate) struct PackGuard {
++  /// The most one delta may make, or say it holds, or name as its base.
++  max_delta: u64,
++  /// The most one whole object may make.
++  max_inflated: u64,
++  state: State,
++  pending: Vec<u8>,
++  entries_left: u32,
++  kind: u8,
++  declared: u64,
++  out: u64,
++  delta_head: Vec<u8>,
++  delta_checked: bool,
++  inflate: Decompress,
++  scratch: Vec<u8>,
++}
++
++/// A delta's head: its base's size, then its result's, each 7 bits a byte, lowest first. None until both are there.
++fn delta_sizes(head: &[u8]) -> Option<(u64, u64)> {
++  let mut at = 0;
++  let mut read = || -> Option<u64> {
++    let mut size = 0u64;
++    let mut shift = 0u32;
++    loop {
++      let b = *head.get(at)?;
++      at += 1;
++      if shift < 64 {
++        size |= u64::from(b & 0x7f) << shift;
++      }
++      shift += 7;
++      if b & 0x80 == 0 {
++        return Some(size);
++      }
++    }
++  };
++  let base = read()?;
++  let result = read()?;
++  Some((base, result))
++}
++
++impl PackGuard {
++  pub(crate) fn new(max_delta: u64, max_inflated: u64) -> Self {
++    PackGuard {
++      max_delta,
++      max_inflated,
++      state: State::Header,
++      pending: Vec::with_capacity(12),
++      entries_left: 0,
++      kind: 0,
++      declared: 0,
++      out: 0,
++      delta_head: Vec::new(),
++      delta_checked: false,
++      inflate: Decompress::new(true),
++      scratch: vec![0; 64 * 1024],
++    }
++  }
++
++  fn is_delta(&self) -> bool {
++    self.kind == OBJ_OFS_DELTA || self.kind == OBJ_REF_DELTA
++  }
++
++  /// A whole object of that size, within what one may make.
++  fn count(&self, bytes: u64) -> Result<(), String> {
++    if bytes > self.max_inflated {
++      return Err(format!("an object of {bytes} bytes, more than the {} there is room for", self.max_inflated));
++    }
++    Ok(())
++  }
++
++  /// The next object, or the pack's end.
++  fn next_entry(&mut self) {
++    self.entries_left -= 1;
++    self.state = if self.entries_left == 0 { State::Trailer } else { State::EntryHead { shift: 0 } };
++  }
++
++  fn start_body(&mut self) {
++    self.inflate.reset(true);
++    self.out = 0;
++    self.delta_head.clear();
++    self.delta_checked = false;
++    self.state = State::Body;
++  }
++
++  /// The pack's next bytes, as they come: an error where what it says it makes is more than it may.
++  pub(crate) fn feed(&mut self, data: &[u8]) -> Result<(), String> {
++    let mut i = 0;
++    while i < data.len() {
++      match self.state {
++        State::Header => {
++          let take = (12 - self.pending.len()).min(data.len() - i);
++          self.pending.extend_from_slice(&data[i..i + take]);
++          i += take;
++          if self.pending.len() == 12 {
++            if &self.pending[0..4] != b"PACK" {
++              return Err("it is not a pack".into());
++            }
++            let version = u32::from_be_bytes([self.pending[4], self.pending[5], self.pending[6], self.pending[7]]);
++            if version != 2 && version != 3 {
++              return Err(format!("it is a pack of version {version}"));
++            }
++            self.entries_left = u32::from_be_bytes([self.pending[8], self.pending[9], self.pending[10], self.pending[11]]);
++            self.pending.clear();
++            self.state = if self.entries_left == 0 { State::Trailer } else { State::EntryHead { shift: 0 } };
++          }
++        }
++        State::EntryHead { shift } => {
++          let b = data[i];
++          i += 1;
++          if shift == 0 {
++            self.kind = (b >> 4) & 7;
++            self.declared = u64::from(b & 0x0f);
++          } else if shift < 64 {
++            self.declared |= u64::from(b & 0x7f) << shift;
++          } else {
++            return Err("an object's size is not one".into());
++          }
++          if b & 0x80 != 0 {
++            self.state = State::EntryHead { shift: if shift == 0 { 4 } else { shift + 7 } };
++            continue;
++          }
++          match self.kind {
++            OBJ_COMMIT..=OBJ_TAG => {
++              let declared = self.declared;
++              self.count(declared)?;
++              self.start_body();
++            }
++            OBJ_OFS_DELTA | OBJ_REF_DELTA => {
++              // A delta is never larger than what it makes, and what it makes is held whole.
++              if self.declared > self.max_delta {
++                return Err(format!("a delta of {} bytes, more than the {} one may be", self.declared, self.max_delta));
++              }
++              self.state = if self.kind == OBJ_OFS_DELTA { State::OfsBase { bytes: 0 } } else { State::RefBase { left: 20 } };
++            }
++            k => return Err(format!("an object of kind {k}, which a pack does not hold")),
++          }
++        }
++        State::OfsBase { bytes } => {
++          let b = data[i];
++          i += 1;
++          if bytes >= 10 {
++            return Err("a delta's base is not where it says".into());
++          }
++          if b & 0x80 != 0 {
++            self.state = State::OfsBase { bytes: bytes + 1 };
++          } else {
++            self.start_body();
++          }
++        }
++        State::RefBase { left } => {
++          let take = left.min(data.len() - i);
++          i += take;
++          if take == left {
++            self.start_body();
++          } else {
++            self.state = State::RefBase { left: left - take };
++          }
++        }
++        State::Body => {
++          let (in_before, out_before) = (self.inflate.total_in(), self.inflate.total_out());
++          let status = self
++            .inflate
++            .decompress(&data[i..], &mut self.scratch, FlushDecompress::None)
++            .map_err(|e| format!("an object's bytes do not inflate: {e}"))?;
++          let consumed = (self.inflate.total_in() - in_before) as usize;
++          let produced = (self.inflate.total_out() - out_before) as usize;
++          i += consumed;
++          self.out += produced as u64;
++          if self.out > self.declared {
++            return Err("an object larger than it says".into());
++          }
++          if self.is_delta() && !self.delta_checked && produced > 0 {
++            let room = 32usize.saturating_sub(self.delta_head.len()).min(produced);
++            self.delta_head.extend_from_slice(&self.scratch[..room]);
++            if let Some((base, result)) = delta_sizes(&self.delta_head) {
++              if result > self.max_delta {
++                return Err(format!("a delta making {result} bytes, more than the {} one may", self.max_delta));
++              }
++              if base > self.max_delta {
++                return Err(format!("a delta of a base of {base} bytes, more than the {} one may have", self.max_delta));
++              }
++              self.delta_checked = true;
++            } else if self.delta_head.len() >= 32 {
++              return Err("a delta whose head says no size".into());
++            }
++          }
++          match status {
++            Status::StreamEnd => {
++              if self.out != self.declared {
++                return Err("an object smaller than it says".into());
++              }
++              if self.is_delta() && !self.delta_checked {
++                return Err("a delta whose head says no size".into());
++              }
++              self.next_entry();
++            }
++            // More to come: its input all taken, or its output full (asked again).
++            Status::Ok | Status::BufError => {
++              if consumed == 0 && produced == 0 && i < data.len() {
++                return Err("an object's bytes do not inflate".into());
++              }
++            }
++          }
++        }
++        State::Trailer => return Ok(()),
++      }
++    }
++    Ok(())
++  }
++}
++
++#[cfg(test)]
++mod tests {
++  use super::*;
++  use flate2::{write::ZlibEncoder, Compression};
++  use std::io::Write;
++
++  fn deflated(data: &[u8]) -> Vec<u8> {
++    let mut e = ZlibEncoder::new(Vec::new(), Compression::default());
++    e.write_all(data).unwrap();
++    e.finish().unwrap()
++  }
++
++  fn header(kind: u8, size: usize, out: &mut Vec<u8>) {
++    let mut size = size;
++    let mut byte = (kind << 4) | (size & 0x0f) as u8;
++    size >>= 4;
++    while size > 0 {
++      out.push(byte | 0x80);
++      byte = (size & 0x7f) as u8;
++      size >>= 7;
++    }
++    out.push(byte);
++  }
++
++  fn pack(entries: &[(u8, Vec<u8>)]) -> Vec<u8> {
++    let mut p = b"PACK".to_vec();
++    p.extend_from_slice(&2u32.to_be_bytes());
++    p.extend_from_slice(&(entries.len() as u32).to_be_bytes());
++    for (kind, data) in entries {
++      header(*kind, data.len(), &mut p);
++      if *kind == OBJ_REF_DELTA {
++        p.extend_from_slice(&[0u8; 20]);
++      }
++      p.extend_from_slice(&deflated(data));
++    }
++    p.extend_from_slice(&[0u8; 20]);
++    p
++  }
++
++  #[test]
++  fn takes_a_pack_within_bounds_in_any_pieces() {
++    let p = pack(&[(3, b"hello".to_vec()), (3, vec![7u8; 100_000])]);
++    for piece in [1, 3, 7, 4096, p.len()] {
++      let mut g = PackGuard::new(1 << 20, 1 << 20);
++      for c in p.chunks(piece) {
++        g.feed(c).unwrap();
++      }
++    }
++  }
++
++  #[test]
++  fn refuses_more_than_there_is_room_for() {
++    let p = pack(&[(3, vec![0u8; 10_000])]);
++    let mut g = PackGuard::new(1 << 20, 9_999);
++    assert!(g.feed(&p).unwrap_err().contains("room for"));
++  }
++
++  #[test]
++  fn takes_many_objects_that_together_make_more_than_one_may() {
++    let p = pack(&[(3, vec![1u8; 9_000]), (3, vec![2u8; 9_000]), (3, vec![3u8; 9_000])]);
++    let mut g = PackGuard::new(1 << 20, 9_999);
++    g.feed(&p).unwrap();
++  }
++
++  #[test]
++  fn refuses_a_delta_of_a_base_larger_than_one_may_be() {
++    // A delta's head: a base of 2^30 bytes, a result of 16.
++    let mut d = Vec::new();
++    let mut n: u64 = 1 << 30;
++    while n >= 0x80 {
++      d.push((n as u8 & 0x7f) | 0x80);
++      n >>= 7;
++    }
++    d.push(n as u8);
++    d.push(16);
++    d.extend_from_slice(&[0x90, 0x10]);
++    let p = pack(&[(OBJ_REF_DELTA, d)]);
++    let mut g = PackGuard::new(1 << 20, u64::MAX);
++    assert!(g.feed(&p).unwrap_err().contains("a base of"));
++  }
++
++  #[test]
++  fn refuses_a_delta_that_says_it_makes_too_much() {
++    // A delta's head: a base of 16 bytes, a result of 2^40.
++    let mut d = vec![16u8];
++    let mut n: u64 = 1 << 40;
++    while n >= 0x80 {
++      d.push((n as u8 & 0x7f) | 0x80);
++      n >>= 7;
++    }
++    d.push(n as u8);
++    d.extend_from_slice(&[0x90, 0x10]);
++    let p = pack(&[(OBJ_REF_DELTA, d)]);
++    let mut g = PackGuard::new(1 << 20, u64::MAX);
++    assert!(g.feed(&p).unwrap_err().contains("delta making"));
++  }
++
++  #[test]
++  fn refuses_an_object_larger_than_it_says() {
++    let mut p = b"PACK".to_vec();
++    p.extend_from_slice(&2u32.to_be_bytes());
++    p.extend_from_slice(&1u32.to_be_bytes());
++    header(3, 4, &mut p);
++    p.extend_from_slice(&deflated(&[1u8; 1000]));
++    let mut g = PackGuard::new(1 << 20, 1 << 20);
++    assert!(g.feed(&p).unwrap_err().contains("larger than it says"));
 +  }
 +}
 diff --git a/src/reference.rs b/src/reference.rs
@@ -931,36 +1284,10 @@ index 115ef31..5fa0110 100644
    /// Get remote from repository.
    ///
 diff --git a/src/status.rs b/src/status.rs
-index 2d61f36..0d137eb 100644
+index 2d61f36..afdda73 100644
 --- a/src/status.rs
 +++ b/src/status.rs
-@@ -471,19 +471,67 @@ impl Repository {
-   /// @signature
-   /// ```ts
-   /// class Repository {
--  ///   statuses(): Statuses;
-+  ///   statuses(options?: StatusOptions | null | undefined): Statuses;
-   /// }
-   /// ```
-   ///
-+  /// @param {StatusOptions} [options] - What to gather. Left out: libgit2's defaults (untracked
-+  /// and ignored files, untracked folders looked into).
-   /// @returns A container for a list of status information about a repository.
--  pub fn statuses(&self, this: Reference<Repository>, env: Env) -> crate::Result<Statuses> {
-+  pub fn statuses(
-+    &self,
-+    this: Reference<Repository>,
-+    env: Env,
-+    options: Option<StatusOptions>,
-+  ) -> crate::Result<Statuses> {
-     let inner = this.share_with(env, move |repo| {
-+      let mut opts = options.map(git2::StatusOptions::from);
-       repo
-         .inner
--        .statuses(None)
-+        .statuses(opts.as_mut())
-         .map_err(crate::Error::from)
-         .map_err(|e| e.into())
+@@ -486,4 +486,45 @@ impl Repository {
      })?;
      Ok(Statuses { inner })
    }
@@ -982,7 +1309,8 @@ index 2d61f36..0d137eb 100644
 +  /// }
 +  /// ```
 +  ///
-+  /// @param {StatusOptions} [options] - What to gather, as for `statuses`.
++  /// @param {StatusOptions} [options] - What to gather. Left out: libgit2's defaults (untracked
++  /// and ignored files, untracked folders looked into).
 +  /// @returns Each file's path and status, in libgit2's order.
 +  pub fn status_list(&self, options: Option<StatusOptions>) -> crate::Result<Vec<StatusListEntry>> {
 +    let mut opts = options.map(git2::StatusOptions::from);
@@ -1007,10 +1335,10 @@ index 2d61f36..0d137eb 100644
  }
 diff --git a/src/thinpack.rs b/src/thinpack.rs
 new file mode 100644
-index 0000000..a2f1888
+index 0000000..70a38a4
 --- /dev/null
 +++ b/src/thinpack.rs
-@@ -0,0 +1,249 @@
+@@ -0,0 +1,266 @@
 +use crate::repository::Repository;
 +use napi_derive::napi;
 +use std::collections::{HashMap, HashSet};
@@ -1060,17 +1388,29 @@ index 0000000..a2f1888
 +  }
 +}
 +
-+/// zlib's deflate of a whole object, as a pack holds each.
-+fn deflate(data: &[u8]) -> crate::Result<Vec<u8>> {
-+  unsafe {
-+    let mut len = libz_sys::compressBound(data.len() as _);
-+    let mut out = vec![0u8; len as usize];
-+    let done = libz_sys::compress2(out.as_mut_ptr(), &mut len, data.as_ptr(), data.len() as _, libz_sys::Z_DEFAULT_COMPRESSION);
-+    if done != libz_sys::Z_OK {
-+      return Err(crate::Error::Io(format!("zlib could not compress an object ({done})")));
++/// zlib's deflate of a whole object, as a pack holds each: given to `put` a piece at a time as it is made, so the
++/// object is never held a second time compressed, whatever its size.
++fn deflate(data: &[u8], put: &mut dyn FnMut(&[u8]) -> crate::Result<()>) -> crate::Result<()> {
++  use flate2::{Compress, Compression, FlushCompress, Status};
++  let mut z = Compress::new(Compression::default(), true);
++  let mut out = vec![0u8; 64 * 1024];
++  loop {
++    let (in_before, out_before) = (z.total_in(), z.total_out());
++    let rest = &data[z.total_in() as usize..];
++    let status = z
++      .compress(rest, &mut out, FlushCompress::Finish)
++      .map_err(|e| crate::Error::Io(format!("zlib could not compress an object ({e})")))?;
++    let made = (z.total_out() - out_before) as usize;
++    if made > 0 {
++      put(&out[..made])?;
 +    }
-+    out.truncate(len as usize);
-+    Ok(out)
++    match status {
++      Status::StreamEnd => return Ok(()),
++      _ if made == 0 && z.total_in() == in_before => {
++        return Err(crate::Error::Io("zlib could not compress an object (no progress)".into()));
++      }
++      _ => {}
++    }
 +  }
 +}
 +
@@ -1230,28 +1570,33 @@ index 0000000..a2f1888
 +        _ => return Err(crate::Error::Io(format!("{}: not an object a pack holds", e.oid))),
 +      };
 +      let base_depth = e.base.map(|b| depth.get(&b).copied().unwrap_or(0)).unwrap_or(0);
++      // A base no larger than a target may be: its whole delta index is held in memory too. Its size asked first, so a
++      // large one is not read for nothing.
++      let base_fits = |b: git2::Oid| odb.read_header(b).map(|(size, _)| size <= MAX_DELTA_TARGET).unwrap_or(false);
 +      let made = match e.base {
-+        Some(b) if data.len() >= MIN_DELTA_TARGET && data.len() <= MAX_DELTA_TARGET && base_depth < MAX_DEPTH => {
++        Some(b) if data.len() >= MIN_DELTA_TARGET && data.len() <= MAX_DELTA_TARGET && base_depth < MAX_DEPTH && base_fits(b) => {
 +          let base = odb.read(b)?;
 +          // Worth it only where at most half the object's size, as git's pack-objects has it.
 +          delta(base.data(), data, data.len() / 2).map(|d| (b, d))
 +        }
 +        _ => None,
 +      };
-+      let mut entry = Vec::new();
++      let mut head = Vec::new();
++      let mut put_out = |bytes: &[u8]| put(bytes, &mut out);
 +      match made {
 +        Some((b, d)) => {
-+          header(OBJ_REF_DELTA, d.len(), &mut entry);
-+          entry.extend_from_slice(b.as_bytes());
-+          entry.extend_from_slice(&deflate(&d)?);
++          header(OBJ_REF_DELTA, d.len(), &mut head);
++          head.extend_from_slice(b.as_bytes());
++          put_out(&head)?;
++          deflate(&d, &mut put_out)?;
 +          depth.insert(e.oid, base_depth + 1);
 +        }
 +        None => {
-+          header(kind, data.len(), &mut entry);
-+          entry.extend_from_slice(&deflate(data)?);
++          header(kind, data.len(), &mut head);
++          put_out(&head)?;
++          deflate(data, &mut put_out)?;
 +        }
 +      }
-+      put(&entry, &mut out)?;
 +    }
 +    let sum = hash.digest().bytes();
 +    out.write_all(&sum).map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
@@ -1260,12 +1605,41 @@ index 0000000..a2f1888
 +    Ok(written as f64)
 +  }
 +}
+diff --git a/src/timeouts.rs b/src/timeouts.rs
+new file mode 100644
+index 0000000..e313b8e
+--- /dev/null
++++ b/src/timeouts.rs
+@@ -0,0 +1,23 @@
++use napi_derive::napi;
++
++#[napi]
++/// Set how long libgit2 waits to connect to a server, and then for each read or
++/// write of the connection, before it gives up (for every repository of this
++/// process). A fetch or push that stalls then fails by itself, where nothing can
++/// stop it from outside (no `AbortSignal`), rather than holding its thread for good.
++///
++/// @category Utility
++/// @signature
++/// ```ts
++/// function setServerTimeouts(connectMs: number, ioMs: number): void;
++/// ```
++///
++/// @param {number} connectMs - How long to wait to connect, in milliseconds (0: the system's own).
++/// @param {number} ioMs - How long to wait for each read or write, in milliseconds (0: for ever).
++pub fn set_server_timeouts(connect_ms: i32, io_ms: i32) -> crate::Result<()> {
++  unsafe {
++    git2::opts::set_server_connect_timeout_in_milliseconds(connect_ms)?;
++    git2::opts::set_server_timeout_in_milliseconds(io_ms)?;
++  }
++  Ok(())
++}
 diff --git a/src/transaction.rs b/src/transaction.rs
 new file mode 100644
-index 0000000..53934e1
+index 0000000..948c1e1
 --- /dev/null
 +++ b/src/transaction.rs
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,132 @@
 +use crate::repository::Repository;
 +use napi::bindgen_prelude::*;
 +use napi_derive::napi;
@@ -1275,7 +1649,9 @@ index 0000000..53934e1
 +///
 +/// Each reference is locked first (`lockRef`), then given its new target or
 +/// removed; nothing changes until the transaction is committed, and the locks
-+/// are let go of then, or when the transaction is dropped uncommitted.
++/// are let go of then, or when it is aborted. Abort one given up: a wrapped
++/// value is freed only with its repository, so one left uncommitted would hold
++/// its locks until the repository is collected.
 +pub struct Transaction {
 +  pub(crate) inner: SharedReference<Repository, Option<git2::Transaction<'static>>>,
 +}
@@ -1398,36 +1774,24 @@ index 0000000..53934e1
 +}
 diff --git a/tests/graph.spec.ts b/tests/graph.spec.ts
 new file mode 100644
-index 0000000..2e2bf0c
+index 0000000..1964936
 --- /dev/null
 +++ b/tests/graph.spec.ts
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,16 @@
 +import { describe, expect, it } from 'vitest';
 +import { openRepository } from '../index';
 +import { useFixture } from './fixtures';
 +
-+describe('graph', () => {
-+  it("knows a commit's parents", async () => {
-+    const repo = await openRepository(await useFixture('commits'));
-+    const head = repo.getCommit(repo.head().target()!);
-+    expect(head.parentCount()).toBe(1);
-+    expect(head.parentIds()).toEqual(['b33e0101b828225f77eeff4dfa31259dcf379002']);
-+    const walk = repo.revwalk();
-+    walk.pushHead();
-+    let root = '';
-+    for (let c = walk.next(); c; c = walk.next()) root = c;
-+    expect(repo.getCommit(root).parentIds()).toEqual([]);
-+  });
++/** The fixture's head commit's parent. */
++const PARENT = 'b33e0101b828225f77eeff4dfa31259dcf379002';
 +
-+  it('knows which commit descends from which, and how far apart they are', async () => {
++describe('graph', () => {
++  it('knows which commit descends from which', async () => {
 +    const repo = await openRepository(await useFixture('commits'));
 +    const head = repo.head().target()!;
-+    const parent = repo.getCommit(head).parentIds()[0]!;
-+    expect(repo.graphDescendantOf(head, parent)).toBe(true);
-+    expect(repo.graphDescendantOf(parent, head)).toBe(false);
++    expect(repo.graphDescendantOf(head, PARENT)).toBe(true);
++    expect(repo.graphDescendantOf(PARENT, head)).toBe(false);
 +    expect(repo.graphDescendantOf(head, head)).toBe(false);
-+    expect(repo.graphAheadBehind(head, parent)).toEqual({ ahead: 1, behind: 0 });
-+    expect(repo.graphAheadBehind(parent, head)).toEqual({ ahead: 0, behind: 1 });
 +  });
 +});
 diff --git a/tests/index.spec.ts b/tests/index.spec.ts
@@ -1473,10 +1837,12 @@ index 918fa42..a4b2f0e 100644
  });
 diff --git a/tests/odb.spec.ts b/tests/odb.spec.ts
 new file mode 100644
-index 0000000..eb757f2
+index 0000000..b4083b5
 --- /dev/null
 +++ b/tests/odb.spec.ts
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,114 @@
++import { readdirSync } from 'node:fs';
++import path from 'node:path';
 +import { describe, expect, it } from 'vitest';
 +import { hashObjectOid, initRepository, openRepository } from '../index';
 +import { useFixture } from './fixtures';
@@ -1504,6 +1870,8 @@ index 0000000..eb757f2
 +    const none = '0123456789012345678901234567890123456789';
 +    expect(odb.exists(none)).toBe(false);
 +    expect(odb.find(none)).toBeNull();
++    // Not a missing object's null: an id that is none at all is an error.
++    expect(() => odb.find('not an id')).toThrow();
 +    expect(() => odb.read(none)).toThrow();
 +    expect(odb.exists('a01e9888e46729ef4aa68953ba19b02a7a64eb82')).toBe(true);
 +  });
@@ -1521,7 +1889,7 @@ index 0000000..eb757f2
 +    const who = 'Ada <ada@example.org> 1700000000 +0000';
 +    const commit = odb.write('Commit', Buffer.from(`tree ${tree}\nauthor ${who}\ncommitter ${who}\n\n${message}`));
 +    expect(repo.getCommit(commit).message()).toBe(message);
-+    expect(repo.getCommit(commit).parentIds()).toEqual([]);
++    expect(odb.read(commit).data.toString()).not.toContain('\nparent ');
 +  });
 +
 +  it('takes in a pack, as it comes', async () => {
@@ -1544,6 +1912,39 @@ index 0000000..eb757f2
 +    expect(() => writer.commit()).toThrow('committed already');
 +  });
 +
++  it('gives a pack up: nothing of it kept, and done with', async () => {
++    const from = await openRepository(await useFixture('commits'));
++    const pb = from.packBuilder();
++    const walk = from.revwalk();
++    walk.pushHead();
++    pb.insertWalk(walk);
++    const pack = pb.writeBuffer();
++    const to = await initRepository(await makeTmpDir('odb-abort'));
++    const odb = to.odb();
++    const writer = odb.packwriter();
++    writer.append(pack.subarray(0, pack.length - 30));
++    writer.abort();
++    writer.abort();
++    expect(() => writer.append(pack.subarray(pack.length - 30))).toThrow('committed already');
++    expect(odb.exists(from.head().target()!)).toBe(false);
++    expect(readdirSync(path.join(to.path(), 'objects', 'pack')).filter((f) => f.endsWith('.pack'))).toEqual([]);
++  });
++
++  it('holds what a pack makes to the bounds given, before making it', async () => {
++    const from = await initRepository(await makeTmpDir('odb-bounds-from'));
++    const big = from.odb().write('Blob', Buffer.alloc(100_000, 1));
++    const pb = from.packBuilder();
++    pb.insert(big);
++    const pack = pb.writeBuffer();
++    const take = (o: { maxDeltaBytes?: number; maxInflatedBytes?: number }) => {
++      const writer = from.odb().packwriter(o);
++      for (let i = 0; i < pack.length; i += 1000) writer.append(pack.subarray(i, i + 1000));
++      writer.commit();
++    };
++    expect(() => take({ maxInflatedBytes: 99_999 })).toThrow(/pack refused.*room for/);
++    take({ maxInflatedBytes: 100_000, maxDeltaBytes: 1 });
++  });
++
 +  it('refuses a pack that is not one', async () => {
 +    const to = await initRepository(await makeTmpDir('odb-bad-pack'));
 +    const writer = to.odb().packwriter();
@@ -1556,41 +1957,41 @@ index 0000000..eb757f2
 +});
 diff --git a/tests/packbuilder.spec.ts b/tests/packbuilder.spec.ts
 new file mode 100644
-index 0000000..851c4e0
+index 0000000..ce21774
 --- /dev/null
 +++ b/tests/packbuilder.spec.ts
-@@ -0,0 +1,72 @@
-+import { readFileSync } from 'node:fs';
+@@ -0,0 +1,85 @@
++import { readdirSync, readFileSync } from 'node:fs';
 +import path from 'node:path';
 +import { describe, expect, it } from 'vitest';
-+import { openRepository } from '../index';
++import { initRepository, openRepository } from '../index';
 +import { useFixture } from './fixtures';
 +import { makeTmpDir } from './tmp';
++
++/** The fixture's head commit's parent. */
++const PARENT = 'b33e0101b828225f77eeff4dfa31259dcf379002';
 +
 +describe('packbuilder', () => {
 +  it('builds a pack of what a walk reaches, and no more', async () => {
 +    const repo = await openRepository(await useFixture('commits'));
 +    const head = repo.head().target()!;
-+    const parent = repo.getCommit(head).parentIds()[0]!;
++    const count = (pack: Buffer) => pack.readUInt32BE(8);
 +
 +    const all = repo.packBuilder();
 +    const walk = repo.revwalk();
 +    walk.push(head);
 +    all.insertWalk(walk);
-+    const every = all.objectCount();
++    const every = count(all.writeBuffer());
 +
 +    const since = repo.packBuilder();
 +    const newer = repo.revwalk();
 +    newer.push(head);
-+    newer.hide(parent);
++    newer.hide(PARENT);
 +    since.insertWalk(newer);
-+    expect(since.objectCount()).toBeGreaterThan(0);
-+    expect(since.objectCount()).toBeLessThan(every);
-+
 +    const pack = since.writeBuffer();
 +    expect(pack.subarray(0, 4).toString()).toBe('PACK');
-+    expect(pack.readUInt32BE(8)).toBe(since.objectCount());
-+    expect(since.written()).toBe(since.objectCount());
++    expect(count(pack)).toBeGreaterThan(0);
++    expect(count(pack)).toBeLessThan(every);
 +  });
 +
 +  it('writes a pack to a file as it is made, the same as one written whole', async () => {
@@ -1606,30 +2007,43 @@ index 0000000..851c4e0
 +    const file = path.join(await makeTmpDir('pack-file'), 'out.pack');
 +    expect(build().writeFile(file)).toBe(whole.length);
 +    expect(readFileSync(file).equals(whole)).toBe(true);
-+    expect(() => build().writeFile(path.join(file, 'not-a-folder', 'x.pack'))).toThrow();
++    // The file's own error, not libgit2's word that its callback stopped it.
++    expect(() => build().writeFile(path.join(file, 'not-a-folder', 'x.pack'))).toThrow(/not-a-folder/);
++  });
++
++  it('is written once: written, it lets go of what it holds', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const pb = repo.packBuilder();
++    pb.insert(repo.head().target()!);
++    pb.writeBuffer();
++    expect(() => pb.writeBuffer()).toThrow('written already');
++    expect(() => pb.insert(PARENT)).toThrow('written already');
 +  });
 +
 +  it('takes objects one at a time, with their paths', async () => {
 +    const repo = await openRepository(await useFixture('commits'));
 +    const commit = repo.getCommit(repo.head().target()!);
 +    const pb = repo.packBuilder();
-+    expect(pb.setThreads(1)).toBe(1);
 +    pb.insert(commit.id());
 +    pb.insert(commit.treeId());
 +    pb.insert(commit.tree().getName('first')!.id(), 'first');
-+    expect(pb.objectCount()).toBe(3);
-+    pb.insertRecursive(commit.id());
-+    expect(pb.objectCount()).toBeGreaterThan(3);
++    expect(pb.writeBuffer().readUInt32BE(8)).toBe(3);
 +  });
 +
-+  it('takes a commit or a tree with everything in it', async () => {
-+    const repo = await openRepository(await useFixture('commits'));
-+    const commit = repo.getCommit(repo.head().target()!);
-+    const trees = repo.packBuilder();
-+    trees.insertTree(commit.treeId());
-+    const commits = repo.packBuilder();
-+    commits.insertCommit(commit.id());
-+    expect(commits.objectCount()).toBe(trees.objectCount() + 1);
++  it('writes a pack and its index into a folder, by its name', async () => {
++    const from = await openRepository(await useFixture('commits'));
++    const to = await initRepository(await makeTmpDir('pack-into'));
++    const folder = path.join(to.path(), 'objects', 'pack');
++    const pb = from.packBuilder();
++    const walk = from.revwalk();
++    walk.pushHead();
++    pb.insertWalk(walk);
++    const name = pb.writeInto(folder);
++    expect(name).toMatch(/^[0-9a-f]{40}$/);
++    expect(readdirSync(folder).filter((f) => f.startsWith(`pack-${name}.`)).sort()).toEqual(expect.arrayContaining([`pack-${name}.idx`, `pack-${name}.pack`]));
++    const head = from.head().target()!;
++    expect((await openRepository(to.workdir()!)).getCommit(head).message()).toBe(from.getCommit(head).message());
++    expect(from.packBuilder().writeInto(folder)).toBeNull();
 +  });
 +});
 diff --git a/tests/remote.spec.ts b/tests/remote.spec.ts
@@ -1683,7 +2097,7 @@ index 6cfc31c..b60ea7d 100644
      const localPath = await useFixture('commits');
      const remotePath = await makeTmpDir('remote-bare');
 diff --git a/tests/status.spec.ts b/tests/status.spec.ts
-index 97a0dbc..2013de9 100644
+index 97a0dbc..53abcee 100644
 --- a/tests/status.spec.ts
 +++ b/tests/status.spec.ts
 @@ -67,4 +67,27 @@ describe('status', () => {
@@ -1696,7 +2110,7 @@ index 97a0dbc..2013de9 100644
 +    const repo = await openRepository(p);
 +    await writeFile(path.join(p, 'added'), 'added', 'utf8');
 +    await writeFile(path.join(p, 'first'), 'first-modified', 'utf8');
-+    const paths = (o?: Parameters<typeof repo.statuses>[0]) => [...repo.statuses(o).iter()].map(x => x.path()).sort();
++    const paths = (o?: Parameters<typeof repo.statusList>[0]) => repo.statusList(o).map(x => x.path).sort();
 +    expect(paths()).toEqual(['added', 'first']);
 +    expect(paths({ includeUntracked: false })).toEqual(['first']);
 +    expect(paths({ includeUntracked: true, pathspecs: ['added'] })).toEqual(['added']);
@@ -1716,19 +2130,22 @@ index 97a0dbc..2013de9 100644
  });
 diff --git a/tests/transaction.spec.ts b/tests/transaction.spec.ts
 new file mode 100644
-index 0000000..eb5fb33
+index 0000000..c1aa97c
 --- /dev/null
 +++ b/tests/transaction.spec.ts
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,85 @@
 +import { describe, expect, it } from 'vitest';
 +import { openRepository } from '../index';
 +import { useFixture } from './fixtures';
++
++/** The fixture's head commit's parent. */
++const PARENT = 'b33e0101b828225f77eeff4dfa31259dcf379002';
 +
 +describe('transaction', () => {
 +  it('changes several references at once, when committed', async () => {
 +    const repo = await openRepository(await useFixture('commits'));
 +    const head = repo.head().target()!;
-+    const parent = repo.getCommit(head).parentIds()[0]!;
++    const parent = PARENT;
 +    repo.createReference('refs/heads/gone', head);
 +
 +    const tx = repo.transaction();
@@ -1761,13 +2178,17 @@ index 0000000..eb5fb33
 +  it('makes a reference, or moves one only when forced or where it points as expected', async () => {
 +    const repo = await openRepository(await useFixture('commits'));
 +    const head = repo.head().target()!;
-+    const parent = repo.getCommit(head).parentIds()[0]!;
-+    expect(repo.createReference('refs/heads/new', parent, { logMessage: 'made' }).target()).toBe(parent);
++    const parent = PARENT;
++    const at = () => repo.getReference('refs/heads/new').target();
++    expect(repo.createReference('refs/heads/new', parent, { logMessage: 'made' })).toBe(parent);
++    expect(at()).toBe(parent);
 +    expect(() => repo.createReference('refs/heads/new', head)).toThrow();
-+    expect(repo.createReference('refs/heads/new', head, { force: true }).target()).toBe(head);
++    expect(repo.createReference('refs/heads/new', head, { force: true })).toBe(head);
++    expect(at()).toBe(head);
 +    // Where it points somewhere else now: refused.
 +    expect(() => repo.createReference('refs/heads/new', parent, { currentId: parent })).toThrow();
-+    expect(repo.createReference('refs/heads/new', parent, { currentId: head }).target()).toBe(parent);
++    expect(repo.createReference('refs/heads/new', parent, { currentId: head })).toBe(parent);
++    expect(at()).toBe(parent);
 +  });
 +});
 +

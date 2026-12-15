@@ -5,9 +5,8 @@
 // folders with the system's dialog, from the page and from its launcher; renders
 // with the pandoc and Typst it carries, and saves what it renders where the person
 // says; takes the Electron app's flags; shows only its own pages; says how
-// updating stands; keeps its preferences where the Electron app keeps them; runs
-// git-remote-kuraa with the Node it carries; makes you from your name; asks the
-// system's spell checker.
+// updating stands; keeps its preferences where the Electron app keeps them; makes
+// you from your name; asks the system's spell checker.
 //
 // Driven through tauri-app.ts (the build `pnpm --filter @kuraa-writer/tauri build:test`
 // makes, which beforeAll makes unless KURAA_TAURI_BUILT=1), on macOS, Windows and
@@ -19,11 +18,11 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSy
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { NOTES } from './env.js';
-import { APP_PAGES, appLog, connectControl, launchTauri, step, takeRan, TAURI_APP, TAURI_NODE, watchApp, type Launched } from './tauri-app.js';
+import { APP_PAGES, appLog, connectControl, launchTauri, step, takeRan, TAURI_APP, watchApp, type Launched } from './tauri-app.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -795,7 +794,7 @@ test('started again on the same data, it gives the folder it was to open to the 
   }
 });
 
-test('preferences, from the menu, apply at once and are kept where the Electron app keeps them; git reaches other devices with the Node it carries', async () => {
+test('preferences, from the menu, apply at once and are kept where the Electron app keeps them', async () => {
   const dir = makeRepo(true);
   const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
   const runOn = async (app: Launched) => {
@@ -821,23 +820,6 @@ test('preferences, from the menu, apply at once and are kept where the Electron 
     await click(app, 'settings-close');
     await expect.poll(() => (existsSync(join(data, 'preferences.json')) ? JSON.parse(readFileSync(join(data, 'preferences.json'), 'utf8')).runCode : undefined), { timeout: 15_000 }).toBe(false);
     await app.waitFor(inPage(`return shown($t('file:notes.md'));`), { timeout: 20_000 });
-
-    // The workspace is shared, so it syncs: git reaches other devices through git-remote-kuraa, which runs with the app's Node.
-    const helper = join(dir, '.git', 'kuraa', 'bin');
-    await expect.poll(() => existsSync(join(helper, 'git-remote-kuraa'))).toBe(true);
-    // The helper names the app's Node (with forward slashes on Windows, for git's sh).
-    expect(readFileSync(join(helper, 'git-remote-kuraa'), 'utf8')).toContain(TAURI_NODE.replace(/\\/g, '/'));
-    // Asked until the host answers: the workspaces were opened again with the preference, and the old host's
-    // peer.json goes with it, the new one's written only once it listens (the helper stays on disk across).
-    const answer = () => {
-      try {
-        execFileSync('git', ['ls-remote', `kuraa://${'ab'.repeat(32)}`], { cwd: dir, env: { ...process.env, PATH: `${helper}${delimiter}${process.env.PATH}` }, stdio: 'pipe' });
-        return '';
-      } catch (e) {
-        return String((e as { stderr: Buffer }).stderr);
-      }
-    };
-    await expect.poll(answer, { timeout: 20_000 }).toContain('kuraa: the device abababab… is not connected');
   } finally {
     await app.quit();
   }

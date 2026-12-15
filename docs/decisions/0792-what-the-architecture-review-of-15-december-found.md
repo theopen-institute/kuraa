@@ -53,11 +53,11 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
   - **F3.** `spaceKeyring.ts:17`'s head comment says nothing seals with these keys yet: stale, in a file that matters.
     *Done (sealed-audit).*
 - **A4. Server accounts and recovery** (`server/src/accounts.ts`, `vault.ts`, the account flows in `web.ts`,
-  `host/src/account-routes.ts`): 3,833 lines changed in five days.
+  `host/src/account-routes.ts`): 3,833 lines changed in five days. *Done (accounts-audit).*
   - **F4.** `web.ts:281-300`: where the server keeps a recovery copy (`accounts.recovers`), a proven address alone adds
     a passkey that opens the identity: whoever has the mailbox has the identity. *Chosen:* a passkey added by the
     address alone waits (three days) before it opens anything, while the account's other passkeys and the address are
-    told and any of its signed-in sessions can stop it; at once only where no other passkey is left to be told.
+    told and any of its signed-in sessions can stop it; at once only where no other passkey is left to be told. *Done (accounts-audit): [0805](0805-a-passkey-added-by-mail-waits.md).*
   - 0137 (a server serves the page that unlocks your keys) stays open; said again in the wiki.
 - **A5. The hub's HTTP surface** (`hub-routes.ts:704` `hubRequest`): the token is checked once per path prefix in an
   if-chain, and what falls past the chain is served without one (component files, render tools, the page's own files);

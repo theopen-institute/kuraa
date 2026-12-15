@@ -1,6 +1,6 @@
 // What the peers' tests share (peers*.test.ts): a local DHT for each file, its devices and hosts made and closed,
 // and the helpers that start, pair and join them. Imported, it sets up the file's hooks.
-import { afterAll, afterEach, beforeAll, expect } from 'vitest';
+import { afterAll, afterEach, beforeAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -48,10 +48,6 @@ afterAll(async () => {
 afterEach(async () => {
   for (const c of clients.splice(0)) c.destroy();
   for (const h of hosts.splice(0)) await h.close().catch(() => undefined);
-  // No fetch outlives its host: git's helper exits once the host closes its connection.
-  const left = (d: string[]) => execFileSync('ps', ['-eo', 'command'], { encoding: 'utf8' }).split('\n').filter((l) => l.includes('git-remote-kuraa.mjs') && d.some((x) => l.includes(x)));
-  const these = [...dirs];
-  await until(() => left(these).length === 0, 5000, 'no helper left running').catch(() => expect(left(these)).toEqual([]));
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 

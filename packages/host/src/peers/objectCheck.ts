@@ -127,31 +127,59 @@ export function gitmodulesProblem(data: Buffer): string | null {
   return null;
 }
 
+/** Where a file was first seen: the commit whose snapshot holds it, and its path there. */
+export interface FoundAt { commit: string; path: string }
+
+/** What more `checkReached` checks, where asked (0804). */
+export interface ReachedCheck {
+  /**
+   * Each file the new snapshots hold is here too: those that are not given to this, with where each was seen, which
+   * says those of them that are not accounted for (left out by the pack and had otherwise, let go of here: 0756, 0769;
+   * fetched from a whole copy now). Any it says is a problem.
+   */
+  blobs?: (absent: string[], where: (oid: string) => FoundAt | undefined) => Promise<string[]>;
+  /**
+   * Every object the pack holds (`ids`) is one the new tips reach, or was `here` before: a pack of objects nothing
+   * reaches would be kept for nothing, fetch after fetch.
+   */
+  sent?: { ids: string[]; here: Repository };
+}
+
+/** The ids of these that `repo` lacks, asked a few thousand at a time. */
+async function missingOf(repo: Repository, ids: string[]): Promise<string[]> {
+  const out: string[] = [];
+  for (let i = 0; i < ids.length; i += 5000) out.push(...(await repo.missing(ids.slice(i, i + 5000))));
+  return out;
+}
+
 /**
  * Whether what the new tips reach, beyond what was here (`known`), is what git would take: null, or the
  * problem. Each commit is read, and each tree its snapshot holds once (a tree seen is not read again), with
  * every `.gitmodules` in them. An object that is not here, or not of its kind, is a problem too: the pack
- * was not whole.
+ * was not whole; and, where asked (`o`), a file not here, or an object sent that nothing reaches.
  */
-export async function checkReached(repo: Repository, tips: string[], known: string[]): Promise<string | null> {
+export async function checkReached(repo: Repository, tips: string[], known: string[], o: ReachedCheck = {}): Promise<string | null> {
   const types = await repo.typesOf(tips);
   for (const t of tips) if (types.get(t) !== 'commit') return `${t} is not a commit here`;
   const commits = await repo.walk(tips, known);
-  const seenTrees = new Set<string>();
+  // Each tree and file seen, with where it first was: a tree, its commit and path; a file, its tree and name in it.
+  const seenTrees = new Map<string, FoundAt>();
+  const blobs = new Map<string, { tree: string; name: string }>();
   for (let i = 0; i < commits.length; i += 200) {
     const batch = commits.slice(i, i + 200).map((c) => c.oid);
     const read = await repo.readMany(batch);
-    const roots: string[] = [];
+    let level: string[] = [];
     for (const oid of batch) {
       const got = read.get(oid);
       if (got?.type !== 'commit') return `the commit ${oid} is not here`;
       const problem = commitProblem(got.data);
       if (problem) return `${problem} (${oid})`;
-      roots.push(got.data.toString('latin1', 5, 45));
+      const root = got.data.toString('latin1', 5, 45);
+      if (seenTrees.has(root)) continue;
+      seenTrees.set(root, { commit: oid, path: '' });
+      level.push(root);
     }
     // The trees, a level at a time, read together.
-    let level = roots.filter((t) => !seenTrees.has(t));
-    for (const t of level) seenTrees.add(t);
     while (level.length) {
       const trees = await repo.readMany(level);
       const next: string[] = [];
@@ -161,17 +189,22 @@ export async function checkReached(repo: Repository, tips: string[], known: stri
         if (got?.type !== 'tree') return `the tree ${oid} is not here`;
         const problem = treeProblem(got.data);
         if (problem) return `${problem} (${oid})`;
+        const at = seenTrees.get(oid)!;
         for (const e of readTree(got.data) as StoredEntry[]) {
-          if ((e.mode === '40000' || e.mode === '040000') && !seenTrees.has(e.oid)) {
-            seenTrees.add(e.oid);
+          if (e.mode === '40000' || e.mode === '040000') {
+            if (seenTrees.has(e.oid)) continue;
+            seenTrees.set(e.oid, { commit: at.commit, path: at.path ? `${at.path}/${e.name}` : e.name });
             next.push(e.oid);
-          } else if (isDotgitmodules(e.name) && e.mode !== '160000') modules.push(e.oid);
+          } else if (e.mode !== '160000') {
+            if (!blobs.has(e.oid)) blobs.set(e.oid, { tree: oid, name: e.name });
+            if (isDotgitmodules(e.name)) modules.push(e.oid);
+          }
         }
       }
       if (modules.length) {
-        const blobs = await repo.readMany(modules);
+        const files = await repo.readMany(modules);
         for (const oid of modules) {
-          const got = blobs.get(oid);
+          const got = files.get(oid);
           if (!got) return `the .gitmodules ${oid} is not here`;
           const problem = gitmodulesProblem(got.data);
           if (problem) return `${problem} (${oid})`;
@@ -179,6 +212,23 @@ export async function checkReached(repo: Repository, tips: string[], known: stri
       }
       level = next;
     }
+  }
+  if (o.blobs && blobs.size) {
+    const absent = await missingOf(repo, [...blobs.keys()]);
+    const where = (id: string): FoundAt | undefined => {
+      const b = blobs.get(id);
+      const t = b && seenTrees.get(b.tree);
+      return t && { commit: t.commit, path: t.path ? `${t.path}/${b.name}` : b.name };
+    };
+    const unaccounted = absent.length ? await o.blobs(absent, where) : [];
+    if (unaccounted.length) return `the file ${unaccounted[0]} is not here${unaccounted.length > 1 ? `, nor ${unaccounted.length - 1} more` : ''}`;
+  }
+  if (o.sent) {
+    const reached = (id: string) => blobs.has(id) || seenTrees.has(id);
+    const walked = new Set(commits.map((c) => c.oid));
+    const extra = o.sent.ids.filter((id) => !walked.has(id) && !reached(id));
+    const unknown = extra.length ? await missingOf(o.sent.here, extra) : [];
+    if (unknown.length) return `${unknown.length} object${unknown.length > 1 ? 's' : ''} sent that nothing it sent reaches (${unknown[0]})`;
   }
   return null;
 }

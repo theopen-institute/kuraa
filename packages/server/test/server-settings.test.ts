@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { personKeys, serverAdds, type AddRequest, type IdentitySigner } from '@kuraa-writer/host';
 import { Paired } from '../src/paired.js';
-import { ServerSettingsFile, readServerSettings, smtpAddress, smtpParts, startingSettings } from '../src/settings.js';
+import { ServerSettingsFile, defaultDeviceMemory, readServerSettings, smtpAddress, smtpParts, startingSettings } from '../src/settings.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -100,6 +100,24 @@ describe('server settings (0638)', () => {
     await s.change({ deviceCredentials: true }, ada);
     const kept = JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')) as { settings: Record<string, unknown> };
     expect(kept.settings).toEqual({ deviceBackups: false, deviceCredentials: true });
+  });
+
+  it('the memory of each server device’s process (0793): shown as in use, its default till set; refused out of bounds; put back by null', async () => {
+    const data = tmp('memory');
+    const s = new ServerSettingsFile({ data, fixed: [], applied: {}, web: true, released: true });
+    expect(s.shown().deviceMemory).toBe(defaultDeviceMemory());
+    expect(defaultDeviceMemory()).toBeGreaterThanOrEqual(512);
+    expect(defaultDeviceMemory()).toBeLessThanOrEqual(2048);
+    expect((await s.change({ deviceMemory: 1024 }, ada)).deviceMemory).toBe(1024);
+    expect(readServerSettings(data).settings.deviceMemory).toBe(1024);
+    expect(s.shown().pending).toContain('deviceMemory');
+    await expect(s.change({ deviceMemory: 100 }, ada)).rejects.toThrow(/Not a change/);
+    await expect(s.change({ deviceMemory: 1.5 }, ada)).rejects.toThrow(/Not a change/);
+    expect((await s.change({ deviceMemory: null }, ada)).deviceMemory).toBe(defaultDeviceMemory());
+    // Given on its command line (--device-memory): changed only there.
+    const flagged = new ServerSettingsFile({ data: tmp('memory-flag'), fixed: ['deviceMemory'], applied: { deviceMemory: 768 }, web: true, released: true });
+    expect(flagged.shown().deviceMemory).toBe(768);
+    await expect(flagged.change({ deviceMemory: 1024 }, ada)).rejects.toThrow(/command line/);
   });
 
   it('a test mail: refused without a mail server, or to no address; said why where the mail server is not reached', async () => {

@@ -107,7 +107,7 @@ export interface ServerPerson {
 }
 
 /** A server's setting its owner may change from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate';
 
 /** A server's SMTP server as the app is shown it (0638): where it goes and as whom, its password only said as set. */
 export interface ServerSmtpShown {
@@ -141,6 +141,8 @@ export interface ServerSettingsShown {
   smtp: ServerSmtpShown | null;
   deviceBackups: boolean;
   deviceCredentials: boolean;
+  /** The memory each server device's process may take for its JavaScript, in MiB (0793). */
+  deviceMemory: number;
   keepRemovedDays: number;
   autoUpdate: boolean;
   /** Given on its command line, which wins: not changed from the app. */
@@ -168,6 +170,7 @@ export interface ServerSettingsChange {
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
   deviceBackups?: boolean;
   deviceCredentials?: boolean;
+  deviceMemory?: number | null;
   keepRemovedDays?: number;
   autoUpdate?: boolean;
 }

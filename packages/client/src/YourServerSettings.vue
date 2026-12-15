@@ -113,6 +113,7 @@ const form = ref({
   autoUpdate: false,
   deviceBackups: true,
   deviceCredentials: true,
+  deviceMemory: 2048,
   accounts: false,
   accountDomains: '',
   accountsByInvitation: false,
@@ -135,6 +136,7 @@ function fill(s: YourServerSettings) {
     autoUpdate: s.autoUpdate,
     deviceBackups: s.deviceBackups,
     deviceCredentials: s.deviceCredentials,
+    deviceMemory: s.deviceMemory,
     accounts: s.accounts,
     accountDomains: s.accountDomains.join(', '),
     accountsByInvitation: s.accountsByInvitation,
@@ -193,6 +195,7 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('autoUpdate') && f.autoUpdate !== s.autoUpdate) c.autoUpdate = f.autoUpdate;
   if (!fixed('deviceBackups') && f.deviceBackups !== s.deviceBackups) c.deviceBackups = f.deviceBackups;
   if (!fixed('deviceCredentials') && f.deviceCredentials !== s.deviceCredentials) c.deviceCredentials = f.deviceCredentials;
+  if (!fixed('deviceMemory') && f.deviceMemory !== s.deviceMemory && Number.isInteger(f.deviceMemory)) c.deviceMemory = f.deviceMemory;
   if (!fixed('accounts') && f.accounts !== s.accounts) c.accounts = f.accounts;
   if (!fixed('accountDomains') && domains(f.accountDomains).join(',') !== s.accountDomains.join(',')) c.accountDomains = domains(f.accountDomains);
   if (!fixed('accountsByInvitation') && f.accountsByInvitation !== s.accountsByInvitation) c.accountsByInvitation = f.accountsByInvitation;
@@ -381,7 +384,7 @@ function whyFixed(k: ServerSettingKey): string | null {
 
 const keyName = (k: ServerSettingKey) => T.keys[k];
 /** Those its command line set, said once above the form: updating itself and accounts have notes of their own. */
-const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.value?.web ? ['deviceBackups', 'deviceCredentials'] : [])] as ServerSettingKey[]).filter(fixed));
+const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.value?.web ? ['deviceBackups', 'deviceCredentials', 'deviceMemory'] : [])] as ServerSettingKey[]).filter(fixed));
 </script>
 
 <template>
@@ -434,6 +437,10 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
               <label class="check" :title="whyFixed('deviceCredentials') ?? T.deviceCredentialsAbout">
                 <input v-model="form.deviceCredentials" type="checkbox" :disabled="locked('deviceCredentials')" data-testid="your-server-setting-device-credentials">
                 {{ T.deviceCredentials }}
+              </label>
+              <label class="field" :title="whyFixed('deviceMemory') ?? T.deviceMemoryAbout">
+                <span>{{ T.deviceMemory }}</span>
+                <input v-model.number="form.deviceMemory" type="number" min="256" max="65536" step="256" :disabled="locked('deviceMemory')" data-testid="your-server-setting-device-memory">
               </label>
             </template>
           </fieldset>

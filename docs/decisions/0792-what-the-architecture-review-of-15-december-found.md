@@ -28,7 +28,7 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
   device's hub runs in a process of its own, started and stopped as the hub is now, reached by the same proxy
   (`web.ts`), its keys handed to it alone; so each has its own LibreOffice and heap. A separate OS user per person is
   not taken (it needs the server to run as root); the wiki's server page says what is still shared (the server's OS
-  user, its operator, Podman under that user, the page it serves: 0137).
+  user, its operator, Podman under that user, the page it serves: 0137). *Done (server-device-process): [0793](0793-each-server-device-in-a-process-of-its-own.md).*
 - **A2. The identity and policy engine** (`peers/person.ts`, `identity.ts`, `kel.ts`, `members.ts`, `records.ts`,
   `intake.ts`, `cuts.ts`, `gate.ts`, `judging.ts`): the most changed code (56, 52, 36 commits to person, identity,
   members in the five days before), four holes found on 13 December (0708). Property tests (fast-check) that play

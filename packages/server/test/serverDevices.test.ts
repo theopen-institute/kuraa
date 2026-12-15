@@ -151,7 +151,8 @@ describe('work its person started', () => {
     const running = (s as unknown as { running: Map<string, unknown> }).running;
     let working = true;
     let closed = 0;
-    const start = () => running.set(ID, { hub: { hub: { workUnderWay: () => working }, close: async () => void closed++ }, seen: Date.now(), sockets: 0, looked: Date.now() });
+    // Its process as the server reaches it (0793): only what the sweep asks of it.
+    const start = () => running.set(ID, { proc: { workUnderWay: async () => working, stop: async () => void closed++ }, seen: Date.now(), sockets: 0, looked: Date.now() });
     start();
 
     // An hour after its last request, a run still going: it runs on.
@@ -180,8 +181,8 @@ describe('work its person started', () => {
 describe('a session run out by time', () => {
   it('has the rooms it opened closed at the next look over the server devices, as one signed out does (0613 M8)', async () => {
     const { serverDevices: s } = await serverDevices();
-    // Its hub running, with a room open (no hub started: only what the sweep asks of it).
-    (s as unknown as { running: Map<string, unknown> }).running.set(ID, { hub: { hub: { workUnderWay: () => false }, close: async () => undefined }, seen: Date.now(), sockets: 0, looked: Date.now() });
+    // Its process running, with a room open (none started: only what the sweep asks of it).
+    (s as unknown as { running: Map<string, unknown> }).running.set(ID, { proc: { workUnderWay: async () => false, stop: async () => null }, seen: Date.now(), sockets: 0, looked: Date.now() });
     s.touch(ID, 1);
     const ended: string[] = [];
     s.onSessionsEnded(async (id) => void ended.push(id));

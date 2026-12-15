@@ -110,6 +110,9 @@ async function fill(progress: (m: string) => void, signal?: AbortSignal): Promis
     }
     progress('Unpacking LibreOffice…');
     await writeFile(join(tmp, DONE), 'fetched\n');
+    // Another process fetched it meanwhile (a server's people each have a process of their own, 0793; the app and the
+    // command line): theirs kept, which one of them may be loading from now, and this one dropped (`finally`).
+    if (existsSync(join(dir, DONE))) return;
     await rm(dir, { recursive: true, force: true });
     await rename(tmp, dir);
   } finally {

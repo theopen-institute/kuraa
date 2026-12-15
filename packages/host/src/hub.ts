@@ -255,9 +255,10 @@ export interface HubOptions {
   you?: { dir: string; serverDevice?: NonNullable<YouKeeperOptions['serverDevice']>; readOnly?: boolean };
   /**
    * A server device's (0539): the server it is on, as its pairing words name it (its name, its key) and as it counts the server device's
-   * person (its owner, an admin, or neither), for Settings › You › Your servers in their browser.
+   * person (its owner, an admin, or neither), for Settings › You › Your servers in their browser. Asked of the server
+   * process by a server device's own (0793), so it may take a moment.
    */
-  deviceServer?: () => DeviceServer | null;
+  deviceServer?: () => DeviceServer | null | Promise<DeviceServer | null>;
   /**
    * A server device's (0649): the file where the list of your workspaces your computers or your browser last gave it is kept, so
    * it is still had after the server device stops and starts again: by their names and where each is, as its server saw them
@@ -1788,7 +1789,7 @@ export class Hub {
    */
   private async deviceServers(): Promise<DeviceServers> {
     const keys = (await this.you?.seen().catch(() => null))?.servers ?? [];
-    const here = this.o.deviceServer?.() ?? null;
+    const here = (await this.o.deviceServer?.()) ?? null;
     return { here: here && { ...here, paired: keys.includes(here.key) }, others: keys.filter((k) => k !== here?.key).length };
   }
 

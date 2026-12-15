@@ -27,6 +27,8 @@
 //     [--no-device-credentials]        server devices keep none of their people's credentials (0385, 0427: by default
 //                                      each person may pair their reMarkable in their server device, and enter what a
 //                                      feature lets a server device keep, kept in its folder)
+//     [--device-memory <MiB>]          the memory each server device's process may take for its JavaScript (0793: each
+//                                      person's in a process of its own; default a quarter of the computer's, 512 to 2048)
 //     [--push-key <file.p8> --push-key-id <id> --push-team <team> [--push-topic org.kuraa.ios]]
 //                                      the wake relay (0400), for whoever holds the app's push key: phones
 //                                      woken by the devices they sync with (/push/)
@@ -69,7 +71,7 @@ import { fileURLToPath } from 'node:url';
 import { EMPTY_TOKEN, closest, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, uncountStart, type ServerBuild } from './selfupdate.js';
-import { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, startingSettings, type ServerSettings, type SettingKey } from './settings.js';
+import { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, startingSettings, type ServerSettings, type SettingKey } from './settings.js';
 import { LockHeld, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT } from './index.js';
 
 export interface ServerCliOptions {
@@ -293,7 +295,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
   // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
   const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist'));
-  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-device-backups', 'no-device-credentials', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'mail-from'] as const;
+  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-device-backups', 'no-device-credentials', 'device-memory', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'mail-from'] as const;
   const pushFlags = ['push-key', 'push-key-id', 'push-team'] as const;
   if (pushFlags.some((f) => values[f] !== undefined) && !pushFlags.every((f) => values[f] !== undefined)) fail('The wake relay takes --push-key, --push-key-id and --push-team together', 2);
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
@@ -312,6 +314,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     ...(values.accounts ? ACCOUNT_KEYS : []),
     ...(values['no-device-backups'] ? ['deviceBackups' as const] : []),
     ...(values['no-device-credentials'] ? ['deviceCredentials' as const] : []),
+    ...(values['device-memory'] !== undefined ? ['deviceMemory' as const] : []),
     ...(values['keep-removed-days'] !== undefined ? ['keepRemovedDays' as const] : []),
     // Updating itself is the other way about: its service gives --auto-update to every start, and the app may turn it
     // off there (and on again). Where it was not installed so, it is not offered: a launcher not told counts no failed
@@ -328,6 +331,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   if (accounts && values['accounts-recovery-key-file']) Object.assign(accounts, { recoveryKeyFile: values['accounts-recovery-key-file'] });
   const deviceBackups = values['no-device-backups'] ? false : kept.deviceBackups;
   const deviceCredentials = values['no-device-credentials'] ? false : kept.deviceCredentials;
+  const deviceMemory = values['device-memory'] !== undefined ? whole('device-memory', values['device-memory'], DEVICE_MEMORY_LEAST) : kept.deviceMemory;
+  if (deviceMemory !== undefined && deviceMemory > DEVICE_MEMORY_MOST) fail(`--device-memory takes at most ${DEVICE_MEMORY_MOST} (MiB), not ${deviceMemory}`, 2);
   const keepRemovedDays = values['keep-removed-days'] !== undefined ? whole('keep-removed-days', values['keep-removed-days'], 0) ?? DEFAULT_KEEP_REMOVED_DAYS : kept.keepRemovedDays;
   const updates = flagUpdates && !!o.released && kept.autoUpdate !== false;
   if (flagUpdates && o.released && kept.autoUpdate === false) say('--auto-update: turned off from the app (its settings), so it does not update itself');
@@ -336,6 +341,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     ...(accounts ? { accounts: true, mailFrom: accounts.mailFrom, smtp: accounts.smtp, ...(accounts.domains.length ? { accountDomains: accounts.domains } : {}), ...(accounts.byInvitation ? { accountsByInvitation: true } : {}), ...(accounts.keepWorkspaces ? { accountsKeepWorkspaces: true } : {}), ...(accounts.emailPasskeys ? { accountsEmailPasskeys: true } : {}) } : {}),
     ...(deviceBackups === false ? { deviceBackups } : {}),
     ...(deviceCredentials === false ? { deviceCredentials } : {}),
+    ...(deviceMemory !== undefined ? { deviceMemory } : {}),
     ...(keepRemovedDays !== undefined ? { keepRemovedDays } : {}),
     autoUpdate: updates,
   };
@@ -360,6 +366,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(called ? { name: called } : {}),
         ...(deviceBackups === false ? { deviceBackups: false } : {}),
         ...(deviceCredentials === false ? { deviceCredentials: false } : {}),
+        ...(deviceMemory !== undefined ? { deviceMemory } : {}),
         ...(accounts ? { accounts } : {}),
         ...(values['push-key'] ? { push: { keyFile: values['push-key'], keyId: values['push-key-id']!, team: values['push-team']!, topic: values['push-topic'] ?? 'org.kuraa.ios' } } : {}),
       }
@@ -479,6 +486,7 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       static: { type: 'string' },
       'no-device-backups': { type: 'boolean' },
       'no-device-credentials': { type: 'boolean' },
+      'device-memory': { type: 'string' },
       'push-key': { type: 'string' },
       'push-key-id': { type: 'string' },
       'push-team': { type: 'string' },

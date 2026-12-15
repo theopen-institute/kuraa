@@ -28,6 +28,7 @@ import { releaseTopics, serverTopics } from './help.js';
 import { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, runsAsService, updateFrom, type ServerBuild } from './selfupdate.js';
 import { roleOf } from './roles.js';
 import { runServerCli } from './cli.js';
+import { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDeviceProcess.js';
 
 declare const __KURAA_SERVER__: ServerBuild;
 const build = __KURAA_SERVER__;
@@ -46,6 +47,13 @@ const [command] = process.argv.slice(2);
       console.error(`[signer] ${(e as Error).message}: this host's keys are held by the host itself`);
     }
   }
+}
+
+// A person's server device, in a process of its own (0793): started by the server alone, with its own signer (above),
+// told what to start over the IPC channel it was started with.
+if (command === SERVER_DEVICE_COMMAND) {
+  await setKuraaVersion(build.version);
+  process.exit(await runServerDeviceProcess());
 }
 
 function done(lines: string[], code = 0): never {

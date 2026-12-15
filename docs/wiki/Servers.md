@@ -355,7 +355,7 @@ without `--accounts`.
 adds a passkey opens the account's vault by the server's copy, so someone who lost every passkey is back with their
 address alone, and a passkey that gives no PRF is accepted too (it opens by that copy). **A passkey added by mail
 waits three days** before it opens anything, where the account has another passkey
-([0803](../decisions/0803-a-passkey-added-by-mail-waits.md)): its mail says when, the account's other passkeys are told
+([0805](../decisions/0805-a-passkey-added-by-mail-waits.md)): its mail says when, the account's other passkeys are told
 as they are next used on the server's page (which offers to stop it), and Settings › You › *Passkeys* lists it with when
 it opens; any passkey of theirs that opens, any session signed in to their place on the server (*Stop it*), or removing
 it from a device of theirs stops it. With no other passkey, it opens at once: the mail is all there is. Passkeys that

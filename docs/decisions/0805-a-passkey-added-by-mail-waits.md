@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0643, 0709]
 ---
-# 0803 · A passkey added by mail waits before it opens anything
+# 0805 · A passkey added by mail waits before it opens anything
 
 > Does [0792](0792-what-the-architecture-review-of-15-december-found.md)'s F4. Changes [0643](0643-passkeys-not-passwords.md),
 > whose passcode mailed to an account's address added a passkey at once, and [0709](0709-a-servers-keys-open-only-while-you-are-there.md),

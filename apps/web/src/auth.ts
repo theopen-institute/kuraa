@@ -175,11 +175,11 @@ interface Approved { code: string; person?: string }
 /** What signing a browser in by an account answers: as a pairing approved, signed in with that passkey. */
 interface AccountSignedIn { state: 'account' | 'signed-in'; name: string; credential: string }
 
-/** A passkey added to the account by a passcode mailed to it, waiting before it opens anything (0803). */
+/** A passkey added to the account by a passcode mailed to it, waiting before it opens anything (0805). */
 interface Waiting { id: string; label: string; created: number; waits: number }
 
 /**
- * What a passkey used or made for an account may say besides (0709, 0803): made by mail, that it opens nothing (`locked`:
+ * What a passkey used or made for an account may say besides (0709, 0805): made by mail, that it opens nothing (`locked`:
  * on a server with no copy to open it by), or nothing yet (`waits`, until when); used, the passkeys added by mail that
  * wait (`waiting`), for its person to stop if they were not theirs.
  */
@@ -188,7 +188,7 @@ interface AccountMore { locked?: boolean; waits?: number; waiting?: Waiting[]; n
 const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 /**
- * A passkey made by mail that opens nothing yet (0803) or at all here (0709): said, and nothing more done with it (no code
+ * A passkey made by mail that opens nothing yet (0805) or at all here (0709): said, and nothing more done with it (no code
  * for the app, no sign-in), the passkey kept.
  */
 function notYet(r: AccountMore): boolean {
@@ -204,7 +204,7 @@ function notYet(r: AccountMore): boolean {
 }
 
 /**
- * Passkeys added by mail that wait (0803), told as a passkey of the account's is used: stopped (by `stop`), or gone on
+ * Passkeys added by mail that wait (0805), told as a passkey of the account's is used: stopped (by `stop`), or gone on
  * from (`then`). Nothing shown where none wait.
  */
 function toldOfWaiting(waiting: Waiting[] | undefined, stop: () => Promise<void>, then: () => void): void {
@@ -574,7 +574,7 @@ function byAccount(): void {
 
 /**
  * This browser signed in by its account's passkey, used or made in `by` (0702: no code, no keys of its own); told first of
- * passkeys added by mail that wait (0803), stopped by this session if not theirs. One made by mail that opens nothing yet
+ * passkeys added by mail that wait (0805), stopped by this session if not theirs. One made by mail that opens nothing yet
  * signs nothing in.
  */
 async function signedInByAccount(by: () => Promise<AccountSignedIn & AccountMore>): Promise<void> {
@@ -583,7 +583,7 @@ async function signedInByAccount(by: () => Promise<AccountSignedIn & AccountMore
   toldOfWaiting(r.waiting, () => stopWaiting(r.waiting!), intoApp);
 }
 
-/** Passkeys that wait (0803) stopped by this browser's session, one by one. */
+/** Passkeys that wait (0805) stopped by this browser's session, one by one. */
 async function stopWaiting(waiting: Waiting[]): Promise<void> {
   for (const w of waiting) await call(`/passkeys/${encodeURIComponent(w.id)}`, undefined, 'DELETE');
 }
@@ -662,7 +662,7 @@ async function account(note = ''): Promise<void> {
       el('span', {}, p.label, el('br'), el('span', { className: 'muted', textContent: p.waits
         ? `Added ${day(p.created)} by a passcode mailed to you: it opens your identity key on ${when(p.waits)}, unless you stop it`
         : `Made ${day(p.created)}, last used ${day(p.lastUsed)}${p.opens === false ? '. It cannot open your keys here: sign in with another' : ''}` })),
-      // One that waits (0803): stopped by any session, as stopping it adds nothing.
+      // One that waits (0805): stopped by any session, as stopping it adds nothing.
       p.waits ? button('Stop it', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account()).catch((e: Error) => { err.textContent = e.message; }), { testid: 'auth-passkey-stop' })
         : open && me.passkeys.length > 1 ? button('Remove', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account(), unconfirmed).catch((e: Error) => { err.textContent = e.message; })) : null,
     ))),

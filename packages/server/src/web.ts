@@ -301,7 +301,7 @@ export class Web {
           return send(res, 200, await this.accountAuthentication());
         case '/passkey/used': {
           const { account, passkey } = await this.accountPasskey(accounts, body.challenge, body.response);
-          // Passkeys added by mail stopped before they open anything (0803), by one of the account's that opens: all that
+          // Passkeys added by mail stopped before they open anything (0805), by one of the account's that opens: all that
           // wait, or one.
           if (body.stop !== undefined) {
             if (body.stop !== 'all' && (typeof body.stop !== 'string' || !/^[A-Za-z0-9_-]{1,512}$/.test(body.stop))) return send(res, 400, { error: 'Which passkey to stop' });
@@ -326,7 +326,7 @@ export class Web {
           }
           const account = said.purpose === 'make' ? await accounts.create(body, passkey, prf) : await accounts.addPasskey(body.proof, passkey, prf);
           // One added by mail to an identity its passkeys seal (0709) unlocks nothing: said, and nothing done with it. Nor one
-          // that waits before it opens anything (0803): said with when, the passkey kept (not refused, which would have the
+          // that waits before it opens anything (0805): said with when, the passkey kept (not refused, which would have the
           // page tell the browser to forget it).
           if ('locked' in account && account.locked) return send(res, 200, { name: account.name, email: account.email, locked: true });
           if ('waits' in account && account.waits) return send(res, 200, { name: account.name, email: account.email, waits: account.waits });
@@ -448,7 +448,7 @@ export class Web {
    * this browser signed in by it (`browser`, 0702: no code); else just whose it is.
    */
   private async withAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, prf: Buffer | null, body: Record<string, unknown>, more: Record<string, unknown> = {}): Promise<void> {
-    // Passkeys added by mail that wait to open the identity (0803), told at this passkey's use: the page asks whether to
+    // Passkeys added by mail that wait to open the identity (0805), told at this passkey's use: the page asks whether to
     // stop them.
     const waiting = accounts.waitingOf(account);
     if (waiting.length) more = { ...more, waiting };
@@ -819,7 +819,7 @@ export class Web {
         // the server device is signed in to asks for the passkey again first.
         await this.signIn(res, found.serverDevice, req, shared === true, { credential: found.passkey.id, unverified: !v.authenticationInfo.userVerified, vault });
         // `unsealed`: a server device from before 0709, its keys as they are until a passkey with a PRF signs in or is added.
-        // `waiting`: passkeys added to their account by mail that wait to open anything (0803), for the page to ask whether
+        // `waiting`: passkeys added to their account by mail that wait to open anything (0805), for the page to ask whether
         // to stop them (this session may).
         const waiting = (await this.o.accounts?.waitingFor(found.serverDevice.person)) ?? [];
         return send(res, 200, { name: found.serverDevice.name, ...(vault ? {} : { unsealed: true }), ...(waiting.length ? { waiting } : {}) });
@@ -831,7 +831,7 @@ export class Web {
       if (path === '/me' && method === 'GET') {
         // Which open the server device's keys (0709): one that does not signs in to nothing once the server device stops.
         const sealedBy = await this.o.serverDevices.sealedBy(serverDevice.id);
-        // One added to their account by mail that waits (0803): said with when it opens, for any session of theirs to stop.
+        // One added to their account by mail that waits (0805): said with when it opens, for any session of theirs to stop.
         const passkeys = (await this.o.serverDevices.passkeys(serverDevice.id)).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, opens: !sealedBy.sealed || sealedBy.passkeys.has(p.id), ...(waitsOf(p) ? { waits: waitsOf(p) } : {}) }));
         // Its id: whose storage in this browser to forget on signing out (0173). `confirmed`: whether what changes how
         // they sign in is open to them now, or asks for their passkey first (`mayChange`).
@@ -892,7 +892,7 @@ export class Web {
       }
       const passkey = /^\/passkeys\/([A-Za-z0-9_-]{1,512})$/.exec(path);
       if (passkey && method === 'DELETE') {
-        // One added to their account by mail that waits to open anything (0803): stopped by any session of theirs, as
+        // One added to their account by mail that waits to open anything (0805): stopped by any session of theirs, as
         // stopping it takes away and adds nothing. Anything else, by one that may change how they sign in.
         const waits = waitsOf((await this.o.serverDevices.passkeys(serverDevice.id)).find((p) => p.id === passkey[1]));
         if (!waits) this.mayChange(session);
@@ -1110,7 +1110,7 @@ class Refused extends Error {
   }
 }
 
-/** When a passkey added to an account by mail opens anything (0803), where it waits still; else null. */
+/** When a passkey added to an account by mail opens anything (0805), where it waits still; else null. */
 const waitsOf = (p: Passkey | undefined): number | null => {
   const w = (p as { waits?: unknown } | undefined)?.waits;
   return typeof w === 'number' && w > Date.now() ? w : null;

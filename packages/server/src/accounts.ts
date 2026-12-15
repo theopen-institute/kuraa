@@ -55,10 +55,10 @@ const MAIL_GAP_MS = 60_000;
 const MAIL_AN_HOUR = 10;
 /** The most passcodes, proofs, asks, moves and addresses counted at once: past it, the oldest let go of. */
 const MOST = 10_000;
-/** The most passkeys an account keeps: past it, one waiting let go of first (0803), else the one used longest ago. */
+/** The most passkeys an account keeps: past it, one waiting let go of first (0805), else the one used longest ago. */
 const PASSKEYS_MOST = 20;
 /**
- * How long a passkey added by a passcode mailed to the account's address waits before it opens anything (0803), where the
+ * How long a passkey added by a passcode mailed to the account's address waits before it opens anything (0805), where the
  * account has another passkey to be told of it: whoever has the mailbox alone gains nothing before its person can stop it.
  */
 export const PASSKEY_WAIT_MS = 3 * DAY_MS;
@@ -200,14 +200,14 @@ const FOR_SOMEONE: readonly AskFor[] = ['act', 'move-out', 'email'];
 
 /**
  * A passkey of an account's, and whether a passcode mailed to its address added it (never sealed for, 0702); `waits`,
- * when one so added opens the identity (0803), until then nothing: kept until it is first used after.
+ * when one so added opens the identity (0805), until then nothing: kept until it is first used after.
  */
 export type AccountPasskey = Passkey & { byEmail?: true; waits?: number };
 
-/** A passkey waiting to open the identity (0803), as its person is told of it. */
+/** A passkey waiting to open the identity (0805), as its person is told of it. */
 export interface PasskeyWaiting { id: string; label: string; created: number; waits: number }
 
-/** Said where a passkey added by mail is used before it opens anything (0803). */
+/** Said where a passkey added by mail is used before it opens anything (0805). */
 export const passkeyWaits = (waits: number) => `This passkey was added by a passcode mailed to you, and opens your identity key here from ${new Date(waits).toUTCString()}: until then, so that a passkey of yours, or a device of yours, can stop it if it was not you. Have a passkey you had before? Use it now`;
 
 /**
@@ -604,7 +604,7 @@ export class Accounts {
       },
       remove: async (id) => {
         const a = await account();
-        // One waiting (0803), stopped by a session of theirs: mailed as stopped.
+        // One waiting (0805), stopped by a session of theirs: mailed as stopped.
         if (a.passkeys?.some((p) => p.id === id && this.stillWaits(p))) return void (await this.stopWaiting(a, null, id));
         const left = (a.passkeys ?? []).filter((p) => p.id !== id);
         if (left.length === a.passkeys?.length) return;
@@ -837,7 +837,7 @@ export class Accounts {
 
   /**
    * A passkey kept for an account, past the most kept one let go of (and its wrap of the vault): one waiting first, the
-   * oldest (0803), so that passkeys added by mail never push out those that open, which would leave the account none to
+   * oldest (0805), so that passkeys added by mail never push out those that open, which would leave the account none to
    * be told by, and the next one by mail open at once; else the one used longest ago. Refused where it would be the one let
    * go of (waiting, the account full of passkeys that open).
    */
@@ -854,24 +854,24 @@ export class Accounts {
     this.vaultOnlyFor(account);
   }
 
-  /** Whether a passkey of an account's waits still before it opens anything (0803). */
+  /** Whether a passkey of an account's waits still before it opens anything (0805). */
   private stillWaits(p: AccountPasskey): p is AccountPasskey & { waits: number } {
     return typeof p.waits === 'number' && p.waits > this.now();
   }
 
-  /** The passkeys of an account's that wait to open its identity (0803): what its person is told of, to stop them. */
+  /** The passkeys of an account's that wait to open its identity (0805): what its person is told of, to stop them. */
   waitingOf(account: Account): PasskeyWaiting[] {
     return (account.passkeys ?? []).filter((p) => this.stillWaits(p)).map((p) => ({ id: p.id, label: p.label, created: p.created, waits: p.waits! }));
   }
 
-  /** The passkeys of `person`'s account that wait (0803), for their server device's sign-in to tell; none where no account. */
+  /** The passkeys of `person`'s account that wait (0805), for their server device's sign-in to tell; none where no account. */
   async waitingFor(person: string): Promise<PasskeyWaiting[]> {
     const a = await this.ofPerson(person);
     return a ? this.waitingOf(a) : [];
   }
 
   /**
-   * Passkeys added by mail stopped before they open anything (0803): `which` of those waiting, or all, by a passkey of the
+   * Passkeys added by mail stopped before they open anything (0805): `which` of those waiting, or all, by a passkey of the
    * account's used now (`by`: never one that waits itself) or a session of its person's server device (`by` null). How many.
    */
   async stopWaiting(account: Account, by: string | null, which: string): Promise<number> {
@@ -911,7 +911,7 @@ export class Accounts {
    * null`). Where the account has a vault: refused for a passkey that gave no PRF, or has no wrap (added by mail).
    */
   async unlock(account: Account, passkey: string, prf: Buffer | null): Promise<Unlocked> {
-    // Added by mail, and its time not come (0803): it opens nothing, refused before anything is opened or wrapped for it.
+    // Added by mail, and its time not come (0805): it opens nothing, refused before anything is opened or wrapped for it.
     const p = account.passkeys?.find((k) => k.id === passkey);
     if (p && this.stillWaits(p)) throw new AccountRefused(403, passkeyWaits(p.waits), { waits: p.waits });
     if (p?.waits !== undefined) {
@@ -1006,7 +1006,7 @@ export class Accounts {
     if (!account) throw new AccountRefused(404, 'There is no account at this address: make one');
     if (!byDevice && !this.byMail(account)) throw new AccountRefused(403, 'Your account adds passkeys only from a device of yours: in Kuraa, Settings › You › Add a passkey…');
     // By the address alone, where it would open the identity (by the server's copy, or an identity in no vault yet) and the
-    // account has another passkey to be told of it by (0803): it waits, opening nothing until then. With none, at once: the
+    // account has another passkey to be told of it by (0805): it waits, opening nothing until then. With none, at once: the
     // mail is all there is.
     const others = (account.passkeys ?? []).some((p) => p.id !== passkey.id && !this.stillWaits(p));
     const waits = !byDevice && others && (this.recovers || !isVaulted(account.key)) ? this.now() + PASSKEY_WAIT_MS : undefined;
@@ -1056,7 +1056,7 @@ export class Accounts {
     const sealed = account.devices.find((d) => d.key === body.key)?.vault;
     const vaulted = isVaulted(account.key);
     return {
-      // One waiting (0803) said with when it opens, for its person to remove it before then if it was not them.
+      // One waiting (0805) said with when it opens, for its person to remove it before then if it was not them.
       passkeys: (account.passkeys ?? []).map((p) => ({
         id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, byEmail: p.byEmail === true,
         ...(this.stillWaits(p) ? { unlocks: false, waits: p.waits } : { unlocks: !vaulted || !!account.vault?.[p.id] || !!this.byServer(account) }),
@@ -1534,7 +1534,7 @@ export class Accounts {
    * now on, kept in its own folder (0713): told after, a stop between the two would leave it none.
    */
   private async forgetAccount(account: Account): Promise<void> {
-    // Not those added by mail that wait still (0803): they never opened anything, and the server device keeps no wait.
+    // Not those added by mail that wait still (0805): they never opened anything, and the server device keeps no wait.
     await this.o.accountGone?.(account.person, (account.passkeys ?? []).filter((p) => !this.stillWaits(p))).catch((e: Error) => this.o.log?.(`accounts: an account deleted, but its server device not told: ${e.message}`));
     const accounts = await this.load();
     delete accounts[account.email];

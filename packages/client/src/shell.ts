@@ -247,7 +247,7 @@ export interface AccountShell {
 
 /** Your account's passkeys, as the server keeping your identity lists them (0702). */
 export interface AccountPasskeys {
-  /** `waits`: one added by mail that opens nothing until then (0803), for you to remove before if it was not you. */
+  /** `waits`: one added by mail that opens nothing until then (0805), for you to remove before if it was not you. */
   passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean; waits?: number }[];
   /** Whether a passcode mailed to your address adds a passkey: by your choice, or the server's admins' for everyone. */
   emailPasskeys: { mine: boolean; server: boolean };

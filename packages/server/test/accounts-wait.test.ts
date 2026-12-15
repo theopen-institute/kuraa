@@ -1,4 +1,4 @@
-// A passkey added by an address alone waits (0803, 0792 F4): where a server keeps a copy of its accounts' vault keys by
+// A passkey added by an address alone waits (0805, 0792 F4): where a server keeps a copy of its accounts' vault keys by
 // its recovery key (0709), whoever has an account's mailbox could add a passkey that opens its identity. Such a passkey
 // opens nothing for three days, while the account's other passkeys (as they are next used, on the page and at their
 // server device's sign-in), its devices (their list of passkeys) and the address are told, and any of them can stop it;
@@ -73,7 +73,7 @@ async function byMail(x: X, email = 'ada@example.org', label = 'Firefox on Linux
   return { k, added };
 }
 
-describe('a passkey added by an address alone (0803)', { timeout: 120_000 }, () => {
+describe('a passkey added by an address alone (0805)', { timeout: 120_000 }, () => {
   it('waits three days before it opens anything, where another passkey is there to be told; the address told when', async () => {
     const x = accounts();
     const { account, key } = await madeAccount(x);
@@ -250,7 +250,7 @@ async function site() {
   return { mails, clock, origin, at, post: <T = Record<string, unknown>>(path: string, body: unknown) => at<T>(`/account${path}`, body) };
 }
 
-describe('on the server’s page (0803)', { timeout: 60_000 }, () => {
+describe('on the server’s page (0805)', { timeout: 60_000 }, () => {
   it('answers a passkey’s sign-in only to the question asked for it, within its time', async () => {
     const { at, post } = await site();
     const answer = { id: 'AAAA', rawId: 'AAAA', type: 'public-key', response: {} };

@@ -290,7 +290,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const lost = passkey();
     const restored = await y.a.addPasskey((await prove(y, ada.account.email)).proof, ...withPrf(lost));
     expect(restored.locked).toBeUndefined();
-    // Its other passkey there to be told of it, it waits three days first (0803).
+    // Its other passkey there to be told of it, it waits three days first (0805).
     expect(restored.waits).toBe(y.clock.now + PASSKEY_WAIT_MS);
     y.clock.now += PASSKEY_WAIT_MS;
     const opened = await y.a.unlock((await y.a.byCredential(lost.id))!.account, lost.id, prfOfKey(lost));

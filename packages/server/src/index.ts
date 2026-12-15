@@ -28,9 +28,10 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
-import { isLoopback, keptKey, lockForProcess, processAlive, serverAdds, signHex, startHub, writePrivate, type PeerOptions, type RunningHub, type SecretPair } from '@kuraa-writer/host';
+import { isLoopback, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, signHex, startHub, writePrivate, type PeerOptions, type RunningHub, type SecretPair } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
 import { Paired } from './paired.js';
+import { ServerMeeting } from './meeting.js';
 import { GivenWorkspaces } from './given.js';
 import { ForPeople } from './forPeople.js';
 import type { PeopleShown } from './people.js';
@@ -460,7 +461,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed() });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
+      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, serverDevices, web: site };
@@ -477,6 +478,16 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       throw e;
     }
   }
+  // The meeting point (0806, step 2): waiting for its people, for a device of theirs with nothing but their recovery key.
+  // Not started (no DHT): said, and the server goes on.
+  const meeting = new ServerMeeting({
+    signing, name: () => pairedName, hub: hub.hub, log: o.log,
+    ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}),
+    dht: { port: o.dhtPort ?? PEER_PORT, ...(o.serveDht === false ? { ephemeral: true } : {}) },
+    people: () => [...paired.people.everyone(), ...(serverDevices?.list() ?? []).map((e) => ({ id: e.person, name: e.name }))],
+    youOf: async (person) => serverDevices?.youSourceOf(person) ?? null,
+  });
+  await meeting.start().catch((e: Error) => o.log?.(`meeting point: not waiting for its people (${e.message}); a device of theirs with only their recovery key will not find this server until it starts again`));
   const address: ServerAddress = { url: hub.url, token: hub.token, key, pid: process.pid, version: o.version ?? null, updates: o.updates ?? 'off' };
   const file = join(data, 'server.json');
   // Readable only by whoever runs it: it holds the access code. Written whole (a command reading it meanwhile finds
@@ -499,6 +510,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         mail?.close();
         await certs?.close().catch(() => undefined);
         await serverDevices?.close().catch(() => undefined);
+        await meeting.close().catch(() => undefined);
         await paired.close().catch(() => undefined);
         await hub.close();
       } finally {

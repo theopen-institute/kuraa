@@ -5,8 +5,8 @@ changes: [0702, 0753, 0755, 0761]
 ---
 # 0806 · The recovery key: it rotates, it opens, and it finds
 
-**Status: decided by the owner (2026-12-15); steps 0, 4, 1 and 5 built (step 4 before step 1, by the owner's word: step 1
-seals to the backup key's X-Wing half, as 0755 has everything carriers keep); steps 2 and 3 open.** Asked to advise on recovering with the recovery key alone
+**Status: decided by the owner (2026-12-15); steps 0, 4, 1, 5 and 2 built (step 4 before step 1, by the owner's word: step 1
+seals to the backup key's X-Wing half, as 0755 has everything carriers keep); step 3 open.** Asked to advise on recovering with the recovery key alone
 (a lost computer, a new one, only the saved key), and then whether shortening the key (0761) had been a mistake: *"Do we
 need to reconceptualize the recovery key more broadly? … Having it be 3000 bytes long isn't ideal, but it's better that
 it work correctly."* The owner took both recommendations below: the key's three parts, and finding by a meeting point.
@@ -70,7 +70,26 @@ door asks for one by address, or for a link from someone in one of your workspac
    in hand, only where a computer of yours sealed it (anyone with the store may write it): for step 3's door. A Kuraa
    from before reads no such entry and leaves it.
 2. **The meeting point**: your servers and server devices wait at the topic and answer sealed to the backup key; the
-   address or link asked for where none answers.
+   address or link asked for where none answers. *Built* (meeting.ts, the host's and the server's), as follows; the
+   door that asks for an address or a link is step 3's.
+   - **Who waits**: each server, for its owner and admins (0451) and for whoever has a server device on it (0170); for
+     each, at the topic of the backup key their log names now (the longer of the log it kept and its workspaces'),
+     announced on the DHT again every ten minutes, under a key pair of its own made from its signing key.
+   - **Asked by the backup key's holder alone**, unlike the paragraph above: the ask carries the backup key's XEdDSA
+     signature over the connection's handshake hash (as step 4 signs with it). Still nothing is signed with the
+     recovery key itself, whose public half stays unsaid; and a server hands its sealed answer to no one else, so an
+     answer sealed to the X25519 half alone (an identity whose X-Wing half is not yet named) cannot be gathered now to be
+     opened by a quantum computer later, and no one learns by asking whether a server waits for a key.
+   - **The answer**: whose backup key it is, your log, each workspace of yours it holds as a computer of yours copies it
+     (from the server's own device in it, found on the DHT, never the address it takes connections on), what your
+     settings' store is taken by where a server device of yours keeps a copy (its workspace, as the computer that gave it
+     said it, with no key), and the server's key and name. Sealed to the X-Wing half where a workspace there has it
+     named, else to the X25519 half; `none` where it waits for no such key.
+   - **Checked by the device**: the log must be the identity the recovery key is for, whole, not in dispute, and must name
+     this backup key now; anything not of the right shape is dropped. What several servers say together: the longest
+     log, and each workspace once, from every server that holds it (`together`).
+   - **By address**: a server's web side says the key it waits under in `/info` (`meet`), unsigned, as what it answers
+     is checked and sealed anyway; `askMeetingAt` asks that one server.
 3. **"I have my recovery key" on the welcome** (0386's *What is left*): the key pasted; your log found and checked
    against its ID; the identity recovered by the one `recoverIdentity` (0753); this device vouched for; your store
    taken and opened; your workspaces offered as on any computer of yours (0376) and copied from a server (0789) or from
@@ -119,3 +138,7 @@ door asks for one by address, or for a link from someone in one of your workspac
   for each member, against a link asked of a colleague.
 - How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and
   your workspaces as long as it holds them now.
+- Your settings' store from a server with every computer of yours lost: the meeting point says what the store is taken
+  by, but a server device holds its copy in a process that runs only while it is opened (by a passkey of yours, 0709).
+  Whether a server keeps a copy of the store apart, as it is (sealed by your settings key, which step 1 seals to your
+  backup), to give the recovery key's holder; or whether step 3 asks for a passkey where one is still in hand.

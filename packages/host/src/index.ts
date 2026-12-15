@@ -68,6 +68,12 @@ export function serverAdds() {
 }
 export type { AddAnswer, AddRequest, CheckedIdentity, ComponentSet, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/serverAdd.js';
 
+/** The meeting point (0806, step 2): a server waiting there for its people, a device finding them (loaded only when called). */
+export function meetingPoint() {
+  return import('./peers/meeting.js');
+}
+export type { Met, MetAt, MeetingAnswer, MeetingPoint } from './peers/meeting.js';
+
 /** Pairing words (0171): a line offered as four words, or fetched by them (loaded only when called). */
 export function pairingWords() {
   return import('./peers/pairing.js');

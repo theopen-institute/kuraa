@@ -54,6 +54,7 @@ export async function publishedPage(host: PublishedHost, workspace: string, pub:
   if (!text) return null;
   const dir = join(await host.git.gitDir(), 'kuraa', 'publications', pub.id);
   const kept = join(dir, `${pub.version}.html`);
+  // eslint-disable-next-line kuraa/read-not-absent -- rendered again
   const had = await readFile(kept).catch(() => null);
   if (had) return { html: had, version: pub.version, path };
   const made = await render(host, pub, path, text, dir);

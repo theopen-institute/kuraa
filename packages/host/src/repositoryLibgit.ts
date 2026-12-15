@@ -19,7 +19,7 @@
 // where not: serving git itself by its protocol (`/git`, http-backend: servers' own, 0248).
 import { type Zippable, zipSync } from 'fflate';
 import { existsSync, lstatSync, statSync } from 'node:fs';
-import { chmod, mkdir, readFile, realpath, rm, stat } from 'node:fs/promises';
+import { chmod, mkdir, realpath, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, RemoteCallbacks, IndexStage, Libgit, Odb as EsOdb, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa-writer/git-native';
@@ -31,7 +31,7 @@ import {
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './crypto.js';
-import { writeAtomic } from './files.js';
+import { absent, readIfThere, writeAtomic } from './files.js';
 import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
@@ -350,7 +350,9 @@ export class LibgitRepository implements Repository {
   private async keepingConfigMode<T>(change: () => T | Promise<T>): Promise<T> {
     if (process.platform === 'win32') return change();
     const file = join(await this.gitDir(), 'config');
-    const modeOf = () => stat(file).then((s) => s.mode & 0o777, () => null);
+    // No mode only where there is no config (0832): one that could not be looked at refuses the change, never leaving the
+    // config open to every user of the computer.
+    const modeOf = () => stat(file).then((s) => s.mode & 0o777, (e) => absent(e, null));
     const before = await modeOf();
     try {
       return await change();
@@ -805,6 +807,7 @@ export class LibgitRepository implements Repository {
       let packs = 0;
       for (const p of packsIn(objects)) packs += p.size + statSync(join(objects, 'pack', `${p.name}.idx`)).size;
       return (Math.floor(loose / 1024) + Math.floor(packs / 1024)) * 1024;
+      // eslint-disable-next-line kuraa/read-not-absent -- only shown
     } catch {
       return null;
     }
@@ -1634,7 +1637,16 @@ export class LibgitRepository implements Repository {
     // the check leaves the note, and the next fetch from this copy checks from where that one began, not from refs
     // nothing checked.
     const note = join(await this.gitDir(), 'kuraa', `fetch-checking-${hashing('sha1').update(`${remote}\0${into.join('\0')}`).digest('hex').slice(0, 16)}.json`);
-    const noted = await readFile(note, 'utf8').then((t) => JSON.parse(t) as { name: string; oid: string }[], () => null);
+    // A note that cannot be read refuses the fetch (0832): checking from the refs as they are would pass refs nothing checked.
+    const text = await readIfThere(note);
+    let noted: { name: string; oid: string }[] | null = null;
+    if (text !== null) {
+      try {
+        noted = JSON.parse(text) as { name: string; oid: string }[];
+      } catch (e) {
+        throw new Error(`What a fetch began from (${note}) could not be read (${(e as Error).message}): not fetched`, { cause: e });
+      }
+    }
     const before = noted ?? (into.length ? await this.refs(...into) : []);
     if (into.length && !noted) {
       await mkdir(dirname(note), { recursive: true });
@@ -1819,12 +1831,15 @@ const statusList = (repo: EsRepository, options: StatusOptions): { path: string;
 /** A path as the workspace names it: `/`-separated, no `./` before nor `/` after; the whole workspace ''. */
 const workspacePath = (p: string): string => p.replace(/\\/g, '/').replace(/^(\.\/)+|\/+$/g, '').replace(/^\.$/, '');
 
-/** Whether a folder is at a path (itself: not a link to one). */
+/**
+ * Whether a folder is at a path (itself: not a link to one). A failure to look but "no such file" is thrown (0832): a
+ * folder taken for none has none of its files staged, and its whole deletion committed.
+ */
 function isFolder(abs: string): boolean {
   try {
     return lstatSync(abs).isDirectory();
-  } catch {
-    return false;
+  } catch (e) {
+    return absent(e, false);
   }
 }
 
@@ -1832,6 +1847,7 @@ function isFolder(abs: string): boolean {
 function isLink(abs: string): boolean {
   try {
     return lstatSync(abs).isSymbolicLink();
+    // eslint-disable-next-line kuraa/read-not-absent -- a link is never committed (commit-files skips it)
   } catch {
     return false;
   }

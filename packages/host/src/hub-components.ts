@@ -91,6 +91,7 @@ export class HubComponents {
       let pkg: Record<string, unknown>;
       try {
         pkg = JSON.parse(await readFile(join(from, 'package.json'), 'utf8')) as Record<string, unknown>;
+        // eslint-disable-next-line kuraa/read-not-absent -- refused
       } catch {
         throw new HttpError(400, `${from} is not a component: it has no package.json`);
       }
@@ -156,6 +157,7 @@ export class HubComponents {
         // An export style's folder watched itself (0471), as a file's folder is.
         const styles = Array.isArray(m.exportStyles) ? m.exportStyles.filter((f): f is string => typeof f === 'string' && !!f).map((f) => resolve(dir, f)) : [];
         watched = [...new Set([...[m.host, m.client, m.theme, ...(Array.isArray(m.languages) ? m.languages : [])].filter((f): f is string => typeof f === 'string' && !!f).map((f) => dirname(resolve(dir, f))), ...styles])];
+        // eslint-disable-next-line kuraa/read-not-absent -- only what is watched
       } catch { /* listed already, with why */ }
       let timer: ReturnType<typeof setTimeout> | undefined;
       for (const at of watched) {

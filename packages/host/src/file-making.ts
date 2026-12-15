@@ -12,7 +12,7 @@ import { creditFor } from './committer.js';
 import { copiedTrailer } from './history.js';
 import { HttpError } from './errors.js';
 import { SLOW_MS } from './serial.js';
-import { present, unportablePath, writeAtomic } from './files.js';
+import { absent, present, readBytesIfThere, unportablePath, writeAtomic } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import { readOutput } from './renders.js';
 import { cleanBy } from './writing.js';
@@ -137,14 +137,15 @@ export class FileMaking {
     const changed = await this.host.serial(async () => {
       await this.host.requireWritable();
       const root = this.host.resolvePath(folder);
-      const there = (await readdir(root, { recursive: true, withFileTypes: true }).catch(() => []))
+      const there = (await readdir(root, { recursive: true, withFileTypes: true }).catch((e) => absent(e, [])))
         .filter((e) => e.isFile() || e.isSymbolicLink())
         .map((e) => `${folder}/${join(e.parentPath, e.name).slice(root.length + 1).split('\\').join('/')}`);
       const keep = new Set(ready.map((f) => f.path));
       const gone = there.filter((p) => !keep.has(p));
       // What was there, to put back where it cannot all be done.
       const before = new Map<string, Buffer | null>();
-      for (const p of [...ready.map((f) => f.path), ...gone]) before.set(p, await readFile(this.host.resolvePath(p, { link: 'self' })).catch(() => null));
+      // Only a file not there is none: one that cannot be read refuses the whole, as putting back nothing would delete it (0832).
+      for (const p of [...ready.map((f) => f.path), ...gone]) before.set(p, await readBytesIfThere(this.host.resolvePath(p, { link: 'self' })));
       const paths: string[] = [];
       try {
         for (const f of ready) {
@@ -250,6 +251,7 @@ export class FileMaking {
     for (const f of files) {
       const path = `${folder}/${f.name}`;
       const abs = this.host.resolvePath(path);
+      // eslint-disable-next-line kuraa/read-not-absent -- only skips a no-op check; writes anyway
       const now = await readFile(abs).catch(() => null);
       if (now && Buffer.compare(now, Buffer.from(f.data)) === 0) continue;
       await mkdir(dirname(abs), { recursive: true });

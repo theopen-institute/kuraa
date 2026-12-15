@@ -28,7 +28,7 @@ export { forgetHeld, signingPair, SIGNING, storedPair } from './storedKeys.js';
 export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './peers/words.js';
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */
 export { StaticFiles } from './static-files.js';
-export { syncTree, writeAtomic } from './files.js';
+export { absent, readIfThere, readIfThereSync, setAsideUnreadable, syncTree, writeAtomic } from './files.js';
 export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
 export { JOINING_MARK } from './hub-joins.js';

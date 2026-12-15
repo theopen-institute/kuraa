@@ -392,6 +392,7 @@ export class Saving {
     if (!view) return;
     const parsed = this.port.parsedOf(rec, doc);
     const before = new Map<string, string | null>();
+    // eslint-disable-next-line kuraa/read-not-absent -- commit message only
     for (const c of await this.host.features.ownFilesOf(rec.path)) before.set(c, await readFile(this.host.resolvePath(c), 'utf8').catch(() => null));
     const written = await this.host.features.writeRoom(rec.path, rec.type, doc, parsed, view, rec.mine);
     if (!written.length) return;
@@ -409,6 +410,7 @@ export class Saving {
     let companions: Record<string, string | null> | undefined;
     if (view) {
       const current = new Map<string, string | null>();
+      // eslint-disable-next-line kuraa/read-not-absent -- keeps more
       for (const c of await this.host.features.ownFilesOf(rec.path)) current.set(c, await readFile(this.host.resolvePath(c), 'utf8').catch(() => null));
       for (const [c, { text }] of this.host.features.companionTexts(rec.path, rec.type, doc, this.port.parsedOf(rec, doc), view, current, rec.mine)) {
         const now = current.get(c) ?? null;

@@ -55,6 +55,7 @@ async function storedHints(dir: string, id: Identity, relays: string[]): Promise
   let h: { tcp?: Record<string, string[]>; relays?: string[] } = {};
   try {
     h = JSON.parse(await readFile(join(await git.gitDir(), 'kuraa', 'hints.json'), 'utf8')) as typeof h;
+    // eslint-disable-next-line kuraa/read-not-absent -- invite hints only
   } catch { /* none yet */ }
   const members = new Set((await id.members()).map((m) => m.key));
   const tcp = Object.entries(h.tcp ?? {}).filter(([k]) => members.has(k)).flatMap(([k, as]) => as.map((a) => `${k}@${a}`));

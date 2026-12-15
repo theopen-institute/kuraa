@@ -2,7 +2,7 @@
 // 0792 R2).
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from './crypto.js';
-import { constants, lstatSync, readdirSync } from 'node:fs';
+import { constants, lstatSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { chmod, link, lstat, mkdir, open, readdir, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
@@ -66,6 +66,7 @@ export async function readNoFollow(abs: string): Promise<Buffer> {
  * space's, brought in: 0066), execute set where it may be read, or taken away.
  */
 export async function keepMode(fh: FileHandle, target: string, executable?: boolean): Promise<void> {
+  // eslint-disable-next-line kuraa/read-not-absent -- only the file's mode
   const there = await lstat(target).catch(() => null);
   const was = there?.isFile() ? there : null;
   let mode = (was ?? (await fh.stat())).mode & 0o7777;
@@ -83,6 +84,7 @@ export async function keepMode(fh: FileHandle, target: string, executable?: bool
 export function spelledOnDisk(dir: string, rel: string): string {
   try {
     lstatSync(join(dir, rel));
+    // eslint-disable-next-line kuraa/read-not-absent -- spelled as given, which the disk still finds
   } catch {
     return rel;
   }
@@ -93,6 +95,7 @@ export function spelledOnDisk(dir: string, rel: string): string {
     let names: string[];
     try {
       names = readdirSync(at);
+      // eslint-disable-next-line kuraa/read-not-absent -- spelled as given, which the disk still finds
     } catch {
       return rel;
     }
@@ -131,6 +134,72 @@ export async function readIfThere(abs: string): Promise<string | null> {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw e;
   }
+}
+
+/** A file's bytes, or null where there is no such file; any other failure thrown, as readIfThere (0832). */
+export async function readBytesIfThere(abs: string): Promise<Buffer | null> {
+  try {
+    return await readFile(abs);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw e;
+  }
+}
+
+/** readIfThere, at once: for a store read as it is asked for (0832). */
+export function readIfThereSync(abs: string): string | null {
+  try {
+    return readFileSync(abs, 'utf8');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw e;
+  }
+}
+
+/**
+ * Whether anything is at a path (a link itself, not where it points). Only "no such file" (or a folder on the way that
+ * is a file) is nothing: any other failure to look (a disk's error, a permission) is thrown, never taken for a file
+ * gone, which would be committed as deleted and deleted on every device (0832).
+ */
+export function isThere(abs: string): boolean {
+  try {
+    lstatSync(abs);
+    return true;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return false;
+    throw e;
+  }
+}
+
+/**
+ * For a read's catch: `none` where there is no such file (or a folder on the way is a file), else the error thrown on, as a
+ * failure to read is never taken for nothing there (0832): `.catch((e) => absent(e, []))`.
+ */
+export function absent<T>(e: unknown, none: T): T {
+  const code = (e as NodeJS.ErrnoException | null)?.code;
+  if (code === 'ENOENT' || code === 'ENOTDIR') return none;
+  throw e;
+}
+
+/** The name a file that cannot be read as what it holds is set aside under, beside it. */
+const asideName = (abs: string) => `${abs}.unreadable-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+
+/**
+ * A file that could be read but not as what it should hold (not JSON, not its shape) set aside beside it
+ * (`<name>.unreadable-<time>`), so that what is written in its place never writes over it (0809, 0832): where it went.
+ */
+export async function setAsideUnreadable(abs: string): Promise<string> {
+  const to = asideName(abs);
+  await rename(abs, to);
+  return to;
+}
+
+/** setAsideUnreadable, at once. */
+export function setAsideUnreadableSync(abs: string): string {
+  const to = asideName(abs);
+  renameSync(abs, to);
+  return to;
 }
 
 /**
@@ -191,7 +260,8 @@ async function placeExclusive(tmp: string, abs: string): Promise<void> {
     const code = (e as NodeJS.ErrnoException).code;
     // A disk that keeps no links (some shared or removable ones): looked at, then renamed, a moment apart.
     if (code !== 'EPERM' && code !== 'ENOTSUP' && code !== 'ENOSYS' && code !== 'EXDEV') throw e;
-    if (await lstat(abs).then(() => true, () => false)) throw Object.assign(new Error(`EEXIST: file already exists, ${abs}`), { code: 'EEXIST' });
+    // Free only where there is no such file (0832): one that could not be looked at is never renamed over.
+    if (await lstat(abs).then(() => true, (e) => absent(e, false))) throw Object.assign(new Error(`EEXIST: file already exists, ${abs}`), { code: 'EEXIST' });
     return renameOver(tmp, abs);
   }
   await rm(tmp, { force: true });
@@ -270,23 +340,24 @@ export async function makeFolderIn(abs: string): Promise<void> {
   }
 }
 
-/** Whether a folder is at a path (not a link to one). */
+/**
+ * Whether a folder is at a path (not a link to one). As isThere: a failure to look but "no such file" is thrown (0832),
+ * never a folder taken for gone, and its documents with it.
+ */
 export function isFolder(abs: string): boolean {
   try {
     return lstatSync(abs).isDirectory();
-  } catch {
-    return false;
+  } catch (e) {
+    return absent(e, false);
   }
 }
 
-/** Whether something is at a path, not following a link there (a link to nothing is something). */
+/**
+ * Whether something is at a path, not following a link there (a link to nothing is something). As isThere: a failure to
+ * look is thrown, never taken for a name free to write to (0832).
+ */
 export function present(abs: string): boolean {
-  try {
-    lstatSync(abs);
-    return true;
-  } catch {
-    return false;
-  }
+  return isThere(abs);
 }
 
 /**

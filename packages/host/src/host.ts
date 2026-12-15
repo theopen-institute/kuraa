@@ -1114,6 +1114,7 @@ export class Host implements HostPorts, HostServed {
     const listed = await this.git.files({ tracked: false, others: true, pattern: '*.kuraa-tmp-*' });
     const tmp = TEMPORARY_NAME;
     const found = listed.filter((p) => tmp.test(p)).map((p) => join(this.dir, p));
+    // eslint-disable-next-line kuraa/read-not-absent -- fewer leftovers removed
     for (const f of await readdir(this.cacheDir).catch(() => [] as string[])) if (tmp.test(f)) found.push(join(this.cacheDir, f));
     for (const f of found) await rm(f, { force: true }).catch(() => undefined);
     if (found.length) this.log(`removed ${found.length} unfinished temporary file${found.length === 1 ? '' : 's'}`);
@@ -1389,6 +1390,7 @@ export class Host implements HostPorts, HostServed {
     let header: string | null = null;
     for (;;) {
       await this.writeForRender(run.path).catch(() => undefined);
+      // eslint-disable-next-line kuraa/read-not-absent -- retried, then refused
       const text = await readFile(abs, 'utf8').catch(() => null);
       const type = this.typeFor(run.path);
       if (text !== null && type) header = chunkHolding(type, text, run.language, run.code, !!run.chunk.partial);
@@ -1423,6 +1425,7 @@ export class Host implements HostPorts, HostServed {
     for (;;) {
       if (signal.aborted) return { refused: 'No longer wanted.' };
       await this.writeForRender(ask.path).catch(() => undefined);
+      // eslint-disable-next-line kuraa/read-not-absent -- retried, then refused
       const text = await readFile(abs).catch(() => null);
       if (text && hashing('sha256').update(text).digest('hex') === ask.hash) break;
       if (Date.now() > end) return { refused: `This device’s copy of ${ask.path} is not yet the one you have. Try again once it has synced.` };
@@ -2002,6 +2005,7 @@ export class Host implements HostPorts, HostServed {
     stat: async (path) => {
       try {
         return await stat(h.paths.resolve(path));
+        // eslint-disable-next-line kuraa/read-not-absent -- for code that only reads: an index, made again
       } catch {
         return null;
       }
@@ -2156,6 +2160,7 @@ export class Host implements HostPorts, HostServed {
       } catch {
         return `${f.path} is not there.`;
       }
+      // eslint-disable-next-line kuraa/read-not-absent -- refused
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/.test(f.name) || !(await stat(from).then((st) => st.isFile(), () => false))) return `${f.path} is not there.`;
       files.push({ name: f.name, from });
     }

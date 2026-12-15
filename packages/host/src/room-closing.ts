@@ -207,6 +207,7 @@ export class RoomClosing {
     for (const p of new Set(await this.host.git.files({ others: true }))) {
       if (!p || p === rec.path) continue;
       const abs = this.host.resolvePath(p, { link: 'self' });
+      // eslint-disable-next-line kuraa/read-not-absent -- not followed: what it held kept beside
       if ((await lstat(abs).catch(() => null))?.size !== size) continue;
       if (await this.host.git.has(`HEAD:${p}`)) continue;
       try {

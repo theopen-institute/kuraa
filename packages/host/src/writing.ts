@@ -53,6 +53,7 @@ export function workspaceFile(host: Pick<HostPorts, 'dir' | 'resolvePath'>, path
   let st;
   try {
     st = lstatSync(abs);
+    // eslint-disable-next-line kuraa/read-not-absent -- 404
   } catch {
     throw new HttpError(404, 'No such file');
   }
@@ -158,6 +159,7 @@ export async function addImage(host: WritingHost, doc: string, name: string, giv
       let existing: Buffer | null = null;
       try {
         existing = lstatSync(abs).isFile() ? readFileSync(abs) : Buffer.alloc(0);
+        // eslint-disable-next-line kuraa/read-not-absent -- exclusive write refuses
       } catch { /* free */ }
       if (existing === null) {
         await mkdir(host.resolvePath(folder), { recursive: true });
@@ -232,6 +234,7 @@ export async function addImageToFolder(host: WritingHost, folder: string, name: 
     let existing: Buffer | null = null;
     try {
       existing = lstatSync(abs).isFile() ? readFileSync(abs) : Buffer.alloc(0);
+      // eslint-disable-next-line kuraa/read-not-absent -- the write refuses a file there (409)
     } catch { /* free */ }
     if (existing !== null) {
       // The same image already there: kept once.

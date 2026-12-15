@@ -359,6 +359,7 @@ export class YouKeeper {
    * How many settings it had to give.
    */
   async fillFrom(aside: string): Promise<number> {
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing filled; aside or source kept
     const before = await readFile(join(aside, YOU_FILE), 'utf8').catch(() => '');
     const kept = readYou(before);
     if (Object.keys(kept).length) await this.change(kept, { fill: true }).catch((e: Error) => this.o.log(`your settings: could not keep what was here: ${e.message}`));

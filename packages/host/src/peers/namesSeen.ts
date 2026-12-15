@@ -3,9 +3,8 @@
 // say "formerly …" a while. Only what this device saw: a workspace keeps only the latest name each key was vouched for
 // with, so once every computer of theirs has said the new one, the old is nowhere on record. A device that never saw
 // the old name says nothing of it, as its people were never misled by it.
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { makeFolderIn } from './base/files.js';
+import { makeFolderIn, readIfThere } from './base/files.js';
 import { writePrivate } from './base/keys.js';
 
 /** A person's name as this device saw it: now, and, where it changed, what it was and when this device first saw it so. */
@@ -49,8 +48,11 @@ export class NamesSeen {
   }
 
   private async read(): Promise<Record<string, SeenName>> {
+    // None only where none are kept, or what is there is not the names (0832): one that cannot be read now is thrown.
+    const text = await readIfThere(this.file);
+    if (text === null) return {};
     try {
-      const v = JSON.parse(await readFile(this.file, 'utf8')) as unknown;
+      const v = JSON.parse(text) as unknown;
       if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
       return Object.fromEntries(Object.entries(v).filter(([, s]) => isSeen(s))) as Record<string, SeenName>;
     } catch {

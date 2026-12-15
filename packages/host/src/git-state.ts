@@ -42,6 +42,7 @@ export async function readGitState(gitDir: string, resolvePath: (path: string) =
   let head = '';
   try {
     head = (await readFile(join(gitDir, 'HEAD'), 'utf8')).trim();
+    // eslint-disable-next-line kuraa/read-not-absent -- treated as detached, so saving pauses
   } catch {
     // No HEAD to read: as if detached, so nothing is written.
   }
@@ -49,6 +50,7 @@ export async function readGitState(gitDir: string, resolvePath: (path: string) =
   const operation = OPERATIONS.find((f) => existsSync(join(gitDir, f))) ?? null;
   // What a Kuraa must know to change it (0208), as the checkout has it.
   const format = formatPause(await readFormat(resolvePath), knowsFormat);
+  // eslint-disable-next-line kuraa/read-not-absent -- git's own lock still guards
   const lock = await stat(join(gitDir, 'index.lock')).catch(() => null);
   return { branch: m ? m[1]! : null, operation, format, writing: !!lock && Date.now() - lock.mtimeMs < STALE_LOCK_MS };
 }

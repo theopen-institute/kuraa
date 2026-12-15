@@ -42,6 +42,7 @@ export class WaitingRuns {
   /** What waited before this host last stopped, read back (bounded; what has waited its day, dropped). */
   load(): Promise<void> {
     this.loaded ??= (async () => {
+      // eslint-disable-next-line kuraa/read-not-absent -- queue of runs waiting for another device, low value
       const text = await readFile(this.file, 'utf8').catch(() => null);
       if (!text) return;
       try {

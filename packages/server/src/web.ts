@@ -679,6 +679,7 @@ export class Web {
         const html = readFileSync(join(this.o.staticDir, file), 'utf8');
         const policy = /script-src([^;"]*)/.exec(html)?.[1] ?? '';
         kept = (policy.match(/'sha256-[A-Za-z0-9+/=]+'/g) ?? []).map((h) => ` ${h}`).join('');
+        // eslint-disable-next-line kuraa/read-not-absent -- stricter page policy
       } catch {
         kept = '';
       }

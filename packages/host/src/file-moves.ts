@@ -9,7 +9,7 @@ import { ownerOf } from '@kuraa-writer/host-kit';
 import { filesFolderOf } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
-import { renameOver, unportablePath } from './files.js';
+import { isThere, renameOver, unportablePath } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import { movedTrailer } from './merging.js';
 import { followOrders, orderFileOf, ordersAfterDelete, ordersAfterRename, readOrders } from './order.js';
@@ -19,12 +19,8 @@ export type MovesHost = Pick<HostPorts, 'branchName' | 'carrySpaces' | 'checkTit
 
 /** Whether something is at a path, a link (even one pointing nowhere) included. */
 export function lexists(abs: string): boolean {
-  try {
-    lstatSync(abs);
-    return true;
-  } catch {
-    return false;
-  }
+  // A failure to look but "no such file" is thrown (0832): never taken for a name free to move or write to.
+  return isThere(abs);
 }
 
 /** Refuse a new name that some computer the workspace goes to could not hold (files.ts). */
@@ -38,6 +34,7 @@ async function removeEmptyFolders(abs: string): Promise<void> {
   let entries: import('node:fs').Dirent[];
   try {
     entries = await readdir(abs, { withFileTypes: true });
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing removed
   } catch {
     return;
   }
@@ -51,6 +48,7 @@ function sameFile(a: string, b: string): boolean {
     const x = lstatSync(a);
     const y = lstatSync(b);
     return x.ino === y.ino && x.dev === y.dev;
+    // eslint-disable-next-line kuraa/read-not-absent -- errs toward a clash, refused
   } catch {
     return false;
   }

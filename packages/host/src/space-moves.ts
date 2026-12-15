@@ -1,12 +1,11 @@
 // A space's files moved and brought (0066, 0069): a file moved to a space or out of one, a rename carried into the spaces,
 // another device's history of a space brought in, and a space's file set aside where the workspace's own takes its path.
 import { isUtf8 } from 'node:buffer';
-import { lstatSync } from 'node:fs';
 import { lstat, mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { needed, withTrailers } from './committer.js';
 import { HttpError } from './errors.js';
-import { present, readNoFollow, TREE_READ_MOST, writeAtomic } from './files.js';
+import { absent, present, readNoFollow, TREE_READ_MOST, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import type { HostPorts } from './host-ports.js';
 import { DATA } from './peers/data.js';
@@ -163,11 +162,13 @@ export class SpaceMoves {
       let abs: string;
       try {
         abs = this.host.resolvePath(path);
-        // A file as it is here: one deleted here is not in the way, and a link is never read (0037).
-        if (!lstatSync(abs).isFile()) continue;
       } catch {
         continue;
       }
+      // A file as it is here: one deleted here is not in the way, and a link is never read (0037). One that could not be
+      // looked at stops the bringing in (0832), never written over unkept.
+      const here = await lstat(abs).catch((e) => absent(e, null));
+      if (!here?.isFile()) continue;
       const rec = this.port.roomAt(branch, path);
       if (rec) {
         // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
@@ -297,7 +298,8 @@ export class SpaceMoves {
       if (!coming.has(path)) continue;
       const rec = this.port.roomAt(branch, path);
       const abs = this.host.resolvePath(path, { link: 'self' });
-      const st = await lstat(abs).catch(() => null);
+      // As it is here, where it is (0832): one that could not be looked at stops the change, never taken for none.
+      const st = await lstat(abs).catch((e) => absent(e, null));
       let bytes: Buffer;
       if (rec && leads(rec)) bytes = Buffer.from(rec.type.serialize(this.port.current(rec), rec.previous), 'utf8');
       else if (st?.isFile()) bytes = await readNoFollow(abs);

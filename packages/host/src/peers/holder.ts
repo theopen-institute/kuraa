@@ -5,7 +5,8 @@
 // identity itself (personOwn: its writing, the recovery key's next file), the vouch kept here (vouchedFile,
 // vouchedHere) and the mark of a move this device never made (movedWithout); PersonKeys (personKeys.ts) binds these to a
 // person's file. Split out of person.ts (0613).
-import { copyFile, readFile, rm } from 'node:fs/promises';
+import { copyFile, rm } from 'node:fs/promises';
+import { readIfThere } from './base/files.js';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { eventHash, move, moveBody, moveText, nextDigest, readEvent, resolve, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
@@ -179,8 +180,9 @@ export function moveInPendingFile(person = personFile()): string {
 }
 
 export async function moveInPending(file = personFile()): Promise<MoveInPending | null> {
-  const v = await readFile(moveInPendingFile(file), 'utf8').then((t) => JSON.parse(t) as unknown, () => null);
-  const m = v as Partial<MoveInPending> | null;
+  // None only where none is kept (0832): one that cannot be read is thrown, never a fresh move begun over it.
+  const text = await readIfThere(moveInPendingFile(file));
+  const m = (text === null ? null : JSON.parse(text)) as Partial<MoveInPending> | null;
   return m && typeof m.server === 'string' && typeof m.id === 'string' && typeof m.key === 'string' && typeof m.email === 'string' && m.offer ? (m as MoveInPending) : null;
 }
 
@@ -189,7 +191,14 @@ export async function keepMoveInPending(m: MoveInPending | null, file = personFi
   else await rm(moveInPendingFile(file), { force: true });
 }
 
-const listIn = async (f: string): Promise<unknown[]> => readFile(f, 'utf8').then((t) => { const v: unknown = JSON.parse(t); return Array.isArray(v) ? v : []; }, () => []);
+/** A list kept in a file; none where there is none. One that cannot be read is thrown, never taken for none (0832). */
+async function listIn(f: string): Promise<unknown[]> {
+  const text = await readIfThere(f);
+  if (text === null) return [];
+  const v: unknown = JSON.parse(text);
+  if (!Array.isArray(v)) throw new Error(`${f} is not a list`);
+  return v;
+}
 
 async function movesMade(file: string): Promise<{ prior: string; key: string; at: number }[]> {
   return (await listIn(movesMadeFile(file))).filter((m): m is { prior: string; key: string; at: number } => {

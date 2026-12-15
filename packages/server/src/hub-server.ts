@@ -112,12 +112,14 @@ export class ServerPart implements ServerRole {
     // The workspaces its list holds (0783): a folder of one of them is not taken up beside it.
     let held: Set<string> | null = null;
     const heldIds = async () => (held ??= new Set((await Promise.all(this.hub.entries().map((e) => this.workspaceOf(e)))).filter((x): x is string => !!x)));
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing taken up or removed
     const names = await readdir(root).catch(() => [] as string[]);
     const marks = names.filter((n) => n.startsWith(JOINING_MARK));
     const joining = new Set(marks.map((n) => n.slice(JOINING_MARK.length)));
     let changed = false;
     for (const name of names) {
       const dir = join(root, name);
+      // eslint-disable-next-line kuraa/read-not-absent -- left where it is
       if (name.startsWith('.') || listed.has(resolve(dir)) || !(await lstat(dir).catch(() => null))?.isDirectory()) continue;
       await this.clearLocks(dir);
       if (joining.has(name)) {
@@ -166,6 +168,7 @@ export class ServerPart implements ServerRole {
       if (existsSync(join(gitDir, f))) gone.push(join(gitDir, f));
     }
     const walk = async (d: string): Promise<void> => {
+      // eslint-disable-next-line kuraa/read-not-absent -- fewer stale locks cleared
       for (const x of await readdir(d, { withFileTypes: true }).catch(() => [])) {
         const p = join(d, x.name);
         if (x.isDirectory()) await walk(p);

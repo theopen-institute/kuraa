@@ -86,9 +86,15 @@ describe('server settings (0638)', () => {
     const headless = new ServerSettingsFile({ data: tmp('headless'), fixed: [], applied: {}, web: false, released: false });
     await expect(headless.change({ accounts: true }, ada)).rejects.toThrow(/web side/);
 
-    // A file not readable: as if none.
+    // A file there not readable as settings: refused, saying which and why, and nothing written over it (0832); never
+    // taken for none, which started the server with every setting at its default.
     writeFileSync(join(data, 'settings.json'), '{ not json');
-    expect(readServerSettings(data)).toEqual({ v: 1, settings: {}, changes: [] });
+    expect(() => readServerSettings(data)).toThrow(/settings\.json\) could not be read/);
+    expect(() => startingSettings(data, { web: true })).toThrow(/could not be read/);
+    writeFileSync(join(data, 'settings.json'), JSON.stringify({ v: 1, settings: { keepRemovedDays: 'seven' }, changes: [] }));
+    // One setting of the wrong kind is left out alone, as before: the rest read.
+    expect(readServerSettings(data).settings.keepRemovedDays).toBeUndefined();
+    expect(readFileSync(join(data, 'settings.json'), 'utf8')).toContain('seven');
   });
 
   it('read under their names of now where kept under those before 0713 (seatBackups, seatCredentials), and so written next', async () => {

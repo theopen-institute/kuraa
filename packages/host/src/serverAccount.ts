@@ -30,6 +30,7 @@ export async function readAccount(personFile: string): Promise<ServerAccount | n
     const v = JSON.parse(await readFile(accountFile(personFile), 'utf8')) as Partial<ServerAccount>;
     if (typeof v.server !== 'string' || typeof v.email !== 'string') return null;
     return { server: v.server, email: v.email, ...(typeof v.key === 'string' && /^[0-9a-f]{64}$/.test(v.key) ? { key: v.key } : {}) };
+    // eslint-disable-next-line kuraa/read-not-absent -- acts fail closed
   } catch {
     return null;
   }

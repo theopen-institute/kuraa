@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-279 not decided and 394 left for later, in 310 records.
+279 not decided and 395 left for later, in 310 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 89
+- [Sync, history and backups](#sync-history-and-backups): 90
 - [Identity, keys and permissions](#identity-keys-and-permissions): 58
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1506,6 +1506,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0832-no-step-taken-on-a-guess.md#not-decided)):
 
 - Whether a folder set aside by a server's start is said anywhere but its log (`server list`, the status page).
+
+*Later* ([Later](0832-no-step-taken-on-a-guess.md#later)):
+
+- `existsSync`, which takes any failure to look for nothing there as the rest did, held by the rule too: about 120 uses in the host and the server, each looked at as step 2's were.
 
 ## Identity, keys and permissions
 

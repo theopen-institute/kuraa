@@ -4,7 +4,7 @@
 // (records.ts, judge); this keeps them, and keeps only the latest of what says the same.
 import { readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { makeFolderIn } from './base/files.js';
+import { makeFolderIn, readIfThere } from './base/files.js';
 import { writePrivate } from './base/keys.js';
 import { aboutItself, byPerson, readRecord, type MemberRecord } from './records.js';
 import { eventHash } from './kel.js';
@@ -44,14 +44,17 @@ export class RecordStore {
     if (cached) return cached.value;
     const stamp = await fileStamp(this.orderFile);
     let value: BaseOrder | null = null;
+    // None only where none is written (0832): one that cannot be read now is thrown, never the policy judged in another
+    // order. One read but not an order (damaged) is none: the host keeping the base writes it again at its next change.
+    const text = await readIfThere(this.orderFile);
     try {
-      const raw = JSON.parse(await readFile(this.orderFile, 'utf8')) as Partial<BaseOrder>;
+      const raw = (text === null ? null : JSON.parse(text)) as Partial<BaseOrder> | null;
       // Read again as any record is: checked for shape and signature.
-      if (typeof raw.base === 'string' && typeof raw.settled === 'number' && Array.isArray(raw.records)) {
+      if (raw && typeof raw.base === 'string' && typeof raw.settled === 'number' && Array.isArray(raw.records)) {
         value = { base: raw.base, settled: raw.settled, records: raw.records.map(readRecord).filter((r): r is MemberRecord => !!r) };
       }
     } catch {
-      // None yet, or not readable: none (the host keeping the base writes it again at its next change).
+      // Not an order: none.
     }
     this.orderCache = stamp ? { stamp, value } : null;
     return value;

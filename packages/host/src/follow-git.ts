@@ -2,10 +2,10 @@
 // followed: saving paused while git is busy and taken up after, rooms moved to the branch checked out, and what the
 // workspace requires of a Kuraa written where this host may write more. And a commit made outside the app on the branch
 // checked out, told of (0613 M2), as one made in it is: to the other devices, the backups, the hub.
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
-import { writeAtomic } from './files.js';
+import { readIfThere, writeAtomic } from './files.js';
 import { pausedBecause, type GitState } from './git-state.js';
 import type { HostPorts } from './host-ports.js';
 import type { RoomRecord, RoomTable } from './room-records.js';
@@ -64,11 +64,13 @@ export class FollowGit {
     if (!(await this.host.git.head())) return;
     const want = this.host.features.formatWritten();
     if (!want.length) return;
-    let was = '';
+    let was: string;
     try {
-      was = await readFile(this.host.resolvePath(FORMAT_FILE), 'utf8');
-    } catch {
-      // None yet.
+      was = (await readIfThere(this.host.resolvePath(FORMAT_FILE))) ?? '';
+    } catch (e) {
+      // None only where there is none (0832): one that cannot be read is never written over, which would drop what a
+      // newer Kuraa requires, on every device.
+      return void this.host.log(`could not read ${FORMAT_FILE}: ${(e as Error).message}`);
     }
     const has = requiredBy(was);
     // One that cannot be read pauses saving (readGitState): never written over.

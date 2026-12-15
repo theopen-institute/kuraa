@@ -276,7 +276,7 @@ export class Identity {
     const records = list ?? (await this.records());
     const ws = await this.workspace();
     // Worked out once for the same records: asked for at every hello.
-    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0`).update(records.map((r) => r.sig).join('\n')).digest('hex');
+    const key = `${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${this.listKey(records)}`;
     if (this.devicesMemo?.key === key) return this.devicesMemo.value;
     const value = this.devicesBy(records, await this.policy(records), ws?.id ?? '');
     this.devicesMemo = { key, value };
@@ -441,9 +441,18 @@ export class Identity {
     return this.store.records();
   }
 
+  /**
+   * What says which records a list holds, for what is worked out of them to be kept to (0831 R3): the store's count for
+   * a list it handed out (records: never changed), at no cost; else its content (who.ts, recordsKey).
+   */
+  private listKey(list: MemberRecord[]): string {
+    const generation = this.store.generationOf(list);
+    return generation === null ? recordsKey(list) : `g${generation}`;
+  }
+
   /** Each identity's log, as the events on record show it (kel.ts), by ID: worked out once for the same records. */
   private identities(list: MemberRecord[]): Map<string, IdentityState> {
-    const key = recordsKey(list);
+    const key = this.listKey(list);
     if (this.identitiesMemo?.key === key) return this.identitiesMemo.value;
     const value = identitiesOf(list);
     this.identitiesMemo = { key, value };
@@ -478,7 +487,7 @@ export class Identity {
   /** Who is who, from the records (who.ts, whoOf); `devices` false: by every vouch, as before 0702 (keysOf). */
   private whoUnder(list: MemberRecord[], devices = true): Who {
     // Worked out once for the same records (0072): asked for at every turn, and each identity's log is checked by its signatures.
-    const key = `${devices ? 'devices:' : ''}${recordsKey(list)}`;
+    const key = `${devices ? 'devices:' : ''}${this.listKey(list)}`;
     if (this.whoMemo?.key === key) return this.whoMemo.value;
     const value = whoOf(list, this.identities(list), devices);
     this.whoMemo = { key, value };
@@ -781,7 +790,7 @@ export class Identity {
 
   /** Where the policy begins, and the genesis it goes on from where the records say it (null: as kept): worked out once for the same records. */
   private async pinOf(records: MemberRecord[], workspace: string, kept: string): Promise<{ pin: string; genesis: string | null }> {
-    const key = `${kept}\0${recordsKey(records)}`;
+    const key = `${kept}\0${this.listKey(records)}`;
     if (this.pinMemo?.key === key) return this.pinMemo.value;
     const ops = records.filter((r) => r.kind === 'policy' && r.workspace === workspace);
     const at = ops.find((r) => r.subject === kept);

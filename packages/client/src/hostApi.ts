@@ -3,12 +3,12 @@ import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { ACCESS, addressOf, BACKUPS, FILES, HISTORY, OPENING, PEERS, RUNS, WORKSPACE, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
+import { ACCESS, addressOf, BACKUPS, FILES, HISTORY, OPENING, PEERS, RUNS, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
-import type { ToolsInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, RenderFormat, RenderState, RenderInfo, SignedLogInfo } from './apiTypes.js';
+import type { SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, RenderFormat, RenderState, RenderInfo, SignedLogInfo } from './apiTypes.js';
 import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -217,10 +217,10 @@ export class HostApi {
   async textAt(commit: string, path: string) { return (await this.call(HISTORY.textAt, { params: { commit }, query: { path } })).text(); }
   components() { return this.call(WORKSPACE.components); }
   /** Tools, and how each stands on the host's computer. */
-  tools() { return this.json<ToolsInfo>('/api/tools'); }
+  tools() { return this.call(TOOLS.list); }
   /** Start downloading a tool (or join its download); follow it with tools(). */
-  downloadTool(id: string) { return this.json<{ ok: boolean; message: string }>('/api/tools/download', { method: 'POST', body: JSON.stringify({ id }) }); }
-  removeTool(id: string) { return this.json<{ ok: boolean; message: string }>('/api/tools/remove', { method: 'POST', body: JSON.stringify({ id }) }); }
+  downloadTool(id: string) { return this.call(TOOLS.download, { body: { id } }); }
+  removeTool(id: string) { return this.call(TOOLS.remove, { body: { id } }); }
   peers() { return this.call(PEERS.status); }
   peerLinks() { return this.call(PEERS.links).then((r) => r.links); }
   /** An invite link: for one person (`once`) or anyone, lasting `hours` (null: no expiry). Turns syncing on if it is not. */

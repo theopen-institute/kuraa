@@ -7,7 +7,8 @@ import { blockLanguage, drawingText, type BlockRenderer, type BlockRenderOptions
 import type { BlockNeed, BlocksService } from '@kuraa-writer/page-kit';
 import { checkDrawing } from '@kuraa-writer/drawing-check';
 import { keptTheme, onThemeShown, shownTheme } from './theme.js';
-import type { KeptDrawing, ToolInfo } from './apiTypes.js';
+import type { KeptDrawing } from './apiTypes.js';
+import type { ToolInfo } from '@kuraa-writer/core-routes';
 import { S } from './strings.js';
 import { QueryObserver, type QueryClient } from '@tanstack/vue-query';
 import { pollUnlessFed } from './feedSays.js';

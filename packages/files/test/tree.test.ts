@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NavigationFile as TreeFile } from '@kuraa-writer/page-kit';
 import { buildTree } from '@kuraa-writer/feature-kit/workspace';
-import { afterLastRow, afterSections, choose, lineOf, openFolders, rowsOf, sectionsAbove, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
+import { afterLastRow, afterSections, choose, lineOf, openFolders, placeKept, rowsOf, sectionsAbove, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
 
 describe('rows chosen together (0150)', () => {
   const order = ['notes/', 'notes/x.md', 'a.md', 'b.md', 'c.md'];
@@ -149,5 +149,31 @@ describe('a row dropped on the space below the rows (0780)', () => {
   it('leaves a sorted folder to its sort when it comes from elsewhere, and an empty one to the folder', () => {
     expect(afterLastRow(['a.md', 'b.md'], '', 'notes/y.md', false)).toBeNull();
     expect(afterLastRow(['y.md'], 'notes', 'notes/y.md', true)).toBeNull();
+  });
+});
+
+describe('a file edited alone (0834): drawn in its row, or the tree built again', () => {
+  const doc = (path: string, title: string | null): TreeFile => ({ path, type: 'pandoc-markdown', title });
+  const root = buildTree([doc('a.md', 'Apple'), doc('c.md', 'Cherry'), doc('e.md', 'Elder'), doc('untitled-20261215t1200z-ab12c.md', null), doc('notes/n.md', 'Notes'), doc('notes/x.md', 'X')], () => null, (folder, names) => (folder === 'notes' && names.includes('n.md') ? 'n.md' : null));
+  it('keeps its place while its title stays between those beside it, or did not change', () => {
+    expect(placeKept(root, doc('c.md', 'Cherry'), doc('c.md', 'Cherry tree'))).toBe(true);
+    expect(placeKept(root, doc('c.md', 'Cherry'), doc('c.md', 'Banana'))).toBe(true);
+    expect(placeKept(root, doc('c.md', 'Cherry'), { ...doc('c.md', 'Cherry'), icon: '🍒', conflicts: 1 })).toBe(true);
+  });
+  it('not where it goes past one beside it, or comes to have a title or no longer has one (0270)', () => {
+    expect(placeKept(root, doc('c.md', 'Cherry'), doc('c.md', 'Fig'))).toBe(false);
+    expect(placeKept(root, doc('c.md', 'Cherry'), doc('c.md', 'Aardvark'))).toBe(false);
+    expect(placeKept(root, doc('c.md', 'Cherry'), doc('c.md', ''))).toBe(false);
+    expect(placeKept(root, doc('untitled-20261215t1200z-ab12c.md', null), doc('untitled-20261215t1200z-ab12c.md', 'D'))).toBe(false);
+  });
+  it('those beside it as last told, not as the tree was built', () => {
+    const told = new Map([['e.md', doc('e.md', 'Date')]]);
+    const now = (f: TreeFile) => told.get(f.path) ?? f;
+    expect(placeKept(root, doc('c.md', 'Cherry'), doc('c.md', 'Dog'), now)).toBe(false);
+    expect(placeKept(root, doc('c.md', 'Cherry'), doc('c.md', 'Cranberry'), now)).toBe(true);
+  });
+  it('a folder’s own text (0147) drawn as its folder, which keeps its place; a file the tree has not, not', () => {
+    expect(placeKept(root, doc('notes/n.md', 'Notes'), doc('notes/n.md', 'Zebra'))).toBe(true);
+    expect(placeKept(root, doc('gone.md', 'Gone'), doc('gone.md', 'Gone again'))).toBe(false);
   });
 });

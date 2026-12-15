@@ -2,17 +2,17 @@
 // them, its settings and yours, and each workspace's own API.
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { FeatureCategory } from '@kuraa-writer/feature-kit';
-import type { ImportStanding, YouSettings } from './apiTypes.js';
+import type { ImportStanding } from './apiTypes.js';
 export type { PairingState, PairingOffer, PairingSource } from './apiTypes.js';
-import type { Theme, ThemeBase, ThemeDraft } from '@kuraa-writer/theme-kit';
-import type { OwnTheme } from './theme.js';
 import { ApiError, HostApi, type HubAsk } from './hostApi.js';
+import { HubYourSettings } from './hubYourSettings.js';
+export type { SetBy, YourWorkspace, YoursNow } from './hubYourSettings.js';
 import { HubDevice } from './hubDevice.js';
 export type { DiskTaken, WorkspaceDiskUse, DiskUse, PastVersions } from './hubDevice.js';
 import { HubPeople } from './hubPeople.js';
 export type { PersonHere, KeysHere, PeopleHere, PersonPage, OnlyHere } from './hubPeople.js';
 export { personPageAddress } from './hubPeople.js';
-import { HubServers, type ComponentSet } from './hubServers.js';
+import { HubServers } from './hubServers.js';
 export type { YourServer, ServerWorkspace, DeviceServers, ServerPerson, YourServerPeople, YourServerStatus, ServerSettingKey, YourServerSettings, YourServerSettingsChange, YourServerInvitation, YourServerAccounts, ComponentSet, YourServerForPeople, YourServerGiven, YourServerAbout } from './hubServers.js';
 
 /** A workspace of a hub (a host holding many; see the host's hub.ts). */
@@ -56,48 +56,12 @@ export interface BackupMade {
   error?: string;
 }
 
-/** What the server keeping your identity sets for you (0699), by its name; laid over your settings as they are drawn. */
-export interface SetBy {
-  server: string;
-  sets: { components: Record<string, ComponentSet> };
-}
-
 /** A server of yours handed a new workspace as it was made (0442), and why not where it was not. */
 export interface ServerGiven {
   key: string;
   name: string;
   error?: string;
 }
-
-/** A workspace you are in, held by another computer of yours and not by this one (0376): offered in the workspaces' menu. */
-export interface YourWorkspace {
-  /** The workspace's own id (not a hub's id for it: it has none here). */
-  id: string;
-  name: string;
-  /** The computers of yours that hold it, by name, the latest to say so first. */
-  on: string[];
-  /** Where your personal backups of it are (0445): what it is copied from where none of those answers, or none holds it. */
-  backups?: string[];
-}
-
-/** Your workspaces offered here, with how far this device has heard from your others (0461). */
-export interface YoursNow {
-  workspaces: YourWorkspace[];
-  /** Your settings are still being brought from another device of yours: none of your workspaces are known yet. */
-  arriving: boolean;
-  /** Your other devices, as your settings' syncing knows them: connected now, else when last (ms; null: never here). */
-  computers: { name: string; online: boolean; lastSeen: number | null }[];
-  /**
-   * In a browser signed in to a server (0467), which cannot read your list: `ask`, your computers are to be asked (none
-   * listed yet); `asked`, listed as they answered.
-   */
-  ask?: 'ask' | 'asked';
-}
-
-/** Your workspaces as the hub answered, what an older one leaves out filled in. */
-const yoursNowOf = (r: Partial<YoursNow> & { workspaces: YourWorkspace[] }): YoursNow => ({
-  workspaces: r.workspaces, arriving: r.arriving ?? false, computers: r.computers ?? [], ...(r.ask ? { ask: r.ask } : {}),
-});
 
 /**
  * How a join is going (the host's hub.ts, JoinStatus): waiting for the hub to
@@ -250,6 +214,8 @@ export class HubApi extends HostApi {
   readonly peopleHere = new HubPeople(this.ask);
   /** This device: its name, what it saves, its features (0332, 0389, 0417). */
   readonly thisDevice = new HubDevice(this.ask);
+  /** Your settings, where the hub keeps them (0205). */
+  readonly yourSettings = new HubYourSettings(this.ask);
 
   /**
    * The hub's workspaces; null if the address is a host started on its own,
@@ -335,38 +301,6 @@ export class HubApi extends HostApi {
   addComponent(path: string) { return this.json<SettingsView>('/hub/api/components', { method: 'POST', body: JSON.stringify({ path }) }); }
   /** Take a component out of the Components folder: in use until the app starts again. */
   removeComponent(id: string) { return this.json<SettingsView>(`/hub/api/components/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
-  /** Your settings, where the hub keeps them (0205); null where it does not (the page keeps them, as before). */
-  async you(): Promise<YouSettings | null> {
-    try {
-      return (await this.json<{ settings: YouSettings }>('/hub/api/you')).settings;
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
-      throw e;
-    }
-  }
-  /**
-   * The workspaces you are in that another computer of yours holds and this one does not (0376), each with the computers
-   * that hold it, by name; null where the hub keeps no settings of yours.
-   */
-  async yours(): Promise<YourWorkspace[] | null> {
-    return (await this.yoursNow())?.workspaces ?? null;
-  }
-  /** The same, with whether your settings are still arriving and when this device last heard from your others (0461). */
-  async yoursNow(): Promise<YoursNow | null> {
-    try {
-      return yoursNowOf(await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours'));
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
-      throw e;
-    }
-  }
-  /**
-   * In a browser signed in to a server (0467): your computers connected to it asked for your workspaces, as you confirm
-   * with your passkey; the list as they answered. Why not (thrown): none connected, not confirmed, none answered.
-   */
-  async askYours(): Promise<YoursNow> {
-    return yoursNowOf(await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours/ask', { method: 'POST' }));
-  }
   /**
    * One of your workspaces copied here (0376); `backup`: the backup it was copied from, where it was (0445); `waiting`:
    * copied sealed from a server, its files still to come (0789).
@@ -383,51 +317,6 @@ export class HubApi extends HostApi {
   async fromRepository(url: string, progress?: string): Promise<HubWorkspace & { yours?: boolean }> {
     const r = await this.json<{ workspace: HubWorkspace; yours?: boolean }>('/hub/api/workspaces/repository', { method: 'POST', body: JSON.stringify({ url, ...(progress ? { progress } : {}) }) });
     return r.yours ? { ...r.workspace, yours: true } : r.workspace;
-  }
-
-  /** Your own themes, kept with your settings (0471, step 5). */
-  yourThemes(): Promise<OwnTheme[]> {
-    return this.json<{ themes: OwnTheme[] }>('/hub/api/you/themes').then((r) => r.themes);
-  }
-
-  /** One of your themes kept, with its fonts in its `fontFiles`' order (null: those it has), the colours it waits on (0559) and the theme it was based on (0566); your themes now. */
-  saveYourTheme(id: string, theme: Theme, fonts: ArrayBuffer[] | null, draft: ThemeDraft | null = null, base: ThemeBase | null = null): Promise<OwnTheme[]> {
-    const base64 = (b: ArrayBuffer) => {
-      const bytes = new Uint8Array(b);
-      let s = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      return btoa(s);
-    };
-    return this.json<{ themes: OwnTheme[] }>(`/hub/api/you/themes/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ theme, ...(fonts ? { fonts: fonts.map(base64) } : {}), ...(draft ? { draft } : {}), ...(base ? { base } : {}) }) }).then((r) => r.themes);
-  }
-
-  /** One of your themes taken away, with its fonts; your themes now. */
-  removeYourTheme(id: string): Promise<OwnTheme[]> {
-    return this.json<{ themes: OwnTheme[] }>(`/hub/api/you/themes/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((r) => r.themes);
-  }
-
-  /** A font one of your themes brings, by its file. */
-  async yourThemeFont(id: string, file: string): Promise<ArrayBuffer> {
-    return (await this.req(`/hub/api/you/themes/${encodeURIComponent(id)}/font?file=${encodeURIComponent(file)}`)).arrayBuffer();
-  }
-
-  /**
-   * Your settings and whether the hub only reads them (0582: another process on that computer keeps them, or `pnpm dev`);
-   * with `fill`, first filling in what is not set yet where it keeps them. Null where it keeps none.
-   */
-  async youAsKept(fill?: YouSettings): Promise<{ settings: YouSettings; readOnly: boolean; setBy: SetBy | null } | null> {
-    try {
-      const r = await this.json<{ settings: YouSettings; readOnly?: boolean; setBy?: SetBy }>('/hub/api/you', fill ? { method: 'PATCH', body: JSON.stringify({ change: fill, fill: true }) } : undefined);
-      return { settings: r.settings, readOnly: r.readOnly === true, setBy: r.setBy ?? null };
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
-      throw e;
-    }
-  }
-
-  /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
-  changeYou(change: YouSettings, fill = false) {
-    return this.json<{ settings: YouSettings }>('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change, ...(fill ? { fill } : {}) }) }).then((r) => r.settings);
   }
 
   /** Take a workspace off the list: its folder stays, or (`putAway`, 0545) goes to the Trash, else is kept thirty days. Where it went. */

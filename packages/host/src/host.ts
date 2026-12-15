@@ -339,6 +339,7 @@ export class Host implements HostPorts, HostServed {
     makeWayForOwn: (turn, head, next) => this.spaceMoves.makeWayForOwn(turn, head, next),
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
     keepAside: (paths) => this.deletedElsewhere.keep(paths),
+    saveUnsaved: (rec) => this.desk.saving.saveUnsaved(rec),
   });
   private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {
     roomAt: (branch, path) => this.desk.records.at(branch, path),
@@ -916,7 +917,8 @@ export class Host implements HostPorts, HostServed {
   /** What was left from before committed: files of spaces laid out for another branch, rooms written, changes outside the app. */
   private async commitLeftFromBefore(laidOut: string | undefined): Promise<void> {
     // Before what rooms wrote is written again: a branch switched while no host ran, its files of spaces made its own.
-    if (laidOut !== undefined) await this.serial((turn) => this.following.followSpacesLaidOutFor(turn, laidOut));
+    // Or where a switch of them was cut short (0832), finished.
+    if (laidOut !== undefined || (!pausedBecause(this.following.gitState) && (await this.following.switchCutShort()))) await this.serial((turn) => this.following.followSpacesLaidOutFor(turn, laidOut ?? this.following.onBranch));
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.desk.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
     // Edits kept for a file renamed or deleted while no host ran, or on a branch gone (0823): written where they can be

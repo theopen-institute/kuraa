@@ -5,7 +5,7 @@
 // <path>`, git's own way), and the git folder recording the folder it belongs to (`kuraa.folder`), so that an open tells
 // a folder moved by hand from a duplicate, and a copy from elsewhere (its pointer leading nowhere) from both.
 import { randomBytes } from './crypto.js';
-import { cp, lstat, mkdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { absent, syncTree, writeAtomic } from './peers/base/files.js';
@@ -244,24 +244,37 @@ export async function moveHistoryHome(folder: string, home: string): Promise<str
   return to;
 }
 
+/** Where a history brought back into its folder is, whole, before it takes the pointer's place (bringRepositoryIn). */
+const BRINGING_IN = '.git.kuraa-bringing-in';
+
 /**
  * Bring a folder's history back into it (before the folder is put away, 0545: the Trash, or the kept folder, holds the
- * whole workspace, put back whole). Nothing where its history is in it already, or nowhere.
+ * whole workspace, put back whole). Nothing where its history is in it already, or nowhere. The history moved into the
+ * folder whole under a name of its own first, and only then the pointer let go of and the history given its name
+ * (0832): a stop on the way leaves the pointer leading to it, or the history whole beside the pointer, which the next
+ * look at the folder finishes (repositoryState); never a folder with neither.
  */
 export async function bringRepositoryIn(folder: string): Promise<void> {
   const gitDir = await pointerOf(folder);
   if (!gitDir || !(await isDir(gitDir))) return;
-  const pointer = join(folder, '.git');
-  const said = await readFile(pointer, 'utf8');
-  await rm(pointer, { force: true });
-  try {
-    await moveDir(gitDir, pointer);
-  } catch (e) {
-    // Never a folder left with no history (0809): pointing to it again, where it stayed.
-    await writeAtomic(pointer, said);
-    throw e;
-  }
+  await moveDir(gitDir, join(folder, BRINGING_IN));
+  await finishBringingIn(folder);
   await repositoryAt(folder).unsetSetting(FOLDER_SETTING).catch(() => undefined);
+}
+
+/**
+ * A history brought into its folder whole (BRINGING_IN), given its place: the pointer it replaces taken away, and it
+ * named `.git`. Whether it was there to finish; left as it is where `.git` is a folder already (said by the caller's log).
+ */
+async function finishBringingIn(folder: string): Promise<boolean> {
+  const brought = join(folder, BRINGING_IN);
+  if (!(await isDir(brought))) return false;
+  const dot = join(folder, '.git');
+  const there = await lstat(dot).catch((e) => absent(e, null));
+  if (there?.isDirectory()) throw new Error(`${folder} has a history in it and another brought in beside it (${BRINGING_IN}): both left as they are`);
+  if (there) await rm(dot, { force: true });
+  await rename(brought, dot);
+  return true;
 }
 
 /**
@@ -276,12 +289,36 @@ export async function removeWithHistory(folder: string): Promise<void> {
   if (s.kind === 'here' || s.kind === 'moved') await rm(s.gitDir, { recursive: true, force: true, maxRetries: 3 });
 }
 
-/** A duplicate given a history of its own: the one it shared copied beside it, and pointed to. Where it went. */
-export async function separateRepository(folder: string, home: string): Promise<string> {
+/**
+ * A duplicate given a history of its own: the one it shared copied beside it, and pointed to. Where it went. Copied in
+ * `turn` (the original's host's, where one has it open), its refs before its objects (0832): objects are only added to
+ * meanwhile, so every ref copied names what is copied after it; the copy under a name of its own until it is whole and
+ * on the disk, and only then named and pointed to, so that a stop leaves the duplicate on the history it shared, never
+ * pointing to one cut short.
+ */
+export async function separateRepository(folder: string, home: string, turn?: (copy: () => Promise<void>) => Promise<void>): Promise<string> {
   const shared = await pointerOf(folder);
   if (!shared || !(await isDir(shared))) throw new Error(`${folder} has no history beside it to copy`);
   const to = await newPlace(folder, home);
-  await cp(shared, to, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
+  const copying = `${to}.kuraa-copying-${randomBytes(3).toString('hex')}`;
+  const how = { recursive: true, preserveTimestamps: true, verbatimSymlinks: true } as const;
+  const copy = async () => {
+    await mkdir(copying, { recursive: true, mode: 0o700 });
+    const names = await readdir(shared);
+    for (const name of names) if (name !== 'objects') await cp(join(shared, name), join(copying, name), how);
+    if (names.includes('objects')) await cp(join(shared, 'objects'), join(copying, 'objects'), how);
+  };
+  try {
+    await (turn ? turn(copy) : copy());
+    // The original's host's lock is its own: the copy is another history, opened by its own host.
+    await rm(join(copying, 'kuraa', 'host.lock'), { force: true });
+    await syncTree(copying);
+    await rename(copying, to);
+    await syncTree(dirname(to), { within: false });
+  } catch (e) {
+    await rm(copying, { recursive: true, force: true }).catch(() => undefined);
+    throw e;
+  }
   await pointTo(folder, to);
   return to;
 }
@@ -340,10 +377,13 @@ async function foundInHome(folder: string, pointer: string, home?: string): Prom
 
 /**
  * What an open finds of a folder's history (the table in 0700): read only, but for a pointer found again on a renamed
- * disk or in a Kuraa home that moved (0716; `home`, the repositories folder its hub keeps them in now).
+ * disk or in a Kuraa home that moved (0716; `home`, the repositories folder its hub keeps them in now), and a history
+ * brought back in that a stop left beside its pointer, given its place (0832).
  */
 export async function repositoryState(folder: string, home?: string): Promise<RepositoryState> {
   const dot = join(folder, '.git');
+  // A history brought back in that a stop left beside its pointer (0832): given its place now.
+  await finishBringingIn(folder);
   // eslint-disable-next-line kuraa/read-not-absent -- taken as none: nothing removed, noted again at the next open
   const what = await lstat(dot).catch(() => null);
   if (!what) return { kind: 'none' };

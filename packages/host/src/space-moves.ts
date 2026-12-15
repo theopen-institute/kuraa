@@ -62,30 +62,37 @@ export class SpaceMoves {
     }
     const outcome = base ? await this.host.merge(base, theirs, id) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };
     if (outcome.commit === mine) return outcome;
-    await this.host.git.setRef(own, outcome.commit, { expect: mine || null, reason: `bring in a space's ${branch}` });
-    if (current) {
-      const deleting: string[] = [];
-      for (const c of await this.host.spaces.changes(readNow || null, outcome.commit)) {
-        // A file the workspace's own branch has stays the workspace's (spaces.ts).
-        if (await this.host.git.has(`HEAD:${c.path}`)) continue;
-        const abs = this.host.resolvePath(c.path);
-        if (c.blob) {
-          await mkdir(dirname(abs), { recursive: true });
-          await writeAtomic(abs, await this.host.git.read(c.blob), { executable: c.executable });
-        } else deleting.push(c.path);
-      }
-      // Those it deletes put away, never removed outright (0822): linked aside, then taken out of the folder.
-      if (deleting.length) {
-        const aside = await this.port.keepAside(deleting);
-        for (const p of deleting) await rm(this.host.resolvePath(p), { force: true });
-        const by = mine ? await this.host.git.log({ from: [outcome.commit], not: [mine], merges: 'none', max: 20 }).catch(() => []) : [];
-        await aside?.done({ by: [...new Set(by.map((c) => c.author.name).filter(Boolean))], files: deleting.length >= 3 && deleting.length <= 10 ? (await this.host.git.list(outcome.commit, { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length + deleting.length : 0, from: readNow, space: id })
-          .catch((e) => this.host.log(`could not put away what another device deleted of a space: ${(e as Error).message}`));
-      }
-      await this.host.spaces.reread();
-      await this.host.checkAll();
-      this.host.filesChanged(null, { rooms: true });
+    const point = () => this.host.git.setRef(own, outcome.commit, { expect: mine || null, reason: `bring in a space's ${branch}` });
+    if (!current) {
+      await point();
+      this.host.refsChanged();
+      return outcome;
     }
+    // Its files written first, then its ref moved (0832): a stop between the two leaves files of the space that its ref
+    // does not have yet, taken for edits made here and merged with what comes again (the same, so nothing), never its
+    // ref ahead of the files, whose old bytes the next sweep would commit as edits made here, undoing what came.
+    const deleting: string[] = [];
+    for (const c of await this.host.spaces.changes(readNow || null, outcome.commit)) {
+      // A file the workspace's own branch has stays the workspace's (spaces.ts).
+      if (await this.host.git.has(`HEAD:${c.path}`)) continue;
+      const abs = this.host.resolvePath(c.path);
+      if (c.blob) {
+        await mkdir(dirname(abs), { recursive: true });
+        await writeAtomic(abs, await this.host.git.read(c.blob), { executable: c.executable });
+      } else deleting.push(c.path);
+    }
+    // Those it deletes put away, never removed outright (0822): linked aside, then taken out of the folder.
+    if (deleting.length) {
+      const aside = await this.port.keepAside(deleting);
+      for (const p of deleting) await rm(this.host.resolvePath(p), { force: true });
+      const by = mine ? await this.host.git.log({ from: [outcome.commit], not: [mine], merges: 'none', max: 20 }).catch(() => []) : [];
+      await aside?.done({ by: [...new Set(by.map((c) => c.author.name).filter(Boolean))], files: deleting.length >= 3 && deleting.length <= 10 ? (await this.host.git.list(outcome.commit, { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length + deleting.length : 0, from: readNow, space: id })
+        .catch((e) => this.host.log(`could not put away what another device deleted of a space: ${(e as Error).message}`));
+    }
+    await point();
+    await this.host.spaces.reread();
+    await this.host.checkAll();
+    this.host.filesChanged(null, { rooms: true });
     this.host.refsChanged();
     return outcome;
   }

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-276 not decided and 393 left for later, in 306 records.
+276 not decided and 394 left for later, in 307 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 29
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 30
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
@@ -2182,6 +2182,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0774-quitting-leaves-the-dht-at-once.md#later)):
 
 - The shell waits up to a second for the closing page to load before it tells the host to stop (shell.rs).
+
+### [0827](0827-the-host-started-again.md) The desktop app starts its host again when it stops of itself
+
+*Later* ([Later](0827-the-host-started-again.md#later)):
+
+- Tried in a built app: a host killed while a document is open (its edits typed, a moment offline, then the page back).
 
 ## How Kuraa is made
 

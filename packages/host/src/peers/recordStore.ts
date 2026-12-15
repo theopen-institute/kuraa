@@ -4,8 +4,8 @@
 // (records.ts, judge); this keeps them, and keeps only the latest of what says the same.
 import { readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { makeFolderIn } from '../files.js';
-import { writePrivate } from '../keys.js';
+import { makeFolderIn } from './base/files.js';
+import { writePrivate } from './base/keys.js';
 import { aboutItself, byPerson, readRecord, type MemberRecord } from './records.js';
 import { eventHash } from './kel.js';
 import { heldAdd, heldDrop, latestBy, saidKey, saidLater, type Held } from './recordIndex.js';

@@ -4,7 +4,7 @@
 import { hashing } from './base/crypto.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair } from './base/keys.js';
 import { commit, hexKey, parsed, signature, sortedUnique } from './shapes.js';
 import { signedList, signedText } from '@kuraa-writer/kernel/signed';
 import { WORKSPACE, type Perm, type Publication, type Role } from './policy.js';

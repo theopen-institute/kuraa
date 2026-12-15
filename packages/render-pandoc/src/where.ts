@@ -26,7 +26,8 @@ const MODULE = 'typst_ts_web_compiler_bg.wasm';
 /** The folder scripts/fetch-render-tools.mjs keeps them in (as it has it). */
 export function cacheDir(): string {
   if (process.env.KURAA_RENDER_TOOLS) return resolve(process.env.KURAA_RENDER_TOOLS);
-  const base = process.platform === 'darwin' ? join(homedir(), 'Library', 'Caches')
+  // An Apple device's caches; on an iPhone the app's, as its container's top is not to be written to (0812).
+  const base = process.platform === 'darwin' || (process.platform as string) === 'ios' ? join(homedir(), 'Library', 'Caches')
     : process.platform === 'win32' ? (process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'))
       : (process.env.XDG_CACHE_HOME || join(homedir(), '.cache'));
   return join(base, 'kuraa', 'render-tools');

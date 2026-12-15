@@ -43,8 +43,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 
 - [Writing in the editor](#writing-in-the-editor): 62 records, 1 replaced
 - [Formats and files](#formats-and-files): 40 records
-- [Reading and research](#reading-and-research): 58 records
-- [The window](#the-window): 169 records, 4 replaced
+- [Reading and research](#reading-and-research): 59 records
 - [The window](#the-window): 170 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 16 records
@@ -241,8 +240,8 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0721](0721-the-voices-in-the-list.md) | The voices in the list | done |
 | [0785](0785-a-voice-its-account-cannot-use.md) | A voice its account cannot use | done |
 | [0790](0790-read-aloud-marks-painted-over-the-text.md) | Read aloud's marks painted over the text | done |
-| [0798](0798-codes-that-come-with-a-move.md) | Codes that come with a move, and codes found elsewhere | done |
 | [0794](0794-a-shown-files-right-click-menu.md) | A shown file's right-click menu, and no bar over its selection | done |
+| [0798](0798-codes-that-come-with-a-move.md) | Codes that come with a move, and codes found elsewhere | done |
 
 ## The window
 

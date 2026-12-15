@@ -690,6 +690,32 @@ describe('a hub', () => {
     expect(bea.hub.hostOf('thesis')!.host.pastVersions.fetched).toBe(true);
   });
 
+  it('saves what any person whose hub shares the device’s budget asks it to save, each one’s choices their own (0389, 0831)', async () => {
+    // Under a device's app every person's hub shares one budget (deviceEntry.ts): none writes over another's choices.
+    const budget = new DeviceBudget();
+    const start = async (name: string) => {
+      const h = await startHub({ root: temp(`kuraa-hub-save-${name}-`), budget, settings: new SettingsStore(join(temp(`kuraa-hub-save-${name}-settings-`), 'settings.json')), hosts: { timings: FAST } });
+      running.push(h);
+      return h;
+    };
+    const save = (h: RunningHub, choices: object) => call(h, '/hub/api/saving', { method: 'PUT', body: JSON.stringify(choices) });
+    const ada = await start('ada');
+    await save(ada, { saveBattery: 'always', saveData: 'never' });
+    expect(budget.budget()).toMatchObject({ battery: 'save', data: 'spend' });
+    // Bea's hub starting with her choices (as the system asks) keeps Ada's: the battery still saved.
+    const bea = await start('bea');
+    expect(budget.budget()).toMatchObject({ battery: 'save', data: 'spend' });
+    // Bea asks to save data: saved, Ada's battery too; each still reads her own choices.
+    await save(bea, { saveData: 'always' });
+    expect(budget.budget()).toMatchObject({ battery: 'save', data: 'save' });
+    expect(await (await call(ada, '/hub/api/saving')).json()).toEqual({ saveBattery: 'always', saveData: 'never' });
+    expect(await (await call(bea, '/hub/api/saving')).json()).toEqual({ saveBattery: 'system', saveData: 'always' });
+    // Ada's hub closing lets go of her choices: Bea's alone remain.
+    await ada.close();
+    running.splice(running.indexOf(ada), 1);
+    expect(budget.budget()).toMatchObject({ battery: 'spend', data: 'save' });
+  });
+
   it('joins a workspace from an invite link, as a device that syncs, called what it calls itself; a rename on either reaches the other', async () => {
     const source = temp('kuraa-hub-src-');
     git(source, 'init', '-q', '-b', 'main');

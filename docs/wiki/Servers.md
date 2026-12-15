@@ -86,7 +86,7 @@ what it does in its log: each workspace as it opens, each member's device as it 
 how it stands ([Running a server](../running-a-server.md#ports-logs-and-updates)).
 
 It lists the workspaces it holds in `.kuraa-workspaces.json`, beside them in its workspaces folder. Starting, it puts
-right what a stop left there ([decision 0831](../decisions/0831-no-step-taken-on-a-guess.md)): a folder of a join cut
+right what a stop left there ([decision 0832](../decisions/0832-no-step-taken-on-a-guess.md)): a folder of a join cut
 short (a `.joining-<id>` mark beside it) is taken away; a workspace it joined that the list does not name is listed
 again, so a list lost (a copy of the folder that left out names beginning with a dot) is made again; any other folder
 is moved, whole, into `.set-aside/` there, and said in its log. It removes nothing it cannot tell for a join cut short.

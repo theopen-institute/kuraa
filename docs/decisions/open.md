@@ -1501,9 +1501,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a person may still choose that a device carry nothing for others (a phone short of room), as a setting of its own, named for what it does, and shown to the workspace's owner in Health as a device that carries…
 
-### [0831](0831-no-step-taken-on-a-guess.md) No step taken on a guess
+### [0832](0832-no-step-taken-on-a-guess.md) No step taken on a guess
 
-*Not decided* ([Not decided](0831-no-step-taken-on-a-guess.md#not-decided)):
+*Not decided* ([Not decided](0832-no-step-taken-on-a-guess.md#not-decided)):
 
 - Whether a folder set aside by a server's start is said anywhere but its log (`server list`, the status page).
 

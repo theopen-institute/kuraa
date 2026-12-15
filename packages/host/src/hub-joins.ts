@@ -28,11 +28,11 @@ import type { YouKeeper } from './youStore.js';
 import type { HubNodes } from './hub-nodes.js';
 import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, HubWorkspace, JoinStatus } from './hub-types.js';
 
-/** What begins the name of the mark a server's join under way leaves beside its folder (0831): `.joining-<id>`. */
+/** What begins the name of the mark a server's join under way leaves beside its folder (0832): `.joining-<id>`. */
 export const JOINING_MARK = '.joining-';
 
 /**
- * A server's join under way, marked beside its folder until it is listed or its folder taken away (0831): a server's
+ * A server's join under way, marked beside its folder until it is listed or its folder taken away (0832): a server's
  * start removes a folder its list does not name only where this mark says it is a join cut short. Written before the
  * folder is made; where the mark could not be written, the join does not go on.
  */

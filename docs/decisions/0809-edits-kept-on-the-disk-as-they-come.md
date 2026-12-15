@@ -6,7 +6,7 @@ changes: [0077, 0136]
 # 0809 · Edits kept on the disk as they come
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md) and [0831](0831-no-step-taken-on-a-guess.md).
+> Changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md) and [0832](0832-no-step-taken-on-a-guess.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-15), after a review of where Kuraa could lose or damage work. Built: steps 1–4 (step 4's first half).**

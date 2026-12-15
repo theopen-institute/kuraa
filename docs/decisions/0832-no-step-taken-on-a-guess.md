@@ -3,7 +3,7 @@ status: in progress
 area: sync
 changes: [0099, 0783, 0809]
 ---
-# 0831 · No step taken on a guess
+# 0832 · No step taken on a guess
 
 **Status: asked for by the owner (2026-12-15), after an audit of the code itself for data integrity (not of the
 records). Built: step 1.**

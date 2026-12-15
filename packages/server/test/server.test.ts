@@ -274,7 +274,7 @@ describe('a server, run from its folder (0099)', () => {
     await server(data);
   });
 
-  it('takes up a join cut short after its copy, takes away one cut short before, sets aside a folder it cannot tell, and lets go of git’s locks (0831)', async () => {
+  it('takes up a join cut short after its copy, takes away one cut short before, sets aside a folder it cannot tell, and lets go of git’s locks (0832)', async () => {
     const a = await owner();
     const data = tmp('data');
     const s = await server(data);
@@ -302,7 +302,7 @@ describe('a server, run from its folder (0099)', () => {
     expect(existsSync(join(w.path, '.git', 'index.lock'))).toBe(false);
   });
 
-  it('makes its list again where it is gone, taking up a copy with no branch, as a sealed one has none (0831)', async () => {
+  it('makes its list again where it is gone, taking up a copy with no branch, as a sealed one has none (0832)', async () => {
     const a = await owner();
     const data = tmp('data');
     const s = await server(data);
@@ -356,7 +356,7 @@ describe('a server, run from its folder (0099)', () => {
     expect(devices.length).toBe(1);
   });
 
-  it('sets aside a copy of a workspace it holds already, not taking it up beside it (0783, 0831)', async () => {
+  it('sets aside a copy of a workspace it holds already, not taking it up beside it (0783, 0832)', async () => {
     const a = await owner();
     const data = tmp('data');
     const s = await server(data);

@@ -6,7 +6,7 @@ changes: [0099, 0112, 0638]
 # 0783 · A server holds a workspace once, and says why one is not in
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0831](0831-no-step-taken-on-a-guess.md).
+> Changed by [0832](0832-no-step-taken-on-a-guess.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-14), from a tester's report; built.** Once he had added his server, a tester's

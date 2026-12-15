@@ -20,7 +20,7 @@ export interface ServerPartOptions {
   keepRemovedMs?: number;
 }
 
-/** Where its start moves a folder it cannot tell for a workspace of its own (0831), beside its workspaces. */
+/** Where its start moves a folder it cannot tell for a workspace of its own (0832), beside its workspaces. */
 const SET_ASIDE = '.set-aside';
 
 type Listed = { id: string; name: string; path: string; in: boolean; out?: 'removed' | 'blocked' | 'retired'; opening?: boolean; error?: string };
@@ -98,7 +98,7 @@ export class ServerPart implements ServerRole {
   }
 
   /**
-   * Its folder after a stop at any moment (0099, 0831). A folder the list does not name is taken up where it is a
+   * Its folder after a stop at any moment (0099, 0832). A folder the list does not name is taken up where it is a
    * workspace joined (its link noted, which a join does last, its workspace and secret set: branch or none, as a sealed
    * copy has none), taken away only where a join under way marked it (`.joining-<id>`: a join cut short), and set aside
    * otherwise, never removed on a guess. So a list lost (a copy of the data folder that left out the names beginning
@@ -145,7 +145,7 @@ export class ServerPart implements ServerRole {
     if (changed) await this.hub.save();
   }
 
-  /** A folder its start cannot tell for a workspace of its own, moved aside whole into `.set-aside/` and said, never removed (0831). */
+  /** A folder its start cannot tell for a workspace of its own, moved aside whole into `.set-aside/` and said, never removed (0832). */
   private async setAside(dir: string, name: string, why: string): Promise<void> {
     const into = join(this.hub.root(), SET_ASIDE);
     const to = join(into, `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}`);

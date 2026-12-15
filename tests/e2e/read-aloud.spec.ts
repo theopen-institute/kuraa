@@ -192,9 +192,9 @@ async function fakeShell(page: Page, per = 0.2, list: { id: string; name: string
       leave: async () => undefined,
       home: async () => undefined,
     };
-    // Speech at the version read aloud asks (1.1), but telling the page nothing (no `on`): no player of the app's, so
+    // Speech at the version read aloud asks (1.2), but telling the page nothing (no `on`): no player of the app's, so
     // the page plays each passage itself, as it does a host's voice in a browser.
-    const platform = { report: { speech: '1.1' }, call: async (_service: string, method: string, args: string[]) => (method === 'voices' ? voices() : speak(args[0]!, args[1]!)) };
+    const platform = { report: { speech: '1.2' }, call: async (_service: string, method: string, args: string[]) => (method === 'voices' ? voices() : speak(args[0]!, args[1]!)) };
     function voices() {
       return list;
     }
@@ -357,8 +357,8 @@ test('with the system’s voices (the desktop app’s): passages rendered ahead 
 });
 
 /**
- * A stand-in for the app's own player (0695: speech 1.1, a Mac's or an iPhone's), which reads on in the background:
- * handed a reading whole, it says each passage itself, a word every `per` ms, telling the page the passage begun, each
+ * A stand-in for the app's own player (0695, a Mac's or an iPhone's; speech 1.2, as the app reports it and read aloud
+ * asks since 0811), which reads on in the background: handed a reading whole, it says each passage itself, a word every `per` ms, telling the page the passage begun, each
  * word and its end, as player.rs does. `window.__player` keeps what the page asked of it; `window.__lockScreen(what)`
  * pauses or goes on as the lock screen would, telling the page.
  */
@@ -417,7 +417,7 @@ async function fakeAppPlayer(page: Page, per = 120) {
       return null;
     };
     const platform = {
-      report: { speech: '1.1' },
+      report: { speech: '1.2' },
       call,
       on: (service: string, event: string, fn: (v: unknown) => void) => {
         if (service !== 'speech' || event !== 'reading') return () => undefined;

@@ -47,6 +47,8 @@ export function fakePlatform(o: { services?: Partial<PlatformServices>; lacks?: 
     dragOut: { carry: rec('dragOut', 'carry', () => undefined), end: rec('dragOut', 'end', () => undefined) },
     trash: { put: rec('trash', 'put', async (_path: string) => undefined) },
     bookmarks: { make: rec('bookmarks', 'make', async (path: string) => `bookmark:${path}`), resolve: rec('bookmarks', 'resolve', async (_bookmark: string) => null) },
+    // A model that gives nothing back: a test of one gives `services.onnx` its own.
+    onnx: { open: rec('onnx', 'open', async () => 1), run: rec('onnx', 'run', async () => []), close: rec('onnx', 'close', async () => undefined) },
   };
   const lacks = new Set(o.lacks ?? []);
   const has = (name: PlatformServiceName) => !lacks.has(name);

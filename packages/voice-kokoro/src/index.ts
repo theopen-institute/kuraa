@@ -7,19 +7,26 @@
 //   fetched on its own besides the model, and run in a process of its own (espeak.ts).
 //
 // In the desktop app ONNX Runtime itself is fetched too, with the model (0271): not carried by every copy of the app.
+// On an iPhone the app runs the model (0812: the platform's `platform.onnx`, given to the host's side), its 8-bit
+// export, misaki in the host as everywhere; English alone there, as espeak runs in a process and a phone starts none.
 //
 // A provider of read aloud (0427 §4): a person's feature whose person part contributes both sources to its point
 // (`read-aloud.voices`). What they fetch are the feature's own downloads, declared on its `defineHost` and fetched by the
 // core, once per computer, listed with the tools; each source names them as its part has them (`ctx.download(id)`). The
 // part hears memory short on its own (`onMemoryLow`), and lets go of the model where it is not speaking.
 //
-// Sealed (0426 §3): it imports only what the host shares, its own files and its dependencies (ONNX Runtime, misaki). It
-// runs under Node only (`runtimes`), so the programs that start a host under Node pass it (@kuraa-writer/run-components).
-import { contribute, defineHost, type GivenDownload, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
+// Sealed (0426 §3): it imports only what the host shares (host-kit, platform-kit's types), its own files and its
+// dependencies (ONNX Runtime, misaki). It runs under Node and Bare (`runtimes`): under Bare on a computer with
+// onnxruntime-node's binding (0367), on an iPhone with the app's runtime.
+import { contribute, defineHost, servicePoint, type GivenDownload, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
+import type { OnnxService } from '@kuraa-writer/platform-kit';
 import { saying, VOICES, type VoiceInfo, type VoiceSource } from '@kuraa-writer/read-aloud/contract';
-import { kokoroDir, kokoroDownload, KOKORO_VERSION, languagesDir, languagesDownload, LANGUAGES_VERSION, runtimeDir, runtimeDownloads, runtimeFetched } from './download.js';
+import { kokoroDir, kokoroDownload, KOKORO_VERSION, languagesDir, languagesDownload, LANGUAGES_VERSION, RUN_BY_THE_APP, runtimeDir, runtimeDownloads, runtimeFetched } from './download.js';
 import { LANGUAGES } from './espeak.js';
-import { letGo, onnxRuntime, speak } from './speak.js';
+import { deviceRunner, hostRunner, letGo, onnxRuntime, speak, type Runner } from './speak.js';
+
+/** Models run by the device's app, as the platform's service for the host's side (platform-kit's `onnx`, 0812). */
+const ONNX = servicePoint<OnnxService>('platform.onnx', 1);
 
 const voice = ([id, name, language, quality]: string[]): VoiceInfo => ({ id: id!, name: name!, language: language!, quality: quality as VoiceInfo['quality'] });
 
@@ -60,7 +67,9 @@ const OTHERS: VoiceInfo[] = [
 
 const cannotRun = (why: string) => `Kokoro cannot run on this computer: ONNX Runtime, which runs it, is not here for ${process.platform} on ${process.arch} (${why}).`;
 
+/** Whether ONNX Runtime in the host can run it here, else why not. */
 async function unusable(): Promise<string | null> {
+  if (RUN_BY_THE_APP) return 'Kokoro cannot run on this device: its app does not run models. Update the app.';
   if (runtimeFetched() && !runtimeDir()) {
     // Fetched with the model where there is one for this platform: usable once downloaded.
     return runtimeDownloads().length ? null : cannotRun('there is no build of it for this platform');
@@ -73,22 +82,27 @@ async function unusable(): Promise<string | null> {
   }
 }
 
-/** Its English voices as a source, without its downloads (its part names them: kokoroPart). */
-export const kokoroVoices: VoiceSource = {
-  id: 'kokoro',
-  label: 'Kokoro',
-  description: 'Natural voices that read aloud on this computer: nothing is sent away.',
-  version: KOKORO_VERSION,
-  unusable,
-  voices: () => ENGLISH,
-  say: (voice, text, o) =>
-    saying(() => {
-      const dir = kokoroDir();
-      if (!dir) return Promise.reject(new Error('Kokoro is not on this computer yet: download it first.'));
-      if (!ENGLISH.some((v) => v.id === voice)) return Promise.reject(new Error(`Kokoro has no voice "${voice}".`));
-      return speak(dir, voice, text, o?.signal, languagesDir());
-    }),
-};
+/** Its English voices as a source, the model run by `runner`, without its downloads (its part names them: kokoroPart). */
+function englishVoices(runner: Runner, usable: () => Promise<string | null>): VoiceSource {
+  return {
+    id: 'kokoro',
+    label: 'Kokoro',
+    description: 'Natural voices that read aloud on this computer: nothing is sent away.',
+    version: KOKORO_VERSION,
+    unusable: usable,
+    voices: () => ENGLISH,
+    say: (voice, text, o) =>
+      saying(() => {
+        const dir = kokoroDir();
+        if (!dir) return Promise.reject(new Error('Kokoro is not on this computer yet: download it first.'));
+        if (!ENGLISH.some((v) => v.id === voice)) return Promise.reject(new Error(`Kokoro has no voice "${voice}".`));
+        return speak(dir, voice, text, o?.signal, languagesDir(), runner);
+      }),
+  };
+}
+
+/** Its English voices as a source, run by ONNX Runtime in the host. */
+export const kokoroVoices: VoiceSource = englishVoices(hostRunner, unusable);
 
 /** Its other languages' voices as a source, without its downloads (its part names them: kokoroPart). */
 export const kokoroLanguages: VoiceSource = {
@@ -108,14 +122,25 @@ export const kokoroLanguages: VoiceSource = {
     }),
 };
 
-/** What it fetches, the feature's own downloads: ONNX Runtime first where it is fetched, the model, its other languages. */
-const DOWNLOADS = [...runtimeDownloads(), kokoroDownload, languagesDownload];
+/**
+ * What it fetches, the feature's own downloads: ONNX Runtime first where it is fetched, the model, its other languages
+ * (not where the app runs the model: English alone there).
+ */
+const DOWNLOADS = [...runtimeDownloads(), kokoroDownload, ...(RUN_BY_THE_APP ? [] : [languagesDownload])];
 
-/** Its person part: both sources contributed to read aloud, each naming what it needs fetched; the model let go of on memory short. */
+/**
+ * Its person part: both sources contributed to read aloud, each naming what it needs fetched; the model let go of on
+ * memory short. Where the device's app runs models, its English voices alone, run by it.
+ */
 export function kokoroPart(ctx: PersonContext): PersonPart {
   const given = (...ids: string[]): GivenDownload[] => ids.map((id) => ctx.download(id));
   const runtime = runtimeDownloads().map((d) => d.id);
   ctx.onMemoryLow(() => letGo());
+  if (RUN_BY_THE_APP) {
+    const onnx = ctx.service(ONNX);
+    const source = onnx ? englishVoices(deviceRunner(onnx), () => Promise.resolve(null)) : kokoroVoices;
+    return { contributes: [contribute(VOICES, { ...source, description: 'Natural voices that read aloud on this device: nothing is sent away.', downloads: given(kokoroDownload.id) })] };
+  }
   return {
     contributes: [
       contribute(VOICES, { ...kokoroVoices, downloads: given(...runtime, kokoroDownload.id) }),

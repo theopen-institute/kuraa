@@ -40,6 +40,8 @@ enum PlatformServices {
     // this device's keys, and the identity's for an act, read into the app's signer or made there (0743, step 4:
     // `hold`, `make`, `unlockHold`), never given to the host.
     "keyStore": "1.2",
+    // Models run by the app for the host (0812): ONNX Runtime in the crate (src/onnx.rs), for Kokoro's voice.
+    "onnx": "1.0",
     // Waking by push (0400): only in a build given a wake relay (Wake.relay), added in `reportWithWake` below.
     // Saving is the page's own download, offered in the share sheet (Save to Files…): the crate's on_download and
     // KuraaPlugin's shareFile, not here.
@@ -95,6 +97,17 @@ enum PlatformServices {
       SystemSearch.clear(personOf(args.first)) { onMain(nil, $0) }
     case ("wake", "registration"):
       DispatchQueue.main.async { Wake.shared.registration { reply($0 ?? NSNull(), nil) } }
+    case ("onnx", let method):
+      // A model's run takes seconds, and waits its turn while the app is in the background (src/onnx.rs): on a
+      // queue of its own, one call at a time, never the main thread.
+      let said = (try? JSONSerialization.data(withJSONObject: args)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+      ModelRuns.queue.async {
+        guard let out = kuraa_onnx_call(method, said) else { return onMain(nil, "The app did not answer.") }
+        let text = String(cString: out)
+        kuraa_onnx_free(out)
+        let o = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
+        if let error = o?["error"] as? String { onMain(nil, error) } else { onMain(o?["ok"] ?? NSNull(), nil) }
+      }
     case ("keyStore", let method):
       let name = args.first as? String ?? ""
       let secret = args.dropFirst().first as? String
@@ -1017,4 +1030,9 @@ private final class OpeningIn: NSObject, UIDocumentInteractionControllerDelegate
       Self.open.remove(self)
     }
   }
+}
+
+/** The device's models (0812) run one at a time, off the main thread: the app's Rust runs them on one thread. */
+enum ModelRuns {
+  static let queue = DispatchQueue(label: "org.kuraa.onnx", qos: .userInitiated)
 }

@@ -20,6 +20,7 @@ import type { ShareService } from './services/share.js';
 import type { SpeechService } from './services/speech.js';
 import type { SpellingService } from './services/spelling.js';
 import type { TrashService } from './services/trash.js';
+import type { OnnxService } from './services/onnx.js';
 import type { WakeService } from './services/wake.js';
 
 /** Every service of the contract, by name. A device offers some of them, or none. */
@@ -41,6 +42,7 @@ export interface PlatformServices {
   wake: WakeService;
   dragOut: DragOutService;
   trash: TrashService;
+  onnx: OnnxService;
   bookmarks: BookmarksService;
 }
 
@@ -82,6 +84,8 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   // Files of the computer the app is on: for the pages of its own host alone, whose workspaces are there.
   dragOut: { sides: ['page'], anyPage: false, label: 'dragging files to other apps' },
   trash: { sides: ['host'], anyPage: false, label: "the system's Trash" },
+  // A model run by the app itself (0812): an iPhone's host runs no native code but what the app carries.
+  onnx: { sides: ['host'], anyPage: false, label: 'running models on this device' },
   bookmarks: { sides: ['host'], anyPage: false, label: "the system's bookmarks of folders" },
 });
 

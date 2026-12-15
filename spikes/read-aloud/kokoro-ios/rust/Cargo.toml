@@ -1,0 +1,23 @@
+[package]
+name = "kokoro-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Its own workspace: the spike is built alone, never with the app.
+[workspace]
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "kokoro-spike"
+path = "src/main.rs"
+
+[dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "api-31", "coreml"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+# For the app's own model runner, compiled here too (src/lib.rs, `app_onnx`).
+base64 = "0.22"

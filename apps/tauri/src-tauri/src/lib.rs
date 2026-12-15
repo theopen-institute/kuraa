@@ -73,3 +73,5 @@ pub(crate) use desktop::{failed_to_start, plain};
 mod mobile;
 #[cfg(target_os = "ios")]
 mod signer_ios;
+#[cfg(target_os = "ios")]
+mod onnx;

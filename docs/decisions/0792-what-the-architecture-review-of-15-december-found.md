@@ -57,7 +57,7 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
 - **A5. The hub's HTTP surface** (`hub-routes.ts:704` `hubRequest`): the token is checked once per path prefix in an
   if-chain, and what falls past the chain is served without one (component files, render tools, the page's own files);
   a prefix added in the wrong place is open. Turned round: a short list of what needs no token, the token checked for
-  all else, on the hub and on each host's routes alike.
+  all else, on the hub and on each host's routes alike. *Done (default-deny).*
   - **F5.** `peers/wake.ts:121` compares wake tokens with `===`: compared in constant time.
   - **F6.** `workspace-paths.ts:44-70` checks with `lstat` and opens later: opened so that a link put there meanwhile
     is refused (no-follow, or checked on the handle opened).

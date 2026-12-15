@@ -35,6 +35,11 @@ in the page), their identity and the personal backup. That is the default (`--ho
 for the workspace's admins ([0066](../decisions/0066-permissions-without-a-centre.md)). A server
 for many people, signed in to from their browsers, is the same program in its server role: [Servers](Servers.md).
 
+Without the access code a host answers only what is the same for everyone: the app's own files (the page and the files
+its folder has), components' client halves, a download's files a page loads, the programs the render page runs, and a
+browser's question before a request (CORS). Everything else asks for the code before anything is chosen to answer it:
+any other path, even one that would be the page ([0792](../decisions/0792-what-the-architecture-review-of-15-december-found.md), A5).
+
 Every setting below is in **Settings** (This computer’s host), in a browser and in the desktop app alike, so nobody
 needs a flag; a flag given at start wins over its setting for as long as the host runs, and
 Settings says so. The last column says where. What stays on the command line, and why, is in

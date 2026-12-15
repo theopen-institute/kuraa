@@ -65,6 +65,8 @@ export const FeatureShape = z.looseObject({
     remove: fn(downloadIs.error),
     // Files of it pages may load (0475: kuraa.host.downloads 1.1).
     served: fn(downloadIs.error).optional(),
+    // Data alone, fetched where code may not be (0812: kuraa.host.downloads 1.2).
+    data: z.boolean(downloadIs).optional(),
   }, downloadIs), downloadIs).optional(),
 }, notFeature).superRefine((f, ctx) => {
   if (f.migrate && f.format === undefined) ctx.addIssue({ code: 'custom', message: ': it migrates what it kept (migrate) but says no format (format).' });

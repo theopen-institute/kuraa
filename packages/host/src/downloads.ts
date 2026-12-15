@@ -44,6 +44,9 @@ export function refuseDownloads(why: string): void {
   refused = why;
 }
 
+/** Why this one is not fetched here, if it is not: a device that downloads no code still fetches data alone (0812). */
+const refusedFor = (d: Download): string | null => (d.data ? null : refused);
+
 /** One download and the component it is of (a feature's id, a format's), which Settings lists it under. */
 export interface Downloadable {
   component: string | null;
@@ -127,7 +130,7 @@ async function downloadInfo(d: Download): Promise<ToolInfo> {
     error: failed.get(d.id) ?? null,
     size: here?.size || null,
     installedAt: here?.at || null,
-    unavailable: here ? null : refused,
+    unavailable: here ? null : refusedFor(d),
     note: null,
     parts: null,
     always: true,
@@ -136,7 +139,8 @@ async function downloadInfo(d: Download): Promise<ToolInfo> {
 
 /** Start downloading one (or join its download). */
 function startDownload(d: Download, log: (m: string) => void): Started {
-  if (refused) return { ok: false, message: refused, done: Promise.resolve({ ok: false, message: refused, log: '' }) };
+  const refusal = refusedFor(d);
+  if (refusal) return { ok: false, message: refusal, done: Promise.resolve({ ok: false, message: refusal, log: '' }) };
   const under = busy.get(d.id);
   if (under?.state === 'downloading') return { ok: true, message: `Downloading ${d.label}…`, done: under.done };
   if (under) return { ok: false, message: `${d.label} is being removed.`, done: under.done };

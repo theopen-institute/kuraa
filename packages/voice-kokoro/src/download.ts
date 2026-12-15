@@ -15,9 +15,10 @@
 //                            voices/, misaki/), used instead
 //   KURAA_KOKORO_LANGUAGES   a folder laid out as its other languages' (voices/, espeak/), used instead
 //   KURAA_ONNXRUNTIME        a folder of ONNX Runtime's binding and library for this platform, used instead
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
-import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
@@ -33,7 +34,9 @@ const DONE = '.kuraa-fetched';
 /** The cache folder for what Kuraa fetches when first needed (render-pandoc's, 0135). */
 function cacheDir(): string {
   if (process.env.KURAA_RENDER_TOOLS) return resolve(process.env.KURAA_RENDER_TOOLS);
-  const base = process.platform === 'darwin' ? join(homedir(), 'Library', 'Caches')
+  // An Apple device's caches; on an iPhone the app's (its container's top is not to be written to: 0812), which iOS may
+  // empty when its storage runs short, and Kokoro is fetched again.
+  const base = process.platform === 'darwin' || (process.platform as string) === 'ios' ? join(homedir(), 'Library', 'Caches')
     : process.platform === 'win32' ? (process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'))
       : (process.env.XDG_CACHE_HOME || join(homedir(), '.cache'));
   return join(base, 'kuraa', 'render-tools');
@@ -51,7 +54,7 @@ async function sizeOf(dir: string): Promise<number> {
 }
 
 /** A set of pinned files, fetched into a folder of its own: where it is, and it as a download. */
-function pinnedFolder(o: { id: string; label: string; description: string; version: string; folder: string; files: Pinned; own: string }): { dir(): string | null; download: Download } {
+function pinnedFolder(o: { id: string; label: string; description: string; version: string; folder: string; files: Pinned; own: string; data?: boolean }): { dir(): string | null; download: Download } {
   const folder = () => join(cacheDir(), o.folder);
   const dir = (): string | null => {
     const own = process.env[o.own];
@@ -73,22 +76,41 @@ function pinnedFolder(o: { id: string; label: string; description: string; versi
         const res = await fetch(want.url, { signal, redirect: 'follow' });
         if (!res.ok || !res.body) throw new Error(`${o.label} could not be downloaded (${name} answered ${res.status}).`);
         const hash = createHash('sha256');
-        const count = new Transform({
-          transform(c: Buffer, _e, done) {
-            hash.update(c);
-            got += c.length;
-            if (Date.now() - said > 250) {
-              said = Date.now();
-              progress(`Downloading ${o.label}: ${mb(got)} of ${mb(total)}`);
-            }
-            done(null, c);
-          },
-        });
+        const counted = (c: Uint8Array) => {
+          hash.update(c);
+          got += c.length;
+          if (Date.now() - said > 250) {
+            said = Date.now();
+            progress(`Downloading ${o.label}: ${mb(got)} of ${mb(total)}`);
+          }
+        };
         const file = join(tmp, name);
         await mkdir(dirname(file), { recursive: true });
-        const body = Readable.fromWeb(res.body as never);
-        if (want.url.endsWith('.br')) await pipeline(body, count, createBrotliDecompress(), createWriteStream(file), { signal });
-        else await pipeline(body, count, createWriteStream(file), { signal });
+        if (want.url.endsWith('.br')) {
+          // Unpacked as it comes (the desktop app's ONNX Runtime, under Node).
+          const count = new Transform({
+            transform(c: Buffer, _e, done) {
+              counted(c);
+              done(null, c);
+            },
+          });
+          await pipeline(Readable.fromWeb(res.body as never), count, createBrotliDecompress(), createWriteStream(file), { signal });
+        } else {
+          // Written as it comes, by the body's reader and a file handle: under Bare too (an iPhone's host, 0812), whose
+          // fetch's body and Node's pipeline do not meet.
+          const reader = res.body.getReader();
+          const out = await open(file, 'w');
+          try {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              counted(value);
+              await out.write(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+            }
+          } finally {
+            await out.close();
+          }
+        }
         const sum = hash.digest('hex');
         if (sum !== want.sha256) throw new Error(`${o.label} was not what it should be (${name}'s checksum is ${sum}): nothing was kept.`);
       }
@@ -106,6 +128,7 @@ function pinnedFolder(o: { id: string; label: string; description: string; versi
     description: o.description,
     version: o.version,
     downloadBytes: total,
+    ...(o.data ? { data: true } : {}),
     async present() {
       const d = dir();
       if (!d) return null;
@@ -175,6 +198,9 @@ const kokoro = pinnedFolder({
   // Its voices and misaki's files, and the one model this host runs.
   files: Object.fromEntries(Object.entries(K.files as Pinned).filter(([f]) => f === MODEL || !MODELS.includes(f))),
   own: 'KURAA_KOKORO',
+  // Data alone (the model, its voices, misaki's dictionaries and weights), which an iPhone app may fetch (0812); its
+  // other languages carry espeak, a program, and ONNX Runtime is code.
+  data: true,
 });
 
 const languages = pinnedFolder({

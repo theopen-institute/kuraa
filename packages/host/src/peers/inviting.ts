@@ -3,7 +3,7 @@
 // unlinking those that no longer let anyone in), saying who was let in by one, a link for one person used up, and the
 // topics of the links that still let people in. What a link carries, and its checks, are invite.ts's. Part of
 // Identity (identity.ts), which it reaches through InvitingContext.
-import { randomBytes } from '../crypto.js';
+import { randomBytes } from './base/crypto.js';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';

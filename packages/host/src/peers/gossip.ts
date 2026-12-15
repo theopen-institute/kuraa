@@ -3,7 +3,7 @@
 // name (ops), and is sent them; records taken here are judged (records.ts) and passed on to the others with a new
 // hello once the members changed. A link's asks are answered a few at once, then put together. Part of a workspace's
 // node (node.ts), which it reaches through GossipContext.
-import { hashing } from '../crypto.js';
+import { hashing } from './base/crypto.js';
 import type { Ref, Repository } from '../repository.js';
 import { SPACES } from '../spaces.js';
 import type { Identity } from './identity.js';

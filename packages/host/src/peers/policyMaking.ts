@@ -3,7 +3,7 @@
 // loser made again, spaces made and given their audience, a new workspace's genesis and its start (0712), and a
 // computer's key dropped. How the policy judges each is policy.ts's. Part of Identity (identity.ts), which it
 // reaches through PolicyMakingContext.
-import { randomBytes } from '../crypto.js';
+import { randomBytes } from './base/crypto.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { WORKSPACE, type Policy, type Role } from './policy.js';
 import { spaceIdFor, makeOp, type PolicyOp, type StartState } from './policyOps.js';

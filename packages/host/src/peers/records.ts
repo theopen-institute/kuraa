@@ -41,7 +41,7 @@
 //
 // The git config this layer has always used (remotes, kuraa.revokedlinks)
 // stays: it is what the records taken say, applied.
-import { hashing } from '../crypto.js';
+import { hashing } from './base/crypto.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';

@@ -9,6 +9,7 @@ import { Notices } from './notices.js';
 import { personTag } from './person-word.js';
 import { troubleOf } from './syncNotices.js';
 import type { HubOptions, HubWorkspace } from './hub-types.js';
+import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
 import type { YouKeeper } from './youStore.js';
 
@@ -17,7 +18,9 @@ const BACK_ONLINE_LOOK_MS = 60_000;
 
 /** What the device's services are given of the hub they serve. */
 export interface DeviceServicesPort {
-  readonly o: Pick<HubOptions, 'hosts' | 'people' | 'server' | 'systemSearch'>;
+  readonly o: Pick<HubOptions, 'hosts' | 'people' | 'systemSearch'>;
+  /** Whether it uses the device's own services (hub-profile.ts): never a server's. */
+  readonly profile: Pick<HubProfile, 'usesDeviceServices'>;
   /** What the device's app offers the host of the platform (0391). */
   readonly platform: Platform;
   /** What the device saves (0389): the sync clock paced by it. */
@@ -55,7 +58,7 @@ export class DeviceServices {
       manifests: o.hosts?.manifests ?? [],
       // A device's feature (0417 §10) where this device has it on, any other where it is here. Not a server's: whose
       // they are is its people's, each told on their own devices.
-      on: (id) => !this.p.o.server && this.p.runsHere(id),
+      on: (id) => this.p.profile.usesDeviceServices && this.p.runsHere(id),
       platform: p.platform,
       // Whose they are (0479): a click opens them as their person's, and signing out clears theirs alone.
       person: () => this.personWord,
@@ -73,7 +76,7 @@ export class DeviceServices {
     });
     // Sync trouble (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes, half-hourly
     // while saving battery, not while offline. Not a server's (its notices are its people's).
-    if (!o.server) {
+    if (p.profile.usesDeviceServices) {
       this.syncClock = paced(() => this.lookForSyncTrouble(), () => {
         const b = this.p.budget.budget();
         return !b.online ? null : b.battery === 'save' ? 30 * 60_000 : 10 * 60_000;
@@ -131,8 +134,8 @@ export class DeviceServices {
    * null where the device's app offers none, on a server, or for any other.
    */
   devicePlatform(name: string, feature: string): SearchIndexService | OnnxService | null {
-    if (name === 'onnx') return !this.p.o.server && this.p.runsHere(feature) ? this.p.platform.get('onnx') : null;
-    const index = name === 'searchIndex' && !this.p.o.server ? this.p.platform.get('searchIndex') : null;
+    if (name === 'onnx') return this.p.profile.usesDeviceServices && this.p.runsHere(feature) ? this.p.platform.get('onnx') : null;
+    const index = name === 'searchIndex' && this.p.profile.usesDeviceServices ? this.p.platform.get('searchIndex') : null;
     if (!index || !this.p.runsHere(feature)) return null;
     const person = this.personWord;
     return {
@@ -158,7 +161,7 @@ export class DeviceServices {
    */
   startWake(): void {
     const wake = this.p.platform.get('wake');
-    if (!wake || this.p.o.server) return;
+    if (!wake || !this.p.profile.usesDeviceServices) return;
     const attempt = async () => {
       const reg = await wake.registration();
       if (!reg) return;
@@ -201,7 +204,7 @@ export class DeviceServices {
 
   /** Its person leaving the device (0402): the system's search cleared of theirs, last, so that nothing given since is left. */
   async clearSearch(): Promise<void> {
-    const index = this.p.o.server ? null : this.p.platform.get('searchIndex');
+    const index = this.p.profile.usesDeviceServices ? this.p.platform.get('searchIndex') : null;
     if (index) await index.clear(this.personWord).catch((e: Error) => this.p.log(`the system's search could not be cleared: ${e.message}`));
   }
 

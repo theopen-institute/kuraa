@@ -12,6 +12,7 @@ import { openPathOf } from './open-paths.js';
 import { corsHeaders, upgradeAllowed, type RequestGate } from './origins.js';
 import type { RenderPage } from './render-page.js';
 import type { Entry, HubOptions } from './hub-types.js';
+import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
 
 /**
@@ -22,7 +23,9 @@ const EARLY = new Set(['/api/workspace', '/api/tree', '/api/files']);
 
 /** What handing on is given of the hub. */
 export interface HubPassPort {
-  readonly o: Pick<HubOptions, 'hosts' | 'server'>;
+  readonly o: Pick<HubOptions, 'hosts'>;
+  /** What kind of hub (hub-profile.ts): a headless one hands on no WebSocket, nor waits for an opening to. */
+  readonly profile: Pick<HubProfile, 'headless'>;
   /** The access code, which a workspace's host asks too. */
   readonly token: string;
   /** Who may talk to it from a web page (origins.ts). */
@@ -128,7 +131,7 @@ export class HubPass {
     // Still opening (0103): let in once it has opened. Kept with the others meanwhile, so that closing ends it: one
     // handed on after close() began would hold its host's closing, and with it the hub's, until the page let go (a server device
     // started again as a browser signed in, its request waiting with it: 0174).
-    const opening = w && !h && !this.p.o.server ? this.p.openingWait(w[1]!) : undefined;
+    const opening = w && !h && !this.p.profile.headless ? this.p.openingWait(w[1]!) : undefined;
     if (opening && !this.p.closing()) {
       this.sockets.add(socket);
       // A client gone while it waits: no one else listens for its error yet.
@@ -139,7 +142,7 @@ export class HubPass {
       });
     }
     // A server is headless (0099): no rooms for anyone. Nor a hub closing.
-    if (this.p.o.server || this.p.closing() || !h || !upgradeAllowed(req, this.p.gate)) return void socket.destroy();
+    if (this.p.profile.headless || this.p.closing() || !h || !upgradeAllowed(req, this.p.gate)) return void socket.destroy();
     this.sockets.add(socket);
     socket.once('close', () => this.sockets.delete(socket));
     req.url = `${w[2]}${url.search}`;

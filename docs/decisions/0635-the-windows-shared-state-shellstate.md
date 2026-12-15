@@ -33,7 +33,8 @@ cycle, the file list (`workspaceTree.ts`), new files (`newFiles.ts`), renames (`
   `notice`, `fail`, `notify`, `person`, `savingBattery`.
 - **Late-bound members**, given by the composable that makes them as it is made (`state.give({ … })`): `refreshTree`
   and `layoutRestored` (the file list), `drafts()` (new files), `renaming()` and `settleCutOff` (renames),
-  `followRename` and `keepLayout` (the tabs' places), `select` (the pane commands, given by App.vue). Each is a function
+  `followRename` and `keepLayout` (the tabs' places), `select` (the pane commands, given by App.vue), `fileOps()` (what is
+  done to files, fileOps.ts: made by App.vue as a workspace opens, let go of as it closes). Each is a function
   bound at the call, so a composable may take it apart as it is made; one called before it is given throws, naming it.
 
 App.vue makes it (`makeShellState`) once the panes and `person` are there, and provides it at its root
@@ -49,8 +50,10 @@ R9): `useMayMake`, `useDocumentNotices`, `useVersions`, `useListedFiles` (`byPat
 the files by path, so that the two do not import each other), `usePaneAccess`, `useWorkspaceSync`, `useWorkspaceActions`
 (the hub's list and the one chosen, which it changes, still its options), `useExternalOpen`, `useBrowserTrail`,
 `useAppCommands`; and the adapters App.vue built inline, made from the state: `makePaneApp` (paneApp.ts),
-`makeNavApp` (navApp.ts), `makeFeatureApp` (featureApp.ts). App.vue lost 34 option lines and the lambdas of
-the cycle. Behaviour is the same: each member is the same ref or function as before, and each late one was called, as
+`makeNavApp` (navApp.ts), `makeFeatureApp` (featureApp.ts). Then (0831 R9b): what is done to files, out of
+FileActions.vue into fileOps.ts, given through the state (`fileOps`) where it was reached by the component's template ref
+(which did nothing while it was not drawn), the component drawing only its dialogs and menus. Switched then: `useDeviceFeatures`, `useWorkspaceKeys`. App.vue lost 34 option
+lines and the lambdas of the cycle. Behaviour is the same: each member is the same ref or function as before, and each late one was called, as
 before, only after the composable that gives it was made.
 
 ## The rule
@@ -73,11 +76,9 @@ before it too.
 
 Made after it, to switch over:
 
-- `useDeviceFeatures`: `hubApi`.
 - `useFeatureHost`: its options made from the state by `makeFeatureApp` (featureApp.ts, 0831 R9), but `person` (the
   features' `Person` has its colour always); the runtime itself takes options, as its tests make it outside a window.
 - `usePageAlone`: `path`.
-- `useWorkspaceKeys`: `hub`, `chosen`, `ready`.
 - `useYou`: `hubApi`, `hub`, `settings`, `person`. `useYoursOpener`: `hubApi`. `useThemeKeeper`: `api`.
 - `useAppKeys`: `ready`, `layout`, `notice`.
 - `useFolderViews`: `layout`; `select` (through `openTarget`).

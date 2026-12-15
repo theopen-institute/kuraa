@@ -17,8 +17,8 @@ import { HttpError } from './base/errors.js';
 import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
-import { HUB_DEVICE, HUB_PEOPLE, HUB_SERVERS, HUB_SETTINGS, HUB_WORKSPACES, type CoreRoute } from '@kuraa-writer/core-routes';
-import { dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, sendError, SENT, serve, tokenOf, withStatus, type Asked, type CoreAnswer, type RouteIn, type ServedIn } from './http-core.js';
+import { HUB_DEVICE, HUB_PEOPLE, HUB_SERVERS, HUB_SETTINGS, HUB_WORKSPACES, HUB_YOURS, type CoreRoute, type YouSettings } from '@kuraa-writer/core-routes';
+import { dispatch, MAX_BODY, PART_BODY, readBody, requestUrl, sameToken, send, sendError, SENT, serve, tokenOf, withStatus, type Asked, type CoreAnswer, type RouteIn, type ServedIn } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
 import { serveRenderTool } from './render-page.js';
@@ -28,6 +28,7 @@ import { identityAct, type PersonKeys } from './peers/person.js';
 import { kuraaVersion } from './peers/versions.js';
 import { decodeLink, type InviteLink } from './peers/invite.js';
 import type { YouKeeper } from './youStore.js';
+import type { YouSettings as KeptYou } from './you.js';
 import type { YourServers } from './yourServers.js';
 import type { ServerSettingsChange } from './peers/serverAdd.js';
 import type { HubPerson } from './hub-person.js';
@@ -199,6 +200,9 @@ function check(gate: Gate, own: HubOwn): void {
 }
 
 const NOT_KEPT = 'Your settings are not kept by this host';
+
+/** Your settings as the page has them (HUB_YOURS): read from JSON (the store's settings.json), so each feature's are JSON, as the route says. */
+const asSent = (s: KeptYou): YouSettings => s as YouSettings;
 
 /** The people on this device (0402), or null, said so: a host of one person's. */
 function peopleOr404({ hub, res }: Pick<HubContext, 'hub' | 'res'>): NonNullable<HubOptions['people']> | null {
@@ -468,69 +472,71 @@ const ownerRoutes: HubRoute[] = [
  * your settings, as before.
  */
 const yoursRoutes: HubRoute[] = [
-  route('GET', '/hub/api/you', 'yours', async ({ own, res }) => {
+  served(HUB_YOURS.you, 'yours', async ({ own, res }) => {
     const you = own.you();
     const settings = await you?.read();
     // What the server keeping your identity sets for you (0699), beside them: the page lays it over them as it draws them.
     const setBy = settings ? await own.servers()?.setForYou().catch(() => null) : null;
     // Only read here (0582): the page keeps its changes on this device.
-    return settings ? send(res, 200, { settings, ...(you?.readOnly ? { readOnly: true } : {}), ...(setBy ? { setBy } : {}) }) : send(res, 404, { error: NOT_KEPT });
+    return settings ? { settings: asSent(settings), ...(you?.readOnly ? { readOnly: true as const } : {}), ...(setBy ? { setBy } : {}) } : refused(res, 404, NOT_KEPT);
   }),
-  route('PATCH', '/hub/api/you', 'yours', { body: { max: PART_BODY } }, async ({ hub, own, req, res }) => {
-    const b = await readChecked(req, z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
+  served(HUB_YOURS.change, 'yours', { body: { max: PART_BODY } }, async ({ hub, own, res, body: read }) => {
+    const b = await read(z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
     const you = own.you();
     // A server device of someone who only uses a browser: founded as their page first asks, once they confirm (0384).
     if (you && hub.profile.isServerDevice && !(await you.read())) await you.found();
-    if (!you || !(await you.read())) return send(res, 404, { error: NOT_KEPT });
+    const kept = you ? await you.read() : null;
+    if (!you || !kept) return refused(res, 404, NOT_KEPT);
     // Only read here (0582): nothing filled in (the keeper's store has what it has); a change refused (409).
-    if (you.readOnly && b.fill === true) return send(res, 200, { settings: await you.read(), readOnly: true });
-    return send(res, 200, { settings: await you.change(b.change, { fill: b.fill === true }) });
+    if (you.readOnly && b.fill === true) return { settings: asSent((await you.read()) ?? kept), readOnly: true as const };
+    return { settings: asSent(await you.change(b.change, { fill: b.fill === true })) };
   }),
   // Your own themes (0471, step 5), kept with your settings where this hub keeps them: listed, a font of one, one
   // kept (its fonts as base64, in its fontFiles' order; none given: those it has), one taken away.
-  route('GET', '/hub/api/you/themes', 'yours', async (c) => {
+  served(HUB_YOURS.themes, 'yours', async (c) => {
     const you = await youOr404(c);
-    if (you) return send(c.res, 200, { themes: await you.themes() });
+    return you ? { themes: await you.themes() } : SENT;
   }),
-  route('GET', /^\/hub\/api\/you\/themes\/([a-z0-9][a-z0-9-]{0,63})\/font$/, 'yours', async (c) => {
+  served(HUB_YOURS.themeFont, 'yours', async (c) => {
     const you = await youOr404(c);
-    if (!you) return;
-    const bytes = await you.themeFont(c.params[0]!, c.q.get('file') ?? '');
-    if (!bytes) return send(c.res, 404, { error: 'No such font of a theme of yours' });
+    if (!you) return SENT;
+    const bytes = await you.themeFont(c.params.id, c.q.get('file') ?? '');
+    if (!bytes) return refused(c.res, 404, 'No such font of a theme of yours');
     c.res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-length': bytes.length });
     c.res.end(bytes);
+    return SENT;
   }),
-  route('PUT', /^\/hub\/api\/you\/themes\/([a-z0-9][a-z0-9-]{0,63})$/, 'yours', { body: { max: MAX_BODY } }, async (c) => {
+  served(HUB_YOURS.saveTheme, 'yours', { body: { max: MAX_BODY } }, async (c) => {
     const you = await youOr404(c);
-    if (!you) return;
-    const b = await readChecked(c.req, z.object({ theme: z.unknown(), fonts: z.array(z.string().max(3_000_000)).max(12).optional(), draft: z.unknown().optional(), base: z.unknown().optional() }, { error: 'The theme (theme), the fonts it brings as base64 in its fontFiles’ order (fonts; none: those it has), the colours it waits on (draft, 0559; none: none), and the theme it was based on (base, 0566; none: Kuraa’s own)' }));
-    await you.saveTheme(c.params[0]!, b.theme, b.fonts ? b.fonts.map((f) => new Uint8Array(Buffer.from(f, 'base64'))) : null, b.draft ?? null, b.base ?? null);
-    return send(c.res, 200, { themes: await you.themes() });
+    if (!you) return SENT;
+    const b = await c.body(z.object({ theme: z.unknown(), fonts: z.array(z.string().max(3_000_000)).max(12).optional(), draft: z.unknown().optional(), base: z.unknown().optional() }, { error: 'The theme (theme), the fonts it brings as base64 in its fontFiles’ order (fonts; none: those it has), the colours it waits on (draft, 0559; none: none), and the theme it was based on (base, 0566; none: Kuraa’s own)' }));
+    await you.saveTheme(c.params.id, b.theme, b.fonts ? b.fonts.map((f) => new Uint8Array(Buffer.from(f, 'base64'))) : null, b.draft ?? null, b.base ?? null);
+    return { themes: await you.themes() };
   }),
-  route('DELETE', /^\/hub\/api\/you\/themes\/([a-z0-9][a-z0-9-]{0,63})$/, 'yours', async (c) => {
+  served(HUB_YOURS.removeTheme, 'yours', async (c) => {
     const you = await youOr404(c);
-    if (!you) return;
-    await you.removeTheme(c.params[0]!);
-    return send(c.res, 200, { themes: await you.themes() });
+    if (!you) return SENT;
+    await you.removeTheme(c.params.id);
+    return { themes: await you.themes() };
   }),
   route('*', /^\/hub\/api\/you\/themes(\/.*)?$/, 'yours', async (c) => {
     if (!(await youOr404(c))) return;
     if (/^\/[a-z0-9][a-z0-9-]{0,63}(\/font)?$/.test(c.params[0] ?? '')) return send(c.res, 405, { error: 'Not a way to change your themes' });
     return send(c.res, 404, { error: 'No such theme of yours' });
   }),
-  route('GET', '/hub/api/yours', 'yours', async ({ parts, res }) => {
+  served(HUB_YOURS.yours, 'yours', async ({ parts, res }) => {
     const now = await parts.yourWorkspaces.yoursNow();
-    return now ? send(res, 200, now) : send(res, 404, { error: NOT_KEPT });
+    return now ?? refused(res, 404, NOT_KEPT);
   }),
   // A server device asking your computers for them (0467), as you confirm with your passkey.
-  route('POST', '/hub/api/yours/ask', 'yours', async ({ parts, res }) => {
+  served(HUB_YOURS.ask, 'yours', async ({ parts, res }) => {
     const now = await parts.yourWorkspaces.serverDeviceAskYours();
-    return now ? send(res, 200, now) : send(res, 404, { error: NOT_KEPT });
+    return now ?? refused(res, 404, NOT_KEPT);
   }),
   // One of them copied here (0376); on a server device, by what your other devices answer (0467).
-  route('POST', /^\/hub\/api\/yours\/([0-9a-f]{16,128})$/, ['yours', 'add'], async ({ parts, own, res, params }) => {
-    const { added, backup, waiting } = await parts.yourWorkspaces.openYours(params[0]!);
-    return send(res, 201, { workspace: own.shown(added), ...(backup ? { backup } : {}), ...(waiting ? { waiting } : {}) });
+  served(HUB_YOURS.open, ['yours', 'add'], async ({ parts, own, params }) => {
+    const { added, backup, waiting } = await parts.yourWorkspaces.openYours(params.id);
+    return withStatus(201, { workspace: own.shown(added), ...(backup ? { backup } : {}), ...(waiting ? { waiting } : {}) });
   }),
 ];
 

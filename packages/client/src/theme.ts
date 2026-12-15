@@ -11,6 +11,7 @@ import { axesTokens, BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FON
 import { S } from './strings.js';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
 import { measureDocChar } from './docMeasure.js';
+import type { OwnTheme } from '@kuraa-writer/core-routes';
 
 /**
  * The theme chosen: where it is from (a host's, your own, or one that comes with the app, 0558), its id, and the theme
@@ -40,9 +41,9 @@ export type Refused = { problem: string };
 
 /**
  * One of your own themes, the colours it waits on (0559: those last changed, while they cannot be read), and the theme
- * it was based on (0566), kept beside it, never in it.
+ * it was based on (0566), kept beside it, never in it: as your settings' routes send it (core-routes' HUB_YOURS).
  */
-export type OwnTheme = NamedTheme & { draft?: ThemeDraft; base?: ThemeBase };
+export type { OwnTheme } from '@kuraa-writer/core-routes';
 
 /**
  * Where your own themes are kept where the hub keeps your settings (0471, step 5; 0205's `themes/`): in your settings'

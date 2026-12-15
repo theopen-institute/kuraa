@@ -14,6 +14,7 @@ export * from './hub-people.js';
 export * from './hub-servers.js';
 export * from './hub-settings.js';
 export * from './hub-workspaces.js';
+export * from './hub-yours.js';
 export * from './looks.js';
 export * from './outside-links.js';
 export * from './pairing.js';

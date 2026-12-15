@@ -193,8 +193,6 @@ export interface HostOptions extends PortOptions {
    * (0427 §6: run-providers.ts). Off by default.
    */
   run?: RunOptions;
-  /** Where pairing words' OPAQUE steps run, for a host with no WebAssembly (the app's render page); absent, here. */
-  opaque?: import('./peers/pairing.js').OpaqueRunner;
   /**
    * Features (0082): their host halves, passed by whoever starts the host (the
    * standard list is @kuraa-writer/features). None by default: the host imports none.
@@ -247,19 +245,6 @@ export interface HostOptions extends PortOptions {
   components?: ComponentInfo[];
   /** If the folder is not a git repository, make it one (committing what is in it) instead of failing. */
   init?: boolean;
-  /**
-   * Be one of the workspace's devices: sync git and live rooms with
-   * the devices paired with this repository (docs/decisions/0028-peers.md).
-   * The first device to do so makes the repository a shared workspace.
-   */
-  peers?: PeerOptions | boolean;
-  /**
-   * Let people using the app make invitations and subscription links for this
-   * workspace (a hub always does, for its workspaces: every member has the same
-   * say, 0038). Making one starts syncing with devices if it is not on, with
-   * these options.
-   */
-  invites?: { peers?: PeerOptions };
   /**
    * Whose this host is: their keys, kept beside their identity's file (PersonKeys, 0719), its hub's person's (0479), on a
    * device several people use each one's. Default: those of the one person this computer keeps (personFile), a host of

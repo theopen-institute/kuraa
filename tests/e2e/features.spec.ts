@@ -46,13 +46,18 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   await expect(page.getByTestId('status')).toContainText('Connected');
   const para = page.getByTestId('editor').locator('p', { hasText: 'tide' });
   await para.selectText();
+  await para.click({ button: 'right', position: { x: 12, y: 8 } });
+  await expect(page.getByTestId('text-menu:copy')).toBeVisible();
   await expect(page.getByTestId('example-mark-selection')).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
-  // On for the workspace (saved in it, for everyone): the document opens again with it; Mark beside a selection.
+  // On for the workspace (saved in it, for everyone): the document opens again with it; Mark in the text's right-click
+  // menu with a selection (0791).
   await workspaceFeature(page, true);
   await expect(page.locator('.editor-scroll[data-features="marks"]')).toBeVisible();
   await expect(page.getByTestId('status')).toContainText('Connected');
   await para.selectText();
+  await para.click({ button: 'right', position: { x: 12, y: 8 } });
   await page.getByTestId('example-mark-selection').click();
   await expect(page.getByTestId('editor').locator('.marks-mark')).toHaveText('The tide came in before dawn.');
   await expect(page.getByTestId('feature-mark')).toHaveCount(1);

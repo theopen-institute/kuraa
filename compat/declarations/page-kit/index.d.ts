@@ -559,6 +559,13 @@ interface WindowMenuItem {
     /** What it says when pointed at (the page's own menu). */
     title?: string;
     testid?: string;
+    /**
+     * One of the system's own edits (0791: a text's right-click menu: Cut, Copy, Paste): where the System's menu draws
+     * the menu, its own item, done by the system on what has the focus (`run` then not called); the page's own menu
+     * draws it as any other and runs `run`.
+     * @since kuraa.page.window 1.1
+     */
+    edit?: 'cut' | 'copy' | 'paste';
 }
 /**
  * One of the things `ctx.window.choose` offers: its words, and what choosing it gives.
@@ -2247,7 +2254,7 @@ type RoomsService1 = RoomsService;
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.0";
     readonly 'kuraa.page.files': "1.2";
-    readonly 'kuraa.page.window': "1.0";
+    readonly 'kuraa.page.window': "1.1";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.5";
     readonly 'editor.footer': "1.0";

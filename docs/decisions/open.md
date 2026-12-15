@@ -8,9 +8,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-266 not decided and 389 left for later, in 296 records.
+268 not decided and 389 left for later, in 297 records.
 
-- [Writing in the editor](#writing-in-the-editor): 32
+- [Writing in the editor](#writing-in-the-editor): 34
 - [Formats and files](#formats-and-files): 67
 - [Reading and research](#reading-and-research): 92
 - [The window](#the-window): 139
@@ -129,6 +129,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - An arrow's bend dragged: a bend the text gives (`a -> b [pos="…"]`) is drawn, but cannot yet be changed in the drawing.
 - Several variables selected at once (a box dragged round them, Shift-click), to move or mark together.
 - The analysis for direct effects and instruments, which DAGitty's library also works out.
+
+### [0791](0791-the-texts-right-click-menu.md) The text's right-click menu, and no bar beside a selection
+
+*Not decided* ([Not decided](0791-the-texts-right-click-menu.md#not-decided)):
+
+- A PDF's, a book's or an Office document's text has the bar over it (0764) for what is done with its selection; a right-click menu there too is for another record.
+- Whether the text's menu should offer formatting (a Format submenu) for whoever hides the formatting bar: the system's pop-up menus have no submenus yet.
 
 ## Formats and files
 

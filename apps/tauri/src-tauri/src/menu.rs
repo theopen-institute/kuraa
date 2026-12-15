@@ -348,6 +348,17 @@ struct PopupEntry {
     /// Its words in grey italics (popupMenus 1.2, 0496: a workspace of yours not on this device), where the system's
     /// menus can say so (a Mac's); plain elsewhere.
     muted: bool,
+    /// One of the system's own edits (popupMenus 1.3, 0791: a text's right-click menu): its predefined item, as the
+    /// Edit menu's, done by the system on what has the focus (the webview), the page told none.
+    edit: Option<Edit>,
+}
+
+/// The system's own edits a pop-up menu can hold (popupMenus 1.3).
+#[derive(Clone, Copy)]
+enum Edit {
+    Cut,
+    Copy,
+    Paste,
 }
 
 /// A pop-up menu's items as the page says them, `None` a line between them. What is not one left out, within the
@@ -371,6 +382,12 @@ fn popup_items(said: &Value) -> Vec<PopupItem> {
                 checked: i["checked"].as_bool(),
                 accelerator: text(&i["accelerator"]),
                 muted: i["muted"].as_bool().unwrap_or(false),
+                edit: match i["edit"].as_str() {
+                    Some("cut") => Some(Edit::Cut),
+                    Some("copy") => Some(Edit::Copy),
+                    Some("paste") => Some(Edit::Paste),
+                    _ => None,
+                },
             }))
         })
         .collect()
@@ -400,6 +417,16 @@ pub async fn popup(app: &AppHandle, window: tauri::Window, said: &Value) -> Resu
                 };
                 if i.muted {
                     muted.push(list.0.len());
+                }
+                if let Some(edit) = i.edit {
+                    // The system's words and keys, and its own doing: chosen, it is done on the webview, which has the
+                    // focus, and the menu answers none.
+                    list.item(match edit {
+                        Edit::Cut => PredefinedMenuItem::cut(&app, None)?,
+                        Edit::Copy => PredefinedMenuItem::copy(&app, None)?,
+                        Edit::Paste => PredefinedMenuItem::paste(&app, None)?,
+                    });
+                    continue;
                 }
                 let id = format!("{POPUP_PREFIX}{}", i.id);
                 match i.checked {

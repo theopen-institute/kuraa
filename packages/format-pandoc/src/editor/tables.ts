@@ -379,7 +379,7 @@ function captionItem(view: EditorView, ask: Ask): MenuItem {
   };
 }
 
-export function tableKeys(ask?: Ask): Record<string, Command> {
+export function tableKeys(ask?: Ask, textMenu?: TextMenu): Record<string, Command> {
   return {
     Tab: goToCell(1),
     'Shift-Tab': goToCell(-1),
@@ -391,7 +391,7 @@ export function tableKeys(ask?: Ask): Record<string, Command> {
     'Shift-F10': (state, _dispatch, view) => {
       if (!view || !cellAt(state)) return false;
       const at = view.coordsAtPos(state.selection.from);
-      openTableMenu(view, at.left, at.bottom, [], ask);
+      tableMenu(view, at.left, at.bottom, ask, textMenu);
       return true;
     },
   };
@@ -488,6 +488,33 @@ async function spellingItems(view: EditorView, spelling: Spelling | undefined, a
   ];
 }
 
+/** The editor's text menu (0791), where it has one: `EditorUi.textMenu`. */
+type TextMenu = EditorContext['ui']['textMenu'];
+
+/** The table's own items for the cell or cells selected: its rows and columns, its caption. */
+function tableItems(view: EditorView, ask?: Ask): MenuItem[] {
+  const span = spanAt(view.state);
+  if (!span) return [];
+  return [
+    ...MENU.map((item) => ({
+      ...item,
+      label: typeof item.label === 'string' ? item.label : item.label(span),
+      run: () => item.run(view.state, view.dispatch, view),
+    })),
+    ...(ask ? [{ ...captionItem(view, ask), divided: true }] : []),
+  ];
+}
+
+/**
+ * The menu for the cell or cells selected: the editor's text menu with the table's items after its own (0791: the
+ * spelling, Cut, Copy and Paste, what components do with the selection), where the editor has one; else the table's
+ * own, with `before` (the spelling) first.
+ */
+function tableMenu(view: EditorView, x: number, y: number, ask?: Ask, textMenu?: TextMenu, before: MenuItem[] = []): void {
+  if (textMenu) textMenu({ x, y }, tableItems(view, ask));
+  else openTableMenu(view, x, y, before, ask);
+}
+
 function openTableMenu(view: EditorView, x: number, y: number, before: MenuItem[] = [], ask?: Ask): void {
   document.querySelector('.format-pandoc-table-menu')?.remove();
   const menu = document.createElement('div');
@@ -503,17 +530,8 @@ function openTableMenu(view: EditorView, x: number, y: number, before: MenuItem[
   const outside = (e: Event) => {
     if (!menu.contains(e.target as Node)) close();
   };
-  const span = spanAt(view.state);
-  const items: MenuItem[] = [
-    ...before,
-    ...MENU.map((item, i) => ({
-      ...item,
-      label: typeof item.label === 'string' ? item.label : item.label(span!),
-      divided: i === 0 && before.length > 0,
-      run: () => item.run(view.state, view.dispatch, view),
-    })),
-    ...(ask ? [{ ...captionItem(view, ask), divided: true }] : []),
-  ];
+  const own = tableItems(view, ask);
+  const items: MenuItem[] = [...before, ...own.map((item, i) => (i === 0 && before.length > 0 ? { ...item, divided: true } : item))];
   for (const item of items) {
     if (item.divided) {
       const line = document.createElement('div');
@@ -554,6 +572,32 @@ function openTableMenu(view: EditorView, x: number, y: number, before: MenuItem[
   window.addEventListener('mousedown', outside, true);
   window.addEventListener('scroll', close, true);
   window.addEventListener('blur', close);
+}
+
+/**
+ * Text selected that holds `pos` in one textblock (a cell's line): the page's selection (the system's, as a right-click
+ * left it: a word selected on a Mac, which ProseMirror reads a moment later), else the editor's. Null where none does.
+ */
+function selectedAt(view: EditorView, pos: number): TextSelection | null {
+  const holds = (anchor: number, head: number) => {
+    const from = Math.min(anchor, head);
+    const to = Math.max(anchor, head);
+    if (from === to || pos < from || pos > to) return null;
+    const doc = view.state.doc;
+    const $from = doc.resolve(from);
+    return $from.sameParent(doc.resolve(to)) ? TextSelection.create(doc, anchor, head) : null;
+  };
+  const s = (view.root as Document).getSelection?.();
+  if (s?.anchorNode && s.focusNode && view.dom.contains(s.anchorNode) && view.dom.contains(s.focusNode)) {
+    try {
+      const found = holds(view.posAtDOM(s.anchorNode, s.anchorOffset), view.posAtDOM(s.focusNode, s.focusOffset));
+      if (found) return found;
+    } catch {
+      // A place the editor cannot map: the editor's selection, below.
+    }
+  }
+  const now = view.state.selection;
+  return now instanceof TextSelection ? holds(now.anchor, now.head) : null;
 }
 
 /** Whether the selection is of several cells (or a text selection from one cell into another), `pos` in one of them. */
@@ -637,16 +681,23 @@ export function tablePlugins(ctx?: EditorContext): Plugin[] {
             if (!view.editable || !(e.target as HTMLElement).closest?.('td, th')) return false;
             const hit = view.posAtCoords({ left: e.clientX, top: e.clientY });
             if (!hit) return false;
+            const textMenu = ctx?.ui.textMenu;
             if (inSelectedCells(view.state, hit.pos)) {
               e.preventDefault();
-              openTableMenu(view, e.clientX, e.clientY, [], ctx?.ui.askText);
+              tableMenu(view, e.clientX, e.clientY, ctx?.ui.askText, textMenu);
               return true;
             }
-            const sel = TextSelection.near(view.state.doc.resolve(hit.pos));
+            // Text selected where it was right-clicked kept (the system's: a word selected on a Mac, which the editor
+            // reads a moment later), for what components do with it; else the cursor where it was.
+            const sel = (textMenu ? selectedAt(view, hit.pos) : null) ?? TextSelection.near(view.state.doc.resolve(hit.pos));
             const state = view.state.apply(view.state.tr.setSelection(sel));
             if (!cellAt(state)) return false;
             e.preventDefault();
-            view.dispatch(view.state.tr.setSelection(sel));
+            if (!view.state.selection.eq(sel)) view.dispatch(view.state.tr.setSelection(sel));
+            if (textMenu) {
+              tableMenu(view, e.clientX, e.clientY, ctx?.ui.askText, textMenu);
+              return true;
+            }
             // Once the spell checker has answered: at once in the Electron app, a moment later in the Tauri app.
             const { clientX, clientY } = e;
             void spellingItems(view, ctx?.ui.spelling, hit.pos).then((before) => openTableMenu(view, clientX, clientY, before, ctx?.ui.askText));

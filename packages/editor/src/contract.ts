@@ -3,8 +3,9 @@
 // of its own, text-editor (0423), and its points are declared here, apart from it, so that a component contributes to
 // them without depending on that component (0418 §3). Types and tokens only: no code of the editor's.
 //
-//   editor.plugins 1.0     what a component does in each open document: plugins, at-cursor, the margin, the bar
-//                          beside a selection, its editor commands
+//   editor.plugins 1.2     what a component does in each open document: plugins, at-cursor, the margin, what it does
+//                          with the selection (the text's right-click menu, 0791), its editor commands (1.1: isRemote;
+//                          1.2: a margin mark's testid)
 //   editor.overTitle 1.1   a part of the band over a document's title, and what it offers in the row above it (1.1:
 //                          several offers, and those that change nothing, 0530)
 //   editor.underTitle 1.0  a part of the line under a document's title
@@ -42,7 +43,7 @@ import type { EditorView } from 'prosemirror-view';
  * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
  */
 export const POINTS = Object.freeze({
-  'editor.plugins': '1.0', // contribution point
+  'editor.plugins': '1.2', // contribution point
   'editor.overTitle': '1.1', // contribution point
   'editor.underTitle': '1.0', // contribution point
   'editor.embed': '1.0', // service point
@@ -94,6 +95,11 @@ export interface MarginItem {
   hover?(on: boolean): void;
   /** Clicked: given the mark as drawn, to open something beside it. */
   run?(element: HTMLElement): void;
+  /**
+   * Its test id, in place of the editor's own (`feature-mark`, `feature-tag`): a mark unlike the others (0791: the
+   * margin's ＋ to comment on the selection). @since editor.plugins 1.2
+   */
+  testid?: string;
 }
 
 /**
@@ -144,7 +150,10 @@ export interface EditorParts {
   plugins?(): Plugin[];
   /** Marks for the margin beside the text, each at a place in the document. */
   margin?(view: EditorView): MarginItem[];
-  /** What can be done with the selected text, offered beside it while there is a selection. */
+  /**
+   * What can be done with the selected text, while there is a selection: in the text's right-click menu on a computer
+   * (0791), in the bar at the editor's foot on a touch screen (0343).
+   */
   selectionActions?(view: EditorView): FeatureMenuEntry[];
   /**
    * How this document does its component's `editor` commands (0091), by id: true if it did. Their keys are bound in the

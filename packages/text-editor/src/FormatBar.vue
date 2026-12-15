@@ -3,9 +3,10 @@
 // edited, what the keys do on a computer a tap away: the format's buttons (`FormatEditor.bar`), undo and redo before
 // them, and the keyboard put away after. A tap keeps the text's focus (the keyboard stays up): the bar takes none.
 // What features offer with the selection (Comment, Code) first, by name, while there is one (0343): in the bar, not
-// over the text, where the system's own bar for a selection (Copy, Look Up) is drawn too.
+// over the text, where the system's own bar for a selection (Copy, Look Up) is drawn too; where the text may not be
+// changed, alone in it (0791).
 // On a computer (0396), the same bar over the text, while the person has it shown: no keyboard to put away, the
-// selection's actions beside the selection as before, a list of the text's styles where the format gives one
+// selection's actions in the text's right-click menu (0791), a list of the text's styles where the format gives one
 // (`choices`: Normal text, Heading 1, …), and each button's keys in its tooltip, so the bar teaches them. While you
 // type, faded where you keep it so (0525: `fades`), back once the pointer moves, text is selected or the text is left.
 import { computed, nextTick, ref, watch } from 'vue';
@@ -30,7 +31,9 @@ const props = withDefaults(defineProps<{
   keyLabel: (keys: string) => string;
   /** Over the text: faded while you type (0525), as you keep it in the editor's settings. */
   fades?: boolean;
-}>(), { place: 'foot', actions: () => [], fades: false });
+  /** At the foot with only `actions` (0791: a document read only, on a touch screen): no buttons, no keyboard to put away. */
+  actionsOnly?: boolean;
+}>(), { place: 'foot', actions: () => [], fades: false, actionsOnly: false });
 
 // The bar's own icons are Lucide's, as the format's are.
 const UNDO = { icon: Undo2 };
@@ -64,6 +67,7 @@ const titled = (label: string, keys?: string) => {
 
 const buttons = computed<Button[]>(() => {
   void props.tick;
+  if (props.actionsOnly) return [];
   const v = props.view;
   const state = v.state;
   const press = (c: Command) => () => {
@@ -182,7 +186,7 @@ function done() {
           :data-testid="a.testid"
           @click="a.run()"
         >{{ a.label }}</button>
-        <span class="editor-format-bar-divider" aria-hidden="true" />
+        <span v-if="buttons.length" class="editor-format-bar-divider" aria-hidden="true" />
       </template>
       <template v-for="b in buttons" :key="b.id">
         <span v-if="b.divided" class="editor-format-bar-divider" aria-hidden="true" />
@@ -216,6 +220,6 @@ function done() {
         ><template v-else>{{ b.glyph }}</template></button>
       </template>
     </div>
-    <button v-if="!top" type="button" tabindex="-1" class="editor-format-bar-button editor-format-bar-done" :aria-label="S.editor.bar.done" :title="S.editor.bar.done" data-testid="format-bar:done" @click="done"><svg class="editor-format-bar-lucide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><component :is="tag" v-for="([tag, attrs], i) in DONE.icon" :key="i" v-bind="attrs" /></svg></button>
+    <button v-if="!top && !actionsOnly" type="button" tabindex="-1" class="editor-format-bar-button editor-format-bar-done" :aria-label="S.editor.bar.done" :title="S.editor.bar.done" data-testid="format-bar:done" @click="done"><svg class="editor-format-bar-lucide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><component :is="tag" v-for="([tag, attrs], i) in DONE.icon" :key="i" v-bind="attrs" /></svg></button>
   </div>
 </template>

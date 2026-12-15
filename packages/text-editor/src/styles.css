@@ -55,9 +55,6 @@
 .editor-mark.editor-mark-tag:hover, .editor-mark.editor-mark-tag:focus-visible, .editor-mark.editor-mark-tag.editor-mark-active { background: color-mix(in srgb, var(--mark-color) 26%, transparent); }
 /* Room for tags beside the text: the text moves left of the middle, as far as there is room to. */
 .editor-scroll.editor-margin-tags .editor-mount:not(.editor-mount-lines) { margin-left: max(0px, calc((100% - var(--doc-width, var(--doc-column)) - 2 * var(--sp-32)) / 2 - 7rem)); margin-right: auto; }
-.editor-selection-actions { position: absolute; z-index: 5; display: flex; gap: var(--sp-2); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; }
-.editor-selection-actions button { border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: 13px var(--font); font-variation-settings: var(--font-axes); cursor: pointer; }
-.editor-selection-actions button:hover, .editor-selection-actions button:focus-visible { background: var(--accent-soft); }
 /* The formatting bar (0315): on a touch screen, at the editor's foot (the keyboard's top, 0314) while the text is edited.
    Its buttons a finger's size, in a row that scrolls sideways where they do not fit; the keyboard put away at its end. */
 .editor-format-bar { flex: none; display: flex; align-items: center; border-top: 1px solid var(--border); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -109,7 +106,6 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 
 /* Beside the link the cursor is in (0250): where it goes, Open, Edit. Over the line where the selection's actions are under it. */
 .editor-at-cursor { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); font-variation-settings: var(--font-axes); }
-.editor-at-cursor.editor-at-cursor-above { transform: translateY(-100%); }
 .editor-at-cursor-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--sp-4); color: var(--muted); }
 .editor-at-cursor button { flex: none; border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: inherit; color: var(--accent); cursor: pointer; }
 .editor-at-cursor button:hover, .editor-at-cursor button:focus-visible { background: var(--accent-soft); }

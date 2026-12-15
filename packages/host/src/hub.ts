@@ -345,8 +345,8 @@ export class Hub implements HubServed, HubParts {
   /** What it hands its workspaces' hosts (hub-pass.ts): requests and WebSockets, in this process. */
   private readonly passing: HubPass;
 
-  /** Its person across their workspaces (hub-person.ts): PersonScope, their identity named, their keys. */
-  private readonly person: HubPerson;
+  /** Its person across their workspaces (hub-person.ts): PersonScope, their identity named, their keys; your identity's routes'. */
+  readonly person: HubPerson;
 
   /** The components it has (hub-components.ts): what runs code here, adding and taking them out, those an author is making; the routes'. */
   readonly components: HubComponents;
@@ -1408,15 +1408,9 @@ export class Hub implements HubServed, HubParts {
     keys: () => this.keys,
     readOwnIds: () => this.readOwnIds(),
     shown: (w) => this.shown(w),
-    keysHere: () => this.person.keysHere(),
-    signInAgain: (line, o) => this.person.signInAgain(line, o),
-    signInPreview: (line) => this.person.signInPreview(line),
-    findByRecoveryKey: (line, address) => this.person.findByRecoveryKey(line, address),
-    recoverFound: (line, o) => this.person.recoverFound(line, o),
     log: (m) => this.log(m),
     gate: () => this.gate,
     pass: (req, res, id, path) => this.passing.pass(req, res, id, path),
-    personHere: () => this.person.personHere(),
     renderPages: () => this.components.renderPages,
     pageFiles: () => (this.pageFiles ??= new StaticFiles(this.o.staticDir)),
   };

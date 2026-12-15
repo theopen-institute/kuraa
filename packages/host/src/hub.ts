@@ -107,7 +107,7 @@ import { heardNewerData } from './peers/versions.js';
 import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
-import type { CopiedHere, DeviceSource, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ServerWorkspace, ShownWorkspace, SwitchOptions } from './hub-types.js';
+import type { CopiedHere, DeviceSource, Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ServerWorkspace, ShownWorkspace, SwitchOptions } from './hub-types.js';
 
 export type { Copied, CopiedHere, DeviceServer, DeviceServers, DeviceSource, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerHub, ServerRole, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
@@ -1209,33 +1209,8 @@ export class Hub implements HubServed, HubParts {
     });
   }
 
-  /** Its workspaces' folders and their histories (hub-folders.ts). */
-  private readonly places: HubFolders;
-
-  /** A listed workspace whose folder is gone, found again where the person says it went (0700 step 3: Find it…). */
-  found(id: string, path: string): Promise<HubWorkspace> {
-    return this.places.found(id, path);
-  }
-
-  /** A folder that is already there (Open a folder…, or `pnpm dev`'s Scratch): added as it is, made a git repository first if `init`. */
-  addFolder(folder: string, init = false, name?: string): Promise<HubWorkspace> {
-    return this.places.addFolder(folder, init, name);
-  }
-
-  /** Open any folder on this computer as a workspace (the owner's Open a folder…). */
-  openFolder(path: unknown, init: boolean, as?: unknown): Promise<HubWorkspace> {
-    return this.places.openFolder(path, init, as);
-  }
-
-  /** The folders in a folder of this computer (the owner's folder browser). */
-  folders(path: string | null, hidden = false): Promise<FolderListing> {
-    return this.places.folders(path, hidden);
-  }
-
-  /** Move a workspace's folder out of one a cloud storage service keeps (0103), into the folder new workspaces go in. */
-  move(id: string): Promise<HubWorkspace> {
-    return this.places.move(id);
-  }
+  /** Its workspaces' folders and their histories (hub-folders.ts): the routes' and the app's (a folder added as it is). */
+  readonly places: HubFolders;
 
   /** Joining and copying (hub-joins.ts). */
   private readonly joining: HubJoins;

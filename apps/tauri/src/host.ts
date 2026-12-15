@@ -336,7 +336,7 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     const path = text(r.path);
     if (!path) throw new Error('No folder given.');
     const h = await ensureHub();
-    const w = await h.hub.addFolder(path, r.init === true);
+    const w = await h.hub.places.addFolder(path, r.init === true);
     return { id: w.id, path: w.path };
   },
   identity: async (r) => gitIdentity(text(r.folder) ?? homedir()),

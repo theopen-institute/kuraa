@@ -138,10 +138,6 @@ export type PeersInfo =
     };
 
 /**
- * What a workspace is made of, counted (0744), for its owner and admins: its records by kind, its history's versions,
- * its folder's files. Facts alone, as the host's health.ts reads them; what is wrong among them, workspaceHealth.ts says.
- */
-/**
  * What this device signed (0743, step 5: GET /api/person/signed): its signer's log since it started, of this device's
  * key and your identity's: counted by role, kind and key, and the last few hundred asks.
  */
@@ -151,87 +147,11 @@ export interface SignedLogInfo {
   recent: { at: number; role: 'identity' | 'device'; kind: string; key: string; refused?: string }[];
 }
 
-export interface WorkspaceHealthInfo {
-  records: {
-    held: number;
-    lastDay: number;
-    weekBefore: number;
-    kinds: { kind: string; held: number; inOrder: number; lastDay: number; lastWeek: number }[];
-    order: { records: number; settled: number; repeats: number } | null;
-    bases: { first: number | null; begunAgain: number; lastDay: number };
-  } | null;
-  history: { versions: number; since: number | null; lastWeek: number; by: { name: string; versions: number }[] } | null;
-  files: { counts: Record<'documents' | 'pictures' | 'pdfs' | 'data' | 'other', number>; bytes: number; largest: { path: string; bytes: number }[] } | null;
-  /** What carried it to how this version has it (0754) since Kuraa started there, and what could not be (`why`). None from a host before. */
-  carries?: { id: string; record: string; what: string; at: number; carried: boolean; why?: string }[];
-  /**
-   * Its past versions of large files (0756): this device's mode, what it let go of, how the devices that keep the whole
-   * history last answered for it (when, how many asked, wrongly, not at all), and what could not be fetched back. None
-   * from a host before.
-   */
-  pastVersions?: {
-    fetched: boolean;
-    letGo: { versions: number; bytes: number };
-    checked: { at: number; asked: number; wrong: number; unanswered: number } | null;
-    lacking: { at: number; versions: number } | null;
-  } | null;
-  /**
-   * The whole copies of it the host knows of (0756), the owner's to keep: itself where it keeps the full history, the
-   * servers, and the devices that said they keep it; with how many devices the workspace has. None from a host before.
-   */
-  wholeCopies?: { devices: number; relying: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] } | null;
-}
-
-/** Who may change a file (0066): whether you may, and the rule that says so. */
-export interface FileAccess {
-  canWrite: boolean;
-  rule: { path: string; by: string[]; who: string[] } | null;
-  /** Whether you may make rules (an admin of the workspace). */
-  admin?: boolean;
-  you: string | null;
-  /** Your changes to it that were not kept (0072: you could not change it), newest first. */
-  notKept?: { commit: string; date: string }[];
-  /** Who reads it: null for everyone in the workspace; else its audience, and that in words (0066). */
-  /** `proposed`, in a sealed workspace: people its audience names whom no reader has agreed to yet (0073, step 2b). */
-  readers?: { audience: string[]; words: string; proposed?: string[]; asked?: true } | null;
-  /** Where you only read the workspace (0508: not among those chosen to change it): the admins' names, to ask. */
-  onlyReading?: string[];
-}
 
 
-/** A file's or folder's permissions (0069), for its Permissions… dialog. */
-export interface PermissionsInfo {
-  path: string;
-  folder: boolean;
-  own: { write: string[] | null; read: string[] | null } | null;
-  fromAbove: { write: { path: string; by: string[] } | null; read: { path: string; audience: string[] } | null };
-  readers: string[] | null;
-  admin: boolean;
-  canWrite: boolean;
-  /** Its readers are a space's that someone else chose, which only they or the owner change (0110). */
-  readersLocked?: boolean;
-}
 
-/** A file's pages published (0268), for its Publish dialog: the feature contract's (0328). */
-export type { Publications as PublicationsInfo } from '@kuraa-writer/page-kit';
 
-/** The workspace's write rules and groups (0066). */
-export interface RulesInfo {
-  admin: boolean;
-  rules: { path: string; by: string[] }[];
-  groups: { name: string; entries: { who: string; role: 'admin' | 'member'; name: string | null }[] }[];
-  /** Every file's and folder's permission (0069): its path (null: private, not one you know). */
-  permissions?: { path: string | null; private: boolean; write: string[] | null; read: string[] | null }[];
-  /** The owner's alone (0687): files they hold that their file list leaves out, their readers not including them; who reads each in words. */
-  notListed?: { path: string; readers: string }[];
-  /** Changes that did not count, the latest first: refused where they fell in the one order (0504), or of two made at the same time the one giving more (0078); in words, with why, and whether you may make it again (not where that would change nothing). */
-  clashes?: { lost: string; won: string | null; why: string; words: string; redo: boolean }[];
-  /**
-   * Sealed (0073, step 5): spaces you read whose audience proposes someone you have not agreed to (the owner, by the
-   * workspace's rule), each by one of its files, with how many it holds, who reads it now and who is proposed, in words.
-   */
-  asked?: { path: string; files: number; readers: string; proposed: string }[];
-}
+
 
 /** The workspace's people, by its policy (0066). */
 /**

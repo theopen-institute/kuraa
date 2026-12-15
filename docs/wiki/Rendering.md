@@ -3,7 +3,7 @@
 **Export…** in the menu, or ⇧⌘R, opens Export, a dialog over the page, and renders the document as it is now
 (R Markdown knitted by rmarkdown, Markdown by pandoc), showing the page in a frame where nothing in the document runs.
 Close it to go on writing: it is not kept open beside the document
-([0811](../decisions/0811-export-is-a-dialog.md)); **Render** renders it again while it is open. **Export as** PDF,
+([0816](../decisions/0816-export-is-a-dialog.md)); **Render** renders it again while it is open. **Export as** PDF,
 Word, HTML or EPUB renders that format and saves the file (Export… puts the focus on these;
 [0114](../decisions/0114-export-is-the-one-item.md)); while a file is made to be saved, Escape and a click outside leave
 the dialog open, and its × closes it. The header's `output:` (or `format:`) settings apply, as do

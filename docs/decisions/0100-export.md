@@ -5,7 +5,7 @@ area: render
 # 0100 · Export…
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0114](0114-export-is-the-one-item.md) and [0811](0811-export-is-a-dialog.md).
+> Changed by [0114](0114-export-is-the-one-item.md) and [0816](0816-export-is-a-dialog.md).
 <!-- /made -->
 
 *Since [0114](0114-export-is-the-one-item.md): **Export…** is the menu's only item for Preview, and it renders the page too; the panel is headed **Export**.*

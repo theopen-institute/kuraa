@@ -69,7 +69,7 @@ test('the Preview panel renders the document as it is now, and saves Word', asyn
   // Nothing in the document runs in the app.
   await expect(body).not.toContainText('SCRIPT RAN');
 
-  // Typed a moment ago (Export closed: a dialog, 0811), rendered as ⇧⌘R opens it again.
+  // Typed a moment ago (Export closed: a dialog, 0816), rendered as ⇧⌘R opens it again.
   await panel.getByTestId('preview-close').click();
   await page.getByTestId('editor').locator('p', { hasText: 'The answer is' }).click();
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');

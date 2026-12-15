@@ -1,5 +1,5 @@
 // Compile's page part (0093; 0417 §3): Export… on every folder's menu (`shell.menus`), opening its dialog over the page
-// (`shell.surfaces`, the dialog layer: not a panel kept open while writing, 0811) for that folder, where what goes in the
+// (`shell.surfaces`, the dialog layer: not a panel kept open while writing, 0816) for that folder, where what goes in the
 // book and which folders' names are headings are chosen. Its marks in the file tree (`kuraa.file-marks`): what is left out, faded; a folder with a title or format kept
 // for it, a book; a folder with no heading, a struck H. What it knows of the workspace is asked as it comes into use,
 // and again whenever its host half says it changed.

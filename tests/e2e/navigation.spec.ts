@@ -469,7 +469,7 @@ test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at 
   await expect(tree).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('kuraa:navigation-hidden'))).toBeNull();
 
-  // A dialog opened from it (Export… on a folder's menu, 0811): over it, the whole window at this width; closed by its
+  // A dialog opened from it (Export… on a folder's menu, 0816): over it, the whole window at this width; closed by its
   // ×, the drawer as it was, where it was opened from, as after the other dialogs (Import…). Escape closes the drawer.
   await show.click();
   await page.getByTestId(`folder:drawer-${id}`).click({ button: 'right' });

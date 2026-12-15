@@ -2,7 +2,7 @@
 // The Export dialog (Preview's): the open document rendered to HTML by the host
 // (where code runs), shown in a frame that runs nothing; and Word, PDF and HTML
 // files to save. It renders as it opens and when asked again (Render, ⇧⌘R, Export… on the ⋯ menu, 0114): a dialog
-// over the page, not a panel kept open while writing (0811). A render that needs a tool this
+// over the page, not a panel kept open while writing (0816). A render that needs a tool this
 // computer lacks (LaTeX, for a PDF) offers to download it, and renders again
 // once it is there (decision 0045). And sent, as a PDF, to a device the person
 // has paired (decision 0181: a reMarkable), rendered first. Whether your name goes in the files as their author is

@@ -1,4 +1,4 @@
-/* Compile (0093): its dialog over the page (0811), what goes in a folder's book and how. A row is compile-row-folder or
+/* Compile (0093): its dialog over the page (0816), what goes in a folder's book and how. A row is compile-row-folder or
    compile-row-document by its kind, and compile-row-out where it is left out. */
 .compile-panel { display: flex; flex-direction: column; width: min(860px, 94vw); max-height: min(88vh, 1000px); }
 @media (max-width: 700px) { .compile-panel { width: 100%; height: 100%; max-height: none; } }

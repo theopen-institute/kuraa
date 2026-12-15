@@ -434,11 +434,11 @@ HTML, Word, PDF and EPUB, Export and Compile, export styles, and pages published
 | [0041](0041-rendering.md) | Rendering documents to HTML, Word and PDF, where code runs | done; changed by [0107](0107-rendering-without-podman.md) |
 | [0088](0088-a-manuscript-is-a-quarto-book.md) | A manuscript is a Quarto book (proposed) | replaced by [0093](0093-order-and-compile-over-folders.md) |
 | [0090](0090-manuscripts-apart-from-folders.md) | Manuscripts apart from folders | replaced by [0093](0093-order-and-compile-over-folders.md) |
-| [0093](0093-order-and-compile-over-folders.md) | Order and Compile over folders | done; changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md), [0811](0811-export-is-a-dialog.md) |
-| [0100](0100-export.md) | Export… | done; changed by [0114](0114-export-is-the-one-item.md), [0811](0811-export-is-a-dialog.md) |
+| [0093](0093-order-and-compile-over-folders.md) | Order and Compile over folders | done; changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md), [0816](0816-export-is-a-dialog.md) |
+| [0100](0100-export.md) | Export… | done; changed by [0114](0114-export-is-the-one-item.md), [0816](0816-export-is-a-dialog.md) |
 | [0107](0107-rendering-without-podman.md) | Rendering Markdown without Podman | done; changed by [0113](0113-typst-sealed-in-webassembly.md), [0135](0135-a-smaller-desktop-download.md) |
 | [0113](0113-typst-sealed-in-webassembly.md) | Typst sealed in WebAssembly | done; changed by [0135](0135-a-smaller-desktop-download.md) |
-| [0114](0114-export-is-the-one-item.md) | Export… is the one item | done; changed by [0796](0796-each-thing-once-in-the-palette.md), [0811](0811-export-is-a-dialog.md) |
+| [0114](0114-export-is-the-one-item.md) | Export… is the one item | done; changed by [0796](0796-each-thing-once-in-the-palette.md), [0816](0816-export-is-a-dialog.md) |
 | [0126](0126-compile-joins-its-own-books.md) | Compile joins its own books | done |
 | [0268](0268-pages-published-from-a-server.md) | Pages published from a server, for anyone with the link | in progress |
 | [0300](0300-renders-handed-to-where-webassembly-runs.md) | Renders handed to where WebAssembly runs | done |
@@ -448,7 +448,7 @@ HTML, Word, PDF and EPUB, Export and Compile, export styles, and pages published
 | [0471](0471-export-styles.md) | Export styles: how a document looks to its readers, in every format | done |
 | [0484](0484-your-name-chosen-where-you-export.md) | Your name chosen where you export; Settings › You and Leave tidied | done; changed by [0772](0772-your-identity-says-where-it-is-kept.md) |
 | [0529](0529-compile-is-export.md) | Compile is Export | done; changed by [0796](0796-each-thing-once-in-the-palette.md) |
-| [0811](0811-export-is-a-dialog.md) | Export is a dialog | done |
+| [0816](0816-export-is-a-dialog.md) | Export is a dialog | done |
 
 ## Running code
 

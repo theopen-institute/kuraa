@@ -41,7 +41,7 @@ test('the Preview panel renders Markdown with the built-in pandoc, and saves Wor
   await expect(body.locator('img[src^="data:image/png"]')).toHaveCount(2);
   await expect(body).not.toContainText('SCRIPT RAN');
 
-  // Typed a moment ago (Export closed: a dialog, 0811), rendered as ⇧⌘R opens it again.
+  // Typed a moment ago (Export closed: a dialog, 0816), rendered as ⇧⌘R opens it again.
   await panel.getByTestId('preview-close').click();
   await page.getByTestId('editor').locator('p', { hasText: 'The tide was out' }).click();
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');

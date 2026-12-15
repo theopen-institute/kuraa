@@ -85,7 +85,7 @@ test('a folder arranged by hand in the file tree; a document left out of Export 
   await expect(page.getByTestId(`compile-row:${folder}/tide.md`)).toHaveClass(/\bcompile-row-out\b/);
   await page.getByTestId(`compile-include:${folder}/tide.md`).check();
   await expect(page.getByTestId(`mark:left-out:${folder}/tide.md`)).toHaveCount(0);
-  // A dialog over the page (0811): closed, the file tree to hand again.
+  // A dialog over the page (0816): closed, the file tree to hand again.
   await page.getByTestId('compile-close').click();
   await expect(page.getByTestId('compile-panel')).toHaveCount(0);
 

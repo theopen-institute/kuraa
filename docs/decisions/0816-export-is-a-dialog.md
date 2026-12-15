@@ -3,7 +3,7 @@ status: done
 area: render
 changes: [0093, 0100, 0114]
 ---
-# 0811 · Export is a dialog
+# 0816 · Export is a dialog
 
 > Changes where both Exports are drawn: the document's ([0100](0100-export.md), [0114](0114-export-is-the-one-item.md))
 > and the book's ([0093](0093-order-and-compile-over-folders.md), named Export by 0529). Each was a panel beside the

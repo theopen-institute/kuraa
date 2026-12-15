@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Compile's dialog (0093; a dialog over the page since 0811, not a panel kept open while writing): the folder chosen
+// Compile's dialog (0093; a dialog over the page since 0816, not a panel kept open while writing): the folder chosen
 // (Export… on its menu), the book's
 // title and format, and its outline: what is in it, in the file tree's order,
 // each row at its heading's level, with whether it is in the book (a folder:

@@ -108,6 +108,8 @@ export const settingsStrings = {
     noWorkspace: 'Open a workspace to change its settings.',
     /** At the foot of the list (0552): another workspace opened, Settings staying open on it. */
     switchWorkspace: 'Workspace',
+    /** At the very foot of the list, quietly: the release this device's host runs, or that it runs from the repository. */
+    release: (version: string | null) => (version ? `Kuraa ${version}` : 'Kuraa, from the repository'),
     switchWorkspaceTitle: (key: string | null) => `Open another workspace, Settings staying open on it.${key ? ` Its key (${key} for the first) does the same.` : ''}`,
     name: 'Name',
     components: 'Components',

@@ -13,7 +13,7 @@ import type { SerialQueue } from './base/serial.js';
 import type { HubOptions } from './hub-types.js';
 import type { KeptHost } from './host-start.js';
 import type { YouKeeper } from './youStore.js';
-import { letGoListFor, openedListFor, processPastVersions, type PastVersionsSetting } from './peers/letGo.js';
+import { letGoListFor, openedListFor, PastVersionsSetting } from './peers/letGo.js';
 
 /** Past versions of large files on this device (0756), as Settings › Host shows them. */
 export interface PastVersions {
@@ -45,12 +45,13 @@ export interface DeviceSettingsPort {
 export class DeviceSettings {
   /**
    * Past versions fetched when opened or kept (0756), as its person chose: given to every workspace's host and node of
-   * the hub, and to those joining or copying, which follow it as it changes.
+   * the hub, and to those joining or copying, which follow it as it changes. The hub's own, never the process's: where
+   * one process holds the hubs of several people (0479), each one's choice holds for their workspaces alone.
    */
-  readonly pastVersionsSetting: PastVersionsSetting = processPastVersions;
+  readonly pastVersionsSetting: PastVersionsSetting;
 
   constructor(private readonly p: DeviceSettingsPort) {
-    this.pastVersionsSetting.set(this.fetched());
+    this.pastVersionsSetting = new PastVersionsSetting(this.fetched());
   }
 
   /** The device's mode (0073, step 6): current content where its person chose it; else, as unset, full history (0756). */

@@ -76,7 +76,7 @@ export interface YouKeeperOptions {
   types: FormatType[];
   /** The device's own state (device.ts, 0831 R7): the hub's, given its host. Default: the process's. */
   device?: Device;
-  /** The device's setting for past versions (0756): the hub's, given its host and a copy taken. Default: the process's. */
+  /** The device's setting for past versions (0756): the hub's, given its host and a copy taken. Default: kept. */
   pastVersions?: PastVersionsSetting;
   timings?: Partial<HostTimings>;
   log: (m: string) => void;

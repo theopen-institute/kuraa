@@ -80,7 +80,7 @@ export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
    * else is in it or holds it. Not for a join in place.
    */
   apart?: (dir: string) => Promise<void>;
-  /** The device's setting for past versions (0756), as the hub keeps it: what the first fetch leaves out. Default: the process's. */
+  /** The device's setting for past versions (0756), as the hub keeps it: what the first fetch leaves out. Default: kept. */
   pastVersions?: PastVersionsSetting;
 }
 
@@ -483,7 +483,7 @@ export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
    * else is in it or holds it. Not for a join in place.
    */
   apart?: (dir: string) => Promise<void>;
-  /** The device's setting for past versions (0756), as the hub keeps it: what the first fetch leaves out. Default: the process's. */
+  /** The device's setting for past versions (0756), as the hub keeps it: what the first fetch leaves out. Default: kept. */
   pastVersions?: PastVersionsSetting;
 }
 

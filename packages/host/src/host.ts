@@ -755,6 +755,7 @@ export class Host implements HostPorts, HostServed {
         await this.serial(() => this.commitPaths(paths, message, creditFor(by)));
       },
       log: (m) => this.log(m),
+      tools: this.device.tools,
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
       changedSince: (since, except) => this.heardSince(since, except),

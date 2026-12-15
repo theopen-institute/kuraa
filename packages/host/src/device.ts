@@ -7,10 +7,13 @@
 // What stays module state, and why, is said where it is: per-process locks and memos of pure results (one per file or
 // key, whoever asks), and configuration set once at start.
 import { DeviceDownloads } from './downloads.js';
+import { ToolStores } from './tools.js';
 
 export class Device {
   /** What components fetch when first needed (downloads.ts, 0625), as each stands on the device: every host's. */
   readonly downloads = new DeviceDownloads();
+  /** Tools (tools.ts, 0045): one store per data folder, every host's that keeps its data there. */
+  readonly tools = new ToolStores();
   private closed = false;
 
   /** Whether it was closed: nothing it held is held any more. */
@@ -23,6 +26,7 @@ export class Device {
     if (this.closed) return;
     this.closed = true;
     this.downloads.close();
+    this.tools.close();
   }
 }
 

@@ -19,7 +19,7 @@ import { createPerson, identityKeyOf, type Person } from '../src/peers/person.js
 import { PersonKeys } from '../src/peers/personKeys.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from './kuraa-host.js';
 import { type PeerOptions } from '../src/peers/peers.js';
-import type { RunOptions } from '../src/runner.js';
+import type { RunOptions } from '../src/run-environment.js';
 import type { HostTimings } from '../src/host.js';
 import type { PeerNode } from '../src/peers/node.js';
 import type { HostFeature } from '@kuraa-writer/host-kit';

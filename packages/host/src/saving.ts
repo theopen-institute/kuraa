@@ -181,7 +181,7 @@ export class Saving {
       }
     }
     rec.fileHolds(sv);
-    if (!rec.session) rec.state = null;
+    if (!rec.session) rec.stateWritten();
     // The file holds the room as it was read; what came since (it is dirty again) kept from here, on what was written (0809).
     const again = rec.dirty && rec.session ? {
       head: { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit },

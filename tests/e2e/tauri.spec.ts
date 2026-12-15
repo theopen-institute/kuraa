@@ -989,11 +989,13 @@ test('the system’s voices (a Mac’s), for reading aloud: a passage rendered w
     if (!(await app.visible()) || (await app.evaluate<string>('document.visibilityState')) !== 'visible') return;
     await click(app, 'document-menu-button');
     await click(app, 'menu-read-aloud');
-    await app.waitFor(inPage(`return $t('read-aloud-player')?.dataset.state === 'playing' && !!document.querySelector('.read-aloud-word')?.textContent;`), { timeout: 30_000 });
-    const first = await app.evaluate<string>(`document.querySelector('.read-aloud-word').textContent`);
-    await app.waitFor(`(() => { const w = document.querySelector('.read-aloud-word'); return !!w && w.textContent !== ${JSON.stringify(first)}; })()`, { timeout: 15_000 });
+    // The word marked: painted over the text (0790), else its span.
+    const word = `(() => { const h = window.CSS?.highlights?.get('read-aloud-word'); return h ? ([...h][0]?.toString() ?? '') : (document.querySelector('.read-aloud-word')?.textContent ?? ''); })()`;
+    await app.waitFor(inPage(`return $t('read-aloud-player')?.dataset.state === 'playing' && !!${word};`), { timeout: 30_000 });
+    const first = await app.evaluate<string>(word);
+    await app.waitFor(`(() => { const w = ${word}; return !!w && w !== ${JSON.stringify(first)}; })()`, { timeout: 15_000 });
     await click(app, 'read-aloud-stop');
-    await app.waitFor(`!document.querySelector('.read-aloud-word')`);
+    await app.waitFor(`!${word}`);
   } finally {
     await app.quit();
   }

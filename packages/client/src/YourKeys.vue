@@ -165,7 +165,7 @@ onMounted(async () => {
 });
 /** Who this device keeps, and who is signed in now (0479): asked again as someone signs in beside you. */
 async function loadPeople() {
-  if (props.hub && !props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
+  if (props.hub && !props.shell.signedIn) people.value = await props.hub.peopleHere.people().catch(() => null);
 }
 
 /**

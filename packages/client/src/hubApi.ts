@@ -1,6 +1,5 @@
 // A hub's API (api.ts's): the host holding many workspaces (see the host's hub.ts), its list, adding and opening
 // them, its settings and yours, and each workspace's own API.
-import type { RecoveryChoiceShown } from './RecoveryPanel.vue';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { FeatureCategory, FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import type { ImportStanding, YouSettings } from './apiTypes.js';
@@ -8,6 +7,9 @@ export type { PairingState, PairingOffer, PairingSource } from './apiTypes.js';
 import type { Theme, ThemeBase, ThemeDraft } from '@kuraa-writer/theme-kit';
 import type { OwnTheme } from './theme.js';
 import { ApiError, HostApi, type HubAsk } from './hostApi.js';
+import { HubPeople } from './hubPeople.js';
+export type { PersonHere, KeysHere, PeopleHere, PersonPage, OnlyHere } from './hubPeople.js';
+export { personPageAddress } from './hubPeople.js';
 import { HubServers, type ComponentSet } from './hubServers.js';
 export type { YourServer, ServerWorkspace, DeviceServers, ServerPerson, YourServerPeople, YourServerStatus, ServerSettingKey, YourServerSettings, YourServerSettingsChange, YourServerInvitation, YourServerAccounts, ComponentSet, YourServerForPeople, YourServerGiven, YourServerAbout } from './hubServers.js';
 
@@ -264,68 +266,17 @@ export type CopiedFolder = { path: string; name: string } & (
   | { kind: 'duplicate'; of: string }
 );
 
-/** A hub's own API: its workspaces, and adding them. Each workspace is a host at `<hub>/w/<id>`. */
-/** Someone kept on this device (0402): their folder there, their name and identity's id (none while signed out). */
-export interface PersonHere {
-  folder: string;
-  name: string | null;
-  id: string | null;
-  signedIn: boolean;
-  /** Whether their keys are on this device; false where they deleted them signing out: they sign in again (0386). */
-  keys: boolean;
-}
-
-/** What deleting your keys from this device would cost (0402, step 3), for its warning to say. */
-export interface KeysHere {
-  /** Whether an identity is kept here at all. */
-  identity: boolean;
-  /** Your recovery key: still here only ('here', deleted with the rest), saved elsewhere, or none here to tell. */
-  recovery: 'here' | 'saved' | 'missing' | null;
-  /** Other devices or server devices known to hold your keys. */
-  others: number;
-  /** Credentials kept on this device alone (not from your other devices), lost with your keys. */
-  credentials: { name: string; account: string | null }[];
-}
-
-/** The people kept on this device (0402), and whose folder is signed in. */
-export interface PeopleHere {
-  signedIn: string;
-  people: PersonHere[];
-  /** Whether a signed-out person's workspaces are kept out of sight (a phone's Files app); else anyone using the device may open them. */
-  outOfSight: boolean;
-  /** This page's person is signed in beside the window's (0479): signing out closes their hub alone. */
-  alongside?: boolean;
-  /** The app has a window for each person signed in (0479, step 5: a computer's), each brought forward from the People menu. */
-  windows?: boolean;
-  /** The app shows everyone's page in its one window (0479, step 6: a phone's), each at their hub's (`personPage`). */
-  switches?: boolean;
-}
-
-/** Someone's hub's page (0479): its address and access code. */
-export interface PersonPage {
-  url: string;
-  token: string;
-}
-
-/** Where a person's page is loaded, at their hub's address with its code (as the app loads the first). */
-export function personPageAddress(p: PersonPage): string {
-  return `${p.url.replace(/\/$/, '')}/?token=${encodeURIComponent(p.token)}`;
-}
-
 /** Where a workspace's folder went (0545): the system's Trash, kept by Kuraa thirty days (its path), or gone already. */
 export type PutAway = { trash: true } | { kept: string } | { gone: true };
 
-/** A workspace with work no other device is known to hold (0402: asked before it is removed from the device). */
-export interface OnlyHere {
-  id: string;
-  name: string;
-}
-
+/** A hub's own API: its workspaces, and adding them. Each workspace is a host at `<hub>/w/<id>`. */
 export class HubApi extends HostApi {
   /** What the areas below ask the hub by: this API's own requests. */
   private readonly ask: HubAsk = { json: <T>(path: string, init?: RequestInit) => this.json<T>(path, init), req: (path, init) => this.req(path, init) };
   /** Your servers (0442). */
   readonly servers = new HubServers(this.ask);
+  /** The people signed in on this device (0402, 0479). */
+  readonly peopleHere = new HubPeople(this.ask);
 
   /**
    * The hub's workspaces; null if the address is a host started on its own,
@@ -602,90 +553,6 @@ export class HubApi extends HostApi {
   /** Choose what one of this device's slots takes (0417 §7), or (null) Kuraa's own: kept at once; the choices as they are then. */
   async setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>> {
     return (await this.json<{ slots: Record<string, string> }>('/hub/api/device-slots', { method: 'PUT', body: JSON.stringify({ slot, chosen }) })).slots;
-  }
-
-  /** The people kept on this device (0402); null where it keeps one person alone, or the page is not its owner's. */
-  async people(): Promise<PeopleHere | null> {
-    try {
-      return await this.json<PeopleHere | null>('/hub/api/people');
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
-      throw e;
-    }
-  }
-  /**
-   * Switch to someone kept on this device, or sign out (null) (0402): answered before the hub closes, which then starts
-   * theirs on this address. `remove`: your workspaces taken off this device as you go; refused while some have work no
-   * other device holds (those returned), unless `force`.
-   */
-  /**
-   * Whose a link, a search result or a notification is (0479), by whose it says it is (`person`), else by the workspace
-   * it names: `mine` (this window's person's, or the device keeps one person), someone else's signed in here (their
-   * name), or null: no one's signed in here.
-   */
-  async whose(o: { workspace?: string; person?: string }): Promise<'mine' | { name: string | null } | null> {
-    const q = new URLSearchParams({ ...(o.workspace ? { workspace: o.workspace } : {}), ...(o.person ? { person: o.person } : {}) });
-    try {
-      const r = await this.json<{ mine?: boolean; name?: string | null }>(`/hub/api/people/whose?${q}`);
-      return r.mine ? 'mine' : { name: r.name ?? null };
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) return (e.body as { error?: string } | undefined)?.error?.startsWith('No one signed in') ? null : 'mine';
-      if (e instanceof ApiError && e.status === 403) return 'mine';
-      throw e;
-    }
-  }
-
-  /** The page of someone signed in here (0479, step 6), for a phone's one window: the window's person's, none given. */
-  personPage(folder?: string): Promise<PersonPage> {
-    return this.json<PersonPage>(`/hub/api/people/page${folder === undefined ? '' : `?${new URLSearchParams({ folder })}`}`);
-  }
-
-  /** What deleting your keys here would cost (0402, step 3). */
-  keysHere(): Promise<KeysHere> {
-    return this.json<KeysHere>('/hub/api/people/keys');
-  }
-
-  /** Your recovery key, while it is on this device only. */
-  recoveryHere(): Promise<string> {
-    return this.json<{ line: string }>('/hub/api/people/recovery').then((r) => r.line);
-  }
-
-  /** You saved your recovery key elsewhere: removed from this device. */
-  recoverySavedHere(): Promise<KeysHere> {
-    return this.json<KeysHere>('/hub/api/people/recovery/saved', { method: 'POST' });
-  }
-
-  /** Signing in again where you deleted your keys (0753): what your recovery key would keep as yours, shown first. */
-  signInPreview(line: string): Promise<RecoveryChoiceShown> {
-    return this.json<RecoveryChoiceShown>('/hub/api/people/sign-in/preview', { method: 'POST', body: JSON.stringify({ line }) });
-  }
-
-  /** Signing in again where you deleted your keys: your recovery key, yours alone, keeping the keys chosen. */
-  signInAgain(line: string, keep?: string[], undo?: string[]): Promise<{ name: string }> {
-    return this.json<{ name: string }>('/hub/api/people/sign-in', { method: 'POST', body: JSON.stringify({ line, ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }) });
-  }
-
-  /** Forget someone whose keys were deleted, with the workspaces kept for them; refused where one has work only here. */
-  async forgetPerson(folder: string, force = false): Promise<{ onlyHere: OnlyHere[] } | null> {
-    try {
-      await this.json('/hub/api/people/forget', { method: 'POST', body: JSON.stringify({ folder, force }) });
-      return null;
-    } catch (e) {
-      const onlyHere = e instanceof ApiError && e.status === 409 ? (e.body as { onlyHere?: OnlyHere[] } | undefined)?.onlyHere : undefined;
-      if (onlyHere) return { onlyHere };
-      throw e;
-    }
-  }
-
-  async switchPerson(folder: string | null, o: { remove?: boolean; force?: boolean; deleteKeys?: boolean; succeed?: boolean } = {}): Promise<{ onlyHere: OnlyHere[] } | null> {
-    try {
-      await this.json('/hub/api/people/switch', { method: 'POST', body: JSON.stringify({ folder, ...o }) });
-      return null;
-    } catch (e) {
-      const onlyHere = e instanceof ApiError && e.status === 409 ? (e.body as { onlyHere?: OnlyHere[] } | undefined)?.onlyHere : undefined;
-      if (onlyHere) return { onlyHere };
-      throw e;
-    }
   }
 
   /** Take a workspace off the list: its folder stays, or (`putAway`, 0545) goes to the Trash, else is kept thirty days. Where it went. */

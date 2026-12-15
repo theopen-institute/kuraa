@@ -9,7 +9,7 @@ import { basename, dirname } from 'node:path';
 import { documentOfFiles, filesFolderOf } from '@kuraa-writer/kernel';
 import { lexists } from './file-moves.js';
 import { readNoFollow, renameOver, TREE_READ_MOST, unportablePath } from './files.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { movedTrailer } from './merging.js';
 import { followOrders, ordersAfterRename } from './order.js';
 
@@ -58,7 +58,7 @@ export function similarity(a: string, b: string): number {
 
 /** Moves made in the file browser, found and done. */
 export class OutsideMoves {
-  constructor(private readonly host: Host) {}
+  constructor(private readonly host: Pick<HostPorts, 'carrySpaces' | 'commitPaths' | 'commitIntoSpace' | 'dropRoomsUnder' | 'features' | 'git' | 'log' | 'peers' | 'refFor' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'textAt' | 'workspaceFiles'>) {}
 
   /** A file kept beside a document (a companion's, or one of its own files): never matched alone, it goes with its document. */
   private beside(path: string): boolean {

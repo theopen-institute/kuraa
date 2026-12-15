@@ -9,7 +9,7 @@ import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { bringByRef, commitInTheWay } from './bring-in.js';
 import { needed } from './committer.js';
 import { readText, renameOver, writeAtomic } from './files.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
 import { fileSeen, leads, noteBase, type RoomRecord, type RoomTable } from './room-records.js';
@@ -28,7 +28,7 @@ export interface IntegratorPort {
 
 /** Work brought in, and merges made. */
 export class Integrator {
-  constructor(private readonly host: Pick<Host, 'merge' | 'integrate' | 'bringBranch' | 'bringSpace' | 'git' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'merge' | 'integrate' | 'bringBranch' | 'bringSpace' | 'git' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
 
   /** How this host merges as every device does (merging.ts: mergeJudged), reading files with its document types. */
   private judged(): JudgedMerge {

@@ -12,7 +12,8 @@ import { changeSealed, readSealed, readYou } from '../src/you.js';
 import { ensureSealKey, keepSealKey, readSealKey, seal, unseal } from '../src/sealing.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf, takeShared, type CredentialStore } from '../src/shared-credentials.js';
 import { keptOf } from '../src/credentialed.js';
-import { youOf, PersonKeys, personFile } from '../src/peers/person.js';
+import { youOf, personFile } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 
 const ACCOUNT = { name: 'ana' };
 /** A key that travels: a feature's credential (a cloud voice's, as Cloud voices declares one since 0427). */

@@ -82,8 +82,9 @@ export type { OfferEnd, PairOffer } from './peers/pairing.js';
 export { sameSecret } from './crypto.js';
 
 /** A person's key on this computer: make, read, export, import (peers/person.ts; loaded only when called). */
-export function personKeys() {
-  return import('./peers/person.js');
+export async function personKeys() {
+  const [person, keys] = await Promise.all([import('./peers/person.js'), import('./peers/personKeys.js')]);
+  return { ...person, ...keys };
 }
 export type { Person, Vouched } from './peers/person.js';
 export { keepRevoked, revokedByItself } from './peers/revoked.js';
@@ -109,9 +110,9 @@ export { openSealed, sign, signer, signHex, SignRefused, useSigner, type Role } 
 export { startSigner } from './signerProgram.js';
 
 /** Whose device joins, where a caller names no one: the keys of the one person this process keeps (PersonKeys, 0719). */
-type KeysOrOne<T extends { keys: import('./peers/person.js').PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };
-const keysOrOne = async <T extends { keys?: import('./peers/person.js').PersonKeys }>(o: T) => {
-  const { PersonKeys, personFile } = await import('./peers/person.js');
+type KeysOrOne<T extends { keys: import('./peers/personKeys.js').PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };
+const keysOrOne = async <T extends { keys?: import('./peers/personKeys.js').PersonKeys }>(o: T) => {
+  const [{ personFile }, { PersonKeys }] = await Promise.all([import('./peers/person.js'), import('./peers/personKeys.js')]);
   return { ...o, keys: o.keys ?? new PersonKeys(personFile()) };
 };
 

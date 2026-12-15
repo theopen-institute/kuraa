@@ -12,7 +12,8 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { initWorkspace, joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { askToBeYours, startNotesHost, type NotesHost } from '../src/notes-host.js';
 import { redeemPairing } from '../src/peers/pairing.js';
-import { createPerson, PersonKeys, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { createPerson, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 import { readDeviceRequest } from '../src/peers/holder.js';
 import { nameXwing, xwingNamedHere } from '../src/peers/xwingNamed.js';
 

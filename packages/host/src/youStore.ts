@@ -23,7 +23,7 @@ import type { HostTimings } from './host-ports.js';
 import { startHost, type KeptHost } from './index.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
-import { deviceFor, personOf, type PersonKeys } from './peers/person.js';
+import { deviceFor, personOf, type PersonKeys } from './peers/personKeys.js';
 import { readSealKey } from './sealing.js';
 import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './keys.js';

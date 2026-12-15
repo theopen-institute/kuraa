@@ -23,8 +23,7 @@ import { backupXwingHere, backupXwingOf, keepBackupXwing, nameBackupXwing, type 
 import { readVouched } from './approvals.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
-import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
-import { adoptLog, keepMoveInPending, keepVouched, type AskedKey, movedAway, movedWithout, moveHere, moveInPending, moveOffer, newerLog, requestKey, stopMove, takeFromServer, takeMove, type MoveInPending, type ServerMoveOffer } from './holder.js';
+import { keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from './base/keys.js';
 import { renameOver, writeAtomic } from './base/files.js';
 import { homePersonFile, kuraaHome, personStore, type IdentityHome } from './base/personStore.js';
@@ -977,6 +976,17 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   };
 }
 
+/** A move from this device's key it never made, seen in a workspace and not followed (holder.ts): until it is stopped, or a recovery. */
+export function movedWithoutFile(person = personFile()): string {
+  return join(dirname(person), 'moved-without.json');
+}
+
+/** When a move this device never made was seen (ms), and the key it went to; null: none. */
+export async function movedWithout(file = personFile()): Promise<{ seen: number; to: string } | null> {
+  const v = await readFile(movedWithoutFile(file), 'utf8').then((t) => JSON.parse(t) as { seen?: unknown; to?: unknown }, () => null);
+  return v && typeof v.seen === 'number' && typeof v.to === 'string' ? { seen: v.seen, to: v.to } : null;
+}
+
 /** A move this device never made, as personInfo says it: only while this device still holds the identity. */
 async function movedWithoutSeen(p: Person, file: string): Promise<{ movedWithout?: number }> {
   const m = holdsIdentity(p) ? await movedWithout(file) : null;
@@ -1033,97 +1043,10 @@ export async function deleteKeys(file = personFile()): Promise<string[]> {
   return gone;
 }
 
-/**
- * One person's keys on this device (0479, 0719): their identity, its recovery key, this device's signing key, its vouch
- * and the keys they revoked, all kept beside their identity's `file`, which it cannot be made without. Made once, where
- * their hub or host starts, and handed down to everything that acts on their keys: nothing falls back on a default,
- * which on a device several people use would be the first person's. Its acts are the functions above and holder.ts's,
- * bound to that file (own properties, so that a copy of it, `{ ...keys }`, keeps them).
- */
-export class PersonKeys {
-  /** Their folder: everything of theirs is kept in it, beside their identity's file. */
-  readonly dir: string;
-
-  constructor(readonly file: string) {
-    if (!file) throw new Error('Whose keys are these? A person’s keys are kept beside their identity’s file (0719)');
-    this.dir = dirname(file);
-  }
-
-  readonly personFile = (): string => this.file;
-  readonly readPerson = () => readPerson(this.file);
-  readonly createPerson = (name: string) => createPerson(name, this.file);
-  readonly renamePerson = (name: string) => renamePerson(name, this.file);
-  readonly recoveryState = () => recoveryState(this.file);
-  readonly recoveryLine = () => recoveryLine(this.file);
-  readonly recoverySaved = () => recoverySaved(this.file);
-  readonly renewDeclined = () => renewDeclined(this.file);
-  readonly nameBackupXwingWith = (line: string) => nameBackupXwingWith(line, this.file);
-  readonly recoverPerson = (line: string, keep: string[], undo: readonly string[] = [], heard: readonly KeyEvent[] = []) => recoverPerson(line, keep, this.file, undo, heard);
-  readonly recoveryJudged = (line: string, heard: readonly KeyEvent[] = []) => recoveryJudged(line, heard, this.file);
-  readonly signingKey = () => signingKey(signingFile(this.file));
-  readonly revokedKeys = () => revokedKeys(revokedFile(this.file));
-  readonly forgetRevoked = (keys: string[]) => forgetRevoked(keys, revokedFile(this.file));
-  readonly keepRevoked = (entry: Revoked) => keepRevoked(entry, revokedFile(this.file));
-  readonly ownRevocation = () => ownRevocation(this.file);
-  readonly revokeKey = (key: string, o: { lost?: boolean } = {}) => revokeKey(key, this.file, o);
-  readonly vouchedHere = () => vouchedHere(this.file);
-  readonly requestKey = () => requestKey(this.file);
-  readonly keepVouched = (v: unknown, asked: AskedKey) => keepVouched(v, asked, asked.file ?? this.file);
-  readonly moveHere = () => moveHere(this.file);
-  readonly takeMove = (given: unknown, key: SecretPair, at = this.file) => takeMove(given, key, at);
-  readonly movedAway = (given: unknown, to: string) => movedAway(given, to, this.file);
-  readonly adoptLog = (events: KeyEvent[]) => adoptLog(events, this.file);
-  readonly moveOffer = (p: Person, to: string, keep: string[]) => moveOffer(p, to, keep, this.file);
-  readonly moveInPending = () => moveInPending(this.file);
-  readonly keepMoveInPending = (m: MoveInPending | null) => keepMoveInPending(m, this.file);
-  /** Whether the identity's log, as the workspaces have it (`heard`), went on from this device's: to follow first (principle 4). */
-  readonly behindLog = (p: Person, heard: readonly KeyEvent[]) => newerLog(p.events, heard, p.id) !== null;
-  readonly stopMove = (keep: string[]) => stopMove(keep, this.file);
-  readonly takeFromServer = (offer: ServerMoveOffer, made: { to: SecretPair; next: SecretPair }) => takeFromServer(offer, made, this.file);
-  readonly keepOwnVouch = (v: Vouched) => keepOwnVouch(v, this.file);
-  readonly sayName = () => sayName(this.file);
-  readonly personInfo = (known: string[] = [], about?: KeysKnown) => personInfo(known, about, this.file);
-  readonly identityHome = () => identityHome(this.file);
-  readonly deleteKeys = () => deleteKeys(this.file);
-}
-
-/**
- * Whom a device is for, and how it signs (0035, 0170, 0479): their keys (PersonKeys), what is given in place of reading
- * them (a person in memory, or none on a server; a server device's vouch, signing key and revoked keys), and which
- * computer it is on to the others in this process. Every way a workspace's node is made (a host's peers, a join, a
- * copy) carries them alike (deviceFor).
- */
-export interface DeviceFor {
-  /** This computer's person's identity (person.ts); undefined: the one this computer keeps, if any. Tests give theirs. */
-  person?: Person | null;
-  /**
-   * Told once this node made this computer an identity, there being none (Self.ensurePerson, 0066): for the hub to
-   * open what waits on one (your settings, 0205), as it does when the identity is made from a page.
-   */
-  personMade?: () => void;
-  /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
-  vouched?: Vouched;
-  /** This computer's signing key for its person; undefined: the one this computer keeps (made on first use). Tests give theirs. */
-  signing?: SigningKey;
-  /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
-  revokedFile?: string;
-  /**
-   * Whose device this is: their keys, beside their identity's file (PersonKeys, 0719), what is read of them where nothing
-   * else is given (their identity, signing and box keys, vouch, revoked keys). Always given: never a default (0479).
-   */
-  keys: PersonKeys;
-  /** Tests: which computer this device is on (devices of one computer reach each other's workspaces over one link). Default: this one. */
-  computer?: string;
-}
-
-/** The person a device is for: as given (none on a server, given null), else read from their file (DeviceFor). */
-export const personOf = async (given: Pick<DeviceFor, 'person'>, keys: PersonKeys): Promise<Person | null> =>
-  given.person === null ? null : (given.person ?? (await keys.readPerson()));
-
-/** Of options that say whom a device is for, those (DeviceFor), with whose keys they are. */
-export const deviceFor = (o: Partial<Omit<DeviceFor, 'keys'>>, keys: PersonKeys): DeviceFor => ({
-  keys, person: o.person, personMade: o.personMade, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer,
-});
+// One person's keys on this device, and whom a device is for (PersonKeys, DeviceFor): personKeys.ts, which binds these
+// functions and holder.ts's to a person's file (0792 R3: so that this module does not import holder.ts). Their types
+// re-exported here for the identity's importers.
+export type { DeviceFor, PersonKeys } from './personKeys.js';
 
 /**
  * This module's own, for holder.ts alone (who holds your identity among your devices, 0454, split out of this one,

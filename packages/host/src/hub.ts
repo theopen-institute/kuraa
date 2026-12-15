@@ -95,7 +95,8 @@ import { forServerDevice, YouKeeper, type YouKeeperOptions } from './youStore.js
 import { shownBackup, YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { NON_INTERACTIVE } from './git.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf, whileIdentityHeld } from './peers/person.js';
+import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
+import { deviceFor, PersonKeys, personOf } from './peers/personKeys.js';
 import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';

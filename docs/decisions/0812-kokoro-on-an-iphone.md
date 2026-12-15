@@ -152,6 +152,14 @@ reads), and only the model's runs go to the app:
    given to cargo and linked into the app with CoreML, `-lc++ -lz -lsqlite3`. *Built.*
 5. **On the phone**: a reading in front and locked, the first sound, memory, the battery. *Not yet.*
 
+   Tried by the owner (15 December): it reads, with pauses between sentences while the phone was busy (a sync loop
+   of your settings, fixed apart), and at times stopped for good. Found so far, *built*: the phone kept no passage
+   (a feature's cache was asked of the container's top, which iOS does not let be written: the app's
+   `Library/Caches`, as Kokoro's folder); and a passage slower than the player's 60 s left to the page alone, which on
+   a locked phone is suspended and never answers: the player asks the host again, up to five times, two seconds apart
+   (`HOST_TRIES` in `player.rs`), the host joining a request to the passage it is still making. Left: memory and the
+   battery.
+
 **NaN by threads** (`nan-survey.ts`, the first 300 sentences of the wiki, ONNX Runtime 1.31.1 on an M-series Mac, a
 run given as NaN being silence):
 

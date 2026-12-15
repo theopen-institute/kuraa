@@ -9,7 +9,7 @@
 // client falls back to its own where the shell has none.
 
 import type { Platform, PlatformCall, PlatformListen, PlatformReport } from '@kuraa-writer/platform-kit';
-import type { DeviceAsking, LostCredential, PersonInfo } from '@kuraa-writer/core-routes';
+import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from '@kuraa-writer/core-routes';
 
 /** A release's notes (0262): its version, its page (an https address) if it says, and the notes, Markdown. */
 export interface ReleaseNotes {
@@ -113,31 +113,8 @@ export interface Shell {
 /** What a folder is being chosen for: to open as a workspace, for new workspaces, or for packages and tools (the platform's `pick.folder`, 0369). */
 export type { FolderPurpose } from '@kuraa-writer/platform-kit';
 
-/** You on this computer, a credential kept here, a device asking to be yours (0035, 0454): their routes' definitions' (0831 R10e). */
-export type { DeviceAsking, LostCredential, PersonInfo };
-
-/** A server keeping your identity (0611): where, and the address your account there is by. */
-export interface ServerAccountInfo {
-  server: string;
-  email: string;
-}
-
-/** What a server says of its accounts (0611): its origin and name, the domains it keeps them for (null: any). */
-export interface AccountServer {
-  server: string;
-  name: string;
-  accounts: { domains: string[] | null; byInvitation?: boolean };
-}
-
-/** What the app asks a server's page to approve with your passkey (0643). */
-export type AccountAskFor = 'sign-in' | 'act' | 'move-in' | 'move-out' | 'email';
-
-/** Your passkey's approval on a server's page, as the app gives it (0643): the ask, the code the page showed, and the app's own secret. */
-export interface AccountGrant {
-  ask: string;
-  code: string;
-  secret: string;
-}
+/** You on this computer, a credential kept here, a device asking to be yours (0035, 0454), and your account on a server (0611, 0643): their routes' definitions' (0831 R10e). */
+export type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo };
 
 /**
  * Your identity in a server's control (0611, 0643): an account there, made on the server's own page with a passkey, and
@@ -174,14 +151,6 @@ export interface AccountShell {
   removePasskey(id: string, label: string): Promise<AccountPasskeys | string>;
   /** Whether a passcode mailed to you adds a passkey, approved on the server's page: the passkeys after. */
   emailPasskeys(on: boolean): Promise<AccountPasskeys | string>;
-}
-
-/** Your account's passkeys, as the server keeping your identity lists them (0702). */
-export interface AccountPasskeys {
-  /** `waits`: one added by mail that opens nothing until then (0805), for you to remove before if it was not you. */
-  passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean; waits?: number }[];
-  /** Whether a passcode mailed to your address adds a passkey: by your choice, or the server's admins' for everyone. */
-  emailPasskeys: { mine: boolean; server: boolean };
 }
 
 /** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */

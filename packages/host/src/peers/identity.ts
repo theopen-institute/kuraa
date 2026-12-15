@@ -549,9 +549,9 @@ export class Identity {
    * stated with now (0702: a statement as a device names it, never the device's own word), the X-Wing key their identity
    * named for it (0755), and for each key the one to seal to (`seals`: its X-Wing key where named, else its box key);
    * and the backup key their log names (backupKey.ts; null: none). And whose each signing key is now: a key cut or
-   * revoked is no one's; what to seal to each key (`sealOfKey`), and the box key each is stated with (`boxOfKey`).
+   * revoked is no one's (`onceOfKey`: whose such a key was); what to seal to each key (`sealOfKey`), and the box key each is stated with (`boxOfKey`).
    */
-  async sealing(): Promise<{ people: Map<string, Sealing>; personOfKey: Map<string, string>; sealOfKey: Map<string, string>; boxOfKey: Map<string, string> }> {
+  async sealing(): Promise<{ people: Map<string, Sealing>; personOfKey: Map<string, string>; onceOfKey: Map<string, string>; sealOfKey: Map<string, string>; boxOfKey: Map<string, string> }> {
     const list = await this.records();
     const w = await this.who(list);
     const ids = this.identities(list);
@@ -579,7 +579,10 @@ export class Identity {
       }
       people.set(p.key, e);
     }
-    return { people, personOfKey, sealOfKey, boxOfKey };
+    // Whose each key once a person's and theirs no longer was (who.ts, cut: revoked, or left behind in a recovery), for
+    // what it made while it was theirs (0806: SpaceKeyring.take).
+    const onceOfKey = new Map([...w.cut].map(([k, c]) => [k, c.person]));
+    return { people, personOfKey, onceOfKey, sealOfKey, boxOfKey };
   }
 
   /** The person a device (or a signing key) is, as their identity vouched for its signing key; null if none (or revoked). */

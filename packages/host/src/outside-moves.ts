@@ -152,7 +152,7 @@ export class OutsideMoves {
    * may change them; one commit saying each move. What is to follow once this turn is done: permissions, folders'
    * orders, components told (each takes a turn of its own).
    */
-  async commit(_turn: Turn, moves: readonly OutsideMove[]): Promise<() => Promise<void>> {
+  async commit(turn: Turn, moves: readonly OutsideMove[]): Promise<() => Promise<void>> {
     for (const m of moves) {
       for (const b of m.beside.filter((x) => x.carry)) {
         await this.host.dropRoomsUnder(b.from);
@@ -161,12 +161,12 @@ export class OutsideMoves {
         // The folder it was in, where the document's going left it empty (never the workspace's own).
         if (dirname(b.from) !== '.') await rmdir(dirname(this.host.resolvePath(b.from))).catch(() => undefined);
       }
-      await this.host.carrySpaces(m.from, m.to, false);
-      for (const b of m.beside) await this.host.carrySpaces(b.from, b.to, true);
+      await this.host.carrySpaces(turn, m.from, m.to, false);
+      for (const b of m.beside) await this.host.carrySpaces(turn, b.from, b.to, true);
     }
     const pairs = moves.flatMap((m) => [[m.from, m.to] as const, ...m.beside.map((b) => [b.from, b.to] as const)]);
     const mayChange = async (p: string) => !this.host.peers || (await this.host.peers.access(p)).canWrite;
-    const refs = await this.host.rewriteReferences(pairs, mayChange);
+    const refs = await this.host.rewriteReferences(turn, pairs, mayChange);
     for (const p of refs.left) this.host.log(`${p} still points to where a file moved outside the app was: it is not this person's to change`);
     const paths = [...new Set([...pairs.flat(), ...moves.flatMap((m) => m.files), ...refs.changed])];
     const commit = await this.host.commitPaths(paths, message(moves), [], pairs.map(([a, b]) => movedTrailer(a, b)));

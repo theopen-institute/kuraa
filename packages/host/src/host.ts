@@ -1693,9 +1693,9 @@ export class Host implements HostPorts, HostServed {
     return this.spaceMoves.moveToSpace(path, target);
   }
 
-  /** A rename or move of files in spaces (0069): each stays in its space, at its new path. Call inside serial(). */
-  carrySpaces(from: string, to: string, isFolder: boolean): Promise<void> {
-    return this.spaceMoves.carrySpaces(from, to, isFolder);
+  /** A rename or move of files in spaces (0069): each stays in its space, at its new path. */
+  carrySpaces(turn: Turn, from: string, to: string, isFolder: boolean): Promise<void> {
+    return this.spaceMoves.carrySpaces(turn, from, to, isFolder);
   }
 
   /** Where merges keep their temporary index. */
@@ -1950,9 +1950,9 @@ export class Host implements HostPorts, HostServed {
     return this.edits.checkTitle(path, title, as);
   }
 
-  /** Give a document a new title, on disk and in its open room, if it has one. Call inside serial(). */
-  setTitle(path: string, title: string): Promise<void> {
-    return this.edits.setTitle(path, title);
+  /** Give a document a new title, on disk and in its open room, if it has one. */
+  setTitle(turn: Turn, path: string, title: string): Promise<void> {
+    return this.edits.setTitle(turn, path, title);
   }
 
   /** Set fields of a document's header (0096), as its type writes them, open or not. Not committed here. */
@@ -1975,9 +1975,9 @@ export class Host implements HostPorts, HostServed {
     return this.edits.editFile(path, change, o);
   }
 
-  /** References written again after files moved (0109). Not committed here. Call inside serial(). */
-  rewriteReferences(moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
-    return this.edits.rewriteReferences(moves, mayChange);
+  /** References written again after files moved (0109). Not committed here. */
+  rewriteReferences(turn: Turn, moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
+    return this.edits.rewriteReferences(turn, moves, mayChange);
   }
 
   /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
@@ -2030,9 +2030,9 @@ export class Host implements HostPorts, HostServed {
   /** Each component's shelf of the device's data (0319), joined to it while syncing runs (Peers). */
   readonly shelves = new DeviceShelves((m) => this.log(m));
 
-  /** A document's own files (0109) made these, and those in its folder not among them taken away (file-making.ts). Call inside serial(). */
-  replaceOwnFiles(doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
-    return this.making.replaceOwnFiles(doc, files);
+  /** A document's own files (0109) made these, and those in its folder not among them taken away (file-making.ts). */
+  replaceOwnFiles(turn: Turn, doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
+    return this.making.replaceOwnFiles(turn, doc, files);
   }
 
   /** A file converted into Markdown (0116: importing) by a renderer that converts its kind, or a refusal in words. */

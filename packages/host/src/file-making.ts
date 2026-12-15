@@ -11,7 +11,7 @@ import type { ConvertedFile } from '@kuraa-writer/host-kit';
 import { creditFor } from './committer.js';
 import { copiedTrailer } from './history.js';
 import { HttpError } from './errors.js';
-import { SLOW_MS } from './serial.js';
+import { SLOW_MS, type Turn } from './serial.js';
 import { present, unportablePath, writeAtomic } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import { readOutput } from './renders.js';
@@ -238,9 +238,9 @@ export class FileMaking {
   /**
    * A document's own files (0109) made these, and those in its folder not among them taken away (0191: a linked
    * notebook's drawings, the notebook's alone): each written whole, only where it differs. The paths changed. Not
-   * committed here. Call inside serial().
+   * committed here.
    */
-  async replaceOwnFiles(doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
+  async replaceOwnFiles(_turn: Turn, doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
     const folder = filesFolderOf(doc);
     // Names a component gives (a device's drawings): each in the document's folder, never another file of the workspace.
     const bad = files.find((f) => !isOwnFileName(f.name));

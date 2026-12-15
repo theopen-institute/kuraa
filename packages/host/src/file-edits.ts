@@ -8,6 +8,7 @@ import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { present, unportablePath, writeAtomic, writeAtomicOver } from './files.js';
 import type { HostPorts } from './host-ports.js';
+import type { Turn } from './serial.js';
 import { leads, type RoomRecord } from './room-records.js';
 
 /** What changing files is given of the host's own: its rooms, their documents, and how a room takes a change. */
@@ -42,9 +43,9 @@ export class FileEdits {
 
   /**
    * Give a document a new title, on disk and in its open room, if it has one;
-   * people editing it see the change, as anyone's edit. Call inside serial().
+   * people editing it see the change, as anyone's edit.
    */
-  async setTitle(path: string, title: string): Promise<void> {
+  async setTitle(_turn: Turn, path: string, title: string): Promise<void> {
     const type = this.host.typeFor(path);
     const titled = type?.header?.title;
     if (!titled) throw new HttpError(400, `${path} is not a document with a title`);
@@ -130,10 +131,10 @@ export class FileEdits {
     const abs = this.host.resolvePath(rel);
     const coAuthors = creditFor(o.by);
     if (existsSync(abs)) {
-      return this.host.serial(async () => {
+      return this.host.serial(async (turn) => {
         await this.host.requireWritable();
         // Its own files first (a linked notebook's drawings), the text after, one commit for both.
-        const files = o.files ? await this.host.replaceOwnFiles(rel, o.files) : [];
+        const files = o.files ? await this.host.replaceOwnFiles(turn, rel, o.files) : [];
         const changed = await this.host.changeText(rel, (text) => change(text) ?? text);
         if (changed || files.length) await this.host.commitPaths([rel, ...files], o.message, coAuthors);
         return changed || files.length > 0;
@@ -201,9 +202,9 @@ export class FileEdits {
    * new place. A document open in a room takes the change there too (everyone
    * sees it at once); a document this person may not change (`mayChange`, asked of
    * where it was) is left as it is. Not committed here: the caller commits the documents
-   * changed with the move. Call inside serial().
+   * changed with the move.
    */
-  async rewriteReferences(moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
+  async rewriteReferences(_turn: Turn, moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
     const moved = movedBy(moves);
     // Where a document was before the move, if it moved itself.
     const before = (path: string) => movedBy(moves.map(([from, to]) => [to, from] as const))(path) ?? path;

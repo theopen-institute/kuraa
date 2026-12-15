@@ -231,9 +231,9 @@ export class SpaceMoves {
   /**
    * A rename or move of files in spaces (0069): each stays in its space, at its
    * new path (taken away at the old one), as a commit there. Before the
-   * workspace's own commit of the move, which then leaves them be. Call inside serial().
+   * workspace's own commit of the move, which then leaves them be.
    */
-  async carrySpaces(from: string, to: string, isFolder: boolean): Promise<void> {
+  async carrySpaces(_turn: Turn, from: string, to: string, isFolder: boolean): Promise<void> {
     const moved = this.host.spaces?.entries().filter(([p]) => (isFolder ? p.startsWith(`${from}/`) : p === from)) ?? [];
     if (!moved.length) return;
     const branch = await this.host.branchName();

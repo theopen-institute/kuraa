@@ -47,10 +47,10 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 170 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 16 records
-- [Sync, history and backups](#sync-history-and-backups): 104 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 105 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 122 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 51 records, 4 replaced
-- [Components and the core](#components-and-the-core): 61 records, 4 replaced
+- [Components and the core](#components-and-the-core): 62 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 46 records
 - [How Kuraa is made](#how-kuraa-is-made): 50 records
 - [Open](#open): 42 records proposed, decided or in progress
@@ -511,7 +511,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0224](0224-git-through-an-interface.md) | Git through an interface of Kuraa's own | done |
 | [0227](0227-libgit2-in-the-host.md) | libgit2 in the host | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0769](0769-packs-that-leave-past-versions-out.md) |
 | [0229](0229-the-merger-of-three.md) | Of three devices, work a merger holds is left to it | done |
-| [0246](0246-the-lead-of-a-session.md) | The lead of a session: held by one device, known to all of it, taken from one that writes nothing | done |
+| [0246](0246-the-lead-of-a-session.md) | The lead of a session: held by one device, known to all of it, taken from one that writes nothing | done; changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) |
 | [0247](0247-merge-version-9.md) | Merge version 9: what both started from, blocks moved, prose rewrapped | done; changed by [0513](0513-the-header-merged-by-its-fields.md) |
 | [0248](0248-libgit2-the-core-git-beside-it-on-servers.md) | libgit2 the host's git everywhere; the git program beside it on servers | decided; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) |
 | [0253](0253-libgit2-keeps-the-working-tree.md) | libgit2 keeps the working tree and index | done |
@@ -557,7 +557,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0551](0551-a-device-says-when-it-last-synced.md) | A device says when it last synced | done |
 | [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md) | A workspace not ready, greyed with a sync icon | done |
 | [0588](0588-workspaces-made-before-0376-sync-too.md) | Workspaces made before 0376 sync too | done |
-| [0615](0615-frames-under-the-connections-limit-and-before-hello.md) | Records in parts under the connection's limit; what a link takes before it is let in | done |
+| [0615](0615-frames-under-the-connections-limit-and-before-hello.md) | Records in parts under the connection's limit; what a link takes before it is let in | done; changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) |
 | [0617](0617-a-lead-handed-on-signed-and-a-hub-closing-stops-its-joins.md) | A lead handed on, signed; a hub closing stops its joins and copies | done |
 | [0618](0618-one-process-to-a-folder-and-no-link-committed.md) | One process to a workspace's folder; no link committed | done |
 | [0621](0621-every-peer-message-checked-once.md) | Every peer message checked once, by its kind's schema | done |
@@ -589,6 +589,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0800](0800-a-move-made-in-the-file-browser.md) | A move made in the file browser is a move: what is kept beside a document goes with it | done |
 | [0803](0803-past-versions-fetched-when-opened-experimental.md) | Past versions fetched when opened, experimental | done |
 | [0804](0804-git-audited.md) | Git, audited | done |
+| [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) | Edits in a room signed by their device; what a node's links hold, together and while joining | done |
 
 ## Identity, keys and permissions
 
@@ -851,7 +852,7 @@ and [0586](0586-shapes.md).
 | [0424](0424-the-sidebar-a-component-its-point-the-shells.md) | The sidebar a component like any other, its point the shell's | done |
 | [0426](0426-every-component-sealed.md) | Every component sealed, reaching the app only through hooks | done; changed by [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0523](0523-katex-scoped-as-the-page-is-built.md) |
 | [0427](0427-run-kits-kinds-become-brokers-points.md) | Run-kit's kinds become their brokers' points | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [0585](0585-components-listed-by-what-they-are.md) |
-| [0434](0434-feature-kit-split-by-part-old-majors-served.md) | feature-kit split by part; a point's majors side by side, and old majors served | done |
+| [0434](0434-feature-kit-split-by-part-old-majors-served.md) | feature-kit split by part; a point's majors side by side, and old majors served | done; changed by [0808](0808-every-published-contract-held-to-the-last-release.md) |
 | [0468](0468-points-of-two-kinds-contributed-to-and-called.md) | Points of two kinds: contribution points and service points | done |
 | [0474](0474-what-the-core-still-held-of-components.md) | What the core still held of components, after 0426 | done |
 | [0486](0486-component-choices-default-or-this-device.md) | Your component choices: Default or This device, beside each kind in Components | done; changed by [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) |
@@ -874,6 +875,7 @@ and [0586](0586-shapes.md).
 | [0635](0635-the-windows-shared-state-shellstate.md) | The window's shared state, `ShellState`, taken by composables one at a time | in progress |
 | [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) | A person's feature set otherwise on its page; Settings' explanations behind (?) | done; changed by [0772](0772-your-identity-says-where-it-is-kept.md) |
 | [0669](0669-your-component-settings-set-otherwise.md) | A component's settings for you set otherwise in a workspace or on this device | done |
+| [0808](0808-every-published-contract-held-to-the-last-release.md) | Every published contract held to the last release | done |
 
 ## The desktop and phone apps
 
@@ -942,7 +944,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0071](0071-network-review.md) | What a review of the network found, and what changed | done; changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0804](0804-git-audited.md) |
 | [0075](0075-review-fixes.md) | What a review of security, the network and the data found, and what changed | done; changed by [0136](0136-what-a-review-of-the-whole-application-found.md) |
 | [0122](0122-every-browser-engine.md) | The web client in every browser engine | done; changed by [0160](0160-dialogs-menus-and-find-from-libraries.md) |
-| [0136](0136-what-a-review-of-the-whole-application-found.md) | What a review of the whole application found, and what changed | in progress; changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md), [0793](0793-each-makers-share-of-records-of-who-people-are.md), [0804](0804-git-audited.md) |
+| [0136](0136-what-a-review-of-the-whole-application-found.md) | What a review of the whole application found, and what changed | in progress; changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md), [0793](0793-each-makers-share-of-records-of-who-people-are.md), [0804](0804-git-audited.md), [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) |
 | [0137](0137-before-a-public-release.md) | Before a public release | in progress |
 | [0188](0188-flaky-tests.md) | Tests that fail once and pass the next time | done |
 | [0189](0189-what-a-review-of-the-components-found.md) | What a review of the components found, and what changed | done |
@@ -995,7 +997,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 |---|---|---|
 | [0082](0082-annotations.md) | Annotations: coding and comments, kept beside the documents, as a feature (proposed) | in progress; changed by [0299](0299-comments-and-coding-on-one-base.md), [0791](0791-the-texts-right-click-menu.md), [0798](0798-codes-that-come-with-a-move.md), [0800](0800-a-move-made-in-the-file-browser.md) |
 | [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md) |
-| [0136](0136-what-a-review-of-the-whole-application-found.md) | What a review of the whole application found, and what changed | in progress; changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md), [0793](0793-each-makers-share-of-records-of-who-people-are.md), [0804](0804-git-audited.md) |
+| [0136](0136-what-a-review-of-the-whole-application-found.md) | What a review of the whole application found, and what changed | in progress; changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md), [0793](0793-each-makers-share-of-records-of-who-people-are.md), [0804](0804-git-audited.md), [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) |
 | [0137](0137-before-a-public-release.md) | Before a public release | in progress |
 | [0146](0146-components-own-extension-points.md) | Components' own extension points | in progress; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md) |
 | [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md) |

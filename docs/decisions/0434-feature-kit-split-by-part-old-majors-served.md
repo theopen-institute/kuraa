@@ -5,6 +5,10 @@ changes: [0403, 0417, 0426, 0428]
 ---
 # 0434 · feature-kit split by part; a point's majors side by side, and old majors served
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0808](0808-every-published-contract-held-to-the-last-release.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-06); steps 1 and 2 built ("Step 1, as built" and "Step 2, as built", at the
 end); the point splits proposed in §5 and §6 are merges of their own, `kuraa.drag` the first built ("§5 split:
 `kuraa.drag`, as built") and `shell.providers` the second ("§5 split: `shell.providers`, as built"), the rest of

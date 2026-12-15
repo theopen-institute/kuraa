@@ -6,10 +6,9 @@ import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type F
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
-import type { KeptDrawing } from './blockDrawings.js';
 
 import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, FileFieldsInfo, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
-import type { PairingOffer, PairingState } from './hubApi.js';
+import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
 /** Your backups as each kind's (0422): a kind as a sync was, its backups its targets. */

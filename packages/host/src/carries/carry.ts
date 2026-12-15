@@ -8,7 +8,7 @@
 // changes nothing where nothing is to change (no record written twice: 0745). A carry stays until it is dropped by hand:
 // where it has an `until`, its file's first line is marked TRANSITION with its record and that version too, which
 // `node scripts/transitions.mjs` lists and `--check` holds to the carry's own.
-import type { Host } from '../host.js';
+import type { HostPorts } from '../host-ports.js';
 import type { Person } from '../peers/person.js';
 
 /**
@@ -46,13 +46,13 @@ export interface WorkspaceContext extends Place {
   /** As the hub lists it. */
   id: string;
   dir: string;
-  host: Host;
+  host: Pick<HostPorts, 'git' | 'peers'>;
 }
 
 /** Your settings' store, open where this process keeps it. */
 export interface SettingsContext extends Place {
   dir: string;
-  host: Host;
+  host: Pick<HostPorts, 'git' | 'peers'>;
 }
 
 /** An act on the device holding your identity, the identity's key held for it: `identityKey(person)` gives it, asking nothing more. */

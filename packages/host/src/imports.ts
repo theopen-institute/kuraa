@@ -10,7 +10,12 @@ import { importFields, importOf, IMPORTS_FOLDER, isImportPath, type Imported } f
 import { ownerOf } from '@kuraa-writer/feature-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
+
+/** What imports need of each host (0792 R1: its port). */
+type ImportsHost = Pick<HostPorts, 'belongsTo' | 'commitOpenRoom' | 'commitPaths' | 'createFiles' | 'editFile' | 'features' | 'git' | 'listFiles' | 'liveTextOf' | 'peers' | 'personId' | 'readPlainPath' | 'refFor' | 'relPath' | 'requireWritable' | 'resolvePath' | 'serial' | 'setHeader' | 'typeFor'>;
+/** What a workspace's key is read from: its history. */
+type KeyedHost = Pick<HostPorts, 'git'>;
 
 /** What came of an import: the copy's path here, the id a link names it by, and whether it was here already. */
 export interface ImportedHere {
@@ -20,8 +25,8 @@ export interface ImportedHere {
 }
 
 /** The key a host's workspace has by the commit it began with (`root-` and its start), found once. */
-const rootKeys = new WeakMap<Host, Promise<string | null>>();
-function rootKey(host: Host): Promise<string | null> {
+const rootKeys = new WeakMap<KeyedHost, Promise<string | null>>();
+function rootKey(host: KeyedHost): Promise<string | null> {
   let k = rootKeys.get(host);
   if (!k) {
     k = host.git.roots().then((roots) => {
@@ -39,25 +44,25 @@ function rootKey(host: Host): Promise<string | null> {
  * A workspace's keys, the same on all its devices: its own ID (0066) where it has one, then `root-` and the start of
  * its first commit. The first names it as an import is made; either finds it again (a workspace shared since).
  */
-export async function workspaceKeys(host: Host): Promise<string[]> {
+export async function workspaceKeys(host: KeyedHost): Promise<string[]> {
   const own = await host.git.setting('kuraa.workspace').catch(() => null);
   const root = await rootKey(host);
   return [...(own && /^[0-9a-f]{8,64}$/.test(own) ? [own] : []), ...(root ? [root] : [])];
 }
 
 /** A workspace's key as an import is named by it; null for a workspace with no commit yet. */
-export async function workspaceKey(host: Host): Promise<string | null> {
+export async function workspaceKey(host: KeyedHost): Promise<string | null> {
   return (await workspaceKeys(host))[0] ?? null;
 }
 
 /** A commit's time, as an import's header says it. */
-async function timeOf(host: Host, commit: string): Promise<string | null> {
+async function timeOf(host: ImportsHost, commit: string): Promise<string | null> {
   const when = (await host.git.commit(commit))?.committer;
   return when ? new Date(when.time * 1000).toISOString().replace('.000Z', 'Z') : null;
 }
 
 /** A document as it is committed now (its open room committed first): the commit, its text, and its own files (0109), by their names in its folder. */
-async function committed(from: Host, rel: string): Promise<{ commit: string; text: string; own: { name: string; data: Uint8Array }[] } | null> {
+async function committed(from: ImportsHost, rel: string): Promise<{ commit: string; text: string; own: { name: string; data: Uint8Array }[] } | null> {
   await from.commitOpenRoom(rel);
   const commit = await from.git.resolve(from.refFor(rel));
   const bytes = commit ? await from.git.fileAt(commit, rel) : null;
@@ -82,9 +87,9 @@ const extensionOf = (path: string) => {
  * room committed first). `names`: the two workspaces' names, `by`: who imports it, and their identity's ID (`me`).
  */
 export async function importDocument(
-  from: Host,
+  from: ImportsHost,
   path: string,
-  to: Host,
+  to: ImportsHost,
   o: { names: { from: string; to: string }; by: PresenceUser | null; me: string | null },
 ): Promise<ImportedHere> {
   const rel = from.relPath(path.replace(/\/+$/, ''), { link: 'self' });
@@ -150,9 +155,9 @@ export async function importDocument(
 const byOf = (o: { by: PresenceUser | null; me: string | null }): Imported['by'] => (o.by?.name?.trim() ? { name: o.by.name.trim(), id: o.me } : null);
 
 /** A document's title, else its name. */
-const titleOf = (host: Host, rel: string, text: string) => host.typeFor(rel)?.header?.title?.read(text) ?? rel.slice(rel.lastIndexOf('/') + 1);
+const titleOf = (host: ImportsHost, rel: string, text: string) => host.typeFor(rel)?.header?.title?.read(text) ?? rel.slice(rel.lastIndexOf('/') + 1);
 
-type Header = NonNullable<NonNullable<ReturnType<Host['typeFor']>>['header']>;
+type Header = NonNullable<NonNullable<ReturnType<ImportsHost['typeFor']>>['header']>;
 
 /** The copy's text: the document's, its header saying where it is from. */
 function copyText(header: Header, rel: string, text: string, imported: Imported): string {
@@ -170,7 +175,7 @@ function copyText(header: Header, rel: string, text: string, imported: Imported)
 // Updating an import by hand (0415, step 2)
 
 /** An import here, as its file says: where it is from, and the id it carries. */
-export async function readImport(to: Host, path: string): Promise<{ rel: string; imported: Imported; id: string } | null> {
+export async function readImport(to: ImportsHost, path: string): Promise<{ rel: string; imported: Imported; id: string } | null> {
   const rel = to.relPath(path, { link: 'self' });
   if (!isImportPath(rel)) return null;
   const header = to.typeFor(rel)?.header;
@@ -183,7 +188,7 @@ export async function readImport(to: Host, path: string): Promise<{ rel: string;
 }
 
 /** Whether a host's workspace is the one an import is from. */
-export async function isSourceOf(host: Host, imported: Imported): Promise<boolean> {
+export async function isSourceOf(host: ImportsHost, imported: Imported): Promise<boolean> {
   return (await workspaceKeys(host)).includes(imported.from);
 }
 
@@ -191,7 +196,7 @@ export async function isSourceOf(host: Host, imported: Imported): Promise<boolea
  * Where the imported document is in its workspace now: where it was, if it still carries the id there; else the
  * document there that does (moved or renamed since); null where none does.
  */
-async function sourcePathOf(from: Host, imported: Imported, id: string): Promise<string | null> {
+async function sourcePathOf(from: ImportsHost, imported: Imported, id: string): Promise<string | null> {
   const carries = async (rel: string) => {
     const header = from.typeFor(rel)?.header;
     if (!header || from.belongsTo(rel) !== null) return false;
@@ -219,7 +224,7 @@ async function sourcePathOf(from: Host, imported: Imported, id: string): Promise
 }
 
 /** Where a moved document was last found in its workspace, by the import's key and its id; null where none carried it. */
-const foundAt = new WeakMap<Host, Map<string, { path: string | null; at: number }>>();
+const foundAt = new WeakMap<ImportsHost, Map<string, { path: string | null; at: number }>>();
 /** How long a document no longer found is not looked for again. */
 const LOOK_AGAIN_MS = 60_000;
 
@@ -237,7 +242,7 @@ export interface ImportStanding {
 }
 
 /** The blobs a commit holds for a document and its own files, by path from the document's place: to compare two of them. */
-async function blobsAt(host: Host, commit: string, rel: string): Promise<Map<string, string> | null> {
+async function blobsAt(host: ImportsHost, commit: string, rel: string): Promise<Map<string, string> | null> {
   if (!(await host.git.has(commit))) return null;
   const doc = await host.git.objectAt(commit, rel);
   if (!doc) return null;
@@ -253,7 +258,7 @@ const sameBlobs = (a: Map<string, string> | null, b: Map<string, string> | null)
   !!a && !!b && a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
 
 /** How an import here (`path` of `to`) stands against `from`, the workspace it is from; null where the document is not there now. */
-export async function importStanding(from: Host, to: Host, path: string): Promise<ImportStanding | null> {
+export async function importStanding(from: ImportsHost, to: ImportsHost, path: string): Promise<ImportStanding | null> {
   const here = await readImport(to, path);
   if (!here || !(await isSourceOf(from, here.imported))) return null;
   const rel = await sourcePathOf(from, here.imported, here.id);
@@ -278,7 +283,7 @@ export async function importStanding(from: Host, to: Host, path: string): Promis
  * committed first), in one commit here: its text, its own files (those gone there gone here), and its header's
  * commit, time, place and who updated it. Comments on it are found again in the new text, as after any edit (0082).
  */
-export async function updateImport(from: Host, to: Host, path: string, o: { names: { from: string; to: string }; by: PresenceUser | null; me: string | null }): Promise<{ commit: string; changed: boolean }> {
+export async function updateImport(from: ImportsHost, to: ImportsHost, path: string, o: { names: { from: string; to: string }; by: PresenceUser | null; me: string | null }): Promise<{ commit: string; changed: boolean }> {
   const here = await readImport(to, path);
   if (!here) throw new HttpError(404, `${path} is not a document imported from another workspace`);
   if (!(await isSourceOf(from, here.imported))) throw new HttpError(400, `${here.rel} was not imported from ${o.names.from}`);
@@ -298,7 +303,7 @@ export async function updateImport(from: Host, to: Host, path: string, o: { name
 // Comments sent back (0415, step 3)
 
 /** A person's own files in a folder (`@<their id>…`), by name. */
-async function ownNamesIn(host: Host, folder: string, me: string): Promise<string[]> {
+async function ownNamesIn(host: ImportsHost, folder: string, me: string): Promise<string[]> {
   const names = await readdir(host.resolvePath(folder, { link: 'self' })).catch(() => [] as string[]);
   return names.filter((n) => ownerOf(n) === me).sort();
 }
@@ -310,7 +315,7 @@ async function ownNamesIn(host: Host, folder: string, me: string): Promise<strin
  * was last sent of each of their files here, by its path (null: none), kept by the caller so that one unchanged is not
  * read there again. False where the document is open there now: asked again later.
  */
-export async function sendComments(from: Host, to: Host, path: string, o: { names: { to: string }; sent: Map<string, string | null> }): Promise<boolean> {
+export async function sendComments(from: ImportsHost, to: ImportsHost, path: string, o: { names: { to: string }; sent: Map<string, string | null> }): Promise<boolean> {
   const me = await to.personId();
   const here = await readImport(to, path);
   const key = await workspaceKey(to);
@@ -338,7 +343,7 @@ export async function sendComments(from: Host, to: Host, path: string, o: { name
 }
 
 /** The imports in a workspace, as they are on the disk. */
-export async function importsIn(to: Host): Promise<string[]> {
+export async function importsIn(to: ImportsHost): Promise<string[]> {
   const out: string[] = [];
   for (const key of await readdir(to.resolvePath(IMPORTS_FOLDER, { link: 'self' })).catch(() => [] as string[])) {
     const folder = `${IMPORTS_FOLDER}/${key}`;

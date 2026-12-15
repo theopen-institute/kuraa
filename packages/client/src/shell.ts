@@ -271,7 +271,7 @@ export interface PersonShell {
    * This device asking the one holding your identity to vouch for it (0454): four words shown here, typed there. Once
    * paired, your identity's public half is here, and this device's key vouched for.
    */
-  pairing: import('./api.js').PairingSource;
+  pairing: import('./apiTypes.js').PairingSource;
   /**
    * The device showing these words, typed on the device holding your identity (0454), asking to be yours: what it is
    * called and its key, for you to answer by `answer` (0473 W4: nothing is signed for it before), or an error message.
@@ -286,7 +286,7 @@ export interface PersonShell {
    * This device asking to keep your identity (0454: Move…): four words shown here, typed on the device keeping it now,
    * which moves it to a key made here. Once paired, it is kept here.
    */
-  moving: import('./api.js').PairingSource;
+  moving: import('./apiTypes.js').PairingSource;
   /** The device showing these words, asking to keep your identity (0454): what it is called, for you to answer by `answer` (0473 W4), or an error message. */
   move(words: string): Promise<DeviceAsking | string>;
   /**

@@ -7,7 +7,10 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { FONT_FILE_LIMITS, isFontFile, themeBaseProblem, themeDraftProblem, themeProblem, type NamedTheme, type Theme, type ThemeBase, type ThemeDraft } from '@kuraa-writer/theme-kit';
 import { HttpError } from './errors.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
+
+/** What your themes are kept in (0792 R1: its port). */
+type ThemesHost = Pick<HostPorts, 'dir' | 'replaceFolder'>;
 
 /** Where your themes are in the store. */
 export const THEMES_DIR = 'themes';
@@ -93,7 +96,7 @@ export async function readThemeFont(dir: string, id: string, file: string): Prom
  * was based on (0566: `base`, beside it as base.json), or none. Whatever else was in its folder taken away. Refused, in
  * words, where it is not a theme, its fonts are not its fonts, or its draft or base is not one.
  */
-export async function saveTheme(host: Host, id: string, theme: unknown, fonts: Uint8Array[] | null, message: string, draft: unknown = null, base: unknown = null): Promise<void> {
+export async function saveTheme(host: ThemesHost, id: string, theme: unknown, fonts: Uint8Array[] | null, message: string, draft: unknown = null, base: unknown = null): Promise<void> {
   if (!THEME_ID.test(id)) throw new HttpError(400, `${id} is not a name for a theme of yours`);
   const problem = themeProblem(theme);
   if (problem) throw new HttpError(400, `It is not a theme: ${problem}`);
@@ -121,7 +124,7 @@ export async function saveTheme(host: Host, id: string, theme: unknown, fonts: U
 }
 
 /** One of your themes taken away, with its fonts, in one commit; nothing where there is none. Whether it was there. */
-export async function removeTheme(host: Host, id: string): Promise<boolean> {
+export async function removeTheme(host: ThemesHost, id: string): Promise<boolean> {
   if (!THEME_ID.test(id)) return false;
   const there = await readdir(join(host.dir, THEMES_DIR, id)).catch(() => null);
   if (!there) return false;

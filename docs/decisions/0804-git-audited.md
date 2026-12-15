@@ -53,7 +53,8 @@ missing or redundant), and then *"fix them all"*. The findings, each with what w
    the trees are read again, and the versions taken out, in the host's turn for changing the repository, between its
    commits.
 10. **Packs fetched and served** (built). Ref names are taken only as git takes them (`check-ref-format`'s rules), so
-    a name it refuses is left out rather than failing the whole fetch as its refs are set; and a branch's space is read
+    a name it refuses is left out rather than failing the whole fetch as its refs are set (`..` within a part, as in
+    `a..b`, let through at first, found by the test written for it after); and a branch's space is read
     in one way (`spaceOfRef`: a space's id is 32 hex digits, as a device reading what a pack left out requires), for
     serving and for letting go alike.
 11. **Git's housekeeping not started by a fetch where versions were let go** (built). The git program's fetch ran

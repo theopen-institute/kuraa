@@ -6,11 +6,14 @@
 import { lstat, readFile } from 'node:fs/promises';
 import type { FormatDownload, FormatResponse, FormatRoute, FormatService, FormatServiceSession } from '@kuraa-writer/format-kit/host';
 import { shownTypeFor } from '@kuraa-writer/kernel';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { creditFor } from './committer.js';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
 import { workspaceFile } from './writing.js';
+
+/** What the formats' services need of the host (0792 R1: its port). */
+type FormatServicesHost = Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'dir' | 'log' | 'peers' | 'relPath' | 'requireWritable' | 'resolvePath' | 'serial' | 'shown' | 'spaceOf' | 'typeFor'>;
 
 /** The media types a route's bytes may be served as (images, shown); anything else is a download. */
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/webp']);
@@ -19,7 +22,7 @@ export class FormatServices {
   private readonly sessions = new Map<string, FormatServiceSession>();
   private closed = false;
 
-  constructor(private readonly host: Host, private readonly services: Map<string, FormatService>) {}
+  constructor(private readonly host: FormatServicesHost, private readonly services: Map<string, FormatService>) {}
 
   /** What the services fetch when first needed (LibreOffice), listed with the tools, each with the format it is for. */
   downloads(): { component: string; download: FormatDownload }[] {

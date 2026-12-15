@@ -2,7 +2,7 @@
 // each change in what is in use, each checked as its feature comes into use. A surface refused (its id not its
 // feature's, or taken; its place not one there is; its command one of its feature's own) is said in the console and
 // in Settings › Components, as keys refused are. Pure, but for the narrow forms' media queries.
-import { SHELL_MENUS_2, SHELL_SURFACES_2, pointKey, surfaceIdOf, type DocumentHeader, type DocumentVersion, type FeatureState, type OpenDocument, type Surface, type SurfaceNarrow, type SurfacePlace } from '@kuraa-writer/page-kit';
+import { SHELL_MENUS_2, SHELL_SURFACES_2, pointKey, surfaceIdOf, type OpenDocumentFields, type DocumentVersion, type FeatureState, type OpenDocument, type Surface, type SurfaceNarrow, type SurfacePlace } from '@kuraa-writer/page-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import { providesPoint } from './features.js';
@@ -164,7 +164,7 @@ export interface PanelFrame {
   /** Be told each time it is asked for: once as it opens, and again while open. Returns how to stop. */
   onAsk(fn: () => void): () => void;
   /** The open document's header (0094), where its format has one and it is open and ready. */
-  header(): DocumentHeader | null;
+  header(): OpenDocumentFields | null;
   close(): void;
   /** A dialog's (0092): while held, Escape and a click outside do not close it. */
   holdOpen(hold: boolean): void;

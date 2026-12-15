@@ -1,7 +1,7 @@
 // What another device says on a link, checked once for its shape as it arrives (0613 2D): each kind of message, and
 // each of a room's, taken as sent by a device of this release, and dropped where a field is not of its shape.
 import { describe, expect, it } from 'vitest';
-import { checkMessage } from '../src/peers/messages.js';
+import { checkMessage, STATE_VECTOR_MOST } from '../src/peers/messages.js';
 
 const KEY = 'ab'.repeat(32);
 const COMMIT = 'c0'.repeat(20);
@@ -33,9 +33,15 @@ const kinds: [string, Record<string, unknown>, Record<string, unknown>][] = [
   ['room open (key)', room('open', { session: 's1', sv: bytes }), { key: 'k'.repeat(16 * 1024 + 1) }],
   ['room sync', room('sync', { session: 's1', sv: bytes, update: bytes, base: null, leader: null }), { leader: 'not a key' }],
   ['room update', room('update', { update: bytes, by: null, origin: KEY }), { update: 'AAEC' }],
+  ['room update (signed, 0807)', room('update', { update: bytes, origin: KEY, sig: new Uint8Array(64) }), { sig: new Uint8Array(63) }],
+  ['room update (a sync passed on, 0807)', room('update', { update: bytes, sync: true }), { sync: false }],
   ['room awareness', room('awareness', { update: bytes }), { update: undefined }],
   ['room close', room('close', { base: COMMIT, at: bytes }), { base: 'not a commit' }],
   ['room base', room('base', { session: 's1', commit: COMMIT, sv: bytes, at: bytes, by: KEY, id: 'b1' }), { commit: 'x' }],
+  // 0807 (0136's open item): a state vector of any size was kept, from each writer and in each commit said.
+  ['room base (state vector)', room('base', { session: 's1', commit: COMMIT, sv: new Uint8Array(STATE_VECTOR_MOST), id: 'b1' }), { sv: new Uint8Array(STATE_VECTOR_MOST + 1) }],
+  ['room base (at)', room('base', { session: 's1', commit: COMMIT, at: bytes }), { at: new Uint8Array(STATE_VECTOR_MOST + 1) }],
+  ['room open (state vector)', room('open', { session: 's1', sv: bytes }), { sv: new Uint8Array(STATE_VECTOR_MOST + 1) }],
   ['room want', room('want', { id: '' }), { id: 'x'.repeat(65) }],
   ['room state', room('state', { id: 'q1', session: null }), { base: 5 }],
   ['room version', room('version', { id: 'q1', message: 'Draft', to: KEY, from: KEY }), { message: 'x'.repeat(2001) }],

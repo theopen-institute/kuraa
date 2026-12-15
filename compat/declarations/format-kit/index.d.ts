@@ -67,8 +67,14 @@ declare function documentIcon(value: unknown): DocumentIcon | null;
 /** The value written to the header for an icon. */
 declare const iconValue: (icon: DocumentIcon) => string;
 
-/** A point's version, as people and manifests write it: '3.2'. */
+/** A point's version, as people and manifests write it: '4.15'. */
 type PointVersion = `${number}.${number}`;
+/** A point's version as numbers: '4.15' → { major: 4, minor: 15 }. */
+declare function versionParts(version: PointVersion): {
+    major: number;
+    minor: number;
+};
+
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.format': "4.11";
@@ -80,11 +86,6 @@ declare const POINTS: Readonly<{
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
  */
 declare const SERVED: Readonly<{}>;
-/** A point's version as numbers: '3.2' → { major: 3, minor: 2 }. */
-declare function versionParts(version: PointVersion): {
-    major: number;
-    minor: number;
-};
 
 /** Every step of format-kit's translations. */
 declare const TRANSLATIONS: readonly {
@@ -348,8 +349,8 @@ interface HighlightStream {
 /**
  * The open document's header (0428 §2), as whatever shows the document makes it from the type's `header.block`: in
  * ProseMirror's editor, each change one deliberate edit of the block's changed characters, so that someone else's edit
- * elsewhere in the header merges with it. Features' document menus are given its fields (feature-kit's
- * `DocumentHeader`); a header form, its fields and its text.
+ * elsewhere in the header merges with it. Features' document menus are given its fields (page-kit's
+ * `OpenDocumentFields`); a header form, its fields and its text.
  */
 interface OpenDocumentHeader {
     /** A field, as the header reads it; undefined where it has none, or its fields cannot be read. */

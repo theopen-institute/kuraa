@@ -106,7 +106,7 @@ describe('host safety', () => {
   };
   const file = (name = 'notes.md') => readFileSync(join(dir, name), 'utf8');
   /** The host's record of a room (private): to save it now, or to see that an edit reached it. */
-  const record = (path = 'notes.md') => (running.host as unknown as { records: Map<string, Parameters<RunningHost['host']['commitRoom']>[0]> }).records.get(`main:${path}`)!;
+  const record = (path = 'notes.md') => (running.host as unknown as { desk: { records: Map<string, Parameters<RunningHost['host']['commitRoom']>[0]> } }).desk.records.get(`main:${path}`)!;
   const ID = 'ab'.repeat(16);
   const start = async (timings: Partial<HostTimings> = FAST, backups?: ReturnType<typeof memoryBackups>) => {
     // With personal backups (0422), kept in the person's settings by the workspace's id, as a computer of theirs keeps them.
@@ -220,18 +220,18 @@ describe('host safety', () => {
     const ran: string[] = [];
     const program = programOf(running.host.git)?.git as unknown as {
       run: (args: string[], o?: object) => Promise<unknown>;
-      start: (args: string[]) => unknown;
+      spawn: (args: string[], env: Record<string, string>) => unknown;
     } | undefined;
     if (program) {
       const run = program.run.bind(program);
-      const keepRunning = program.start.bind(program);
+      const keepRunning = program.spawn.bind(program);
       program.run = (args, o) => {
         ran.push(args[0]!);
         return run(args, o);
       };
-      program.start = (args) => {
+      program.spawn = (args, env) => {
         ran.push(args[0]!);
-        return keepRunning(args);
+        return keepRunning(args, env);
       };
     }
     const a = await connect('notes.md');
@@ -274,7 +274,7 @@ describe('host safety', () => {
     for (let i = 0; i < 30; i++) writeFileSync(join(dir, `f${i}.md`), `# File ${i}\n`);
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'More files');
-    const records = () => (running.host as unknown as { records: Map<string, unknown> }).records;
+    const records = () => (running.host as unknown as { desk: { records: Map<string, unknown> } }).desk.records;
     // Asked for ahead (the pointer rested on the file), never joined: closed after dropMs.
     await start({ ...FAST, dropMs: 300 });
     expect((await api('/api/rooms?path=f0.md')).status).toBe(200);
@@ -397,7 +397,7 @@ describe('host safety', () => {
     await start({ ...FAST, flushMs: 600_000, idleCommitMs: 600_000 });
     const a = await connect('draft.md');
     a.write(insertAt(a.read(), 'On feature', 'Edited: '));
-    const feature = () => (running.host as unknown as { records: Map<string, Parameters<RunningHost['host']['commitRoom']>[0]> }).records.get('feature:draft.md');
+    const feature = () => (running.host as unknown as { desk: { records: Map<string, Parameters<RunningHost['host']['commitRoom']>[0]> } }).desk.records.get('feature:draft.md');
     await until(() => !!feature()?.dirty, 15_000, 'the edit at the host');
     await running.host.commitRoom(feature()!);
     // Switched to main, which has no draft.md: the room stays, on feature; then feature is deleted.

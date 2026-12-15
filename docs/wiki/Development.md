@@ -115,8 +115,10 @@ pnpm compat --write               # compat/declarations/ written from the kits n
 ```
 
 **The kits' compatibility** ([0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md) §7).
-`compat/declarations/` holds each kit's bundled declarations and its points (`kits.json`: `POINTS`, `SERVED`), as
-committed with the kits: a change to a kit's declarations or points runs `pnpm compat --write` and commits the folder,
+`compat/declarations/` holds each kit's bundled declarations and its points (`kits.json`: `POINTS`, `SERVED`), and those
+of every other contract shared with components and published (the type of lines, the editor's and the components'
+`/contract`, feature-ui; their points those their manifests provide: [0808](../decisions/0808-every-published-contract-held-to-the-last-release.md)), as
+committed with them: a change to a kit's or a contract's declarations or points runs `pnpm compat --write` and commits the folder,
 and a conflict in it is resolved by running it again. `pnpm compat` refuses where the folder is not the kits' own, then
 compares it with the folder at the last release (the newest tag `v*` that has one; until then the first commit that
 has one), by tsc: what the host gives must still fit an old consumer, what components give must still satisfy the new

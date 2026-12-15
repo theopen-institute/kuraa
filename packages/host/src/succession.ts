@@ -20,7 +20,10 @@ import { Identity } from './peers/identity.js';
 import { personHere } from './peers/person.js';
 import { repositoryAt } from './repositoryAt.js';
 import { readThemeFont, readThemes, saveTheme } from './your-themes.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
+
+/** Where themes are kept (0792 R1: its port). */
+type CarriedHost = Pick<HostPorts, 'dir' | 'replaceFolder'>;
 
 /** The note in a new identity's folder naming the lost one whose place it takes. */
 export const SUCCEEDS_FILE = 'succeeds.json';
@@ -116,7 +119,7 @@ export interface CarryInto {
   /** Its settings filled from the lost one's where it has none yet; how many were. */
   fill(from: string): Promise<number>;
   /** Its settings' store's host, where themes are kept; null where it is not open here. */
-  host: Host | null;
+  host: CarriedHost | null;
   log(m: string): void;
 }
 

@@ -96,11 +96,11 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
     (Markdown without HTML, https links) and the editor's links and images (`safeUrl`) found sound.*
 - **A7. Rooms and links from other devices.**
   - **F8.** `peers/rooms.ts:316-327` `takes()`: the maker of a room's feature edits is the origin the relaying link
-    claims, so a writer can put annotations under another writer's name.
-  - **F9.** A room's `base` message's state vector has no size limit (0136).
+    claims, so a writer can put annotations under another writer's name. *Done (room-link-limits): each edit signed by its device, passed on as it came ([0807](0807-edits-signed-by-their-device-and-what-links-hold.md)).*
+  - **F9.** A room's `base` message's state vector has no size limit (0136). *Done (room-link-limits): at most 256 KiB, in every room message ([0807](0807-edits-signed-by-their-device-and-what-links-hold.md)).*
   - **F10.** `peers/link.ts:216, 252`: 256 MiB of backlog and 256 MiB waiting per link, across 64 links; and a joining
     device takes without limit before it lets the other end in (`node.ts:1625`, `beforeLetIn: Infinity`). A budget
-    across links, and a bound while joining.
+    across links, and a bound while joining. *Done (room-link-limits): a node's links' budget, and 96 MiB while joining ([0807](0807-edits-signed-by-their-device-and-what-links-hold.md)).*
 
 ## 2. Refactors
 
@@ -110,7 +110,12 @@ pure moves and narrowed types, behaviour unchanged.
 - **R1. The Host class: ports, not the whole object.** `host.ts:392`: 1,930 lines, 219 members, imported by 41;
   34 modules take `import type { Host }`, a 62-file type cycle. Give the split-off modules narrow ports; move live
   rooms and commits (`roomView` … `commitSoon`) into one object the host owns; sort HostOptions' 54 members by who
-  needs them.
+  needs them. *Done in part (host-ports): `host-ports.ts`, the host's members by what they are, picked by each of the
+  36 split-off modules (none imports host.ts now), with the options they read (PortOptions, which HostOptions
+  extends); live rooms and commits in `room-desk.ts` (RoomDesk); `starting()` in its named phases. Left: http.ts and
+  the hub's modules (R4, R5) and peers/rooms.ts (R2) still take Host, so the type cycle (73 files before, 75 now
+  with the two new ones) closes through rooms.ts until it takes a port: then 24, the hub and http.ts's run-time cycle.
+  HostOptions sorted only as far as PortOptions.*
 - **R2. Close the sync core's boundary.** 74 of 98 peers files import host modules (134 run-time imports, 35 modules).
   A leaf inside peers for `SPACES`, `keyStorePlace`, `personFile` and the crypto and signer helpers it uses;
   `hasGitProgram`, `gitPath` and past versions (`letGo.ts`'s process-wide Maps) given through SyncHost; `rooms.ts`
@@ -130,6 +135,14 @@ pure moves and narrowed types, behaviour unchanged.
 - **R7. The kits before third parties.** A file per point in host-kit, page-kit, platform-kit; one `PointVersion` (copied
   in 5 kits); one `DocumentHeader` (two shapes, kernel and page-kit); duplicate `PackageInfo`, `RenderFormat`,
   `RenderLinks` made one; the kernel, `editor/contract` and `feature-ui` declared in compat; stale `@kuraa-writer/editor`
-  dependencies of format-epub, -image, -office, -pdf and the empty `packages/editor-kit` removed.
+  dependencies of format-epub, -image, -office, -pdf and the empty `packages/editor-kit` removed. *Done (kits-tidy):
+  one `PointVersion` and `versionParts`, the kernel's (`kernel/points`); one `PackageInfo`, `RenderFormat` and
+  `ResolvedLinks` (run-kit's `RenderLinks`, the same shape as host-kit's `ResolvedLinks`; host-kit's `RenderLinks` is
+  its contribution point, another thing), the kernel's shared shapes; page-kit's `DocumentHeader` (the open document's
+  fields) named `OpenDocumentFields`, made from format-kit's `OpenDocumentHeader`, the old names kept deprecated until
+  each kit's next major; host-kit, page-kit and platform-kit a file per point; every published contract declared in
+  compat, the kernel not, as it is built into each ([0808](0808-every-published-contract-held-to-the-last-release.md));
+  the formats' `@kuraa-writer/editor` gone. `packages/editor-kit` is in no commit: only the main checkout's untracked
+  `node_modules` is left there.*
 - **R8. The page's three hubs.** `HubApi` (89 members, 28 importers, in a 7-file cycle) by area; `useFeatureHost`, one
   556-line function, by what it hosts; App.vue (99 imports) as ShellState takes over.

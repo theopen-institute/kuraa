@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { vectorOf, type PresenceUser, type Relay } from '@kuraa-writer/session/server';
 import { readNoFollow } from './files.js';
 import { pausedBecause } from './git-state.js';
-import type { Host, RoomView } from './host.js';
+import type { HostPorts, RoomView } from './host-ports.js';
 import { oneLine } from './messages.js';
 import { fileSeen, handOver, heldBase, holdsBase, leads, moveToSession, noteBase, roomKey, stopTimers, takeLead, type RoomRecord, type RoomTable } from './room-records.js';
 
@@ -24,7 +24,7 @@ export interface RoomSessionsPort {
 
 /** Rooms as other devices see them. */
 export class RoomSessions {
-  constructor(private readonly host: Pick<Host, 'log' | 'serial' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'commitRoom' | 'commitSoon' | 'workspace' | 'timings' | 'textAt' | 'resolvePath' | 'readGitState' | 'git' | 'roomView'>, private readonly port: RoomSessionsPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'log' | 'serial' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'commitRoom' | 'commitSoon' | 'workspace' | 'timings' | 'textAt' | 'resolvePath' | 'readGitState' | 'git' | 'roomView'>, private readonly port: RoomSessionsPort) {}
 
   roomView(name: string): RoomView | undefined {
     const rec = this.port.rooms().named(name);

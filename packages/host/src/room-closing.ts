@@ -6,7 +6,7 @@ import { lstat, rm } from 'node:fs/promises';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { isFolder, present, readNoFollow, writeAtomic } from './files.js';
 import { blobId } from './git.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { clearTimers, leads, recordKey, roomKey, type RoomRecord, type RoomTable } from './room-records.js';
 
 /** How often a room whose file is being renamed or deleted is written and committed while more is typed, before its people are moved on (Host.dropRoom). */
@@ -28,7 +28,7 @@ export interface RoomClosingPort {
 
 /** Rooms closed for good. */
 export class RoomClosing {
-  constructor(private readonly host: Pick<Host, 'resolvePath' | 'log' | 'git' | 'spaces' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'filesChanged' | 'features' | 'commitIntoSpace' | 'branchName' | 'dropRoom'>, private readonly port: RoomClosingPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'git' | 'spaces' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'filesChanged' | 'features' | 'commitIntoSpace' | 'branchName' | 'dropRoom'>, private readonly port: RoomClosingPort) {}
 
   /**
    * Close a file's room and forget its cache (before a rename or delete): saved

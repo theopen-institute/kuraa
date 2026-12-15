@@ -4,6 +4,7 @@ import type { RecoveryChoiceShown } from './RecoveryPanel.vue';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { FeatureCategory, FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import type { ImportStanding, YouSettings } from './apiTypes.js';
+export type { PairingState, PairingOffer, PairingSource } from './apiTypes.js';
 import type { Theme, ThemeBase, ThemeDraft } from '@kuraa-writer/theme-kit';
 import type { OwnTheme } from './theme.js';
 import { ApiError, HostApi } from './hostApi.js';
@@ -294,20 +295,11 @@ export interface YoursNow {
   ask?: 'ask' | 'asked';
 }
 
-/** A pairing code shown (0171): waiting for the other computer, or how it ended. */
 /** Your workspaces as the hub answered, what an older one leaves out filled in. */
 const yoursNowOf = (r: Partial<YoursNow> & { workspaces: YourWorkspace[] }): YoursNow => ({
   workspaces: r.workspaces, arriving: r.arriving ?? false, computers: r.computers ?? [], ...(r.ask ? { ask: r.ask } : {}),
 });
 
-export type PairingState = 'waiting' | 'paired' | 'expired' | 'refused' | 'cancelled';
-export interface PairingOffer { id: string; code: string; expires: number }
-/** Where a pairing code comes from and is watched: for an invite link, or your identity. */
-export interface PairingSource {
-  start(): Promise<PairingOffer>;
-  state(id: string): Promise<PairingState>;
-  cancel(id: string): Promise<void>;
-}
 
 /**
  * How a join is going (the host's hub.ts, JoinStatus): waiting for the hub to

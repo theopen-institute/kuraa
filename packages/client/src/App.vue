@@ -1483,20 +1483,22 @@ const { coreCommands, commandList } = useAppCommands({
   undo: (redo) => undoWhereFocused(redo, (r) => fileActions.value?.undo(r) ?? false),
   featureCommands: () => fh.featureCommandList(),
 });
+/** The core's own commands that can be done now, made as what they follow changes. */
+const core = computed(() => coreCommands());
 /**
  * The app's commands done by their keys where Go to file's list has them (0526), that apply now and have keys: made as
  * the commands change, not at each key pressed (0831 R5).
  */
-const coreKeyed = computed(() => coreCommands().filter((x) => CORE_BY_LIST.includes(x.id) && x.keys));
+const coreKeyed = computed(() => core.value.filter((x) => CORE_BY_LIST.includes(x.id) && x.keys));
 /** Whether any keys the page answers to only type (keys.ts `specOnlyTypes`): the page's keys look at such a key then. */
 const typedKeys = computed(() => fh.typedKeys.value || Object.values(APP_KEYS).some(specOnlyTypes) || coreKeyed.value.some((c) => specOnlyTypes(c.keys!)));
-// Told by the commands' ids, words and keys.
-watch(
-  () => commandList().map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}`).join('\n'),
-  () => {
-    for (const fn of commandListeners) fn();
-  },
-);
+/** Commands as their listeners are told of a change: by their ids, words and keys. */
+const commandsSaid = (list: { id: string; label: string; keys?: string | undefined }[]) => list.map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}`).join('\n');
+// Told by the commands' ids, words and keys: the core's and the components' each said apart, so that what changes the
+// one (a title typed changes the core's, by the open document's conflicts) does not make the other again (0831 R5).
+watch([computed(() => commandsSaid(core.value)), computed(() => commandsSaid(fh.featureCommandList()))], () => {
+  for (const fn of commandListeners) fn();
+});
 
 // Each pane as the template draws it, its tabs as its strip draws them, and a peek over them (0490) (paneViews.ts).
 const { shownTabs, treeViews, peekView } = usePaneViews({

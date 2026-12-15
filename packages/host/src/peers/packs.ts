@@ -25,7 +25,7 @@ import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { PackLeaving, Ref, RefUpdate, Repository } from '../repository.js';
-import { challengesFor, letGoListFor, unaccountedFor, type LetGoItem, type WholeCopies } from '../letGo.js';
+import { challengesFor, letGoListFor, unaccountedFor, type LetGoItem, type WholeCopies } from './letGo.js';
 import { spaceOfRef } from './base/spaceRefs.js';
 import { checkReached } from './objectCheck.js';
 

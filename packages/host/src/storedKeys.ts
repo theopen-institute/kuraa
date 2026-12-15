@@ -21,8 +21,8 @@ import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { keyStoreHoldsXwing, systemKeyStore } from './credentials.js';
 import { createOnly, damagedKey, keyFromSecret, keyJson, writePrivate, type SecretPair } from './keys.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
-import { IdentityNotConfirmed } from './peers/base/errors.js';
-import { personStore } from './peers/base/personStore.js';
+import { IdentityNotConfirmed } from './base/errors.js';
+import { personStore } from './base/personStore.js';
 import { hold, signer, type HeldKey, type KeyKind, type SignerBackend } from './signer.js';
 
 /** The name in the key store of a key kept in `file` (beside its person's): `<prefix><kind>/<id>`, or `<prefix><kind>`. */

@@ -11,9 +11,9 @@
 // a workspace, asking your servers) never reads it: this device's own signing key says it, vouched for by the identity
 // once (vouchOwn), as a device vouched for by the holder does.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { SecretPair } from './base/keys.js';
-import { HttpError } from './base/errors.js';
-import { personStore } from './base/personStore.js';
+import type { SecretPair } from '../base/keys.js';
+import { HttpError } from '../base/errors.js';
+import { personStore } from '../base/personStore.js';
 import { ownSigningKeys } from '../storedKeys.js';
 import { checkActs, hold, signer, type HeldKey, type SigningKey } from '../signer.js';
 import { actPermits, actWords, type ActSaid } from '../signerActs.js';

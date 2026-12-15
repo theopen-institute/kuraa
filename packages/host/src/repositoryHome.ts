@@ -8,7 +8,7 @@ import { randomBytes } from './crypto.js';
 import { cp, lstat, mkdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { absent, syncTree, writeAtomic } from './peers/base/files.js';
+import { absent, syncTree, writeAtomic } from './base/files.js';
 import { homePersonFile, kuraaHome } from './peers/person.js';
 import { lockForProcess } from './processLock.js';
 import { repositoryAt } from './repositoryAt.js';

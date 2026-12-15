@@ -13,7 +13,7 @@
 // larger than a message: the request, then the doer's answer as lines of JSON (its progress; refused, and why; or done,
 // with what it said and the file's size), then the file's bytes.
 import type { Duplex } from 'node:stream';
-import { randomBytes } from './base/crypto.js';
+import { randomBytes } from '../base/crypto.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import type { OfferedFor } from './offers.js';
 import { isHexKey } from './shapes.js';

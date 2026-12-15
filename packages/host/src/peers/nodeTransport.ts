@@ -5,8 +5,8 @@
 // through TransportContext; the links made on its connections are the node's (linkUp).
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import Protomux from 'protomux';
-import type { SecretPair } from './base/keys.js';
-import { SAVING_BATTERY } from './base/paces.js';
+import type { SecretPair } from '../base/keys.js';
+import { SAVING_BATTERY } from '../base/paces.js';
 import type { SigningKey } from '../signer.js';
 import type { StepTimer } from '../slowSteps.js';
 import { bootstrapNode, useDht } from './dht.js';

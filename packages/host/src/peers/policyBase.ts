@@ -15,7 +15,7 @@ import Autobase, { type ApplyHost, type ApplyNode, type ViewCore } from 'autobas
 import Corestore from 'corestore';
 import type { Duplex } from 'node:stream';
 import { join } from 'node:path';
-import { hkdf } from './base/crypto.js';
+import { hkdf } from '../base/crypto.js';
 
 /** A JSON object, as an entry is. */
 export type BaseEntry = Record<string, unknown>;

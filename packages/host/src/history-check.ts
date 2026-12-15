@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { writeAtomic } from './files.js';
 import { checkReached } from './peers/objectCheck.js';
 import { unaccountedFor, type LetGoItem, type WholeCopies } from './peers/letGo.js';
-import { SPACES } from './peers/base/spaceRefs.js';
+import { SPACES } from './base/spaceRefs.js';
 import type { Repository } from './repository.js';
 
 /** How long between full checks, every file read: a week. */

@@ -1,4 +1,4 @@
-// The host's cryptography, through one interface (0221's step 4, 0321), in the sync core's leaf (peers/base, 0792 R2):
+// The host's cryptography, through one interface (0221's step 4, 0321), in the sync core's leaf (src/base, 0792 R2):
 // what it hashes, keys, draws at random and seals, and nothing else of a runtime's crypto. Each is made with the
 // runtime's own native crypto: Node's on a computer or a server, Bare's on a phone (the bundle maps `node:crypto` to
 // bare-crypto, 0265). What one of them lacks (Bare: HKDF, a random integer) is made here of what both have (HMAC,

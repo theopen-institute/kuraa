@@ -4,8 +4,8 @@
 // with, so once every computer of theirs has said the new one, the old is nowhere on record. A device that never saw
 // the old name says nothing of it, as its people were never misled by it.
 import { join } from 'node:path';
-import { makeFolderIn, readIfThere } from './base/files.js';
-import { writePrivate } from './base/keys.js';
+import { makeFolderIn, readIfThere } from '../base/files.js';
+import { writePrivate } from '../base/keys.js';
 
 /** A person's name as this device saw it: now, and, where it changed, what it was and when this device first saw it so. */
 export interface SeenName {

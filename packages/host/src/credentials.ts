@@ -16,10 +16,10 @@ import { dirname, join } from 'node:path';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { writePrivate } from './keys.js';
-import { personStore } from './peers/base/personStore.js';
+import { personStore } from './base/personStore.js';
 
 // The system's key store this device's app offers, and where what it does is said, are this process's PersonStore's
-// (0792 R3: peers/base/personStore.ts), with the device's people whose names it keeps.
+// (0792 R3: src/base/personStore.ts), with the device's people whose names it keeps.
 
 /** What a person's credentials are named by in the key store, on a device several people use (0402): by their folder. */
 export const keyStorePrefix = (folder: string): string => (folder ? `people/${folder}/` : '');

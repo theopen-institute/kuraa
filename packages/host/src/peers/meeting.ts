@@ -27,7 +27,7 @@ import c from 'compact-encoding';
 import HyperDHT, { type KeyPair, type NoiseSocket } from 'hyperdht';
 import Protomux from 'protomux';
 import { openSealedTo, sealToKey } from '../boxKey.js';
-import { hashing, hkdf } from './base/crypto.js';
+import { hashing, hkdf } from '../base/crypto.js';
 import { xeddsaSign, xeddsaVerify } from '../xeddsa.js';
 import { backupKeyOf, backupNamed } from './backupKey.js';
 import { backupXwingOf } from './backupXwing.js';

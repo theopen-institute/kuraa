@@ -4,9 +4,9 @@
 // are kept as a device's own are where its app gives a key store (0576): each file keeps what it says but the secret,
 // the secret in the store, named after the folder (`prefix`). The server gives the store while the server device runs, its vault
 // key in hand, and takes it back as the server device stops, with the secrets this process held of it. Kept by this
-// process's PersonStore (0792 R3: peers/base/personStore.ts), with the device's own key store.
+// process's PersonStore (0792 R3: src/base/personStore.ts), with the device's own key store.
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
-import { personStore, type FolderStore } from './peers/base/personStore.js';
+import { personStore, type FolderStore } from './base/personStore.js';
 
 export type { FolderStore };
 

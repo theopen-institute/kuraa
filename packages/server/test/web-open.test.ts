@@ -61,9 +61,9 @@ describe('a server’s web side with no session', () => {
 });
 
 describe('a page published, asked for without a session (0831 R3)', () => {
-  it('is paced as the other open paths are: past their number a minute from one address, refused before it is looked for', async () => {
+  it('is paced as the other open paths are, by a count of its own: past their number a minute from one address, refused before it is looked for, and signing in from there goes on', async () => {
     let asked = 0;
-    const { url } = await site({ publishedPage: async () => (asked++, null) });
+    const { url, origin } = await site({ publishedPage: async () => (asked++, null) });
     const page = `${url}/p/${'0'.repeat(32)}`;
     for (let i = 0; i < 60; i++) expect((await fetch(page)).status).toBe(404);
     const refused = await fetch(page);
@@ -71,5 +71,7 @@ describe('a page published, asked for without a session (0831 R3)', () => {
     expect(refused.headers.get('retry-after')).toBe('60');
     expect(await refused.text()).toContain('Too many pages');
     expect(asked).toBe(60);
+    // Signing in from the same address is not refused for the pages read.
+    expect((await fetch(`${url}/auth/api/signin`, { method: 'POST', headers: { origin } })).status).toBe(200);
   });
 });

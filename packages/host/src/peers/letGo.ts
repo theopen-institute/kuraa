@@ -1,0 +1,858 @@
+// Past versions of large files a device let go of, fetched when something reads them (0756): the sync core's (0792 R2).
+//
+// A device keeps every commit and tree, and every file in the workspace now; it may let go of past versions of large
+// files, which stay in the history (the same commits, ids and signatures) and are fetched from a whole copy when
+// opened. libgit2 is not changed and never fetches: the host fetches first, before it asks libgit2 for what it will
+// read, so nothing waits on the network on libgit2's thread (0266). A read nobody foresaw fails as it would for any
+// object git lacks, naming it.
+//
+// The device's list of what it let go of is kept beside its history (`<git dir>/kuraa/let-go.json`): each version's
+// type and size, answered from it without fetching, and where to ask for it (its space, a commit of the space's
+// history that has it, and the path there), as a whole copy checks a fetch against what the asker may read.
+import { existsSync, realpathSync } from 'node:fs';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { hashing, randomBytes } from './base/crypto.js';
+import type { Repository, TreeEntry } from '../repository.js';
+import { spaceOfRef } from './base/spaceRefs.js';
+
+const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+
+/** A file this large or larger has its past versions let go of where the device's setting says (0756). */
+export const LARGE_FILE_BYTES = 1 << 20;
+/** Challenges worked out for each version before it is let go of: one asked then, the rest kept for later. */
+const CHALLENGES = 4;
+/** A challenge's word, in bytes (said as hex): a whole copy answers only a word of this length. */
+export const WORD_BYTES = 32;
+/** Versions read, proved and let go of at a time. */
+const BATCH = 64;
+
+/** A version let go of: what is said of it without it, and where to ask for it. */
+export interface LetGoItem {
+  type: 'blob';
+  size: number;
+  /** The space whose history has it ('' for the workspace's own). */
+  space: string;
+  /** A commit of that history whose tree has it at `path`. */
+  commit: string;
+  path: string;
+  /** Challenges about it, worked out while it was here, to ask a whole copy now and then (each asked once). */
+  challenges?: { word: string; proof: string }[];
+  /**
+   * In a sealed space (0756, step 8): the pack of this device's own log that holds it whole (the log, the pack's
+   * envelope's index, its entry's place). Its challenges are about the blocks that hold it, as sealed, which a carrier
+   * keeps; it is fetched as those blocks, opened here.
+   */
+  sealed?: { log: string; at: number; entry: [number, number] };
+}
+
+/** Versions wanted from a whole copy; the bytes of each it gives. One it cannot give is left out of the answer. */
+export type FetchVersions = (wanted: { oid: string; item: LetGoItem }[]) => Promise<Map<string, Buffer>>;
+
+/** The whole copies a device can reach now (peers/transfer.ts). */
+export interface WholeCopies {
+  get: FetchVersions;
+  /** The answer to each version's word, from a whole copy that says it has it; none where none does. */
+  prove(asked: { oid: string; item: LetGoItem; word: string }[]): Promise<Map<string, string>>;
+  /**
+   * Where a version of a sealed space is held whole in this device's own log (0756, step 8), and the blocks that hold
+   * it as sealed, which its challenges are worked out over. Null where it is not (its challenges then about itself).
+   */
+  sealed?(space: string, oid: string): Promise<{ place: NonNullable<LetGoItem['sealed']>; raw: Buffer } | null>;
+  /**
+   * The blocks of this device's own sealed logs (0756, step 8): cleared where a carrier proves it holds them, while the
+   * device lets go of past versions; fetched back where it keeps them again. How many.
+   */
+  lend?(): Promise<number>;
+  /** The blocks lent asked again, a few by a challenge kept (step 8): how many asked, answered wrongly, unanswered. */
+  auditLent?(): Promise<{ asked: number; wrong: number; unanswered: number }>;
+}
+
+/** How whole copies last answered for what this device let go of (0756), for Health: when, how many asked, how they answered. */
+export interface PastVersionsChecked {
+  at: number;
+  asked: number;
+  wrong: number;
+  unanswered: number;
+}
+
+/**
+ * A workspace's past versions, for its Health (0744, 0756): the device's mode, what is let go of, how whole copies last
+ * answered for it, and what could not be fetched back (when, how many). Facts alone.
+ */
+export interface PastVersionsHealth {
+  fetched: boolean;
+  letGo: { versions: number; bytes: number };
+  checked: PastVersionsChecked | null;
+  lacking: { at: number; versions: number } | null;
+}
+
+/** Each history's last answers and what it lacked, by its git folder, since Kuraa started here. */
+const checks = new Map<string, PastVersionsChecked>();
+const lacks = new Map<string, { at: number; versions: number }>();
+
+function noteChecked(gitDir: string, c: Omit<PastVersionsChecked, 'at'>): void {
+  if (c.asked) checks.set(gitDir, { at: Date.now(), ...c });
+}
+
+/** A history's past versions, for its workspace's Health. */
+export async function pastVersionsHealth(repo: Repository): Promise<PastVersionsHealth> {
+  const gitDir = await repo.gitDir();
+  const all = await letGoListFor(gitDir).entries().catch(() => [] as [string, LetGoItem][]);
+  return {
+    fetched: fetchedWhenOpened,
+    letGo: { versions: all.length, bytes: all.reduce((n, [, item]) => n + item.size, 0) },
+    checked: checks.get(gitDir) ?? null,
+    lacking: lacks.get(gitDir) ?? null,
+  };
+}
+
+/** The answer to a challenge about `bytes`: what a device keeps before it lets them go, and a whole copy gives. */
+/** Challenges about `data` (a version, or the blocks that hold it as sealed): a random word each, and its answer. */
+export function challengesFor(data: Buffer, count = CHALLENGES): { word: string; proof: string }[] {
+  return Array.from({ length: count }, () => {
+    const word = randomBytes(WORD_BYTES).toString('hex');
+    return { word, proof: proofOf(word, data) };
+  });
+}
+
+export function proofOf(word: string, bytes: Buffer): string {
+  return hashing('sha256').update(Buffer.from(word, 'hex')).update(bytes).digest('hex');
+}
+
+/** Versions this device let go of and could not have when they were read. */
+export class NotOnDevice extends Error {
+  constructor(
+    readonly versions: { oid: string; path: string }[],
+    why: string,
+  ) {
+    const said = versions.slice(0, 3).map((v) => `${v.path} (${v.oid.slice(0, 7)})`).join(', ');
+    super(`Not on this device: ${said}${versions.length > 3 ? ` and ${versions.length - 3} more` : ''}. ${why}`);
+    this.name = 'NotOnDevice';
+  }
+}
+
+/** Where a repository's list is: beside its history, in Kuraa's own folder in it. */
+export const letGoFile = (gitDir: string) => join(gitDir, 'kuraa', 'let-go.json');
+
+const lists = new Map<string, LetGoList>();
+
+/**
+ * A history's folder as the system names it, however it was given: on a Mac /var is /private/var; on Windows a short
+ * name (RUNNER~1, as the temporary folder's often is) is its long one, and the slashes and letters' case are the
+ * system's (the native realpath; where there is none, as under Bare, the JavaScript one).
+ */
+function folderItself(gitDir: string): string {
+  if (!existsSync(gitDir)) return gitDir;
+  return (realpathSync.native ?? realpathSync)(gitDir);
+}
+
+/** The one list of a history, shared by everything that opens it (housekeeping adds to the list readers use). */
+/**
+ * For checkReached's `blobs` (0804): of the files not here, those neither in `also` (a pack's left out) nor let go of on
+ * this device.
+ */
+export function unaccountedFor(gitDir: string, also: ReadonlySet<string> = new Set()): (absent: string[]) => Promise<string[]> {
+  return async (absent) => {
+    const rest = absent.filter((a) => !also.has(a));
+    if (!rest.length || !existsSync(letGoFile(gitDir))) return rest;
+    const list = letGoListFor(gitDir);
+    const out: string[] = [];
+    for (const a of rest) if (!(await list.get(a))) out.push(a);
+    return out;
+  };
+}
+
+export function letGoListFor(gitDir: string): LetGoList {
+  // By the folder itself, however it was named (on a Mac, /var is /private/var).
+  const dir = folderItself(gitDir);
+  let list = lists.get(dir);
+  if (!list) lists.set(dir, (list = new LetGoList(letGoFile(dir))));
+  return list;
+}
+
+/** The device's list of versions it let go of, for one repository. */
+export class LetGoList {
+  private items: Map<string, LetGoItem> | null = null;
+  private readonly told = new Set<(holds: boolean) => void>();
+
+  constructor(private readonly file: string) {}
+
+  /**
+   * `fn` told each time the device comes to have let some version go, or none any more (0771: it says so to the others,
+   * for the owner's Health); the returned function stops it.
+   */
+  onHolds(fn: (holds: boolean) => void): () => void {
+    this.told.add(fn);
+    return () => void this.told.delete(fn);
+  }
+
+  /** Whether any version is let go of. */
+  async holds(): Promise<boolean> {
+    return (await this.all()).size > 0;
+  }
+
+  private tellIf(before: number): void {
+    const now = this.items?.size ?? 0;
+    if (!before !== !now) for (const t of this.told) t(now > 0);
+  }
+
+  /** Read again from the disk (after housekeeping let more go). */
+  async load(): Promise<void> {
+    const before = this.items?.size ?? 0;
+    if (!existsSync(this.file)) this.items = new Map();
+    else {
+      const kept = JSON.parse(await readFile(this.file, 'utf8')) as { version: 1; items: Record<string, LetGoItem> };
+      this.items = new Map(Object.entries(kept.items ?? {}));
+    }
+    this.tellIf(before);
+  }
+
+  private async all(): Promise<Map<string, LetGoItem>> {
+    if (!this.items) await this.load();
+    return this.items!;
+  }
+
+  async get(oid: string): Promise<LetGoItem | undefined> {
+    return (await this.all()).get(oid);
+  }
+
+  async size(): Promise<number> {
+    return (await this.all()).size;
+  }
+
+  /** Every version let go of, with what is said of it. */
+  async entries(): Promise<[string, LetGoItem][]> {
+    return [...(await this.all())];
+  }
+
+  /** Each version's next challenge, taken off it (asked once only); none where it has none left. */
+  async takeChallenges(oids: string[]): Promise<Map<string, { word: string; proof: string }>> {
+    const all = await this.all();
+    const out = new Map<string, { word: string; proof: string }>();
+    for (const oid of oids) {
+      const c = all.get(oid)?.challenges?.shift();
+      if (c) out.set(oid, c);
+    }
+    if (out.size) await this.save();
+    return out;
+  }
+
+  /**
+   * Half the challenges a version keeps (rounded down), taken off it, for another device that lets it go too (0769: a
+   * pack that leaves it out): each still asked once only, by one device or the other. None where it keeps fewer than two.
+   */
+  async giveChallenges(oid: string): Promise<{ word: string; proof: string }[]> {
+    const item = (await this.all()).get(oid);
+    const n = Math.floor((item?.challenges?.length ?? 0) / 2);
+    if (!n) return [];
+    const given = item!.challenges!.splice(0, n);
+    await this.save();
+    return given;
+  }
+
+  /** Add versions let go of (housekeeping's, once a whole copy has confirmed each). */
+  async add(items: Map<string, LetGoItem>): Promise<void> {
+    const all = await this.all();
+    const before = all.size;
+    for (const [oid, item] of items) all.set(oid, item);
+    await this.save();
+    this.tellIf(before);
+  }
+
+  /**
+   * Take away versions that are on the device again. The list emptied, its file goes too: the device keeps every
+   * version again, and is as one that never let go (git's own housekeeping and fetch where it has them).
+   */
+  async remove(oids: string[]): Promise<void> {
+    const all = await this.all();
+    const before = all.size;
+    let changed = false;
+    for (const o of oids) changed = all.delete(o) || changed;
+    if (!changed) return;
+    await this.save();
+    this.tellIf(before);
+  }
+
+  private saving: Promise<void> = Promise.resolve();
+
+  /**
+   * The list written as it is now, one write at a time: two at once wrote the same temporary file, and the second's
+   * rename found it gone (a round's challenges taken as an audit took others). Emptied, its file goes.
+   */
+  private save(): Promise<void> {
+    const run = this.saving.then(async () => {
+      const all = await this.all();
+      if (!all.size) return rm(this.file, { force: true });
+      await mkdir(dirname(this.file), { recursive: true });
+      const tmp = `${this.file}.tmp`;
+      await writeFile(tmp, `${JSON.stringify({ version: 1, items: Object.fromEntries(all) })}\n`);
+      await rename(tmp, this.file);
+    });
+    this.saving = run.catch(() => undefined);
+    return run;
+  }
+}
+
+/** How long a version fetched when opened stays on the device after it was last opened (0756: as in a cache). */
+export const KEPT_OPENED_MS = 30 * 86_400_000;
+/** A version read again is kept from then, said to the disk once a day at most. */
+const RENEWED_MS = 86_400_000;
+
+export const openedFile = (gitDir: string) => join(gitDir, 'kuraa', 'opened.json');
+
+/** A version kept as opened: when it was last opened, and its size. */
+interface Opened {
+  at: number;
+  bytes: number;
+}
+
+const openedLists = new Map<string, OpenedList>();
+
+/** The one list of versions fetched when opened for a history, shared by every repository of it in this process. */
+export function openedListFor(gitDir: string): OpenedList {
+  // By the folder itself, however it was named, as letGoListFor: one list, whoever asks.
+  const dir = folderItself(gitDir);
+  let l = openedLists.get(dir);
+  if (!l) openedLists.set(dir, (l = new OpenedList(openedFile(dir))));
+  return l;
+}
+
+/**
+ * The versions this device fetched when they were opened (0756), each with when it was last opened: kept here
+ * KEPT_OPENED_MS from then, as in a cache, after which housekeeping lets it go again. Apart from the list of what was let
+ * go of, whose file says that the device let go (letGoFile): a device whose versions are all back has none.
+ */
+export class OpenedList {
+  private at: Map<string, Opened> | null = null;
+
+  constructor(private readonly file: string) {}
+
+  private async all(): Promise<Map<string, Opened>> {
+    if (this.at) return this.at;
+    let kept: Record<string, unknown> = {};
+    try {
+      kept = (JSON.parse(await readFile(this.file, 'utf8')) as { version: 1; opened?: Record<string, unknown> }).opened ?? {};
+    } catch {
+      // None yet, or not to be read: nothing kept as opened.
+    }
+    const read = (v: unknown): Opened | null => {
+      const o = v as Partial<Opened> | null;
+      return o && typeof o.at === 'number' && typeof o.bytes === 'number' ? { at: o.at, bytes: o.bytes } : null;
+    };
+    return (this.at ??= new Map(Object.entries(kept).flatMap(([oid, v]) => {
+      const o = ID.test(oid) ? read(v) : null;
+      return o ? [[oid, o] as const] : [];
+    })));
+  }
+
+  async size(): Promise<number> {
+    return (await this.all()).size;
+  }
+
+  /** How many versions are kept as opened, and their bytes (0769: said in Settings › Host). */
+  async held(): Promise<{ versions: number; bytes: number }> {
+    const all = [...(await this.all()).values()];
+    return { versions: all.length, bytes: all.reduce((n, o) => n + o.bytes, 0) };
+  }
+
+  /**
+   * Versions fetched as they were opened (`fetched`, with their sizes), or read again: kept from `now`. Only those
+   * listed, unless fetched.
+   */
+  async opened(oids: string[], o: { fetched?: boolean; now?: number; sizes?: Map<string, number> } = {}): Promise<void> {
+    const all = await this.all();
+    const now = o.now ?? Date.now();
+    let changed = false;
+    for (const oid of oids) {
+      const was = all.get(oid);
+      if (was === undefined ? !o.fetched : now - was.at < RENEWED_MS) continue;
+      all.set(oid, { at: now, bytes: o.sizes?.get(oid) ?? was?.bytes ?? 0 });
+      changed = true;
+    }
+    if (changed) await this.save();
+  }
+
+  /** The versions kept now, opened within KEPT_OPENED_MS of `now`; those opened longer ago are taken off. */
+  async kept(now = Date.now()): Promise<Set<string>> {
+    const all = await this.all();
+    let changed = false;
+    for (const [oid, o] of all) {
+      if (now - o.at < KEPT_OPENED_MS) continue;
+      all.delete(oid);
+      changed = true;
+    }
+    if (changed) await this.save();
+    return new Set(all.keys());
+  }
+
+  /** None kept as opened any more (0769, *Let them go now*): the next round lets them go as any other. */
+  async clear(): Promise<void> {
+    const all = await this.all();
+    if (!all.size) return;
+    all.clear();
+    await this.save();
+  }
+
+  private saving: Promise<void> = Promise.resolve();
+
+  /** Written as it is now, one write at a time, as the list of what was let go of is (LetGoList.save). */
+  private save(): Promise<void> {
+    const run = this.saving.then(async () => {
+      const all = await this.all();
+      if (!all.size) return rm(this.file, { force: true });
+      await mkdir(dirname(this.file), { recursive: true });
+      const tmp = `${this.file}.tmp`;
+      await writeFile(tmp, `${JSON.stringify({ version: 1, opened: Object.fromEntries(all) })}\n`);
+      await rename(tmp, this.file);
+    });
+    this.saving = run.catch(() => undefined);
+    return run;
+  }
+}
+
+const sources = new Map<string, () => WholeCopies | null>();
+
+/**
+ * Where a workspace's versions let go of are fetched from: its node's whole copies (peers/transfer.ts), said as the
+ * node starts. The returned function takes it back (as the node closes), where no other has been said since.
+ */
+export function setVersionSource(dir: string, source: () => WholeCopies | null): () => void {
+  sources.set(dir, source);
+  return () => {
+    if (sources.get(dir) === source) sources.delete(dir);
+  };
+}
+
+/** The whole copies a workspace's node reaches now; null where it has no node, or no whole copy is linked. */
+export function versionSourceFor(dir: string): WholeCopies | null {
+  return sources.get(dir)?.() ?? null;
+}
+
+/**
+ * `repo`, with the versions in `list` fetched (by `fetch`) before anything reads them, and their sizes and kinds said
+ * from the list. Fetched versions are written into the repository as any object is, checked against their ids, and
+ * kept as opened (OpenedList): taken off the list, each read of one keeping it longer, until housekeeping lets it go
+ * again. Without `fetch` (no whole copy reachable), what needs one is refused before anything is done, saying which.
+ */
+export function fetchingFirst(repo: Repository, fetch: () => FetchVersions | null, of?: { list: () => Promise<LetGoList>; opened: () => Promise<OpenedList>; inflight: Map<string, Promise<void>> }): Repository {
+  // A repository for merging (forMerging: the same objects, other settings) shares its history's lists and fetches.
+  const inflight = of?.inflight ?? new Map<string, Promise<void>>();
+  let listed: Promise<LetGoList> | null = null;
+  let openedListed: Promise<OpenedList> | null = null;
+  const theList = of?.list ?? (() => (listed ??= repo.gitDir().then(letGoListFor)));
+  const theOpened = of?.opened ?? (() => (openedListed ??= repo.gitDir().then(openedListFor)));
+  /**
+   * Whether anything was let go of, or fetched when opened (each read of one keeps it longer): where neither, every
+   * call is the repository's own, as it is.
+   */
+  const anyLetGo = async () => (await (await theList()).size()) > 0 || (await (await theOpened()).size()) > 0;
+
+  /** Every one of `oids` on the device, fetched where it was let go of. */
+  async function ensure(oids: (string | null | undefined)[]): Promise<void> {
+    const list = await theList();
+    const wanted: { oid: string; item: LetGoItem }[] = [];
+    const here: string[] = [];
+    const waits: Promise<void>[] = [];
+    for (const oid of new Set(oids)) {
+      if (!oid || !ID.test(oid)) continue;
+      const busy = inflight.get(oid);
+      if (busy) {
+        waits.push(busy);
+        continue;
+      }
+      const item = await list.get(oid);
+      if (item && !(await repo.has(oid))) wanted.push({ oid, item });
+      else if (!item) here.push(oid);
+    }
+    // Here, fetched when opened before: kept longer, read again.
+    await (await theOpened()).opened(here);
+    // Asked meanwhile by another read: waited for, not fetched twice (from here on, nothing awaits before it is set).
+    for (const w of wanted.splice(0)) {
+      const busy = inflight.get(w.oid);
+      if (busy) waits.push(busy);
+      else wanted.push(w);
+    }
+    if (wanted.length) {
+      const done = fetchNow(wanted);
+      for (const w of wanted) inflight.set(w.oid, done);
+      waits.push(done.finally(() => wanted.forEach((w) => inflight.delete(w.oid))));
+    }
+    await Promise.all(waits);
+  }
+
+  async function fetchNow(wanted: { oid: string; item: LetGoItem }[]): Promise<void> {
+    const from = fetch();
+    const missing = (oids: Set<string>, why: string) =>
+      new NotOnDevice(wanted.filter((w) => oids.has(w.oid)).map((w) => ({ oid: w.oid, path: w.item.path })), why);
+    if (!from) throw missing(new Set(wanted.map((w) => w.oid)), 'No device that keeps the whole history can be reached.');
+    const got = await from(wanted);
+    const kept: string[] = [];
+    for (const { oid } of wanted) {
+      const bytes = got.get(oid);
+      if (!bytes) continue;
+      // Written as any object, so its id is what its bytes make it: a whole copy cannot send something else.
+      const written = await repo.writeBlob(bytes);
+      if (written === oid) kept.push(oid);
+    }
+    await (await theOpened()).opened(kept, { fetched: true, sizes: new Map(kept.map((oid) => [oid, got.get(oid)!.length])) });
+    await (await theList()).remove(kept);
+    const lacking = new Set(wanted.map((w) => w.oid).filter((o) => !kept.includes(o)));
+    if (lacking.size) throw missing(lacking, 'The device that keeps the whole history did not give it.');
+  }
+
+  /**
+   * The id at `path` in `rev`, from its tree alone. libgit2's revparse of `rev:path` reads the object it names, so it
+   * finds nothing for a version let go of, as if the file were not there.
+   */
+  async function idAt(rev: string, path: string): Promise<string | null> {
+    return (await repo.list(rev, { paths: [path], mayFail: true })).find((e) => e.path === path)?.oid ?? null;
+  }
+
+  /** The id a name is: an id, a `rev:path`, or any other rev. */
+  async function idOf(name: string): Promise<string | null> {
+    if (ID.test(name)) return name;
+    const at = name.indexOf(':');
+    return at > 0 ? idAt(name.slice(0, at), name.slice(at + 1)) : repo.resolve(name);
+  }
+
+  /** The versions a whole-tree checkout of `rev` will write. */
+  async function toWrite(rev: string): Promise<string[]> {
+    const to = await repo.treeAt(rev);
+    if (!to) return [];
+    const changes = await repo.changes(await repo.treeAt('HEAD'), to);
+    return changes.flatMap((c) => (c.new && !c.new.mode.startsWith('160') ? [c.new.oid] : []));
+  }
+
+  const over: Partial<Repository> = {
+    async forMerging(tmpDir) {
+      return fetchingFirst(await repo.forMerging(tmpDir), fetch, { list: theList, opened: theOpened, inflight });
+    },
+    async resolve(rev) {
+      const id = await repo.resolve(rev);
+      return id ?? (rev.includes(':') && (await anyLetGo()) ? idOf(rev) : null);
+    },
+    async objectAt(rev, path) {
+      const id = await repo.objectAt(rev, path);
+      return id ?? ((await anyLetGo()) ? idAt(rev, path) : null);
+    },
+    async has(rev) {
+      if (await repo.has(rev)) return true;
+      return ID.test(rev) && (await (await theList()).get(rev)) !== undefined;
+    },
+    async typesOf(oids) {
+      const out = await repo.typesOf(oids);
+      if (!(await anyLetGo())) return out;
+      const list = await theList();
+      for (const [o, t] of out) if (t === null && ID.test(o)) out.set(o, (await list.get(o))?.type ?? null);
+      return out;
+    },
+    async list(rev, o) {
+      const entries: TreeEntry[] = await repo.list(rev, o);
+      if (!o?.sizes || !(await anyLetGo())) return entries;
+      const list = await theList();
+      for (const e of entries) if (e.type === 'blob' && e.size === undefined) e.size = (await list.get(e.oid))?.size;
+      return entries;
+    },
+    async fileAt(rev, path) {
+      if (await anyLetGo()) await ensure([await idAt(rev, path)]);
+      return repo.fileAt(rev, path);
+    },
+    async read(oid) {
+      if (await anyLetGo()) await ensure([await idOf(oid)]);
+      return repo.read(oid);
+    },
+    async readMany(names) {
+      if (await anyLetGo()) await ensure(await Promise.all(names.map(idOf)));
+      return repo.readMany(names);
+    },
+    async zip(tree, prefix) {
+      if (await anyLetGo()) await ensure((await repo.list(tree, { recursive: true })).filter((e) => e.type === 'blob').map((e) => e.oid));
+      return repo.zip(tree, prefix);
+    },
+    async checkoutFiles(rev, paths) {
+      if (await anyLetGo()) await ensure(await Promise.all(paths.map((p) => idAt(rev, p))));
+      return repo.checkoutFiles(rev, paths);
+    },
+    async checkoutBranch(branch, start) {
+      if (await anyLetGo()) await ensure(await toWrite(start));
+      return repo.checkoutBranch(branch, start);
+    },
+    async fastForward(commit) {
+      try {
+        if (await anyLetGo()) await ensure(await toWrite(commit));
+      } catch (e) {
+        return { ok: false, said: (e as Error).message };
+      }
+      return repo.fastForward(commit);
+    },
+  };
+
+  // The repository's own for everything else, called on it (not on this), as its callers had it.
+  return new Proxy(repo, {
+    get: (target, key) => {
+      if (typeof key === 'string' && Object.hasOwn(over, key)) return over[key as keyof Repository];
+      const v = Reflect.get(target, key, target) as unknown;
+      return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+    },
+  });
+}
+
+/**
+ * One round of letting go (0756), housekeeping's: the past versions of files of `minBytes` or more that no ref's tree
+ * has now (no branch, space, peer's or Kuraa's own), found in what each commit of the workspace's branches and spaces
+ * changed, each with where a whole copy finds it (its space, that commit, its path). Each is read, its challenges
+ * worked out, and one of them asked of the whole copies: only a version one answers rightly is put in the list, and
+ * only once the list is saved is it taken out of the history's objects. Versions a merge alone brought are kept. In
+ * a sealed space (step 8), a version held whole in a pack of this device's own log is asked of its carriers by the
+ * blocks that hold it.
+ */
+export async function letGoRound(
+  repo: Repository, copies: WholeCopies, o: { minBytes?: number; now?: number; turn?: <T>(fn: () => Promise<T>) => Promise<T> } = {},
+): Promise<{ versions: number; bytes: number }> {
+  const min = o.minBytes ?? LARGE_FILE_BYTES;
+  const list = letGoListFor(await repo.gitDir());
+  const refs = await repo.refs();
+  // What any ref's tree has now: never let go of.
+  const held = new Set<string>();
+  const seen = new Map<string, string>();
+  const holding = async () => {
+    for (const r of await repo.refs()) {
+      if (seen.get(r.name) === r.oid) continue;
+      seen.set(r.name, r.oid);
+      for (const e of await repo.list(r.oid, { recursive: true, mayFail: true })) if (e.type === 'blob') held.add(e.oid);
+    }
+  };
+  await holding();
+  // Taken out in the host's turn, what a ref's tree holds read again first (0804): a commit made, or work brought in,
+  // while the whole copies were asked (a file put back as it was) holds a version this round found no tree had.
+  const turn = o.turn ?? (<T>(fn: () => Promise<T>) => fn());
+  const drop = (oids: string[], listed?: Map<string, LetGoItem>) => turn(async () => {
+    await holding();
+    const go = oids.filter((oid) => !held.has(oid));
+    if (listed) {
+      for (const oid of oids) if (held.has(oid)) listed.delete(oid);
+      if (listed.size) await list.add(listed);
+    }
+    if (go.length) await repo.dropVersions(go);
+    return go.length;
+  });
+  // The workspace's branches ('') and each space's: where a whole copy is asked for them.
+  const spaces = new Map<string, string[]>();
+  for (const r of refs) {
+    const space = spaceOfRef(r.name);
+    if (space !== undefined) spaces.set(space, [...(spaces.get(space) ?? []), r.oid]);
+  }
+  const found = new Map<string, Omit<LetGoItem, 'size' | 'type'>>();
+  for (const [space, tips] of spaces) {
+    const commits = (await repo.walk(tips)).map((c) => c.oid);
+    for (let at = 0; at < commits.length; at += 256) {
+      for (const [commit, changes] of await repo.changesOf(commits.slice(at, at + 256))) {
+        for (const c of changes) {
+          const v = c.new;
+          if (!v || !/^100(644|755)$/.test(v.mode) || held.has(v.oid) || found.has(v.oid) || (await list.get(v.oid))) continue;
+          found.set(v.oid, { space, commit, path: c.path });
+        }
+      }
+    }
+  }
+  // Their sizes, from their trees, each commit's at once; only those large enough.
+  const byCommit = new Map<string, string[]>();
+  for (const [oid, f] of found) byCommit.set(f.commit, [...(byCommit.get(f.commit) ?? []), oid]);
+  const large = new Map<string, LetGoItem>();
+  for (const [commit, oids] of byCommit) {
+    const paths = oids.map((oid) => found.get(oid)!.path);
+    for (const e of await repo.list(commit, { paths, sizes: true, mayFail: true })) {
+      const f = found.get(e.oid);
+      if (f && f.commit === commit && e.size !== undefined && e.size >= min) large.set(e.oid, { type: 'blob', size: e.size, ...f });
+    }
+  }
+  // Fetched when opened within KEPT_OPENED_MS: kept, as in a cache; those opened longer ago let go of again.
+  for (const oid of await openedListFor(await repo.gitDir()).kept(o.now)) large.delete(oid);
+  // Listed, and here again whole (0769: a snapshot of another's log taken in holds what it held): taken out again, as
+  // listed, unless a branch has it now. dropVersions takes out only those it finds.
+  const again = (await list.entries()).map(([oid]) => oid).filter((oid) => !held.has(oid));
+  if (again.length) await drop(again);
+  let versions = 0;
+  let bytes = 0;
+  const all = [...large];
+  for (let at = 0; at < all.length; at += BATCH) {
+    const asked: { oid: string; item: LetGoItem; word: string }[] = [];
+    for (const [oid, item] of all.slice(at, at + BATCH)) {
+      // In a sealed space, about the blocks a carrier keeps it in; else about the version itself.
+      const sealed = copies.sealed ? await copies.sealed(item.space, oid) : null;
+      if (sealed) item.sealed = sealed.place;
+      const data = sealed ? sealed.raw : await repo.read(oid);
+      item.challenges = challengesFor(data);
+      asked.push({ oid, item, word: item.challenges[0]!.word });
+    }
+    const proofs = await copies.prove(asked);
+    const confirmed = new Map<string, LetGoItem>();
+    for (const { oid, item } of asked) {
+      const [first, ...rest] = item.challenges!;
+      if (proofs.get(oid) === first!.proof) confirmed.set(oid, { ...item, challenges: rest });
+    }
+    if (!confirmed.size) continue;
+    // Listed first: a version gone and not listed would be lost to the device's reads; one listed and still here is
+    // only read from here (fetchingFirst fetches none it has).
+    await drop([...confirmed.keys()], confirmed);
+    versions += confirmed.size;
+    for (const item of confirmed.values()) bytes += item.size;
+  }
+  return { versions, bytes };
+}
+
+let fetchedWhenOpened = false;
+const told = new Set<() => void>();
+
+/**
+ * The device's setting (Settings › Host, 0756): past versions of large files fetched when opened (let go of where a
+ * whole copy proves it has them), or kept on this device (and any let go of fetched back). One for all its workspaces.
+ */
+export function setPastVersionsFetched(on: boolean): void {
+  if (on === fetchedWhenOpened) return;
+  fetchedWhenOpened = on;
+  for (const t of told) t();
+}
+
+export function pastVersionsFetched(): boolean {
+  return fetchedWhenOpened;
+}
+
+/** `fn` told each time the device's setting changes (a node says again what it offers: `keep`, 0756); the returned function stops it. */
+export function onPastVersionsChanged(fn: () => void): () => void {
+  told.add(fn);
+  return () => void told.delete(fn);
+}
+
+/** Fetched back at a time, about: what a whole copy sends is held whole until it is written. */
+const BACK_BYTES = 64 << 20;
+
+/**
+ * Every version in the device's list fetched back from the whole copies, a batch at a time, each checked against its
+ * id; the list emptied as they come (its file gone with the last). How many came back, and how many did not.
+ */
+export async function fetchBack(repo: Repository, copies: WholeCopies, o: { only?: (item: LetGoItem) => boolean } = {}): Promise<{ back: number; lacking: number }> {
+  const gitDir = await repo.gitDir();
+  const list = letGoListFor(gitDir);
+  const all = (await list.entries()).filter(([, item]) => !o.only || o.only(item));
+  let back = 0;
+  for (let at = 0; at < all.length;) {
+    const batch: { oid: string; item: LetGoItem }[] = [];
+    let bytes = 0;
+    while (at < all.length && (!batch.length || bytes + all[at]![1].size <= BACK_BYTES)) {
+      const [oid, item] = all[at++]!;
+      batch.push({ oid, item });
+      bytes += item.size;
+    }
+    const kept: string[] = [];
+    // One here already (fetched when read) is only taken off the list.
+    for (const { oid } of batch) if (await repo.has(oid)) kept.push(oid);
+    const got = await copies.get(batch.filter((b) => !kept.includes(b.oid)));
+    for (const [oid, data] of got) if ((await repo.writeBlob(data)) === oid) kept.push(oid);
+    await list.remove(kept);
+    back += kept.length;
+  }
+  const lacking = all.length - back;
+  if (lacking) lacks.set(gitDir, { at: Date.now(), versions: lacking });
+  else if (!(await list.size())) lacks.delete(gitDir);
+  return { back, lacking };
+}
+
+/**
+ * A few versions let go of, each asked of the whole copies by its next challenge (0756, *Whole copies* 5): whether
+ * every one was answered rightly. None asked (nothing let go of, no challenge left), true.
+ */
+export async function audit(repo: Repository, copies: WholeCopies, o: { count?: number } = {}): Promise<boolean> {
+  const list = letGoListFor(await repo.gitDir());
+  const open = (await list.entries()).filter(([, item]) => item.challenges?.length);
+  const picked: [string, LetGoItem][] = [];
+  for (let n = o.count ?? 2; n > 0 && open.length; n--) picked.push(...open.splice(randomBytes(4).readUInt32BE(0) % open.length, 1));
+  if (!picked.length) return true;
+  const challenges = await list.takeChallenges(picked.map(([oid]) => oid));
+  const asked = picked.flatMap(([oid, item]) => (challenges.has(oid) ? [{ oid, item, word: challenges.get(oid)!.word }] : []));
+  const proofs = await copies.prove(asked);
+  const wrong = asked.filter((a) => proofs.has(a.oid) && proofs.get(a.oid) !== challenges.get(a.oid)!.proof).length;
+  const unanswered = asked.filter((a) => !proofs.has(a.oid)).length;
+  noteChecked(await repo.gitDir(), { asked: asked.length, wrong, unanswered });
+  return asked.every((a) => proofs.get(a.oid) === challenges.get(a.oid)!.proof);
+}
+
+/**
+ * A workspace's past versions kept as the device's setting says (0756), now and then and as the setting changes:
+ * fetched when opened, a whole copy audited and then a round of letting go; kept, any let go of fetched back. A whole
+ * copy that answers a challenge wrongly, or not at all, is said, and what was let go of fetched back while it can be.
+ * Nothing where no whole copy is reached now.
+ */
+export class PastVersionsKeeping {
+  private timer: NodeJS.Timeout | undefined;
+  private busy: Promise<void> | null = null;
+  private readonly changed = () => this.soon(60_000);
+
+  constructor(private readonly o: { repo: () => Repository; copies: () => WholeCopies | null; log(said: string): void; everyMs?: number; turn?: <T>(fn: () => Promise<T>) => Promise<T> }) {
+    told.add(this.changed);
+    this.soon(10 * 60_000);
+  }
+
+  private soon(ms: number): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.round().finally(() => this.soon(this.o.everyMs ?? 6 * 3600_000)), ms);
+    this.timer.unref?.();
+  }
+
+  /** One round now (or the one under way). */
+  round(): Promise<void> {
+    return (this.busy ??= this.roundNow().catch((e: Error) => this.o.log(`past versions: ${e.message}`)).finally(() => (this.busy = null)));
+  }
+
+  private async roundNow(): Promise<void> {
+    const copies = this.o.copies();
+    if (!copies) return;
+    const repo = this.o.repo();
+    const list = letGoListFor(await repo.gitDir());
+    // The versions let go of, and the blocks lent (step 8), asked again; how they were answered kept for Health.
+    const versionsRight = fetchedWhenOpened ? await audit(repo, copies) : false;
+    const lent = fetchedWhenOpened && copies.auditLent ? await copies.auditLent() : null;
+    if (lent?.asked) {
+      const before = checks.get(await repo.gitDir());
+      const fresh = before && Date.now() - before.at < 60_000 ? before : { asked: 0, wrong: 0, unanswered: 0 };
+      noteChecked(await repo.gitDir(), { asked: fresh.asked + lent.asked, wrong: fresh.wrong + lent.wrong, unanswered: fresh.unanswered + lent.unanswered });
+    }
+    if (fetchedWhenOpened && versionsRight && !lent?.wrong && !lent?.unanswered) {
+      const r = await letGoRound(repo, copies, this.o.turn ? { turn: this.o.turn } : {});
+      if (r.versions) this.o.log(`past versions: let go of ${r.versions} (${Math.round(r.bytes / 1048576)} MB), a whole copy has them`);
+      const lent = (await copies.lend?.()) ?? 0;
+      if (lent) this.o.log(`past versions: ${lent} blocks of this device's sealed logs let go of, a carrier has them`);
+      return;
+    }
+    if (!(await list.size())) {
+      const back = (await copies.lend?.()) ?? 0;
+      if (back) this.o.log(`past versions: ${back} blocks of this device's sealed logs fetched back`);
+      return;
+    }
+    if (fetchedWhenOpened) this.o.log('past versions: a whole copy did not answer for what it holds rightly: fetching back what was let go of');
+    const r = await fetchBack(repo, copies);
+    this.o.log(`past versions: ${r.back} fetched back${r.lacking ? `, ${r.lacking} not to be had now` : ''}`);
+  }
+
+  /**
+   * Who reads what changed (0756): what was let go of in a space this device's person reads no more fetched back now,
+   * while whole copies and carriers still hold it for them (a carrier keeps such a log UNREAD_GRACE_MS). `reads`: whether
+   * they read a space now. How many came, and how many could not.
+   */
+  async unread(reads: (space: string) => boolean): Promise<{ back: number; lacking: number } | null> {
+    const copies = this.o.copies();
+    if (!copies) return null;
+    const repo = this.o.repo();
+    const list = letGoListFor(await repo.gitDir());
+    if (!(await list.entries()).some(([, item]) => item.space && !reads(item.space))) return null;
+    const r = await fetchBack(repo, copies, { only: (item) => !!item.space && !reads(item.space) });
+    this.o.log(`past versions: ${r.back} of spaces no longer read fetched back${r.lacking ? `, ${r.lacking} not to be had now` : ''}`);
+    return r;
+  }
+
+  close(): void {
+    clearTimeout(this.timer);
+    told.delete(this.changed);
+  }
+}

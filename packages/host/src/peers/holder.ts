@@ -11,7 +11,7 @@ import crypto from 'hypercore-crypto';
 import { eventHash, move, moveBody, moveText, nextDigest, readEvent, resolve, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
 import { edSigner } from './keyKinds.js';
 import { isIdentityKey, logGoesOn, readVouched } from './approvals.js';
-import { writePrivate, type SecretPair } from '../keys.js';
+import { writePrivate, type SecretPair } from './base/keys.js';
 import { systemKeyStore } from '../credentials.js';
 import { SIGNING, writePair } from '../storedKeys.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';

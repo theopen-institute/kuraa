@@ -5,7 +5,7 @@
 // when built, does (a convenience of the break, 0702).
 import sodium from 'sodium-universal';
 import { BACKUP_KEY_INFO } from '@kuraa-writer/kernel/signed';
-import { hkdf } from '../crypto.js';
+import { hkdf } from './base/crypto.js';
 
 /** A backup key pair (X25519). */
 export interface BackupKeys {

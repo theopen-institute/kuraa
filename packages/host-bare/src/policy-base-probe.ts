@@ -3,7 +3,7 @@
 // bare.test.ts under Node and under Bare, each saying on one line, as JSON, what it saw, to be the same. KURAA_PROBE_DIR
 // is where the bases are kept.
 import { join } from 'node:path';
-import { PolicyBase, oddIndexers, type MembersRule } from '../../host/src/peers/policyBase.js';
+import { PolicyBase, oddIndexers, type MembersRule } from '@kuraa-writer/host/sync/policy-base';
 
 const DIR = process.env.KURAA_PROBE_DIR!;
 // The first entry's writer, and those an entry adds.

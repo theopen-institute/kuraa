@@ -6,7 +6,7 @@
 // go on without it in a session of their own (a fork). The lead stays where it is while its holder is with the others;
 // the order of devices (rank) only says who is next: those passed over last, then by a hash of the session's id and
 // the device's key, so that no key made in advance comes first.
-import { hashing } from '../crypto.js';
+import { hashing } from './base/crypto.js';
 import { isHexKey } from './shapes.js';
 
 /** What a device of a session says it sees: the devices of the session it is linked to, and whether it holds the lead. */

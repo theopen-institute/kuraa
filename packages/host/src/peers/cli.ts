@@ -37,7 +37,7 @@ import { sshPublicKey } from '../signing.js';
 import { WORKSPACE } from './policy.js';
 import { changersFor } from './changers.js';
 import type { Person } from './person.js';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair } from './base/keys.js';
 import { createPerson, PersonKeys, personFile, readPerson, recoveryLine, recoverySaved, recoveryState, signingFile, signingKey } from './person.js';
 import { recoverIdentity } from '../recovery.js';
 import { revokeKey } from './revoked.js';

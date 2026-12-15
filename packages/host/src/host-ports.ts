@@ -11,7 +11,7 @@ import type { Spaces } from './spaces.js';
 import type { HostFeatures } from './features.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import type { OpaqueRunner } from './peers/pairing.js';
-import type { Rooms } from './peers/rooms.js';
+import type { Rooms, RoomView } from './peers/rooms.js';
 import type { SerialQueue } from './serial.js';
 import type { GitState } from './git-state.js';
 import type { RoomRecord } from './room-records.js';
@@ -64,21 +64,8 @@ export interface HostTimings {
   gitPollMs: number;
 }
 
-/** A room as other devices know it. */
-export interface RoomView {
-  /** Its name here (for the relay). */
-  name: string;
-  /** Branch, path and type version: the same on every device. */
-  key: string;
-  /** The session it is in (0077); null: none. */
-  session: string | null;
-  path: string;
-  branch: string;
-  /** Whether this device leads its session (or it is in none). */
-  leading: boolean;
-  /** The newest commit whose text it holds. */
-  base: string | null;
-}
+/** A room as other devices know it (peers/rooms.ts). */
+export type { RoomView };
 
 /** The host's options the split-off modules read (HostOptions extends these: each is said there). */
 export interface PortOptions {

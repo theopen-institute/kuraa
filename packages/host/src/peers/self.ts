@@ -5,7 +5,7 @@
 // reaches through SelfContext.
 import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair } from './base/keys.js';
 import type { Repository } from '../repository.js';
 import { boxKeys, xwingFile, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord, type XwingStatement } from './xwingNamed.js';

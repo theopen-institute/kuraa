@@ -3,13 +3,13 @@ import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { ACCESS, addressOf, BACKUPS, FILES, HISTORY, OPENING, PEERS, RUNS, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
+import { ACCESS, addressOf, BACKUPS, DRAWINGS, FILES, HISTORY, OPENING, PEERS, RENDERS, RUNS, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
-import type { SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, RenderFormat, RenderState, RenderInfo, SignedLogInfo } from './apiTypes.js';
-import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
+import type { SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, SignedLogInfo } from './apiTypes.js';
+import type { PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
 /** Your backups as each kind's (0422): a kind as a sync was, its backups its targets. */
@@ -395,14 +395,14 @@ export class HostApi {
   installPackages(engine: string, refs: string[], by: Asker) { return this.call(RUNS.install, { body: { engine, refs, by } }); }
   removePackages(engine: string, names: string[], by: Asker) { return this.call(RUNS.remove, { body: { engine, names, by } }); }
   /** What a document can be rendered to here, and its latest renders. */
-  renders(path: string) { return this.json<RenderInfo>(`/api/renders?path=${encodeURIComponent(path)}`); }
+  renders(path: string) { return this.call(RENDERS.info, { query: { path } }); }
   /**
    * Render a document (or join its render under way); a failure to start comes back as a failed state. `author`: the
    * name its file gives as its author where the document names none (0458); none, none given.
    */
   async render(path: string, format: RenderFormat, by: { name: string; email: string; color: string }, compile?: Json, comments?: SentComment[], author?: string | null): Promise<RenderState> {
     try {
-      return await this.json<RenderState>('/api/renders', { method: 'POST', body: JSON.stringify({ path, format, by, ...(compile !== undefined ? { compile } : {}), ...(comments?.length ? { comments } : {}), ...(author ? { author } : {}) }) });
+      return await this.call(RENDERS.render, { body: { path, format, by, ...(compile !== undefined ? { compile } : {}), ...(comments?.length ? { comments } : {}), ...(author ? { author } : {}) } });
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) return { path, format, state: 'failed', message: e.message, progress: null, log: '', by: by.name, startedAt: '', finishedAt: null, output: null };
       throw e;
@@ -410,11 +410,11 @@ export class HostApi {
   }
   /** A document's latest output in a format. */
   async renderOutput(path: string, format: RenderFormat): Promise<Blob> {
-    return (await this.req(`/api/renders/file?path=${encodeURIComponent(path)}&format=${encodeURIComponent(format)}`)).blob();
+    return (await this.call(RENDERS.file, { query: { path, format } })).blob();
   }
   /** The files a document's latest output in a format was made from, as they were, in a zip (0081). */
   async renderMadeFrom(path: string, format: RenderFormat): Promise<Blob> {
-    return (await this.req(`/api/renders/made-from?path=${encodeURIComponent(path)}&format=${encodeURIComponent(format)}`)).blob();
+    return (await this.call(RENDERS.madeFrom, { query: { path, format } })).blob();
   }
   /** Search the workspace's text files, and open documents as they are now. */
   /** The themes the host's owner added (0196, step 4), for each person to choose from. */
@@ -432,7 +432,7 @@ export class HostApi {
   /** Components' client halves the host serves (0196, step 6): each component's id, and where its module is. */
   componentClients() { return this.json<{ clients: { id: string; url: string; requires?: { [point: string]: string }; uses?: { [point: string]: string } }[] }>('/api/component-clients').then((r) => r.clients); }
   /** A block's drawing for renders (0196, step 12), drawn here and kept by the host, which checks it again. */
-  keepDrawing(d: KeptDrawing) { return this.json<{ kept: boolean }>('/api/drawings', { method: 'POST', body: JSON.stringify(d) }); }
+  keepDrawing(d: KeptDrawing) { return this.call(DRAWINGS.keep, { body: d }); }
   /** Features (0082): how each the host has stands for this workspace. */
   features() { return this.json<{ features: FeatureStatus[] }>('/api/features').then((r) => r.features); }
   /** Features the workspace has on that this host lacks, by id (0201). */

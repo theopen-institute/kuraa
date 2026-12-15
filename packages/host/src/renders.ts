@@ -42,6 +42,7 @@ import { writeAtomic } from './base/files.js';
 import { checkMadeFrom } from './madefrom.js';
 import PQueue from 'p-queue';
 import { withAuthor } from './render-author.js';
+import type { RenderInfo, RenderState } from '@kuraa-writer/core-routes';
 
 export type { RenderFormat, RenderFormatInfo };
 /** The most times a render runs again after adding parts its tools lacked. */
@@ -96,38 +97,8 @@ class Slots {
   }
 }
 
-export interface RenderState {
-  path: string;
-  format: RenderFormat;
-  state: 'rendering' | 'done' | 'failed';
-  /** What to tell people, in plain words. */
-  message: string;
-  /** While rendering: what is happening now (building the environment, say). */
-  progress: string | null;
-  /** What the tools said, for a Details disclosure. */
-  log: string;
-  by: string | null;
-  startedAt: string;
-  finishedAt: string | null;
-  /**
-   * The latest output of this format, if there is one (it may be from before a failed render), and what it
-   * was made from (0081; absent on renders from before).
-   */
-  output: { at: string; size: number; madeFrom?: MadeFrom } | null;
-  /** A tool the document needs that this computer lacks, and people may download: what to offer. */
-  needs?: { tool: string; label: string; downloadBytes: number } | null;
-}
-
-/** What the app is told about rendering a document. */
-export interface RenderInfo {
-  /** Formats it can be rendered to here, Kuraa's own first; none if it cannot be. */
-  formats: RenderFormat[];
-  /** Each of those formats as people see it and as its output is named (0196, step 9). */
-  described: RenderFormatInfo[];
-  /** Why it cannot be rendered now, if it cannot. */
-  unavailable: string | null;
-  renders: RenderState[];
-}
+// What the app is told of a document's renders (0831 R10e): its routes' definitions'.
+export type { RenderInfo, RenderState } from '@kuraa-writer/core-routes';
 
 /** A format's id, as a request may name one: Kuraa's own, or a renderer's (`acme.slides`). */
 export const FORMAT_ID = /^[a-z0-9][a-z0-9-]{0,40}(?:\.[a-z0-9][a-z0-9-]{0,40})?$/;

@@ -6,6 +6,7 @@ export * from './access.js';
 export * from './files.js';
 export * from './history.js';
 export * from './peers.js';
+export * from './renders.js';
 export * from './runs.js';
 export * from './tools.js';
 export * from './workspace.js';

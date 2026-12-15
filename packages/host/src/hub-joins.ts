@@ -26,6 +26,7 @@ import type { PeerNode } from './peers/node.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import type { YouKeeper } from './youStore.js';
 import type { HubNodes } from './hub-nodes.js';
+import type { HubProfile } from './hub-profile.js';
 import type { WorkspaceTable } from './hub-workspaces.js';
 import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, HubWorkspace, JoinStatus } from './hub-types.js';
 
@@ -37,8 +38,8 @@ export const JOINING_MARK = '.joining-';
  * start removes a folder its list does not name only where this mark says it is a join cut short. Written before the
  * folder is made; where the mark could not be written, the join does not go on.
  */
-async function markJoining(o: { server?: unknown }, root: string, id: string): Promise<() => Promise<void>> {
-  if (!o.server) return async () => undefined;
+async function markJoining(isServer: boolean, root: string, id: string): Promise<() => Promise<void>> {
+  if (!isServer) return async () => undefined;
   const mark = join(root, `${JOINING_MARK}${id}`);
   await mkdir(root, { recursive: true });
   await writeAtomic(mark, `${new Date().toISOString()}\n`);
@@ -58,7 +59,9 @@ export class FoundedAgainHere extends HttpError {
 
 /** What joining and copying are given of the hub. */
 export interface HubJoinsPort {
-  readonly o: Pick<HubOptions, 'server' | 'create' | 'deviceKeyFor' | 'peers'>;
+  readonly o: Pick<HubOptions, 'deviceKeyFor' | 'peers'>;
+  /** What kind of hub (hub-profile.ts): a server's joins by links for a server, and makes nothing of its own. */
+  readonly profile: Pick<HubProfile, 'isServer' | 'mayCreate'>;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts): the device joining is theirs. */
   readonly personFile: string;
   readonly keys: PersonKeys;
@@ -163,12 +166,12 @@ export class HubJoins {
           throw new HttpError(400, (e as Error).message);
         }
         // A server joins by a link for a server, as no person (0099).
-        if (this.p.o.server && link.grant?.role !== 'server') throw new HttpError(400, 'A server joins by an invite link for a server: ask the workspace’s owner for one (Workspace settings › People › Add a server…)');
+        if (this.p.profile.isServer && link.grant?.role !== 'server') throw new HttpError(400, 'A server joins by an invite link for a server: ask the workspace’s owner for one (Workspace settings › People › Add a server…)');
         const workspace = link.workspace.id;
         if (this.joiningWorkspaces.has(workspace)) throw new HttpError(409, 'This workspace is being joined already: wait for that join to finish');
         // Joined again from its own People (0730): by a link for it, and nothing else.
         let old: Entry | null = null;
-        if (replaces !== undefined && !this.p.o.server) {
+        if (replaces !== undefined && !this.p.profile.isServer) {
           const e = this.p.table.get(replaces);
           if (!e) throw new HttpError(404, `No workspace ${replaces}`);
           await this.p.opened();
@@ -179,7 +182,7 @@ export class HubJoins {
         }
         // A copy of it here, and the link is for it founded again (0688): that copy goes on there, once asked. Not one
         // removed (0730): its device key is refused there as here, so it joins into a new folder, as any removed copy.
-        if (!this.p.o.server) {
+        if (!this.p.profile.isServer) {
           await this.p.opened();
           const here = await this.p.nodes.heldWorkspace(workspace);
           const peers = here ? this.p.table.hostOf(here.id)?.host.peers : undefined;
@@ -192,7 +195,7 @@ export class HubJoins {
         }
         // A server holding the workspace already (0099): in it, that one; taken out since, the old copy let go of, and
         // joined again (as the same device: deviceKeyFor).
-        if (this.p.o.server) {
+        if (this.p.profile.isServer) {
           await this.p.opened();
           const held = await this.p.nodes.heldWorkspace(workspace);
           if (held) {
@@ -223,7 +226,7 @@ export class HubJoins {
       const { id, dir, workspace, old } = prep;
       let unmark = async (): Promise<void> => undefined;
       try {
-        unmark = await markJoining(this.p.o, this.p.root(), id);
+        unmark = await markJoining(this.p.profile.isServer, this.p.root(), id);
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
@@ -277,7 +280,7 @@ export class HubJoins {
    * added as a folder that keeps versions is, and syncing from the start, as a workspace made here does.
    */
   async fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }> {
-    if (this.p.o.server || this.p.o.create === false) throw new HttpError(403, 'A server holds the workspaces shared with it: add one from a repository in the Kuraa app on your own computer');
+    if (!this.p.profile.mayCreate) throw new HttpError(403, 'A server holds the workspaces shared with it: add one from a repository in the Kuraa app on your own computer');
     this.p.mayAdd();
     let url: string;
     try {
@@ -403,7 +406,7 @@ export class HubJoins {
       if (c) c.status = p;
     };
     try {
-      unmark = await markJoining(this.p.o, this.p.root(), id);
+      unmark = await markJoining(this.p.profile.isServer, this.p.root(), id);
       let copied: Copied;
       try {
         copied = await copy(dir, id, tell);

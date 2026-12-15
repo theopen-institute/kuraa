@@ -18,7 +18,8 @@ import type { PeerOptions } from './peers/peers.js';
 import type { SerialQueue } from './serial.js';
 import type { HubNodes } from './hub-nodes.js';
 import type { WorkspaceTable } from './hub-workspaces.js';
-import type { Entry, FolderListing, HubOptions, HubWorkspace } from './hub-types.js';
+import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';
+import type { HubProfile } from './hub-profile.js';
 
 /** The folders the hubs of this process have open, each by the hub that last opened it (0479: one hub to a folder). */
 const heldFolders = new Map<string, HubFolders>();
@@ -33,7 +34,8 @@ function folderKey(dir: string): string {
 
 /** What a hub's folders are given of it. */
 export interface HubFoldersPort {
-  readonly o: Pick<HubOptions, 'historyApart' | 'server' | 'create'>;
+  /** What kind of hub (hub-profile.ts): whether it keeps the histories of those it makes beside them, and uses bookmarks. */
+  readonly profile: Pick<HubProfile, 'keepsHistoryApart' | 'usesDeviceServices'>;
   /** Where the git folders of the workspaces this hub makes are kept, on the computer's own disk (0700). */
   readonly repositories: string;
   /** Whose keys (person.ts): whose a folder held by another hub is, and whether a copy is of a workspace you are in. */
@@ -128,7 +130,7 @@ export class HubFolders {
     try {
       const state = await repositoryState(e.dir, this.p.repositories);
       const repository = state.kind === 'here' ? state.gitDir : undefined;
-      const bookmarks = this.p.o.server ? null : this.p.platform.get('bookmarks');
+      const bookmarks = this.p.profile.usesDeviceServices ? this.p.platform.get('bookmarks') : null;
       const bookmark = e.bookmark ?? (bookmarks ? await bookmarks.make(e.dir).catch(() => undefined) : undefined);
       if (e.repository === repository && e.bookmark === bookmark) return;
       if (repository) e.repository = repository;
@@ -267,7 +269,7 @@ export class HubFolders {
    * nor a server device's (0170), whose workspaces are the server's to keep, and never copied by hand.
    */
   apartFor(): ((dir: string) => Promise<void>) | undefined {
-    if (this.p.o.historyApart === false || this.p.o.server || this.p.o.create === false) return undefined;
+    if (!this.p.profile.keepsHistoryApart) return undefined;
     return async (dir) => {
       const to = await moveRepositoryOut(dir, this.p.repositories);
       this.p.log(`${dir}: its git folder kept beside it, in ${to}`);

@@ -167,6 +167,11 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
 
 - **B4. The server's metrics answered 200 and nothing when they could not be made** (`hub-server.ts`: the head sent
   before `metrics()` was awaited). Made first, then sent. *Done (metrics-order).*
+- **B5. The save choices were the last person's** (found by L5): under a device's app every person's hub shares one
+  budget (`deviceEntry.ts`), and each hub set its own person's Save battery and Save data on it as it started and as they
+  changed, so with two people signed in the last one set held for both. Each hub's choices are kept apart on the budget
+  and made one, the most saving of each (always, then as the system asks, then never: owner, 2026-12-15), and let go of
+  as the hub closes. *Done (save-choices).*
 
 ## Not decided
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { duplexPair } from 'node:stream';
 import type { SwarmConnection } from 'hyperswarm';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
-import { BEFORE_LET_IN, PeerLink, type ControlMessage } from '../src/peers/link.js';
+import { BEFORE_LET_IN, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, type ControlMessage } from '../src/peers/link.js';
 import { bytesOf } from '../src/peers/rooms.js';
 import Protomux from 'protomux';
 import c from 'compact-encoding';
@@ -268,6 +268,109 @@ describe('what goes back and forth on a link', () => {
   });
 });
 
+// 0792 F10: each link held up to 256 MiB waiting to be written and 256 MiB waiting to be taken, across 64 links and
+// more: now the node's links together hold at most what its budget says (0807), the link holding the most slowed or
+// closed first.
+describe('what a node’s links hold together', () => {
+  const MB = 1024 * 1024;
+  const raw = (s: ReturnType<typeof duplexPair>[number], key: number, budget: LinkBudget, log?: (m: string) => void) =>
+    new PeerLink(Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection, () => undefined, { budget, ...(log ? { log } : {}) });
+
+  it('closes the link not reading the most of what waits to be written, past what they may hold at once', () => {
+    const budget = new LinkBudget({ backlog: 40 * MB, hold: 1024 * MB, waiting: 1024 * MB });
+    const said: string[] = [];
+    // Five devices that read nothing; the first is sent twice as much.
+    const ends = Array.from({ length: 5 }, () => duplexPair());
+    const links = ends.map(([x], i) => raw(x, i + 1, budget, (m) => said.push(m)));
+    const records = { type: 'records', records: ['x'.repeat(2 * MB)] } as ControlMessage;
+    let most = 0;
+    for (let round = 0; round < 20; round++) {
+      links.forEach((l, i) => {
+        for (let n = 0; n < (i === 0 ? 2 : 1); n++) l.send(records);
+      });
+      most = Math.max(most, budget.backlog);
+    }
+    // The first closed first; the budget held (within a message or two of it), and each link's own limit never came near.
+    expect(links[0]!.closed).toBe(true);
+    expect(most).toBeLessThanOrEqual(40 * MB + 4 * MB + 1024);
+    expect(budget.backlog).toBe(links.reduce((n, l) => n + (l.closed ? 0 : l.holding('backlog')), 0));
+    expect(said[0]).toMatch(new RegExp(`^peers: ${links[0]!.key.slice(0, 8)}… not reading what it is sent`));
+    for (const l of links) l.close();
+    expect(budget.backlog).toBe(0);
+    for (const [, y] of ends) y.destroy();
+  });
+
+  it('reads no more from the link with the most waiting to be taken, past what they may hold at once, and takes it all in turn', async () => {
+    const budget = new LinkBudget({ backlog: 1024 * MB, hold: 20 * MB, waiting: 1024 * MB });
+    const pairs = Array.from({ length: 3 }, (_, i) => {
+      const [x, y] = duplexPair();
+      const conn = (s: typeof x, key: number) => Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection;
+      const here = new PeerLink(conn(x, 10 + i), () => undefined, { budget });
+      const there = new PeerLink(conn(y, 20 + i), () => undefined);
+      here.accepted = true;
+      there.accepted = true;
+      return { here, there };
+    });
+    let release!: () => void;
+    const blocked = new Promise<void>((r) => (release = r));
+    const got = pairs.map(() => 0);
+    pairs.forEach(({ here }, i) => here.serve(async () => {
+      await blocked;
+      got[i]!++;
+    }, () => undefined));
+    // Each sends seven 4 MB messages, 84 MB in all, none past what one link may have waiting (HOLD_BYTES, 32 MB): past
+    // 20 MB waiting on all of them, the one with the most still read is read no more, then the next, until what waits
+    // holds still.
+    pairs.forEach(({ there }) => {
+      for (let n = 0; n < 7; n++) there.send({ type: 'refs', heads: { [`m${n}`]: 'x'.repeat(4 * MB) } });
+    });
+    const held = (l: PeerLink) => (l as unknown as { held: boolean }).held;
+    let last = -1;
+    for (let i = 0; i < 300 && budget.waiting !== last; i++) {
+      last = budget.waiting;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(pairs.some(({ here }) => held(here))).toBe(true);
+    // Within a message or two a link of what may wait (each read a little past it before it was held).
+    expect(budget.waiting).toBeLessThanOrEqual(20 * MB + 3 * 2 * 4 * MB + MB);
+    expect(pairs.every(({ here }) => !here.closed)).toBe(true);
+    // Taken, every message arrives; nothing is left waiting, and no link is held.
+    release();
+    for (let i = 0; i < 500 && got.join() !== '7,7,7'; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got).toEqual([7, 7, 7]);
+    expect(budget.waiting).toBe(0);
+    expect(pairs.some(({ here }) => held(here))).toBe(false);
+    for (const { here, there } of pairs) {
+      here.close();
+      there.close();
+    }
+  }, 30_000);
+
+  it('closes the link with the most waiting to be taken, past the most they may hold at once', async () => {
+    const budget = new LinkBudget({ backlog: 1024 * MB, hold: 1024 * MB, waiting: 20 * MB });
+    const pairs = Array.from({ length: 2 }, (_, i) => {
+      const [x, y] = duplexPair();
+      const conn = (s: typeof x, key: number) => Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection;
+      const here = new PeerLink(conn(x, 30 + i), () => undefined, { budget });
+      const there = new PeerLink(conn(y, 40 + i), () => undefined);
+      here.accepted = true;
+      there.accepted = true;
+      here.serve(() => new Promise<void>(() => undefined), () => undefined);
+      return { here, there };
+    });
+    pairs[0]!.there.send({ type: 'refs', heads: { a: 'x'.repeat(4 * MB) } });
+    for (let n = 0; n < 6; n++) pairs[1]!.there.send({ type: 'refs', heads: { [`m${n}`]: 'x'.repeat(4 * MB) } });
+    for (let i = 0; i < 300 && !pairs[1]!.here.closed; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(pairs[1]!.here.closed).toBe(true);
+    expect(pairs[0]!.here.closed).toBe(false);
+    expect(budget.waiting).toBe(pairs[0]!.here.holding('waiting'));
+    for (const { here, there } of pairs) {
+      here.close();
+      there.close();
+    }
+  }, 30_000);
+});
+
 // 0615: a stranger's frames were parsed as they came, before it said hello, 16 MiB each on each of the 64 links that
 // may wait to be let in; and a frame over 16 MiB (a welcome holding every record) closed the link it went on.
 describe('what a link takes before it is let in, and the most it sends', () => {
@@ -305,6 +408,30 @@ describe('what a link takes before it is let in, and the most it sends', () => {
     expect(said.join('\n')).toMatch(/sent more than 1024 KB before it was let in; closed/);
     y.destroy();
   });
+
+  // 0792 F10: a device joining took without limit from a device it had not let in yet.
+  it('takes a welcome’s worth from a device before a device joining lets it in, and closes one that sends more (0807)', async () => {
+    const [x, y] = duplexPair();
+    const said: string[] = [];
+    const a = raw(x, 1, { beforeLetIn: JOINING_BEFORE_LET_IN, log: (m) => said.push(m) });
+    let got = 0;
+    a.onMessage(() => void got++);
+    const { send } = other(y);
+    // A welcome and its parts (0615), as large as they come at a workspace's limits and more: taken.
+    const part = 8 * 1024 * 1024;
+    const parts = Math.floor(JOINING_BEFORE_LET_IN / part) - 1;
+    for (let i = 0; i < parts; i++) send.send({ type: 'records', records: ['x'.repeat(part - 64)] });
+    for (let i = 0; i < 500 && got < parts; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got).toBe(parts);
+    expect(a.closed).toBe(false);
+    // Past what a join takes: closed, what is past it not parsed.
+    for (let i = 0; i < 3; i++) send.send({ type: 'records', records: ['y'.repeat(part - 64)] });
+    for (let i = 0; i < 500 && !a.closed; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(a.closed).toBe(true);
+    expect(got).toBeLessThan(parts + 3);
+    expect(said.join('\n')).toMatch(/before it was let in; closed/);
+    y.destroy();
+  }, 30_000);
 
   it('takes as much as it is sent from a device let in, or shown to know the workspace’s secret', async () => {
     for (const how of ['accepted', 'belongs'] as const) {

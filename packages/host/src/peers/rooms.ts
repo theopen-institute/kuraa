@@ -42,20 +42,22 @@
 // document (0066: the workspace's write rules; everyone, where there are none),
 // and sends its own to every device in the session, so all can read along. An
 // edit passed on from another device says whose it is (`origin`, the device it
-// was made on): taken only if both that device's person and the one passing it
-// on may change the document, and passed on only where this device's would.
-// Who edited is credited as the devices' records say, not as a message says;
-// and a device sets where people are (awareness) only for those it brought.
-import { randomBytes } from '../crypto.js';
+// was made on), and is signed by it (0807): taken only if the signature holds
+// and both that device's person and the one passing it on may change the
+// document, and passed on as it came, once, only where this device takes it. A
+// sync's changes are passed on as a sync's, judged as from the device passing
+// them on. Who edited is credited as the devices' records say, not as a message
+// says; and a device sets where people are (awareness) only for those it brought.
+import { hashing, randomBytes } from '../crypto.js';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { covers, type PresenceUser } from '@kuraa-writer/session/server';
 import type { Host, RoomView } from '../host.js';
 import { first, holderAmong, readView, together, VIEW_MOST, type View } from './leadership.js';
 import { commitSigner } from '../signing.js';
-import { roomLeadText, roomPassText } from '@kuraa-writer/kernel/signed';
+import { roomEditText, roomLeadText, roomPassText } from '@kuraa-writer/kernel/signed';
 import { sign } from './records.js';
-import { verifyHex } from './keyKinds.js';
+import { verifyBy, verifyHex } from './keyKinds.js';
 import { ROOM_PROTOCOL, type PeerLink } from './link.js';
 import { isHexKey } from './shapes.js';
 import type { PeerNode } from './node.js';
@@ -67,7 +69,15 @@ type RoomMessage =
   /** In this session (and, `was`: gone on from that one, its holder gone). */
   | { type: 'room'; op: 'open'; key: string; session: string; sv: Bytes; base?: string | null; people?: PresenceUser[]; was?: string; leader?: string | null }
   | { type: 'room'; op: 'sync'; key: string; session: string; sv: Bytes; update: Bytes; base?: string | null; people?: PresenceUser[]; leader?: string | null }
-  | { type: 'room'; op: 'update'; key: string; update: Bytes; by?: PresenceUser | null; /** The device the edit was made on, where it was passed on. */ origin?: string }
+  | {
+    type: 'room'; op: 'update'; key: string; update: Bytes; by?: PresenceUser | null;
+    /** The device the edit was made on, where it was passed on. */
+    origin?: string;
+    /** Its signature by the device it was made on (0807: roomEditText). */
+    sig?: Uint8Array;
+    /** A sync's changes passed on (0807): taken as a sync from the device passing them on. */
+    sync?: true;
+  }
   | { type: 'room'; op: 'awareness'; key: string; update: Bytes }
   /** Left its session, having committed what it was to: `base`, for the next to build on (`at`: as in `base`). */
   | { type: 'room'; op: 'close'; key: string; base?: string | null; at?: Bytes }
@@ -169,6 +179,8 @@ const STALL_LEAST_MS = 60_000;
 const CLAIMS_MOST = 8;
 /** How many ids of messages passed on through sessions are remembered, so each is passed on once. */
 const SEEN_MOST = 2048;
+/** How many edits passed on are remembered (by their signatures), so each is passed on once (0807). */
+const EDITS_SEEN_MOST = 4096;
 
 /**
  * The most rooms one device is counted as having open (0136): a room is a document open in someone's app there, so
@@ -212,6 +224,10 @@ function saidBy(link: PeerLink, device: string, sig: unknown, text: () => Buffer
     return false;
   }
 }
+
+/** What a device signs of an edit it made (0807, roomEditText): the workspace, the session, the room's key and the edit, hashed. */
+const editText = (workspace: string, session: string, key: string, update: Uint8Array): Buffer =>
+  Buffer.from(roomEditText(workspace, session, hashing('sha256').update(key).digest('hex'), hashing('sha256').update(update).digest('hex')));
 
 /** What the relay is told an edit came through (applyPeerUpdate's `peer`): the device passing it on, and the one it was made on. */
 const through = (link: string, origin: string) => (origin === link ? link : `${link}>${origin}`);
@@ -265,6 +281,10 @@ export class Rooms {
   private readonly settled = new Map<string, number>();
   /** Ids of messages passed on through sessions, oldest first: each is passed on once. */
   private readonly seen = new Set<string>();
+  /** The signatures of edits taken or made here, oldest first: each is passed on once (0807). */
+  private readonly editsSeen = new Set<string>();
+  /** Why this device's edits could not be signed, said once (0807). */
+  private unsigned = false;
   private closed = false;
 
   constructor(private readonly host: Host, private readonly node: PeerNode) {
@@ -272,18 +292,21 @@ export class Rooms {
     this.stops.push(relay.onUpdate((name, update, source) => {
       const room = host.roomView(name);
       if (!room?.session) return;
-      const by = source.from === 'host' ? null : source.user;
-      // Made here, or passed on from the device it was made on (through): passed on only where this device takes it.
-      const [via, origin] = source.from === 'peer' ? source.peer.split('>') as [string, string?] : [null, undefined];
-      const from = origin ?? via ?? this.node.myKey;
-      // (Where features keep state in rooms, what was taken from another device was judged as it came: takes.)
-      if (via && !this.node.mayWrite(from, room.path) && !this.host.features.keepsRoomState()) return;
       // Something more the holder is to commit (0246).
       this.owes(room.key);
-      for (const link of this.peersIn(room)) {
-        if (link.key === via || link.key === from) continue;
-        this.send(link, { type: 'room', op: 'update', key: room.key, update, by, ...(from !== this.node.myKey ? { origin: from } : {}) });
+      // An edit from another device: passed on as it came, signed by the device it was made on (handle, `update`).
+      if (source.from === 'peer' && !source.sync) return;
+      // A sync's changes (taken as it came: takes): passed on as a sync's, from this device, where they change the room.
+      if (source.from === 'peer') {
+        const via = source.peer.split('>')[0];
+        for (const link of this.peersIn(room)) if (link.key !== via) this.send(link, { type: 'room', op: 'update', key: room.key, update, sync: true });
+        return;
       }
+      // Made here: signed, so that every device it reaches through others takes it as this one's (0807).
+      const by = source.from === 'host' ? null : source.user;
+      const signed = this.signEdit(room.session, room.key, update);
+      if (signed) this.editSeen(signed.sig.toString('hex'));
+      for (const link of this.peersIn(room)) this.send(link, { type: 'room', op: 'update', key: room.key, update, by, ...signed });
     }));
     this.stops.push(relay.onAwareness((name, update, peer) => {
       const room = host.roomView(name);
@@ -302,6 +325,34 @@ export class Rooms {
     this.seen.add(id);
     if (this.seen.size > SEEN_MOST) this.seen.delete(this.seen.values().next().value!);
     return true;
+  }
+
+  /** Whether an edit (by its signature) is new here: remembered (the last EDITS_SEEN_MOST), so it is taken and passed on once. */
+  private editSeen(sig: string): boolean {
+    if (this.editsSeen.has(sig)) return false;
+    this.editsSeen.add(sig);
+    if (this.editsSeen.size > EDITS_SEEN_MOST) this.editsSeen.delete(this.editsSeen.values().next().value!);
+    return true;
+  }
+
+  /**
+   * An edit made here, signed by this device (0807), so that a device it reaches through others takes it as its. None
+   * where the signer will not: sent unsigned, it is taken only by the devices linked to this one, and passed on by them
+   * as a sync's changes.
+   */
+  private signEdit(session: string, key: string, update: Uint8Array): { sig: Buffer } | null {
+    try {
+      return { sig: Buffer.from(sign(editText(this.node.ws.id, session, key, update), this.node.key, 'device'), 'hex') };
+    } catch (e) {
+      if (!this.unsigned) this.log(`this device's edits in rooms could not be signed: ${(e as Error).message}`);
+      this.unsigned = true;
+      return null;
+    }
+  }
+
+  /** Whether an edit is signed by the device it says it was made on (0807), in this session of this room. */
+  private signedBy(device: string, session: string, key: string, update: Uint8Array, sig: unknown): boolean {
+    return sig instanceof Uint8Array && verifyBy(device, editText(this.node.ws.id, session, key, update), sig);
   }
 
   /**
@@ -1129,12 +1180,33 @@ export class Rooms {
         return;
       }
       case 'update': {
-        // Only from a device whose person may change the document (0066), made on one whose person may too: any other's
-        // edits are not taken, whoever passes them on. Only from a device in this session: two sessions never combine (0077).
-        const origin = m.origin ?? link.key;
-        if (room && theirs.get(m.key)?.session === room.session && this.takes(room, bytesOf(m.update), link.key, origin)) {
-          relay.applyPeerUpdate(room.name, bytesOf(m.update), through(link.key, origin), this.credit(origin, m.by));
+        // Only from a device in this session: two sessions never combine (0077).
+        if (!room?.session || theirs.get(m.key)?.session !== room.session) return;
+        const update = bytesOf(m.update);
+        // A sync's changes passed on: judged as a sync from the device passing them on, whole from one that may change
+        // the document, never written as anyone's own (host.ts, onFeatureChange), crediting no one (0807).
+        if (m.sync) {
+          if (this.takes(room, update, link.key, null)) relay.applyPeerUpdate(room.name, update, link.key, null, { sync: true });
+          return;
         }
+        // Only from a device whose person may change the document (0066), made on one whose person may too: any other's
+        // edits are not taken, whoever passes them on. Made on another than the device passing it on: only as signed by
+        // it (0807), so no device passes its own edits, or a person's notes, on as another's.
+        const origin = m.origin ?? link.key;
+        const signed = this.signedBy(origin, room.session, room.key, update, m.sig);
+        if (origin !== link.key && !signed) {
+          this.log(`${room.path}: an edit said to be made on ${origin.slice(0, 8)}, not signed by it, from ${link.remote}: not taken`);
+          return;
+        }
+        const sig = signed ? Buffer.from(m.sig!).toString('hex') : null;
+        if (sig && this.editsSeen.has(sig)) return;
+        if (!this.takes(room, update, link.key, origin)) return;
+        if (sig) this.editSeen(sig);
+        relay.applyPeerUpdate(room.name, update, through(link.key, origin), this.credit(origin, m.by));
+        // Passed on as it came, its signature with it, to the others of the session (none to the device it was made on);
+        // unsigned (its device could sign none), as a sync's changes, which no device takes as anyone's own.
+        const on: RoomMessage = sig ? { type: 'room', op: 'update', key: room.key, update, by: m.by ?? null, origin, sig: m.sig } : { type: 'room', op: 'update', key: room.key, update, sync: true };
+        for (const other of this.peersIn(room)) if (other !== link && other.key !== origin) this.send(other, on);
         return;
       }
       case 'awareness': {

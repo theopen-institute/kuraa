@@ -17,7 +17,7 @@ import { HttpError } from './base/errors.js';
 import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
-import { HUB_DEVICE, HUB_PEOPLE, HUB_WORKSPACES, type CoreRoute } from '@kuraa-writer/core-routes';
+import { HUB_DEVICE, HUB_PEOPLE, HUB_SETTINGS, HUB_WORKSPACES, type CoreRoute } from '@kuraa-writer/core-routes';
 import { dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, sendError, SENT, serve, tokenOf, withStatus, type Asked, type CoreAnswer, type RouteIn, type ServedIn } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
@@ -429,9 +429,9 @@ const ownerRoutes: HubRoute[] = [
     return withStatus(201, { workspace: own.shown(added), ...(yours ? { yours: true as const } : {}) });
   }),
   served(HUB_WORKSPACES.folders, 'owner', async ({ parts, q }) => parts.places.folders(q.get('path'), q.get('hidden') === '1')),
-  route('GET', '/hub/api/settings', 'owner', async ({ parts, res }) => send(res, 200, await parts.preferences.settingsView())),
-  route('GET', '/hub/api/acknowledgments', 'token', async ({ parts, res }) => send(res, 200, { acknowledgments: await parts.components.acknowledgments() })),
-  route('PUT', '/hub/api/settings', 'owner', { body: { max: PART_BODY } }, async ({ parts, req, res }) => send(res, 200, await parts.preferences.saveSettings(await readBody(req)))),
+  served(HUB_SETTINGS.get, 'owner', async ({ parts }) => parts.preferences.settingsView()),
+  served(HUB_SETTINGS.acknowledgments, 'token', async ({ parts }) => ({ acknowledgments: await parts.components.acknowledgments() })),
+  served(HUB_SETTINGS.save, 'owner', { body: { max: PART_BODY } }, async ({ parts, req }) => parts.preferences.saveSettings(await readBody(req))),
   // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them.
   // What an invite link says before anyone joins by it (0073, step 5): who made it, and how its workspace is read
   // (`open`: not sealed, the owner and its servers reading everything). Null where it is no link.
@@ -449,16 +449,16 @@ const ownerRoutes: HubRoute[] = [
   }),
   served(HUB_WORKSPACES.backupOffers, 'owner', async ({ hub }) => ({ offers: await hub.backupOffers() })),
   // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
-  route('POST', '/hub/api/components', 'owner', async ({ parts, req, res }) => send(res, 200, await parts.components.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path))),
-  route('DELETE', /^\/hub\/api\/components\/(.*)$/, 'owner', async ({ parts, res, params }) => {
+  served(HUB_SETTINGS.addComponent, 'owner', async ({ parts, req }) => parts.components.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path)),
+  served(HUB_SETTINGS.removeComponent, 'owner', async ({ parts, params }) => {
     let id: string;
     try {
-      id = decodeURIComponent(params[0]!);
+      id = decodeURIComponent(params.id);
     } catch {
       // Escapes that are not UTF-8 (%E0): no component's id, and the asker's mistake, not the hub's.
       throw new HttpError(400, 'That is not a component’s id');
     }
-    return send(res, 200, await parts.components.removeComponent(id));
+    return parts.components.removeComponent(id);
   }),
 ];
 

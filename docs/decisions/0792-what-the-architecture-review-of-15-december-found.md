@@ -126,7 +126,15 @@ pure moves and narrowed types, behaviour unchanged.
   `PersonStore` owned per hub.
 - **R4. http.ts: the framework apart from the routes.** An `http-core.ts` (`send`, `readChecked`, `requestUrl`,
   `tokenOf`, Context, Route), breaking the 14-file run-time cycle; pairing's Maps (`askings`, `offers`) in an object
-  the hub owns.
+  the hub owns. *Done (http-core): `http-core.ts`, the framework (answers, bodies, tokens, the route table's types and
+  lookup), which imports no route; the page's files served by a `StaticFiles` each server keeps (`static-files.ts`);
+  pairing's offers and waiting requests in `Pairings`, kept by who acts for the person (PersonScope: the hub's, or a host
+  on its own); your identity's routes, its acts and pairing's in `person-routes.ts`, `person-acts.ts` and
+  `pairing-routes.ts`; `YouSource` in a leaf; http.ts and the route modules on the host's ports (HostServed for what
+  http.ts's own routes alone reach), and R1's leftover cycle through host-ports and features broken by a leaf of types
+  (`given-here.ts`). The run-time cycle: 14 files before, none with http.ts now (left: the hub's 4, R5; person.ts's 7,
+  R3). Left in http.ts: the workspace's, runs', files', history's, backups', devices', features' and formats' routes,
+  the request handler and git's backend (1,290 lines from 2,096), each family a clean move when wanted.*
 - **R5. The Hub class by what it does.** `hub.ts:533`: 2,555 lines, 204 members, 69 imports. A registry (open, list,
   add, found), joining and copying, servers and giving, device settings and components; the hub-*.ts files given ports
   in place of HubOptions and KeptHost.
@@ -145,4 +153,9 @@ pure moves and narrowed types, behaviour unchanged.
   the formats' `@kuraa-writer/editor` gone. `packages/editor-kit` is in no commit: only the main checkout's untracked
   `node_modules` is left there.*
 - **R8. The page's three hubs.** `HubApi` (89 members, 28 importers, in a 7-file cycle) by area; `useFeatureHost`, one
-  556-line function, by what it hosts; App.vue (99 imports) as ShellState takes over.
+  556-line function, by what it hosts; App.vue (99 imports) as ShellState takes over. *Done in part (client-split):
+  the 7-file type cycle broken (the pairing types and a kept drawing in apiTypes.ts); HubApi its workspaces and five
+  areas (`hub.servers`, `peopleHere`, `thisDevice`, `yourSettings`, `hostSettings`: hubServers.ts and the others), 89
+  members to 23; useFeatureHost's core services (featureCoreHost.ts) and navigation (featureNavigation.ts) out;
+  App.vue's connection-lost banner and host looks as composables taking ShellState. Left: useFeatureHost's search,
+  slots and tabs; more of App.vue, a few composables at a time as chats edit it (0635's list).*

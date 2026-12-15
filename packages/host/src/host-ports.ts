@@ -20,7 +20,6 @@ import type { Runner } from './runner.js';
 import type { DeletedFiles } from './deleted-files.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 import type { WorkspaceIndex } from './workspace-index.js';
-import type { WorkspacesHere } from './workspaces-here.js';
 import type { PersonKeys } from './peers/person.js';
 import type { ChangeFeed } from './changes.js';
 import type { DeviceBudget } from './budget.js';
@@ -29,7 +28,10 @@ import type { Backups } from './backups.js';
 import type { Renders } from './renders.js';
 import type { Drawings } from './drawings.js';
 import type { Downloads } from './downloads.js';
-import type { CredentialStore } from './shared-credentials.js';
+import type { CredentialStore, WorkspacesServed } from './given-here.js';
+import type { ComponentClient, HostLanguage, HostStyle, HostTheme } from './component-packages.js';
+import type { Held } from './selfWrites.js';
+import type { MadeFrom } from './madefrom.js';
 
 export interface HostTimings {
   /** Serialize this long after the last update. */
@@ -76,7 +78,7 @@ export interface PortOptions {
    * The person's workspaces on this device (0629), given to the person parts as `kuraa.workspaces`: a hub that is its
    * person's own gives them, a server's and a server device's none.
    */
-  workspacesHere?: WorkspacesHere;
+  workspacesHere?: WorkspacesServed;
   /**
    * The device's own services for the host's side (0629; platform-kit's `sides`), given to a feature's person part as
    * `ctx.service('platform.<name>')` where its manifest names it: the hub's, its person's alone (their documents given to
@@ -139,6 +141,33 @@ export interface PortOptions {
    * 0417 §4): null where it keeps none. Told as they change through `yourSettingsChanged`.
    */
   yourSettings?: () => Promise<{ features?: { [id: string]: unknown }; personFeatures?: Record<string, boolean>; personFeaturesIn?: Record<string, Record<string, boolean>> } | null>;
+  /** Directory of a built web client to serve at `/`. */
+  staticDir?: string;
+  /**
+   * Themes (0196, step 4): the page's colours and fonts, from components the owner named, checked
+   * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
+   */
+  themes?: HostTheme[];
+  /**
+   * Styles (0212, step 4): CSS from components the owner named, full access, as code is. Offered to everyone using
+   * the host, shown only to those who choose one in Settings › You.
+   */
+  styles?: HostStyle[];
+  /**
+   * Language packs (0269): Kuraa's own English, passed by whoever starts the host (@kuraa-writer/language-en), then those of
+   * components the owner named, checked (languagePackProblem). Offered to everyone using the host, each choosing their
+   * language in Settings › You.
+   */
+  languages?: HostLanguage[];
+  /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
+  clients?: ComponentClient[];
+  /**
+   * Rename this device in every workspace of its hub (0332), where a hub keeps its name: a rename in one workspace's
+   * Devices is the device's. Else this workspace's alone.
+   */
+  renameDevice?: (name: string) => Promise<unknown>;
+  /** What your settings held back of what they commit by themselves (0745: YouKeeper.held), for Settings to say. */
+  settingsHeld?: () => Held[];
 }
 
 /** The workspace and what the host keeps of it. */
@@ -237,6 +266,7 @@ export interface HostFiles {
   replaceFolder(folder: string, files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by: PresenceUser | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   placeNew(paths: readonly string[]): Promise<void>;
+  madeFromZip(made: MadeFrom, name: string): Promise<Buffer>;
   makeFiles<T>(files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T>;
   readonly deleted: DeletedFiles;
   readonly workspaceFiles: WorkspaceFiles;

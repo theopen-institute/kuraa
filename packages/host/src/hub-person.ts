@@ -4,7 +4,8 @@
 // computers (0433, 0454, 0464), and their keys let go of, counted, and signed in with again (0402, step 3).
 import { dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
-import { recoveringHere, WORDS_SHOWN_HERE } from './http.js';
+import { WORDS_SHOWN_HERE } from './pairing-routes.js';
+import { recoveringHere } from './person-acts.js';
 import { recoverIdentity } from './recovery.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
 import { isPairCode } from './peers/words.js';
@@ -21,6 +22,7 @@ import type { KeptHost } from './index.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import type { PersonHere, PersonScope } from './person-scope.js';
+import { Pairings } from './pairings.js';
 import type { SettingsKeys } from './settingsKeys.js';
 import type { ComputersKnown } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
@@ -147,6 +149,7 @@ export class HubPerson {
    * settings' store. Given each workspace's host (HostOptions.person), and your identity's routes on the hub itself.
    */
   readonly personScope: PersonScope = {
+    pairings: new Pairings(),
     personChanged: () => this.personChanged(),
     knownKeys: (id) => this.knownKeys(id),
     keysSeen: (id) => this.keysSeen(id),

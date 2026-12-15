@@ -154,9 +154,15 @@ describe('settings', () => {
     expect(store.current).toMatchObject({ runCode: true, allowNetwork: true, memory: '3g' });
     // Started again without the flags, what was saved applies.
     expect(new SettingsStore(file).current).toMatchObject({ runCode: false, allowNetwork: false, memory: '3g' });
-    // A file that is not JSON is the defaults.
+    // A file that is not JSON is the defaults; saved over, it is set aside first, never written over (0809).
     writeFileSync(file, '{ nope');
-    expect(new SettingsStore(file).current).toEqual(DEFAULT_SETTINGS);
+    const unread = new SettingsStore(file);
+    expect(unread.current).toEqual(DEFAULT_SETTINGS);
+    expect(await unread.save({ ...unread.saved, memory: '2g' })).toBe(true);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ memory: '2g' });
+    const aside = readdirSync(join(file, '..')).filter((f) => f.startsWith('settings.json.unreadable-'));
+    expect(aside).toHaveLength(1);
+    expect(readFileSync(join(file, '..', aside[0]!), 'utf8')).toBe('{ nope');
   });
 
   it('keep packages and tools only in an empty folder, a new one, or one already used for them', async () => {

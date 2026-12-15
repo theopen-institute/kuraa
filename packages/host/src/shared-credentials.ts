@@ -23,25 +23,14 @@
 // Server devices and servers never have the sealing key: what a copy of the store there holds, it cannot read.
 import { HttpError } from './errors.js';
 import type { HostPorts } from './host-ports.js';
+import type { CredentialStore, HeldCredentials as Held } from './given-here.js';
 import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, keptSurely, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 
 /** What the credentials you share need of the host (0792 R1: its port). */
 type SharingHost = Pick<HostPorts, 'features' | 'keys' | 'log' | 'options'>;
 
-/** What your settings' store holds of credentials. */
-interface Held {
-  sealed: Record<string, string>;
-  travel: Record<string, boolean>;
-  /** Those it held once and has taken out. */
-  out?: string[];
-}
-
-/** Your settings' store, as far as credentials go (the hub's YouKeeper). */
-export interface CredentialStore {
-  sealed(): Promise<Held | null>;
-  changeSealed(change: { sealed?: Record<string, string | null>; travel?: Record<string, boolean> }): Promise<void>;
-}
+export type { CredentialStore } from './given-here.js';
 
 /** How a credential stands for sharing, as Settings shows it beside it. */
 export interface Sharing {

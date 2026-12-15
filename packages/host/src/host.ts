@@ -1,6 +1,5 @@
 // The host: relay, bridge, committer and git peer for one workspace.
-import type { Held } from './selfWrites.js';
-import type { ComponentClient, ComponentInfo, HostLanguage, HostStyle, HostTheme } from './component-packages.js';
+import type { ComponentInfo } from './component-packages.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
@@ -19,7 +18,7 @@ import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
 import { BACKUP_TOKENS, featureCredential, onCredentialChanged, onFeatureCredentialChanged, siteSignIn } from './credentialed.js';
-import type { OtherWorkspacesHere } from './other-styles.js';
+import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
@@ -48,7 +47,8 @@ import { WorkspaceIndex } from './workspace-index.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { runProviders, type RunProviders } from './run-providers.js';
-import { createRequestHandler, sameToken, send } from './http.js';
+import { createRequestHandler, type HostServed } from './http.js';
+import { sameToken, send } from './http-core.js';
 import { hostScope, type PersonScope } from './person-scope.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { describeOutcome, mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
@@ -166,8 +166,6 @@ export interface HostOptions extends PortOptions {
    * workspace, whose listeners decide what becomes a notification. Default: none told.
    */
   notice?: (event: HostNoticeEvent) => void;
-  /** Directory of a built web client to serve at `/`. */
-  staticDir?: string;
   identity?: { name: string; email: string };
   /**
    * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF), every one of
@@ -214,28 +212,10 @@ export interface HostOptions extends PortOptions {
    * the translations that serve them (the kits' tables, `CORE_POINTS`, where unsaid). A test gives a point of its own.
    */
   points?: PointsServed;
-  /**
-   * Themes (0196, step 4): the page's colours and fonts, from components the owner named, checked
-   * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
-   */
-  themes?: HostTheme[];
-  /**
-   * Styles (0212, step 4): CSS from components the owner named, full access, as code is. Offered to everyone using
-   * the host, shown only to those who choose one in Settings › You.
-   */
-  styles?: HostStyle[];
-  /**
-   * Language packs (0269): Kuraa's own English, passed by whoever starts the host (@kuraa-writer/language-en), then those of
-   * components the owner named, checked (languagePackProblem). Offered to everyone using the host, each choosing their
-   * language in Settings › You.
-   */
-  languages?: HostLanguage[];
   /** Export styles the components named bring (0471, step 4), offered to host parts (WorkspaceContext.exportStyles). */
   exportStyles?: BroughtExportStyle[];
   /** The export styles of the person's other workspaces on this computer (0471, step 4): a hub's own gives them, a server's none. */
   otherStyles?: OtherWorkspacesHere;
-  /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
-  clients?: ComponentClient[];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
   components?: ComponentInfo[];
   /** If the folder is not a git repository, make it one (committing what is in it) instead of failing. */
@@ -270,13 +250,6 @@ export interface HostOptions extends PortOptions {
    * your settings' store. Absent: this host alone, in its own workspace (hostScope).
    */
   person?: PersonScope;
-  /**
-   * Rename this device in every workspace of its hub (0332), where a hub keeps its name: a rename in one workspace's
-   * Devices is the device's. Else this workspace's alone.
-   */
-  renameDevice?: (name: string) => Promise<unknown>;
-  /** What your settings held back of what they commit by themselves (0745: YouKeeper.held), for Settings to say. */
-  settingsHeld?: () => Held[];
   timings?: Partial<HostTimings>;
   log?: (msg: string) => void;
 }
@@ -284,7 +257,7 @@ export interface HostOptions extends PortOptions {
 
 export const DEFAULT_TIMINGS: HostTimings = { flushMs: 2000, outsideCommitMs: 2000, idleCommitMs: 30_000, maxCommitMs: 300_000, dropMs: 15 * 60_000, rejoinMs: 5000, onlineMs: 5_000, onlineSyncMs: 5 * 60_000, gitPollMs: 1000 };
 
-export class Host implements HostPorts {
+export class Host implements HostPorts, HostServed {
   /** The document types this host has, every one on (0201). */
   readonly registry = new TypeRegistry();
   /** Every document type this host has. */
@@ -840,6 +813,14 @@ export class Host implements HostPorts {
     }, { host: this.options.host ?? '127.0.0.1', port: this.options.port ?? 0 });
     // A hub's workspace listens on no port: the hub hands it what is asked of it (answer, take; 0497).
     if (this.options.listens !== false) this.address = await this.relay.listen();
+    // Each edit a room this device writes takes in, on the disk as it comes until the file holds it (0809): begun by an
+    // edit (a person's, or another device's), never by the host's own seeding; then every update, the host's too.
+    this.relay.onUpdate((room, update, source) => {
+      const rec = this.desk.records.named(room);
+      if (!rec || !leads(rec) || this.closed) return;
+      const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit };
+      this.desk.roomCache.journal.took(head, update, () => this.relay.diff(room, new Uint8Array()), source.from !== 'host');
+    });
     // What this host's person does in rooms (0082): their own clients' changes, their devices' edits, and their seeding, never a sync's.
     this.relay.onFeatureChange((room, id, person, keys, source) => {
       const rec = this.desk.records.named(room);
@@ -975,6 +956,8 @@ export class Host implements HostPorts {
       }
     }).catch(() => undefined);
     await parts.time('its pages', this.relay.close());
+    // Every edit taken in, on the disk (0809).
+    await this.desk.roomCache.journal.close();
     for (const rec of this.desk.records.values()) clearTimers(rec);
     forgetLinkedDocuments(this.workspaceFiles);
     this.git.close();

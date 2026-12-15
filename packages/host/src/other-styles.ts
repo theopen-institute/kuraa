@@ -4,7 +4,7 @@
 // working files. Only a hub that is the person's own gives them (a server's workspaces are other people's). Your own
 // styles (step 5) are read the same way from your settings' store, whose `styles/` holds them.
 
-import type { OtherWorkspaceFiles, OtherWorkspaces, OtherWorkspaceStyle, OtherWorkspaceStyleFiles } from '@kuraa-writer/host-kit';
+import type { OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles } from '@kuraa-writer/host-kit';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { HttpError } from './errors.js';
@@ -12,6 +12,7 @@ import { readPlain } from './feature-disk.js';
 import type { HostPorts } from './host-ports.js';
 import { workspaceKey, workspaceKeys } from './imports.js';
 import type { WorkspacesHere } from './workspaces-here.js';
+import type { OtherWorkspacesHere } from './given-here.js';
 
 /** What another workspace's styles are read from, and yours kept in (0792 R1: its port). */
 type StylesHost = Pick<HostPorts, 'dir' | 'features' | 'git' | 'refFor' | 'replaceFolder' | 'resolvePath'>;
@@ -89,9 +90,6 @@ export async function removeYourStyle(host: StylesHost, id: string): Promise<boo
   await host.replaceFolder(`${YOUR_STYLES}/${id}`, [], { message: `Remove the style ${id} from yours`, by: null });
   return true;
 }
-
-/** What the hub gives a workspace's host parts of its others: `ownFiles` by the feature asking (each part's context names its own). */
-export type OtherWorkspacesHere = Omit<OtherWorkspaces, 'ownFiles'> & { ownFiles(feature: string): Promise<OtherWorkspaceFiles[]> };
 
 /** Files that make no sense to read whole as a part's declared file: larger than this, left out. */
 const MOST_OWN_FILE = 8 * 1024 * 1024;

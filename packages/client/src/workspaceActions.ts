@@ -2,22 +2,22 @@
 // added or taken off the list, one kept in a cloud service's folder moved out of it (0103), the open one renamed for
 // everyone (0061), and people invited to it.
 import { shallowRef, watch, type Ref } from 'vue';
-import type { CopiedFolder, HostApi, HubApi, HubWorkspace, NotRepository, WorkspaceInfo, YourWorkspace } from './api.js';
+import type { CopiedFolder, HubWorkspace, NotRepository, YourWorkspace } from './api.js';
 import { askChoice, askConfirm, askConfirmChecked, askTell, askText } from './ask.js';
 import type { PutAway } from './hubApi.js';
-import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
+import { useShellState } from './shellState.js';
 import { S } from './strings.js';
-import type { Notice } from './types.js';
 
+/**
+ * The window's shared state (0635) gives the rest: the hub and the open workspace's host, whether it is open, the
+ * workspace as its host says it, your settings, what went wrong, the note and saying a failure, the file list asked
+ * again.
+ */
 export interface WorkspaceActionsContext {
-  hubApi: Readonly<Ref<HubApi>>;
-  api: Readonly<Ref<HostApi>>;
-  /** The host's workspaces (null before it has answered), the one chosen, and whether it is open. */
-  /** The host's workspaces: one taken off the list is left out at once (removeWorkspace), before the host answers. */
+  /** The host's workspaces (null before it has answered) and the one chosen, changed here: one taken off the list is left out at once (removeWorkspace), before the host answers. */
   hub: Ref<HubWorkspace[] | null>;
   chosen: Ref<string | null>;
-  ready: Readonly<Ref<boolean>>;
   canAdd: Readonly<Ref<boolean>>;
   canOpenFolder: Readonly<Ref<boolean>>;
   /** Why the owner's features are not available here, if they are not. */
@@ -28,13 +28,7 @@ export interface WorkspaceActionsContext {
   loadHub: (choose?: string) => Promise<void>;
   /** Work that adds a workspace, awaited while the host's list is read every second, so it shows as it begins. */
   whileUnderWay: <T>(work: Promise<T>) => Promise<T>;
-  /** The open workspace, as its host says it. */
-  workspace: () => WorkspaceInfo | null;
-  settings: () => Settings;
   shell: () => Shell;
-  error: Ref<unknown>;
-  notice: Ref<Notice | null>;
-  fail: (e: unknown) => void;
   /** The open workspace's file closed and its files forgotten, before another is opened. */
   /** `carry`: the source shown from one of yours taken into the next workspace's panes (0605). */
   leaveWorkspace: (o?: { carry?: boolean }) => void;
@@ -43,12 +37,13 @@ export interface WorkspaceActionsContext {
   inviting: Ref<{ syncing: boolean } | null>;
   /** Claim ownership… open on a workspace of the hub's (0753), by its id and name: Open a folder… opens a copy to claim. */
   claiming: Ref<{ id: string; name: string } | null>;
-  refreshTree: () => Promise<void>;
   historyKey: Ref<number>;
 }
 
 export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
-  const { hubApi, api, hub, chosen, ready, canAdd, workspacesFolder, notice, fail, leaveWorkspace } = ctx;
+  const state = useShellState();
+  const { hubApi, api, ready, notice, fail } = state;
+  const { hub, chosen, canAdd, workspacesFolder, leaveWorkspace } = ctx;
 
   async function invite() {
     let syncing = false;
@@ -68,12 +63,12 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (w?.error) {
       // Last opened by a newer Kuraa (0644): nothing is wrong with it, so it is said so, never offered to be taken off.
       if (w.newer) {
-        ctx.error.value = S.app.newerSaid;
+        state.error.value = S.app.newerSaid;
         return;
       }
       // It cannot be chosen, so this is the place to take it off the list (where the host allows it).
       if (!canAdd.value) {
-        ctx.error.value = S.app.cannotOpenWorkspace(w.name, w.error);
+        state.error.value = S.app.cannotOpenWorkspace(w.name, w.error);
         return;
       }
       // Its folder gone (0700 step 3): asked where it went, before it is taken off.
@@ -323,21 +318,21 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
 
   /** Rename the workspace, for everyone in it (0061): the host commits its new name, which syncs to every device. */
   async function renameWorkspace() {
-    const was = ctx.workspace()?.name ?? '';
+    const was = state.workspace.value?.name ?? '';
     const name = (await askText(S.workspaceName.prompt, was, S.workspaceName.rename))?.replace(/\s+/g, ' ').trim();
     if (!name || name === was) return;
     try {
-      const settings = ctx.settings();
+      const settings = state.settings.value;
       const now = await api.value.renameWorkspace(name, { name: settings.name, email: settings.email });
       notice.value = { kind: 'info', text: S.workspaceName.renamed(now) };
-      await ctx.refreshTree();
+      await state.refreshTree();
       ctx.historyKey.value++;
     } catch (e) {
       fail(e);
     }
   }
   // The workspace renamed (here, or on another device: 0061): the list of workspaces says so too.
-  watch(() => ctx.workspace()?.name, (now, was) => {
+  watch(() => state.workspace.value?.name, (now, was) => {
     if (now && was && now !== was) void ctx.loadHub();
   });
 
@@ -346,7 +341,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
    * dialog, a phone's share sheet, a browser's downloads), once they are told what it holds and what it does not.
    */
   async function sendCopy() {
-    const w = ctx.workspace();
+    const w = state.workspace.value;
     if (!w) return;
     if (!(await askConfirm(S.menu.sendCopyAsk(w.name), S.menu.sendCopySave))) return;
     try {

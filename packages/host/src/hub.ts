@@ -1435,19 +1435,14 @@ export class Hub implements HubServed {
     return this.nodes.serversLeftBehind(release);
   }
 
-  /** Whether any workspace this hub holds has blocked a signing key (a drop, 0072). */
-  keyDropped(key: string): Promise<boolean> {
-    return this.nodes.keyDropped(key);
+  /** Why each of these signing keys no longer signs for its person, if it does not: dropped, revoked or left out (0072, 0433, 0709; hub-nodes.ts). */
+  keysEnded(asked: readonly { person: string; key: string }[]): Promise<('dropped' | 'revoked' | 'left out' | null)[]> {
+    return this.nodes.keysEnded(asked);
   }
 
   /** Whether a signing key is no longer its person's in a workspace here: revoked (0433), or left out (0453). */
   keyRevoked(key: string): Promise<boolean> {
     return this.nodes.keyRevoked(key);
-  }
-
-  /** Whether a person's identity no longer keeps a signing key it vouched for, in a workspace here (0709). */
-  keyLeftOut(person: string, key: string): Promise<boolean> {
-    return this.nodes.keyLeftOut(person, key);
   }
 
   /** A workspace this hub holds, by its own id, as its device here knows it (0170), for a server device to copy. */

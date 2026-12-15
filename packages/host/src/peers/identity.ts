@@ -70,6 +70,9 @@ export interface Sealing {
   backupXwing: string | null;
 }
 
+/** The most people whose dropped keys are kept worked out at once (droppedKeys): past it, worked out again. */
+const DROPPED_MEMO_MOST = 1000;
+
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
   private readonly serial = serialQueue();
@@ -756,8 +759,17 @@ export class Identity {
    */
   async cutKeys(): Promise<Map<string, Cut>> {
     const list = await this.records();
-    return cutKeysOf(list, this.identities(list), await this.who(list), await this.policy(list));
+    const ids = this.identities(list);
+    const w = await this.who(list);
+    const policy = await this.policy(list);
+    // Worked out once for the same records and policy (0831 R3: a server asks it of every workspace each minute); a copy
+    // handed out, as each caller had its own.
+    const key = this.listKey(list);
+    if (this.cutMemo?.key !== key || this.cutMemo.policy !== policy) this.cutMemo = { key, policy, value: cutKeysOf(list, ids, w, policy) };
+    return new Map(this.cutMemo.value);
   }
+
+  private cutMemo: { key: string; policy: Policy; value: Map<string, Cut> } | null = null;
 
   /**
    * Signing keys an identity vouched for here whose vouches no longer count (dropped when it was recovered): to revoke,
@@ -768,9 +780,19 @@ export class Identity {
     const list = await this.records();
     if (this.identities(list).get(person)?.disputed) return [];
     const counting = (await this.who(list)).personOf;
-    const revoked = new Set(list.filter((r) => r.kind === 'revoke-key' && r.person === person).map((r) => r.subject));
-    return [...new Set(list.filter((r) => r.kind === 'vouch' && r.person === person && !counting.has(r.subject) && !revoked.has(r.subject)).map((r) => r.subject))];
+    // Worked out once for each person for the same records (0831 R3: a server asks it of every workspace each minute).
+    const key = this.listKey(list);
+    if (this.droppedMemo?.key !== key || this.droppedMemo.value.size >= DROPPED_MEMO_MOST) this.droppedMemo = { key, value: new Map() };
+    let dropped = this.droppedMemo.value.get(person);
+    if (!dropped) {
+      const revoked = new Set(list.filter((r) => r.kind === 'revoke-key' && r.person === person).map((r) => r.subject));
+      dropped = [...new Set(list.filter((r) => r.kind === 'vouch' && r.person === person && !counting.has(r.subject) && !revoked.has(r.subject)).map((r) => r.subject))];
+      this.droppedMemo.value.set(person, dropped);
+    }
+    return [...dropped];
   }
+
+  private droppedMemo: { key: string; value: Map<string, string[]> } | null = null;
 
   // The policy (policy.ts, 0066) -----------------------------------------------
 

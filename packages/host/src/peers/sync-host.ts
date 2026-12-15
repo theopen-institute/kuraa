@@ -11,6 +11,7 @@ import type { Runner } from '../runner.js';
 import type { Spaces } from '../spaces.js';
 import type { Turn } from '../base/serial.js';
 import type { GateResult } from './gate.js';
+import type { PastVersionsFacts, PastVersionsSetting } from './letGo.js';
 import type { PersonKeys } from './person.js';
 import type { MemberRecord } from './records.js';
 import type { Asker, RenderAnswer, RenderAsk, WorkAnswer, WorkRun } from './work.js';
@@ -73,6 +74,10 @@ export interface SyncHost {
   broadcastPath(path: string, message: RoomMessage): void;
   /** What this device saves (0389). */
   readonly budget: Pick<DeviceBudget, 'budget' | 'onBudget'>;
+  /** The device's own state (device.ts, 0831 R7): where its node notes past versions' facts for Health. None: noted nowhere. */
+  readonly device?: { readonly pastVersions: PastVersionsFacts };
+  /** The device's setting for past versions (0756), as its hub keeps it for its person: its node follows it. None: kept. */
+  readonly pastVersions?: PastVersionsSetting;
 
   /** Its runner, where it runs anything (0368). */
   readonly runner?: SyncRunner;

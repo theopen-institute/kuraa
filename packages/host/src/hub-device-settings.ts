@@ -13,7 +13,7 @@ import type { SerialQueue } from './base/serial.js';
 import type { HubOptions } from './hub-types.js';
 import type { KeptHost } from './host-start.js';
 import type { YouKeeper } from './youStore.js';
-import { letGoListFor, openedListFor, setPastVersionsFetched } from './peers/letGo.js';
+import { letGoListFor, openedListFor, PastVersionsSetting } from './peers/letGo.js';
 
 /** Past versions of large files on this device (0756), as Settings › Host shows them. */
 export interface PastVersions {
@@ -43,8 +43,15 @@ export interface DeviceSettingsPort {
 }
 
 export class DeviceSettings {
+  /**
+   * Past versions fetched when opened or kept (0756), as its person chose: given to every workspace's host and node of
+   * the hub, and to those joining or copying, which follow it as it changes. The hub's own, never the process's: where
+   * one process holds the hubs of several people (0479), each one's choice holds for their workspaces alone.
+   */
+  readonly pastVersionsSetting: PastVersionsSetting;
+
   constructor(private readonly p: DeviceSettingsPort) {
-    setPastVersionsFetched(this.fetched());
+    this.pastVersionsSetting = new PastVersionsSetting(this.fetched());
   }
 
   /** The device's mode (0073, step 6): current content where its person chose it; else, as unset, full history (0756). */
@@ -71,7 +78,7 @@ export class DeviceSettings {
     if (!parsed.success) throw new HttpError(400, 'Past versions are fetched when opened (true) or kept on this device (false).');
     const store = this.p.o.settings;
     await this.p.serial(() => store.save({ ...store.saved, pastVersions: parsed.data.fetched ? 'fetched' : 'kept' }));
-    setPastVersionsFetched(parsed.data.fetched);
+    this.pastVersionsSetting.set(parsed.data.fetched);
     return this.pastVersions();
   }
 
@@ -131,7 +138,7 @@ export class DeviceSettings {
     if (!parsed.success) throw new HttpError(400, 'Save battery and Save data are each system, always or never.');
     const store = this.p.o.settings;
     await this.p.serial(() => store.save({ ...store.saved, ...parsed.data }));
-    this.p.budget.setChoices(this.saveChoices());
+    this.p.budget.setChoices(this.saveChoices(), this);
     return this.saveChoices();
   }
 

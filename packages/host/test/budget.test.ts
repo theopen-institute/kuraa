@@ -23,6 +23,23 @@ describe("the host's budget (0389)", () => {
     ]);
   });
 
+  it('makes the choices of everyone who shares it one, the most saving of each, and lets go of one as asked (0831)', () => {
+    const b = new DeviceBudget();
+    const ada = {};
+    const bea = {};
+    expect(b.choices()).toEqual({ saveBattery: 'system', saveData: 'system' });
+    b.setChoices({ saveBattery: 'never', saveData: 'never' }, ada);
+    b.setChoices({ saveBattery: 'system', saveData: 'never' }, bea);
+    expect(b.choices()).toEqual({ saveBattery: 'system', saveData: 'never' });
+    b.setChoices({ saveBattery: 'never', saveData: 'always' }, ada);
+    expect(b.choices()).toEqual({ saveBattery: 'system', saveData: 'always' });
+    b.setFacts({ lowPower: true });
+    expect(b.budget()).toEqual({ battery: 'save', data: 'save', online: true });
+    b.dropChoices(ada);
+    expect(b.choices()).toEqual({ saveBattery: 'system', saveData: 'never' });
+    expect(b.budget()).toEqual({ battery: 'save', data: 'spend', online: true });
+  });
+
   it('paces what it does at the pace it reads each time, not at all while it says none, and anew when asked', () => {
     vi.useFakeTimers();
     let ms: number | null = 1000;

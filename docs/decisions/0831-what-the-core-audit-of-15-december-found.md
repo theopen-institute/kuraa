@@ -167,6 +167,11 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
 
 - **B4. The server's metrics answered 200 and nothing when they could not be made** (`hub-server.ts`: the head sent
   before `metrics()` was awaited). Made first, then sent. *Done (metrics-order).*
+- **B5. The save choices were the last person's** (found by L5): under a device's app every person's hub shares one
+  budget (`deviceEntry.ts`), and each hub set its own person's Save battery and Save data on it as it started and as they
+  changed, so with two people signed in the last one set held for both. Each hub's choices are kept apart on the budget
+  and made one, the most saving of each (always, then as the system asks, then never: owner, 2026-12-15), and let go of
+  as the hub closes. *Done (save-choices).*
 
 ## Not decided
 
@@ -192,8 +197,12 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
 - R6: `HubOptions` split by kind (the app's, the server's, a server device's). *Done (worktree-hub-options): `HubCommonOptions`, and one kind's alone: `AppHubOptions`, `ServerHubOptions` (`server`), `ServerDeviceHubOptions` (`owner: false`); `HubProfile` said from `hubKind`.*
 - R7: letGo's device setting (past versions fetched when opened) and its health facts in the `Device`. With it: the
   setting is the process's (`setPastVersionsFetched`, peers/letGo.ts), set by each hub as it starts and changes it, so
-  where one process holds the hubs of several people, the last set wins for all.
-- R10c: `HubOwn`'s six forwards to `HubPerson` (your identity's routes) as a part of the hub of their own.
+  where one process holds the hubs of several people, the last set wins for all. *Done (worktree-device-letgo): the
+  health facts (what whole copies answered, what could not come back) the `Device`'s (`PastVersionsFacts`), noted by
+  each workspace's node and read by its Health; the setting an object (`PastVersionsSetting`) each hub's own, made from
+  its person's settings, given to its workspaces' hosts and nodes, those joining or copying and your settings' host,
+  not the `Device`'s, which every person's hub on the device shares; a test with two people's hubs in one process.*
+- R10c: `HubOwn`'s six forwards to `HubPerson` (your identity's routes) as a part of the hub of their own. *Done (worktree-hub-person): `HubParts.person`, the view of `HubPerson` your identity's routes call; `HubOwn` keeps none of them.*
 - R10e: the core's routes still written out (your identity, accounts, pairing, credentials, tools, renders, features,
   outside links, drawings, themes, styles, languages, companions; the hub's and the formats'), declared in
   `@kuraa-writer/core-routes` with `apiTypes.ts`'s types for them; then one error shape (`ApiError`, `RouteError`).

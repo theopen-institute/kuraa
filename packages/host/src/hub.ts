@@ -254,7 +254,7 @@ export class Hub implements HubServed, HubParts {
     });
     this.joining = new HubJoins({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
-      root: () => this.root, you: () => this.you, yours: () => this.yours,
+      root: () => this.root, you: () => this.you, yours: () => this.yours, pastVersions: () => this.device.pastVersionsSetting,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
       add: (e, joined) => this.add(e, joined), whenOpen: (id) => this.whenOpen(id), remove: (id) => this.remove(id), peerOptions: () => this.peerOptions(),
       joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, openYours: (workspace) => this.yourWorkspaces.openYours(workspace), log: (m) => this.log(m),
@@ -308,7 +308,8 @@ export class Hub implements HubServed, HubParts {
       list: () => this.list(), runsHere: (id) => this.device.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
     });
     this.notices = this.services.notices;
-    this.budget.setChoices(this.device.saveChoices());
+    // This person's choices, kept apart from other people's hubs' on the device's one budget (0831).
+    this.budget.setChoices(this.device.saveChoices(), this.device);
     // Said in the log as it changes: what the host does on its own is paced by it. Let go of as the hub closes: under a
     // device's app the budget is every person's hub's (deviceEntry.ts), and outlives this one (0831 B1).
     this.stopBudgetWatch = this.budget.onBudget((b) => {
@@ -345,8 +346,8 @@ export class Hub implements HubServed, HubParts {
   /** What it hands its workspaces' hosts (hub-pass.ts): requests and WebSockets, in this process. */
   private readonly passing: HubPass;
 
-  /** Its person across their workspaces (hub-person.ts): PersonScope, their identity named, their keys. */
-  private readonly person: HubPerson;
+  /** Its person across their workspaces (hub-person.ts): PersonScope, their identity named, their keys; your identity's routes'. */
+  readonly person: HubPerson;
 
   /** The components it has (hub-components.ts): what runs code here, adding and taking them out, those an author is making; the routes'. */
   readonly components: HubComponents;
@@ -519,7 +520,7 @@ export class Hub implements HubServed, HubParts {
       // as you confirm in your browser (0467).
       this.you = new YouKeeper({
         // What a page changes in them signed by this server device's own key, a device of yours (0702).
-        dir: this.o.you.dir, keys: this.keys, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? [], device: this.deviceState, serverDevice: { ...serverDeviceYou, signing: async () => this.peerOptions().signing ?? (await this.keys.signingKey()) },
+        dir: this.o.you.dir, keys: this.keys, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? [], device: this.deviceState, pastVersions: this.device.pastVersionsSetting, serverDevice: { ...serverDeviceYou, signing: async () => this.peerOptions().signing ?? (await this.keys.signingKey()) },
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         changed: () => {
           for (const h of this.hosts.values()) {
@@ -536,7 +537,7 @@ export class Hub implements HubServed, HubParts {
     } else if (this.o.you && this.profile.managesPerson) {
       this.you = new YouKeeper({
         // A server device of yours asking for your workspaces (0467): answered by this computer, which can open their list.
-        dir: this.o.you.dir, keys: this.keys, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerServerDevice(asker, ask) }), types: this.o.hosts?.types ?? [], device: this.deviceState,
+        dir: this.o.you.dir, keys: this.keys, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerServerDevice(asker, ask) }), types: this.o.hosts?.types ?? [], device: this.deviceState, pastVersions: this.device.pastVersionsSetting,
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         // pnpm dev's (0582): only read, as the desktop app keeps it.
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
@@ -795,7 +796,7 @@ export class Hub implements HubServed, HubParts {
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
     // The git program beside libgit2 or not, as this hub's person set it (0283), for each repository it opens (0479).
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
-    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, device: this.deviceState, deviceFeatureOn: (id: string) => this.device.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
+    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, device: this.deviceState, pastVersions: this.device.pastVersionsSetting, deviceFeatureOn: (id: string) => this.device.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
@@ -1408,15 +1409,9 @@ export class Hub implements HubServed, HubParts {
     keys: () => this.keys,
     readOwnIds: () => this.readOwnIds(),
     shown: (w) => this.shown(w),
-    keysHere: () => this.person.keysHere(),
-    signInAgain: (line, o) => this.person.signInAgain(line, o),
-    signInPreview: (line) => this.person.signInPreview(line),
-    findByRecoveryKey: (line, address) => this.person.findByRecoveryKey(line, address),
-    recoverFound: (line, o) => this.person.recoverFound(line, o),
     log: (m) => this.log(m),
     gate: () => this.gate,
     pass: (req, res, id, path) => this.passing.pass(req, res, id, path),
-    personHere: () => this.person.personHere(),
     renderPages: () => this.components.renderPages,
     pageFiles: () => (this.pageFiles ??= new StaticFiles(this.o.staticDir)),
   };
@@ -1497,6 +1492,7 @@ export class Hub implements HubServed, HubParts {
     this.across.close();
     this.stopMemoryWatch?.();
     this.stopBudgetWatch();
+    this.budget.dropChoices(this.device);
     this.stopNamingXwings();
     this.renderPage?.close();
     this.components.close();

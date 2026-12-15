@@ -88,23 +88,50 @@ export interface PastVersionsHealth {
   lacking: { at: number; versions: number } | null;
 }
 
-/** Each history's last answers and what it lacked, by its git folder, since Kuraa started here. */
-const checks = new Map<string, PastVersionsChecked>();
-const lacks = new Map<string, { at: number; versions: number }>();
+/**
+ * What Health says of past versions beyond the lists (0744, 0756): each history's last answers from the whole copies and
+ * what could not be fetched back, by its git folder, since Kuraa started here. The device's (device.ts, 0831 R7): every
+ * workspace's host and node on it note and read the same.
+ */
+export class PastVersionsFacts {
+  private readonly checks = new Map<string, PastVersionsChecked>();
+  private readonly lacks = new Map<string, { at: number; versions: number }>();
 
-function noteChecked(gitDir: string, c: Omit<PastVersionsChecked, 'at'>): void {
-  if (c.asked) checks.set(gitDir, { at: Date.now(), ...c });
+  /** How a history's whole copies last answered: kept where any was asked. */
+  noteChecked(gitDir: string, c: Omit<PastVersionsChecked, 'at'>): void {
+    if (c.asked) this.checks.set(gitDir, { at: Date.now(), ...c });
+  }
+
+  checked(gitDir: string): PastVersionsChecked | null {
+    return this.checks.get(gitDir) ?? null;
+  }
+
+  /** What a history could not fetch back (how many), or (0) that it lacks none now. */
+  noteLacking(gitDir: string, versions: number): void {
+    if (versions) this.lacks.set(gitDir, { at: Date.now(), versions });
+    else this.lacks.delete(gitDir);
+  }
+
+  lacking(gitDir: string): { at: number; versions: number } | null {
+    return this.lacks.get(gitDir) ?? null;
+  }
+
+  /** Nothing held any more: the device closing. */
+  close(): void {
+    this.checks.clear();
+    this.lacks.clear();
+  }
 }
 
-/** A history's past versions, for its workspace's Health. */
-export async function pastVersionsHealth(repo: Repository): Promise<PastVersionsHealth> {
+/** A history's past versions, for its workspace's Health: the device's facts of it (`facts`), and its setting (`fetched`). */
+export async function pastVersionsHealth(repo: Repository, facts: PastVersionsFacts, fetched: boolean): Promise<PastVersionsHealth> {
   const gitDir = await repo.gitDir();
   const all = await letGoListFor(gitDir).entries().catch(() => [] as [string, LetGoItem][]);
   return {
-    fetched: fetchedWhenOpened,
+    fetched,
     letGo: { versions: all.length, bytes: all.reduce((n, [, item]) => n + item.size, 0) },
-    checked: checks.get(gitDir) ?? null,
-    lacking: lacks.get(gitDir) ?? null,
+    checked: facts.checked(gitDir),
+    lacking: facts.lacking(gitDir),
   };
 }
 
@@ -743,27 +770,36 @@ export async function letGoRound(
   return { versions, bytes };
 }
 
-let fetchedWhenOpened = false;
-const told = new Set<() => void>();
-
 /**
  * The device's setting (Settings › Host, 0756): past versions of large files fetched when opened (let go of where a
- * whole copy proves it has them), or kept on this device (and any let go of fetched back). One for all its workspaces.
+ * whole copy proves it has them), or kept on this device (and any let go of fetched back). One for all the workspaces
+ * of the hub that keeps it: given to each workspace's host and node, which read it and follow it as it changes.
  */
-export function setPastVersionsFetched(on: boolean): void {
-  if (on === fetchedWhenOpened) return;
-  fetchedWhenOpened = on;
-  for (const t of told) t();
-}
+export class PastVersionsSetting {
+  private on: boolean;
+  private readonly told = new Set<() => void>();
 
-export function pastVersionsFetched(): boolean {
-  return fetchedWhenOpened;
-}
+  constructor(fetched = false) {
+    this.on = fetched;
+  }
 
-/** `fn` told each time the device's setting changes (a node says again what it offers: `keep`, 0756); the returned function stops it. */
-export function onPastVersionsChanged(fn: () => void): () => void {
-  told.add(fn);
-  return () => void told.delete(fn);
+  /** Whether past versions are fetched when opened; else kept on this device. */
+  get fetched(): boolean {
+    return this.on;
+  }
+
+  /** Changed: everyone following it told. The same again, no one. */
+  set(on: boolean): void {
+    if (on === this.on) return;
+    this.on = on;
+    for (const t of [...this.told]) t();
+  }
+
+  /** `fn` told each time it changes (a node says again what it offers: `keep`, 0756); the returned function stops it. */
+  onChange(fn: () => void): () => void {
+    this.told.add(fn);
+    return () => void this.told.delete(fn);
+  }
 }
 
 /** Fetched back at a time, about: what a whole copy sends is held whole until it is written. */
@@ -771,9 +807,10 @@ const BACK_BYTES = 64 << 20;
 
 /**
  * Every version in the device's list fetched back from the whole copies, a batch at a time, each checked against its
- * id; the list emptied as they come (its file gone with the last). How many came back, and how many did not.
+ * id; the list emptied as they come (its file gone with the last). How many came back, and how many did not, noted in
+ * the device's `facts` for Health where given.
  */
-export async function fetchBack(repo: Repository, copies: WholeCopies, o: { only?: (item: LetGoItem) => boolean } = {}): Promise<{ back: number; lacking: number }> {
+export async function fetchBack(repo: Repository, copies: WholeCopies, o: { only?: (item: LetGoItem) => boolean; facts?: PastVersionsFacts } = {}): Promise<{ back: number; lacking: number }> {
   const gitDir = await repo.gitDir();
   const list = letGoListFor(gitDir);
   const all = (await list.entries()).filter(([, item]) => !o.only || o.only(item));
@@ -795,16 +832,17 @@ export async function fetchBack(repo: Repository, copies: WholeCopies, o: { only
     back += kept.length;
   }
   const lacking = all.length - back;
-  if (lacking) lacks.set(gitDir, { at: Date.now(), versions: lacking });
-  else if (!(await list.size())) lacks.delete(gitDir);
+  if (lacking) o.facts?.noteLacking(gitDir, lacking);
+  else if (!(await list.size())) o.facts?.noteLacking(gitDir, 0);
   return { back, lacking };
 }
 
 /**
  * A few versions let go of, each asked of the whole copies by its next challenge (0756, *Whole copies* 5): whether
- * every one was answered rightly. None asked (nothing let go of, no challenge left), true.
+ * every one was answered rightly. None asked (nothing let go of, no challenge left), true. How they answered noted in
+ * the device's `facts` for Health where given.
  */
-export async function audit(repo: Repository, copies: WholeCopies, o: { count?: number } = {}): Promise<boolean> {
+export async function audit(repo: Repository, copies: WholeCopies, o: { count?: number; facts?: PastVersionsFacts } = {}): Promise<boolean> {
   const list = letGoListFor(await repo.gitDir());
   const open = (await list.entries()).filter(([, item]) => item.challenges?.length);
   const picked: [string, LetGoItem][] = [];
@@ -815,7 +853,7 @@ export async function audit(repo: Repository, copies: WholeCopies, o: { count?: 
   const proofs = await copies.prove(asked);
   const wrong = asked.filter((a) => proofs.has(a.oid) && proofs.get(a.oid) !== challenges.get(a.oid)!.proof).length;
   const unanswered = asked.filter((a) => !proofs.has(a.oid)).length;
-  noteChecked(await repo.gitDir(), { asked: asked.length, wrong, unanswered });
+  o.facts?.noteChecked(await repo.gitDir(), { asked: asked.length, wrong, unanswered });
   return asked.every((a) => proofs.get(a.oid) === challenges.get(a.oid)!.proof);
 }
 
@@ -828,11 +866,18 @@ export async function audit(repo: Repository, copies: WholeCopies, o: { count?: 
 export class PastVersionsKeeping {
   private timer: NodeJS.Timeout | undefined;
   private busy: Promise<void> | null = null;
-  private readonly changed = () => this.soon(60_000);
-
-  constructor(private readonly o: { repo: () => Repository; copies: () => WholeCopies | null; log(said: string): void; everyMs?: number; turn?: <T>(fn: () => Promise<T>) => Promise<T> }) {
-    told.add(this.changed);
+  /**
+   * `setting`: the device's (its hub's), as it is when a round asks; its node tells it as it changes (`settingChanged`).
+   * Default: kept. `facts`: the device's, where how the whole copies answered and what could not come back is
+   * kept for Health.
+   */
+  constructor(private readonly o: { repo: () => Repository; copies: () => WholeCopies | null; log(said: string): void; setting?: () => PastVersionsSetting; facts?: () => PastVersionsFacts | undefined; everyMs?: number; turn?: <T>(fn: () => Promise<T>) => Promise<T> }) {
     this.soon(10 * 60_000);
+  }
+
+  /** The device's setting changed: a round soon, to let go or fetch back. */
+  settingChanged(): void {
+    this.soon(60_000);
   }
 
   private soon(ms: number): void {
@@ -851,13 +896,15 @@ export class PastVersionsKeeping {
     if (!copies) return;
     const repo = this.o.repo();
     const list = letGoListFor(await repo.gitDir());
+    const facts = this.o.facts?.();
+    const fetchedWhenOpened = this.o.setting?.().fetched ?? false;
     // The versions let go of, and the blocks lent (step 8), asked again; how they were answered kept for Health.
-    const versionsRight = fetchedWhenOpened ? await audit(repo, copies) : false;
+    const versionsRight = fetchedWhenOpened ? await audit(repo, copies, facts ? { facts } : {}) : false;
     const lent = fetchedWhenOpened && copies.auditLent ? await copies.auditLent() : null;
-    if (lent?.asked) {
-      const before = checks.get(await repo.gitDir());
+    if (lent?.asked && facts) {
+      const before = facts.checked(await repo.gitDir());
       const fresh = before && Date.now() - before.at < 60_000 ? before : { asked: 0, wrong: 0, unanswered: 0 };
-      noteChecked(await repo.gitDir(), { asked: fresh.asked + lent.asked, wrong: fresh.wrong + lent.wrong, unanswered: fresh.unanswered + lent.unanswered });
+      facts.noteChecked(await repo.gitDir(), { asked: fresh.asked + lent.asked, wrong: fresh.wrong + lent.wrong, unanswered: fresh.unanswered + lent.unanswered });
     }
     if (fetchedWhenOpened && versionsRight && !lent?.wrong && !lent?.unanswered) {
       const r = await letGoRound(repo, copies, this.o.turn ? { turn: this.o.turn } : {});
@@ -872,7 +919,7 @@ export class PastVersionsKeeping {
       return;
     }
     if (fetchedWhenOpened) this.o.log('past versions: a whole copy did not answer for what it holds rightly: fetching back what was let go of');
-    const r = await fetchBack(repo, copies);
+    const r = await fetchBack(repo, copies, facts ? { facts } : {});
     this.o.log(`past versions: ${r.back} fetched back${r.lacking ? `, ${r.lacking} not to be had now` : ''}`);
   }
 
@@ -887,13 +934,13 @@ export class PastVersionsKeeping {
     const repo = this.o.repo();
     const list = letGoListFor(await repo.gitDir());
     if (!(await list.entries()).some(([, item]) => item.space && !reads(item.space))) return null;
-    const r = await fetchBack(repo, copies, { only: (item) => !!item.space && !reads(item.space) });
+    const facts = this.o.facts?.();
+    const r = await fetchBack(repo, copies, { only: (item) => !!item.space && !reads(item.space), ...(facts ? { facts } : {}) });
     this.o.log(`past versions: ${r.back} of spaces no longer read fetched back${r.lacking ? `, ${r.lacking} not to be had now` : ''}`);
     return r;
   }
 
   close(): void {
     clearTimeout(this.timer);
-    told.delete(this.changed);
   }
 }

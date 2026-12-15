@@ -21,6 +21,7 @@ import { repositoryAt } from './repositoryAt.js';
 import type { CloseOptions } from './host.js';
 import type { HostTimings } from './host-ports.js';
 import type { Device } from './device.js';
+import type { PastVersionsSetting } from './peers/letGo.js';
 import { startHost, type KeptHost } from './host-start.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -75,6 +76,8 @@ export interface YouKeeperOptions {
   types: FormatType[];
   /** The device's own state (device.ts, 0831 R7): the hub's, given its host. Default: the process's. */
   device?: Device;
+  /** The device's setting for past versions (0756): the hub's, given its host and a copy taken. Default: kept. */
+  pastVersions?: PastVersionsSetting;
   timings?: Partial<HostTimings>;
   log: (m: string) => void;
   /** How often to try again for the lock another process holds. Default a minute. */
@@ -293,6 +296,7 @@ export class YouKeeper {
       peers: joined ? { ...peers, node: joined } : peers,
       ...(this.o.timings ? { timings: this.o.timings } : {}),
       ...(this.o.device ? { device: this.o.device } : {}),
+      ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
       log: (m) => this.o.log(`[${this.logAs}] ${m}`),
     });
     await this.running.host.git.setSetting(OWNER_KEY, person.id).catch(() => undefined);
@@ -720,7 +724,7 @@ export class YouKeeper {
     try {
       copied = await copyFromDevice({
         signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[${this.logAs}] ${m}`),
-        ...deviceFor(given, this.o.keys),
+        ...deviceFor(given, this.o.keys), ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
       });
     } catch (e) {
       // Not reached: the store here as it was, to try again with your identity copied again.

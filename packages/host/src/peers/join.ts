@@ -21,6 +21,7 @@ import { decodeLink, linkSigned } from './invite.js';
 import { PeerNode } from './node.js';
 import { deviceFor, type DeviceFor } from './personKeys.js';
 import type { PeerOptions } from './peers.js';
+import type { PastVersionsSetting } from './letGo.js';
 import { createOnly, keyJson, type SecretPair } from '../base/keys.js';
 import { gate } from './gate.js';
 import { Identity } from './identity.js';
@@ -79,6 +80,8 @@ export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
    * else is in it or holds it. Not for a join in place.
    */
   apart?: (dir: string) => Promise<void>;
+  /** The device's setting for past versions (0756), as the hub keeps it: what the first fetch leaves out. Default: kept. */
+  pastVersions?: PastVersionsSetting;
 }
 
 /** Why a join or copy given up on by its `signal` (a hub closing) ended. */
@@ -164,7 +167,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
   const joinAs = { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key], tcp: l.hints?.tcp ?? [] };
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}), ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}) });
   let said = '';
   const tell = (p: JoinProgress) => {
     const now = JSON.stringify(p);
@@ -480,6 +483,8 @@ export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
    * else is in it or holds it. Not for a join in place.
    */
   apart?: (dir: string) => Promise<void>;
+  /** The device's setting for past versions (0756), as the hub keeps it: what the first fetch leaves out. Default: kept. */
+  pastVersions?: PastVersionsSetting;
 }
 
 /**
@@ -513,6 +518,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     ...(o.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
     ...deviceFor(o, o.keys),
     ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
+    ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}),
   });
   const { id, secret, forkedFrom, genesis, branch, records } = o.workspace;
   await node.identity.adopt({ id, secret, forkedFrom });

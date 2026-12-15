@@ -10,7 +10,7 @@ import { recordKey, type MemberRecord, type RecordKind } from './peers/records.j
 import type { BaseOrder } from './peers/recordStore.js';
 import type { Repository } from './repository.js';
 import { carriedIn, type Carried } from './carries/index.js';
-import { pastVersionsHealth, type PastVersionsHealth } from './peers/letGo.js';
+import { pastVersionsHealth, type PastVersionsFacts, type PastVersionsHealth } from './peers/letGo.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -228,6 +228,10 @@ export async function workspaceHealth(o: {
   repo: Repository;
   /** Its records and base, where it syncs. */
   peers: { workspace: string; records: () => Promise<MemberRecord[]>; order: () => Promise<BaseOrder | null>; wholeCopies?: () => Promise<WholeCopiesHealth> } | null;
+  /** The device's facts of past versions (device.ts, 0831 R7): how whole copies last answered, what could not come back. */
+  facts: PastVersionsFacts;
+  /** Whether past versions are fetched when opened here: the device's setting, as the workspace's host follows it. */
+  fetched: boolean;
   now?: number;
 }): Promise<WorkspaceHealth> {
   const now = o.now ?? Date.now();
@@ -236,7 +240,7 @@ export async function workspaceHealth(o: {
     p ? Promise.all([p.records(), p.order()]).then(([all, order]) => recordsHealth(all, order, p.workspace, now)) : null,
     historyHealth(o.repo, now),
     filesHealth(o.dir),
-    pastVersionsHealth(o.repo).catch(() => null),
+    pastVersionsHealth(o.repo, o.facts, o.fetched).catch(() => null),
     p?.wholeCopies ? p.wholeCopies().catch(() => null) : null,
   ]);
   return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies };

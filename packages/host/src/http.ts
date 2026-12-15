@@ -907,6 +907,8 @@ const peerRoutes: Route[] = [
       dir: host.dir,
       repo: host.git,
       peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), order: () => id.baseOrder(), wholeCopies: () => peers.node.wholeCopies() } : null,
+      facts: host.device.pastVersions,
+      fetched: host.pastVersions.fetched,
     });
   }),
   served(ACCESS.rules, async ({ host }) => (host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] })),

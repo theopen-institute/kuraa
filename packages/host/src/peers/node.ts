@@ -15,7 +15,7 @@
 // the links, what is said and heard on them, and starting, joining and closing.
 import type { Capability } from './policy.js';
 import type { Person } from './person.js';
-import type { SecretPair } from './base/keys.js';
+import type { SecretPair } from '../base/keys.js';
 import type { Duplex } from 'node:stream';
 import type { SwarmConnection } from 'hyperswarm';
 import type { Ref } from '../repository.js';

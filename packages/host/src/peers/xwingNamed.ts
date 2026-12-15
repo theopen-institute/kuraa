@@ -8,10 +8,10 @@ import { dirname, join } from 'node:path';
 import { isHexKey, isSignature } from './shapes.js';
 import type { Person } from './person.js';
 import { identityKeyOf } from './identityActs.js';
-import { personStore } from './base/personStore.js';
+import { personStore } from '../base/personStore.js';
 import { statementNumber, xwingKeyMessage, xwingStatementMessage } from './records.js';
 import { verifyHex } from './keyKinds.js';
-import { writePrivate } from './base/keys.js';
+import { writePrivate } from '../base/keys.js';
 import { signHex, type SigningKey } from '../signer.js';
 
 /** A device's X-Wing key as its identity named it (0755): what a record of kind `xwing` carries. */

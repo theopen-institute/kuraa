@@ -6,10 +6,10 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { revokeKeyMessage } from './records.js';
 import { verifyHex } from './keyKinds.js';
-import { writePrivate } from './base/keys.js';
-import { readIfThere } from './base/files.js';
+import { writePrivate } from '../base/keys.js';
+import { readIfThere } from '../base/files.js';
 import { isHexKey, isSignature } from './shapes.js';
-import { personStore } from './base/personStore.js';
+import { personStore } from '../base/personStore.js';
 
 /** Signing keys this person has revoked (lost computers), with their signature, kept here and published to each workspace. */
 export function revokedFile(person = personStore().personFile()): string {

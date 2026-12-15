@@ -1,5 +1,5 @@
 // An error that carries the HTTP status to answer with. Anything else thrown
-// while answering a request is a 500. The errors the host and the sync core share, in the sync core's leaf (peers/base,
+// while answering a request is a 500. The errors the host and the sync core share, in the sync core's leaf (src/base,
 // 0792 R2).
 export class HttpError extends Error {
   constructor(readonly status: number, message: string) {

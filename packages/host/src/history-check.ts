@@ -14,7 +14,7 @@ import { absent, readBytesIfThere, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import { checkReached, unreadableOf } from './peers/objectCheck.js';
 import { unaccountedFor, type LetGoItem, type WholeCopies } from './peers/letGo.js';
-import { SPACES } from './peers/base/spaceRefs.js';
+import { SPACES } from './base/spaceRefs.js';
 import type { Repository } from './repository.js';
 
 /** How long between full checks, every file read: a week. */

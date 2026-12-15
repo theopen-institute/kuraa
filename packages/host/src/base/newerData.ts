@@ -1,5 +1,5 @@
 // Data written by a newer Kuraa (decision 0644): said so, never "damaged", and never a reason to move anything aside.
-// In the sync core's leaf (peers/base, 0792 R2).
+// In the sync core's leaf (src/base, 0792 R2).
 //
 // An older Kuraa meets newer data where a person has run a newer one (an edge build, a release since gone back from)
 // and then this one: what the newer one wrote in `~/.kuraa` is in a form this code does not know. Calling it damaged,

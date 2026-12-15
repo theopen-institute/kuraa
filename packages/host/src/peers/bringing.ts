@@ -12,7 +12,7 @@ import { digestOf } from './gossip.js';
 import { mergeTrailerValue } from '../merging.js';
 import { PEER_SPACES } from './transfer.js';
 import { SEALED_SPACES } from './sealedPacks.js';
-import { spaceRef } from './base/spaceRefs.js';
+import { spaceRef } from '../base/spaceRefs.js';
 import type { PeerLink } from './link.js';
 import type { PeerNode } from './node.js';
 import type { PeerData } from './data.js';

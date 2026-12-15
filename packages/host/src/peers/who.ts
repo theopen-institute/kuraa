@@ -2,7 +2,7 @@
 // key each device signs with and the person each key is, the devices in and out under a policy, and the records about
 // one device. Pure: the same records give every device the same answer. Identity keeps what it worked out for the
 // records it last asked about (its memos).
-import { hashing } from './base/crypto.js';
+import { hashing } from '../base/crypto.js';
 import { policyEntry, type MemberRecord, type RecordKind } from './records.js';
 import type { Policy } from './policy.js';
 import type { PolicyEntry } from './policyOps.js';

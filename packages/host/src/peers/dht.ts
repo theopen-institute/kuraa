@@ -10,7 +10,7 @@
 // those answer. Not with bootstrap servers given (a private network, tests).
 import { lookup } from 'node:dns/promises';
 import { mkdir, readFile } from 'node:fs/promises';
-import { writeAtomic } from './base/files.js';
+import { writeAtomic } from '../base/files.js';
 import { isIPv4, isIPv6 } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';

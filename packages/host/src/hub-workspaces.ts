@@ -66,7 +66,7 @@ export class WorkspaceTable {
     return this.save();
   }
 
-  /** The list, as it is from now, not saved: for hub-joins' rollbacks and a server's start until they use drop and add. */
+  /** The list, as it is from now, not saved: for a server's start until it uses add. */
   entriesWithoutSaving(entries: Entry[]): void {
     this.list = entries;
   }
@@ -167,15 +167,6 @@ export class WorkspaceTable {
   /** The hosts open now, by id. */
   get hosts(): ReadonlyMap<string, KeptHost> {
     return this.open;
-  }
-
-  /** The hosts and why each is not open, as maps, for hub-folders, hub-joins and hub-pass until they take the table. */
-  get hostsMap(): Map<string, KeptHost> {
-    return this.open;
-  }
-
-  get errorsMap(): Map<string, string> {
-    return this.errors;
   }
 
   hostOf(id: string): KeptHost | undefined {

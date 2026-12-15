@@ -358,7 +358,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="compile-panel" data-testid="compile-panel">
     <header class="compile-head">
-      <h2 class="compile-folder" data-testid="compile-folder">{{ S.compileVerb }}<template v-if="folder !== null"> <strong v-if="folder" class="compile-folder-name">“{{ shownName }}”</strong><template v-else>{{ shownName }}</template></template></h2>
+      <h2 class="compile-folder" data-testid="compile-folder">{{ S.compileVerb }} <template v-if="folder !== null"><strong v-if="folder" class="compile-folder-name">“{{ shownName }}”</strong><template v-else>{{ shownName }}</template></template></h2>
       <button type="button" class="compile-close" :title="S.close" :aria-label="S.close" data-testid="compile-close" @click="surface.close()">×</button>
     </header>
     <p v-if="folder === null" class="compile-about compile-nothing">{{ S.nothingChosen }}</p>

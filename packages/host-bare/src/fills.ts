@@ -4,6 +4,23 @@
 /** zlib.crc32: CRC-32 as zlib reckons it, of bytes or a string's UTF-8, going on from `value` (the kernel's one copy). */
 export { crc32 } from '@kuraa-writer/kernel/crc32';
 
+/**
+ * fs.statSync and fs.lstatSync as Node's: with `throwIfNoEntry: false`, undefined for a path that is not there (ENOENT,
+ * or a file where a folder is asked for: ENOTDIR), which bare-fs's ignore, throwing. The hub asks it of every request
+ * (open-paths.ts, whether it is one of the page's files): thrown, the phone's page got no answer from its hub at all.
+ */
+export function statLikeNode<S>(stat: (path: string, o?: unknown) => S): (path: string, o?: { throwIfNoEntry?: boolean }) => S | undefined {
+  return (path, o) => {
+    try {
+      return stat(path, o);
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (o?.throwIfNoEntry === false && (code === 'ENOENT' || code === 'ENOTDIR')) return undefined;
+      throw e;
+    }
+  };
+}
+
 /** What is not in Kuraa under Bare at all: said where it is asked for, not where the host starts. */
 export function notUnderBare(name: string): (...args: unknown[]) => never {
   return () => {

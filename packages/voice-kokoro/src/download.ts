@@ -11,7 +11,8 @@
 // by Kuraa (a Mac's Node loads no library of another team's) and published as a release of Kuraa's own
 // (build/onnxruntime-release.mjs), each file Brotli-compressed. Elsewhere onnxruntime-node has its own beside it.
 //
-//   KURAA_KOKORO             a folder laid out as Kokoro's (model_fp16.onnx, voices/, misaki/), used instead
+//   KURAA_KOKORO             a folder laid out as Kokoro's (model_fp16.onnx or, where the app runs it, model_q8f16.onnx;
+//                            voices/, misaki/), used instead
 //   KURAA_KOKORO_LANGUAGES   a folder laid out as its other languages' (voices/, espeak/), used instead
 //   KURAA_ONNXRUNTIME        a folder of ONNX Runtime's binding and library for this platform, used instead
 import { createHash } from 'node:crypto';
@@ -154,13 +155,25 @@ export const KOKORO_VERSION = `${K.revision.slice(0, 8)}+misaki-${K.misaki}`;
 /** What its other languages say with: the model's revision and espeak's version. */
 export const LANGUAGES_VERSION = `${K.revision.slice(0, 8)}+espeak-${L.espeak}`;
 
+/**
+ * Whether the device's app runs the model (0812), not ONNX Runtime in the host: where onnxruntime-node has no build, an
+ * iPhone's. There it runs the model's 8-bit export (q8f16), of the same voices to the ear: on a phone's one core about
+ * three times as fast as fp16, and half its size to fetch. Its other languages are not offered there: espeak runs in a
+ * process of its own, and an iPhone's host starts none.
+ */
+export const RUN_BY_THE_APP = (process.platform as string) === 'ios';
+/** The model this host's Kokoro runs, in its folder. */
+export const MODEL = RUN_BY_THE_APP ? 'model_q8f16.onnx' : 'model_fp16.onnx';
+const MODELS = ['model_fp16.onnx', 'model_q8f16.onnx'];
+
 const kokoro = pinnedFolder({
   id: 'kokoro',
   label: 'Kokoro',
   description: 'Kokoro’s model and English voices, which read aloud on this computer: nothing is sent away.',
   version: KOKORO_VERSION,
-  folder: `kokoro-${K.revision.slice(0, 8)}-misaki-${K.misaki}`,
-  files: K.files as Pinned,
+  folder: `kokoro-${K.revision.slice(0, 8)}-misaki-${K.misaki}${RUN_BY_THE_APP ? '-q8f16' : ''}`,
+  // Its voices and misaki's files, and the one model this host runs.
+  files: Object.fromEntries(Object.entries(K.files as Pinned).filter(([f]) => f === MODEL || !MODELS.includes(f))),
   own: 'KURAA_KOKORO',
 });
 

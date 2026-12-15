@@ -45,8 +45,25 @@ fn node() -> std::path::PathBuf {
     exe.parent().expect("the app's folder").join(if cfg!(windows) { "node.exe" } else { "node" })
 }
 
-/// Start the hub's process, and what it shows first once it has (--open, --join, or your workspaces).
-fn start_host(app: &AppHandle) -> Result<(), String> {
+/// How often the host is started again after stopping of itself (0827), within RESTART_WITHIN: more, and it is said, and
+/// the app goes, as before.
+const RESTARTS: usize = 3;
+const RESTART_WITHIN: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
+/// Whether the host, stopped of itself `now`, is started again (0827): fewer than RESTARTS times within RESTART_WITHIN
+/// before (`restarts`, those times, kept), else not, a host that stops again and again being said, not started for ever.
+fn may_restart(restarts: &mut Vec<Instant>, now: Instant) -> bool {
+    restarts.retain(|at| now.duration_since(*at) < RESTART_WITHIN);
+    if restarts.len() >= RESTARTS {
+        return false;
+    }
+    restarts.push(now);
+    true
+}
+
+/// Start the hub's process, and what it shows first once it has (--open, --join, or your workspaces); `again`, after
+/// it stopped of itself (0827): its hub started again, and nothing shown that is not shown already.
+fn start_host(app: &AppHandle, again: bool) -> Result<(), String> {
     let shell = app.state::<Shared>().inner().clone();
     // The code the app carries, or code downloaded since for this shell (decision 0145).
     let running = code::running(app);
@@ -123,7 +140,27 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
             let look = match shell.trial.failed(code::running(&app).downloaded(), Instant::now()) {
                 code::Failed::RunOwn => return not_started(&app, &format!("it stopped: {how}")),
                 code::Failed::LookNow => true,
-                code::Failed::Say => false,
+                code::Failed::Say => {
+                    // A host that had shown it works, stopped of itself (a fault in a native part, libgit2's say, 0827):
+                    // started again, its pages reaching it again, not the app gone. What was typed is in the rooms'
+                    // journals (0809), read back as the host starts. Not again and again: then said, as before.
+                    let again = may_restart(&mut shell.restarts.lock().unwrap_or_else(|e| e.into_inner()), Instant::now());
+                    if again {
+                        shell::log(&app, format!("[tauri] the host stopped unexpectedly ({how}): starting it again"));
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                            if let Err(e) = start_host(&app, true) {
+                                shell::log(&app, format!("[tauri] the host could not be started again: {e}"));
+                                shell::error_box(&app, strings::errors::HOST_STOPPED, strings::errors::HOST_STOPPED_DETAIL).await;
+                                app.exit(1);
+                            }
+                        });
+                        return;
+                    }
+                    shell::log(&app, format!("[tauri] the host stopped unexpectedly {} times within {} minutes: not started again", RESTARTS + 1, RESTART_WITHIN.as_secs() / 60));
+                    false
+                }
             };
             // It stopped without being asked: say so, and how, in the log too (Help › Show Log File), and go (what it wrote is saved).
             shell::log(&app, format!("[tauri] the host stopped unexpectedly ({how})"));
@@ -145,7 +182,7 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
         }
     };
     let host = Host::spawn(&node(), &script, &args, &env, on_event, on_call, on_exit).map_err(|e| format!("Kuraa's host could not start: {e}"))?;
-    let _ = shell.host.set(host.clone());
+    shell.host.set(host.clone());
     // Code on trial that neither answers nor stops (0613 M6): late, it has not started, as if it had stopped.
     {
         let app = app.clone();
@@ -181,6 +218,16 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
         };
         shell.trial.answered(Instant::now());
         shell.set_log(hello["log"].as_str().map(Into::into), hello["home"].as_str().map(Into::into));
+        // Started again (0827): what the launch asked for (--open, --join) was done the first time.
+        if again {
+            if let Err(e) = shell.hub_again(&app).await {
+                shell::log(&app, format!("[tauri] the host started again, but not its hub: {e}"));
+                shell::error_box(&app, "Kuraa", &e).await;
+            } else {
+                shell::log(&app, "[tauri] the host started again, and its hub");
+            }
+            return;
+        }
         let text = |k: &str| hello.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(String::from);
         let shown = if let Some(folder) = text("open") {
             match shell.open_folder(&app, folder).await {
@@ -596,7 +643,7 @@ pub fn run() {
             let _ = window;
             testing::start(app.handle());
             tray::start(app.handle());
-            if let Err(e) = start_host(app.handle()) {
+            if let Err(e) = start_host(app.handle(), false) {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
                     shell::error_box(&handle, "Kuraa", &e).await;
@@ -703,7 +750,21 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::instance_name;
+    use super::{instance_name, may_restart, RESTARTS, RESTART_WITHIN};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_host_stopped_of_itself_is_started_again_but_not_again_and_again() {
+        let start = Instant::now();
+        let mut restarts = Vec::new();
+        for i in 0..RESTARTS {
+            assert!(may_restart(&mut restarts, start + Duration::from_secs(i as u64)), "restart {i}");
+        }
+        // One more within the window: said, not started again.
+        assert!(!may_restart(&mut restarts, start + Duration::from_secs(60)));
+        // Once the first has left the window, again.
+        assert!(may_restart(&mut restarts, start + RESTART_WITHIN + Duration::from_secs(1)));
+    }
 
     #[test]
     fn one_app_for_each_data_folder() {

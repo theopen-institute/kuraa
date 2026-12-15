@@ -52,13 +52,16 @@ const FILLED = {
 };
 // Node's modules where Bare's has the name but not as Node's has it, and what is put in all the same, made of Bare's
 // (c: src/child-process.ts, r: src/readdir.ts): starting programs on a computer (0366), promisify keeping execFile's
-// promised form, and a folder's listing read 1,024 names a request (0370 step 3).
+// promised form, a folder's listing read 1,024 names a request (0370 step 3), and statSync and lstatSync told not to
+// throw for a path that is not there (`throwIfNoEntry: false`, which bare-fs's ignore: f, src/fills.ts).
 const REPLACED = {
   child_process: { spawn: 'c.spawnLikeNode(m.spawn)', execFile: 'c.execFileLikeNode(spawn)', execFileSync: 'c.execFileSyncLikeNode(m.spawnSync)' },
   util: { promisify: 'c.promisifyLikeNode(m.promisify)' },
   fs: {
     readdir: 'r.listingWithCallback(r.listing(m.promises.opendir, m.promises.readdir))',
     readdirSync: 'r.listingSync(m.opendirSync, m.readdirSync)',
+    statSync: 'f.statLikeNode(m.statSync)',
+    lstatSync: 'f.statLikeNode(m.lstatSync)',
     promises: '({ ...m.promises, readdir: r.listing(m.promises.opendir, m.promises.readdir) })',
   },
   'fs/promises': { readdir: 'r.listing(m.opendir, m.readdir)' },
@@ -110,6 +113,18 @@ const fflateBrowser = {
   name: 'fflate-browser',
   setup(b) {
     b.onResolve({ filter: /^fflate$/ }, (args) => b.resolve('fflate/browser', { kind: args.kind, resolveDir: args.resolveDir }));
+  },
+};
+// The phone's host without onnxruntime-node (0812): on an iPhone the app runs Kokoro's model (`platform.onnx`), and
+// onnxruntime-node has no build for it, nor a binding the bundle could load. Asked for, it says so.
+const noOnnxRuntime = {
+  name: 'no-onnxruntime-node',
+  setup(b) {
+    b.onResolve({ filter: /^onnxruntime-node$/ }, () => ({ path: 'onnxruntime-node', namespace: 'no-onnxruntime-node' }));
+    b.onLoad({ filter: /.*/, namespace: 'no-onnxruntime-node' }, () => ({
+      contents: "throw new Error('ONNX Runtime is not in the phone’s host: the app runs the models')",
+      loader: 'js',
+    }));
   },
 };
 // Node's worker_threads, as Bare has it (bare-worker), loaded when first used, not when imported: bare-worker makes a
@@ -286,7 +301,7 @@ const start = [
 ];
 const REACH = argv.includes('--reach');
 if (!REACH) await bundle('host', join(HERE, 'src/main.ts'), start);
-if (!REACH) await bundle('phone', join(HERE, 'src/phone.ts'), start);
+if (!REACH) await bundle('phone', join(HERE, 'src/phone.ts'), start, [noOnnxRuntime]);
 // The notes app's host (src/notes.ts, 0601): one workspace synced, serving nothing; and the floor under it, the sync
 // stack alone (src/sync-floor-probe.ts), on a computer. The notes host runs libgit2 on the host's thread, not on a
 // thread of libgit2's (0266), as a notes workspace's git calls take milliseconds and that thread is a second V8 of its

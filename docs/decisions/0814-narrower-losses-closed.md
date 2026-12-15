@@ -5,6 +5,10 @@ changes: [0397, 0700, 0804, 0809]
 ---
 # 0814 · Narrower losses closed
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0822](0822-deletions-from-other-devices-put-away.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-15), the second phase of the fixes 0809 began; built.** The review of where
 Kuraa could lose or damage work (0809) found, after the four that could lose anyone's, losses narrower in what they take
 or when they happen. Each is closed here.

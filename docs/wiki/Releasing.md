@@ -29,7 +29,7 @@ pushed until its fix is; one that passed all three already (on `main`) needs no 
 releases it.
 
 `pnpm release 0.2.0` releases the candidate's tip **on green** ([0452](../decisions/0452-a-release-made-on-green.md),
-0470): with the notes written, it checks now what it can (the notes, the libgit2 pin, the version, the kits). Where CI
+0470): with the notes written, it checks now what it can (the notes, the libgit2 pin, the version, the kits; and that the libgit2 carried is not behind a security release of its line that a libgit2-sys carries, [0825](../decisions/0825-libgit2-1-9-7.md), which CI's Check warns of between releases too). Where CI
 has passed on the tip it releases at once; where something failed it refuses. While CI still runs, it leaves the notes
 on the candidate (a git note in `refs/notes/release`) and stops, and GitHub releases it once all three pass, so no
 computer need be awake for it. With no candidate, it releases origin's `main` tip (main here, pushed as it starts) if

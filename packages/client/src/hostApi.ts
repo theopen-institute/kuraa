@@ -8,6 +8,7 @@ import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
 import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, FileFieldsInfo, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
+import type { DeletedElsewhere } from './types.js';
 import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -282,6 +283,17 @@ export class HostApi {
    * whether this host keeps them: from `/api/backups`, in the shape each sync had before.
    */
   backups() { return this.json<BackupsInfo>('/api/backups'); }
+  /** Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). */
+  heldDeletions() { return this.json<{ held: string[] }>('/api/outside/held'); }
+  /** Many files deleted on other devices, put away here (0822), not yet seen; and one seen. */
+  deletedElsewhere() { return this.json<{ notices: DeletedElsewhere[] }>('/api/deleted-elsewhere'); }
+  /** This device's history as last checked (0826): what could not be mended, if anything. */
+  historyChecked() { return this.json<{ checked: { at: string; full: boolean; mended: number; problem: string | null } | null }>('/api/history-check'); }
+  /** Them put back for everyone: those this person may change (0824). */
+  putBackDeletedElsewhere(id: string) { return this.json<{ back: string[] }>('/api/deleted-elsewhere/put-back', { method: 'POST', body: JSON.stringify({ id }) }); }
+  seenDeletedElsewhere(id: string) { return this.json<{ ok: boolean }>('/api/deleted-elsewhere/seen', { method: 'POST', body: JSON.stringify({ id }) }); }
+  /** Your answer to them: they go for everyone, or are put back as last saved. */
+  answerHeldDeletions(answer: 'delete' | 'restore') { return this.json<{ done: string[] }>('/api/outside/held', { method: 'POST', body: JSON.stringify({ answer }) }); }
   /** A personal backup added, of a kind: kept in your settings for this workspace, on each of your computers. */
   addBackup(kind: string, target: string) { return this.json<BackupsInfo>('/api/backups', { method: 'POST', body: JSON.stringify({ kind, target }) }); }
   /** One removed; with `repository`, the repository Kuraa made for it deleted on its site first (0544). */

@@ -60,6 +60,7 @@ import { join, resolve } from 'node:path';
 import process from 'node:process';
 import semver from 'semver';
 import { PIN_HOW, sha256, unpinned } from '../packages/git-native/build/pins.mjs';
+import { refusal as libgit2Refusal, said as libgit2Said, standing as libgit2Standing } from '../packages/git-native/build/libgit2-security.mjs';
 import { kitVersions, rangesNotTaking, withVersion } from './kit-versions.mjs';
 import { DRAFT_MARK, draftNotes } from './release-notes.mjs';
 import { dueAt } from './transitions.mjs';
@@ -94,6 +95,11 @@ const sha = (ref) => (ok('rev-parse', '-q', '--verify', `${ref}^{commit}`) ? git
  * es-git.patch for every platform, both as the commit has them. The host's only git (0346): the Release workflow's
  * builds refuse to go on without it, half an hour in; said here first.
  */
+/**
+ * How the libgit2 a commit carries stands against its line's security releases (0825): from its es-git.patch and the
+ * es-git commit its sources.json names; `unknown` where the network could not say.
+ */
+const libgit2Security = (c) => libgit2Standing(git('show', `${c}:packages/git-native/build/es-git.patch`), undefined, JSON.parse(git('show', `${c}:packages/git-native/build/sources.json`)).esGit.commit);
 const libgit2Unpinned = (c) =>
   unpinned(JSON.parse(git('show', `${c}:packages/git-native/build/sources.json`)), sha256(execFileSync('git', ['show', `${c}:packages/git-native/build/es-git.patch`], { cwd: ROOT })));
 
@@ -411,6 +417,9 @@ if (candidating) {
   // Not pinned: the candidate is made all the same, the pin to be committed on it (as a fix is, 0237).
   const pin = libgit2Unpinned(commit);
   const pinSaid = pin ? [`  libgit2 is not pinned for it (${pin}): ${PIN_HOW}, and commit the pin on ${branch} before releasing (0408).`] : [];
+  // Behind a security release a libgit2-sys carries (0825): said here, refused at the release.
+  const behind = libgit2Refusal(await libgit2Security(commit));
+  if (behind) pinSaid.push(`  ${behind}; then commit the pin on ${branch} before releasing.`);
   const p = repo ? problems(await runs(`head_sha=${commit}`), commit) : null;
   if (p && !p.length && !pin) {
     console.log(`release: ${short(commit)} ${subject(commit)} has passed ${WORKFLOWS.join(', ')} already: no candidate needed. pnpm release ${version} --at ${short(commit)}`);
@@ -470,6 +479,12 @@ if (pushedCandidate && commit !== pushedCandidate) fail(`origin's ${branch} is a
 // Never without libgit2, tested or not (--untested passes over CI, not this).
 const pin = libgit2Unpinned(commit);
 if (pin) fail(`${short(commit)} would carry no libgit2: ${pin}. It is the host's only git (0346), so it is not released without it: ${PIN_HOW}, commit the pin (on the candidate, or merged into main), and release that (0408)`);
+// Nor one behind a security release of its line that a libgit2-sys carries (0825); where none carries it yet, or the
+// network cannot say, said and gone on.
+const libgit2Now = await libgit2Security(commit);
+const libgit2Behind = libgit2Refusal(libgit2Now);
+if (libgit2Behind) fail(`${short(commit)}: ${libgit2Behind}, commit it, and release that`);
+if (libgit2Now?.unknown || libgit2Now?.security?.length) console.log(`release: ${libgit2Said(libgit2Now)}`);
 
 const text = git('show', `${commit}:${APP}`);
 const current = JSON.parse(text).version;

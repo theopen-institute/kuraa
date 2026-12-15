@@ -45,6 +45,7 @@ import { NodeHistory } from './nodeHistory.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import type { SealedPacks } from './sealedPacks.js';
 import type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
+import type { WholeCopies } from './letGo.js';
 export type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
@@ -912,6 +913,11 @@ export class PeerNode {
   /** Let a paired device fetch (transfer.ts, serveGit): on its link, and as the tests ask for it. */
   private serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
     this.history.serveGit(link, service, protocol, stream);
+  }
+
+  /** The devices keeping whole copies of the history this one can reach now (0756), to mend its own from (0826); null where none. */
+  wholeCopySource(): WholeCopies | null {
+    return this.history.transfer.versionSource();
   }
 
   /** The most one fetch brings from now on (0121: a server's node, its first copy made, back to the usual). */

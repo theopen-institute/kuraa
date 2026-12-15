@@ -1,0 +1,191 @@
+{"app_name":"KokoroSpike","timestamp":"2026-12-15 12:51:16.00 +0545","app_version":"0.1","slice_uuid":"D4BDDEA5-53F7-3663-AB65-0AA1BD9854E1","build_version":"1","bundleID":"org.kuraa.spike.kokoro","duration_ms":"48414","share_with_app_devs":1,"is_first_party":0,"bug_type":"206","os_version":"iPhone OS 27.0 (24A437)","roots_installed":0,"name":"KokoroSpike","incident_id":"9D87E2C7-4DEF-49E1-B951-7BC6BAD6DE5E"}
+Date/Time:        2026-12-15 12:50:27.484 +0545
+End time:         2026-12-15 12:51:15.898 +0545
+OS Version:       iPhone OS 27.0 (Build 24A437)
+Architecture:     arm64e
+Report Version:   73
+Incident Identifier: 9D87E2C7-4DEF-49E1-B951-7BC6BAD6DE5E
+Share With Devs:  Yes
+
+Data Source:      Microstackshots
+Shared Cache:     69E1B6F0-943E-380F-A79D-B1E557A37760 slid base address 0x1878f8000
+
+Command:          KokoroSpike
+Path:             /private/var/containers/Bundle/Application/C1651463-85B9-45AF-B047-D818BDC55880/KokoroSpike.app/KokoroSpike
+Identifier:       org.kuraa.spike.kokoro
+Version:          0.1 (1)
+Is First Party:   No
+Beta Identifier:  DAF4D0EF-5C0D-43DA-87D9-20E03FC05E38
+Resource Coalition: 4677
+Architecture:     arm64
+PID:              26275
+
+Event:            cpu usage
+Action taken:     Process killed
+CPU:              48 seconds cpu time over 48 seconds (99% cpu average), exceeding limit of 80% cpu over 60 seconds
+CPU limit:        48s
+Limit duration:   60s
+CPU used:         48s
+CPU duration:     48s
+Duration:         48.41s
+Duration Sampled: 46.17s (event starts 1.93s before samples, event ends 0.31s after samples)
+Steps:            37 (10 gigacycles/step, 4 samples lost)
+
+Hardware model:   iPhone17,4
+Active cpus:      6
+Memory size:      7.48 GB
+HW page size:     16384
+VM page size:     16384
+
+Models:           UNKNOWN
+
+OS Cryptex File Extents: 25492
+
+Heaviest stack for the target process:
+  26  ??? (libsystem_pthread.dylib + 2332) [0x187e3291c]
+  26  ??? (libsystem_pthread.dylib + 16440) [0x187e36038]
+  26  ??? (KokoroSpike + 1494108) [0x10421cc5c]
+  26  ??? (KokoroSpike + 1657584) [0x104244af0]
+  24  ??? (KokoroSpike + 1665128) [0x104246868]
+  13  ??? (KokoroSpike + 1677588) [0x104249914]
+  13  ??? (KokoroSpike + 1678320) [0x104249bf0]
+  12  ??? (KokoroSpike + 1679196) [0x104249f5c]
+  12  ??? (KokoroSpike + 4338496) [0x1044d3340]
+  6   ??? (KokoroSpike + 4316644) [0x1044cdde4]
+
+
+Powerstats for:   KokoroSpike [26275]
+UUID:             D4BDDEA5-53F7-3663-AB65-0AA1BD9854E1
+Path:             /private/var/containers/Bundle/Application/C1651463-85B9-45AF-B047-D818BDC55880/KokoroSpike.app/KokoroSpike
+Identifier:       org.kuraa.spike.kokoro
+Version:          0.1 (1)
+Is First Party:   No
+Beta Identifier:  DAF4D0EF-5C0D-43DA-87D9-20E03FC05E38
+Resource Coalition: 37 samples 4677
+Architecture:     arm64
+Footprint:        626.53 MB -> 670.66 MB (+44.12 MB) (max 1117.38 MB )
+Start time:       2026-12-15 12:50:29.416 +0545
+End time:         2026-12-15 12:51:15.585 +0545
+Num samples:      37 (100%)
+Energy:           59.32 mWh
+Num threads:      3
+Primary state:    26 samples Non-Frontmost App, Non-Suppressed, User mode, Effective Thread QoS Default, Requested Thread QoS Default, Override Thread QoS Unspecified, p-core
+User Activity:    37 samples Idle, 0 samples Active
+Power Source:     37 samples on Battery, 0 samples on AC
+  26  ??? (libsystem_pthread.dylib + 2332) [0x187e3291c]
+    26  ??? (libsystem_pthread.dylib + 16440) [0x187e36038]
+      26  ??? (KokoroSpike + 1494108) [0x10421cc5c]
+        26  ??? (KokoroSpike + 1657584) [0x104244af0]
+          24  ??? (KokoroSpike + 1665128) [0x104246868]
+            13  ??? (KokoroSpike + 1677588) [0x104249914]
+              13  ??? (KokoroSpike + 1678320) [0x104249bf0]
+                12  ??? (KokoroSpike + 1679196) [0x104249f5c]
+                  12  ??? (KokoroSpike + 4338496) [0x1044d3340]
+                    6   ??? (KokoroSpike + 4316644) [0x1044cdde4]
+                    3   ??? (KokoroSpike + 4316616) [0x1044cddc8]
+                    1   ??? (KokoroSpike + 4316472) [0x1044cdd38]
+                      1   <e-core>
+                    1   ??? (KokoroSpike + 4316444) [0x1044cdd1c]
+                    1   ??? (KokoroSpike + 4316428) [0x1044cdd0c]
+                1   ??? (KokoroSpike + 7942480) [0x104843150]
+            11  ??? (KokoroSpike + 1676572) [0x10424951c]
+              11  ??? (KokoroSpike + 1678320) [0x104249bf0]
+                10  ??? (KokoroSpike + 1679196) [0x104249f5c]
+                  7   ??? (KokoroSpike + 4338496) [0x1044d3340]
+                    2   ??? (KokoroSpike + 4316616) [0x1044cddc8]
+                      1   <e-core>
+                    2   ??? (KokoroSpike + 4316472) [0x1044cdd38]
+                      1   <e-core>
+                    1   ??? (KokoroSpike + 4316644) [0x1044cdde4]
+                      1   <e-core>
+                    1   ??? (KokoroSpike + 4316584) [0x1044cdda8]
+                    1   ??? (KokoroSpike + 4316572) [0x1044cdd9c]
+                  2   ??? (KokoroSpike + 4900916) [0x10455c834]
+                    2   ??? (KokoroSpike + 4899744) [0x10455c3a0]
+                      1   ??? (KokoroSpike + 4316440) [0x1044cdd18]
+                      1   ??? (KokoroSpike + 4314396) [0x1044cd51c]
+                  1   ??? (KokoroSpike + 4338204) [0x1044d321c]
+                    1   ??? (KokoroSpike + 4323972) [0x1044cfa84]
+                1   ??? (KokoroSpike + 4327396) [0x1044d07e4]
+          1   ??? (KokoroSpike + 1664168) [0x1042464a8]
+            1   <e-core>
+          1   ??? (KokoroSpike + 1663996) [0x1042463fc]
+            1   <e-core>
+  11  ??? (libswift_Concurrency.dylib + 30860) [0x18951488c]
+    11  ??? (KokoroSpike + 32300) [0x1040b7e2c]
+      11  ??? (KokoroSpike + 37960) [0x1040b9448]
+        11  ??? (KokoroSpike + 41876) [0x1040ba394]
+          11  ??? (KokoroSpike + 29812) [0x1040b7474]
+            11  ??? (KokoroSpike + 89832) [0x1040c5ee8]
+              11  ??? (KokoroSpike + 80288) [0x1040c39a0]
+                11  ??? (KokoroSpike + 99824) [0x1040c85f0]
+                  11  ??? (KokoroSpike + 198020) [0x1040e0584]
+                    11  ??? (KokoroSpike + 179948) [0x1040dbeec]
+                      11  ??? (KokoroSpike + 196532) [0x1040dffb4]
+                        11  ??? (KokoroSpike + 179948) [0x1040dbeec]
+                          11  ??? (KokoroSpike + 196172) [0x1040dfe4c]
+                            11  ??? (KokoroSpike + 14927520) [0x104eec6a0]
+                              11  ??? (KokoroSpike + 14622064) [0x104ea1d70]
+                                11  ??? (KokoroSpike + 14612704) [0x104e9f8e0]
+                                  11  ??? (KokoroSpike + 3097544) [0x1043a43c8]
+                                    11  ??? (KokoroSpike + 3090688) [0x1043a2900]
+                                      11  ??? (KokoroSpike + 3091996) [0x1043a2e1c]
+                                        11  ??? (KokoroSpike + 2657380) [0x104338c64]
+                                          11  ??? (KokoroSpike + 2886756) [0x104370c64]
+                                            11  ??? (KokoroSpike + 2193540) [0x1042c7884]
+                                              11  ??? (KokoroSpike + 2653452) [0x104337d0c]
+                                                6   ??? (KokoroSpike + 7189428) [0x10478b3b4]
+                                                  6   ??? (KokoroSpike + 4340908) [0x1044d3cac]
+                                                    6   ??? (KokoroSpike + 5055956) [0x1045825d4]
+                                                      6   ??? (KokoroSpike + 1652096) [0x104243580]
+                                                        6   ??? (KokoroSpike + 1650888) [0x1042430c8]
+                                                          6   ??? (KokoroSpike + 1651728) [0x104243410]
+                                                            6   ??? (KokoroSpike + 1662216) [0x104245d08]
+                                                              6   ??? (KokoroSpike + 1678320) [0x104249bf0]
+                                                                6   ??? (KokoroSpike + 1679196) [0x104249f5c]
+                                                                  5   ??? (KokoroSpike + 4338496) [0x1044d3340]
+                                                                    2   ??? (KokoroSpike + 4316472) [0x1044cdd38]
+                                                                      2   <Override Thread QoS User Initiated, e-core>
+                                                                    1   ??? (KokoroSpike + 4316644) [0x1044cdde4]
+                                                                      1   <Override Thread QoS User Initiated>
+                                                                    1   ??? (KokoroSpike + 4316500) [0x1044cdd54]
+                                                                      1   <Override Thread QoS User Initiated>
+                                                                    1   ??? (KokoroSpike + 4316268) [0x1044cdc6c]
+                                                                      1   <Override Thread QoS User Initiated, e-core>
+                                                                  1   ??? (KokoroSpike + 4338388) [0x1044d32d4]
+                                                                    1   ??? (KokoroSpike + 4314296) [0x1044cd4b8]
+                                                                      1   <Override Thread QoS User Initiated, e-core>
+                                                2   ??? (KokoroSpike + 9533188) [0x1049c7704]
+                                                  2   ??? (KokoroSpike + 4900136) [0x10455c528]
+                                                    2   ??? (KokoroSpike + 1652096) [0x104243580]
+                                                      2   ??? (KokoroSpike + 1650888) [0x1042430c8]
+                                                        2   ??? (KokoroSpike + 1651728) [0x104243410]
+                                                          2   ??? (KokoroSpike + 1662216) [0x104245d08]
+                                                            2   ??? (KokoroSpike + 1678320) [0x104249bf0]
+                                                              2   ??? (KokoroSpike + 1679196) [0x104249f5c]
+                                                                2   ??? (KokoroSpike + 4900916) [0x10455c834]
+                                                                  2   ??? (KokoroSpike + 4899744) [0x10455c3a0]
+                                                                    1   ??? (KokoroSpike + 4316400) [0x1044cdcf0]
+                                                                      1   <Override Thread QoS User Initiated>
+                                                                    1   ??? (KokoroSpike + 4314296) [0x1044cd4b8]
+                                                                      1   <Override Thread QoS User Initiated>
+                                                2   ??? (KokoroSpike + 7537480) [0x1047e0348]
+                                                  2   ??? (KokoroSpike + 7550572) [0x1047e366c]
+                                                    1   ??? (KokoroSpike + 7571928) [0x1047e89d8]
+                                                      1   <Override Thread QoS User Initiated>
+                                                    1   ??? (KokoroSpike + 7571484) [0x1047e881c]
+                                                      1   <Override Thread QoS User Initiated>
+                                                1   ??? (KokoroSpike + 8007660) [0x104852fec]
+                                                  1   ??? (KokoroSpike + 7900412) [0x104838cfc]
+                                                    1   ??? (KokoroSpike + 1650888) [0x1042430c8]
+                                                      1   ??? (KokoroSpike + 1651728) [0x104243410]
+                                                        1   ??? (KokoroSpike + 1662216) [0x104245d08]
+                                                          1   ??? (KokoroSpike + 1678320) [0x104249bf0]
+                                                            1   ??? (KokoroSpike + 8386252) [0x1048af6cc]
+                                                              1   ??? (KokoroSpike + 8008400) [0x1048532d0]
+                                                                1   <Override Thread QoS User Initiated, e-core>
+
+  Binary Images:
+           0x1040b0000 -                ???  org.kuraa.spike.kokoro 0.1 (1) <D4BDDEA5-53F7-3663-AB65-0AA1BD9854E1>  /private/var/containers/Bundle/Application/C1651463-85B9-45AF-B047-D818BDC55880/KokoroSpike.app/KokoroSpike
+           0x187e32000 -        0x187e3e247  libsystem_pthread.dylib        <694C772A-A9F8-3AC0-9417-7C304043A771>  /usr/lib/system/libsystem_pthread.dylib
+           0x18950d000 -        0x1895993b7  libswift_Concurrency.dylib     <1672554C-5C48-3600-AEF8-97F330B62C02>  /usr/lib/swift/libswift_Concurrency.dylib

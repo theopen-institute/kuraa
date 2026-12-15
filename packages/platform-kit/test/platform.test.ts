@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { base64, makePlatform, NO_PLATFORM, PresenceDeclined, platformLacks, platformServiceOf, platformVersion, reportFor, type SearchItem, type SpeechService } from '../src/index.js';
+import { base64, unbase64, makePlatform, NO_PLATFORM, PresenceDeclined, platformLacks, platformServiceOf, platformVersion, reportFor, type SearchItem, type SpeechService } from '../src/index.js';
 
 describe('what the device offers (0369)', () => {
   it('is made from what the app reports, at the version this contract speaks, asked through one call', async () => {
@@ -302,5 +302,47 @@ describe("the system's search (0391, step 3)", () => {
       ['searchIndex', 'forget', ['w', 'first']],
       ['searchIndex', 'clear', ['0123456789abcdef']],
     ]);
+  });
+});
+
+describe('models run by the app (0812)', () => {
+  it('carries tensors as base64, whole, and takes back what the app gave', async () => {
+    const said: unknown[][] = [];
+    // The app as a mirror: each input given back under the name asked for, as it came.
+    const p = makePlatform({ onnx: '1.0' }, async (service, method, args) => {
+      said.push([service, method, ...args]);
+      if (method === 'open') return 7;
+      if (method === 'run') return (args[1] as { name: string }[]).map((t, i) => ({ ...t, name: (args[2] as string[])[i] }));
+      return null;
+    });
+    const onnx = p.get('onnx')!;
+    expect(await onnx.open('/m.onnx')).toBe(7);
+    expect(said[0]).toEqual(['onnx', 'open', '/m.onnx', { threads: 1 }]);
+    // Lengths of each remainder (1, 2, 0 bytes over a multiple of three), and numbers that are not round.
+    const ids = BigInt64Array.from([0n, 50n, -3n, 9007199254740993n, 0n]);
+    const style = Float32Array.from([0.1, -2.5, 3e-7]);
+    const wave = Float32Array.from([Math.PI, -1, 0.25, 1e30]);
+    const out = await onnx.run(7, [
+      { name: 'input_ids', type: 'int64', dims: [1, 5], data: ids },
+      { name: 'style', type: 'float32', dims: [1, 3], data: style },
+      { name: 'w', type: 'float32', dims: [4], data: wave },
+    ], ['a', 'b', 'c']);
+    expect(out.map((t) => t.name)).toEqual(['a', 'b', 'c']);
+    expect([...out[0]!.data]).toEqual([...ids]);
+    expect([...out[1]!.data]).toEqual([...style]);
+    expect([...out[2]!.data]).toEqual([...wave]);
+    expect(out[1]!.dims).toEqual([1, 3]);
+    // Every length of bytes round the trip.
+    for (let n = 0; n < 10; n++) {
+      const bytes = Uint8Array.from({ length: n }, (_, i) => (i * 97 + 13) & 255);
+      expect([...unbase64(base64(bytes))]).toEqual([...bytes]);
+    }
+    await onnx.close(7);
+    expect(said.at(-1)).toEqual(['onnx', 'close', 7]);
+  });
+
+  it('is the host’s side alone', () => {
+    expect(reportFor('page', { onnx: '1.0' })).toEqual({});
+    expect(reportFor('host', { onnx: '1.0' })).toEqual({ onnx: '1.0' });
   });
 });

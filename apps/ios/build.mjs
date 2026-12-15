@@ -11,7 +11,8 @@
 //      Simulator: its iOS entry (src/mobile.rs), with the page's bridge (apps/tauri/build/phone-bridge.js, staged by
 //      the desktop app's stage.mjs --bridge), and its plugin, the app's Swift (plugin/: the host, what the app offers
 //      its page), which cargo builds with swift-rs; and BareKit's framework (bare-kit-swift's release, pinned, its
-//      checksum checked), which the plugin's Swift calls;
+//      checksum checked), which the plugin's Swift calls; and ONNX Runtime's (NuGet's Microsoft.ML.OnnxRuntime,
+//      pinned, its checksum checked), which the crate runs Kokoro's model with (0812: src/onnx.rs), linked into the app;
 //   5. the Xcode project written (XcodeGen, a pinned release, its checksum checked): the app's own sources (App/: its
 //      start, main.m, which calls the crate's; its Shortcuts actions; its privacy manifest), the crate's library, and
 //      BareKit's and the addons' frameworks;
@@ -111,6 +112,10 @@ const DEPLOYMENT_TARGET = '17.0';
 // plugin's Swift package's (plugin/ios/Package.swift, which pins the same version); its framework, the app's, is the
 // release's (V8's), as that package names it, with its checksum.
 const BAREKIT = { version: '2.5.1', sha256: 'c29733de3f41fedf95e3b70bc2c09e77f1ebec8540aac10708ab1b872b1d3e6f' };
+// ONNX Runtime for iOS (0812), pinned: NuGet's Microsoft.ML.OnnxRuntime, whose package carries the xcframework, a
+// static library (onnxruntime.org's own download of it was not to be had: its certificate did not match). The version
+// the crate's `ort` asks for (api-31), and onnxruntime-node's on a computer.
+const ONNXRUNTIME = { version: '1.31.1', sha256: '6871ccbc97f3d5bdb4095a1dcec33aa78d56f6ed8de5980ef5fa1d9f2e7c679a' };
 if (!readFileSync(join(HERE, 'plugin/ios/Package.swift'), 'utf8').includes(`exact: "${BAREKIT.version}"`)) {
   throw new Error(`plugin/ios/Package.swift does not pin bare-kit-swift ${BAREKIT.version}, as this build does`);
 }
@@ -118,7 +123,8 @@ if (!readFileSync(join(HERE, 'plugin/ios/Package.swift'), 'utf8').includes(`exac
 // `cargo rustc --lib --crate-type staticlib --target aarch64-apple-ios -- --print native-static-libs` names (its
 // Swift's are linked as the Swift names them). AVFAudio and MediaPlayer: the app's own player (0695: the system's
 // voices, the audio session, the lock screen's controls).
-const NATIVE = ['WebKit', 'UIKit', 'UserNotifications', 'CoreData', 'CoreLocation', 'CoreText', 'CoreImage', 'CloudKit', 'QuartzCore', 'CoreGraphics', 'Foundation', 'CoreFoundation', 'AVFAudio', 'MediaPlayer'];
+// CoreML: ONNX Runtime's library asks for it (its CoreML provider, which Kokoro does not use: 0812).
+const NATIVE = ['WebKit', 'UIKit', 'UserNotifications', 'CoreData', 'CoreLocation', 'CoreText', 'CoreImage', 'CloudKit', 'QuartzCore', 'CoreGraphics', 'Foundation', 'CoreFoundation', 'AVFAudio', 'MediaPlayer', 'CoreML'];
 
 for (const host of ['ios-arm64', 'ios-arm64-simulator']) {
   if (!existsSync(join(ROOT, 'packages/git-native/prebuilds', host, 'kuraa-writer__git-native.bare'))) {
@@ -155,6 +161,12 @@ const frameworks = join(OUT, 'Frameworks');
 rmSync(frameworks, { recursive: true, force: true });
 cpSync(join(ios, 'addons'), frameworks, { recursive: true });
 
+/**
+ * curl's options for a download from GitHub: tried again where the network fails (a CI runner once waited 75 s for
+ * github.com and the iOS job failed, 0.25.1's candidate), a connection given up after 30 s.
+ */
+const CURL_PATIENT = ['-fsSL', '--retry', '5', '--retry-all-errors', '--retry-delay', '5', '--connect-timeout', '30'];
+
 say('the app’s crate, for iOS');
 // For an iPhone or the Simulator (an Apple silicon Mac's), as it is debugged or released, as Xcode's build is.
 const rust = { triple: mode === 'simulator' ? 'aarch64-apple-ios-sim' : 'aarch64-apple-ios', profile: mode === 'archive' ? 'release' : 'debug' };
@@ -166,19 +178,17 @@ run(execPath, [join(ROOT, 'apps/tauri/scripts/stage.mjs'), '--bridge']);
 // Tauri's custom-protocol feature, as `tauri build` gives the desktop app's: the app's own pages (ios/pages) served
 // from the app, debugged or not. Without it the crate is a development build, which asks a development server for them
 // (there is none: the window's first page was Tauri's error, for a moment, until the host's page took its place).
+// ONNX Runtime's xcframework, which `ort` (src/onnx.rs) is built against: linked by the app, as a static library's
+// own libraries are.
+const onnxRuntime = fetchOnnxRuntime();
 run('cargo', ['rustc', '--lib', '--locked', '--features', 'tauri/custom-protocol', '--crate-type', 'staticlib', '--target', rust.triple, ...(rust.profile === 'release' ? ['--release'] : [])], {
   cwd: crate,
-  env: { ...env, IPHONEOS_DEPLOYMENT_TARGET: DEPLOYMENT_TARGET },
+  env: { ...env, IPHONEOS_DEPLOYMENT_TARGET: DEPLOYMENT_TARGET, ORT_IOS_XCFWK_PATH: onnxRuntime },
 });
 const rustOut = join(OUT, 'Rust');
 rmSync(rustOut, { recursive: true, force: true });
 mkdirSync(rustOut, { recursive: true });
 cpSync(join(crate, 'target', rust.triple, rust.profile, 'libkuraa_lib.a'), join(rustOut, 'libkuraa_lib.a'));
-/**
- * curl's options for a download from GitHub: tried again where the network fails (a CI runner once waited 75 s for
- * github.com and the iOS job failed, 0.25.1's candidate), a connection given up after 30 s.
- */
-const CURL_PATIENT = ['-fsSL', '--retry', '5', '--retry-all-errors', '--retry-delay', '5', '--connect-timeout', '30'];
 
 const bareKit = fetchBareKit();
 
@@ -196,6 +206,27 @@ function fetchBareKit() {
   if (got !== BAREKIT.sha256) throw new Error(`BareKit's download is not the one pinned (sha256 ${got})`);
   run('unzip', ['-q', '-o', zip, '-d', dir]);
   if (!existsSync(framework)) throw new Error(`BareKit's download has no BareKit.xcframework: ${readdirSync(dir).join(', ')}`);
+  return framework;
+}
+
+/** ONNX Runtime's xcframework, from its NuGet package, fetched once into build/ and checked. */
+function fetchOnnxRuntime() {
+  const dir = join(OUT, `onnxruntime-${ONNXRUNTIME.version}`);
+  const framework = join(dir, 'onnxruntime.xcframework');
+  if (existsSync(framework)) return framework;
+  say(`fetching ONNX Runtime ${ONNXRUNTIME.version}`);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const nupkg = join(dir, 'onnxruntime.nupkg');
+  run('curl', [...CURL_PATIENT, '-o', nupkg, `https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${ONNXRUNTIME.version}/microsoft.ml.onnxruntime.${ONNXRUNTIME.version}.nupkg`]);
+  const got = createHash('sha256').update(readFileSync(nupkg)).digest('hex');
+  if (got !== ONNXRUNTIME.sha256) throw new Error(`ONNX Runtime's download is not the one pinned (sha256 ${got})`);
+  // The package carries every platform's (160 MB): its iOS xcframework alone kept.
+  run('unzip', ['-q', '-o', nupkg, 'runtimes/ios/native/onnxruntime.xcframework.zip', '-d', dir]);
+  run('unzip', ['-q', '-o', join(dir, 'runtimes/ios/native/onnxruntime.xcframework.zip'), '-d', dir]);
+  rmSync(nupkg);
+  rmSync(join(dir, 'runtimes'), { recursive: true, force: true });
+  if (!existsSync(framework)) throw new Error(`ONNX Runtime's package has no onnxruntime.xcframework: ${readdirSync(dir).join(', ')}`);
   return framework;
 }
 
@@ -231,7 +262,8 @@ const project = [
   '        ARCHS: arm64',
   '        # Where the crate\'s library is (linked by its name, as XcodeGen links a library).',
   `        LIBRARY_SEARCH_PATHS: "$(inherited) ${rustOut}"`,
-  `        OTHER_LDFLAGS: "$(inherited) ${NATIVE.map((f) => `-framework ${f}`).join(' ')} -liconv"`,
+  '        # -lc++, -lz and -lsqlite3: what ONNX Runtime\'s static library calls of the system (0812).',
+  `        OTHER_LDFLAGS: "$(inherited) ${NATIVE.map((f) => `-framework ${f}`).join(' ')} -liconv -lc++ -lz -lsqlite3"`,
   '        PRODUCT_BUNDLE_IDENTIFIER: org.kuraa.ios',
   '        PRODUCT_NAME: Kuraa',
   '        SWIFT_VERSION: "5.0"',
@@ -304,6 +336,9 @@ const project = [
   '        embed: false',
   `      - framework: ${bareKit}`,
   '        embed: true',
+  // ONNX Runtime's static library, linked into the app (0812).
+  `      - framework: ${onnxRuntime}`,
+  '        embed: false',
   ...addons.flatMap((f) => [`      - framework: ${join(frameworks, f)}`, '        embed: true']),
   '',
 ].join('\n');

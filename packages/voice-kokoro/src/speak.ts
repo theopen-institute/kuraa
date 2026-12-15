@@ -1,18 +1,20 @@
 // Kokoro saying a passage (0254), in the host: misaki's pronunciation of its words (by their part of speech, its
-// dictionaries, and its small network for a word they lack), the model run by ONNX Runtime on this computer's CPU, the
-// words timed by the frames the model gave each sound (marks.ts). One passage at a time: the reader asks for the next
-// while one plays, and a passage said sooner is no use to it.
+// dictionaries, and its small network for a word they lack), the model run by ONNX Runtime on this computer's CPU (in
+// the host, onnxruntime-node; on an iPhone, by the app, its `platform.onnx`: 0812), the words timed by the frames the
+// model gave each sound (marks.ts). One passage at a time: the reader asks for the next while one plays, and a passage
+// said sooner is no use to it.
 import { readFile } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
+import type { OnnxService } from '@kuraa-writer/platform-kit';
 import type { SaidPassage } from '@kuraa-writer/read-aloud/contract';
 import { createBart, createG2P, createTagger, createTokenizer, Lexicon, normalize } from 'misaki-js';
-import { runtimeDir, runtimeFetched } from './download.js';
+import { MODEL, runtimeDir, runtimeFetched } from './download.js';
 import { Espeak, espeakAsk, LANGUAGES } from './espeak.js';
 import { MAX_IDS, phonemeIds, placeTokens, SAMPLE_RATE, toPcm, wordMarks, wordStarts, type G2PToken, type Placed } from './marks.js';
 import vocab from './vocab.json' with { type: 'json' };
 
 type Ort = typeof import('onnxruntime-node');
-type Session = Awaited<ReturnType<Ort['InferenceSession']['create']>>;
 
 /** Where the desktop app's bundle of onnxruntime-node looks for its binding (stage.mjs's patch of its binding.js, 0271). */
 const RUNTIME_DIR = Symbol.for('kuraa.onnxruntime.dir');
@@ -33,16 +35,105 @@ export function onnxRuntime(): Promise<Ort> {
   return ortLoading;
 }
 
+/**
+ * The model's threads: at most four. ONNX Runtime 1.31.1 runs the fp16 model on six or more into NaN for some passages,
+ * every sample of them, which were said as silence (on a Mac of 12 cores, by default all of them); on one, two or four
+ * it says them. Four take little longer than all.
+ */
+const THREADS = Math.min(4, availableParallelism());
+
+/** Whether a run came out as no sound at all: any sample not a number. */
+const unsound = (wave: Float32Array): boolean => wave.some(Number.isNaN);
+
+/** The model loaded, run on a run of sounds (their ids, Kokoro's ends about them) with a voice's style for their number. */
+export interface Model {
+  run(ids: number[], style: Float32Array): Promise<{ wave: Float32Array; durations: Float32Array }>;
+  release(): Promise<void>;
+}
+
+/**
+ * What runs the model: how it loads it on so many threads; on how many it runs it, and on how many again a run it gave
+ * as NaN (silence), which the model, partly in 16-bit floats, gives for some passages on some numbers of threads.
+ */
+export interface Runner {
+  threads: number;
+  careful: number;
+  open(path: string, threads: number): Promise<Model>;
+}
+
+/** The model's inputs, as Kokoro's export names them: the sounds' ids between its ends, the voice's style, the speed. */
+const inputs = (ids: number[], style: Float32Array) => ({
+  input_ids: { dims: [1, ids.length + 2], data: BigInt64Array.from([0, ...ids, 0].map(BigInt)) },
+  style: { dims: [1, 256], data: style },
+  speed: { dims: [1], data: new Float32Array([1]) },
+});
+
+/** ONNX Runtime in the host (onnxruntime-node): fp16 on four threads, a run given as NaN said again on one. */
+export const hostRunner: Runner = {
+  threads: THREADS,
+  careful: 1,
+  async open(path, threads) {
+    const ort = await onnxRuntime();
+    const session = await ort.InferenceSession.create(path, { intraOpNumThreads: threads });
+    return {
+      async run(ids, style) {
+        const i = inputs(ids, style);
+        const out = await session.run({
+          input_ids: new ort.Tensor('int64', i.input_ids.data, i.input_ids.dims),
+          style: new ort.Tensor('float32', i.style.data, i.style.dims),
+          speed: new ort.Tensor('float32', i.speed.data, i.speed.dims),
+        });
+        return { wave: out.waveform!.data as Float32Array, durations: out.durations!.data as Float32Array };
+      },
+      release: () => session.release(),
+    };
+  },
+};
+
+/**
+ * The device's app (0812: `platform.onnx`, an iPhone's ONNX Runtime in its Rust): q8f16 on one thread, paced by the app
+ * while the phone is locked (iOS ends an app in the background that takes more than 80% of a core for a minute).
+ * A run given as NaN said again on two.
+ */
+export function deviceRunner(onnx: OnnxService): Runner {
+  return {
+    threads: 1,
+    careful: 2,
+    async open(path, threads) {
+      const model = await onnx.open(path, { threads });
+      return {
+        async run(ids, style) {
+          const i = inputs(ids, style);
+          const [wave, durations] = await onnx.run(
+            model,
+            [
+              { name: 'input_ids', type: 'int64', ...i.input_ids },
+              { name: 'style', type: 'float32', ...i.style },
+              { name: 'speed', type: 'float32', ...i.speed },
+            ],
+            ['waveform', 'durations'],
+          );
+          if (wave?.type !== 'float32' || durations?.type !== 'float32') throw new Error('The app gave Kokoro’s model back otherwise than it says.');
+          return { wave: wave.data, durations: durations.data };
+        },
+        release: () => onnx.close(model),
+      };
+    },
+  };
+}
+
 const json = async (file: string): Promise<unknown> => JSON.parse(await readFile(file, 'utf8')) as unknown;
 
 /** What is loaded once from a folder of Kokoro's: the model, misaki by accent, the voices' styles; espeak, for its other languages. */
 class Loaded {
-  private session: Promise<Session> | null = null;
+  private session: Promise<Model> | null = null;
+  /** On another number of threads: for a run the model gave as NaN. */
+  private careful: Promise<Model> | null = null;
   private shared: Promise<{ tokenize: ReturnType<typeof createTokenizer>; tag: ReturnType<typeof createTagger> }> | null = null;
   private readonly accents = new Map<'us' | 'gb', Promise<(text: string) => G2PToken[]>>();
   private readonly styles = new Map<string, Promise<Float32Array>>();
   private espeakRunning: Espeak | null = null;
-  constructor(readonly dir: string, public languagesDir: string | null) {}
+  constructor(readonly dir: string, public languagesDir: string | null, readonly runner: Runner) {}
 
   /** Its other languages where they are now (fetched since, or removed), the model kept. */
   languages(dir: string | null): void {
@@ -56,13 +147,16 @@ class Loaded {
   /** Let the model go (its memory the runtime's), what misaki loaded, and espeak. */
   async release(): Promise<void> {
     const s = this.session;
+    const c = this.careful;
     this.session = null;
+    this.careful = null;
     this.shared = null;
     this.accents.clear();
     this.styles.clear();
     this.espeakRunning?.stop();
     this.espeakRunning = null;
     await s?.then((x) => x.release()).catch(() => undefined);
+    await c?.then((x) => x.release()).catch(() => undefined);
   }
 
   /** espeak, for a voice of another language: where its download is. */
@@ -72,10 +166,17 @@ class Loaded {
     return this.espeakRunning;
   }
 
-  model(): Promise<Session> {
-    this.session ??= onnxRuntime().then((ort) => ort.InferenceSession.create(join(this.dir, 'model_fp16.onnx')));
+  model(): Promise<Model> {
+    this.session ??= this.runner.open(join(this.dir, MODEL), this.runner.threads);
     this.session.catch(() => (this.session = null));
     return this.session;
+  }
+
+  /** The model on its careful number of threads, loaded only for a run that came out as NaN. */
+  carefulModel(): Promise<Model> {
+    this.careful ??= this.runner.open(join(this.dir, MODEL), this.runner.careful);
+    this.careful.catch(() => (this.careful = null));
+    return this.careful;
   }
 
   /** misaki for an accent: text to its words, each with its phonemes. */
@@ -139,11 +240,14 @@ export function letGo(): void {
   void l.release();
 }
 
-/** Say `text` with a voice ('af_heart'), from what is in `dir` (and, for another language, `languagesDir`). */
-export function speak(dir: string, voice: string, text: string, signal?: AbortSignal, languagesDir: string | null = null): Promise<SaidPassage> {
-  if (loaded?.dir !== dir) {
+/**
+ * Say `text` with a voice ('af_heart'), from what is in `dir` (and, for another language, `languagesDir`), the model run
+ * by `runner`.
+ */
+export function speak(dir: string, voice: string, text: string, signal?: AbortSignal, languagesDir: string | null = null, runner: Runner = hostRunner): Promise<SaidPassage> {
+  if (loaded?.dir !== dir || loaded.runner !== runner) {
     void loaded?.release();
-    loaded = new Loaded(dir, languagesDir);
+    loaded = new Loaded(dir, languagesDir, runner);
   } else loaded.languages(languagesDir);
   const l = loaded;
   if (idle) clearTimeout(idle);
@@ -183,19 +287,19 @@ async function words(l: Loaded, voice: string, plain: string): Promise<{ tokens:
 async function said(l: Loaded, voice: string, text: string): Promise<SaidPassage> {
   // Line breaks (a block's end) as spaces, of the same length: the places found stay the passage's.
   const plain = text.replace(/\s/g, ' ');
-  const [session, ort, style, { tokens, placed }] = await Promise.all([l.model(), onnxRuntime(), l.style(voice), words(l, voice, plain)]);
+  const [model, style, { tokens, placed }] = await Promise.all([l.model(), l.style(voice), words(l, voice, plain)]);
   const waves: Float32Array[] = [];
   const marks: SaidPassage['marks'] = [];
   let offset = 0;
   for (const run of phonemeIds(tokens, vocab as Record<string, number>, MAX_IDS)) {
     const n = Math.min(run.ids.length, 509);
-    const out = await session.run({
-      input_ids: new ort.Tensor('int64', BigInt64Array.from([0, ...run.ids, 0].map(BigInt)), [1, run.ids.length + 2]),
-      style: new ort.Tensor('float32', style.slice(n * 256, n * 256 + 256), [1, 256]),
-      speed: new ort.Tensor('float32', new Float32Array([1]), [1]),
-    });
-    const wave = out.waveform!.data as Float32Array;
-    const starts = wordStarts(run, out.durations!.data as Float32Array);
+    const styled = style.slice(n * 256, n * 256 + 256);
+    let out = await model.run(run.ids, styled);
+    // NaN (see THREADS): said again on the runner's careful number of threads; a failure, not silence, if that is no better.
+    if (unsound(out.wave)) out = await (await l.carefulModel()).run(run.ids, styled);
+    const { wave } = out;
+    if (unsound(wave)) throw new Error('Kokoro gave no sound for this passage.');
+    const starts = wordStarts(run, out.durations);
     for (const [k, at] of starts) starts.set(k, at + offset / SAMPLE_RATE);
     // A word whose sounds were cut across two runs is marked from the first.
     const before = new Set(marks.map((m) => `${m.from}`));

@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 282 not decided and 392 left for later, in 310 records.
+276 not decided and 394 left for later, in 307 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -18,9 +19,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 58
+- [Sync, history and backups](#sync-history-and-backups): 87
+- [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 29
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 30
 - [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
@@ -599,13 +602,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0812-kokoro-on-an-iphone.md#not-decided)):
 
-- Whether to go on after the spike: the owner's, on its figures (speed, memory on a 4 GB phone, battery).
+- Whether to go on after the spike: the owner's, on its figures above.
 - Other languages on an iPhone: a pronouncer that is not GPL, or the system's voices for them as now.
 - The same renderer on a Mac: Kokoro read in the background with no page, which the Mac does not need today.
 
 *Later* ([Later](0812-kokoro-on-an-iphone.md#later)):
 
-- A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
+- A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB, against the 23.5 MB the whole of it adds), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
 - The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.
 
 ## The window
@@ -1476,43 +1479,24 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - By a document's id (0182's `kuraa-document-id`): a document edited and renamed at once, matched by the id in its header where it has one.
 
-### [0803](0803-past-versions-fetched-when-opened-experimental.md) Past versions fetched when opened, experimental
-
-*Not decided* ([Not decided](0803-past-versions-fetched-when-opened-experimental.md#not-decided)):
-
-- When it stops being experimental: tried on a phone and a computer letting go in a real workspace for some weeks, with a server as the whole copy, and nothing lost or left unfetched.
-
 ### [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) Edits in a room signed by their device; what a node's links hold, together and while joining
 
 *Not decided* ([Not decided](0807-edits-signed-by-their-device-and-what-links-hold.md#not-decided)):
 
 - A device joining lets more links wait to be let in than `MAX_UNACCEPTED` (node.ts skips the count while joining), each now bounded: a bound on how many is the open question.
 
-### [0809](0809-edits-kept-on-the-disk-as-they-come.md) Edits kept on the disk as they come
+### [0822](0822-deletions-from-other-devices-put-away.md) Deletions from other devices put away, never removed outright
 
-*Later* ([Later](0809-edits-kept-on-the-disk-as-they-come.md#later)):
+*Later* ([Later](0822-deletions-from-other-devices-put-away.md#later)):
 
-- Edits kept for a file that is not opened again (renamed or deleted outside the app while the host was stopped, its branch gone): written beside where it was as the host starts, as `keepBeside` does for a room whose…
+- A button beside the bar, Put them back for everyone: a commit that undoes another person's deletion, for whoever may change those files (the write rules decide), and a word in it that says it is an undo.
 
-*Not decided* ([Not decided](0809-edits-kept-on-the-disk-as-they-come.md#not-decided)):
+### [0826](0826-history-checked-and-mended.md) This device's history checked, and mended from whole copies
 
-- Whether the page should also keep its copy of an edit until the host says it is written (a `flushed` naming how far the room's edits go), as well as the host's journal: the page cannot tell a room its host writes…
+*Later* ([Later](0826-history-checked-and-mended.md#later)):
 
-### [0815](0815-partial-clones-list-kept-whole.md) Partial clone's list kept whole
-
-*Not decided* ([Not decided](0815-partial-clones-list-kept-whole.md#not-decided)):
-
-- When letting past versions go stops being experimental (0803's Not decided).
-
-### [0818](0818-files-written-whole-everywhere.md) Files written whole everywhere, and a folder emptied deletes nothing
-
-*Later* ([Later](0818-files-written-whole-everywhere.md#later)):
-
-- Components write their own files (caches, mostly: the reMarkable library's list, Zotero's, read-aloud's passages) with no `writeAtomic` to hand, as the host's is not in their kits.
-
-*Not decided* ([Not decided](0818-files-written-whole-everywhere.md#not-decided)):
-
-- Whether files held as gone (step 3) should be said in the app, not only in the log: a person who deleted `.kuraa/format.json` by hand, with documents, would see those deletions wait until the file is back.
+- A commit or tree damaged here, mended too: fetched from a device by a pack that leaves out nothing this device says it has (not how a fetch is asked now, which counts on what is here being whole).
+- A pack damaged where other objects are stored against the damaged one (deltas): taking it out reads them, and fails.
 
 ### [0820](0820-carrying-apart-from-past-versions.md) Carrying apart from past versions
 
@@ -2213,6 +2197,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0774-quitting-leaves-the-dht-at-once.md#later)):
 
 - The shell waits up to a second for the closing page to load before it tells the host to stop (shell.rs).
+
+### [0827](0827-the-host-started-again.md) The desktop app starts its host again when it stops of itself
+
+*Later* ([Later](0827-the-host-started-again.md#later)):
+
+- Tried in a built app: a host killed while a document is open (its edits typed, a moment offline, then the page back).
 
 ## How Kuraa is made
 

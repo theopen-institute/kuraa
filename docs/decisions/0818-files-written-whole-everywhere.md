@@ -5,6 +5,10 @@ changes: [0338, 0373, 0809]
 ---
 # 0818 · Files written whole everywhere, and a folder emptied deletes nothing
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0821](0821-deletions-made-outside-asked.md) and [0823](0823-what-is-kept-found-again.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-15), the fourth and last phase of the fixes 0809, 0814 and 0815 began; built.**
 The review of where Kuraa could lose or damage work (0809) left upkeep for last:
 - every whole file the host and the server write written as 0338 writes one, and kept so;
@@ -77,9 +81,10 @@ Two of these found losses, closed here (3 and 2).
 - Components write their own files (caches, mostly: the reMarkable library's list, Zotero's, read-aloud's passages)
   with no `writeAtomic` to hand, as the host's is not in their kits. A torn cache is read again from its source, but the
   reMarkable folder's id (`folder.json`) is not: lost, a second Kuraa folder could be made on the tablet. Offering a
-  whole write in the host kit is a change to the kit (0434).
+  whole write in the host kit is a change to the kit (0434). *Done in [0823](0823-what-is-kept-found-again.md), with no
+  change to the kit: the host kit's `kept` files are written whole already, and the folder's id is kept there now.*
 
 ## Not decided
 
 - Whether files held as gone (step 3) should be said in the app, not only in the log: a person who deleted
-  `.kuraa/format.json` by hand, with documents, would see those deletions wait until the file is back.
+  `.kuraa/format.json` by hand, with documents, would see those deletions wait until the file is back. *Settled by [0821](0821-deletions-made-outside-asked.md): many deletions are asked in the app, and the sign is no longer used.*

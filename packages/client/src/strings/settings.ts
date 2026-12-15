@@ -746,6 +746,8 @@ export const settingsStrings = {
     /** The themes that come with Kuraa beside its own (0558): its document's face and sizes, the app's colours. */
     kuraaSans: 'Kuraa Sans',
     kuraaSansAbout: 'A document in Inter, a plain sans serif, neutral and modern.',
+    kuraaSerif: 'Kuraa Serif',
+    kuraaSerifAbout: 'A document in Literata, a serif made for long reading on screens, its titles too.',
     kuraaDraft: 'Kuraa Draft',
     kuraaDraftAbout: 'A document in IBM Plex Mono, a typewriter’s face: it reads as a draft, and asks for writing, not polish.',
     /** Kuraa Default's (0567): its faces. */

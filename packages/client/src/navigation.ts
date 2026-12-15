@@ -203,7 +203,7 @@ export function viewNewItems(items: (() => FeatureMenuItem[])[]): FeatureMenuIte
  */
 export async function loadWorkspaceLink(api: HostApi): Promise<WorkspaceLink> {
   try {
-    const [peers, backups] = await Promise.all([api.peers(), api.backups().catch(() => null)]);
+    const [peers, backups, held, elsewhere, history] = await Promise.all([api.peers(), api.backups().catch(() => null), api.heldDeletions().catch(() => null), api.deletedElsewhere().catch(() => null), api.historyChecked().catch(() => null)]);
     const devices = peers.enabled ? peers.devices.filter((d) => !d.related) : [];
     const targets = backups?.backups ?? [];
     // How it syncs, as facts (0417 §6: `kuraa.sync-state`): what the warning reads.
@@ -215,6 +215,9 @@ export async function loadWorkspaceLink(api: HostApi): Promise<WorkspaceLink> {
       state,
       trouble: troubleOf(state),
       health: healthOf(state),
+      heldDeletions: held?.held ?? [],
+      deletedElsewhere: elsewhere?.notices ?? [],
+      historyProblem: history?.checked?.problem ?? null,
     };
   } catch (e) {
     // Answered, but refused (not allowed here, say): reachable all the same.

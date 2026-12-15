@@ -7,6 +7,8 @@ import { kokoroLanguages, kokoroVoices } from '../src/index.js';
 import { passageOf } from '@kuraa-writer/read-aloud/contract';
 import { clausesOf, espeakAsk, fromEspeak, shareOut } from '../src/espeak.js';
 import sources from '../src/sources.json' with { type: 'json' };
+import { deviceRunner } from '../src/speak.js';
+import type { OnnxService, OnnxTensor } from '@kuraa-writer/platform-kit';
 
 const tok = (text: string, phonemes: string | null, whitespace = ' '): G2PToken => ({ text, phonemes, whitespace });
 
@@ -72,6 +74,37 @@ describe('the source', () => {
   });
 });
 
+describe('the model run by the device’s app (0812)', () => {
+  it('opens it on so many threads, runs it with the inputs as Kokoro’s export names them, and closes it', async () => {
+    const asked: unknown[][] = [];
+    const onnx: OnnxService = {
+      open: async (...a) => (asked.push(['open', ...a]), 7),
+      run: async (model, inputs, outputs) => {
+        asked.push(['run', model, inputs, outputs]);
+        return [
+          { name: 'waveform', type: 'float32', dims: [1, 3], data: new Float32Array([0.1, -0.1, 0]) },
+          { name: 'durations', type: 'float32', dims: [1, 4], data: new Float32Array([1, 2, 3, 4]) },
+        ];
+      },
+      close: async (model) => void asked.push(['close', model]),
+    };
+    const runner = deviceRunner(onnx);
+    const model = await runner.open('/k/model_q8f16.onnx', runner.threads);
+    const style = new Float32Array(256).fill(0.5);
+    const out = await model.run([50, 51], style);
+    await model.release();
+    expect(asked[0]).toEqual(['open', '/k/model_q8f16.onnx', { threads: 1 }]);
+    const [, m, inputs, outputs] = asked[1] as [string, number, OnnxTensor[], string[]];
+    expect(m).toBe(7);
+    expect(outputs).toEqual(['waveform', 'durations']);
+    expect(inputs.map((t) => [t.name, t.type, t.dims])).toEqual([['input_ids', 'int64', [1, 4]], ['style', 'float32', [1, 256]], ['speed', 'float32', [1]]]);
+    expect([...inputs[0]!.data]).toEqual([0n, 50n, 51n, 0n]);
+    expect([...out.wave]).toEqual([...new Float32Array([0.1, -0.1, 0])]);
+    expect([...out.durations]).toEqual([1, 2, 3, 4]);
+    expect(asked[2]).toEqual(['close', 7]);
+  });
+});
+
 describe('another language, by espeak', () => {
   it('finds the words in clauses, the punctuation about them left out, a clause ended where Kokoro pauses', () => {
     const text = '« Oui », dit-il, puis 1984 arriva. L’homme — enfin — partit।';
@@ -127,5 +160,15 @@ describe.runIf(process.env.KURAA_KOKORO)('the model saying a passage (KURAA_KOKO
     expect(words).toEqual(['Dr.', 'Okafor', 'wound', 'the', 'clock', 'at', '3', '30', 'We', 'had', 'to', 'wind', 'the', 'rope']);
     for (let i = 1; i < said.marks.length; i++) expect(said.marks[i]!.at).toBeGreaterThan(said.marks[i - 1]!.at);
     expect(said.marks.at(-1)!.at).toBeLessThan(seconds);
+  });
+
+  it('says a passage that the model, on all of a Mac’s cores, gave as silence', async () => {
+    // ONNX Runtime 1.31.1's fp16 on six threads or more: NaN for every sample of this sentence, which was said as
+    // silence (found by the Kokoro-on-an-iPhone spike, 0812).
+    const text = 'It was tucked inside a battered copy of Middlemarch, between pages two hundred and twelve and two hundred and thirteen, as though someone had wanted it to be found only by a patient reader.';
+    const said = passageOf(await kokoroVoices.say('af_heart', text));
+    const sounding = said.pcm.reduce((n, s) => n + (s === 0 ? 0 : 1), 0);
+    expect(said.pcm.length / said.sampleRate).toBeGreaterThan(8);
+    expect(sounding / said.pcm.length).toBeGreaterThan(0.5);
   });
 });

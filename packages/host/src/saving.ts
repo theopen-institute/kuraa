@@ -15,6 +15,7 @@ import { isFolder, readNoFollow, writeAtomic, writeAtomicOver } from './files.js
 import { blobId } from './git.js';
 import { pausedBecause, type GitState } from './git-state.js';
 import { assertInTurn } from './serial.js';
+import { FOLDER_AWAY } from './workspace-folder.js';
 import type { HostPorts } from './host-ports.js';
 import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';
 import { nothingWritten } from './nothing-written.js';
@@ -49,7 +50,7 @@ export interface SavingPort {
 
 /** Rooms saved. */
 export class Saving {
-  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'readGitState' | 'peers' | 'peerRooms' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit' | 'placeNew'>, private readonly port: SavingPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'readGitState' | 'folder' | 'peers' | 'peerRooms' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit' | 'placeNew'>, private readonly port: SavingPort) {}
 
   /**
    * Serialize the room to its file if the text changed. Only onto the branch the
@@ -64,6 +65,14 @@ export class Saving {
     assertInTurn(this.host.serial, 'flushNow');
     stopTimers(rec, ['flush']);
     if (!rec.dirty || !leads(rec) || rec.gone) return;
+    // The workspace's folder not there (its disk taken away, 0821): nothing written into what is in its place, nor its
+    // room taken for one whose folder was deleted; kept (its journal, or the room cache), tried again, and said. Asked
+    // before git's state, which a folder gone leaves unread or paused, and so unsaid.
+    if (!(await this.host.folder.here())) {
+      const e = new HttpError(503, FOLDER_AWAY);
+      this.saveFailed(rec, e);
+      throw e;
+    }
     const st = at ?? (await this.host.readGitState());
     if (pausedBecause(st) || st.branch !== rec.branch) {
       // Kept for later: committed onto its own branch (commitNow), or written when git is done.
@@ -407,7 +416,7 @@ export class Saving {
       }
     }
     if (pending === rec.previous.text && !companions) return;
-    const entry: Unsaved = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, lastHash: rec.lastHash, text: rec.previous.text, pending, baseCommit: rec.baseCommit, ...(companions ? { companions } : {}) };
+    const entry: Unsaved = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, lastHash: rec.lastHash, text: rec.previous.text, pending, baseCommit: rec.baseCommit, ...(companions ? { companions } : {}), ...(rec.draft ? { draft: true } : {}) };
     await this.port.roomCache().writeUnsaved(entry);
   }
 

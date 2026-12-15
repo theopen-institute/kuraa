@@ -14,6 +14,7 @@ import { besideName, movedTrailer, NotBrought, WaitingForPolicy, type MergeOutco
 import { describeEdit } from './messages.js';
 import { leads, type RoomRecord } from './room-records.js';
 import { SPACES, spaceRef } from './spaces.js';
+import type { KeptAside } from './incoming-deletions.js';
 
 /** What moving spaces' files is given of the host's own: its rooms, and its commits' trailer, signing and removal. */
 export interface SpaceMovesPort {
@@ -25,6 +26,8 @@ export interface SpaceMovesPort {
   policyTrailer(): Promise<string[]>;
   signRaw(raw: Buffer): Promise<Buffer>;
   commitRemoval(path: string, message: string): Promise<void>;
+  /** Files another device's work deletes, linked aside before they go, to be put away, never removed outright (0822). */
+  keepAside(paths: readonly string[]): Promise<KeptAside | null>;
 }
 
 /** Spaces' files moved, carried and brought in. */
@@ -61,6 +64,7 @@ export class SpaceMoves {
     if (outcome.commit === mine) return outcome;
     await this.host.git.setRef(own, outcome.commit, { expect: mine || null, reason: `bring in a space's ${branch}` });
     if (current) {
+      const deleting: string[] = [];
       for (const c of await this.host.spaces.changes(readNow || null, outcome.commit)) {
         // A file the workspace's own branch has stays the workspace's (spaces.ts).
         if (await this.host.git.has(`HEAD:${c.path}`)) continue;
@@ -68,9 +72,15 @@ export class SpaceMoves {
         if (c.blob) {
           await mkdir(dirname(abs), { recursive: true });
           await writeAtomic(abs, await this.host.git.read(c.blob), { executable: c.executable });
-        } else {
-          await rm(abs, { force: true });
-        }
+        } else deleting.push(c.path);
+      }
+      // Those it deletes put away, never removed outright (0822): linked aside, then taken out of the folder.
+      if (deleting.length) {
+        const aside = await this.port.keepAside(deleting);
+        for (const p of deleting) await rm(this.host.resolvePath(p), { force: true });
+        const by = mine ? await this.host.git.log({ from: [outcome.commit], not: [mine], merges: 'none', max: 20 }).catch(() => []) : [];
+        await aside?.done({ by: [...new Set(by.map((c) => c.author.name).filter(Boolean))], files: deleting.length >= 3 && deleting.length <= 10 ? (await this.host.git.list(outcome.commit, { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length + deleting.length : 0, from: readNow, space: id })
+          .catch((e) => this.host.log(`could not put away what another device deleted of a space: ${(e as Error).message}`));
       }
       await this.host.spaces.reread();
       await this.host.checkAll();

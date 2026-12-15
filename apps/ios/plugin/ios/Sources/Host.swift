@@ -268,6 +268,8 @@ final class KuraaHost {
    */
   func toBackground() {
     inBackground = true
+    // The device's models (0812) kept under iOS's limit for the background's CPU: paced, as reading goes on.
+    kuraa_onnx_background(1)
     guard !readingHolds else {
       keptForReading = true
       appLog.info("to the background, reading aloud with the host's voice: the host kept running while it reads")
@@ -407,6 +409,7 @@ final class KuraaHost {
   /** Back: the host resumed (Bare's resume), and started anew if its page no longer answers. */
   func toForeground() {
     inBackground = false
+    kuraa_onnx_background(0)
     // Kept running for a reading (0811): nothing to resume, but its page looked at, which iOS may have ended meanwhile.
     if keptForReading, !suspended {
       keptForReading = false

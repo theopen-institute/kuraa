@@ -21,7 +21,8 @@
 //   @kuraa-writer/references-file  a CSL JSON file on this computer, any reference manager's export,
 //                       cited from as a library is: a provider of References (0196, 0426)
 //   @kuraa-writer/voice-kokoro Kokoro, natural voices that read aloud on this computer,
-//                       its model downloaded on request: a provider of read aloud (0254, 0427)
+//                       its model downloaded on request: a provider of read aloud (0254, 0427); it runs under
+//                       Bare too, and a phone passes it on its own, its app running the model (0812)
 //   @kuraa-writer/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
 //                       key, the text sent only once they say yes: a provider of read aloud (0254, 0427); it runs
 //                       under Bare too, and a phone passes it on its own (0811)

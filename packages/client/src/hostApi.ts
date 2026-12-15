@@ -1,14 +1,14 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
-import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
+import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { addressOf, BACKUPS, FILES, HISTORY, OPENING, WRITING, type Asker, type CoreRoute } from '@kuraa-writer/core-routes';
+import { addressOf, BACKUPS, FILES, HISTORY, OPENING, RUNS, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, RenderFormat, RenderState, RenderInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, ToolsInfo, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, RenderFormat, RenderState, RenderInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
 import type { DeletedElsewhere } from './types.js';
 import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
@@ -388,13 +388,13 @@ export class HostApi {
   nameKey(key: string, name: string, server: string | null) { return this.json<{ said: number }>('/api/person/keys/name', { method: 'POST', body: JSON.stringify({ key, name, server }) }); }
   /** Sync; how many changes came in, and how many conflicts their merges kept. */
   sync() { return this.json<{ ok: boolean; message: string; brought?: number; conflicts?: number }>('/api/sync', { method: 'POST' }); }
-  runs(path: string) { return this.json<{ runs: RunRecord[]; pending: RunRecord[]; session: RunSessionInfo; asked?: string[] }>(`/api/runs?path=${encodeURIComponent(path)}`); }
-  run(req: RunRequest) { return this.json<RunRecord>('/api/runs', { method: 'POST', body: JSON.stringify(req) }); }
-  interruptRuns(path: string) { return this.json('/api/runs/interrupt', { method: 'POST', body: JSON.stringify({ path }) }); }
-  restartRuns(path: string) { return this.json('/api/runs/restart', { method: 'POST', body: JSON.stringify({ path }) }); }
-  packages(engine: string) { return this.json<{ packages: PackageInfo[] }>(`/api/packages?engine=${encodeURIComponent(engine)}`).then((r) => r.packages); }
-  installPackages(engine: string, refs: string[], by: { name: string; email: string; color: string }) { return this.json<PackageResult>('/api/packages/install', { method: 'POST', body: JSON.stringify({ engine, refs, by }) }); }
-  removePackages(engine: string, names: string[], by: { name: string; email: string; color: string }) { return this.json<PackageResult>('/api/packages/remove', { method: 'POST', body: JSON.stringify({ engine, names, by }) }); }
+  runs(path: string) { return this.call(RUNS.list, { query: { path } }); }
+  run(req: RunRequest) { return this.call(RUNS.run, { body: req }); }
+  interruptRuns(path: string) { return this.call(RUNS.interrupt, { body: { path } }); }
+  restartRuns(path: string) { return this.call(RUNS.restart, { body: { path } }); }
+  packages(engine: string) { return this.call(RUNS.packages, { query: { engine } }).then((r) => r.packages); }
+  installPackages(engine: string, refs: string[], by: Asker) { return this.call(RUNS.install, { body: { engine, refs, by } }); }
+  removePackages(engine: string, names: string[], by: Asker) { return this.call(RUNS.remove, { body: { engine, names, by } }); }
   /** What a document can be rendered to here, and its latest renders. */
   renders(path: string) { return this.json<RenderInfo>(`/api/renders?path=${encodeURIComponent(path)}`); }
   /**
@@ -493,5 +493,5 @@ export class HostApi {
     if (!def.reply) return undefined;
     return res.json();
   }
-  clearRuns(path: string, chunk?: ChunkRef) { return this.json('/api/runs/clear', { method: 'POST', body: JSON.stringify({ path, chunk }) }); }
+  clearRuns(path: string, chunk?: ChunkRef) { return this.call(RUNS.clear, { body: { path, chunk } }); }
 }

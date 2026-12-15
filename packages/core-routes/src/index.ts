@@ -4,4 +4,5 @@
 export { addressOf, BYTES, coreQuery, coreRoute, matcherOf, paramNames, wire, type CoreRoute, type Wire } from './route.js';
 export * from './files.js';
 export * from './history.js';
+export * from './runs.js';
 export * from './writing.js';

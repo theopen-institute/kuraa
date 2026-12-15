@@ -261,8 +261,8 @@ export interface HostFiles {
   filesOfDocument(doc: string): Promise<string[]>;
   checkTitle(path: string, title: string, as?: string): Promise<void>;
   setTitle(turn: Turn, path: string, title: string): Promise<void>;
-  setHeader(path: string, fields: Record<string, unknown>): Promise<boolean>;
-  changeText(path: string, change: (text: string) => string): Promise<boolean>;
+  setHeader(turn: Turn, path: string, fields: Record<string, unknown>): Promise<boolean>;
+  changeText(turn: Turn, path: string, change: (text: string) => string): Promise<boolean>;
   editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean>;
   rewriteReferences(turn: Turn, moves: readonly (readonly [string, string])[], mayChange?: (path: string) => Promise<boolean>): Promise<{ changed: string[]; left: string[] }>;
   replaceOwnFiles(turn: Turn, doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]>;

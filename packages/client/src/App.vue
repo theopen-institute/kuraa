@@ -1286,20 +1286,14 @@ watch([oneAtATime, () => L.groupOrder(layout.value).length], ([narrow, panes]) =
 /** The main area, where the panes are: its size says what room each would have (0489). */
 const panesArea = useTemplateRef<HTMLElement>('panesArea');
 const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
-  layout,
   tabOf,
-  files,
-  fileByPath,
   pages: () => fh.pages.value,
   folderViews: () => fh.folderViews.value,
   letGoOfCarried: (p) => rooms.letGoOfCarried(p),
   coreMenu,
   narrow: () => oneAtATime.value,
   area: () => (panesArea.value ? { w: panesArea.value.clientWidth, h: panesArea.value.clientHeight } : null),
-  noRoom: () => notify(S.panes.noRoom),
 });
-// A file opened, for the composables made before this that open one (the file list, new files: shellState.ts).
-shellState.give({ select });
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
 useBrowserTrail({

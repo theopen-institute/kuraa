@@ -5,6 +5,10 @@ changes: [0756, 0073, 0227]
 ---
 # 0769 · Packs that leave past versions out
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0803](0803-past-versions-fetched-when-opened-experimental.md).
+<!-- /made -->
+
 Three items [0756](0756-past-versions-of-large-files-fetched-when-opened.md) left for *Later*, asked for by the owner
 (2026-12-14: *"do 1 and 2 and 4"*): a device that let past versions go gets its sealed logs to roll again, devices that
 let them go send each other history without them, and the versions fetched when opened can be let go of at once.

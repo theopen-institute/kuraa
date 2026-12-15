@@ -57,7 +57,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what =
  * then, only from another reader's device.
  */
 /**
- * Whether a carrier holds what a writer holds of a space's keys that carriers keep (0755: epochs, `xwing-1` lockboxes):
+ * Whether a carrier holds what a writer holds of a space's keys that carriers keep (0755: epochs, lockboxes sealed to X-Wing keys):
  * they reach it in messages of their own, beside the packs, and a reader takes its key from it only once they have.
  */
 async function keysCarried(space: string, writer: RunningHost, carrier: RunningHost): Promise<boolean> {

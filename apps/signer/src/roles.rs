@@ -14,6 +14,8 @@ struct Rules {
     own_key: Vec<String>,
     #[serde(rename = "serverAdd")]
     server_add: HashMap<String, String>,
+    #[serde(default)]
+    opens: Vec<String>,
 }
 
 struct Read {
@@ -22,6 +24,7 @@ struct Read {
     own_key: HashSet<String>,
     server_add_identity: String,
     server_add_device: String,
+    opens: HashSet<String>,
 }
 
 fn rules() -> &'static Read {
@@ -35,6 +38,7 @@ fn rules() -> &'static Read {
             own_key: r.own_key.iter().cloned().collect(),
             server_add_identity: r.server_add.get("identity").cloned().unwrap_or_default(),
             server_add_device: r.server_add.get("device").cloned().unwrap_or_default(),
+            opens: r.opens.iter().cloned().collect(),
         }
     })
 }
@@ -96,9 +100,26 @@ pub fn refusal(role: Role, message: &[u8], key: &str) -> Option<String> {
     None
 }
 
+/// Why nothing sealed for `purpose` is opened for the host, or None where it is (0802: signerRoles.json's `opens`, as
+/// signerCore.ts's openRefusal). An epoch's lockbox is opened into the signer alone, never so.
+pub fn open_refusal(purpose: &str) -> Option<String> {
+    if rules().opens.contains(purpose) {
+        return None;
+    }
+    let named = if purpose.is_empty() { "no purpose".to_string() } else { format!("\"{}\"", purpose.chars().take(40).collect::<String>()) };
+    Some(format!("nothing sealed for {named} is opened for the host"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opens_for_the_host_only_what_is_listed() {
+        assert_eq!(open_refusal("kuraa-settings-key"), None);
+        assert!(open_refusal(&format!("kuraa-lockbox:{}", "ab".repeat(32))).is_some());
+        assert!(open_refusal("").unwrap().contains("no purpose"));
+    }
 
     #[test]
     fn each_role_signs_its_own_kinds() {

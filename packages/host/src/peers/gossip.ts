@@ -366,9 +366,11 @@ export class Gossip {
       digest: digestOf(all),
     };
     for (const l of this.ctx.links().values()) {
-      if (!l.accepted || l === except) continue;
-      const records = forDevice(fresh, l.key, removed);
-      if (l.hello?.workspace === this.ctx.workspace()) this.sendRecords(l, records);
+      if (!l.accepted) continue;
+      // Not sent back the records it brought; but told, by a new hello, which this device holds now: else it would know
+      // only the digest of before, and never see that both hold the same (0670: a device held back there would stay
+      // held, node.ts confirmHeld). Holding the same, it asks nothing more; lacking some, it asks for them (want).
+      if (l !== except && l.hello?.workspace === this.ctx.workspace()) this.sendRecords(l, forDevice(fresh, l.key, removed));
       l.send(await this.ctx.helloFor(l, same));
     }
     // A device out now, taken out here (Peers.removePerson, setRole, a redo) or by records taken: told first, above,

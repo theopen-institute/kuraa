@@ -5,6 +5,10 @@ changes: [0072, 0659]
 ---
 # 0670 · The removals' gaps
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0799](0799-a-device-held-back-under-load.md).
+<!-- /made -->
+
 > Amends [0659](0659-links-after-a-removal.md), whose "What this leaves" these are, and
 > [0072](0072-ranks-devices-and-changes-not-kept.md)'s removals; corrects [0050](0050-networking-review.md)'s weekly
 > topics.

@@ -2,9 +2,13 @@
    foot, with what it asks before a voice sends the text away. Every class starts "read-aloud-". Buttons are named with
    their element, so that the page's own rules for buttons (their hover) do not win over them. */
 
-/* The sentence being said shaded, the word being said marked in it (0254). */
+/* The sentence being said shaded, the word being said marked in it (0254): painted over the text, which they leave
+   as it is (0790). The classes are the same marks as spans, where a page cannot paint highlights. Nothing but colours
+   here: a mark changes nothing of the text's size or shape. */
+::highlight(read-aloud-sentence) { background-color: color-mix(in srgb, var(--accent) 10%, transparent); }
+::highlight(read-aloud-word) { background-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 .read-aloud-sentence { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.read-aloud-word { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: var(--r-2); }
+.read-aloud-word { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 
 .read-aloud-ask {
   display: flex;

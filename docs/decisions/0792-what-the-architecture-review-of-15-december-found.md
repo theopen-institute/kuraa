@@ -137,7 +137,15 @@ pure moves and narrowed types, behaviour unchanged.
   the request handler and git's backend (1,290 lines from 2,096), each family a clean move when wanted.*
 - **R5. The Hub class by what it does.** `hub.ts:533`: 2,555 lines, 204 members, 69 imports. A registry (open, list,
   add, found), joining and copying, servers and giving, device settings and components; the hub-*.ts files given ports
-  in place of HubOptions and KeptHost.
+  in place of HubOptions and KeptHost. *Done (hub-split): hub.ts from 3,168 lines to 1,815, by what it does, each part
+  an object the hub owns on a port of its own: joining and copying (`hub-joins.ts`), your servers and what is given
+  them (`hub-servers.ts`), the workspaces' folders and histories (`hub-folders.ts`), what the workspaces here say of
+  themselves (`hub-nodes.ts`) and Preferences (`hub-settings.ts`); the registry (open, list, add, remove, delete) is
+  the hub's. Starting a host and joining in `host-start.ts`, the hub's shapes and options in a leaf of types
+  (`hub-types.ts`), each hub-*.ts module taking the options it reads (`Pick<HubOptions, …>`), and the hub's routes on a
+  port (`HubServed`): the run-time cycle hub, index, youStore, deviceEntry (4 files) and the hub's type cycle (13) are
+  gone. Left in hub.ts: start() with your settings' keeping (YouKeeper, SettingsKeys, YourWorkspaces, YourServers), the
+  registry, removing and deleting, suspend and resume, and close.*
 - **R6. PeerNode in three.** `node.ts:227`, constructor 406 lines, 50 imports: transport, membership and policy,
   history.
 - **R7. The kits before third parties.** A file per point in host-kit, page-kit, platform-kit; one `PointVersion` (copied

@@ -60,7 +60,7 @@ import { xwingPublicOf } from '../signerCore.js';
 import { decodeLink } from './invite.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
-import { letGoListFor, onPastVersionsChanged, pastVersionsFetched, PastVersionsKeeping, setVersionSource } from '../letGo.js';
+import { letGoListFor, onPastVersionsChanged, pastVersionsFetched, PastVersionsKeeping, setVersionSource } from './letGo.js';
 import type { SigningKey } from '../signer.js';
 
 export interface NodeOptions extends DeviceFor {

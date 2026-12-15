@@ -44,7 +44,7 @@
 // (step 4) keeps the blocks as they are, padding and all, and opens none.
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import { challengesFor, LARGE_FILE_BYTES, letGoFile, letGoListFor, unaccountedFor, type LetGoItem, type WholeCopies } from '../letGo.js';
+import { challengesFor, LARGE_FILE_BYTES, letGoFile, letGoListFor, unaccountedFor, type LetGoItem, type WholeCopies } from './letGo.js';
 import { fileFromEntry, largeEntries } from './packEntries.js';
 import { MAX_PROVED_BLOCKS, type BlocksAsked } from './pastVersions.js';
 import { join } from 'node:path';

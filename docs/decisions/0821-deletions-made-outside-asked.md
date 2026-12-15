@@ -5,6 +5,10 @@ changes: [0373, 0723, 0818]
 ---
 # 0821 · Deletions made outside the app asked, and a folder taken away paused
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0822](0822-deletions-from-other-devices-put-away.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-15); built.** Files deleted outside the app are committed, and so deleted on
 every device (0373). 0818 stopped that where the whole folder emptied, told by `.kuraa/format.json` gone with the rest.
 The owner found that too narrow. A deletion nobody chose can come from:
@@ -27,7 +31,7 @@ Only the last left the sign 0818 looked for. This puts what 0818 did in a genera
    - Files that come back by themselves are let go of, and nothing has changed.
    - A move made in the file browser (0800) is not a deletion, and is not counted.
    - A few deleted by hand are committed as before.
-   - A file deleted is taken as deleted once it has been gone two seconds. The watcher tells of a folder emptied a few
+   - Deletions are taken once none has come for two seconds (so since 0822; a file at a time before). The watcher tells of a folder emptied a few
      files at a time, so a burst is judged as one, never a few committed before the rest. New files found meanwhile
      wait with it, as a move made in the file browser is one of each.
    - The notes app's host, which has no one to ask, commits them as before.
@@ -66,9 +70,11 @@ again: a person sees files vanish from their folder with no Trash to look in.
 - Deletions brought in from another device put away, as one made in the app is (0814: the system's Trash, or kept for
   thirty days), so that a file another device deleted can be found again without the history. Small for a space's files
   (`rm` in two places); for the checked-out branch, the files the checkout will delete are listed first (the diff of
-  the two trees) and moved away before it. Many at once could be told to the person, as in step 1.
+  the two trees) and moved away before it. Many at once could be told to the person, as in step 1. *Done in
+  [0822](0822-deletions-from-other-devices-put-away.md).*
 
 ## Not decided
 
 - Whether a deletion as large as step 1's, brought in from another device, should wait for the person too, or only be
   put away and told (above). Waiting would hold up everything that comes after it, from that device and others.
+  *Settled by [0822](0822-deletions-from-other-devices-put-away.md): put away and told, never waiting.*

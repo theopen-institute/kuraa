@@ -35,6 +35,11 @@ const AWAY_RETRY_MS = 30_000;
  */
 const MANY_GONE = 10;
 
+/** Whether `n` files deleted at once, of `files` the workspace had, are many (0821, 0822): asked first, or told. */
+export function manyGone(n: number, files: number): boolean {
+  return n > MANY_GONE || (n >= 3 && n * 2 >= files);
+}
+
 /**
  * How long a file deleted outside the app is gone before its deletion is taken (0821): deletions made in a burst (a
  * folder emptied, which the watcher tells a few at a time) are judged together, never a few committed before the rest.
@@ -214,15 +219,8 @@ export class OutsideFiles {
       }
       if (st && !st.isFile()) continue;
       if (!st && f.kind === 'new') continue;
-      // Gone a moment only: judged with the rest of its burst (GONE_SETTLE_MS).
-      if (!st && f.kind === 'gone' && !this.confirmed.has(f.path)) {
-        const since = this.goneSince.get(f.path) ?? Date.now();
-        this.goneSince.set(f.path, since);
-        if (Date.now() - since < GONE_SETTLE_MS) {
-          goneUnsettled.push(f.path);
-          continue;
-        }
-      }
+      // When it was first found gone: deletions are judged once none has come for a while (GONE_SETTLE_MS, below).
+      if (!st && f.kind === 'gone' && !this.confirmed.has(f.path) && !this.goneSince.has(f.path)) this.goneSince.set(f.path, Date.now());
       // Still being written (a large copy): looked at again once it has settled.
       if (st && Date.now() - st.mtimeMs < settleMs) {
         unsettled.push(f.path);
@@ -230,10 +228,13 @@ export class OutsideFiles {
       }
       settled.push({ f, st });
     }
-    // New files wait with deletions settling: a move made in the file browser is one of each (0800), found together.
-    if (goneUnsettled.length) {
-      for (const { f } of settled) if (f.kind === 'new') goneUnsettled.push(f.path);
-      settled.splice(0, settled.length, ...settled.filter(({ f }) => f.kind !== 'new'));
+    // A burst of deletions judged whole (0821): none taken until none has come for GONE_SETTLE_MS, as the watcher tells of
+    // a folder emptied a few files at a time; and new files wait with them, as a move made in the file browser is one
+    // of each (0800), found together.
+    const lastGone = Math.max(0, ...this.goneSince.values());
+    if (Date.now() - lastGone < GONE_SETTLE_MS) {
+      for (const { f } of settled) if (f.kind === 'new' || (f.kind === 'gone' && !this.confirmed.has(f.path))) goneUnsettled.push(f.path);
+      settled.splice(0, settled.length, ...settled.filter(({ f }) => !goneUnsettled.includes(f.path)));
     }
     // Moves made in the file browser (0800): done as the app does one, what is kept beside a document with it; the rest
     // as before. Only where something went and something came.
@@ -264,6 +265,7 @@ export class OutsideFiles {
       const message = await this.message(own);
       // The pages were told of them as the watcher saw them change (outside.ts).
       if (await this.host.commitPaths(own.map((f) => f.path), message, [], [], { told: true })) this.host.log(`committed what changed outside the app: ${message}`);
+      for (const f of own) this.goneSince.delete(f.path);
       made.push(...own.filter((f) => f.kind === 'new').map((f) => f.path));
     }
     for (const [space, files] of intoSpace) {
@@ -311,7 +313,11 @@ export class OutsideFiles {
    */
   private async holdMany(gone: string[], inScope: (p: string) => boolean): Promise<void> {
     const now = new Set(gone);
-    for (const p of [...this.heldGone]) if (inScope(p) && !now.has(p)) this.heldGone.delete(p);
+    for (const p of [...this.heldGone]) {
+      if (!inScope(p) || now.has(p)) continue;
+      this.heldGone.delete(p);
+      this.goneSince.delete(p);
+    }
     for (const p of [...this.confirmed]) if (inScope(p) && !now.has(p)) this.confirmed.delete(p);
     const asked = gone.filter((p) => !this.confirmed.has(p) && !this.heldGone.has(p));
     if (this.port.asks && asked.length && (this.heldGone.size || (await this.many(asked.length)))) {
@@ -324,8 +330,7 @@ export class OutsideFiles {
   private async many(n: number): Promise<boolean> {
     if (n > MANY_GONE) return true;
     if (n < 3) return false;
-    const files = (await this.host.git.list('HEAD', { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length;
-    return n * 2 >= files;
+    return manyGone(n, (await this.host.git.list('HEAD', { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length);
   }
 
   /** The files deleted outside the app held for the person's answer (0821), in order. */
@@ -340,6 +345,8 @@ export class OutsideFiles {
   async answerHeld(answer: 'delete' | 'restore'): Promise<string[]> {
     const paths = this.held();
     this.heldGone.clear();
+    // Gone no longer, or gone for good: a later deletion of the same file is a burst of its own.
+    for (const p of paths) this.goneSince.delete(p);
     if (answer === 'delete') {
       for (const p of paths) this.confirmed.add(p);
       await this.commit(paths);

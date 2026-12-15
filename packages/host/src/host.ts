@@ -79,6 +79,7 @@ import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
 import { OutsideFiles } from './outside-files.js';
 import { WorkspaceFolder } from './workspace-folder.js';
+import { IncomingDeletions } from './incoming-deletions.js';
 import { OutsideMoves } from './outside-moves.js';
 import { FollowGit } from './follow-git.js';
 import { RoomDesk } from './room-desk.js';
@@ -320,6 +321,7 @@ export class Host implements HostPorts, HostServed {
     checkOutside: (rec) => this.outside.checkOutside(rec),
     makeWayForOwn: (head, next) => this.spaceMoves.makeWayForOwn(head, next),
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
+    keepAside: (paths) => this.deletedElsewhere.keep(paths),
   });
   private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {
     roomAt: (branch, path) => this.desk.records.at(branch, path),
@@ -330,6 +332,7 @@ export class Host implements HostPorts, HostServed {
     policyTrailer: () => this.commits.policyTrailer(),
     signRaw: (raw) => this.commits.signRaw(raw),
     commitRemoval: (path, message) => this.commits.commitRemoval(path, message),
+    keepAside: (paths) => this.deletedElsewhere.keep(paths),
   });
   /** The rooms open here, and the parts that open, save, share and close them (room-desk.ts). */
   private readonly desk: RoomDesk = new RoomDesk(this, {
@@ -363,12 +366,25 @@ export class Host implements HostPorts, HostServed {
   private cacheDir = '';
   /** What a delete took away, held a while so it can be undone (0397), beside the room cache. */
   readonly deleted = new DeletedFiles(() => join(this.cacheDir, '..', 'deleted'), (p) => this.resolvePath(p, { link: 'self' }), (m) => this.log(m), async (folder) => {
-    // To the system's Trash where the device gives one, else kept here a while (0809), as a deleted workspace is.
+    await this.putAwayFolder(folder);
+  });
+  /** What another device's work deletes, put away here, never removed outright (0822). */
+  readonly deletedElsewhere = new IncomingDeletions({
+    dir: () => join(this.cacheDir, '..', 'deleted-elsewhere'),
+    resolve: (p) => this.resolvePath(p, { link: 'self' }),
+    away: (folder) => this.putAwayFolder(folder),
+    name: () => this.name,
+    log: (m) => this.log(m),
+  });
+
+  /** A folder of what was deleted put away: to the system's Trash where the device gives one, else kept here a while (0809), as a deleted workspace is. */
+  private async putAwayFolder(folder: string): Promise<Awaited<ReturnType<typeof putAway>>> {
     const kept = join(this.cacheDir, '..', 'deleted-kept');
     await sweepKept(kept, { log: (m) => this.log(m) });
     const went = await putAway(folder, { trash: this.options.trash?.() ?? null, kept, log: (m) => this.log(m) });
-    if ('kept' in went) this.log(`what a delete took is kept ${KEPT_DAYS} days as ${went.kept}`);
-  });
+    if ('kept' in went) this.log(`what was deleted is kept ${KEPT_DAYS} days as ${went.kept}`);
+    return went;
+  }
   /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
   readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */

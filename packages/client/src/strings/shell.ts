@@ -3,7 +3,7 @@
 // Each section made with `messages('core', …, '<section>')` (0269), so a language pack may give its plain strings;
 // strings.ts puts them together as `S`.
 import { messages } from '@kuraa-writer/language-kit';
-import { count, quote } from './wording.js';
+import { count, list, quote } from './wording.js';
 
 export const shellStrings = {
   /** The connection to the host: the light beside the workspace's name, and the document's menu. */
@@ -266,6 +266,14 @@ export const shellStrings = {
     restore: 'Put them back',
     which: (paths: string[]) => (paths.length > 12 ? `${paths.slice(0, 12).join('\n')}\n…and ${paths.length - 12} more` : paths.join('\n')),
   }, 'held deletions'),
+
+  /** Many files deleted on another device, put away on this one (0822). */
+  deletedElsewhere: messages('core', {
+    title: (n: number, by: string[]) => (by.length ? `${list(by)} deleted ${count(n, 'file', 'files')}.` : `${count(n, 'file was', 'files were')} deleted on another device.`),
+    trash: 'They are in the Trash on this computer, if you need them back.',
+    kept: (days: number) => `Kuraa keeps them on this computer for ${days} days, if you need them back.`,
+    ok: 'OK',
+  }, 'deleted elsewhere'),
 
   menu: messages('core', {
     source: 'Source',

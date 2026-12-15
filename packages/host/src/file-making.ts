@@ -13,7 +13,7 @@ import { copiedTrailer } from './history.js';
 import { HttpError } from './errors.js';
 import { SLOW_MS } from './serial.js';
 import { present, unportablePath, writeAtomic } from './files.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { readOutput } from './renders.js';
 import { cleanBy } from './writing.js';
 
@@ -24,7 +24,7 @@ const NOT_CLEANED = 'an image none of the formats here can remove the details of
 
 /** The files the app makes. */
 export class FileMaking {
-  constructor(private readonly host: Pick<Host, 'options' | 'resolvePath' | 'peers' | 'log' | 'features' | 'typeFor' | 'serial' | 'runner' | 'requireWritable' | 'relPath' | 'git' | 'dir' | 'filesOfDocument' | 'filesChanged' | 'commitPaths' | 'commitIntoSpace' | 'makeFiles' | 'placeNew' | 'shown'>) {}
+  constructor(private readonly host: Pick<HostPorts, 'options' | 'resolvePath' | 'peers' | 'log' | 'features' | 'typeFor' | 'serial' | 'runner' | 'requireWritable' | 'relPath' | 'git' | 'dir' | 'filesOfDocument' | 'filesChanged' | 'commitPaths' | 'commitIntoSpace' | 'makeFiles' | 'placeNew' | 'shown'>) {}
 
   /**
    * New files, all or none, in one commit for each space they go into (0116:

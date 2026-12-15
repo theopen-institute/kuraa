@@ -17,7 +17,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
-import { BACKUP_TOKENS, featureCredential, onCredentialChanged, onFeatureCredentialChanged, siteSignIn } from './credentialed.js';
+import { BACKUP_TOKENS, featureCredential, siteSignIn } from './credentialed.js';
 import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
@@ -86,6 +86,7 @@ import { FollowGit } from './follow-git.js';
 import { RoomDesk } from './room-desk.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
+import { thisDevice, type Device } from './device.js';
 import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js';
 import { RUNS_SERVICE, STANDARD_FORMATS, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
@@ -173,6 +174,11 @@ export interface HostOptions extends PortOptions {
    * again. Default: one of its own, told nothing.
    */
   memory?: DeviceMemory;
+  /**
+   * The device's own state (device.ts, 0831 R7): its hub's, the same for every workspace's host on the device. Default:
+   * the process's (thisDevice).
+   */
+  device?: Device;
   /**
    * What the person may want to hear of while Kuraa is not in front (0391): told to the hub's notices (0628), of this
    * workspace, whose listeners decide what becomes a notification. Default: none told.
@@ -298,6 +304,8 @@ export class Host implements HostPorts, HostServed {
   /** Who may talk to it from a web page (origins.ts). */
   readonly requests: RequestGate;
   readonly timings: HostTimings;
+  /** The device's own state (device.ts, 0831 R7): its hub's, else the process's. */
+  readonly device: Device;
   /** What the device saves (0389): what the host does on its own is paced by it. */
   readonly budget: DeviceBudget;
   /** Told of the budget's changes (onBudget) until this host closes, through one listener to the hub's budget. */
@@ -359,8 +367,8 @@ export class Host implements HostPorts, HostServed {
   });
   private relay!: Relay;
   runner!: Runner;
-  /** What components fetch when first needed (downloads.ts, 0625), whoever's they are. */
-  readonly downloads = new Downloads((m) => this.log(m));
+  /** What components fetch when first needed (downloads.ts, 0625), whoever's they are, as they stand on the device. */
+  readonly downloads: Downloads;
   private stopDownloads: (() => void) | null = null;
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
@@ -479,6 +487,8 @@ export class Host implements HostPorts, HostServed {
     this.requests = options.requests ?? gateFor(options.host ?? '127.0.0.1');
     this.workspace = basename(this.dir);
     this.timings = { ...DEFAULT_TIMINGS, ...options.timings };
+    this.device = options.device ?? thisDevice();
+    this.downloads = new Downloads((m) => this.log(m), this.device.downloads);
     this.budget = options.budget ?? new DeviceBudget();
     this.stopBudget = this.budget.onBudget((b) => {
       for (const fn of this.budgetHeard) {
@@ -704,7 +714,7 @@ export class Host implements HostPorts, HostServed {
       this.onRefsChanged(() => backups.changed());
       // A site's token given here, or taken from your other computers (0440): each backup there that it may let in
       // tried again at once, not at the next round.
-      this.stopTokenWatch = onCredentialChanged((name) => {
+      this.stopTokenWatch = this.device.credentialChanges.on((name) => {
         if (name.startsWith(`${BACKUP_TOKENS}/`)) void backups.retryFailed().catch(() => undefined);
       });
       backups.refresh();
@@ -745,6 +755,7 @@ export class Host implements HostPorts, HostServed {
         await this.serial(() => this.commitPaths(paths, message, creditFor(by)));
       },
       log: (m) => this.log(m),
+      tools: this.device.tools,
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
       changedSince: (since, except) => this.heardSince(since, except),
@@ -2233,6 +2244,7 @@ export class Host implements HostPorts, HostServed {
   private featurePort(): import('./features.js').FeaturePort {
     return {
       notes: () => !!this.options.notes,
+      download: (f, id) => this.downloads.given(f, id),
       budget: () => this.budget.budget(),
       onBudget: (fn) => this.onBudget(fn),
       onMemoryLow: (fn) => this.onMemoryLow(fn),
@@ -2260,7 +2272,7 @@ export class Host implements HostPorts, HostServed {
       },
       deviceShelf: (id, maxBytes) => this.shelves.shelf(id, maxBytes),
       credential: (feature, name) => featureCredential(this, feature, name),
-      onCredentialsChange: (feature, fn) => onFeatureCredentialChanged(feature, fn),
+      onCredentialsChange: (feature, fn) => this.device.credentialChanges.onFeature(feature, fn),
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),

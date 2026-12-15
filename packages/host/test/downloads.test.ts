@@ -2,7 +2,7 @@
 // fetched and removed one at a time, and told as one changes.
 import { describe, expect, it, vi } from 'vitest';
 import type { Download } from '@kuraa-writer/host-kit';
-import { Downloads, refuseDownloads } from '../src/downloads.js';
+import { DeviceDownloads, Downloads, refuseDownloads } from '../src/downloads.js';
 
 function download(id: string, label = id): Download & { finish: () => void } {
   let here = false;
@@ -24,7 +24,7 @@ function download(id: string, label = id): Download & { finish: () => void } {
 
 describe('the downloads service', () => {
   it('lists what its sources register, once each by id, with the component each is of', async () => {
-    const downloads = new Downloads(() => undefined);
+    const downloads = new Downloads(() => undefined, new DeviceDownloads());
     const pandoc = download('svc-pandoc', 'pandoc');
     downloads.register(() => [{ component: 'render-pandoc', download: pandoc }]);
     const stop = downloads.register(() => [{ component: 'format-office', download: download('svc-office') }, { component: 'other', download: download('svc-pandoc', 'again') }]);
@@ -41,7 +41,7 @@ describe('the downloads service', () => {
   });
 
   it('fetches one at a time, joining one under way, and tells its listeners as it goes', async () => {
-    const downloads = new Downloads(() => undefined);
+    const downloads = new Downloads(() => undefined, new DeviceDownloads());
     const model = download('svc-model');
     downloads.register(() => [{ component: 'voices', download: model }]);
     const told = vi.fn();
@@ -62,10 +62,31 @@ describe('the downloads service', () => {
     stop();
   });
 
+  it('is the device’s (0831 R7): two hosts on one device join one fetch, another device’s is its own, and a closed device tells no one', async () => {
+    const device = new DeviceDownloads();
+    const [a, b] = [new Downloads(() => undefined, device), new Downloads(() => undefined, device)];
+    const elsewhere = new Downloads(() => undefined, new DeviceDownloads());
+    const model = download('svc-shared');
+    for (const d of [a, b, elsewhere]) d.register(() => [{ component: 'voices', download: model }]);
+    const told = vi.fn();
+    b.onChanged(told);
+    const first = a.fetch('svc-shared')!;
+    expect(b.fetch('svc-shared')!.done).toBe(first.done);
+    expect(await b.states()).toEqual([expect.objectContaining({ state: 'downloading' })]);
+    expect(await elsewhere.states()).toEqual([expect.objectContaining({ state: 'absent' })]);
+    await vi.waitFor(() => expect(told).toHaveBeenCalled());
+    device.close();
+    told.mockClear();
+    model.finish();
+    expect(await first.done).toMatchObject({ ok: true });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(told).not.toHaveBeenCalled();
+  });
+
   // Last: a refusal is the process's, for good.
   it('on a device that downloads no code, refuses all but data alone (0812)', async () => {
     refuseDownloads('No code here.');
-    const downloads = new Downloads(() => undefined);
+    const downloads = new Downloads(() => undefined, new DeviceDownloads());
     const program = download('svc-program');
     const model = { ...download('svc-voice-model'), data: true };
     downloads.register(() => [{ component: 'tools', download: program }, { component: 'voices', download: model }]);

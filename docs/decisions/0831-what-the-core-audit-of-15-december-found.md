@@ -75,14 +75,26 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   not by reading the person (`hostPerson`) at the head of each.
 - **R5. The window not drawn again at each keystroke.** App.vue's template reads `docs.tick(layout.active)`, and inline
   arrow props make its panels draw again too; `appKeys` builds the whole command list for each key typed. The tick read
-  where it is used; stable props; the keys matched against a map of those given keys.
+  where it is used; stable props; the keys matched against a map of those given keys. *Done (worktree-window-redraw):
+  the tick, and the room's standing, read in the panels and where shown, the panels' props made once (App drawn 43 times
+  for 20 characters typed, 1 now; a pane 24, 1; the inspector 53, 0); the core's keyed commands a computed, a key that
+  only types returned from at once (0.030 ms a key, 0.004); the commands' listeners told by the core's and the
+  components' commands each said apart. Left: a title typed still tells every navigation view of the whole file list.*
 - **R6. The hub's workspaces in one table.** Closing a host and forgetting it is written about seven times
   (`hub.ts`, `hub-folders.ts`, `hub-joins.ts`), in two orders, each forgetting different maps; `ServerPart` changes
   `entries`, `opening` and `Entry.removedAt` itself. A `WorkspaceTable` owns them, with one way each to open, close,
   drop and move a workspace; then a `HubProfile` says what kind of hub this is, for the 53 `o.server` checks.
 - **R7. The device's own state in an object.** About 25 modules keep the device's state in module-level maps and
   variables (stored keys, credentials, downloads, tools, letGo's six maps, the relay, tcp, the DHT, JSON stores' turns,
-  the git program wanted). A `Device` the hub makes and hands to each host holds them; one module a merge.
+  the git program wanted). A `Device` the hub makes and hands to each host holds them; one module a merge. *Done in
+  part (worktree-device-object): `Device` (device.ts), made by the device's app for all its hubs and closed as they
+  stop, given by each hub to every workspace's host, the process's own for one made without; it holds the downloads as
+  they stand, the tool stores and who is told as credentials change. Left as module state, said why: per-process locks
+  and memos by file or folder (JSON stores' and the settings ring's turns, letGo's lists by history, credentials'
+  keepers by folder, stored keys being read, the folders hubs hold, the person parts by person), the network's shared
+  sockets (counted by their users, the last closing them), the signer's keys held (the process's signer), and what is
+  set once at start (the git program wanted, the signer, downloads refused). Left: letGo's device setting (past
+  versions fetched when opened) and its health facts, which reach the peers' nodes and the workspace's Health (http.ts).*
 - **R8. Paths and files read without stopping everyone.** Every `resolvePath` makes a synchronous `lstat` for each
   folder on the way and a `realpath`; making an image or adding files reads whole files synchronously
   (`writing.ts`); the hub's `pageFile` makes a `statSync` for every request. Folders found safe kept until the watcher

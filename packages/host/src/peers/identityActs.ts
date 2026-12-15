@@ -169,13 +169,19 @@ checkActs((key, message) => {
 });
 
 /** Do `act`, which the person has just started, the identity's key read for it at most once (IdentityActs.run). */
-export const identityAct = <T>(reason: string, act: () => Promise<T>, said?: ActSaid): Promise<T> => acts.run(reason, act, said);
+export function identityAct<T>(reason: string, act: () => Promise<T>, said?: ActSaid): Promise<T> {
+  return acts.run(reason, act, said);
+}
 
 /** What the act in hand is, said once the act has begun (IdentityActs.declare). */
-export const declareAct = (said: ActSaid): void => acts.declare(said);
+export function declareAct(said: ActSaid): void {
+  acts.declare(said);
+}
 
 /** The identity's key where it is in hand without asking (IdentityActs.inHand). */
-export const identityInHand = (p: Person): SigningKey | null => acts.inHand(p);
+export function identityInHand(p: Person): SigningKey | null {
+  return acts.inHand(p);
+}
 
 /**
  * The identity's key pair, in hand, to sign with; IdentityKeyNeeded where this computer has not its secret half, and
@@ -188,4 +194,6 @@ export function identityKeyOf(p: Person): SigningKey {
 }
 
 /** `f` run in each act while the identity's key is held for it; the function returned takes it away (IdentityActs.addWhileHeld). */
-export const whileIdentityHeld = (f: (p: Person) => Promise<unknown>): (() => void) => acts.addWhileHeld(f);
+export function whileIdentityHeld(f: (p: Person) => Promise<unknown>): () => void {
+  return acts.addWhileHeld(f);
+}

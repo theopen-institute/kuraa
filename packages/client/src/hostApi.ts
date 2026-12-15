@@ -3,12 +3,12 @@ import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { ACCESS, addressOf, BACKUPS, DRAWINGS, FILES, HISTORY, OPENING, PEERS, RENDERS, RUNS, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
+import { ACCESS, addressOf, BACKUPS, DRAWINGS, FILES, HISTORY, OPENING, OUTSIDE_LINKS, PEERS, RENDERS, RUNS, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
-import type { SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, SignedLogInfo } from './apiTypes.js';
+import type { SucceedsInfo, CredentialsInfo, CredentialView, SignedLogInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -325,16 +325,17 @@ export class HostApi {
   /** On all your computers, or taken off them (0206); where its component asks first, allowed or not. */
   shareCredential(name: string, change: { on?: boolean; allow?: boolean }) { return this.json<CredentialView>('/api/credentials/share', { method: 'POST', body: JSON.stringify({ name, ...change }) }); }
   /** A document's link to something outside the workspace (0191), and how it stands; null where it has none. */
-  async outsideLink(path: string) {
-    return (await this.json<{ link: OutsideLinkView | null }>(`/api/outside-links?path=${encodeURIComponent(path)}`)).link;
+  async outsideLink(path: string): Promise<OutsideLinkView | null> {
+    const said = await this.call(OUTSIDE_LINKS.status, { query: { path } });
+    return 'link' in said ? said.link : null;
   }
   /** A document unlinked: what it is linked to taken out of its header; the document stays, the workspace's own. */
   async unlinkOutside(path: string, by: { name: string; email: string }) {
-    await this.json<{ ok: boolean }>('/api/outside-links/unlink', { method: 'POST', body: JSON.stringify({ path, by }) });
+    await this.call(OUTSIDE_LINKS.unlink, { body: { path, by } });
   }
   /** A link kept in step from another computer, kept in step from this one instead (by the feature whose it is: 0298). */
   async takeOverOutside(path: string, by: { name: string; email: string }) {
-    await this.json<{ ok: boolean }>('/api/outside-links/take-over', { method: 'POST', body: JSON.stringify({ path, by }) });
+    await this.call(OUTSIDE_LINKS.takeOver, { body: { path, by } });
   }
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
   /** You on this computer, through the host; null where it is not the host's to manage (one open to the network). */

@@ -5,6 +5,7 @@ export { addressOf, BYTES, coreQuery, coreRoute, matcherOf, paramNames, wire, ty
 export * from './access.js';
 export * from './files.js';
 export * from './history.js';
+export * from './outside-links.js';
 export * from './peers.js';
 export * from './renders.js';
 export * from './runs.js';

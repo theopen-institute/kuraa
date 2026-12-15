@@ -286,13 +286,15 @@ export function removeOwnTheme(id: string): void {
 
 /**
  * The themes that come with Kuraa beside its own (0558), each a whole set of a document's face and sizes over the app's
- * colours: Kuraa Sans, in Inter; Kuraa Draft, in IBM Plex Mono, as Kuraa's own was until 0558. Chosen as any theme is,
- * and always as they are here now, whatever was kept when one was chosen.
+ * colours: Kuraa Sans, in Inter; Kuraa Serif, in Literata, titles and all (0820); Kuraa Draft, in IBM Plex Mono, as
+ * Kuraa's own was until 0558. Chosen as any theme is, and always as they are here now, whatever was kept when one was
+ * chosen.
  */
 export function kuraaThemes(): NamedTheme[] {
   const face = (id: string) => BUNDLED_FACES.find((f) => f.id === id)!.stack;
   return [
     { id: 'sans', theme: { label: S.theme.kuraaSans, description: S.theme.kuraaSansAbout, fonts: { serif: face('inter') }, sizes: { 'doc-text': 17, 'doc-leading': 1.6, 'doc-measure': 66, 'doc-paragraph': 0.75 } } },
+    { id: 'serif', theme: { label: S.theme.kuraaSerif, description: S.theme.kuraaSerifAbout, fonts: { serif: face('literata') }, sizes: { 'doc-text': 18, 'doc-leading': 1.6, 'doc-measure': 66, 'doc-paragraph': 0.75 } } },
     { id: 'draft', theme: { label: S.theme.kuraaDraft, description: S.theme.kuraaDraftAbout, fonts: { serif: face('mono') }, sizes: { 'doc-text': 17, 'doc-leading': 1.65, 'doc-measure': 64, 'doc-paragraph': 0.75 } } },
   ];
 }

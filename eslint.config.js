@@ -29,10 +29,12 @@ const PEERS_TAKE_STILL = [
   'signer', 'signerCore', 'signerActs', 'signing', 'xeddsa', 'boxKey', 'storedKeys',
   // The rest, each to be given or moved.
   'repository', 'selfWrites', 'merging', 'repositoryAt', 'syncGit', 'json-store', 'slowSteps', 'pack-index', 'run-messages', 'cli-help', 'cli-topics', 'recovery',
+  // The meeting point's (0806 step 2): whether a workspace is yours.
+  'yourWorkspaces',
 ];
 // The host's modules the peer layer takes the types of alone: its ports' (SyncHost's runner, budget and spaces), and
 // those the rules below name.
-const PEERS_TYPES_OF = ['runner', 'budget', 'spaces', 'integrate', 'deviceData', 'settings', 'index'];
+const PEERS_TYPES_OF = ['runner', 'budget', 'spaces', 'integrate', 'deviceData', 'settings', 'index', 'hub', 'youStore'];
 const PEERS_BOUNDARY = [
   {
     regex: `^\\.\\./(?!(${[...PEERS_TAKE_STILL, ...PEERS_TYPES_OF].join('|')})\\.js$)`,

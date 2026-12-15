@@ -30,9 +30,9 @@ pub fn platform_report() -> Value {
     if spelling::offered() {
         report.insert("spelling".into(), json!("1.0"));
     }
-    // 1.1: the app's own player too (0695), where it has one.
+    // 1.1: the app's own player too (0695), where it has one; 1.2: it asks the host for its voices itself (0811).
     if speech::offered() {
-        report.insert("speech".into(), json!(if crate::player::offered() { "1.1" } else { "1.0" }));
+        report.insert("speech".into(), json!(if crate::player::offered() { "1.2" } else { "1.0" }));
     }
     // The app's menu bar, on every system it runs on (0369, step 4): Kuraa's items in it, beside the app's own.
     report.insert("menuBar".into(), json!("1.1"));

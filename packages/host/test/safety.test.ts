@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFile, execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -450,6 +451,63 @@ describe('host safety', () => {
     await until(() => git(dir, 'show', 'main:notes.md').includes('Mid-rebase: Light rain'), 15_000, 'saved after');
     expect(git(dir, 'symbolic-ref', '--short', 'HEAD')).toBe('main');
     expect(await running.host.branchName()).toBe('main');
+  });
+
+  /** Where a room's journal is kept (0809). */
+  const journalOf = (key = 'main:notes.md') => (running.host as unknown as { desk: { roomCache: { journal: { file(key: string): string } } } }).desk.roomCache.journal.file(key);
+
+  it('keeps each edit on the disk as it comes until the file holds it, then lets the journal go (0809)', async () => {
+    await start();
+    const a = await connect('notes.md');
+    const journal = journalOf();
+    a.write(insertAt(a.read(), 'Light rain', 'Journaled: '));
+    await until(() => file().includes('Journaled: Light rain'), 15_000, 'written');
+    await until(() => !existsSync(journal), 5_000, 'its journal gone once the file holds it');
+  });
+
+  it('a host stopped before it wrote an edit (killed, the power cut) loses none: the edit comes back from its journal (0809)', async () => {
+    // Never written by the wait after the last edit: an hour, as continuous typing, or saving paused, would hold it.
+    await start({ ...FAST, flushMs: 3_600_000, idleCommitMs: 3_600_000, maxCommitMs: 3_600_000 });
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const before = file();
+    const a = await connect('notes.md');
+    const journal = journalOf();
+    a.write(insertAt(a.read(), 'Light rain', 'Kept as typed: '));
+    await until(() => existsSync(journal) && readFileSync(journal).includes('Kept as typed'), 5_000, 'on the disk as it came');
+    expect(file()).not.toContain('Kept as typed');
+    // What a host killed now leaves: the file and history without the edit, the journal with it.
+    const kept = readFileSync(journal);
+    a.destroy();
+    await running.close();
+    git(dir, 'reset', '-q', '--hard', head);
+    expect(file()).toBe(before);
+    mkdirSync(join(journal, '..'), { recursive: true });
+    writeFileSync(journal, kept);
+    // Started again: the edit is in the room, and written.
+    await start();
+    const b = await connect('notes.md');
+    expect(b.read().textContent).toContain('Kept as typed: Light rain');
+    // Written as edits kept always were: once the room is left (or edited); its journal kept until then.
+    b.destroy();
+    await until(() => file().includes('Kept as typed: Light rain'), 15_000, 'written from the journal');
+    await until(() => !existsSync(journal), 5_000, 'its journal gone once written');
+  });
+
+  it('edits kept as the host stopped come back after an update of Kuraa changed the document type\'s version (0809)', async () => {
+    await start();
+    const cache = join(journalOf(), '..');
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const text = file();
+    await running.close();
+    // As an older Kuraa kept them: its type's version one before this one's.
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, `${createHash('sha1').update('main:notes.md').digest('hex')}.json`), JSON.stringify({
+      key: 'main:notes.md', path: 'notes.md', branch: 'main', typeId: pandocMarkdown.id, typeVersion: pandocMarkdown.version - 1,
+      lastHash: git(dir, 'hash-object', 'notes.md'), text, pending: text.replace('Light rain', 'Kept across an update: Light rain'), baseCommit: head,
+    }));
+    await start();
+    const b = await connect('notes.md');
+    expect(b.read().textContent).toContain('Kept across an update: Light rain');
   });
 
   it('a file not in UTF-8 is not opened, keeps its bytes, and merges as binary', async () => {

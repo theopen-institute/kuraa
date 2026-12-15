@@ -6,7 +6,7 @@ changes: [0027, 0028]
 # 0077 · A room is one session, with one leader
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0246](0246-the-lead-of-a-session.md).
+> Changed by [0246](0246-the-lead-of-a-session.md) and [0809](0809-edits-kept-on-the-disk-as-they-come.md).
 <!-- /made -->
 
 > Replaces how rooms start and combine across devices ([0027](0027-room-seeds.md), the rooms of

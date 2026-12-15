@@ -4,14 +4,17 @@ import { expect, type Frame, type Page } from '@playwright/test';
 
 /**
  * Right-click the passage selected, where it is, as a person would: in the page, or in a book's chapter's frame (its
- * place added). A menu open before is closed first.
+ * place added), on its first letters, not at its edge. A menu open before is closed first.
  */
 export async function rightClickSelection(page: Page, frame?: Frame): Promise<void> {
   if (await page.getByTestId('context-menu').isVisible()) await page.keyboard.press('Escape');
   const f = frame ?? page.mainFrame();
   const at = await f.evaluate(() => {
     const s = document.getSelection();
-    const b = s && s.rangeCount ? s.getRangeAt(0).getClientRects()[0] : null;
+    // Its first box with letters in it: WebKit gives an empty one first where the passage starts at the end of a text
+    // (a word highlighted by find starts a text of its own), and a right-click there, at the passage's edge, is
+    // outside it, so that a Mac selects the word under it instead (or nothing, on a space).
+    const b = s && s.rangeCount ? [...s.getRangeAt(0).getClientRects()].find((r) => r.width >= 2 && r.height > 0) : null;
     return b ? { x: b.x + Math.min(b.width / 2, 6), y: b.y + b.height / 2 } : null;
   });
   if (!at) throw new Error('nothing is selected to right-click');

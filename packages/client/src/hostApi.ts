@@ -1,8 +1,8 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef } from '@kuraa-writer/run-kit';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
-import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply } from '@kuraa-writer/feature-kit';
-import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
+import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type Json, type RouteDef } from '@kuraa-writer/feature-kit';
+import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -14,14 +14,14 @@ export class ApiError extends Error {
 }
 
 /** What a core route is asked with (`call`): its params, query, body and signal, as its definition says; none where it needs none. */
-export type CallInput<D extends CoreRoute> = InputOptional<D> extends true ? [RouteInput<D>?] : [RouteInput<D>];
+export type CallInput<D extends CoreRoute> = CoreInputOptional<D> extends true ? [CoreInput<D>?] : [CoreInput<D>];
 
 /** What an area of a hub's API (hubServers.ts and the others HubApi is made of) asks the hub by: HubApi's own requests. */
 export interface HubAsk {
   json<T>(path: string, init?: RequestInit): Promise<T>;
   req(path: string, init?: RequestInit): Promise<Response>;
   /** A hub's route asked as its definition says (0831 L8: core-routes' HUB_*), as HostApi's `call`. */
-  call<D extends CoreRoute>(def: D, ...input: CallInput<D>): Promise<RouteReply<D>>;
+  call<D extends CoreRoute>(def: D, ...input: CallInput<D>): Promise<CoreReply<D>>;
 }
 
 export class HostApi {
@@ -86,7 +86,7 @@ export class HostApi {
    * bytes, as their type says, else as bytes); its reply as JSON, the response itself where it is bytes, nothing where
    * it says none. Fails as every request here does (req).
    */
-  protected async call<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<RouteReply<D>> {
+  protected async call<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<CoreReply<D>> {
     const i = (input ?? {}) as { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal };
     const bytes = isBytes(def.body) ? (i.body as Blob | Uint8Array<ArrayBuffer>) : undefined;
     const res = await this.req(addressOf(def, i), {
@@ -94,9 +94,9 @@ export class HostApi {
       ...(bytes ? { body: bytes, headers: { 'content-type': (bytes instanceof Blob && bytes.type) || 'application/octet-stream' } } : i.body !== undefined ? { body: JSON.stringify(i.body) } : {}),
       ...(i.signal ? { signal: i.signal } : {}),
     });
-    if (isBytes(def.reply)) return res as RouteReply<D>;
-    if (!def.reply) return undefined as RouteReply<D>;
-    return (await res.json()) as RouteReply<D>;
+    if (isBytes(def.reply)) return res as CoreReply<D>;
+    if (!def.reply) return undefined as CoreReply<D>;
+    return (await res.json()) as CoreReply<D>;
   }
 
   workspace() { return this.call(WORKSPACE.info); }

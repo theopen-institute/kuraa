@@ -17,7 +17,7 @@ import type { WorkRun } from './peers/work.js';
 import type { Peers } from './peers/peers.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { PersonHere } from './person-scope.js';
-import type { RunDescription } from './runner.js';
+import type { RunDescription } from './run-environment.js';
 import { isoTime } from './repository.js';
 import { z } from 'zod';
 import { hexKey } from './peers/shapes.js';

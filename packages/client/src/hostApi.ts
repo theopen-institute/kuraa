@@ -3,12 +3,12 @@ import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { ACCESS, addressOf, BACKUPS, DRAWINGS, FILES, HISTORY, OPENING, OUTSIDE_LINKS, PEERS, RENDERS, RUNS, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
+import { ACCESS, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FILES, HISTORY, OPENING, OUTSIDE_LINKS, PEERS, RENDERS, RUNS, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
-import type { SucceedsInfo, CredentialsInfo, CredentialView, SignedLogInfo } from './apiTypes.js';
+import type { SucceedsInfo, SignedLogInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -317,13 +317,13 @@ export class HostApi {
    * The person's credentials (0298): every one a component here asks for, whose account each reaches (never the
    * credential), and how it stands for sharing; with an address, the one by site for its site too (an online copy's).
    */
-  credentials(url?: string) { return this.json<CredentialsInfo>(`/api/credentials${url ? `?url=${encodeURIComponent(url)}` : ''}`); }
+  credentials(url?: string) { return this.call(CREDENTIALS.list, { query: url ? { url } : {} }); }
   /** What was entered, checked by its component and kept on this computer. */
   /** In a server device (0587): one your computers share, as this browser opened it, kept there for that server only. */
-  keepCredential(name: string, secret: string, user?: string) { return this.json<CredentialView>('/api/credentials', { method: 'POST', body: JSON.stringify({ name, secret, ...(user ? { user } : {}) }) }); }
-  removeCredential(name: string) { return this.json<CredentialView>(`/api/credentials?name=${encodeURIComponent(name)}`, { method: 'DELETE' }); }
+  keepCredential(name: string, secret: string, user?: string) { return this.call(CREDENTIALS.keep, { body: { name, secret, ...(user ? { user } : {}) } }); }
+  removeCredential(name: string) { return this.call(CREDENTIALS.remove, { query: { name } }); }
   /** On all your computers, or taken off them (0206); where its component asks first, allowed or not. */
-  shareCredential(name: string, change: { on?: boolean; allow?: boolean }) { return this.json<CredentialView>('/api/credentials/share', { method: 'POST', body: JSON.stringify({ name, ...change }) }); }
+  shareCredential(name: string, change: { on?: boolean; allow?: boolean }) { return this.call(CREDENTIALS.share, { body: { name, ...change } }); }
   /** A document's link to something outside the workspace (0191), and how it stands; null where it has none. */
   async outsideLink(path: string): Promise<OutsideLinkView | null> {
     const said = await this.call(OUTSIDE_LINKS.status, { query: { path } });

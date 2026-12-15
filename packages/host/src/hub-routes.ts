@@ -20,6 +20,7 @@ import { serveRenderTool } from './render-page.js';
 import { serveComponentFile } from './component-packages.js';
 import { COMPONENT_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
 import { identityAct, type PersonKeys } from './peers/person.js';
+import { kuraaVersion } from './peers/versions.js';
 import { decodeLink, type InviteLink } from './peers/invite.js';
 import type { YouKeeper } from './youStore.js';
 import type { YourServers } from './yourServers.js';
@@ -280,7 +281,8 @@ const peopleRoutes: HubRoute[] = [
 /** This device's own (0332, 0417): its name, what it saves, its features and slots. Changed by the owner alone. */
 const deviceRoutes: HubRoute[] = [
   // This device's name (0332): what it is called in every workspace, the owner's to give.
-  route('GET', '/hub/api/device', 'token', async ({ hub, res }) => send(res, 200, await hub.deviceName())),
+  // Its name, and the release it runs (null from the repository): shown quietly at the foot of Settings' list.
+  route('GET', '/hub/api/device', 'token', async ({ hub, res }) => send(res, 200, { ...(await hub.deviceName()), release: kuraaVersion() })),
   route('PUT', '/hub/api/device', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name))),
   route('GET', '/hub/api/saving', 'token', ({ hub, res }) => send(res, 200, hub.saveChoices())),
   // What the workspaces here take on the disk (0742): the owner's, as their folders are (0047).

@@ -3,6 +3,7 @@
 // words timed by the frames the model gave each sound (marks.ts). One passage at a time: the reader asks for the next
 // while one plays, and a passage said sooner is no use to it.
 import { readFile } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import type { SaidPassage } from '@kuraa-writer/read-aloud/contract';
 import { createBart, createG2P, createTagger, createTokenizer, Lexicon, normalize } from 'misaki-js';
@@ -33,11 +34,23 @@ export function onnxRuntime(): Promise<Ort> {
   return ortLoading;
 }
 
+/**
+ * The model's threads: at most four. ONNX Runtime 1.31.1 runs the fp16 model on six or more into NaN for some passages,
+ * every sample of them, which were said as silence (on a Mac of 12 cores, by default all of them); on one, two or four
+ * it says them. Four take little longer than all.
+ */
+const THREADS = Math.min(4, availableParallelism());
+
+/** Whether a run came out as no sound at all: any sample not a number. */
+const unsound = (wave: Float32Array): boolean => wave.some(Number.isNaN);
+
 const json = async (file: string): Promise<unknown> => JSON.parse(await readFile(file, 'utf8')) as unknown;
 
 /** What is loaded once from a folder of Kokoro's: the model, misaki by accent, the voices' styles; espeak, for its other languages. */
 class Loaded {
   private session: Promise<Session> | null = null;
+  /** On one thread: for a run the model gave as NaN on more, which it has not on one. */
+  private careful: Promise<Session> | null = null;
   private shared: Promise<{ tokenize: ReturnType<typeof createTokenizer>; tag: ReturnType<typeof createTagger> }> | null = null;
   private readonly accents = new Map<'us' | 'gb', Promise<(text: string) => G2PToken[]>>();
   private readonly styles = new Map<string, Promise<Float32Array>>();
@@ -56,13 +69,16 @@ class Loaded {
   /** Let the model go (its memory the runtime's), what misaki loaded, and espeak. */
   async release(): Promise<void> {
     const s = this.session;
+    const c = this.careful;
     this.session = null;
+    this.careful = null;
     this.shared = null;
     this.accents.clear();
     this.styles.clear();
     this.espeakRunning?.stop();
     this.espeakRunning = null;
     await s?.then((x) => x.release()).catch(() => undefined);
+    await c?.then((x) => x.release()).catch(() => undefined);
   }
 
   /** espeak, for a voice of another language: where its download is. */
@@ -73,9 +89,16 @@ class Loaded {
   }
 
   model(): Promise<Session> {
-    this.session ??= onnxRuntime().then((ort) => ort.InferenceSession.create(join(this.dir, 'model_fp16.onnx')));
+    this.session ??= onnxRuntime().then((ort) => ort.InferenceSession.create(join(this.dir, 'model_fp16.onnx'), { intraOpNumThreads: THREADS }));
     this.session.catch(() => (this.session = null));
     return this.session;
+  }
+
+  /** The model on one thread, loaded only for a run that came out as NaN. */
+  carefulModel(): Promise<Session> {
+    this.careful ??= onnxRuntime().then((ort) => ort.InferenceSession.create(join(this.dir, 'model_fp16.onnx'), { intraOpNumThreads: 1 }));
+    this.careful.catch(() => (this.careful = null));
+    return this.careful;
   }
 
   /** misaki for an accent: text to its words, each with its phonemes. */
@@ -189,12 +212,16 @@ async function said(l: Loaded, voice: string, text: string): Promise<SaidPassage
   let offset = 0;
   for (const run of phonemeIds(tokens, vocab as Record<string, number>, MAX_IDS)) {
     const n = Math.min(run.ids.length, 509);
-    const out = await session.run({
+    const feeds = {
       input_ids: new ort.Tensor('int64', BigInt64Array.from([0, ...run.ids, 0].map(BigInt)), [1, run.ids.length + 2]),
       style: new ort.Tensor('float32', style.slice(n * 256, n * 256 + 256), [1, 256]),
       speed: new ort.Tensor('float32', new Float32Array([1]), [1]),
-    });
+    };
+    let out = await session.run(feeds);
+    // NaN (see THREADS): said again on one thread; a failure, not silence, if that is no better.
+    if (unsound(out.waveform!.data as Float32Array)) out = await (await l.carefulModel()).run(feeds);
     const wave = out.waveform!.data as Float32Array;
+    if (unsound(wave)) throw new Error('Kokoro gave no sound for this passage.');
     const starts = wordStarts(run, out.durations!.data as Float32Array);
     for (const [k, at] of starts) starts.set(k, at + offset / SAMPLE_RATE);
     // A word whose sounds were cut across two runs is marked from the first.

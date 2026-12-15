@@ -37,12 +37,11 @@ import type { DeviceSettings } from './hub-device-settings.js';
 import type { DiskUseReader } from './diskUse.js';
 import type { HubFolders } from './hub-folders.js';
 import type { HubJoins } from './hub-joins.js';
+import type { HubServers } from './hub-servers.js';
 import type { NewerData } from './base/newerData.js';
 import type { YoursNow } from './yourWorkspaces.js';
-import type { ServerShown } from './yourServers.js';
-import type { ServerGivenShown } from './peers/serverAdd.js';
 import type { BackupMade, BackupOffer } from './backupMaking.js';
-import type { CopiedHere, Entry, HubList, HubOptions, HubWorkspace, ServerGiven, ServerWorkspace, ShownWorkspace } from './hub-types.js';
+import type { CopiedHere, Entry, HubList, HubOptions, HubWorkspace, ServerGiven, ShownWorkspace } from './hub-types.js';
 
 /** What a server answers to anything but its own few routes (0099). */
 export const HEADLESS = 'This is a Kuraa server: it serves no app, and shows nothing of the workspaces it holds (its `server list` command says which)';
@@ -92,11 +91,6 @@ export interface HubServed {
   yoursNow(): Promise<YoursNow | null>;
   serverDeviceAskYours(): Promise<YoursNow | null>;
   openYours(workspace: string): Promise<CopiedHere>;
-  yourServers(): Promise<ServerShown[] | null>;
-  giveToServer(serverKey: string, workspace: string): Promise<void>;
-  workspacesForServer(serverKey: string): Promise<ServerWorkspace[]>;
-  giveWorkspace(serverKey: string, workspace: string, whom: { domains: string[]; emails: string[]; kept: boolean }): Promise<ServerGivenShown[]>;
-  ungiveWorkspace(serverKey: string, workspace: string): Promise<ServerGivenShown[]>;
   settingsView(): Promise<SettingsView>;
   saveSettings(v: unknown): Promise<SettingsView>;
   acknowledgments(): Promise<Acknowledgment[]>;
@@ -117,6 +111,8 @@ export interface HubParts {
   readonly places: Pick<HubFolders, 'openFolder' | 'folders' | 'found' | 'move'>;
   /** Joining and copying (hub-joins.ts): a workspace joined by a link, or copied from a repository, and how a join goes. */
   readonly joining: Pick<HubJoins, 'join' | 'fromRepository' | 'joinStatus'>;
+  /** Your servers and what is given to them (hub-servers.ts); a server device's, as its page may know them. */
+  readonly giving: Pick<HubServers, 'yourServers' | 'deviceServers' | 'giveToServer' | 'workspacesForServer' | 'giveWorkspace' | 'ungiveWorkspace'>;
 }
 
 /** What the routes are given of the hub's own, beyond its public face and its parts (Hub.forRoutes). */
@@ -134,7 +130,6 @@ export interface HubOwn {
   keys(): PersonKeys;
   readOwnIds(): Promise<void>;
   shown(w: HubWorkspace): ShownWorkspace;
-  deviceServers(): Promise<unknown>;
   keysHere(): Promise<unknown>;
   signInAgain(line: string, o?: { keep?: readonly string[]; undo?: readonly string[] }): Promise<unknown>;
   signInPreview(line: string): Promise<unknown>;
@@ -510,9 +505,9 @@ const yoursRoutes: HubRoute[] = [
  * A server device's page (0539) is told what it may know of them, and does nothing with them.
  */
 const serverRoutes: HubRoute[] = [
-  route('GET', '/hub/api/servers', 'yours', async ({ hub, own, res }) => {
-    if (hub.o.you?.serverDevice) return send(res, 200, { servers: null, serverDevice: await own.deviceServers() });
-    const servers = await hub.yourServers();
+  route('GET', '/hub/api/servers', 'yours', async ({ hub, parts, res }) => {
+    if (hub.o.you?.serverDevice) return send(res, 200, { servers: null, serverDevice: await parts.giving.deviceServers() });
+    const servers = await parts.giving.yourServers();
     return servers ? send(res, 200, { servers }) : send(res, 404, { error: NOT_KEPT });
   }),
   route('POST', '/hub/api/servers/pair', 'owner', async (c) => {
@@ -523,11 +518,11 @@ const serverRoutes: HubRoute[] = [
   }),
   route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/workspaces$/, 'owner', async (c) => {
     if (!serversOr404(c)) return;
-    return send(c.res, 200, { workspaces: await c.hub.workspacesForServer(c.params[0]!) });
+    return send(c.res, 200, { workspaces: await c.parts.giving.workspacesForServer(c.params[0]!) });
   }),
   route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/add\/([a-z0-9-]+)$/, 'owner', async (c) => {
     if (!serversOr404(c)) return;
-    await c.hub.giveToServer(c.params[0]!, c.params[1]!);
+    await c.parts.giving.giveToServer(c.params[0]!, c.params[1]!);
     return send(c.res, 200, { ok: true });
   }),
   route('PATCH', /^\/hub\/api\/servers\/([0-9a-f]{64})$/, 'owner', async (c) => {
@@ -651,10 +646,10 @@ const serverRoutes: HubRoute[] = [
     const b = await readChecked(c.req, body({
       workspace: z.string({ error: 'A workspace' }).max(100), domains: list('domains'), emails: list('addresses'), kept: z.boolean(),
     }));
-    return send(c.res, 201, { given: await c.hub.giveWorkspace(c.params[0]!, b.workspace, b) });
+    return send(c.res, 201, { given: await c.parts.giving.giveWorkspace(c.params[0]!, b.workspace, b) });
   }),
   route('DELETE', /^\/hub\/api\/servers\/([0-9a-f]{64})\/given\/([A-Za-z0-9_-]{1,100})$/, 'owner', async (c) => {
-    if (serversOr404(c)) return send(c.res, 200, { given: await c.hub.ungiveWorkspace(c.params[0]!, c.params[1]!) });
+    if (serversOr404(c)) return send(c.res, 200, { given: await c.parts.giving.ungiveWorkspace(c.params[0]!, c.params[1]!) });
   }),
   route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/invitations\/(resend|cancel)$/, 'owner', async (c) => {
     const servers = serversOr404(c);

@@ -26,6 +26,7 @@ import { join, resolve } from 'node:path';
 import { TOOL_REPLY_PREFIX, type Environment, type PathView, type Policy, type Tool, type ToolCommand } from '@kuraa-writer/run-kit';
 import { emptiedDir } from '@kuraa-writer/run-kit/node';
 import { writeAtomic, isThereFollowing } from './base/files.js';
+import type { ToolInfo, ToolResult, ToolState } from '@kuraa-writer/core-routes';
 
 /** What tool.json records. */
 export interface ToolRecord {
@@ -41,34 +42,8 @@ export interface ToolRecord {
   size: number;
 }
 
-export type ToolState = 'absent' | 'downloading' | 'ready' | 'adding' | 'removing';
-
-/** A tool, as the app is told about it. */
-export interface ToolInfo {
-  id: string;
-  label: string;
-  description: string;
-  version: string;
-  downloadBytes: number;
-  state: ToolState;
-  /** While downloading or adding: what is happening now. */
-  progress: string | null;
-  /** Why the last download, addition or removal failed, if it did. */
-  error: string | null;
-  /** Once downloaded: bytes on this computer, and when. */
-  size: number | null;
-  installedAt: string | null;
-  /** Why it cannot be downloaded here, if it cannot (no build for this kind of computer). */
-  unavailable: string | null;
-  /** Something to know: it was downloaded for another kind of computer only, say. */
-  note: string | null;
-  /** If it has parts: what they are called, and how many were added on this computer. */
-  parts: { label: string; added: number } | null;
-  /** Fetched by the host itself (a renderer's: pandoc, Typst, 0135): downloadable and removable whether or not code runs here. */
-  always?: boolean;
-  /** The component it is of, which Settings lists it under (0427 §6): a feature's id (a tool's, a renderer's, its own download's), a format's. */
-  component?: string | null;
-}
+// What a tool is, as the app is told (0831 R10e): its route's definition's.
+export type { ToolInfo, ToolResult, ToolState } from '@kuraa-writer/core-routes';
 
 /** What an install needs from the host: where to run it and with what limits. */
 export interface ToolEnv {
@@ -80,12 +55,6 @@ export interface ToolEnv {
   log(m: string): void;
   /** Aborted as the host closes: an installer still starting (its image being built) or running is stopped. */
   signal?: AbortSignal;
-}
-
-export interface ToolResult {
-  ok: boolean;
-  message: string;
-  log: string;
 }
 
 /** The longest an install or addition may take. */

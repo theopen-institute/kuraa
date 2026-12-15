@@ -837,12 +837,18 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa-writer/language-kit':
+        specifier: workspace:*
+        version: link:../language-kit
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+      '@kuraa-writer/theme-kit':
+        specifier: workspace:*
+        version: link:../theme-kit
 
   packages/corkboard:
     dependencies:

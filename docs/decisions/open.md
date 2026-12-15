@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-280 not decided and 375 left for later, in 313 records.
+280 not decided and 374 left for later, in 312 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 45
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
-- [How Kuraa is made](#how-kuraa-is-made): 31
+- [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
 
@@ -2305,9 +2305,3 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Source offered from the app: Section 13 asks it of a changed Kuraa run for others; Kuraa's own servers need not, but a link to the source in Settings (beside the acknowledgments, 0267) and on a server's pages would…
 - Windows signing: by SignPath Foundation's free programme for open-source projects, which this licence makes Kuraa eligible for (0140's open item).
-
-### [0831](0831-what-the-core-audit-of-15-december-found.md) What the core audit of 15 December found
-
-*Later* ([Later](0831-what-the-core-audit-of-15-december-found.md#later)):
-
-- R10e: the core's routes still written out (your identity, accounts, pairing, credentials, tools, renders, features, outside links, drawings, themes, styles, languages, companions; the hub's and the formats'),…

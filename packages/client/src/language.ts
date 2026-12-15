@@ -9,15 +9,10 @@
 // it at once; the host's are brought up to date once it has said what it offers, for the next time the page opens.
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { canonicalLocale, currentLanguage, LANGUAGE_LIMITS, languagePackProblem, SOURCE_LOCALE, useLanguage, type LanguagePack, type NamedLanguagePack } from '@kuraa-writer/language-kit';
+import type { OfferedLanguage } from '@kuraa-writer/core-routes';
 
-/** A language pack the host offers, without its messages (GET /api/languages). */
-export interface OfferedLanguage {
-  /** The component that brings it: `language-en` for Kuraa's own English. */
-  id: string;
-  locale: string;
-  label: string;
-  description?: string;
-}
+/** A language pack the host offers, without its messages (GET /api/languages): its route's definition's (0831 R10e). */
+export type { OfferedLanguage };
 
 /** What the page needs of the host to choose a language: what it offers, and a pack of it. */
 export interface LanguageSource {

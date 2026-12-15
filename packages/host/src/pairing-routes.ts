@@ -1,17 +1,19 @@
-// Pairing words' routes (0171, 0454, 0473 W4), and what your identity's routes share of them (0792 R4: out of
+// Pairing words' routes (0171, 0454, 0473 W4; served from their definitions, core-routes' PAIRING: 0831 R10e), and what your identity's routes share of them (0792 R4: out of
 // http.ts): offers made and watched here, words typed and redeemed, and a device's request waiting for its person.
 import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { randomBytes } from './base/crypto.js';
 import { HttpError } from './base/errors.js';
-import { readChecked, send, type Route } from './http-core.js';
+import { send, servedBy, withStatus, type Route } from './http-core.js';
+import { PAIRING } from '@kuraa-writer/core-routes';
 import { body } from './input.js';
 import { hostPerson, keysDo, personChanged, personKeys } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
 import { keepSealKey } from './sealing.js';
 import type { Offered } from './pairings.js';
 
-const route = (method: Route['method'], path: Route['path'], handle: Route<PersonHere>['handle']): Route<PersonHere> => ({ method, path, handle });
+/** A core route served from its definition (0831 R10e), answering through your identity's part of the host. */
+const served = servedBy<PersonHere>();
 
 // Pairing words (0171): a line shown as a code of four words for another computer to type, while both are online,
 // instead of copied. Offered here (an invite link made here, or this computer's identity) and watched by the app until
@@ -103,8 +105,8 @@ export function wrongPlace(got: import('./peers/pairing.js').PairKind, wanted: i
 }
 
 export const pairingRoutes: Route<PersonHere>[] = [
-  route('POST', '/api/pair', async ({ host, req, res }) => {
-    const { kind, line } = await readChecked(req, body({ kind: z.enum(['invite', 'device', 'move'], { error: 'An invite link, this device asking to be yours, or asking to keep your identity' }), line: z.string().optional() }));
+  served(PAIRING.offer, async ({ host, body: read }) => {
+    const { kind, line } = await read(body({ kind: z.enum(['invite', 'device', 'move'], { error: 'An invite link, this device asking to be yours, or asking to keep your identity' }), line: z.string().optional() }));
     let shown: string;
     let answer: ((reply: string) => Promise<string>) | undefined;
     if (kind === 'device') {
@@ -182,15 +184,15 @@ export const pairingRoutes: Route<PersonHere>[] = [
       const { reached, here } = offer.seen();
       if (end !== 'paired') host.log(`a pairing code (${kind}) ${end}: ${reached === 0 ? 'no computer reached it' : reached === 1 ? 'one computer reached it' : `${reached} computers reached it`}${here.length ? `. ${here.join('. ')}` : ''}`);
     });
-    send(res, 201, { id, code: offer.code, expires: now + OFFER_MS });
+    return withStatus(201, { id, code: offer.code, expires: now + OFFER_MS });
   }),
-  route('GET', /^\/api\/pair\/([A-Za-z0-9_-]{22})$/, async ({ host, res, params }) => {
-    const o = host.person.pairings.offers.get(params[0]!);
+  served(PAIRING.state, async ({ host, params }) => {
+    const o = host.person.pairings.offers.get(params.id);
     if (!o) throw new HttpError(404, 'No such code here');
-    send(res, 200, { state: o.state });
+    return { state: o.state };
   }),
-  route('DELETE', /^\/api\/pair\/([A-Za-z0-9_-]{22})$/, async ({ host, res, params }) => {
-    await host.person.pairings.offers.get(params[0]!)?.offer.cancel();
-    send(res, 200, { ok: true });
+  served(PAIRING.cancel, async ({ host, params }) => {
+    await host.person.pairings.offers.get(params.id)?.offer.cancel();
+    return { ok: true as const };
   }),
 ];

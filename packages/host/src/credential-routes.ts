@@ -1,4 +1,5 @@
-// The HTTP routes for the person's credentials (0298, step 3), added to http.ts's table: one family for every
+// The HTTP routes for the person's credentials (0298, step 3; served from their definitions, core-routes' CREDENTIALS:
+// 0831 R10e), added to http.ts's table: one family for every
 // component that asks for one (credentialed.ts), in place of a family for each kind. A credential is its person's
 // setting, kept on this computer, so it is given and used only where the host manages its person (managePerson: the
 // desktop app, the command line's own host), and in a server device its backups' tokens and its devices' pairings (0382, 0385,
@@ -15,8 +16,9 @@
 //   POST   /api/credentials/share  { name, on?, allow? }: on all your computers, or taken off them (0206); where its
 //                                  component asks first, allowed or not
 import { z } from 'zod';
-import type { Context, Route } from './http-core.js';
-import { readChecked, send } from './http-core.js';
+import type { Route } from './http-core.js';
+import { servedBy } from './http-core.js';
+import { CREDENTIALS, type CredentialView } from '@kuraa-writer/core-routes';
 import { body, given } from './input.js';
 import { HttpError } from './base/errors.js';
 import type { HostPorts } from './host-ports.js';
@@ -27,7 +29,8 @@ import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf } from '
 type CredentialsHost = Pick<HostPorts, 'device' | 'features' | 'keys' | 'log' | 'options'>;
 
 const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network, or in your device on a server for what a server device keeps.';
-const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
+/** A core route served from its definition (0831 R10e), answering through the host's ports. */
+const served = servedBy<HostPorts>();
 
 /** Only where it is kept (keepsHere): a server device keeps its backups' tokens and its devices' pairings (0382, 0385). */
 function personal(host: CredentialsHost, n: Named): void {
@@ -39,7 +42,7 @@ function personal(host: CredentialsHost, n: Named): void {
  * in a server device (0539, `shared`: the names your computers share), whether it is kept here and whether your computers share
  * one, sealed where the server cannot read it.
  */
-async function viewOf(host: CredentialsHost, n: Named, shared: readonly string[] | null = null) {
+async function viewOf(host: CredentialsHost, n: Named, shared: readonly string[] | null = null): Promise<CredentialView> {
   const manage = keepsHere(host, n.asker);
   const d = n.asker.declared;
   const k = manage ? await keptOf(n) : null;
@@ -91,7 +94,7 @@ function notInServerDevice(host: CredentialsHost, shared: readonly string[]) {
 }
 
 export const credentialRoutes: Route[] = [
-  route('GET', '/api/credentials', async ({ host, res, q }) => {
+  served(CREDENTIALS.list, async ({ host, q }) => {
     const list = await everyNamed(host);
     // An address's site, for each component that keeps one by site: kept or not, to add one.
     const site = q.get('url') ? siteOf(q.get('url')!) : null;
@@ -108,11 +111,11 @@ export const credentialRoutes: Route[] = [
     if (shared && !site) for (const n of await everyNamed(host, shared)) if (!list.some((x) => x.name === n.name)) list.push(n);
     const views = [...(await Promise.all(list.map((n) => viewOf(host, n, shared)))), ...(shared ? notInServerDevice(host, shared) : [])];
     const onServer = inServerDevice(host) || !!shared;
-    send(res, 200, { canConnect: !!host.options.managePerson || inServerDevice(host), ...(onServer ? { onServer: true } : {}), credentials: views, ...(site ? { forUrl } : {}) });
+    return { canConnect: !!host.options.managePerson || inServerDevice(host), ...(onServer ? { onServer: true } : {}), credentials: views, ...(site ? { forUrl } : {}) };
   }),
 
-  route('POST', '/api/credentials', async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ name: given('name'), secret: given('secret'), user: z.string().trim().optional() }));
+  served(CREDENTIALS.keep, async ({ host, body: read }) => {
+    const b = await read(body({ name: given('name'), secret: given('secret'), user: z.string().trim().optional() }));
     const n = credentialNamed(host, b.name);
     personal(host, n);
     const secret = b.secret.trim();
@@ -130,25 +133,25 @@ export const credentialRoutes: Route[] = [
     // On all your computers, where it was: the new one goes to them too (0206).
     await keptChanged(host, n).catch((e: Error) => host.log(`${labelOf(n)}: not shared again: ${e.message}`));
     host.log(`${labelOf(n)}: a credential kept on this computer`);
-    send(res, 200, await viewOf(host, n));
+    return viewOf(host, n);
   }),
 
-  route('DELETE', '/api/credentials', async ({ host, res, q }) => {
+  served(CREDENTIALS.remove, async ({ host, q }) => {
     const n = credentialNamed(host, q.get('name') ?? '');
     personal(host, n);
     await n.asker.keeper.remove(n.id);
     host.device.credentialChanges.changed(n.name);
     // Removed here: off your other computers too, where it was on them (0206).
     await keptChanged(host, n).catch((e: Error) => host.log(`${labelOf(n)}: not taken off your other computers: ${e.message}`));
-    send(res, 200, await viewOf(host, n));
+    return viewOf(host, n);
   }),
 
-  route('POST', '/api/credentials/share', async ({ host, req, res }) => {
+  served(CREDENTIALS.share, async ({ host, body: read }) => {
     if (!host.options.managePerson) throw new HttpError(404, NOT_HERE);
-    const b = await readChecked(req, body({ name: given('name'), on: z.boolean({ error: '“on” is true or false' }).optional(), allow: z.boolean({ error: '“allow” is true or false' }).optional() }));
+    const b = await read(body({ name: given('name'), on: z.boolean({ error: '“on” is true or false' }).optional(), allow: z.boolean({ error: '“allow” is true or false' }).optional() }));
     const n = credentialNamed(host, b.name);
     if (b.allow !== undefined) await setAllowed(host, n, b.allow);
     if (b.on !== undefined) await setShared(host, n, b.on);
-    send(res, 200, await viewOf(host, n));
+    return viewOf(host, n);
   }),
 ];

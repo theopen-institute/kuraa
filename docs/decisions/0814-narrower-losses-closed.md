@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0397, 0700, 0804, 0809]
 ---
-# 0810 · Narrower losses closed
+# 0814 · Narrower losses closed
 
 **Status: asked for by the owner (2026-12-15), the second phase of the fixes 0809 began; built.** The review of where
 Kuraa could lose or damage work (0809) found, after the four that could lose anyone's, losses narrower in what they take

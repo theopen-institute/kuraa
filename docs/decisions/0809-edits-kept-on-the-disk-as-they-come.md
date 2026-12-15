@@ -6,7 +6,7 @@ changes: [0077, 0136]
 # 0809 · Edits kept on the disk as they come
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0810](0810-narrower-losses-closed.md).
+> Changed by [0814](0814-narrower-losses-closed.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-15), after a review of where Kuraa could lose or damage work. Built: steps 1–4 (step 4's first half).**
@@ -49,7 +49,7 @@ work first (this record's steps), then the narrower ones, then partial clone's.
 
 - Edits kept for a file that is not opened again (renamed or deleted outside the app while the host was stopped, its
   branch gone): written beside where it was as the host starts, as `keepBeside` does for a room whose file went. Left
-  by 0810: a kept draft has no file either, and the kept entry does not say which it is; it needs to first.
+  by 0814: a kept draft has no file either, and the kept entry does not say which it is; it needs to first.
 
 ## Not decided
 

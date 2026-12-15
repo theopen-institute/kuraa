@@ -95,3 +95,28 @@ export function hostListed(host: string, patterns: readonly string[]): boolean {
   const h = host.toLowerCase();
   return patterns.some((p) => (p.startsWith('*.') ? h.endsWith(p.slice(1)) && h.length > p.length - 1 : h === p));
 }
+
+/**
+ * A credential a feature declares (`HostFeature.credentials`): a device's declaration, with its name.
+ * @since kuraa.host.credentials 1.0
+ */
+export interface FeatureCredential<A extends CredentialAccount = CredentialAccount> extends CredentialDeclaration<A> {
+  /** Its name among the feature's (CREDENTIAL_NAME), as `credential(name)` asks for it. */
+  name: string;
+  /**
+   * Kept in a server device too (0385, 0427 §5: a tablet's pairing): where a server lets its server devices keep their people's
+   * credentials (unless it runs with `--no-device-credentials`), a person using Kuraa in a browser there enters it in
+   * their server device, which keeps it in the server device's own folder on the server and gives it to the feature's parts there; its
+   * row says that whoever runs the server can read it. Absent: never kept in a server device, only on the person's own computers.
+   */
+  serverDevice?: boolean;
+}
+
+/**
+ * A credential as a part is given it (`credential(name)`): what was kept (the key, the token), and whose account it is.
+ * @since kuraa.host.credentials 1.0
+ */
+export interface GivenCredential {
+  secret: string;
+  account: CredentialAccount;
+}

@@ -6,7 +6,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SERVER_DEVICE_OWNER_OFF, SettingsStore, startHub, type RunningHub } from './kuraa-host.js';
-import { findHubRoute, gatesOf, HUB_ROUTES, SERVER_ROUTES, type Gate, type HubRoute } from '../src/hub-routes.js';
+import { findRoute } from '../src/http-core.js';
+import { gatesOf, HUB_ROUTES, SERVER_ROUTES, type Gate, type HubRoute } from '../src/hub-routes.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const KEY = 'ab'.repeat(32);
@@ -38,6 +39,8 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['POST', '/hub/api/people/recovery/saved', 'owner'],
   ['POST', '/hub/api/people/sign-in/preview', 'owner'],
   ['POST', '/hub/api/people/sign-in', 'owner'],
+  ['POST', '/hub/api/recover/find', 'owner'],
+  ['POST', '/hub/api/recover', 'owner'],
   ['POST', '/hub/api/people/forget', 'owner'],
   ['POST', '/hub/api/people/switch', 'owner'],
   ['GET', '/hub/api/people/nothing', 'owner'],
@@ -148,7 +151,7 @@ describe('the hub’s routes', () => {
       const reached = new Set<HubRoute>();
       for (const [method, path, g] of listed) {
         const url = new URL(path, 'http://hub');
-        const found = findHubRoute(method, url.pathname, table);
+        const found = findRoute(method, url.pathname, table);
         expect(found, `${method} ${path}`).not.toBeNull();
         expect(gatesOf(found!.route, url), `${method} ${path}`).toEqual(gates(g));
         reached.add(found!.route);

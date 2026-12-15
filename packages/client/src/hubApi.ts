@@ -2,7 +2,7 @@
 // them, and each workspace's own API; its other areas each a part of their own (0792 R8): its owner's settings
 // (hubHostSettings.ts), yours (hubYourSettings.ts), this device (hubDevice.ts), the people signed in here
 // (hubPeople.ts), your servers (hubServers.ts).
-import type { ImportStanding } from './apiTypes.js';
+import type { ImportStanding } from '@kuraa-writer/core-routes';
 export type { PairingState, PairingOffer, PairingSource } from './apiTypes.js';
 import { ApiError, HostApi, type HubAsk } from './hostApi.js';
 import { HubHostSettings } from './hubHostSettings.js';

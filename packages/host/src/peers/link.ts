@@ -6,7 +6,7 @@
 // proved it holds the key it claims (`remotePublicKey`), or, connected under a key
 // of the week, signed for its device key over the connection (whose.ts, 0677).
 import { Duplex } from 'node:stream';
-import { randomBytes } from '../crypto.js';
+import { randomBytes } from './base/crypto.js';
 import Protomux, { type Channel, type Encoding, type Message } from 'protomux';
 import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';

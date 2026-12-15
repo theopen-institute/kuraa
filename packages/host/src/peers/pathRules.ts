@@ -2,7 +2,7 @@
 // for the editor, the file list's marks, a file's or folder's permissions and who reads it (its space), the groups and
 // rules as the policy says them, and publishing. Peers' (peers.ts), which answers for it; an admin's operations made
 // as Peers makes them (PathRulesPort).
-import { randomBytes } from '../crypto.js';
+import { randomBytes } from './base/crypto.js';
 import type { SyncHost } from './sync-host.js';
 import { commitSigner } from '../signing.js';
 import { clashWords, type ClashInfo } from './clashes.js';

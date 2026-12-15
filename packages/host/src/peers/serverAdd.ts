@@ -19,7 +19,7 @@
 import c from 'compact-encoding';
 import HyperDHT, { type KeyPair, type NoiseSocket } from 'hyperdht';
 import Protomux from 'protomux';
-import { hkdf } from '../crypto.js';
+import { hkdf } from './base/crypto.js';
 import { bootstrapNode, useDht } from './dht.js';
 import { readEvent, resolve, vouchCounts, type KeyEvent } from './kel.js';
 import { verifyHex } from './keyKinds.js';

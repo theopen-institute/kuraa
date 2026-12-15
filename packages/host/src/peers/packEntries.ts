@@ -5,7 +5,7 @@
 // device alike): each entry ends where the next begins. Only a file stored whole is listed: one stored as a change of
 // another needs that other to be read.
 import { inflateSync } from 'node:zlib';
-import { hashing } from '../crypto.js';
+import { hashing } from './base/crypto.js';
 import { packIndexOffsets } from '../pack-index.js';
 
 const BLOB = 3;

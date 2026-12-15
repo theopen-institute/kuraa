@@ -120,7 +120,17 @@ pure moves and narrowed types, behaviour unchanged.
   A leaf inside peers for `SPACES`, `keyStorePlace`, `personFile` and the crypto and signer helpers it uses;
   `hasGitProgram`, `gitPath` and past versions (`letGo.ts`'s process-wide Maps) given through SyncHost; `rooms.ts`
   given a `RoomsHost` port, not `Host`; `host-bare`'s deep imports of `host/src` gone; a lint rule that keeps peers to
-  its boundary.
+  its boundary. *Done in part (core-boundary): rooms.ts given `RoomsHost` (from the host's desk; thirteen room
+  delegations off Host; the host's type cycle 75 files to 24); the sync core's leaf `peers/base` (crypto, serial,
+  paces, errors, files, newerData, keys, a space's refs), the host taking them through its old modules, which re-export
+  them; `letGo.ts` moved into peers whole, its registries with it; `offersHere` the core's; host-bare's probes through
+  the host package's `sync/*` exports; a lint rule allowing peers only what it still takes (eslint.config.js,
+  `PEERS_TAKE_STILL`). Peers files importing the host's modules: 74 of 100 before, 51 of 110 after (with a run-time
+  import, 60 before, 30 after; 133 run-time imports to 54). `hasGitProgram` and `gitPath` were gone already. Left:
+  the signer (signer, signing, boxKey, storedKeys, credentials: the host's, 0743) to be given through SyncHost;
+  join.ts's `syncGitOf` and `repositoryAt`, cli.ts (the command line's help, `recoverIdentity`), workElsewhere.ts's
+  `runsMessage`, merging, selfWrites; the past versions' registries kept per process in the core rather than given;
+  the host's modules still importing the leaf through their old places (a sweep, once other branches have merged).*
 - **R3. person.ts's process-wide state.** 61 exports, 42 importers; `several`, `underApp`, `development`,
   `peopleHere`, `heldHere` at module level, and the run-time cycle credentials/storedKeys/boxKey ↔ person. A
   `PersonStore` owned per hub.

@@ -3,10 +3,9 @@ import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply } from '@kuraa-writer/feature-kit';
-import { ACCESS, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PEERS, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
+import { ACCESS, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
 import type { SucceedsInfo, SignedLogInfo } from './apiTypes.js';
-import type { PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
 /** Your backups as each kind's (0422): a kind as a sync was, its backups its targets. */
@@ -264,11 +263,11 @@ export class HostApi {
    * Show a pairing code (0171): an invite link made here; this device asking to be vouched for (0454: `device`), or to
    * keep your identity (`move`). Its id, its words, and when it ends.
    */
-  offerPairing(kind: 'invite' | 'device' | 'move', line?: string) { return this.json<PairingOffer>('/api/pair', { method: 'POST', body: JSON.stringify({ kind, line }) }); }
+  offerPairing(kind: 'invite' | 'device' | 'move', line?: string) { return this.call(PAIRING.offer, { body: { kind, line } }); }
   /** How a pairing code shown here is going. */
-  pairingState(id: string) { return this.json<{ state: PairingState }>(`/api/pair/${encodeURIComponent(id)}`).then((r) => r.state); }
+  pairingState(id: string) { return this.call(PAIRING.state, { params: { id } }).then((r) => r.state); }
   /** Stop showing a pairing code. */
-  cancelPairing(id: string) { return this.json(`/api/pair/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(() => undefined); }
+  cancelPairing(id: string) { return this.call(PAIRING.cancel, { params: { id } }).then(() => undefined); }
   /** Remove a device from the workspace, for good (it keeps its copy). */
   /** Take a server out of the workspace, for good (0099): the owner's. */
   /** Take a server out (0099): invited back by a new link; `forGood` (its key lost or stolen), never with that key again. The owner's. */

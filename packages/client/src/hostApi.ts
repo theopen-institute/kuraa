@@ -3,13 +3,12 @@ import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { addressOf, BACKUPS, FILES, HISTORY, OPENING, RUNS, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
+import { addressOf, BACKUPS, FILES, HISTORY, OPENING, RUNS, WORKSPACE, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
-import type { WorkspaceInfo, ComponentsInfo, ToolsInfo, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, RenderFormat, RenderState, RenderInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
-import type { DeletedElsewhere } from './types.js';
+import type { ToolsInfo, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RenderFormat, RenderState, RenderInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
 import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -101,14 +100,14 @@ export class HostApi {
     return (await res.json()) as RouteReply<D>;
   }
 
-  workspace() { return this.json<WorkspaceInfo>('/api/workspace'); }
+  workspace() { return this.call(WORKSPACE.info); }
   /** Rename the workspace for everyone (0061): committed, and synced to every device. */
   /** A copy of the workspace to send (0701): its files and settings, as a zip, what is open committed first. */
   async workspaceCopy(): Promise<Blob> {
-    return (await this.req('/api/workspace/copy')).blob();
+    return (await this.call(WORKSPACE.copy)).blob();
   }
   async renameWorkspace(name: string, by: { name: string; email: string }) {
-    return (await this.json<{ name: string }>('/api/workspace/name', { method: 'PATCH', body: JSON.stringify({ name, by }) })).name;
+    return (await this.call(WORKSPACE.rename, { body: { name, by } })).name;
   }
   /** `shown`: the page's own workspace's, which its hub opens first the next time it starts. */
   tree(shown = false) { return this.call(FILES.tree, { query: shown ? { shown: '1' } : {} }); }
@@ -131,7 +130,7 @@ export class HostApi {
   /** Take a page away, for good. */
   unpublish(path: string, id: string) { return this.json<PublicationsInfo>(`/api/publications?path=${encodeURIComponent(path)}&id=${id}`, { method: 'DELETE' }); }
   /** A document's room; with `draft`, one with no file yet may open, empty (0097). */
-  room(path: string, draft = false) { return this.json<RoomInfo>(`/api/rooms?path=${encodeURIComponent(path)}${draft ? '&draft=1' : ''}`); }
+  room(path: string, draft = false) { return this.call(WORKSPACE.room, { query: { path, ...(draft ? { draft: '1' as const } : {}) } }); }
   /**
    * A file's text; refused (404) where there is no such file. Asked `if-any`, so a file not there (often: a bibliography
    * not made yet) is said as nothing there (204), not as a failure in the page's console; an older host's 404 is as before.
@@ -216,7 +215,7 @@ export class HostApi {
   version(path: string | null, message: string) { return this.call(HISTORY.version, { body: { path, message } }); }
   history(path: string) { return this.call(HISTORY.commits, { query: { path } }).then((r) => r.commits); }
   async textAt(commit: string, path: string) { return (await this.call(HISTORY.textAt, { params: { commit }, query: { path } })).text(); }
-  components() { return this.json<ComponentsInfo>('/api/components'); }
+  components() { return this.call(WORKSPACE.components); }
   /** Tools, and how each stands on the host's computer. */
   tools() { return this.json<ToolsInfo>('/api/tools'); }
   /** Start downloading a tool (or join its download); follow it with tools(). */
@@ -300,16 +299,16 @@ export class HostApi {
    */
   backups() { return this.call(BACKUPS.list); }
   /** Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). */
-  heldDeletions() { return this.json<{ held: string[] }>('/api/outside/held'); }
+  heldDeletions() { return this.call(WORKSPACE.held); }
   /** Many files deleted on other devices, put away here (0822), not yet seen; and one seen. */
-  deletedElsewhere() { return this.json<{ notices: DeletedElsewhere[] }>('/api/deleted-elsewhere'); }
+  deletedElsewhere() { return this.call(WORKSPACE.deletedElsewhere); }
   /** This device's history as last checked (0826): what could not be mended, if anything. */
-  historyChecked() { return this.json<{ checked: { at: string; full: boolean; mended: number; problem: string | null } | null }>('/api/history-check'); }
+  historyChecked() { return this.call(WORKSPACE.historyCheck); }
   /** Them put back for everyone: those this person may change (0824). */
-  putBackDeletedElsewhere(id: string) { return this.json<{ back: string[] }>('/api/deleted-elsewhere/put-back', { method: 'POST', body: JSON.stringify({ id }) }); }
-  seenDeletedElsewhere(id: string) { return this.json<{ ok: boolean }>('/api/deleted-elsewhere/seen', { method: 'POST', body: JSON.stringify({ id }) }); }
+  putBackDeletedElsewhere(id: string) { return this.call(WORKSPACE.putBack, { body: { id } }); }
+  seenDeletedElsewhere(id: string) { return this.call(WORKSPACE.seen, { body: { id } }); }
   /** Your answer to them: they go for everyone, or are put back as last saved. */
-  answerHeldDeletions(answer: 'delete' | 'restore') { return this.json<{ done: string[] }>('/api/outside/held', { method: 'POST', body: JSON.stringify({ answer }) }); }
+  answerHeldDeletions(answer: 'delete' | 'restore') { return this.call(WORKSPACE.answerHeld, { body: { answer } }); }
   /** A personal backup added, of a kind: kept in your settings for this workspace, on each of your computers. */
   addBackup(kind: string, target: string) { return this.call(BACKUPS.add, { body: { kind, target } }); }
   /** One removed; with `repository`, the repository Kuraa made for it deleted on its site first (0544). */
@@ -387,7 +386,7 @@ export class HostApi {
   makeServerDevice(address: string) { return this.json<{ link: string; expires: number; name: string }>('/api/person/server/device', { method: 'POST', body: JSON.stringify({ address }) }); }
   nameKey(key: string, name: string, server: string | null) { return this.json<{ said: number }>('/api/person/keys/name', { method: 'POST', body: JSON.stringify({ key, name, server }) }); }
   /** Sync; how many changes came in, and how many conflicts their merges kept. */
-  sync() { return this.json<{ ok: boolean; message: string; brought?: number; conflicts?: number }>('/api/sync', { method: 'POST' }); }
+  sync() { return this.call(WORKSPACE.sync); }
   runs(path: string) { return this.call(RUNS.list, { query: { path } }); }
   run(req: RunRequest) { return this.call(RUNS.run, { body: req }); }
   interruptRuns(path: string) { return this.call(RUNS.interrupt, { body: { path } }); }

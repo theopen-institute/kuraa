@@ -3,3 +3,4 @@
 // here, the page's and the host's alike.
 export { addressOf, BYTES, coreQuery, coreRoute, matcherOf, paramNames, wire, type CoreRoute, type Wire } from './route.js';
 export * from './files.js';
+export * from './writing.js';

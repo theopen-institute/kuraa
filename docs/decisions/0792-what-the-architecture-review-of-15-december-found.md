@@ -135,6 +135,14 @@ pure moves and narrowed types, behaviour unchanged.
 - **R7. The kits before third parties.** A file per point in host-kit, page-kit, platform-kit; one `PointVersion` (copied
   in 5 kits); one `DocumentHeader` (two shapes, kernel and page-kit); duplicate `PackageInfo`, `RenderFormat`,
   `RenderLinks` made one; the kernel, `editor/contract` and `feature-ui` declared in compat; stale `@kuraa-writer/editor`
-  dependencies of format-epub, -image, -office, -pdf and the empty `packages/editor-kit` removed.
+  dependencies of format-epub, -image, -office, -pdf and the empty `packages/editor-kit` removed. *Done (kits-tidy):
+  one `PointVersion` and `versionParts`, the kernel's (`kernel/points`); one `PackageInfo`, `RenderFormat` and
+  `ResolvedLinks` (run-kit's `RenderLinks`, the same shape as host-kit's `ResolvedLinks`; host-kit's `RenderLinks` is
+  its contribution point, another thing), the kernel's shared shapes; page-kit's `DocumentHeader` (the open document's
+  fields) named `OpenDocumentFields`, made from format-kit's `OpenDocumentHeader`, the old names kept deprecated until
+  each kit's next major; host-kit, page-kit and platform-kit a file per point; every published contract declared in
+  compat, the kernel not, as it is built into each ([0808](0808-every-published-contract-held-to-the-last-release.md));
+  the formats' `@kuraa-writer/editor` gone. `packages/editor-kit` is in no commit: only the main checkout's untracked
+  `node_modules` is left there.*
 - **R8. The page's three hubs.** `HubApi` (89 members, 28 importers, in a 7-file cycle) by area; `useFeatureHost`, one
   556-line function, by what it hosts; App.vue (99 imports) as ShellState takes over.

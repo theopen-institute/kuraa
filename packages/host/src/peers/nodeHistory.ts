@@ -1,0 +1,364 @@
+// The workspace's history between this device and the others (0066, 0073, 0756, 0757, 0771): git served and fetched
+// (transfer.ts), space keys and sealed pack logs among readers (spaceKeyring.ts, sealedPacks.ts), past versions kept as
+// the device's setting says and fetched back from the whole copies (letGo.ts), what this device offers of them (`keep`,
+// `letGo`), the workspace's own history opened by the key in the link this device joined by, and where its branches are,
+// told to the devices let in. The history part of a workspace's node (node.ts: PeerNode in three, 0792 R6), which it
+// reaches through HistoryContext.
+import type { Duplex } from 'node:stream';
+import { SPACES } from './base/spaceRefs.js';
+import { isHidden } from './packs.js';
+import { boxKeys, xwingKeys } from '../boxKey.js';
+import { xwingPublicOf } from '../signerCore.js';
+import type { SigningKey } from '../signer.js';
+import type { Access } from './access.js';
+import type { Identity } from './identity.js';
+import type { WorkspaceIdentity } from './config.js';
+import type { Capability } from './policy.js';
+import type { PeerLink } from './link.js';
+import type { Offer } from './offers.js';
+import { decodeLink } from './invite.js';
+import { GitTransfer } from './transfer.js';
+import { SpaceKeyring } from './spaceKeyring.js';
+import { SealedPacks } from './sealedPacks.js';
+import { letGoListFor, onPastVersionsChanged, pastVersionsFetched, PastVersionsKeeping, setVersionSource } from './letGo.js';
+import type { NodeEvents, NodeOptions } from './nodeTypes.js';
+
+/** What the history part reaches of the node it is part of (node.ts builds it): each read when asked. */
+export interface HistoryContext {
+  readonly identity: Identity;
+  /** Who may do what, as the records said when the members last changed (nodeMembership.ts). */
+  readonly access: Access;
+  /** The node's options, as they are when asked (a joining node's change as it goes on as a member: becomeMember). */
+  options(): NodeOptions;
+  myKey(): string;
+  /** What this device is called to its peers. */
+  name(): string;
+  ws(): WorkspaceIdentity;
+  closing(): boolean;
+  links(): Map<string, PeerLink>;
+  events(): NodeEvents;
+  /** Whether a device is out of the workspace (nodeMembership.ts, isOut). */
+  isOut(device: string): boolean;
+  /** The devices out of the workspace (nodeMembership.ts, removedKeys). */
+  removed(): Iterable<string>;
+  /** Whether a device that let this one in is held back (0670: nodeMembership.ts, heldBack). */
+  heldBack(device: string): boolean;
+  can(device: string, cap: Capability): boolean;
+  /** Whether this device reads no space: a server of a sealed workspace (nodeMembership.ts, readsNoSpace). */
+  readsNoSpace(): boolean;
+  signingKeyNow(): Promise<SigningKey>;
+  /** This device's branches: name → commit (node.ts, heads). */
+  heads(): Promise<Record<string, string>>;
+  /** Where this device's components' data is (node.ts, dataRefs). */
+  dataRefs(): Promise<Record<string, string>>;
+  /** What this device offers, said again to the devices it is paired with if it differs (saying.ts, sayOffers). */
+  sayOffers(offers: Offer[]): void;
+  /** What another device of the workspace offers to do, as it last said (saying.ts, offersOf). */
+  offersOf(key: string): { offers: Offer[]; at: number; live: boolean } | null;
+  /** Phones away that lack these branches woken, not those `here` (saying.ts, wakes). */
+  wakePhones(heads: Record<string, string>, here: Set<string>): void;
+  log(m: string): void;
+  logUnlessClosing(e: Error): void;
+}
+
+export class NodeHistory {
+  /** Git between this device and the others: serving, fetching, and the room on the disk (transfer.ts). */
+  readonly transfer: GitTransfer;
+  /** Space keys (0073, step 2): made before sealing, passed among readers' devices (spaceKeyring.ts). */
+  readonly spaceKeys: SpaceKeyring;
+  /** Sealed pack logs between readers (0073, step 3a): sealedPacks.ts. */
+  readonly sealedPacks: SealedPacks;
+  private readonly unsetVersionSource: () => void;
+  /** Past versions kept as the device's setting says (0756). */
+  private readonly pastVersions: PastVersionsKeeping;
+  /** The setting no longer followed (close): what this device offers said again as it changes (`keep`, 0756). */
+  private readonly unsetKeepSaid: () => void;
+  /** Whether this device let past versions go (0771), as its list says; told as that changes (`hearLetGo`). */
+  private letGoAny = false;
+  private unsetLetGoSaid: (() => void) | null = null;
+  /** The work this device's host offers (0368, sayOffers), to which `keep` is added where it keeps the full history. */
+  private workOffers: Offer[] = [];
+  /** Whether the link this device joined by has opened the workspace's own history here (0757), or holds no key to it. */
+  private historyLinkDone = false;
+  /**
+   * Links not let in yet when this device's branches moved (broadcastRefs): their hello may have gone before the move,
+   * saying where the branches were, and nothing said it since. Told as each is let in (refsMissed).
+   */
+  private readonly refsUnsaid = new WeakSet<PeerLink>();
+
+  constructor(private readonly ctx: HistoryContext) {
+    const o = () => ctx.options();
+    const access = ctx.access;
+    // What git serving and fetching reach of this node, read as it is when they ask (becomeMember replaces options).
+    this.transfer = new GitTransfer({
+      git: () => o().git,
+      dir: () => o().dir,
+      log: (m) => ctx.log(m),
+      closing: () => ctx.closing(),
+      links: () => ctx.links(),
+      myKey: () => ctx.myKey(),
+      // Nor to a device held back (0670): it fetches nothing of this one's until another shows it in still.
+      isOut: (device) => ctx.isOut(device) || ctx.heldBack(device),
+      can: (device, cap) => ctx.can(device, cap),
+      hintsFrom: (device) => access.hintsFrom(device),
+      hiddenRefs: (device) => access.hiddenRefs(device),
+      webOrigin: () => o().webOrigin ?? null,
+      linkTo: async (remote) => {
+        const member = (await ctx.identity.remotes()).find((m) => m.name === remote);
+        return member ? ctx.links().get(member.key) : undefined;
+      },
+      spacesSealedOnly: () => !!o().spacesSealedOnly,
+      sealed: () => this.sealedPacks,
+      fullHistory: () => this.fullHistory(),
+      // A server is a whole copy where it reads (the policy's `wholeCopy`); a person's device may be, by its mode, which
+      // it alone knows: asked, it answers or refuses.
+      mayBeWholeCopy: (device) => ctx.can(device, 'wholeCopy') || !access.isServerDevice(device),
+      branchesWithheld: () => !!o().branchesSealedOnly || access.withholdsBranches(ctx.myKey()),
+      readsNoSpace: () => ctx.readsNoSpace(),
+      letGoOfSpaces: () => ctx.events().carrying?.(),
+    }, o().maxFetchBytes);
+    // Past versions this device let go of fetched from the whole copies it is linked to (0756).
+    this.unsetVersionSource = setVersionSource(o().dir, () => this.transfer.versionSource());
+    const serial = o().serial;
+    this.pastVersions = new PastVersionsKeeping({ repo: () => o().git, copies: () => this.transfer.versionSource(), log: (s) => ctx.log(`peers: ${s}`), ...(serial ? { turn: serial } : {}) });
+    ctx.sayOffers(this.offersNow());
+    this.unsetKeepSaid = onPastVersionsChanged(() => ctx.sayOffers(this.offersNow()));
+    void this.hearLetGo();
+    this.spaceKeys = new SpaceKeyring({
+      stateDir: () => o().stateDir,
+      workspace: () => ctx.ws().id,
+      identity: ctx.identity,
+      personOfDevice: (device) => access.personOfDevice(device),
+      // Not a device held back (0670), as the pack logs: no lockbox of this device's made or passed on to it until
+      // another shows it in (sayKeys says them then).
+      links: () => [...ctx.links().values()].filter((l) => !ctx.heldBack(l.key)),
+      heldBack: (device) => ctx.heldBack(device),
+      signingKeyNow: () => ctx.signingKeyNow(),
+      box: () => boxKeys(o().keys.file),
+      xwing: () => xwingKeys(o().keys.file),
+      // Carriers keep epochs and lockboxes sealed against a quantum computer (0755), as they keep packs (step 4, 6).
+      sealed: () => !!access.policy?.sealed,
+      carries: () => !!access.policy?.sealed && (access.isServerDevice(ctx.myKey()) || this.fullHistory()),
+      changed: () => {
+        this.sealedPacks.retry();
+        void this.historyFromLink();
+      },
+      log: (m) => ctx.log(m),
+    });
+    this.sealedPacks = new SealedPacks({
+      stateDir: () => o().stateDir,
+      workspace: () => ctx.ws().id,
+      git: () => o().git,
+      identity: ctx.identity,
+      keyring: this.spaceKeys,
+      personOfDevice: (device) => access.personOfDevice(device),
+      // Not a device held back (0670): nothing of this device's own, sealed or not, until another shows it in.
+      links: () => [...ctx.links().values()].filter((l) => l.accepted && !l.closed && !ctx.heldBack(l.key)),
+      heldBack: (device) => ctx.heldBack(device),
+      signingKeyNow: () => ctx.signingKeyNow(),
+      closing: () => ctx.closing(),
+      log: (m) => ctx.log(m),
+      taken: (by, space) => ctx.events().sealed?.(by, space),
+      // A server of a sealed workspace carries its readers' logs (0073, step 4).
+      carrier: () => !!access.policy?.sealed && access.isServerDevice(ctx.myKey()),
+      isCarrier: (device) => !!access.policy?.sealed && access.isServerDevice(device),
+      sealed: () => !!access.policy?.sealed,
+      // And any person's device that keeps the full history, of the spaces its person does not read (step 6).
+      carriesForOthers: () => !!access.policy?.sealed && !access.isServerDevice(ctx.myKey()) && this.fullHistory(),
+      signingKeyOf: (device) => ctx.identity.signingKeyOf(device),
+      myKey: () => ctx.myKey(),
+      // Versions a snapshot left out listed (0769): fetched back now by a device of full history, as its round does.
+      versionsListed: () => void this.pastVersions.round(),
+      // A file a sealed pack's snapshots hold, missing here, fetched from a whole copy before the pack is refused (0804).
+      wholeCopies: () => this.transfer.versionSource(),
+    });
+  }
+
+  /** What this device's host offers changed (0368): said again with what it offers of the history (offersNow). */
+  sayOffers(offers: Offer[]): void {
+    this.workOffers = offers;
+    this.ctx.sayOffers(this.offersNow());
+  }
+
+  /**
+   * What this device offers: the work its host does for others, keeping the whole history where it does (0756), and
+   * that it let past versions go where it did (0771).
+   */
+  private offersNow(): Offer[] {
+    return [...this.workOffers, ...(this.fullHistory() ? [{ work: 'keep' } as const] : []), ...(this.letGoAny ? [{ work: 'letGo' } as const] : [])];
+  }
+
+  /**
+   * The whole copies of the workspace this device knows of (0756, *Whole copies* 9), for its owner's Health: this one
+   * where it keeps the full history; its servers, by their kind; and each other device in it that last said it does
+   * (`keep`), with when. `devices`: how many devices the workspace has, this one too.
+   */
+  async wholeCopies(): Promise<{ devices: number; relying: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] }> {
+    const members = (await this.ctx.identity.members()).filter((m) => !this.ctx.isOut(m.key));
+    const known: { name: string; here: boolean; server: boolean; said: number | null }[] = [];
+    if (this.fullHistory()) known.push({ name: this.ctx.name(), here: true, server: this.ctx.access.isServerDevice(this.ctx.myKey()), said: null });
+    let relying = this.letGoAny ? 1 : 0;
+    for (const m of members) {
+      const server = this.ctx.access.isServerDevice(m.key);
+      const heard = this.ctx.offersOf(m.key);
+      const keeps = !!heard?.offers.some((o) => o.work === 'keep');
+      if (server || keeps) known.push({ name: m.name, here: false, server, said: keeps ? heard!.at : null });
+      if (heard?.offers.some((o) => o.work === 'letGo')) relying++;
+    }
+    return { devices: members.length + 1, relying, known };
+  }
+
+  /**
+   * The workspace's own history opened by the key in the link this device joined by (0757): its lockbox, which carriers
+   * keep, opened with it and sealed for this device, so that a newcomer reads it whoever is online. Tried as space keys
+   * come and as the members change, until it opens.
+   */
+  async historyFromLink(): Promise<void> {
+    const access = this.ctx.access;
+    if (this.historyLinkDone || this.ctx.closing() || !access.policy?.sealed) return;
+    const code = await this.ctx.identity.joinedLink().catch(() => null);
+    let seed: string | undefined;
+    try {
+      seed = code ? decodeLink(code).historyKey : undefined;
+    } catch {
+      seed = undefined;
+    }
+    if (!seed) {
+      this.historyLinkDone = true;
+      return;
+    }
+    const secretKey = Buffer.from(seed, 'hex');
+    const opened = await this.spaceKeys.fromLink(access.policy.everyone, { publicKey: xwingPublicOf(secretKey), secretKey }).catch((e: Error) => {
+      this.ctx.log(`peers: the key in the link this device joined by not used: ${e.message}`);
+      return false;
+    });
+    if (!opened) return;
+    this.historyLinkDone = true;
+    this.ctx.log('peers: the workspace’s history opened by the key in the link this device joined by');
+    this.sealedPacks.retry();
+  }
+
+  /** Whether it let past versions go (0771), said again to the others whenever that changes. */
+  private async hearLetGo(): Promise<void> {
+    try {
+      const list = letGoListFor(await this.ctx.options().git.gitDir());
+      if (this.ctx.closing()) return;
+      const said = (holds: boolean) => {
+        if (holds === this.letGoAny) return;
+        this.letGoAny = holds;
+        this.ctx.sayOffers(this.offersNow());
+      };
+      this.unsetLetGoSaid = list.onHolds(said);
+      said(await list.holds());
+    } catch (e) {
+      this.ctx.logUnlessClosing(e as Error);
+    }
+  }
+
+  /** Whether this device keeps the full history (0073 step 6, 0756): its option, else the device's setting. */
+  fullHistory(): boolean {
+    return !(this.ctx.options().currentContent ?? pastVersionsFetched());
+  }
+
+  /** A round of keeping past versions now (0769: the versions opened lately let go of at once), done when it is. */
+  pastVersionsRound(): Promise<void> {
+    return this.pastVersions.round();
+  }
+
+  /**
+   * Who reads a space may have changed (gossip.ts, readersChanged): what this device holds of each said again to those
+   * who read it now, and what it let go of in a space its person reads no more fetched back while it can be (0756).
+   */
+  readersChanged(): void {
+    this.spaceKeys.sayAll();
+    void this.spaceKeys.sealToNamed().catch((e: Error) => this.ctx.logUnlessClosing(e));
+    this.sealedPacks.sayAll();
+    // A reader new to a space given its lockbox now, to start at the log's latest snapshot (0073, step 3c).
+    void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.ctx.logUnlessClosing(e));
+    // What this device let go of in a space its person reads no more, fetched back while it can be (0756).
+    const access = this.ctx.access;
+    if (access.policy) {
+      const hidden = access.hiddenRefs(this.ctx.myKey());
+      void this.pastVersions.unread((space) => !isHidden(`${SPACES}${space}/heads/main`, hidden)).catch((e: Error) => this.ctx.logUnlessClosing(e));
+    }
+  }
+
+  /** The members changed (node.ts, membersChanged): the history the link opens tried, and the spaces' keys and logs said again. */
+  membersChanged(): void {
+    void this.historyFromLink();
+    // Who reads a space may have changed: what this device holds of each said again to those who read it now.
+    this.spaceKeys.sayAll();
+    // A device's X-Wing key named since: the epochs sealed to its box key sealed to it too, for carriers to keep (0777).
+    void this.spaceKeys.sealToNamed().catch((e: Error) => this.ctx.logUnlessClosing(e));
+    this.sealedPacks.sayAll();
+    void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.ctx.logUnlessClosing(e));
+  }
+
+  /**
+   * Say a device's space keys and pack logs (0073): none to a device held back (0670), whose work could carry this
+   * device's to it unseen by plain git's hold (transfer.ts); said once another device shows it in (confirmHeld).
+   */
+  sayKeys(link: PeerLink): void {
+    if (this.ctx.heldBack(link.key)) return;
+    void this.spaceKeys.say(link).catch((e: Error) => this.ctx.logUnlessClosing(e));
+    void this.sealedPacks.say(link).catch((e: Error) => this.ctx.logUnlessClosing(e));
+  }
+
+  /** Let a paired device fetch (transfer.ts, serveGit). */
+  serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
+    this.transfer.serveGit(link, service, protocol, stream);
+  }
+
+  /** Tell every connected device where this one's branches and device data are, and the spaces each may read (0066). */
+  async broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void> {
+    // The spaces read once, and each device told those its person may read (0071: not once for each device).
+    const listed = await this.ctx.options().git.refs(SPACES);
+    // Each space's moves sealed in this device's pack log of it, where its person reads it (0073, step 3a).
+    void this.sealedPacks.spacesMoved().catch((e: Error) => this.ctx.logUnlessClosing(e));
+    for (const link of this.ctx.links().values()) {
+      if (this.ctx.isOut(link.key)) continue;
+      // Held back (0670): told once another device shows it in still (confirmHeld).
+      if (this.ctx.heldBack(link.key)) {
+        this.refsUnsaid.add(link);
+        continue;
+      }
+      // No branches nor shelves to a server of a sealed workspace, which carries them sealed (0757).
+      const withheld = this.ctx.access.withholdsBranches(link.key);
+      if (link.accepted) link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key, listed) });
+      else if (!link.closed) this.refsUnsaid.add(link);
+    }
+    // Phones away that lack them, woken (0400): not one connected now (told just now), nor one out of the workspace.
+    const here = new Set([...this.ctx.links().values()].filter((l) => l.accepted && !l.closed).map((l) => l.key));
+    for (const k of this.ctx.removed()) here.add(k);
+    this.ctx.wakePhones(heads, here);
+  }
+
+  /** A device held back shown in still (nodeMembership.ts, confirmHeld): told where this device's branches are now. */
+  refsAgain(link: PeerLink): void {
+    this.refsUnsaid.add(link);
+    void this.refsMissed(link).catch((e: Error) => this.ctx.logUnlessClosing(e));
+  }
+
+  /**
+   * A device let in on a link this device's branches moved while it was not (refsUnsaid): told where they are now. Its
+   * hello there said where they were before, and the device, thinking itself up to date, would fetch nothing until
+   * they moved again (your workspaces, 0376: an entry written once, never read on your other computer).
+   */
+  async refsMissed(link: PeerLink): Promise<void> {
+    if (!this.refsUnsaid.delete(link)) return;
+    await link.said;
+    const [heads, data] = await Promise.all([this.ctx.heads(), this.ctx.dataRefs()]);
+    if (link.closed || this.ctx.isOut(link.key)) return;
+    const withheld = this.ctx.access.withholdsBranches(link.key);
+    link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key) });
+  }
+
+  /** The node closing: past versions no longer kept nor fetched by it, nor what it offers of them followed. */
+  stop(): void {
+    this.unsetVersionSource();
+    this.pastVersions.close();
+    this.unsetKeepSaid();
+    this.unsetLetGoSaid?.();
+    this.unsetLetGoSaid = null;
+  }
+}

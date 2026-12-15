@@ -143,11 +143,8 @@ export class Saving {
         this.saveFailed(rec, e);
         throw e;
       }
-      rec.lastHash = blobId(text);
-      rec.previous = rec.type.parse(text);
-      rec.toCommit();
-      rec.lastFlushAt = new Date().toISOString();
-      this.port.broadcast(rec, { type: 'flushed', at: rec.lastFlushAt, hash: rec.lastHash });
+      const flushedAt = rec.written(text);
+      this.port.broadcast(rec, { type: 'flushed', at: flushedAt, hash: rec.lastHash });
       // Committed after the usual wait, even if a commit made meanwhile let go of the one set for it.
       if (!rec.timers.commit) this.host.commitSoon(rec.room);
       void this.host.features.emit('save', { path: rec.path, text });
@@ -183,7 +180,7 @@ export class Saving {
         this.host.log(`could not write what features keep beside ${rec.path}: ${(e as Error).message}`);
       }
     }
-    rec.flushedSv = sv;
+    rec.fileHolds(sv);
     if (!rec.session) rec.state = null;
     // The file holds the room as it was read; what came since (it is dirty again) kept from here, on what was written (0809).
     const again = rec.dirty && rec.session ? {

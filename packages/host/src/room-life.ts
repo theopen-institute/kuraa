@@ -76,7 +76,7 @@ export class RoomLife {
     rec.state = null;
     // Edits kept from before are now in the room's state, where a feature on seeded from them; else they wait to be written (flushNow).
     if (seeding) rec.keptCompanions = null;
-    rec.flushedSv = rec.dirty ? null : vectorOf(state);
+    rec.fileHolds(rec.dirty ? null : vectorOf(state));
     void this.host.features.emit('open', { path: rec.path });
     // Made here, from this person's own files: theirs (0082).
     return { state, own: true };

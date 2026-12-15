@@ -52,7 +52,7 @@ the files by path, so that the two do not import each other), `usePaneAccess`, `
 `useAppCommands`; and the adapters App.vue built inline, made from the state: `makePaneApp` (paneApp.ts),
 `makeNavApp` (navApp.ts), `makeFeatureApp` (featureApp.ts). Then (0831 R9b): what is done to files, out of
 FileActions.vue into fileOps.ts, given through the state (`fileOps`) where it was reached by the component's template ref
-(which did nothing while it was not drawn), the component drawing only its dialogs and menus. Switched then: `useDeviceFeatures`, `useWorkspaceKeys`. App.vue lost 34 option
+(which did nothing while it was not drawn), the component drawing only its dialogs and menus. Switched then: `useDeviceFeatures`, `useWorkspaceKeys`, `useYou` (your settings, which it reads and applies, still its options). App.vue lost 34 option
 lines and the lambdas of the cycle. Behaviour is the same: each member is the same ref or function as before, and each late one was called, as
 before, only after the composable that gives it was made.
 
@@ -79,7 +79,7 @@ Made after it, to switch over:
 - `useFeatureHost`: its options made from the state by `makeFeatureApp` (featureApp.ts, 0831 R9), but `person` (the
   features' `Person` has its colour always); the runtime itself takes options, as its tests make it outside a window.
 - `usePageAlone`: `path`.
-- `useYou`: `hubApi`, `hub`, `settings`, `person`. `useYoursOpener`: `hubApi`. `useThemeKeeper`: `api`.
+- `useYoursOpener`: `hubApi`. `useThemeKeeper`: `api`.
 - `useAppKeys`: `ready`, `layout`, `notice`.
 - `useFolderViews`: `layout`; `select` (through `openTarget`).
 - `usePeopleSignedIn`: `hubApi`.

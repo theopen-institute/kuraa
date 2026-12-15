@@ -828,7 +828,6 @@ provide(WORKSPACE_KEYS, workspaceKeys.state);
 // Your settings, kept by the hub in a workspace of your own where it keeps them (0205): what is set elsewhere applied
 // here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
 const you = useYou({
-  hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose server device it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
   local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),

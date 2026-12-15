@@ -2046,7 +2046,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - `useFeatureHost`: its options made from the state by `makeFeatureApp` (featureApp.ts, 0831 R9), but `person` (the features' `Person` has its colour always); the runtime itself takes options, as its tests make it…
 - `usePageAlone`: `path`.
-- `useYou`: `hubApi`, `hub`, `settings`, `person`.
+- `useYoursOpener`: `hubApi`.
 - `useAppKeys`: `ready`, `layout`, `notice`.
 - `useFolderViews`: `layout`; `select` (through `openTarget`).
 - `usePeopleSignedIn`: `hubApi`.

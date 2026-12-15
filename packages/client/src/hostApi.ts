@@ -2,8 +2,8 @@
 import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
-import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { ACCESS, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PEERS, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
+import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply } from '@kuraa-writer/feature-kit';
+import { ACCESS, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PEERS, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
 import type { SucceedsInfo, SignedLogInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState } from './apiTypes.js';
@@ -428,26 +428,26 @@ export class HostApi {
   /** A font file one of them brings (0212, step 3), by its place in its `fontFiles`: its bytes, checked by the host. */
   async themeFont(id: string, n: number): Promise<ArrayBuffer> { return (await this.call(THEMES.font, { params: { id, n: String(n) } })).arrayBuffer(); }
   /** Components' client halves the host serves (0196, step 6): each component's id, and where its module is. */
-  componentClients() { return this.json<{ clients: { id: string; url: string; requires?: { [point: string]: string }; uses?: { [point: string]: string } }[] }>('/api/component-clients').then((r) => r.clients); }
+  componentClients() { return this.call(FEATURES.clients).then((r) => r.clients); }
   /** A block's drawing for renders (0196, step 12), drawn here and kept by the host, which checks it again. */
   keepDrawing(d: KeptDrawing) { return this.call(DRAWINGS.keep, { body: d }); }
   /** Features (0082): how each the host has stands for this workspace. */
-  features() { return this.json<{ features: FeatureStatus[] }>('/api/features').then((r) => r.features); }
+  features() { return this.call(FEATURES.list).then((r) => r.features); }
   /** Features the workspace has on that this host lacks, by id (0201). */
-  missingFeatures() { return this.json<{ missing?: string[] }>('/api/features').then((r) => r.missing ?? []); }
+  missingFeatures() { return this.call(FEATURES.list).then((r) => r.missing ?? []); }
   /** What the workspace chose for its slots (0417 §7), by slot: a feature's id; one not named is Kuraa's own. */
-  slots() { return this.json<{ slots: SlotChoices }>('/api/slots').then((r) => r.slots); }
+  slots() { return this.call(FEATURES.slots).then((r) => r.slots); }
   /** Choose the feature a slot of the workspace's takes, or (null) Kuraa's own, for everyone in it: the choices as they are then. */
   setSlot(slot: string, feature: string | null, by: { name: string; email: string; color: string }) {
-    return this.json<{ slots: SlotChoices }>('/api/slots', { method: 'PATCH', body: JSON.stringify({ slot, feature, by }) }).then((r) => r.slots);
+    return this.call(FEATURES.setSlot, { body: { slot, feature, by } }).then((r) => r.slots);
   }
   /** Turn a feature on or off for this workspace, or change its settings there: committed, for everyone in it. */
   setFeature(id: string, change: { on?: boolean; settings?: FeatureSettings }, by: { name: string; email: string; color: string }) {
-    return this.json<FeatureStatus>(`/api/features/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ ...change, by }) });
+    return this.call(FEATURES.set, { params: { id }, body: { ...change, by } });
   }
   /** Everyone's own files beside a document by a companion suffix (0082), as they are or at a commit. */
   companions(path: string, suffix: string, commit?: string) {
-    return this.json<{ companions: { person: string; path: string; text: string }[] }>(`/api/companions?path=${encodeURIComponent(path)}&suffix=${encodeURIComponent(suffix)}${commit ? `&commit=${encodeURIComponent(commit)}` : ''}`).then((r) => r.companions);
+    return this.call(FEATURES.companions, { query: { path, suffix, ...(commit ? { commit } : {}) } }).then((r) => r.companions);
   }
   /**
    * Where one of a feature's routes is asked, and with which headers, as `featureRoute` asks it: for the app's player,

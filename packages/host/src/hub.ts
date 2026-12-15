@@ -48,7 +48,8 @@ import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './put
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
-import { localUrl, redeemed, sameToken, send } from './http.js';
+import { redeemed } from './http.js';
+import { localUrl, sameToken, send } from './http-core.js';
 import { isPairCode } from './peers/words.js';
 import { otherStylesOver } from './other-styles.js';
 import { Across } from './across.js';

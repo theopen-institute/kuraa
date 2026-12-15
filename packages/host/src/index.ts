@@ -1,7 +1,7 @@
 import { randomBytes } from './crypto.js';
 import { Host, type CloseOptions, type HostOptions } from './host.js';
 import { withComponents } from './component-packages.js';
-import { localUrl } from './http.js';
+import { localUrl } from './http-core.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 import { isNotesWorkspace } from './workspaceFormat.js';
 

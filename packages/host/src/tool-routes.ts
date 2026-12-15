@@ -10,9 +10,9 @@
 //   POST /api/tools/remove     { id }: removes it once no render uses it: 202
 //   POST /api/tools/parts      { id, names, by }: adds parts (LaTeX packages),
 //                              recorded in the workspace, crediting `by`
-import type { Context, Route } from './http.js';
+import type { Context, Route } from './http-core.js';
 import { z } from 'zod';
-import { readChecked, send } from './http.js';
+import { readChecked, send } from './http-core.js';
 import { body, opaque, passOver, personOf } from './input.js';
 import { HttpError } from './errors.js';
 

@@ -5,7 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { localUrl, sameToken, serveStaticFrom } from '../src/http.js';
+import { localUrl, sameToken } from '../src/http-core.js';
+import { serveStaticFrom } from '../src/http.js';
 
 describe('sameToken', () => {
   it('matches only the same token', () => {

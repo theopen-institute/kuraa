@@ -4,7 +4,7 @@
 // key in hand for the act, 0578), it names the key it would sign with as you, your identity vouches for it as a device of
 // yours (unmarked: as your phone is), and it answers a link good once for an hour, which makes a passkey in a browser and
 // signs that browser in.
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import type { Person } from './peers/person.js';
 import type { AddAnswer, AddRequest } from './peers/serverAdd.js';
 import type { ServerLine } from './peers/serverLine.js';

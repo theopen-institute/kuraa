@@ -21,7 +21,7 @@
 //   identity) brings the key.
 //
 // Server devices and servers never have the sealing key: what a copy of the store there holds, it cannot read.
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import type { HostPorts } from './host-ports.js';
 import type { CredentialStore, HeldCredentials as Held } from './given-here.js';
 import { BACKUP_TOKENS, everyNamed, keptOf, keptSurely, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';

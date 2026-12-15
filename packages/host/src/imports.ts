@@ -4,12 +4,12 @@
 // they would a document sent to them; nothing changes it after, but a person updating it by hand (0415, step 2).
 
 import { lstat, readdir } from 'node:fs/promises';
-import { absent } from './files.js';
+import { absent } from './base/files.js';
 import { documentIdIn, filesFolderOf, isAppPath } from '@kuraa-writer/kernel';
 import { importFields, importOf, IMPORTS_FOLDER, isImportPath, type Imported } from '@kuraa-writer/kernel/imported';
 import { ownerOf } from '@kuraa-writer/feature-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import type { HostPorts } from './host-ports.js';
 
 /** What imports need of each host (0792 R1: its port). */

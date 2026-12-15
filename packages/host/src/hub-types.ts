@@ -11,7 +11,7 @@ import type { Device } from './device.js';
 import type { SettingsStore } from './settings.js';
 import type { RunOptions } from './run-environment.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
-import type { SecretPair } from './keys.js';
+import type { SecretPair } from './base/keys.js';
 import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
 import type { YouKeeperOptions } from './youStore.js';

@@ -26,7 +26,7 @@
 import { constants } from 'node:fs';
 import { z } from 'zod';
 import { copyFile, lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { dirname, join, posix, resolve } from 'node:path';
 import { renderDrawingText, STANDARD_FORMATS, type Renderer, type RenderDrawing, type RenderFormat, type RenderFormatInfo, type RenderLinks, type RenderResult } from '@kuraa-writer/run-kit';
 import { emptiedDir, emptyDir } from '@kuraa-writer/run-kit/node';
@@ -38,7 +38,7 @@ import type { Runner } from './runner.js';
 import { extensionOf } from './run-environment.js';
 import type { Downloads } from './downloads.js';
 import type { MadeFrom, SentComment, WebAssemblyJobs } from '@kuraa-writer/run-kit';
-import { writeAtomic } from './files.js';
+import { writeAtomic } from './base/files.js';
 import { checkMadeFrom } from './madefrom.js';
 import PQueue from 'p-queue';
 import { withAuthor } from './render-author.js';

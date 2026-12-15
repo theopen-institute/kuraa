@@ -2,7 +2,7 @@
 // checked out, an operation under way outside the app, and what the workspace requires of a Kuraa (0208).
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { exists } from './files.js';
+import { exists } from './base/files.js';
 import { formatPause, readFormat } from './workspaceFormat.js';
 
 /**

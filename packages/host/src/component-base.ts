@@ -6,7 +6,7 @@
 // (0391), and the device's budget and memory (0389, 0401), clocks and queues.
 import { contributionsAsNewest, contributionsTo, givenAs, serviceMajorProblem, serviceName, versionParts, type Budget, type Notice, type PointVersion, type ServicePoint } from '@kuraa-writer/feature-kit';
 import type { BaseContext, Contribution, Download, Extending, GivenCredential, GivenDownload, HostFeature, MemoryLevel, PersonContext } from '@kuraa-writer/host-kit';
-import { NotAllowed } from './errors.js';
+import { NotAllowed } from './base/errors.js';
 import type { HostFeatures } from './features.js';
 import { checkedFetch } from './network.js';
 import type { PartScheduler } from './scheduler.js';

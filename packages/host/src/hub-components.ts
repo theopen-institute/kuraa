@@ -7,10 +7,10 @@ import { cp, mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { RendererPage } from '@kuraa-writer/run-kit';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { loadComponents, loadedIds, manifestProblem, withLoaded, type LoadedComponents } from './component-packages.js';
 import { runProviders, type RunProviders } from './run-providers.js';
-import type { SerialQueue } from './serial.js';
+import type { SerialQueue } from './base/serial.js';
 import type { SettingsView } from './settings.js';
 import type { HubOptions } from './hub-types.js';
 

@@ -4,7 +4,7 @@
 // part that calls the platform's `fetch` itself, or opens a socket, is not seen here (`kuraa-component check` says so
 // of the global `fetch` in its sources).
 import { hostListed } from '@kuraa-writer/host-kit';
-import { NotAllowed } from './errors.js';
+import { NotAllowed } from './base/errors.js';
 
 /** What a feature's `fetch` is checked against, read as it is called (its manifest may be read after its part is made). */
 export interface NetworkRule {

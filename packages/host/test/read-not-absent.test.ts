@@ -4,11 +4,11 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { absent, isThere, present, readIfThere, readIfThereSync } from '../src/files.js';
+import { absent, isThere, present, readIfThere, readIfThereSync } from '../src/base/files.js';
 import { existsExactly } from '../src/worktree-paths.js';
 import { revokedKeys } from '../src/peers/revoked.js';
 import { keptRelayKey } from '../src/peers/relay.js';
-import { markDataFormat, unknownDataFormat } from '../src/newerData.js';
+import { markDataFormat, unknownDataFormat } from '../src/base/newerData.js';
 
 const shut: string[] = [];
 afterEach(() => {

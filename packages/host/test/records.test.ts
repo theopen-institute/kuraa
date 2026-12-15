@@ -21,7 +21,7 @@ import { eventHash, identityId, incept, move, moveText, readEvent, rotate, type 
 import { adoptLog, moveOffer } from '../src/peers/holder.js';
 import { vouchedDevice } from './vouchedDevice.js';
 import { edSigner } from '../src/peers/keyKinds.js';
-import { keyFromSecret } from '../src/keys.js';
+import { keyFromSecret } from '../src/base/keys.js';
 import { makeOp } from '../src/peers/policyOps.js';
 import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { Git } from '../src/git.js';

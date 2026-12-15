@@ -10,7 +10,7 @@
 //
 // Sealed with AES-256-GCM: what it seals cannot be read, nor changed unnoticed, without the key. This file keeps that
 // form; the ring and the box key are each in a file of their own (0660), and named here too, as before.
-import { openWith, randomBytes, sealWith } from './crypto.js';
+import { openWith, randomBytes, sealWith } from './base/crypto.js';
 
 export { anewFile, ensureSealKey, keepSealKey, keyId, newSealKey, readSealKey, RingDamaged, sealKeyFile, sealKeys } from './settingsRing.js';
 export { boxFile, boxKeys, openSealedTo, sealTo, type BoxKeys } from './boxKey.js';

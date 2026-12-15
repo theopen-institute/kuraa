@@ -17,7 +17,7 @@
 import type { Context, Route } from './http-core.js';
 import { readChecked, send } from './http-core.js';
 import { body, given, opaque, personOf } from './input.js';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import type { HostPorts } from './host-ports.js';
 import { personFolderOf } from './kept-files.js';
 import type { ShownOutsideLink } from './features.js';

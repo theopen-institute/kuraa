@@ -10,7 +10,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson } from '../src/peers/person.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
-import { audit, fetchBack, KEPT_OPENED_MS, letGoFile, letGoListFor, letGoRound, openedListFor, versionSourceFor } from '../src/letGo.js';
+import { audit, fetchBack, KEPT_OPENED_MS, letGoFile, letGoListFor, letGoRound, openedListFor, versionSourceFor } from '../src/peers/letGo.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;

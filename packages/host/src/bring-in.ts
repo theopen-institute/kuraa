@@ -4,11 +4,11 @@
 import { isUtf8 } from 'node:buffer';
 import { lstat } from 'node:fs/promises';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import { exists, readNoFollow, TREE_READ_MOST } from './files.js';
+import { exists, readNoFollow, TREE_READ_MOST } from './base/files.js';
 import type { MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import type { Repository } from './repository.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 
 /**
  * Bring a commit into a branch that is not checked out, by its ref alone: the branch made at it where this repository

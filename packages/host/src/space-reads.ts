@@ -2,7 +2,7 @@
 // may read (0081, 0107), and the changes to a file a merge kept out (0072).
 import { lstat, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import type { Peers } from './peers/peers.js';
 import { notKeptAt } from './not-kept.js';

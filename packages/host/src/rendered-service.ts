@@ -4,7 +4,7 @@
 import type { RenderedService } from '@kuraa-writer/host-kit';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { HostPorts } from './host-ports.js';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { bookName } from './renders.js';
 
 /** What the service needs of the host (0792 R1: its port). */

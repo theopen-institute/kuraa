@@ -3,7 +3,7 @@ import { chmod, mkdtemp, mkdir, stat, symlink, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { keepToOwner } from '../src/files.js';
+import { keepToOwner } from '../src/base/files.js';
 
 const modeOf = async (p: string) => (await stat(p)).mode & 0o777;
 

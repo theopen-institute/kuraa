@@ -1,16 +1,16 @@
 // A file or folder renamed, moved or deleted as the file tree does it (0093, 0109, 0069, 0397): the host's, called by
 // its routes (`PATCH /api/files`, `DELETE /api/files`) and by a feature's workspace part (`ctx.rename`, `ctx.remove`:
 // kuraa.host 6.1, 0465), so both do it one way.
-import { randomBytes } from './crypto.js';
+import { randomBytes } from './base/crypto.js';
 import { lstat, mkdir, readdir, rmdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/host-kit';
 import { filesFolderOf } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
-import { HttpError } from './errors.js';
-import { exists, isThere, renameOver, unportablePath } from './files.js';
+import { HttpError } from './base/errors.js';
+import { exists, isThere, renameOver, unportablePath } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 import { movedTrailer } from './merging.js';
 import { followOrders, orderFileOf, ordersAfterDelete, ordersAfterRename, readOrders } from './order.js';
 

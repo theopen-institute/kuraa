@@ -11,7 +11,7 @@ import type { Context, Route } from './http-core.js';
 import { readChecked, send } from './http-core.js';
 import { hostPerson, keysDo, keysKept, personChanged, personKeys, youSource, type PersonGate } from './person-acts.js';
 import { body, given } from './input.js';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import type { PersonHere } from './person-scope.js';
 import type { MoveInPending } from './peers/holder.js';
 import { accountAct, accountPasskeys, callAccount, forgetAccount, keepAccount, keptAddress, offerYou, passkeyLink, readAccount, serverInfo, serverOrigin } from './serverAccount.js';

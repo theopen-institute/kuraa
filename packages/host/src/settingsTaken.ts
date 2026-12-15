@@ -26,13 +26,13 @@
 // The merge (you.ts) is the file's alone, the same on every device; what is taken is judged by each computer as it
 // reads, by the keys it knows to be yours (`mine`) and what it kept.
 import crypto from 'hypercore-crypto';
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { readFile } from 'node:fs/promises';
-import { readIfThere } from './files.js';
+import { readIfThere } from './base/files.js';
 import { dirname, join } from 'node:path';
 import { settingsAllSignedText, settingsSaidText, settingText } from '@kuraa-writer/kernel/signed';
 import { stable } from './featureFiles.js';
-import { writePrivate } from './keys.js';
+import { writePrivate } from './base/keys.js';
 import { personFile } from './peers/person.js';
 import { entrySaid, type Said } from './settingsSigned.js';
 import { readEntries, readSettingsAllSigned, sealedEntryOf, settingKind, type Kept } from './you.js';

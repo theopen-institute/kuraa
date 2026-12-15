@@ -5,8 +5,8 @@
 // as the hub closes (0613 M7).
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { HttpError } from './errors.js';
-import { writeAtomic } from './files.js';
+import { HttpError } from './base/errors.js';
+import { writeAtomic } from './base/files.js';
 import { isPairCode } from './peers/words.js';
 import { decodeLink } from './peers/invite.js';
 import { redeemed } from './pairing-routes.js';
@@ -18,7 +18,7 @@ import { backupSignIn } from './shared-credentials.js';
 import { shownBackup, type YourWorkspaces } from './yourWorkspaces.js';
 import { NON_INTERACTIVE } from './git.js';
 import { deviceFor, type PersonKeys } from './peers/personKeys.js';
-import type { SerialQueue } from './serial.js';
+import type { SerialQueue } from './base/serial.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { ClaimShown } from './peers/members.js';
 import type { ServersToCopyFrom } from './peers/join.js';

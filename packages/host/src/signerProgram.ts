@@ -7,7 +7,7 @@
 import { constants, existsSync, mkdtempSync, openSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { randomBytes } from './crypto.js';
+import { randomBytes } from './base/crypto.js';
 import { runProgramSync, startBeside } from './programs.js';
 import { PipeSigner, SignerGone } from './signerPipe.js';
 

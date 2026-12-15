@@ -17,7 +17,7 @@
 //   no role, marked `account`, without words; your workspaces handed to it (hub-accountServer.ts), each once (`handed`),
 //   so one whose owner took it out is not handed again.
 import type { ActSaid } from './signerActs.js';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import type { Person, PersonKeys, Vouched } from './peers/person.js';
 import type { AddAnswer, AddRequest, ComponentSet, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
 import { checkLine, checkName, readServerLine, type ServerLine } from './peers/serverLine.js';

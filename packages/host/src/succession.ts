@@ -15,7 +15,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { credentialsIn, keyStorePrefix, PersonCredentials, type KeptCredential } from './credentials.js';
-import { writeAtomic } from './files.js';
+import { writeAtomic } from './base/files.js';
 import { Identity } from './peers/identity.js';
 import { personHere } from './peers/person.js';
 import { repositoryAt } from './repositoryAt.js';

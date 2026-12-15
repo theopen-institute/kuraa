@@ -6,8 +6,10 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { isHexKey, isSignature } from './shapes.js';
-import { identityKeyOf, personFile, statementNumber, type Person } from './person.js';
-import { xwingKeyMessage, xwingStatementMessage } from './records.js';
+import type { Person } from './person.js';
+import { identityKeyOf } from './identityActs.js';
+import { personStore } from './base/personStore.js';
+import { statementNumber, xwingKeyMessage, xwingStatementMessage } from './records.js';
 import { verifyHex } from './keyKinds.js';
 import { writePrivate } from './base/keys.js';
 import { signHex, type SigningKey } from '../signer.js';
@@ -62,10 +64,10 @@ export function readXwingStatement(v: unknown): XwingStatement | null {
 }
 
 /** Where the statement for this device's own X-Wing key is kept, beside its person's file. */
-export const xwingNamedFile = (person = personFile()) => join(dirname(person), 'xwing-named.json');
+export const xwingNamedFile = (person = personStore().personFile()) => join(dirname(person), 'xwing-named.json');
 
 /** The statement kept for this device's X-Wing key: null where none, or not for `key` and `xwing` (its keys now). */
-export async function xwingNamedHere(key: string, xwing: string, file = personFile()): Promise<XwingStatement | null> {
+export async function xwingNamedHere(key: string, xwing: string, file = personStore().personFile()): Promise<XwingStatement | null> {
   try {
     const s = readXwingStatement(JSON.parse(await readFile(xwingNamedFile(file), 'utf8')));
     return s && s.key === key && s.xwing === xwing ? s : null;
@@ -75,7 +77,7 @@ export async function xwingNamedHere(key: string, xwing: string, file = personFi
 }
 
 /** Keep the statement for this device's X-Wing key, where it is for its keys now and later than the one kept. */
-export async function keepXwingNamed(s: XwingStatement, file = personFile()): Promise<boolean> {
+export async function keepXwingNamed(s: XwingStatement, file = personStore().personFile()): Promise<boolean> {
   const now = await xwingNamedHere(s.key, s.xwing, file);
   if (now && (now.proof === s.proof || (now.personKey === s.personKey && now.n >= s.n))) return false;
   await writePrivate(xwingNamedFile(file), JSON.stringify(s));

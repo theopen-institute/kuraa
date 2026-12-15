@@ -27,8 +27,8 @@
 // (its older snapshot). A reader too reads nothing more of a log whose signer reads its space no more (readLog): what
 // that device writes after, under an epoch it still holds, is not taken in.
 //
-// **Any device a carrier** (step 6): in a sealed workspace a device that keeps the full history (a computer; a phone
-// keeps the current content) carries, in the same way, every log of the spaces its person does not read, as it reads
+// **Any device a carrier** (step 6): in a sealed workspace a device that keeps the full history (any device, unless its
+// person chose past versions fetched when opened, experimental: 0756, 0803) carries, in the same way, every log of the spaces its person does not read, as it reads
 // those they do: a whole copy of the workspace, in plain of what it reads, sealed of what it does not. So every device
 // there is told every log, and takes a log passed on by any device of the workspace, each judged by its signer.
 //
@@ -274,7 +274,7 @@ export interface SealedPacksContext {
   sealed(): boolean;
   /**
    * Whether this device, a person's, carries the logs of the spaces its person does not read (0073, step 6): in a
-   * sealed workspace, where it keeps the full history (a computer), not the current content alone (a phone).
+   * sealed workspace, where it keeps the full history, not past versions fetched when opened (the device's setting, 0756).
    */
   carriesForOthers(): boolean;
   /** The signing key a device signs with here: whether a log is its own. */

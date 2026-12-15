@@ -15,8 +15,8 @@
 //   when the room's document is written, by the device that leads the room;
 // - tells features what happened, after it happened (they cannot refuse it);
 // - routes /api/features/<id>/… to them, and lets them write only their own files.
-import { lstat, mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises';
-import { writeAtomic } from './files.js';
+import { lstat, mkdir, readdir, rm, rmdir } from 'node:fs/promises';
+import { readIfThere, writeAtomic } from './files.js';
 import { dirname } from 'node:path';
 import { sourceMapOf, type DocumentType, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
 import { HookBus, type HookEvent } from './hook-bus.js';
@@ -27,7 +27,9 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { givenDownload } from './downloads.js';
+import { thisDevice } from './device.js';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { creditFor } from './committer.js';
@@ -45,6 +47,7 @@ import { keptFormatFile, readPlain, utf8OrNull } from './feature-disk.js';
 import { contextFor } from './workspace-context.js';
 import { SLOT_WORDS, entriesOf, isObject, readRaw, readRecorded, type Entry } from './workspace-choices.js';
 import { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
+import type { Turn } from './serial.js';
 
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
@@ -57,6 +60,8 @@ export interface FeaturePort {
   onMemoryLow?(fn: (level: MemoryLevel) => void): () => void;
   /** The person told something while Kuraa is not in front (0391); none said where absent. */
   notice?(n: Notice): void;
+  /** One of a feature's downloads as its part has it (Downloads.given): the host's; the process's device's where absent. */
+  download?(f: { id: string; downloads?: Download[] }, id: string): GivenDownload;
   /** A feature's person part's routes, where it runs here (0298): a workspace part's that could be the same are refused. */
   personRoutes?(id: string): readonly PartRoute[] | undefined;
   /**
@@ -73,10 +78,10 @@ export interface FeaturePort {
   keptYours?(feature: string, name: string): Kept | null;
   /** Whether this is a notes workspace, opened as one (0601 §2): then this host knows, and writes, its kind's name. */
   notes?(): boolean;
-  serial<T>(fn: () => Promise<T>): Promise<T>;
+  serial<T>(fn: (turn: Turn) => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
-  /** `.kuraa/format.json` made to require what the features on now write (0208). Inside serial(). */
-  ensureFormat(): Promise<void>;
+  /** `.kuraa/format.json` made to require what the features on now write (0208). */
+  ensureFormat(turn: Turn): Promise<void>;
   resolvePath(path: string): string;
   /** A workspace file's bytes where it is a plain file no larger than `maxBytes`, never through a link put in its path since it was checked (0792 F6); else null. */
   readPlainPath(path: string, maxBytes?: number): Promise<Buffer | null>;
@@ -403,6 +408,7 @@ export class HostFeatures {
     const { from: id, value: sending } = found;
     const path = `${companionFolder(doc, suffix)}/${name}`;
     const go = async (): Promise<'sent' | 'same' | 'open' | 'none'> => {
+      // eslint-disable-next-line kuraa/read-not-absent -- nothing sent
       if (!(await lstat(this.port.resolvePath(doc)).then((s) => s.isFile(), () => false))) return 'none';
       if (this.port.roomOpen(doc)) return 'open';
       if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
@@ -775,7 +781,7 @@ export class HostFeatures {
     });
     await this.refresh();
     // A feature turned on may write what its versions from before would misread (0208).
-    if (change.on) await this.port.serial(() => this.port.ensureFormat());
+    if (change.on) await this.port.serial((turn) => this.port.ensureFormat(turn));
     return (await this.status()).find((s) => s.id === id)!;
   }
 
@@ -868,6 +874,7 @@ export class HostFeatures {
   async filesOf(doc: string): Promise<string[]> {
     const out: string[] = [];
     for (const folder of this.foldersOf(doc)) {
+      // eslint-disable-next-line kuraa/read-not-absent -- fewer go with the document: left, not lost
       const names = await readdir(this.port.resolvePath(folder)).catch(() => [] as string[]);
       for (const n of names.sort()) if (OWN_NAME.test(n)) out.push(`${folder}/${n}`);
     }
@@ -1084,8 +1091,11 @@ export class HostFeatures {
   /** What a feature with a format keeps, migrated from the format it was kept at to its own, and that one noted. */
   private async migrated(f: HostFeature, ctx: WorkspaceContext): Promise<void> {
     const file = await keptFormatFile(() => this.port.gitDir(), f.id);
-    const noted = Number((JSON.parse((await readFile(file, 'utf8').catch(() => null)) ?? '{}') as { format?: unknown }).format ?? 0);
-    const from = Number.isInteger(noted) && noted >= 0 ? noted : 0;
+    // At none only where nothing is noted: a note that cannot be read fails the opening (0832), never migrating again
+    // from the first format what was migrated already, or what a newer version keeps.
+    const noted = Number((JSON.parse((await readIfThere(file)) ?? '{}') as { format?: unknown }).format ?? 0);
+    if (!Number.isInteger(noted) || noted < 0) throw new Error(`${file} does not say a format`);
+    const from = noted;
     // Kept by a newer version than this one: left as it is, for that one.
     if (from >= f.format!) return;
     await f.migrate?.(from, ctx);
@@ -1221,6 +1231,7 @@ export class HostFeatures {
     },
     credential: async (feature, name) => (await this.port.credential?.(feature, name)) ?? null,
     onCredentialsChange: (feature, fn) => this.port.onCredentialsChange?.(feature, fn) ?? (() => undefined),
+    download: (f, id) => this.port.download?.(f, id) ?? givenDownload(f, id, (m) => this.port.log(m), thisDevice().downloads),
   };
 
   /** The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417 §7); null for none. One that throws says nothing. */

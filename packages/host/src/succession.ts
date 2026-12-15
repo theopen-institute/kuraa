@@ -55,6 +55,7 @@ export interface Carried {
 
 /** The note in this folder, or null where there is none (or it is not one). */
 export async function readSucceeds(personDir: string): Promise<Succeeds | null> {
+  // eslint-disable-next-line kuraa/read-not-absent -- carried over later
   const v = await readFile(join(personDir, SUCCEEDS_FILE), 'utf8').then((t) => JSON.parse(t) as unknown, () => null);
   if (!v || typeof v !== 'object') return null;
   const s = v as Partial<Succeeds>;

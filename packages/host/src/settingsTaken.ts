@@ -28,6 +28,7 @@
 import crypto from 'hypercore-crypto';
 import { hashing } from './crypto.js';
 import { readFile } from 'node:fs/promises';
+import { readIfThere } from './files.js';
 import { dirname, join } from 'node:path';
 import { settingsAllSignedText, settingsSaidText, settingText } from '@kuraa-writer/kernel/signed';
 import { stable } from './featureFiles.js';
@@ -217,15 +218,18 @@ export const takenFile = (person = personFile()) => join(dirname(person), 'setti
 
 /**
  * The settings this computer kept, as taken, of whose settings (`owner`, your identity's id): none where none are, or
- * where those kept are another identity's (this computer's was replaced).
+ * where those kept are another identity's (this computer's was replaced). A file that cannot be read is thrown, never
+ * taken for none (0832): what the store says would be trusted alone, and the file written over.
  */
 export async function readTaken(owner: string, person = personFile()): Promise<Record<string, Kept>> {
-  const text = await readFile(takenFile(person), 'utf8').catch(() => '');
+  const file = takenFile(person);
+  const text = await readIfThere(file);
+  if (text === null || !text.trim()) return {};
   let v: unknown;
   try {
     v = JSON.parse(text);
-  } catch {
-    return {};
+  } catch (e) {
+    throw new Error(`The settings this computer took (${file}) could not be read (${(e as Error).message}): look at it, or move it aside`, { cause: e });
   }
   const o = v as { owner?: unknown; entries?: unknown } | null;
   return o && typeof o === 'object' && o.owner === owner && o.entries ? readEntries(JSON.stringify(o.entries)) : {};
@@ -234,6 +238,7 @@ export async function readTaken(owner: string, person = personFile()): Promise<R
 /** Keep what this computer took of `owner`'s settings, where it changed. */
 export async function keepTaken(kept: Record<string, Kept>, owner: string, person = personFile()): Promise<void> {
   const text = stable({ owner, entries: kept });
+  // eslint-disable-next-line kuraa/read-not-absent -- only a no-op check
   const was = await readFile(takenFile(person), 'utf8').catch(() => '');
   if (was !== text) await writePrivate(takenFile(person), text);
 }

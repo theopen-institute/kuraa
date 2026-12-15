@@ -5,18 +5,20 @@
 // 0389; its memory, 0401; the app's platform, 0391), each person's hub started with what every device gives it, where
 // it listens kept from one start to the next (0244), what is said on the console kept in the log, and errors nothing
 // caught borne (lastresort.ts). Node's and Bare's alike: only Node's modules Bare's runtime maps.
-import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync, type WriteStream } from 'node:fs';
+import { chmodSync, createWriteStream, existsSync, mkdirSync, renameSync, statSync, writeFileSync, type WriteStream } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname } from 'node:path';
 import { format } from 'node:util';
 import { appPlatform, type AppCall, type AppPlatform } from './appPlatform.js';
 import { DeviceBudget } from './budget.js';
 import { randomBytes } from './crypto.js';
+import { readIfThereSync } from './files.js';
 import { DeviceHub, type DeviceHubOptions, type PersonStart } from './deviceHub.js';
 import { FIRST } from './devicePeople.js';
 import { startHub, type HubOptions, type RunningHub } from './hub.js';
 import { lastResort } from './lastresort.js';
 import { DeviceMemory } from './memory.js';
+import { Device } from './device.js';
 import { youDir } from './youStore.js';
 
 // ---- Where a hub listens, kept (0244) ----
@@ -34,8 +36,12 @@ interface Kept {
 }
 
 function readKept(file: string): Kept {
+  // None only where none is kept, or what is there is not one (0832): one that cannot be read now is thrown, never a
+  // new code made over it.
+  const text = readIfThereSync(file);
+  if (text === null) return {};
   try {
-    const kept = JSON.parse(readFileSync(file, 'utf8')) as unknown;
+    const kept = JSON.parse(text) as unknown;
     return kept && typeof kept === 'object' ? (kept as Kept) : {};
   } catch {
     return {};
@@ -124,6 +130,7 @@ export function keepConsole(o: { file?: string; also?: (line: string, level: Con
       if (existsSync(o.file) && statSync(o.file).size > max) renameSync(o.file, o.file.replace(/(\.log)?$/, '.old.log'));
       out = createWriteStream(o.file, { flags: 'a' });
       out.on('error', () => undefined);
+      // eslint-disable-next-line kuraa/read-not-absent -- the log file only
     } catch {
       out = null;
     }
@@ -160,10 +167,12 @@ export interface DeviceShared {
   memory: DeviceMemory;
   /** The app's platform, for the host (0391). */
   platform: AppPlatform;
+  /** The device's own state (device.ts, 0831 R7): every hub's, closed as they all stop (DeviceHub.stop). */
+  state: Device;
 }
 
 /** What every device's hubs are given here (startDeviceHub), not by their app. */
-type GivenHere = 'host' | 'port' | 'token' | 'people' | 'systemSearch' | 'budget' | 'memory' | 'platform' | 'you' | 'personFile';
+type GivenHere = 'host' | 'port' | 'token' | 'people' | 'systemSearch' | 'budget' | 'memory' | 'device' | 'platform' | 'you' | 'personFile';
 
 /** A person's hub, as only their device's app says it. */
 export interface DeviceHubFor {
@@ -194,6 +203,7 @@ export async function startDeviceHub(person: PersonStart, shared: DeviceShared, 
     token: address.token,
     budget: shared.budget,
     memory: shared.memory,
+    device: shared.state,
     // The app's platform, for the host (0391): the system's notifications, while no page is in front.
     platform: shared.platform.platform,
     // Your settings' workspace (0205), beside your identity.
@@ -207,7 +217,7 @@ export async function startDeviceHub(person: PersonStart, shared: DeviceShared, 
 
 // ---- The device's hubs together ----
 
-export interface DeviceEntryOptions extends Omit<DeviceHubOptions, 'start' | 'memory'> {
+export interface DeviceEntryOptions extends Omit<DeviceHubOptions, 'start' | 'memory' | 'device'> {
   /** A line to the app, by the entry's transport: the platform's calls to it. */
   tell(call: AppCall): void;
   /** What the app offers its host of the platform (its report, KURAA_PLATFORM); none where no app is there to ask. */
@@ -231,10 +241,11 @@ export interface DeviceEntry extends DeviceShared {
 /** The device's hubs, each person's started by `startDeviceHub` with what the app says of it. */
 export function deviceEntry(o: DeviceEntryOptions): DeviceEntry {
   const { tell, platform: report, hubFor, started, ...rest } = o;
-  const shared: DeviceShared = { budget: new DeviceBudget(), memory: new DeviceMemory(), platform: appPlatform(report, tell) };
+  const shared: DeviceShared = { budget: new DeviceBudget(), memory: new DeviceMemory(), platform: appPlatform(report, tell), state: new Device() };
   const device = new DeviceHub({
     ...rest,
     memory: shared.memory,
+    device: shared.state,
     start: async (person) => {
       const h = await startDeviceHub(person, shared, await hubFor(person));
       started?.(person, h);

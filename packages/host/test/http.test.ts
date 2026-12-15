@@ -5,7 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { localUrl, sameToken } from '../src/http-core.js';
+import { BODY_MAX, dispatch, localUrl, readBody, sameToken, send, type Route } from '../src/http-core.js';
+import { HttpError, NotAllowed } from '../src/errors.js';
 import { StaticFiles } from '../src/static-files.js';
 
 describe('sameToken', () => {
@@ -98,5 +99,136 @@ describe('StaticFiles', () => {
     writeFileSync(join(root, 'index.html'), '<!doctype html><title>Kuraa again</title>');
     utimesSync(join(root, 'index.html'), new Date(), new Date(Date.now() + 5000));
     expect((await get('/assets/index-def456.js')).status).toBe(200);
+  });
+});
+
+describe('dispatch', () => {
+  // One table, answered as every table is (0831 R4): its route found and run, what it threw answered by its kind.
+  let server: Server | null = null;
+  afterEach(() => server?.close());
+  async function table(routes: Route<string, 'closed' | 'open'>[], o: { none?: string; check?: (gate: 'closed' | 'open') => void } = {}): Promise<{ url: string; logged: string[]; passed: string[] }> {
+    const logged: string[] = [];
+    const passed: string[] = [];
+    server = createServer((req, res) => void (async () => {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      if (!(await dispatch(routes, { host: 'the host', req, res, url, q: url.searchParams }, { log: (m) => logged.push(m), ...o }))) {
+        passed.push(url.pathname);
+        res.writeHead(418).end();
+      }
+    })());
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+    return { url: localUrl(server.address() as AddressInfo), logged, passed };
+  }
+  const routes: Route<string>[] = [
+    { method: 'GET', path: '/api/here', handle: ({ host, res }) => void res.writeHead(200).end(host) },
+    { method: 'GET', path: /^\/api\/items\/([a-z]+)$/, handle: ({ res, params }) => void res.writeHead(200).end(params[0]) },
+    { method: 'POST', path: '/api/refused', handle: () => { throw new HttpError(409, 'Not now'); } },
+    { method: 'POST', path: '/api/policy', handle: () => { throw new NotAllowed('Not yours'); } },
+    { method: 'POST', path: '/api/broken', handle: () => { throw new Error('went wrong'); } },
+  ];
+
+  it('runs the route a request names, its groups given', async () => {
+    const t = await table(routes);
+    expect(await (await fetch(`${t.url}/api/here`)).text()).toBe('the host');
+    expect(await (await fetch(`${t.url}/api/items/abc`)).text()).toBe('abc');
+  });
+
+  it('answers what a route throws by its kind, logging only what went wrong', async () => {
+    const t = await table(routes);
+    const r1 = await fetch(`${t.url}/api/refused`, { method: 'POST' });
+    expect([r1.status, await r1.json()]).toEqual([409, { error: 'Not now' }]);
+    expect((await fetch(`${t.url}/api/policy`, { method: 'POST' })).status).toBe(403);
+    expect(t.logged).toEqual([]);
+    const r3 = await fetch(`${t.url}/api/broken`, { method: 'POST' });
+    expect([r3.status, await r3.json()]).toEqual([500, { error: 'went wrong' }]);
+    expect(t.logged).toHaveLength(1);
+    expect(t.logged[0]).toMatch(/^error: Error: went wrong/);
+  });
+
+  it('answers a request no route takes with its words, or leaves it to the caller', async () => {
+    const said = await table(routes, { none: 'No route here' });
+    const r = await fetch(`${said.url}/api/elsewhere`);
+    expect([r.status, await r.json()]).toEqual([404, { error: 'No route here' }]);
+    // The same path by another method is no route either.
+    expect((await fetch(`${said.url}/api/here`, { method: 'POST' })).status).toBe(404);
+    server!.close();
+    const left = await table(routes);
+    expect((await fetch(`${left.url}/api/elsewhere`)).status).toBe(418);
+    expect(left.passed).toEqual(['/api/elsewhere']);
+  });
+});
+
+describe('dispatch, gated', () => {
+  let server: Server | null = null;
+  afterEach(() => server?.close());
+  const ran: string[] = [];
+  const routes: Route<null, 'closed' | 'open'>[] = [
+    { method: 'POST', path: '/api/gated', gate: 'closed', handle: ({ res }) => void (ran.push('gated'), res.writeHead(200).end()) },
+    { method: 'GET', path: '/api/open', gate: 'open', handle: ({ res }) => void (ran.push('open'), res.writeHead(200).end()) },
+    { method: '*', path: /^\/api\/rest(\/.*)?$/, handle: ({ req, res }) => void res.writeHead(404).end(`no ${req.method}`) },
+  ];
+  async function serve(check?: (gate: 'closed' | 'open') => void): Promise<string> {
+    server = createServer((req, res) => {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      void dispatch(routes, { host: null, req, res, url, q: url.searchParams }, { log: () => undefined, none: 'none', ...(check ? { check } : {}) });
+    });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+    return localUrl(server.address() as AddressInfo);
+  }
+
+  it('checks a route’s gate before it runs, and refuses one no table checks', async () => {
+    ran.length = 0;
+    const url = await serve((gate) => {
+      if (gate === 'closed') throw new HttpError(403, 'Closed');
+    });
+    const r = await fetch(`${url}/api/gated`, { method: 'POST' });
+    expect([r.status, await r.json()]).toEqual([403, { error: 'Closed' }]);
+    expect((await fetch(`${url}/api/open`)).status).toBe(200);
+    expect(ran).toEqual(['open']);
+    server!.close();
+    const unchecked = await serve();
+    expect((await fetch(`${unchecked}/api/open`)).status).toBe(500);
+    expect(ran).toEqual(['open']);
+  });
+
+  it('takes any method where a route says `*`', async () => {
+    const url = await serve(() => undefined);
+    for (const method of ['GET', 'PUT', 'DELETE']) expect(await (await fetch(`${url}/api/rest/x`, { method })).text()).toBe(`no ${method}`);
+  });
+});
+
+describe('dispatch, a body’s limit', () => {
+  // Each route takes at most what it says (0831 R4), BODY_MAX unless it says more: more is refused (413).
+  let server: Server | null = null;
+  afterEach(() => server?.close());
+  const routes: Route<null>[] = [
+    { method: 'POST', path: '/api/small', body: { max: 64 }, handle: async ({ req, res }) => send(res, 200, await readBody(req)) },
+    { method: 'POST', path: '/api/plain', handle: async ({ req, res }) => send(res, 200, await readBody(req)) },
+  ];
+  async function serve(): Promise<string> {
+    server = createServer((req, res) => {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      void dispatch(routes, { host: null, req, res, url, q: url.searchParams }, { log: () => undefined, none: 'none' });
+    });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+    return localUrl(server.address() as AddressInfo);
+  }
+  const json = { 'content-type': 'application/json' };
+  const sized = (n: number) => JSON.stringify({ t: 'x'.repeat(n - 8) });
+
+  it('takes a body up to its route’s limit, and refuses more, said or streamed', async () => {
+    const url = await serve();
+    expect((await fetch(`${url}/api/small`, { method: 'POST', headers: json, body: sized(64) })).status).toBe(200);
+    const over = await fetch(`${url}/api/small`, { method: 'POST', headers: json, body: sized(65) });
+    expect([over.status, await over.json()]).toEqual([413, { error: 'Request too large' }]);
+    // Sent with no length said: refused as it comes.
+    const streamed = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(sized(65))); c.close(); } });
+    expect((await fetch(`${url}/api/small`, { method: 'POST', headers: json, body: streamed, duplex: 'half' } as RequestInit)).status).toBe(413);
+  });
+
+  it('takes BODY_MAX where a route says nothing', async () => {
+    const url = await serve();
+    expect((await fetch(`${url}/api/plain`, { method: 'POST', headers: json, body: sized(BODY_MAX) })).status).toBe(200);
+    expect((await fetch(`${url}/api/plain`, { method: 'POST', headers: json, body: sized(BODY_MAX + 1) })).status).toBe(413);
   });
 });

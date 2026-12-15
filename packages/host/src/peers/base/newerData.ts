@@ -11,9 +11,8 @@
 // - `~/.kuraa/format.json` names what a Kuraa wrote there that one from before would misread (as a workspace's
 //   `.kuraa/format.json` does, 0208): a hub finding a name it does not know opens nothing (hub.ts), before any file of
 //   it is read, and says so once; the app looks for its update at once (versions.ts, heardNewerData).
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { writeAtomic } from './files.js';
+import { readIfThere, writeAtomic } from './files.js';
 
 /** The code a NewerData error carries: the page's words for it are by its kind, `newer-data` (error-kinds.ts). */
 export const NEWER_DATA = 'KURAA_NEWER_DATA';
@@ -62,21 +61,32 @@ export const CORE_DATA_FORMAT: Readonly<Record<string, string>> = {
   'keys-in-store': '0576',
 };
 
-/** The names `~/.kuraa` (`dir`) says it needs; none where it says none, or cannot say (never refused for a file it cannot read). */
-async function namesIn(dir: string): Promise<string[]> {
-  const text = await readFile(join(dir, DATA_FORMAT_FILE), 'utf8').catch(() => null);
+/**
+ * The names `~/.kuraa` (`dir`) says it needs; none where there is no file or it says none; null where it cannot be read
+ * (a disk's error, not JSON), which is never written over (0832): a newer Kuraa's names would be lost for good.
+ */
+async function namesIn(dir: string): Promise<string[] | null> {
+  let text: string | null;
+  try {
+    text = await readIfThere(join(dir, DATA_FORMAT_FILE));
+  } catch {
+    return null;
+  }
   if (text === null) return [];
   try {
     const v = JSON.parse(text) as { requires?: unknown };
     return Array.isArray(v.requires) ? v.requires.filter((n): n is string => typeof n === 'string') : [];
   } catch {
-    return [];
+    return null;
   }
 }
 
-/** The names `~/.kuraa` (`dir`) needs that this Kuraa does not know: a newer one's data, where there are any. */
+/**
+ * The names `~/.kuraa` (`dir`) needs that this Kuraa does not know: a newer one's data, where there are any. Never
+ * refused for a file it cannot read (none said).
+ */
 export async function unknownDataFormat(dir: string): Promise<string[]> {
-  return (await namesIn(dir)).filter((n) => !Object.hasOwn(CORE_DATA_FORMAT, n));
+  return ((await namesIn(dir)) ?? []).filter((n) => !Object.hasOwn(CORE_DATA_FORMAT, n));
 }
 
 /**
@@ -85,6 +95,7 @@ export async function unknownDataFormat(dir: string): Promise<string[]> {
  */
 export async function markDataFormat(dir: string): Promise<void> {
   const there = await namesIn(dir);
+  if (there === null) throw new Error(`${join(dir, DATA_FORMAT_FILE)} could not be read: not written over`);
   const all = [...new Set([...there, ...Object.keys(CORE_DATA_FORMAT)])].sort();
   if (all.length === there.length && all.every((n) => there.includes(n))) return;
   await writeAtomic(join(dir, DATA_FORMAT_FILE), `${JSON.stringify({ requires: all }, null, 2)}\n`, { mode: 0o600 });

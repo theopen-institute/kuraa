@@ -13,8 +13,9 @@
 //
 // The installer runs through the environment, as package installers do: the
 // network, no workspace, only the tool's folder writable. One install, add or
-// removal per tool at a time, for every host in this process (a hub runs many)
-// that keeps its data in the same folder; whoever asks for a download already
+// removal per tool at a time, for every host on the device (a hub runs many;
+// the device's stores are its Device's, 0831 R7: ToolStores) that keeps its
+// data in the same folder; whoever asks for a download already
 // under way joins it. A tool is removed once no render is using it. Parts
 // (LaTeX packages) are added in place: tlmgr adds files and rewrites its own
 // list, so a render running meanwhile at worst misses what is being added.
@@ -98,17 +99,29 @@ const STALE_MS = 6 * 3600_000;
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const mb = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 
-const stores = new Map<string, ToolStore>();
+/**
+ * The device's tool stores (Device.tools, 0831 R7): one per data folder, shared by every host on the device that keeps
+ * its data there, so that one install of a tool is under way at a time.
+ */
+export class ToolStores {
+  private readonly stores = new Map<string, ToolStore>();
 
-export class ToolStore {
-  /** The store for a data folder: one per folder in this process. */
-  static at(dataDir: string): ToolStore {
+  /** The store for a data folder: one per folder on the device. */
+  at(dataDir: string): ToolStore {
     const root = resolve(dataDir, 'tools');
-    let store = stores.get(root);
-    if (!store) stores.set(root, (store = new ToolStore(root)));
+    let store = this.stores.get(root);
+    if (!store) this.stores.set(root, (store = new ToolStore(root)));
     return store;
   }
 
+  /** Every store let go of, no one told of its tools any more: as the device closes. */
+  close(): void {
+    for (const store of this.stores.values()) store.close();
+    this.stores.clear();
+  }
+}
+
+export class ToolStore {
   /** Work under way or waiting, per tool: one at a time. */
   private readonly queues = new Map<string, Promise<unknown>>();
   /** What each tool is doing now. */
@@ -124,8 +137,16 @@ export class ToolStore {
   private readonly listeners = new Set<() => void>();
   private emitTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private constructor(readonly root: string) {
+  /** Made by ToolStores.at alone: one per folder on the device. */
+  constructor(readonly root: string) {
     void this.tidy();
+  }
+
+  /** No one told any more (ToolStores.close). Work under way ends as it would. */
+  close(): void {
+    if (this.emitTimer) clearTimeout(this.emitTimer);
+    this.emitTimer = null;
+    this.listeners.clear();
   }
 
   /** Told when a tool's state changes (at most a few times a second). */
@@ -154,6 +175,7 @@ export class ToolStore {
       const r = JSON.parse(await readFile(join(dir, 'tool.json'), 'utf8')) as ToolRecord;
       if (!existsSync(join(dir, 'files'))) return null;
       return { ...r, parts: strings(r.parts), added: Array.isArray(r.added) ? r.added : [] };
+      // eslint-disable-next-line kuraa/read-not-absent -- can be reinstalled
     } catch {
       return null;
     }
@@ -161,11 +183,13 @@ export class ToolStore {
 
   /** Every installed version and architecture of a tool. */
   private async installed(tool: Tool): Promise<{ dir: string; record: ToolRecord | null }[]> {
+    // eslint-disable-next-line kuraa/read-not-absent -- can be reinstalled; only shown
     const names = await readdir(join(this.root, tool.id)).catch(() => [] as string[]);
     const out: { dir: string; record: ToolRecord | null }[] = [];
     for (const name of names) {
       if (name.startsWith('.')) continue;
       const dir = join(this.root, tool.id, name);
+      // eslint-disable-next-line kuraa/read-not-absent -- a tool installed again
       const record = await readFile(join(dir, 'tool.json'), 'utf8').then((t) => JSON.parse(t) as ToolRecord, () => null);
       out.push({ dir, record });
     }
@@ -457,10 +481,13 @@ export class ToolStore {
 
   /** Leftovers of installs and removals a host did not finish. */
   private async tidy(): Promise<void> {
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing removed
     for (const id of await readdir(this.root).catch(() => [] as string[])) {
       if (id.startsWith('.')) continue;
+      // eslint-disable-next-line kuraa/read-not-absent -- nothing removed
       for (const name of await readdir(join(this.root, id)).catch(() => [] as string[])) {
         const path = join(this.root, id, name);
+        // eslint-disable-next-line kuraa/read-not-absent -- taken as new: not removed
         const old = name.startsWith('.trash-') || (name.startsWith('.staging-') && Date.now() - ((await stat(path).catch(() => null))?.mtimeMs ?? Date.now()) > STALE_MS);
         if (old) await rm(path, { recursive: true, force: true }).catch(() => undefined);
       }
@@ -477,12 +504,14 @@ export async function sizeOf(dir: string): Promise<number> {
     let found: Dirent[];
     try {
       found = await readdir(d, { withFileTypes: true });
+      // eslint-disable-next-line kuraa/read-not-absent -- only shown
     } catch {
       continue;
     }
     for (const e of found) {
       const path = join(d, e.name);
       if (e.isDirectory()) stack.push(path);
+      // eslint-disable-next-line kuraa/read-not-absent -- a size shown
       else bytes += await lstat(path).then((st) => st.size, () => 0);
     }
   }

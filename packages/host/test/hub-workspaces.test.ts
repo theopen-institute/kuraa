@@ -1,0 +1,112 @@
+// A hub's workspaces in one table (0831 R6): a host closed one way (off the table first, then closed), a workspace
+// dropped one way (everything known of it forgotten, then the list saved), the list saved one save after another.
+import { afterEach, describe, expect, it } from 'vitest';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { WorkspaceTable } from '../src/hub-workspaces.js';
+import type { KeptHost } from '../src/host-start.js';
+import type { Host } from '../src/host.js';
+import type { Entry } from '../src/hub-types.js';
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+function table(registry: string | null = join(mkdtempSync(join(tmpdir(), 'kuraa-table-')), 'list.json')) {
+  if (registry) dirs.push(join(registry, '..'));
+  const told: string[] = [];
+  const t = new WorkspaceTable({ registry: () => registry, told: (c) => void told.push(`${c.kind} ${c.workspace}`), log: () => undefined });
+  return { t, told, registry };
+}
+
+const entry = (id: string): Entry => ({ id, name: id, dir: join(tmpdir(), `kuraa-table-${id}`), added: new Date(0).toISOString() });
+const saved = (registry: string) => (JSON.parse(readFileSync(registry, 'utf8')) as Entry[]).map((e) => e.id);
+const host = (close: () => Promise<void> = async () => undefined): KeptHost => ({ host: { peers: { node: {} } } as unknown as Host, token: 't', close });
+
+describe('a hub’s table of workspaces', () => {
+  it('closes a host off the table first: nothing asked of it reaches it while it closes, and it is told closed', async () => {
+    const { t, told } = table();
+    await t.add(entry('thesis'));
+    let seen: { onTable: boolean; told: string[] } | null = null;
+    t.opened('thesis', host(async () => void (seen = { onTable: !!t.hostOf('thesis'), told: [...told] })));
+    await t.closeHost('thesis');
+    expect(seen).toEqual({ onTable: false, told: ['opened thesis', 'closed thesis'] });
+    // Its entry stays: closing a host is not dropping its workspace.
+    expect(t.get('thesis')).toBeDefined();
+  });
+
+  it('drops a workspace whole: its host closed, everything known of it forgotten, the list saved without it', async () => {
+    const { t, registry } = table();
+    await t.setEntries([entry('thesis'), entry('diary')]);
+    // All there is to know of it: why it could not open (newer), its cloud, its own id, an early host, an opening.
+    t.failed('thesis', 'Its folder is gone: /x', true);
+    t.noteCloud('thesis', 'iCloud Drive');
+    t.noteOwnId('thesis', 'ab'.repeat(16));
+    t.answersEarly('thesis', {} as Host);
+    void t.openingUntil('thesis', new Promise<void>(() => undefined));
+    expect(t.rows()[0]).toMatchObject({ error: 'Its folder is gone: /x', gone: true, newer: true, cloud: 'iCloud Drive', workspace: 'ab'.repeat(16), opening: true });
+    let closed = 0;
+    t.opened('thesis', host(async () => void closed++));
+    await t.drop('thesis');
+    expect(closed).toBe(1);
+    expect(t.hostOf('thesis')).toBeUndefined();
+    expect(t.earlyOf('thesis')).toBeUndefined();
+    expect(t.errorOf('thesis')).toBeUndefined();
+    expect(t.opening('thesis')).toBe(false);
+    expect(saved(registry!)).toEqual(['diary']);
+    // An id given again finds nothing of the one dropped.
+    await t.add(entry('thesis'));
+    expect(t.rows().find((w) => w.id === 'thesis')).toEqual({ id: 'thesis', name: 'thesis', path: entry('thesis').dir, peers: false });
+  });
+
+  it('keeps a workspace listed where its host would not close', async () => {
+    const { t, registry } = table();
+    await t.add(entry('thesis'));
+    t.opened('thesis', host(async () => Promise.reject(new Error('could not commit'))));
+    await expect(t.drop('thesis')).rejects.toThrow('could not commit');
+    expect(t.get('thesis')).toBeDefined();
+    expect(saved(registry!)).toEqual(['thesis']);
+  });
+
+  it('lists a workspace as opening until its opening settles, unless another took its place', async () => {
+    const { t } = table();
+    let done!: () => void;
+    const first = new Promise<void>((r) => (done = r));
+    void t.openingUntil('thesis', first);
+    expect(t.opening('thesis')).toBe(true);
+    // Opened again meanwhile (settings applied): the first one settling leaves the new opening listed.
+    let again!: () => void;
+    const second = t.openingUntil('thesis', new Promise<void>((r) => (again = r)));
+    done();
+    await first;
+    expect(t.opening('thesis')).toBe(true);
+    again();
+    await second;
+    expect(t.opening('thesis')).toBe(false);
+    await t.allOpened();
+  });
+
+  it('follows a folder moved: its entry and the list, why it was not open forgotten', async () => {
+    const { t, registry } = table();
+    await t.add(entry('thesis'));
+    t.failed('thesis', 'Its folder is gone: /x', false);
+    await t.relocate('thesis', '/found/here');
+    expect(t.get('thesis')!.dir).toBe('/found/here');
+    expect(t.errorOf('thesis')).toBeUndefined();
+    expect((JSON.parse(readFileSync(registry!, 'utf8')) as Entry[])[0]!.dir).toBe('/found/here');
+  });
+
+  it('saves nothing for a hub of one folder, and reads a list it cannot read as none, setting it aside', async () => {
+    const one = table(null);
+    await one.t.setEntries([entry('thesis')]);
+    expect(one.t.entries().map((e) => e.id)).toEqual(['thesis']);
+    const { t, registry } = table();
+    writeFileSync(registry!, '{ not json');
+    await t.load();
+    expect(t.entries()).toEqual([]);
+    expect(existsSync(registry!)).toBe(false);
+    expect(readdirSync(join(registry!, '..')).some((n) => n.startsWith('list.json.unreadable-'))).toBe(true);
+  });
+});

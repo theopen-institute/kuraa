@@ -8,7 +8,7 @@ import { randomBytes } from './crypto.js';
 import { cp, lstat, mkdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { syncTree, writeAtomic } from './peers/base/files.js';
+import { absent, syncTree, writeAtomic } from './peers/base/files.js';
 import { homePersonFile, kuraaHome } from './peers/person.js';
 import { lockForProcess } from './processLock.js';
 import { repositoryAt } from './repositoryAt.js';
@@ -56,25 +56,25 @@ export type RepositoryState =
 
 /** Where a folder's `.git` pointer leads (resolved), or null where `.git` is no pointer file. */
 export async function pointerOf(folder: string): Promise<string | null> {
-  let text: string;
-  try {
-    if (!(await lstat(join(folder, '.git'))).isFile()) return null;
-    text = await readFile(join(folder, '.git'), 'utf8');
-  } catch {
-    return null;
-  }
+  // No pointer only where there is none: one that cannot be read is thrown (0832), never taken for a folder with no
+  // history, whose `.git` may then be taken away.
+  const at = await lstat(join(folder, '.git')).catch((e) => absent(e, null));
+  if (!at?.isFile()) return null;
+  const text = await readFile(join(folder, '.git'), 'utf8').catch((e) => absent(e, null));
+  if (text === null) return null;
   const said = /^gitdir:\s*(.+?)\s*$/m.exec(text)?.[1];
   if (!said) return null;
   return isAbsolute(said) ? said : resolve(folder, said);
 }
 
-const isDir = async (path: string): Promise<boolean> => (await stat(path).catch(() => null))?.isDirectory() ?? false;
+const isDir = async (path: string): Promise<boolean> => (await stat(path).catch((e) => absent(e, null)))?.isDirectory() ?? false;
 
 const real = async (path: string): Promise<string> => realpath(path).catch(() => resolve(path));
 
 /** The device (disk) a path is on: its own, or its nearest folder's that is there. */
 async function diskOf(path: string): Promise<number> {
   let here = resolve(path);
+  // eslint-disable-next-line kuraa/read-not-absent -- a move across disks refused
   while (!(await stat(here).catch(() => null))) here = dirname(here);
   return (await stat(here)).dev;
 }
@@ -82,6 +82,7 @@ async function diskOf(path: string): Promise<number> {
 /** The top of the disk `path` is on: going up while the device stays the same. */
 async function diskTop(path: string): Promise<string> {
   let here = resolve(path);
+  // eslint-disable-next-line kuraa/read-not-absent -- where a history is placed; nothing removed
   while (!(await stat(here).catch(() => null))) here = dirname(here);
   const dev = (await stat(here)).dev;
   for (;;) {
@@ -217,6 +218,7 @@ export async function moveHistoryHome(folder: string, home: string): Promise<str
   if (!place.sameDisk || (await real(place.dir)) === (await real(dirname(s.gitDir)))) return null;
   if ((await diskOf(place.dir)) !== (await diskOf(s.gitDir))) return null;
   const to = join(place.dir, basename(s.gitDir));
+  // eslint-disable-next-line kuraa/read-not-absent -- rename refuses a folder there that is not empty
   if (await lstat(to).catch(() => null)) return null;
   await mkdir(join(s.gitDir, 'kuraa'), { recursive: true });
   const lock = await lockForProcess(join(s.gitDir, 'kuraa', 'host.lock'));
@@ -342,6 +344,7 @@ async function foundInHome(folder: string, pointer: string, home?: string): Prom
  */
 export async function repositoryState(folder: string, home?: string): Promise<RepositoryState> {
   const dot = join(folder, '.git');
+  // eslint-disable-next-line kuraa/read-not-absent -- taken as none: nothing removed, noted again at the next open
   const what = await lstat(dot).catch(() => null);
   if (!what) return { kind: 'none' };
   if (!what.isFile()) return { kind: 'inside' };

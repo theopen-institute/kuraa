@@ -85,6 +85,12 @@ Each command explains itself: `kuraa server help <command>`, or `<command> --hel
 what it does in its log: each workspace as it opens, each member's device as it connects and goes, and once an hour
 how it stands ([Running a server](../running-a-server.md#ports-logs-and-updates)).
 
+It lists the workspaces it holds in `.kuraa-workspaces.json`, beside them in its workspaces folder. Starting, it puts
+right what a stop left there ([decision 0832](../decisions/0832-no-step-taken-on-a-guess.md)): a folder of a join cut
+short (a `.joining-<id>` mark beside it) is taken away; a workspace it joined that the list does not name is listed
+again, so a list lost (a copy of the folder that left out names beginning with a dot) is made again; any other folder
+is moved, whole, into `.set-aside/` there, and said in its log. It removes nothing it cannot tell for a join cut short.
+
 ### Your server: paired once, it takes your new workspaces
 
 Rather than a link given to `server join` for each workspace, a server can be paired with you once. Pairing makes you
@@ -482,4 +488,5 @@ may publish it: an admin for the workspace's own files, whoever chose a space's 
 a file in one. In a sealed workspace the server holds nothing to make a page from: one of a reader's server devices on
 it (above) makes it while it runs, and until one does the page says to try again later. Nor does a server serve a
 sealed workspace's repository over git (`/git`). Markdown documents only, for now: a server runs no code. A page runs nothing and asks search
-engines to pass it by.
+engines to pass it by. From one address, at most sixty pages a minute are shown; past that, it says to wait a minute, counted
+apart from signing in, which reading pages never stops ([0831](../decisions/0831-what-the-core-audit-of-15-december-found.md), R3).

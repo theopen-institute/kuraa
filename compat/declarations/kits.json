@@ -8,7 +8,7 @@
       "kuraa.host": "6.4",
       "kuraa.host.person": "1.0",
       "kuraa.host.credentials": "1.1",
-      "kuraa.host.downloads": "1.1",
+      "kuraa.host.downloads": "1.2",
       "kuraa.linked-documents": "1.0",
       "kuraa.workspace-index": "1.0",
       "kuraa.runs": "1.0",

@@ -9,6 +9,7 @@ import createTestnet from 'hyperdht/testnet.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startHub, type RunningHub } from './kuraa-host.js';
+import type { WorkspaceTable } from '../src/hub-workspaces.js';
 
 const held = vi.hoisted(() => ({ next: null as null | { reached: () => void; release: Promise<void> } }));
 vi.mock('../src/files.js', async (importOriginal) => {
@@ -64,18 +65,16 @@ describe('a hub’s list of workspaces', () => {
     dirs.push(root);
     const h = await startHub({ root });
     running.push(h);
-    const hub = h.hub as unknown as { entries: Entry[]; save(): Promise<void> };
+    const { table } = h.hub as unknown as { table: WorkspaceTable };
     let reached!: () => void;
     let release!: () => void;
     const atRename = new Promise<void>((r) => (reached = r));
     held.next = { reached, release: new Promise<void>((r) => (release = r)) };
     // A workspace renamed (named(), outside the list's turn): its save written, slow to take the list's place.
-    hub.entries = [entry('thesis')];
-    const first = hub.save();
+    const first = table.setEntries([entry('thesis')]);
     await atRename;
     // Meanwhile one added, and saved.
-    hub.entries = [...hub.entries, entry('diary')];
-    const second = hub.save();
+    const second = table.setEntries([...table.entries(), entry('diary')]);
     setTimeout(release, 300);
     await Promise.all([first, second]);
     const saved = JSON.parse(readFileSync(join(root, '.kuraa-workspaces.json'), 'utf8')) as Entry[];
@@ -114,7 +113,7 @@ describe('a hub closing', () => {
     const root = mkdtempSync(join(tmpdir(), 'kuraa-hub-closing-'));
     dirs.push(root);
     const h = await startHub({ root });
-    const hub = h.hub as unknown as { hosts: Map<string, unknown>; entries: Entry[] };
+    const hub = h.hub as unknown as { hosts: Map<string, unknown>; table: WorkspaceTable };
     let reached!: (signal: AbortSignal | undefined) => void;
     let release!: () => void;
     let closed = 0;
@@ -137,7 +136,7 @@ describe('a hub closing', () => {
     await closing;
     await expect(copy).rejects.toThrow(/Kuraa is closing/);
     expect(hub.hosts.size).toBe(0);
-    expect(hub.entries).toEqual([]);
+    expect(hub.table.entries()).toEqual([]);
     expect(closed).toBe(1);
     // Nothing added while it closes, either.
     await expect(h.hub.copyFrom(src)).rejects.toThrow(/Kuraa is closing/);

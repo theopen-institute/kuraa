@@ -5,6 +5,7 @@
 
 import { lstatSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
+import { absent } from './files.js';
 import { documentIdIn, filesFolderOf, isAppPath } from '@kuraa-writer/kernel';
 import { importFields, importOf, IMPORTS_FOLDER, isImportPath, type Imported } from '@kuraa-writer/kernel/imported';
 import { ownerOf } from '@kuraa-writer/feature-kit';
@@ -97,6 +98,7 @@ export async function importDocument(
   let stat;
   try {
     stat = lstatSync(from.resolvePath(rel, { link: 'self' }));
+    // eslint-disable-next-line kuraa/read-not-absent -- 404
   } catch {
     throw new HttpError(404, `No ${rel} in ${o.names.from}`);
   }
@@ -304,7 +306,9 @@ export async function updateImport(from: ImportsHost, to: ImportsHost, path: str
 
 /** A person's own files in a folder (`@<their id>…`), by name. */
 async function ownNamesIn(host: ImportsHost, folder: string, me: string): Promise<string[]> {
-  const names = await readdir(host.resolvePath(folder, { link: 'self' })).catch(() => [] as string[]);
+  // None only where the folder is not there (0832): one that cannot be read now is thrown, never each file sent back
+  // taken away in the workspace it is from.
+  const names = await readdir(host.resolvePath(folder, { link: 'self' })).catch((e) => absent(e, [] as string[]));
   return names.filter((n) => ownerOf(n) === me).sort();
 }
 
@@ -345,8 +349,10 @@ export async function sendComments(from: ImportsHost, to: ImportsHost, path: str
 /** The imports in a workspace, as they are on the disk. */
 export async function importsIn(to: ImportsHost): Promise<string[]> {
   const out: string[] = [];
+  // eslint-disable-next-line kuraa/read-not-absent -- nothing sent back this time
   for (const key of await readdir(to.resolvePath(IMPORTS_FOLDER, { link: 'self' })).catch(() => [] as string[])) {
     const folder = `${IMPORTS_FOLDER}/${key}`;
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing sent back this time
     for (const name of (await readdir(to.resolvePath(folder, { link: 'self' })).catch(() => [] as string[])).sort()) {
       const rel = `${folder}/${name}`;
       if (to.typeFor(rel)?.header && to.belongsTo(rel) === null && to.features.documentOf(rel) === null) out.push(rel);

@@ -70,6 +70,7 @@ export async function backupXwingHere(id: string, backup: string | null, person:
   try {
     const s = readBackupXwing(JSON.parse(await readFile(backupXwingFile(person), 'utf8')));
     return s && s.person === id && s.backup === backup ? s : null;
+    // eslint-disable-next-line kuraa/read-not-absent -- re-signed statement for the current backup
   } catch {
     return null;
   }

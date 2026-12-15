@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DeviceHub, DeviceMemory, DevicePeople, FIRST, folderLabel, personFile, startHub, type PersonStart } from './kuraa-host.js';
 import { pointerOf } from '../src/repositoryHome.js';
+import { PeopleUnreadable } from '../src/devicePeople.js';
 import { createPerson, homePersonFile, kuraaHome, recoveryLine, severalPeople, signingKey, signingFile } from '../src/peers/person.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import { vouchedDevice } from './vouchedDevice.js';
@@ -184,7 +185,22 @@ describe('the people on a device', () => {
     const people = new DevicePeople(join(root, 'people.json'));
     // Since 0705 a record need not list the first person in the device's folder: whoever it lists that is sound.
     expect(people.read()).toEqual({ v: 1, signedIn: '0123456789abcdef', people: [{ folder: '0123456789abcdef', added: 5 }] });
+  });
+
+  it('refuses a record there that is not one, never taking it for none, and moves nothing for it (0832)', async () => {
+    const root = join(temp(), 'kuraa');
+    mkdirSync(root, { recursive: true });
     writeFileSync(join(root, 'people.json'), 'not json');
+    writeFileSync(join(root, 'person.json'), '{}');
+    const people = new DevicePeople(join(root, 'people.json'));
+    expect(() => people.signedIn()).toThrow(PeopleUnreadable);
+    await expect(people.settle()).rejects.toThrow(PeopleUnreadable);
+    // Left as it was: the list, and what was beside it, not moved into a new person's folder.
+    expect(readFileSync(join(root, 'people.json'), 'utf8')).toBe('not json');
+    expect(existsSync(join(root, 'person.json'))).toBe(true);
+    expect(readdirSync(root).sort()).toEqual(['people.json', 'person.json']);
+    // None at all: the first person alone, as on a new device.
+    rmSync(join(root, 'people.json'));
     expect(people.signedIn()).toBe(FIRST);
   });
 

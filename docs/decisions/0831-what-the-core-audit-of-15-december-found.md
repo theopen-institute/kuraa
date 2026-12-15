@@ -1,0 +1,135 @@
+---
+status: in progress
+area: process
+changes: [0635]
+---
+# 0831 · What the core audit of 15 December found
+
+> Follows [0792](0792-what-the-architecture-review-of-15-december-found.md), the same day's review, whose items are all
+> done.
+
+**Status: in progress.** The owner asked (2026-12-15): *"Do a new code audit of the core's architecture. Do this
+primarily by looking at the code itself, not past audits. I am looking for a well encapsulated and coherent structure,
+focused on clean code, performance, and clear divisions of labor. Identify problems and propose refactors."* Then, of
+the answer: *"start on the refactors in order"*. With it the owner lifted 0635's rule that older composables switch to
+`ShellState` only as chats edit them: they are switched as a series (R9).
+
+The audit was read on `main` at b87de93ce, nothing run. Each item is struck by the change that does it, naming its
+branch or its own record, in the order below: the bugs it met first, then the refactors, each one merge or a few.
+
+## What it found sound
+
+No package cycle, and no component imports the host. The host's 336 modules have no run-time import cycle but
+`carries/index ↔ run`; `peers/` reaches down to `signer` and `repository` alone. host-bare reuses the host whole.
+Each person's server device runs in a process of its own. The hub's route table with its declared gates, and the
+paths answered without a token each with its reason. The client asks the host through one place (`hostApi.ts`), has
+no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agree on, and holds to it.
+
+## 1. Bugs met on the way
+
+- **B1. A closed hub stays reachable through the device's budget.** `hub.ts` (the "this device saves …" listener) and
+  `hub-device-services.ts` call `budget.onBudget(…)` and drop what it returns. Under `DeviceHub` one budget serves every
+  person's hub: each switch of person, and each sleep and wake while memory is short, leaves two listeners holding a
+  closed hub, which logs again and may set its timers again. Both let go of as the hub closes. *Done
+  (audit-1215b).*
+- **B2. The hub's routes answer a refusal with 500, and log no 500.** The catch in `hub-routes.ts`'s request handler and
+  the hub server's own map `HttpError` alone: `NotAllowed` is a 500, and an unexpected failure in any of the 94 routes
+  reaches the page with nothing in the log. Mapped and logged as `http.ts` does (`errorStatus`, one for every table).
+  *Done (audit-1215b).*
+- **B3. `server/src/paired.ts`'s `readSmallJson`** joins chunks with `String(chunk)`: a character split across two
+  chunks is broken. (Said too: a body that is not JSON answered with 500. Not so: its one caller takes it for none.)
+  Read as bytes, decoded once. *Done (audit-1215b).*
+
+## 2. Refactors
+
+- **R1. A room's state changed by its own methods.** `RoomRecord` (`room-records.ts`) is 38 mutable fields; `dirty` is
+  set in 9 modules, `state` in 6, `uncommitted`, `committedHash` and `flushedSv` in 4. What ties dirty, flushed,
+  committed, `lastHash` and `previous` together is said nowhere as one thing. A class whose fields are read-only from
+  outside, changed by transitions (an edit taken, written, committed, replaced from the disk, closed), each holding the
+  invariants it keeps; the modules call them. One group of fields a merge. *Done (worktree-room-state): `RoomRecord` a
+  class; dirty/uncommitted, the write group, the commit group, its state, its session and the rest read-only from
+  outside it, changed by named transitions; timers, contributors, companions and `mine` left its modules'.*
+- **R2. "Inside the workspace's queue" said by the types.** "Call inside serial()" is a comment in 51 places and
+  asserted (`assertInTurn`) in 3; a call to `serial()` from inside a step waits forever. A step is given a `Turn`, and
+  what must run inside one takes it as a parameter; `serial()` asked from inside a step throws, naming where. One module
+  a merge. *Done in part (worktree-serial-turn): each step given a `Turn`; following git, spaces brought in and let go of,
+  integrating and bringing branches in, outside files and moves, titles, references, spaces' files carried, own files,
+  new files made, a delete put back and orphaned edits kept take it, their comments gone. A step asked inside a step of
+  its own queue is said once it has waited ten seconds behind it (where, and where that step was), not refused: most
+  such asks are not waited for by the step (a listener's, a connection it closed, a step of another queue it set going)
+  and run once it ends. Left: `flushNow`, `commitPaths`, `commitIntoSpace` and what hangs below them (saving, room
+  closing, `setAsideInSpace`, the features' header fields and own files), about 80 callers, still asserted by
+  `assertInTurn`.*
+- **R3. Derived identity state kept by a generation, not by hashing every record.** `Identity.policy()` (119 call
+  sites) reads the records file's stamp, copies the list and hashes every record's signature about three times a call
+  to know its memo is still good (`policy`, `pin`, `identities`). The record store counts its changes; the memos key on
+  that count. With it, the hub's questions across workspaces stop rescanning each one: the server's sweep
+  (`ServerDevices.endedWhy`: three lookups × devices × workspaces a minute), and `/p/<id>`, answered without a sign-in,
+  which waits for every workspace to open (`HubNodes.publishedPage`) and is not paced. *Done (worktree-records-generation): the
+  store's count and one frozen list for each; policy, pin, who, identities, devices, cut and dropped keys kept to it
+  (policy() 5.3 ms to 0.15 ms at 2,000 records); one sweep question for all devices; /p/ from the open workspaces, paced.*
+- **R4. One way to answer a request.** Six ways of routing (the host's table, the hub's, the features', and three `if`
+  chains in the server), `send` written four times, JSON read with limits of 64 MiB, 256 KiB or none. One `dispatch` in
+  `http-core.ts` maps errors once; a route says its body's limit (1 MiB unless it takes files) and its gate; the hub's
+  `findHubRoute` goes, the server takes `send` and `readJson` from it. The host's person routes gated in their table,
+  not by reading the person (`hostPerson`) at the head of each. *Done in part (worktree-one-dispatch): one `dispatch` in `http-core.ts` (route found, gate checked, error mapped by
+  `errorStatus`, a 500 logged, a slow request said) answers the host's table, your identity's on the hub, the hub's
+  (`findHubRoute` gone) and a server's own and its pairings' (`ServerPart.api`, `paired.ts`); a route says its gate and its
+  body's limit (1 MiB unless it takes more; 413 past it); your identity's routes behind `person` in their table, 23
+  guard-only `hostPerson` calls gone; the server takes `send` and `readJson` from the host. Left: web.ts's `api()` and
+  `account()` (the sign-in page's, a session read midway, each call's refusals its own) still an `if` chain and a `switch`;
+  the features' typed routes (`serveTyped`) their own contract.*
+- **R5. The window not drawn again at each keystroke.** App.vue's template reads `docs.tick(layout.active)`, and inline
+  arrow props make its panels draw again too; `appKeys` builds the whole command list for each key typed. The tick read
+  where it is used; stable props; the keys matched against a map of those given keys. *Done (worktree-window-redraw):
+  the tick, and the room's standing, read in the panels and where shown, the panels' props made once (App drawn 43 times
+  for 20 characters typed, 1 now; a pane 24, 1; the inspector 53, 0); the core's keyed commands a computed, a key that
+  only types returned from at once (0.030 ms a key, 0.004); the commands' listeners told by the core's and the
+  components' commands each said apart. Left: a title typed still tells every navigation view of the whole file list.*
+- **R6. The hub's workspaces in one table.** Closing a host and forgetting it is written about seven times
+  (`hub.ts`, `hub-folders.ts`, `hub-joins.ts`), in two orders, each forgetting different maps; `ServerPart` changes
+  `entries`, `opening` and `Entry.removedAt` itself. A `WorkspaceTable` owns them, with one way each to open, close,
+  drop and move a workspace; then a `HubProfile` says what kind of hub this is, for the 53 `o.server` checks. *Done
+  (worktree-workspace-table): `WorkspaceTable` (hub-workspaces.ts) holds the list and its saves and, by id, each one's
+  host, opening, why not open, newer, cloud, own id and early host; a host closed one way (off the table, then closed),
+  a workspace dropped one way (all of it forgotten, then saved), a folder followed one way (`relocate`); hub-folders,
+  hub-joins and hub-pass take it. A server's part keeps its own record of the workspaces it was taken out of
+  (`.kuraa-server-removed.json`), `removedAt` gone from the hub's `Entry`. `HubProfile` (hub-profile.ts) asked by hub.ts,
+  hub-folders, hub-joins, hub-pass, hub-yours and hub-device-services; `o.server` is left only where the server's part
+  is called. Left: hub-routes' two `o.you?.serverDevice`, `HubOptions` not split by kind.*
+- **R7. The device's own state in an object.** About 25 modules keep the device's state in module-level maps and
+  variables (stored keys, credentials, downloads, tools, letGo's six maps, the relay, tcp, the DHT, JSON stores' turns,
+  the git program wanted). A `Device` the hub makes and hands to each host holds them; one module a merge. *Done in
+  part (worktree-device-object): `Device` (device.ts), made by the device's app for all its hubs and closed as they
+  stop, given by each hub to every workspace's host, the process's own for one made without; it holds the downloads as
+  they stand, the tool stores and who is told as credentials change. Left as module state, said why: per-process locks
+  and memos by file or folder (JSON stores' and the settings ring's turns, letGo's lists by history, credentials'
+  keepers by folder, stored keys being read, the folders hubs hold, the person parts by person), the network's shared
+  sockets (counted by their users, the last closing them), the signer's keys held (the process's signer), and what is
+  set once at start (the git program wanted, the signer, downloads refused). Left: letGo's device setting (past
+  versions fetched when opened) and its health facts, which reach the peers' nodes and the workspace's Health (http.ts).*
+- **R8. Paths and files read without stopping everyone.** Every `resolvePath` makes a synchronous `lstat` for each
+  folder on the way and a `realpath`; making an image or adding files reads whole files synchronously
+  (`writing.ts`); the hub's `pageFile` makes a `statSync` for every request. Folders found safe kept until the watcher
+  says they changed; reads made asynchronous, sizes compared before hashing.
+- **R9. The window's shell.** App.vue (2,088 lines) wires 38 composables, 79 names used before they are made;
+  `ShellState` taken by 6. In steps: the host's answers the page polls for (`loadWorkspaceLink`'s five every five
+  seconds, each pane's access every ten, `mayMake`) in one query layer fed by the change feed and still while hidden;
+  the remaining composables switched to `ShellState`, one a merge (0635, as the owner now asks); App.vue's adapters to
+  the features, navigation and panes out into modules of their own; `FileActions.vue`'s operations a composable.
+- **R10. Later, each when its turn comes.** The core's routes declared once (`RouteDef`) for host and client, ending
+  `apiTypes.ts`'s copy and the client's three kinds of error; the hub's 54 one-line forwarders replaced by the parts
+  the routes and the server need; `Runner` split into its environments, tools, packages, sessions and cache; host
+  opens out of the hub's one queue; `peers/base/` moved to `src/base/` and its eight re-exporting modules gone.
+
+## 3. Met while building
+
+- **B4. The server's metrics answered 200 and nothing when they could not be made** (`hub-server.ts`: the head sent
+  before `metrics()` was awaited). Made first, then sent. *Done (metrics-order).*
+
+## Not decided
+
+- Your account's passkey routes (`account-routes.ts`: `/api/person/account/passkeys`, `…/link`, `…/remove`,
+  `…/email-passkeys`) were never behind `managePerson`, and R4 kept them so: where a host does not manage its person (a
+  server device), they act with its keys file and signing key. Whether they should be behind the `person` gate depends on
+  what a server-held identity's page is to do there (0611): the owner's to say.

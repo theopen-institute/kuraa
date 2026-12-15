@@ -387,8 +387,8 @@ Accessibility › Spoken Content), the iPhone app with the iPhone's (Settings �
 or later), a browser with its own. On a Mac and an iPhone the app keeps reading when it is not in front: in a hidden
 window, in the background, with the screen locked; the lock screen, Control Center and the media keys pause it, go on,
 and go a passage on or back. On an iPhone a call pauses it, and so does taking out your headphones
-([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on a computer (not yet on an
-iPhone: [0812](../decisions/0812-kokoro-on-an-iphone.md)), nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
+([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on a computer and, in English, on an iPhone
+([0812](../decisions/0812-kokoro-on-an-iphone.md)), nothing sent away: the player offers them while it reads (a download of 123 MB, kept once per device and listed
 on Kokoro's page in Settings › Components), and once they are here they come first for English; in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
 fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added on Cloud voices' page in
@@ -950,7 +950,7 @@ two on a workspace's row. A workspace with nothing to sync with has no light. It
 in it is the first letter of their name in a circle of their colour, in the left margin on the line their
 cursor is on (their name on hover); their cursor itself is shown only while they type
 ([decision 0436](../decisions/0436-others-quietly-in-the-margin.md)). While the connection is lost for more than a few seconds, a banner says so (*Connection lost.*), with how many
-changes are waiting to be sent and **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts. Kuraa also checks this computer's copy of each workspace's history, a minute after it starts and each day (every file read once a week), and mends anything damaged or missing from your devices that keep a whole copy; where it cannot, a bar says so, your files untouched ([decision 0826](../decisions/0826-history-checked-and-mended.md)).
+changes are waiting to be sent and **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts. Kuraa also checks this computer's copy of each workspace's history, a minute after it starts and each day (every file read once a week), and mends anything damaged or missing from your devices that keep a whole copy; where it cannot, a bar says so, your files untouched ([decision 0826](../decisions/0826-history-checked-and-mended.md)). A file of its own that Kuraa cannot read (a disk's error, a permission) is never taken for one not there: what it was doing stops, saying which file, rather than writing over it, or saving a file it could not look at as deleted. One it reads but cannot make sense of is moved aside beside itself (`<name>.unreadable-<time>`) where Kuraa can make it again, and otherwise left as it is for you to look at ([decision 0832](../decisions/0832-no-step-taken-on-a-guess.md)).
 Passing news (an outside edit merged) appears as a note in the corner; an outside edit that
 conflicted has **Open** and **Compare** in its note. Errors are said in plain words, with what was
 actually said behind **Details** ([decision 0044](../decisions/0044-polish.md)).

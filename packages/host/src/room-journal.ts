@@ -7,10 +7,10 @@
 // room as it was then (its state, with that first edit), and each update since, appended and on the disk within
 // APPEND_MS. Once the file holds them all, it goes; where more came while it was written, it begins again from there.
 // A file cut short by a stop reads as far as its last whole update.
-import { open as openFile, readdir, readFile, rm } from 'node:fs/promises';
+import { open as openFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { hashing } from './crypto.js';
-import { writeAtomic } from './files.js';
+import { readBytesIfThere, setAsideUnreadable, writeAtomic } from './files.js';
 import { serialQueue, type SerialQueue } from './serial.js';
 
 /** How long an update waits, at most, to be on the disk: the edits of that long are all a stop can take. */
@@ -144,24 +144,27 @@ export class RoomJournal {
     if (again) this.begin(again.head, again.state);
   }
 
-  /** What a room's journal kept, or null where it has none (or none whole enough to read). */
+  /**
+   * What a room's journal kept, or null where it has none (or no edit whole enough to read). A journal that cannot be
+   * read now (a disk's error, too many files open) is thrown, never taken for none (0832): the next edit would begin a
+   * journal over it. One whose head cannot be read is set aside, never written over, and said.
+   */
   async read(key: string): Promise<JournalRead | null> {
     await this.flush(key);
-    let data: Buffer;
-    try {
-      data = await this.turn(key)(() => readFile(this.file(key)));
-    } catch {
-      return null;
-    }
+    const data = await this.turn(key)(() => readBytesIfThere(this.file(key)));
+    if (!data) return null;
     const [head, ...updates] = recordsOf(data);
     if (!head || !updates.length) return null;
+    let h: JournalHead | null;
     try {
-      const h = JSON.parse(Buffer.from(head).toString('utf8')) as JournalHead;
-      if (typeof h.text !== 'string' || typeof h.typeId !== 'string') return null;
-      return { head: h, updates };
+      h = JSON.parse(Buffer.from(head).toString('utf8')) as JournalHead;
     } catch {
-      return null;
+      h = null;
     }
+    if (h && typeof h.text === 'string' && typeof h.typeId === 'string') return { head: h, updates };
+    const aside = await this.turn(key)(() => setAsideUnreadable(this.file(key)));
+    this.log(`the edits kept as they came to a room (${key}) begin with a head that cannot be read: set aside as ${aside}`);
+    return null;
   }
 
   /** Every update waiting appended (as the host stops): nothing taken in is left in memory alone. */
@@ -172,6 +175,7 @@ export class RoomJournal {
 
   /** The keys' files there are now: journals a host before this one left (for those never opened again). */
   async files(): Promise<string[]> {
+    // eslint-disable-next-line kuraa/read-not-absent -- passed over, read at the next start
     return (await readdir(this.dir()).catch(() => [] as string[])).filter((f) => f.endsWith(JOURNAL)).map((f) => join(this.dir(), f));
   }
 }

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-278 not decided and 394 left for later, in 309 records.
+280 not decided and 386 left for later, in 311 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,12 +16,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 88
+- [Sync, history and backups](#sync-history-and-backups): 90
 - [Identity, keys and permissions](#identity-keys-and-permissions): 58
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 67
+- [Components and the core](#components-and-the-core): 58
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
-- [How Kuraa is made](#how-kuraa-is-made): 30
+- [How Kuraa is made](#how-kuraa-is-made): 31
 
 ## Writing in the editor
 
@@ -1501,6 +1501,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a person may still choose that a device carry nothing for others (a phone short of room), as a setting of its own, named for what it does, and shown to the workspace's owner in Health as a device that carries…
 
+### [0832](0832-no-step-taken-on-a-guess.md) No step taken on a guess
+
+*Not decided* ([Not decided](0832-no-step-taken-on-a-guess.md#not-decided)):
+
+- Whether a folder set aside by a server's start is said anywhere but its log (`server list`, the status page).
+
+*Later* ([Later](0832-no-step-taken-on-a-guess.md#later)):
+
+- `existsSync`, which takes any failure to look for nothing there as the rest did, held by the rule too: about 120 uses in the host and the server, each looked at as step 2's were.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2037,24 +2047,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - `useDeviceFeatures`: `hubApi`.
 - `useFeatureHost`: `api`, `hubApi`, `hub`, `ready`, `workspace`, `files`, `fileByPath`, `path`, `settings`, `notify`, `person`; `refreshTree` as lambdas.
 - `usePageAlone`: `path`.
-- `usePaneAccess`: `api`, `hub`, `ready`, `workspace`, `layout`, `person`, `savingBattery`; the drafts.
-- `useWorkspaceActions`: `api`, `hubApi`, `hub`, `chosen`, `ready`, `workspace`, `settings`, `error`, `fail`, `notice`; `refreshTree`.
-- `useExternalOpen`: `api`, `hubApi`, `hub`, `chosen`, `workspace`, `files`, `fileByPath`, `path`, `notify`, `person`; `refreshTree`.
 - `useWorkspaceKeys`: `hub`, `chosen`, `ready`.
 - `useYou`: `hubApi`, `hub`, `settings`, `person`.
 - `useAppKeys`: `ready`, `layout`, `notice`.
 - `useFolderViews`: `layout`; `select` (through `openTarget`).
-- `useMayMake`: `api`, `savingBattery`.
 - `usePeopleSignedIn`: `hubApi`.
-- `useWorkspaceSync`: `hubApi`, `api`, `hub` (as arranged), `chosen`, `ready`, `notice`, `savingBattery`; `refreshTree`.
 - `useRooms`: `api`, `settings`, `workspace`, `fileByPath`, `savingBattery`.
 - `useBlockDownloads`: `api`.
-- `useListedFiles`: `files`, `fileByPath`, `path`, `workspace`; the drafts.
 - `useShownFiles`: `api`, `fileByPath`, `person`.
-- `useDocumentNotices`: `notice`, `path`.
-- `useVersions`: `api`, `layout`, `path`, `notice`, `fail`.
 - `usePaneCommands`: `layout`, `files`, `fileByPath`, `notify` (it gives `select`, which App.vue gives the state now).
-- `useBrowserTrail`: `layout`, `hub`, `ready`.
 - `useAppCommands`: `layout`, `path`.
 - `usePaneViews`: `layout`, `api`, `workspace`; the drafts.
 - `useWindowRow`: `layout`, `editingSettings`, `notice`, `settings`.
@@ -2305,3 +2306,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Source offered from the app: Section 13 asks it of a changed Kuraa run for others; Kuraa's own servers need not, but a link to the source in Settings (beside the acknowledgments, 0267) and on a server's pages would…
 - Windows signing: by SignPath Foundation's free programme for open-source projects, which this licence makes Kuraa eligible for (0140's open item).
+
+### [0831](0831-what-the-core-audit-of-15-december-found.md) What the core audit of 15 December found
+
+*Not decided* ([Not decided](0831-what-the-core-audit-of-15-december-found.md#not-decided)):
+
+- Your account's passkey routes (`account-routes.ts`: `/api/person/account/passkeys`, `…/link`, `…/remove`, `…/email-passkeys`) were never behind `managePerson`, and R4 kept them so: where a host does not manage its…

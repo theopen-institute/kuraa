@@ -93,7 +93,7 @@ describe('the model run by the device’s app (0812)', () => {
     const style = new Float32Array(256).fill(0.5);
     const out = await model.run([50, 51], style);
     await model.release();
-    expect(asked[0]).toEqual(['open', '/k/model_q8f16.onnx', { threads: 1 }]);
+    expect(asked[0]).toEqual(['open', '/k/model_q8f16.onnx', { threads: 2 }]);
     const [, m, inputs, outputs] = asked[1] as [string, number, OnnxTensor[], string[]];
     expect(m).toBe(7);
     expect(outputs).toEqual(['waveform', 'durations']);
@@ -164,7 +164,7 @@ describe.runIf(process.env.KURAA_KOKORO)('the model saying a passage (KURAA_KOKO
 
   it('says a passage that the model, on all of a Mac’s cores, gave as silence', async () => {
     // ONNX Runtime 1.31.1's fp16 on six threads or more: NaN for every sample of this sentence, which was said as
-    // silence (found by the Kokoro-on-an-iPhone spike, 0812).
+    // silence (found by the Kokoro-on-an-iPhone spike, 0812); q8f16, which it runs since, on one.
     const text = 'It was tucked inside a battered copy of Middlemarch, between pages two hundred and twelve and two hundred and thirteen, as though someone had wanted it to be found only by a patient reader.';
     const said = passageOf(await kokoroVoices.say('af_heart', text));
     const sounding = said.pcm.reduce((n, s) => n + (s === 0 ? 0 : 1), 0);

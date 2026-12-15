@@ -5,13 +5,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { accountRoutes } from './account-routes.js';
-import { errorBody } from './error-kinds.js';
-import { HttpError, NotAllowed } from './errors.js';
-import { findRoute, readChecked, send, type Route } from './http-core.js';
+import { HttpError } from './errors.js';
+import { dispatch, readChecked, send, type Route } from './http-core.js';
 import { body, given, passOver } from './input.js';
 import { oneLine } from './messages.js';
 import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
-import { hostPerson, keysDo, keysKept, keysSeen, personChanged, personKeys, recoveringHere, secretsAnew, settingsKeyAnew, youSource } from './person-acts.js';
+import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysSeen, personChanged, personKeys, recoveringHere, secretsAnew, settingsKeyAnew, youSource } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
 import { isPairCode } from './peers/words.js';
 import { recoverIdentity } from './recovery.js';
@@ -21,7 +20,8 @@ import { accountAct, handYouAgain, readAccount, tellDeviceGone } from './serverA
 import { signer } from './signer.js';
 import { forServerDevice } from './you-source.js';
 
-const route = (method: Route['method'], path: Route['path'], handle: Route<PersonHere>['handle']): Route<PersonHere> => ({ method, path, handle });
+/** One of your identity's routes, behind its gate (`person`: personGate), checked before it runs. */
+const route = (method: Route['method'], path: Route['path'], handle: Route<PersonHere>['handle']): Route<PersonHere, PersonGate> => ({ method, path, gate: 'person', handle });
 
 /** A server's address as the system's dialog says it (0578): its host name. */
 const serverName = (address: string): string => {
@@ -35,10 +35,10 @@ const serverName = (address: string): string => {
 /** A body with a line of keys (an identity's, or its recovery key). */
 const LineIn = body({ line: given('line') });
 
-export const personRoutes: Route<PersonHere>[] = [
+export const personRoutes: Route<PersonHere, PersonGate>[] = [
   // Asked by every page as it opens: where the identity is not this host's to manage, none (null), not a refusal (an
   // error in the page's console each time); what is done to it is refused there as before.
-  route('GET', '/api/person', async ({ host, res }) => send(res, 200, { person: host.options.managePerson ? await hostPerson(host) : null })),
+  { method: 'GET', path: '/api/person', handle: async ({ host, res }) => send(res, 200, { person: host.options.managePerson ? await hostPerson(host) : null }) },
   // What this device signed (0743, step 5): the signer's log, of this device's signing key and your identity's alone
   // (another person's on the same device is theirs to see); null where its signer keeps none (an app from before).
   route('GET', '/api/person/signed', async ({ host, res }) => {
@@ -48,14 +48,12 @@ export const personRoutes: Route<PersonHere>[] = [
     send(res, 200, { signed: log && { since: log.since, counts: log.counts.filter((c) => yours.has(c.key)), recent: log.recent.filter((e) => yours.has(e.key)) } });
   }),
   route('POST', '/api/person', async ({ host, req, res }) => {
-    await hostPerson(host);
     const { name } = await readChecked(req, body({ name: given('name') }));
     await keysDo(async () => (await personKeys(host)).createPerson(name));
     await personChanged(host);
     send(res, 201, { person: await hostPerson(host) });
   }),
   route('POST', '/api/person/devices/add', async ({ host, req, res }) => {
-    await hostPerson(host);
     const { line: typed } = await readChecked(req, LineIn);
     if (!isPairCode(typed)) throw new HttpError(400, 'The words your new device shows');
     const keys = await personKeys(host);
@@ -86,7 +84,6 @@ export const personRoutes: Route<PersonHere>[] = [
   // to the key it made, signed here; signed there too, it comes back, and this device lets the key go, going on as a
   // device vouched for. Which device keeps it now comes back.
   route('POST', '/api/person/move', async ({ host, req, res }) => {
-    await hostPerson(host);
     const { line: typed } = await readChecked(req, LineIn);
     if (!isPairCode(typed)) throw new HttpError(400, 'The words the device to keep your identity shows');
     const keys = await personKeys(host);
@@ -108,7 +105,6 @@ export const personRoutes: Route<PersonHere>[] = [
   // A device's request answered by its person (0473 W4): yes, and it is vouched for (or the identity moved to it), and
   // what Add a device… or Move… gives comes back; no, and nothing is signed for it (`declined`).
   route('POST', '/api/person/asking', async ({ host, req, res }) => {
-    await hostPerson(host);
     const { asking, yes } = await readChecked(req, body({ asking: given('asking'), yes: z.boolean({ error: 'Yes or no' }) }));
     const a = host.person.pairings.askings.get(asking);
     if (!a) throw new HttpError(404, 'Nothing is asking now (or it was answered, or waited too long): type the words again');
@@ -124,7 +120,6 @@ export const personRoutes: Route<PersonHere>[] = [
   // lost had them too. By the component that keeps each (its name for people, and what it says to do where the
   // credential was made: its declaration's `revoke`, 0474), and its account; never the credential itself.
   route('GET', '/api/person/credentials', async ({ host, res }) => {
-    await hostPerson(host);
     const { credentialsIn } = await import('./credentials.js');
     const { askers } = await import('./credentialed.js');
     const list = await credentialsIn(dirname((await personKeys(host)).personFile()));
@@ -154,7 +149,6 @@ export const personRoutes: Route<PersonHere>[] = [
     send(res, 200, { person: await hostPerson(host) });
   }),
   route('POST', '/api/person/revoke', async ({ host, req, res }) => {
-    await hostPerson(host);
     const { key, elsewhere } = await readChecked(req, body({ key: given('key'), elsewhere: z.boolean().optional() }));
     const keys = await personKeys(host);
     const held = await keys.readPerson();
@@ -190,7 +184,6 @@ export const personRoutes: Route<PersonHere>[] = [
   // What one of your keys is among your devices (0550): a browser approved before its name was signed with its vouch,
   // named now by your identity here, in each workspace with that vouch, for every device of yours to read.
   route('POST', '/api/person/keys/name', async ({ host, req, res }) => {
-    await hostPerson(host);
     const { key, name, server } = await readChecked(req, body({ key: given('key'), name: given('name').transform(oneLine), server: z.string().nullable().optional() }));
     const keys = await personKeys(host);
     const p = await keys.readPerson();
@@ -235,20 +228,17 @@ export const personRoutes: Route<PersonHere>[] = [
   }),
   // The recovery key (0066): shown until the person says it is saved elsewhere, then removed from this computer.
   route('GET', '/api/person/recovery', async ({ host, res }) => {
-    await hostPerson(host);
     const line = await (await personKeys(host)).recoveryLine();
     if (!line) throw new HttpError(404, 'Your recovery key is not on this computer');
     send(res, 200, { line });
   }),
   // The lost identity this one took the place of on this device (0752): what was carried over, and its workspaces.
   route('GET', '/api/person/succeeds', async ({ host, res }) => {
-    await hostPerson(host);
     send(res, 200, { succeeds: (await host.person.succeeds?.()) ?? null });
   }),
   // Your backup key's X-Wing half named once (0806, step 4), for an identity made before it was: with the recovery key
   // pasted (`line`), or, none given, the one still on this computer. Said in your workspaces as they sync.
   route('POST', '/api/person/backup-xwing', async ({ host, req, res }) => {
-    await hostPerson(host);
     const { line } = await readChecked(req, body({ line: z.string().trim().min(1).optional() }));
     const keys = await personKeys(host);
     await keysDo(async () => {
@@ -263,12 +253,10 @@ export const personRoutes: Route<PersonHere>[] = [
   }),
   // Not having the recovery key to renew your identity with (0736): Settings › You asks no more, until a recovery.
   route('POST', '/api/person/renew/declined', async ({ host, res }) => {
-    await hostPerson(host);
     await keysDo(async () => (await personKeys(host)).renewDeclined());
     send(res, 200, { person: await hostPerson(host) });
   }),
   route('POST', '/api/person/recovery/saved', async ({ host, res }) => {
-    await hostPerson(host);
     await keysDo(async () => (await personKeys(host)).recoverySaved());
     send(res, 200, { person: await hostPerson(host) });
   }),
@@ -278,7 +266,6 @@ export const personRoutes: Route<PersonHere>[] = [
   // followed it, or as the recovery key's own log has it), as whoever had the key may have vouched for their own.
   // Refused first where the log gathered shows the recovery key used (H2).
   route('POST', '/api/person/recover/preview', async ({ host, req, res }) => {
-    await hostPerson(host);
     const { line } = await readChecked(req, LineIn);
     const keys = await personKeys(host);
     let choice: Awaited<ReturnType<typeof recoveryChoice>> | undefined;
@@ -304,7 +291,6 @@ export const personRoutes: Route<PersonHere>[] = [
   // pairing (Your servers makes it one for its owner and admins). Its key vouched for as a device of yours, by your
   // identity on this device alone, after confirm it is you (0578); a one-time link for a passkey there, for a browser.
   route('POST', '/api/person/server/device', async ({ host, req, res }) => {
-    await hostPerson(host);
     const { address } = await readChecked(req, body({ address: given('address') }));
     const keys = await personKeys(host);
     const p = await keys.readPerson();
@@ -322,7 +308,6 @@ export const personRoutes: Route<PersonHere>[] = [
   }),
   // Your new name said by your identity (0578: renamed while its key is in the key store, 0292): asked for your presence.
   route('POST', '/api/person/name', async ({ host, req, res }) => {
-    await hostPerson(host);
     const keys = await personKeys(host);
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this computer');
@@ -349,7 +334,7 @@ export const personRoutes: Route<PersonHere>[] = [
 // for the host's own person (manageOnline): the one running it, with their git sign-in, or a server device's person, with tokens
 // they give it (0382). The kinds offered are those the features on for them describe (`kuraa.backup-kinds`).
 /** Your identity's routes and pairing's: what a hub serves itself, with no workspace open (personRequest). */
-const PERSON_ROUTES: Route<PersonHere>[] = [...personRoutes, ...accountRoutes, ...pairingRoutes];
+const PERSON_ROUTES: Route<PersonHere, PersonGate>[] = [...personRoutes, ...accountRoutes, ...pairingRoutes];
 
 /**
  * Your identity, on a hub with no workspace open (0386, 0402): its routes (`/api/person…`, `/api/pair…`) answered by
@@ -357,15 +342,5 @@ const PERSON_ROUTES: Route<PersonHere>[] = [...personRoutes, ...accountRoutes, .
  * code is the caller's to have checked. Whether it was one of them.
  */
 export async function personRequest(host: PersonHere, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
-  const found = findRoute(req.method ?? 'GET', url.pathname, PERSON_ROUTES);
-  if (!found) return false;
-  try {
-    await found.route.handle({ host, req, res, url, q: url.searchParams, params: found.params });
-  } catch (err) {
-    const status = err instanceof HttpError ? err.status : err instanceof NotAllowed ? 403 : 500;
-    if (status === 500) host.log(`error: ${(err as Error).stack ?? err}`);
-    if (!res.headersSent) send(res, status, errorBody(err));
-    else res.end();
-  }
-  return true;
+  return dispatch(PERSON_ROUTES, { host, req, res, url, q: url.searchParams }, { log: (m) => host.log(m), check: personGate });
 }

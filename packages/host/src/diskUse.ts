@@ -43,6 +43,7 @@ const onDisk = (s: { blocks?: number; size: number }): number => (s.blocks ? s.b
  * left out; `skip`: names in the folder itself not counted. Null where the folder is not there.
  */
 export async function taken(dir: string, skip: readonly string[] = []): Promise<Taken | null> {
+  // eslint-disable-next-line kuraa/read-not-absent -- only shown
   if (!(await stat(dir).catch(() => null))?.isDirectory()) return null;
   const sum: Taken = { bytes: 0, files: 0 };
   const folders = [dir];
@@ -57,6 +58,7 @@ export async function taken(dir: string, skip: readonly string[] = []): Promise<
     for await (const e of d) {
       if (top && skip.includes(e.name)) continue;
       const path = join(here, e.name);
+      // eslint-disable-next-line kuraa/read-not-absent -- only shown
       const s = await lstat(path).catch(() => null);
       if (!s) continue;
       sum.bytes += onDisk(s);
@@ -72,6 +74,7 @@ async function gitFolderOf(dir: string, noted?: string): Promise<string | null> 
   const pointed = await pointerOf(dir);
   if (pointed) return pointed;
   const inside = join(dir, '.git');
+  // eslint-disable-next-line kuraa/read-not-absent -- only shown
   if ((await stat(inside).catch(() => null))?.isDirectory()) return inside;
   return noted ?? null;
 }
@@ -81,6 +84,7 @@ async function lengthIn(file: string): Promise<number | null> {
   try {
     const list = JSON.parse(await readFile(file, 'utf8')) as unknown;
     return Array.isArray(list) ? list.length : null;
+    // eslint-disable-next-line kuraa/read-not-absent -- only shown
   } catch {
     return null;
   }
@@ -119,7 +123,7 @@ async function diskOf(dir: string): Promise<DiskUse['disk']> {
 export class DiskUseReader {
   private running: Promise<DiskUse> | null = null;
 
-  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string; removedAt?: string }[] }) {}
+  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string }[]; removed?: (id: string) => boolean }) {}
 
   read(): Promise<DiskUse> {
     this.running ??= this.work().finally(() => (this.running = null));
@@ -128,7 +132,7 @@ export class DiskUseReader {
 
   private async work(): Promise<DiskUse> {
     const workspaces: WorkspaceDiskUse[] = [];
-    for (const e of this.o.entries().filter((e) => !e.removedAt)) workspaces.push(await workspaceDiskUse(e));
+    for (const e of this.o.entries().filter((e) => !this.o.removed?.(e.id))) workspaces.push(await workspaceDiskUse(e));
     return { workspaces, disk: await diskOf(this.o.root()) };
   }
 }

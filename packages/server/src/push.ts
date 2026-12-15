@@ -15,7 +15,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { ApnsClient, ApnsError, Errors, Host, SilentNotification } from 'apns2';
-import { writePrivate } from '@kuraa-writer/host';
+import { readIfThere, setAsideUnreadable, writePrivate } from '@kuraa-writer/host';
 
 /** The least time between two pushes to one phone: Apple's guidance is no more than two or three background pushes an hour. */
 export const WAKE_GAP_MS = 20 * 60_000;
@@ -100,16 +100,24 @@ export class PushRelay {
 
   private async load(): Promise<void> {
     if (this.loaded) return;
+    // None only where there is no file: one that cannot be read now is thrown, and read again when next asked, never
+    // taken for none and saved over (0832); one that is not JSON set aside, and said.
+    const text = await readIfThere(this.o.file);
     this.loaded = true;
+    if (text === null) return;
+    let kept: { tokens?: { [token: string]: Registration } };
     try {
-      const kept = JSON.parse(await readFile(this.o.file, 'utf8')) as { tokens?: { [token: string]: Registration } };
-      for (const [token, r] of Object.entries(kept.tokens ?? {})) {
-        if (!TOKEN.test(token) || typeof r?.device !== 'string' || !DEVICE.test(r.device)) continue;
-        this.tokens.set(token, { device: r.device, sandbox: r.sandbox === true, made: Number(r.made) || 0 });
-        this.byDevice.set(r.device, token);
-      }
-    } catch {
-      // None yet.
+      kept = JSON.parse(text) as typeof kept;
+      if (!kept || typeof kept !== 'object') throw new Error('not an object');
+    } catch (e) {
+      const aside = await setAsideUnreadable(this.o.file);
+      this.o.log?.(`push: the devices registered could not be read (${(e as Error).message}): set aside as ${aside}`);
+      return;
+    }
+    for (const [token, r] of Object.entries(kept.tokens ?? {})) {
+      if (!TOKEN.test(token) || typeof r?.device !== 'string' || !DEVICE.test(r.device)) continue;
+      this.tokens.set(token, { device: r.device, sandbox: r.sandbox === true, made: Number(r.made) || 0 });
+      this.byDevice.set(r.device, token);
     }
   }
 

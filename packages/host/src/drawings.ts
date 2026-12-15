@@ -75,6 +75,7 @@ export class Drawings {
       try {
         const v = JSON.parse(await readFile(join(this.dir, 'languages.json'), 'utf8')) as unknown;
         this.languages = new Set(Array.isArray(v) ? v.filter((l): l is string => typeof l === 'string' && BLOCK_LANGUAGE.test(l)) : []);
+        // eslint-disable-next-line kuraa/read-not-absent -- a cache, made again
       } catch {
         this.languages = new Set();
       }
@@ -85,6 +86,7 @@ export class Drawings {
   /** The drawing kept for a block, its file, if there is one (and marked used now). */
   async find(language: string, text: string): Promise<string | null> {
     const file = join(this.dir, `${this.key(language.toLowerCase(), text)}.svg`);
+    // eslint-disable-next-line kuraa/read-not-absent -- a cache, made again
     const st = await stat(file).catch(() => null);
     if (!st?.isFile()) return null;
     const now = new Date();
@@ -94,8 +96,10 @@ export class Drawings {
 
   /** Those least used lately taken away, past MAX_KEPT. */
   private async prune(): Promise<void> {
+    // eslint-disable-next-line kuraa/read-not-absent -- a cache: nothing pruned
     const names = (await readdir(this.dir).catch(() => [] as string[])).filter((n) => n.endsWith('.svg'));
     if (names.length <= MAX_KEPT) return;
+    // eslint-disable-next-line kuraa/read-not-absent -- a cache: pruned sooner, made again
     const dated = await Promise.all(names.map(async (n) => ({ n, t: (await stat(join(this.dir, n)).catch(() => null))?.mtimeMs ?? 0 })));
     dated.sort((a, b) => a.t - b.t);
     for (const { n } of dated.slice(0, names.length - MAX_KEPT)) {

@@ -54,7 +54,7 @@ import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
 import { useYou, type YouKey } from './you.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, nameUnconfirmed, personShellFor } from './hostPerson.js';
-import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, type AppKeyName } from './keys.js';
+import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, specOnlyTypes, type AppKeyName } from './keys.js';
 import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
 import { dialogOpen } from './focus.js';
 import { S } from './strings.js';
@@ -1035,11 +1035,12 @@ const appKeys = useAppKeys({
   fileUndo: (redo) => fileActions.value?.undo(redo) ?? false,
   // One of the app's commands without keys at first, by the keys you gave it (0526), where it can be done now.
   coreKey: (e) => {
-    const c = commandList().find((x) => CORE_BY_LIST.includes(x.id) && x.keys && keyMatches(e, x.keys));
+    const c = coreKeyed.value.find((x) => keyMatches(e, x.keys!));
     c?.run();
     return !!c;
   },
   commandKey: (e) => fh.commandKey(e),
+  typedKeys: () => typedKeys.value,
 });
 // The editors' keys as you changed them (0526), at the page's edge: a key one gave away passed to the page's keys.
 let offShortcuts = () => undefined as void;
@@ -1443,7 +1444,7 @@ useBrowserTrail({
   stillThere,
 });
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
-const { commandList } = useAppCommands({
+const { coreCommands, commandList } = useAppCommands({
   layout,
   activeTab: () => tabOf(layout.value.active),
   stillThere,
@@ -1482,6 +1483,13 @@ const { commandList } = useAppCommands({
   undo: (redo) => undoWhereFocused(redo, (r) => fileActions.value?.undo(r) ?? false),
   featureCommands: () => fh.featureCommandList(),
 });
+/**
+ * The app's commands done by their keys where Go to file's list has them (0526), that apply now and have keys: made as
+ * the commands change, not at each key pressed (0831 R5).
+ */
+const coreKeyed = computed(() => coreCommands().filter((x) => CORE_BY_LIST.includes(x.id) && x.keys));
+/** Whether any keys the page answers to only type (keys.ts `specOnlyTypes`): the page's keys look at such a key then. */
+const typedKeys = computed(() => fh.typedKeys.value || Object.values(APP_KEYS).some(specOnlyTypes) || coreKeyed.value.some((c) => specOnlyTypes(c.keys!)));
 // Told by the commands' ids, words and keys.
 watch(
   () => commandList().map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}`).join('\n'),

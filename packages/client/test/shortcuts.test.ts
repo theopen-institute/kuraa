@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import { keydownHandler } from 'prosemirror-keymap';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { helpSheet, keyOwners, listed } from '../src/help.js';
-import { APP_KEY_DEFAULTS, APP_KEYS } from '../src/keys.js';
+import { APP_KEY_DEFAULTS, APP_KEYS, keyMatches, onlyTypes, specOnlyTypes } from '../src/keys.js';
 import { acceptable, changeable, editorSlot, keysOfPress, pressOf, useShortcuts } from '../src/shortcuts.js';
 import { S } from '../src/strings.js';
 
 const press = (o: Partial<KeyboardEvent>) => ({ key: '', code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...o });
+/** Keys as a press says them: the key, and its place. */
+const KEYS: [string, string][] = [
+  ['a', 'KeyA'], ['z', 'KeyZ'], ['Z', 'KeyZ'], ['ø', 'KeyO'], ['1', 'Digit1'], ['/', 'Slash'], ['?', 'Slash'], [',', 'Comma'], ["'", 'Quote'], ['\\', 'Backslash'],
+  ['Enter', 'Enter'], ['Tab', 'Tab'], [' ', 'Space'], ['Backspace', 'Backspace'], ['ArrowLeft', 'ArrowLeft'], ['Escape', 'Escape'], ['F8', 'F8'], ['F12', 'F12'],
+];
 
 describe('your shortcuts (0526)', () => {
   it('read a key press as key bindings write keys, by the key’s place where a modifier changed its character', () => {
@@ -30,6 +36,29 @@ describe('your shortcuts (0526)', () => {
     expect(changeable('Enter')).toBe(false);
     expect(changeable('Mod-Enter')).toBe(true);
     expect(changeable('')).toBe(true);
+  });
+
+  it('tell a key that only types, which no keys but those that only type answer to (0831 R5: the page’s keys return at once)', () => {
+    for (const o of [{ key: 'a' }, { key: 'A', shiftKey: true }, { key: 'Enter' }, { key: 'Tab' }, { key: ' ' }, { key: 'ArrowLeft' }]) expect(onlyTypes(press(o))).toBe(true);
+    for (const o of [{ key: 'a', metaKey: true }, { key: 'a', ctrlKey: true }, { key: 'ArrowLeft', altKey: true }, { key: 'F8' }, { key: 'F19' }, { key: 'Escape' }]) expect(onlyTypes(press(o))).toBe(false);
+    for (const k of ['b', 'Shift-b', 'Enter', 'Tab', 'ArrowDown']) expect(specOnlyTypes(k)).toBe(true);
+    for (const k of ['Mod-b', 'Ctrl-b', 'Alt-ArrowLeft', 'F8', 'Shift-F10', 'Escape', '']) expect(specOnlyTypes(k)).toBe(false);
+    // None of the app's keys, nor any you may give.
+    for (const k of Object.values(APP_KEY_DEFAULTS)) expect(specOnlyTypes(k)).toBe(false);
+    fc.assert(fc.property(fc.constantFrom('Mod-', 'Ctrl-', 'Alt-', 'Shift-', 'Mod-Shift-', 'Ctrl-Mod-', ''), fc.constantFrom(...KEYS.map(([k]) => k)), (mods, key) => {
+      const spec = `${mods}${key}`;
+      return !acceptable(spec) || !specOnlyTypes(spec);
+    }));
+    // A press that only types matches no keys but those that only type: whatever it is, whatever the keys.
+    fc.assert(fc.property(
+      fc.constantFrom(...KEYS), fc.boolean(), fc.boolean(), fc.boolean(), fc.boolean(), fc.boolean(),
+      fc.constantFrom('Mod-', 'Ctrl-', 'Alt-', 'Shift-', 'Mod-Shift-', 'Ctrl-Mod-', 'Mod-Alt-', ''), fc.constantFrom(...KEYS.map(([k]) => k)),
+      ([key, code], metaKey, ctrlKey, altKey, shiftKey, windows, mods, specKey) => {
+        const e = press({ key, code, metaKey, ctrlKey, altKey, shiftKey });
+        const spec = `${mods}${specKey}`;
+        return !onlyTypes(e) || !keyMatches(e, spec, windows) || specOnlyTypes(spec);
+      },
+    ));
   });
 
   it('keep a slot’s default until you change it, a default you gave to another its own no more, and the app’s keys where they are read', () => {

@@ -5,8 +5,8 @@ changes: [0702, 0753, 0755, 0761]
 ---
 # 0806 · The recovery key: it rotates, it opens, and it finds
 
-**Status: decided by the owner (2026-12-15); steps 0 and 4 built (step 4 before step 1, by the owner's word: step 1
-seals to the backup key's X-Wing half, as 0755 has everything carriers keep).** Asked to advise on recovering with the recovery key alone
+**Status: decided by the owner (2026-12-15); steps 0, 4 and 1 built (step 4 before step 1, by the owner's word: step 1
+seals to the backup key's X-Wing half, as 0755 has everything carriers keep); steps 2 and 3 open.** Asked to advise on recovering with the recovery key alone
 (a lost computer, a new one, only the saved key), and then whether shortening the key (0761) had been a mistake: *"Do we
 need to reconceptualize the recovery key more broadly? … Having it be 3000 bytes long isn't ideal, but it's better that
 it work correctly."* The owner took both recommendations below: the key's three parts, and finding by a meeting point.
@@ -61,7 +61,14 @@ door asks for one by address, or for a link from someone in one of your workspac
    on (`spacesReopened` on the person's scope, every workspace of the hub). The command line, which holds no workspace
    open, leaves it to the app. *Built.*
 1. **Your settings key sealed to your backup key**, as each new one is made (a recovery makes one anew too): a copy of
-   your store anywhere opens with the recovery key.
+   your store anywhere opens with the recovery key. *Built*: to the backup key's X-Wing half alone (step 4), where it is
+   named; never to its X25519 half, as nothing kept in your store's copies on servers is sealed but safe from a quantum
+   computer (0755). In an entry of its own, `settings-key-backup`, not among the computers' (whose all being X-Wing makes
+   the key anew once, 0755's TRANSITION). Sealed by any computer of yours holding the key said now, signed as what is
+   sealed to a computer is (`sealedForText`, to `backup`), again where the key changes or the half named does, and in
+   each key made anew; taken away where a key is made anew with no half named. `openWithBackup` opens it with the half
+   in hand, only where a computer of yours sealed it (anyone with the store may write it): for step 3's door. A Kuraa
+   from before reads no such entry and leaves it.
 2. **The meeting point**: your servers and server devices wait at the topic and answer sealed to the backup key; the
    address or link asked for where none answers.
 3. **"I have my recovery key" on the welcome** (0386's *What is left*): the key pasted; your log found and checked

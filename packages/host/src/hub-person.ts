@@ -81,6 +81,8 @@ export class HubPerson {
     const you = this.p.you();
     await Promise.all([...this.p.hosts.values(), ...(you?.host ? [you.host] : [])].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
     await this.p.you()?.personChanged().catch((e: Error) => this.p.log(`your settings: ${e.message}`));
+    // Your backup key's X-Wing half named since (0806): your settings key sealed to it.
+    void this.p.settingsKeys()?.sync();
     // Made in a lost identity's place (0752): what is yours carried over now that the identity is here, where the store is open.
     void this.carryOver();
     // A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known.

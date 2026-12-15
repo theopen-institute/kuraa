@@ -99,6 +99,8 @@ import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
+import { backupXwingHere } from './peers/backupXwing.js';
+import { backupNamed } from './peers/backupKey.js';
 import { readEveryKept } from './credentialed.js';
 import { keyStorePrefix, useKeyStore } from './credentials.js';
 import type { Left, PeopleOnHub, SwitchOptions } from './deviceHub.js';
@@ -958,6 +960,11 @@ export class Hub {
         stated: () => this.person.yourBoxesNow(),
         xwings: () => this.person.yourXwingsNow(),
         cut: () => this.person.yourKeysCut(),
+        // Your backup key's X-Wing half (0806), as kept beside your identity for the backup key its log names now.
+        backup: async () => {
+          const p = await this.keys.readPerson();
+          return (p && (await backupXwingHere(p.id, backupNamed(p.events), this.personFile))?.xwing) ?? null;
+        },
         person: this.personFile,
         // The key changed here: what this computer opens, sealed again with it.
         changed: async () => {

@@ -39,7 +39,7 @@ much is free on the disk; added up from the disk each time Settings opens
 ([0742](../decisions/0742-disk-use-in-settings-host.md)). Above it, **Past versions of large files**: *kept on this
 device* (the full history: every device's default, phones too), or *fetched when opened* (the current content),
 experimental, and said so in its option, under it while chosen and in Health
-([0799](../decisions/0799-past-versions-fetched-when-opened-experimental.md)). Kept,
+([0803](../decisions/0803-past-versions-fetched-when-opened-experimental.md)). Kept,
 the device is a whole copy of what it reads, and in a sealed workspace carries, sealed, what others read. Fetched when
 opened, it lets go of earlier versions of files of 1 MB or more once a device that keeps the whole history (a server, or
 someone's computer) has shown it holds them, fetches one back when it is opened and keeps it for 30 days after it was

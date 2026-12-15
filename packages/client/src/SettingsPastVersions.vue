@@ -4,7 +4,7 @@
 // something: what this device let go of, or what is being fetched back; and the versions it fetched when they were
 // opened and keeps for a while, with *Let them go now* (0769). No warning here: whole copies are the
 // workspace owner's to keep, and said in its Health alone (0756, *Whole copies* 9). The owner's alone, as the folders
-// are (0047). *Fetched when opened* is experimental (0799): said in its option, and under it while chosen.
+// are (0047). *Fetched when opened* is experimental (0803): said in its option, and under it while chosen.
 import { shallowRef, watch } from 'vue';
 import type { HubApi, PastVersions } from './hubApi.js';
 import { S } from './strings.js';

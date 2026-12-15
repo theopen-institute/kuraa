@@ -6,7 +6,7 @@ changes: [0756, 0073, 0227]
 # 0769 · Packs that leave past versions out
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0799](0799-past-versions-fetched-when-opened-experimental.md).
+> Changed by [0803](0803-past-versions-fetched-when-opened-experimental.md).
 <!-- /made -->
 
 Three items [0756](0756-past-versions-of-large-files-fetched-when-opened.md) left for *Later*, asked for by the owner

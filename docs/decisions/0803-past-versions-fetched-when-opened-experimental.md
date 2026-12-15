@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0756, 0769]
 ---
-# 0799 · Past versions fetched when opened, experimental
+# 0803 · Past versions fetched when opened, experimental
 
 **Status: asked for by the owner (2026-12-15), built.** After the audit of Kuraa's git (0790), the owner, of Kuraa's
 partial clone (0756: past versions of large files let go of and fetched when opened; 0769: packs that leave them out):

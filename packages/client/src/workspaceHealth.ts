@@ -78,7 +78,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   }
   // Past versions this device let go of (0756): a device keeping the whole history that answered wrongly for them, or
   // none that answered, and what could not be fetched back.
-  // Each said experimental, as letting them go is (0799).
+  // Each said experimental, as letting them go is (0803).
   const past = f.counted?.pastVersions;
   const experimental = (text: string) => `${text} ${S.health.pastExperimental}`;
   if (past?.checked?.wrong) out.push({ level: 'failing', text: experimental(S.health.pastWrong(at(past.checked.at))) });

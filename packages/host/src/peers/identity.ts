@@ -278,8 +278,9 @@ export class Identity {
   async devices(list?: MemberRecord[]): Promise<DevicesInOut> {
     const records = list ?? (await this.records());
     const ws = await this.workspace();
-    // Worked out once for the same records: asked for at every hello.
-    const key = `${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${this.listKey(records)}`;
+    // Worked out once for the same records and base's order (the policy is worked out from both): asked for at every hello.
+    await this.store.order();
+    const key = `${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${this.listKey(records)}\0${this.store.orderGeneration}`;
     if (this.devicesMemo?.key === key) return this.devicesMemo.value;
     const value = this.devicesBy(records, await this.policy(records), ws?.id ?? '');
     this.devicesMemo = { key, value };

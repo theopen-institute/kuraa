@@ -9,7 +9,7 @@ import { Notices } from './notices.js';
 import { personTag } from './person-word.js';
 import { troubleOf } from './syncNotices.js';
 import type { HubOptions, HubWorkspace } from './hub.js';
-import type { KeptHost } from './index.js';
+import type { KeptHost } from './host-start.js';
 import type { YouKeeper } from './youStore.js';
 
 /** How long after the network is back the sync is looked at again (0651): its devices reached by then. */

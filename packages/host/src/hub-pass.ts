@@ -12,7 +12,7 @@ import { openPathOf } from './open-paths.js';
 import { corsHeaders, upgradeAllowed, type RequestGate } from './origins.js';
 import type { RenderPage } from './render-page.js';
 import type { Entry, HubOptions } from './hub.js';
-import type { KeptHost } from './index.js';
+import type { KeptHost } from './host-start.js';
 
 /**
  * What a workspace still opening answers before it has opened (its host told the hub it can): what is read of it from

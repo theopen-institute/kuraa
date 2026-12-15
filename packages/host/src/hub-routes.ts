@@ -28,7 +28,8 @@ import type { YouKeeper } from './youStore.js';
 import type { YourServers } from './yourServers.js';
 import type { ServerSettingsChange } from './peers/serverAdd.js';
 import type { PersonHere } from './person-scope.js';
-import type { Entry, Hub, HubOptions, HubWorkspace, ShownWorkspace } from './hub.js';
+import type { Hub } from './hub.js';
+import type { Entry, HubOptions, HubWorkspace, ShownWorkspace } from './hub-types.js';
 
 /** What a server answers to anything but its own few routes (0099). */
 export const HEADLESS = 'This is a Kuraa server: it serves no app, and shows nothing of the workspaces it holds (its `server list` command says which)';

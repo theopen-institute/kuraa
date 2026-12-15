@@ -15,7 +15,7 @@ import { copyFromBackup, Unreached, type ServersToCopyFrom } from './peers/join.
 import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './peers/yoursAsk.js';
 import { backupSignIn } from './shared-credentials.js';
 import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
-import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, JoinStatus } from './hub.js';
+import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, JoinStatus } from './hub-types.js';
 import type { KeptHost } from './host-start.js';
 import type { PeerNode } from './peers/node.js';
 import type { PeerOptions } from './peers/peers.js';
@@ -42,7 +42,7 @@ const SERVER_DEVICE_NONE_CONNECTED = 'None of your computers is connected now. O
 
 /** What your workspaces here are given of the hub. */
 export interface HubYoursPort {
-  readonly o: HubOptions;
+  readonly o: Pick<HubOptions, 'deviceKeyFor' | 'serverDeviceListed' | 'serversReachMs' | 'you' | 'yoursReachMs'>;
   /** Whose hub this is, and their keys (person.ts). */
   readonly personFile: string;
   readonly keys: PersonKeys;

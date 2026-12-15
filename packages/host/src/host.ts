@@ -30,7 +30,8 @@ import { SLOW_MS, serialQueue, stuckLine, whereAsked, type Turn } from './serial
 import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { NOTES_TYPES } from './workspaceFormat.js';
-import { newRunId, Runner } from './runner.js';
+import { Runner } from './runner.js';
+import { newRunId } from './run-sessions.js';
 import { extensionOf, type RunOptions } from './run-environment.js';
 import { Downloads } from './downloads.js';
 import { HostRuns } from './runs-service.js';

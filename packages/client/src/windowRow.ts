@@ -86,16 +86,20 @@ export function useWindowRow(o: WindowRowOptions) {
    */
   const WINDOW_BUTTONS_ROOM = 88;
   const navWindowButtons = computed(() => (rowShown.value && !rowTop.value && rowButtons.value ? WINDOW_BUTTONS_ROOM : 0));
-  /** Who else has the open document open, each once, with their colour. */
-  const rowOthers = computed(() => {
+  /**
+   * Who else has the open document open, each once, with their colour: the same list kept while they are the same, as
+   * the standing changes at each keystroke (0831 R5).
+   */
+  const rowOthers = computed<{ name: string; color: string }[]>((was) => {
     const seen = new Set<string>();
-    return (status.value?.peers ?? []).filter((p) => !p.self).flatMap((p) => {
+    const now = (status.value?.peers ?? []).filter((p) => !p.self).flatMap((p) => {
       const name = p.name || S.common.anonymous;
       const key = `${name}|${p.color}`;
       if (seen.has(key)) return [];
       seen.add(key);
       return [{ name, color: p.color || 'var(--muted)' }];
     });
+    return was && was.length === now.length && was.every((o, i) => o.name === now[i]!.name && o.color === now[i]!.color) ? was : now;
   });
   const rowWaiting = computed(() => {
     const w = updateWaiting.value;

@@ -2,7 +2,7 @@
 // page. While a dialog is open, what would act on the page beneath it waits.
 import { onBeforeUnmount, onMounted, type Ref } from 'vue';
 import { dialogOpen, dialogsOpen } from './focus.js';
-import { APP_KEYS, backspaceGoesBack, keyMatches, typesText } from './keys.js';
+import { APP_KEYS, backspaceGoesBack, keyMatches, onlyTypes, typesText } from './keys.js';
 import { handedOn } from './shortcuts.js';
 import type * as L from './layout.js';
 import type { ReleaseNotes, Shell } from './shell.js';
@@ -47,6 +47,8 @@ export interface AppKeysContext {
   coreKey: (e: KeyboardEvent) => boolean;
   /** A feature's command or panel, by its keys. */
   commandKey: (e: KeyboardEvent) => void;
+  /** Whether any keys the page answers to only type (`specOnlyTypes`): none of the app's; a component's command's may. */
+  typedKeys: () => boolean;
 }
 
 /** Redo as the editors also take it (editing.ts), beside ⇧⌘Z. */
@@ -67,6 +69,8 @@ export function useAppKeys(ctx: AppKeysContext) {
   const onKey = (e: KeyboardEvent) => {
     // A key handed to an editor as its module's own (0526) is the editor's alone.
     if (e.defaultPrevented || handedOn(e)) return;
+    // A key that only types, at each character typed (0831 R5): none of the page's, unless a command was given such keys.
+    if (onlyTypes(e) && !ctx.typedKeys()) return;
     const k = (spec: string) => keyMatches(e, spec);
     if (k(APP_KEYS.menu) && !dialogOpen()) {
       e.preventDefault();

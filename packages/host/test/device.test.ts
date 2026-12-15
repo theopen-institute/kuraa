@@ -1,0 +1,61 @@
+// The device's own state (device.ts, 0831 R7): one object the device's app makes for all its hubs, given to every
+// workspace's host they open, closed as the hubs all stop; the process's own for a hub or host made without one.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Device, thisDevice } from '../src/device.js';
+import { DeviceHub } from '../src/deviceHub.js';
+import { startHub, type RunningHub } from '../src/hub.js';
+
+const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
+const dirs: string[] = [];
+const running: RunningHub[] = [];
+afterEach(async () => {
+  for (const r of running.splice(0)) await r.close().catch(() => undefined);
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+function temp(): string {
+  const d = mkdtempSync(join(tmpdir(), 'kuraa-device-'));
+  dirs.push(d);
+  return d;
+}
+
+describe("the device's own state", () => {
+  it('is the process’s own for whatever is made without one: made once', () => {
+    expect(thisDevice()).toBe(thisDevice());
+    expect(thisDevice().isClosed).toBe(false);
+  });
+
+  it('closes once, again nothing', async () => {
+    const d = new Device();
+    await d.close();
+    expect(d.isClosed).toBe(true);
+    await d.close();
+    expect(d.isClosed).toBe(true);
+  });
+
+  it('is closed by the device’s hubs once they have all stopped', async () => {
+    const d = new Device();
+    const hubs = new DeviceHub({ data: temp(), device: d, start: () => Promise.reject(new Error('none started')), log: () => undefined });
+    expect(d.isClosed).toBe(false);
+    await hubs.stop();
+    expect(d.isClosed).toBe(true);
+  });
+
+  it('is given by a hub to each workspace’s host it opens; a hub given none gives the process’s', async () => {
+    const d = new Device();
+    const h = await startHub({ root: temp(), device: d, hosts: { timings: FAST } });
+    running.push(h);
+    expect(h.hub.deviceState).toBe(d);
+    await h.hub.create('Thesis');
+    expect(h.hub.hostOf('thesis')!.host.device).toBe(d);
+    const other = await startHub({ root: temp(), hosts: { timings: FAST } });
+    running.push(other);
+    expect(other.hub.deviceState).toBe(thisDevice());
+    // A hub's closing leaves the device's state alone: it outlives each person's hub.
+    await h.close();
+    expect(d.isClosed).toBe(false);
+  });
+});

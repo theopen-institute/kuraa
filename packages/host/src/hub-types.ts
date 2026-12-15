@@ -7,6 +7,7 @@ import type { Platform } from '@kuraa-writer/platform-kit';
 import type { HostOptions } from './host.js';
 import type { DeviceBudget } from './budget.js';
 import type { DeviceMemory } from './memory.js';
+import type { Device } from './device.js';
 import type { SettingsStore } from './settings.js';
 import type { RunOptions } from './runner.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -35,6 +36,11 @@ export interface HubOptions {
    * host. Default: one of its own.
    */
   memory?: DeviceMemory;
+  /**
+   * The device's own state (device.ts, 0831 R7): the device's app makes one for all its hubs (deviceEntry.ts), and the
+   * hub gives it to every workspace's host. Default: the process's (thisDevice).
+   */
+  device?: Device;
   /**
    * What the device's own app offers its host of the platform (0391: the platform for the host, `appPlatform`): the
    * system's notifications, shown while no page is in front. Default: nothing (a server, a run without an app).

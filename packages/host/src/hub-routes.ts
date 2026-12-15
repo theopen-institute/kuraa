@@ -12,10 +12,10 @@ import { FEATURE_ID } from '@kuraa-writer/feature-kit';
 import { RENDER_TOOLS_PATH } from '@kuraa-writer/kernel/render-wire';
 import type { RendererPage } from '@kuraa-writer/run-kit';
 import { HttpError } from './errors.js';
-import { errorBody, errorStatus } from './error-kinds.js';
+import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
-import { readBody, readChecked, requestUrl, sameToken, send, tokenOf } from './http-core.js';
+import { dispatch, readBody, readChecked, requestUrl, sameToken, send, sendError, tokenOf, type Asked, type RouteIn } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
 import { serveRenderTool } from './render-page.js';
@@ -154,45 +154,22 @@ export interface HubOwn {
   pageFiles(): StaticFiles;
 }
 
-export interface HubContext {
+export interface HubContext extends Asked {
   hub: HubServed;
   own: HubOwn;
-  req: IncomingMessage;
-  res: ServerResponse;
-  url: URL;
-  q: URLSearchParams;
-  /** The groups of a pattern path. */
-  params: string[];
 }
 
-export interface HubRoute {
-  /** `*`: any method (the rest of a group, refused in its words). */
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | '*';
-  path: string | RegExp;
+/** A route of the hub's (http-core.ts's, 0831 R4), each behind its gates. */
+export interface HubRoute extends RouteIn<HubContext, Gates> {
   gate: Gates;
-  handle(c: HubContext): Promise<void> | void;
 }
 
 const route = (method: HubRoute['method'], path: HubRoute['path'], gate: Gates, handle: HubRoute['handle']): HubRoute => ({ method, path, gate, handle });
 
 /** A route's gates for a request, in the order they are checked. */
-export function gatesOf(r: HubRoute, url: URL): Gate[] {
+export function gatesOf(r: Pick<HubRoute, 'gate'>, url: URL): Gate[] {
   const g = typeof r.gate === 'function' ? r.gate(url) : r.gate;
   return typeof g === 'string' ? [g] : [...g];
-}
-
-/** The route for a request, and the groups of its path. */
-export function findHubRoute(method: string, path: string, routes: readonly HubRoute[]): { route: HubRoute; params: string[] } | null {
-  for (const r of routes) {
-    if (r.method !== '*' && r.method !== method) continue;
-    if (typeof r.path === 'string') {
-      if (r.path === path) return { route: r, params: [] };
-      continue;
-    }
-    const m = r.path.exec(path);
-    if (m) return { route: r, params: m.slice(1) };
-  }
-  return null;
 }
 
 function check(gate: Gate, own: HubOwn): void {
@@ -784,10 +761,13 @@ export const SERVER_ROUTES: readonly HubRoute[] = [
 
 /** A request to the hub's API, its access code checked already: its route found, its gates checked, then answered. */
 async function answer(c: Omit<HubContext, 'params'>, routes: readonly HubRoute[], none: string): Promise<void> {
-  const found = findHubRoute(c.req.method ?? 'GET', c.url.pathname, routes);
-  if (!found) throw new HttpError(404, none);
-  for (const g of gatesOf(found.route, c.url)) check(g, c.own);
-  await found.route.handle({ ...c, params: found.params });
+  await dispatch(routes, c, {
+    log: (m) => c.own.log(m),
+    check: (gate, { url, own }) => {
+      for (const g of gatesOf({ gate }, url)) check(g, own);
+    },
+    none,
+  });
 }
 
 /** The app's page, its index.html told whose it is where several people use the device. */
@@ -862,9 +842,6 @@ export async function hubRequest(hub: HubServed, own: HubOwn, req: IncomingMessa
     // Anything else, with the code: the page, as it answers a path that names none of its files (index.html).
     servePage(hub, own, req, res);
   } catch (err) {
-    const status = errorStatus(err);
-    if (status === 500) own.log(`error: ${(err as Error).stack ?? err}`);
-    if (!res.headersSent) send(res, status, errorBody(err));
-    else res.end();
+    sendError(res, err, (m) => own.log(m));
   }
 }

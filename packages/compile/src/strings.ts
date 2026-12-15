@@ -2,7 +2,8 @@
 import type { CompileFormat } from './settings.js';
 
 export const S = {
-  label: 'Export',
+  /** Its panel's name, as the palette and a screen reader say it: apart from a document's Export (0796). */
+  label: 'Export a book',
   compileMenu: 'Export…',
   leftOut: 'Left out of Export',
   noHeadingMark: 'No heading in Export: what is in it goes on at the level it is at',

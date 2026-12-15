@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 62 records, 1 replaced
 - [Formats and files](#formats-and-files): 40 records
 - [Reading and research](#reading-and-research): 58 records
-- [The window](#the-window): 169 records, 4 replaced
+- [The window](#the-window): 170 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 101 records, 1 replaced
@@ -418,6 +418,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0780](0780-a-testers-third-round-small-faults.md) | A tester's third round: the small faults | done |
 | [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md) | A folder view kept as the workspaces' list is read again | done |
 | [0787](0787-a-sets-new-document-field-reads-as-an-action.md) | A set's new-document field reads as an action | done |
+| [0796](0796-each-thing-once-in-the-palette.md) | Each thing once in the palette | done |
 
 ## Rendering, export and publishing
 
@@ -433,7 +434,7 @@ HTML, Word, PDF and EPUB, Export and Compile, export styles, and pages published
 | [0100](0100-export.md) | Export… | done; changed by [0114](0114-export-is-the-one-item.md) |
 | [0107](0107-rendering-without-podman.md) | Rendering Markdown without Podman | done; changed by [0113](0113-typst-sealed-in-webassembly.md), [0135](0135-a-smaller-desktop-download.md) |
 | [0113](0113-typst-sealed-in-webassembly.md) | Typst sealed in WebAssembly | done; changed by [0135](0135-a-smaller-desktop-download.md) |
-| [0114](0114-export-is-the-one-item.md) | Export… is the one item | done |
+| [0114](0114-export-is-the-one-item.md) | Export… is the one item | done; changed by [0796](0796-each-thing-once-in-the-palette.md) |
 | [0126](0126-compile-joins-its-own-books.md) | Compile joins its own books | done |
 | [0268](0268-pages-published-from-a-server.md) | Pages published from a server, for anyone with the link | in progress |
 | [0300](0300-renders-handed-to-where-webassembly-runs.md) | Renders handed to where WebAssembly runs | done |
@@ -442,7 +443,7 @@ HTML, Word, PDF and EPUB, Export and Compile, export styles, and pages published
 | [0458](0458-your-name-in-files-you-export.md) | Your name in the files you export | done |
 | [0471](0471-export-styles.md) | Export styles: how a document looks to its readers, in every format | done |
 | [0484](0484-your-name-chosen-where-you-export.md) | Your name chosen where you export; Settings › You and Leave tidied | done; changed by [0772](0772-your-identity-says-where-it-is-kept.md) |
-| [0529](0529-compile-is-export.md) | Compile is Export | done |
+| [0529](0529-compile-is-export.md) | Compile is Export | done; changed by [0796](0796-each-thing-once-in-the-palette.md) |
 
 ## Running code
 

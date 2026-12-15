@@ -21,10 +21,7 @@ import c from 'compact-encoding';
 import HyperDHT, { type KeyPair, type NoiseSocket } from 'hyperdht';
 import Protomux from 'protomux';
 import { openSealedTo, sealToKey } from '../boxKey.js';
-import { hashing, hkdf } from '../crypto.js';
-import type { DeviceSource } from '../hub.js';
-import type { YouSource } from '../youStore.js';
-import { isYourWorkspace } from '../yourWorkspaces.js';
+import { hashing, hkdf } from './base/crypto.js';
 import { xeddsaSign, xeddsaVerify } from '../xeddsa.js';
 import { backupKeyOf, backupNamed } from './backupKey.js';
 import { backupXwingOf } from './backupXwing.js';
@@ -63,8 +60,16 @@ export function meetKeyPair(signingSecret: Uint8Array): KeyPair {
 /** What the backup key signs to ask on a connection: the protocol, the connection's handshake hash, and the key. */
 const askMessage = (hash: Buffer, backup: string) => Buffer.concat([Buffer.from(`${MEETING_PROTOCOL}\0ask\0`), hash, Buffer.from(backup, 'hex')]);
 
+/** A workspace as a device of it gives it to be copied (the hub's DeviceSource): what a copy is made by, and from whom. */
+export interface MetSource {
+  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
+  from: { key: string; name: string };
+}
+
 /** A workspace of yours a server holds, as a computer of yours copies it: from the server's own device in it. */
-export type MetWorkspace = DeviceSource;
+export interface MetWorkspace extends MetSource {
+  name: string;
+}
 
 /** What a server at the meeting point says to the holder of the backup key, sealed to it. */
 export interface Met {
@@ -78,7 +83,7 @@ export interface Met {
    * Your settings' store, where a server device of yours keeps a copy there: what it is taken by, as the computer of yours
    * that gave it to the server device said it (no key to open it: the recovery key opens it, 0806 step 1).
    */
-  you: Omit<YouSource, 'seal'> | null;
+  you: MetSource | null;
   /** The server: its signing key, as your servers name it, and its name. */
   server: { key: string; name: string };
 }
@@ -198,6 +203,14 @@ export async function listenAtMeeting(o: MeetingListenOptions): Promise<MeetingP
   };
 }
 
+const isString = (v: unknown): v is string => typeof v === 'string';
+
+/** What a copy is made by, of the right shape (as yourWorkspaces.ts reads an entry). */
+const isWorkspace = (w: unknown): w is MetSource['workspace'] => {
+  const x = w as Record<string, unknown> | null;
+  return !!x && isString(x.id) && isString(x.secret) && isString(x.branch) && (x.forkedFrom === null || isString(x.forkedFrom)) && (x.genesis === null || isString(x.genesis)) && Array.isArray(x.records);
+};
+
 const isDevice = (v: unknown): v is { key: string; name: string } => {
   const d = v as { key?: unknown; name?: unknown } | null;
   return !!d && isHexKey(d.key) && typeof d.name === 'string' && d.name.length <= 500;
@@ -217,14 +230,14 @@ export function readMet(v: unknown, id: string, backup: string): Met | null {
   if (!state || state.disputed || backupNamed(state.events) !== backup) return null;
   if (!Array.isArray(x.workspaces) || x.workspaces.length > MAX_WORKSPACES) return null;
   const workspaces: MetWorkspace[] = [];
-  for (const w of x.workspaces as Partial<DeviceSource>[]) {
-    if (!w || !isYourWorkspace({ workspace: w.workspace, name: w.name }) || !isDevice(w.from) || typeof w.name !== 'string' || w.name.length > 500) return null;
+  for (const w of x.workspaces as Partial<MetWorkspace>[]) {
+    if (!w || !isWorkspace(w.workspace) || !isDevice(w.from) || typeof w.name !== 'string' || w.name.length > 500) return null;
     workspaces.push({ workspace: w.workspace!, from: { key: w.from.key, name: w.from.name }, name: w.name });
   }
   let you: Met['you'] = null;
   if (x.you != null) {
-    const y = x.you as Partial<YouSource>;
-    if (!isYourWorkspace({ workspace: y.workspace, name: '' }) || !isDevice(y.from)) return null;
+    const y = x.you as Partial<MetSource>;
+    if (!isWorkspace(y.workspace) || !isDevice(y.from)) return null;
     you = { workspace: y.workspace!, from: { key: y.from.key, name: y.from.name } };
   }
   const s = x.server as { key?: unknown; name?: unknown } | null;
@@ -288,6 +301,32 @@ export async function askMeetingPoint(id: string, recovery: { secretKey: Buffer 
     backupPair.secretKey.fill(0);
     xwingPair.secretKey.fill(0);
     await dht.destroy().catch(() => undefined);
+  }
+}
+
+/** How long a server's web side is given to say the key it waits under. */
+const INFO_MS = 10_000;
+
+/**
+ * The key a server waits under at the meeting point, as its web side says it (`/auth/api/info`, `meet`), by its address
+ * as you would type it (`kuraa.example.org`, or a whole https:// address); null where it says none, or is not reached.
+ */
+export async function meetKeyAt(address: string): Promise<string | null> {
+  const a = address.trim();
+  let origin: string;
+  try {
+    const u = new URL(/^https?:\/\//i.test(a) ? a : `https://${a}`);
+    origin = u.origin;
+  } catch {
+    return null;
+  }
+  try {
+    const res = await fetch(`${origin}/auth/api/info`, { signal: AbortSignal.timeout(INFO_MS), headers: { accept: 'application/json' } });
+    if (!res.ok) return null;
+    const v = (await res.json()) as { meet?: unknown };
+    return isHexKey(v?.meet) ? v.meet : null;
+  } catch {
+    return null;
   }
 }
 

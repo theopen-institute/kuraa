@@ -150,7 +150,7 @@ export interface ComputersKnown {
 }
 
 const isString = (v: unknown): v is string => typeof v === 'string';
-export function isYourWorkspace(v: unknown): v is YourWorkspace {
+function isYourWorkspace(v: unknown): v is YourWorkspace {
   if (!v || typeof v !== 'object') return false;
   const { workspace: w, name } = v as { workspace?: Record<string, unknown>; name?: unknown };
   return isString(name) && !!w && isString(w.id) && isString(w.secret) && isString(w.branch) && (w.forkedFrom === null || isString(w.forkedFrom)) && (w.genesis === null || isString(w.genesis)) && Array.isArray(w.records);

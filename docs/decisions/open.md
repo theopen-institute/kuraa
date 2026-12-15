@@ -2305,5 +2305,4 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0831-what-the-core-audit-of-15-december-found.md#later)):
 
 - R7: letGo's device setting (past versions fetched when opened) and its health facts in the `Device`.
-- R10c: `HubOwn`'s six forwards to `HubPerson` (your identity's routes) as a part of the hub of their own.
 - R10e: the core's routes still written out (your identity, accounts, pairing, credentials, tools, renders, features, outside links, drawings, themes, styles, languages, companions; the hub's and the formats'),…

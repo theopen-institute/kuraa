@@ -5,6 +5,11 @@
      HTTPS, which the Electron app could join. The window shows nothing else (main.rs's on_navigation). -->
 <plist version="1.0">
 <dict>
+  <!-- Asked when Kuraa first reaches a computer on the same network (0836): pairing words, syncing with your other
+       devices and with the people you share workspaces with. Refused, connections to computers nearby fail without a
+       word, so the reason is said. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Kuraa connects to your other devices, and to the people you share workspaces with, on this network.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsLocalNetworking</key>

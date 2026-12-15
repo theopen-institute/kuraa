@@ -177,7 +177,13 @@ export const pairingRoutes: Route<PersonHere>[] = [
     const id = randomBytes(16).toString('base64url');
     const entry: Offered = { offer, state: 'waiting', at: now };
     offers.set(id, entry);
-    void offer.done.then((end) => Object.assign(entry, { state: end, at: Date.now() }));
+    void offer.done.then((end) => {
+      Object.assign(entry, { state: end, at: Date.now() });
+      // How it ended, and whether any computer reached it (0836): a code typed elsewhere that reached nothing here says
+      // so on this side too, with how this computer stood on the network.
+      const { reached, here } = offer.seen();
+      if (end !== 'paired') host.log(`a pairing code (${kind}) ${end}: ${reached === 0 ? 'no computer reached it' : reached === 1 ? 'one computer reached it' : `${reached} computers reached it`}${here.length ? `. ${here.join('. ')}` : ''}`);
+    });
     return withStatus(201, { id, code: offer.code, expires: now + OFFER_MS });
   }),
   served(PAIRING.state, async ({ host, params }) => {

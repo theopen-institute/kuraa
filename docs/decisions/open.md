@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-280 not decided and 373 left for later, in 311 records.
+280 not decided and 374 left for later, in 312 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 91
-- [Identity, keys and permissions](#identity-keys-and-permissions): 58
+- [Identity, keys and permissions](#identity-keys-and-permissions): 59
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 45
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
@@ -1755,6 +1755,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a server's list shows a settings' store as whose settings it is, rather than as a workspace of no name.
 - A server unpaired keeps carrying your settings, sealed, until you take it out of the store (no way in the app yet).
+
+### [0836](0836-pairing-failures-say-what-was-seen.md) Pairing that failed says what it saw of the network
+
+*Later* ([Later](0836-pairing-failures-say-what-was-seen.md#later)):
+
+- When this computer's public address and the other's are the same (one network), HyperDHT tries their local addresses; whether it did, and which, is inside its connect and not said.
 
 ## Hosts, hubs and servers
 

@@ -37,6 +37,7 @@ import Protomux from 'protomux';
 import crypto from 'hypercore-crypto';
 import { NAMEPLATE_WORDS, PAIR_CODE_WORDS, formatWords, parseWords, randomWords } from './words.js';
 import { bootstrapNode, useDht } from './dht.js';
+import { hereLines, triesLines, watchedConnects } from './pair-diagnosis.js';
 
 export const PAIR_PROTOCOL = 'kuraa-pair/2';
 
@@ -162,6 +163,11 @@ export interface PairOffer {
   ready: Promise<void>;
   done: Promise<OfferEnd>;
   cancel(): Promise<void>;
+  /**
+   * What the offer saw of the network (0836), for the log: how many computers reached it (a try that failed reaches
+   * none), and how this computer stood on the network once it was offered.
+   */
+  seen(): { reached: number; here: string[] };
 }
 
 /**
@@ -180,6 +186,8 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
   let answered = 0;
   let swarm: Hyperswarm | null = null;
   const conns = new Set<SwarmConnection>();
+  let reached = 0;
+  let here: string[] = [];
   const end = async (how: OfferEnd) => {
     if (ended) return;
     ended = true;
@@ -204,6 +212,7 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
     swarm = new Hyperswarm({ dht });
     swarm.on('connection', (conn) => {
       if (ended) return void conn.destroy();
+      reached++;
       conns.add(conn);
       conn.on('error', () => undefined);
       conn.on('close', () => conns.delete(conn));
@@ -271,10 +280,11 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
       await new Promise((r) => setTimeout(r, 1_000));
       if (!ended) announced = await discovery.refresh().then((ok) => ok !== false, () => false);
     }
+    here = hereLines(dht);
     if (!announced && !ended) throw new Error('This computer could not reach the network to offer the code: check that it is online, and try again');
   })();
   ready.catch(() => void end('cancelled'));
-  return { code: formatCode(code), ready, done, cancel: () => end('cancelled') };
+  return { code: formatCode(code), ready, done, cancel: () => end('cancelled'), seen: () => ({ reached, here }) };
 }
 
 /**
@@ -302,7 +312,10 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
   // The first offer's login begun before looking for it: where OPAQUE cannot run (no render page), said now.
   let first: Awaited<ReturnType<typeof opaque.clientStartLogin>> | null = await opaque.clientStartLogin({ password });
   const dht = await useDht(o.bootstrap?.map(bootstrapNode));
-  const swarm = new Hyperswarm({ dht });
+  // Each try to reach an offer kept with why it failed (0836), to be said with the failure.
+  const { dht: watched, tries } = watchedConnects(dht);
+  const swarm = new Hyperswarm({ dht: watched });
+  const begun = Date.now();
   try {
     return await new Promise<{ kind: PairKind; line: string; last?: string }>((resolve, reject) => {
       let tried = 0;
@@ -322,12 +335,15 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
         reject(e);
       };
       // What failed, said as it was (0748): wrong words; an offer reached whose exchange did not finish; one found but
-      // never reached (a router between the two); none found.
+      // never reached (a router between the two, a VPN, a permission, a code closed); none found. Under it (0836), on
+      // lines of their own (the app's Details), what was seen of the network: each try and why it failed, and how this
+      // computer stands on it.
       const failure = () => {
         if (wrong) return new PairError('The words do not match the code (or it was used, or has expired): check them, or ask for a new code', 'words');
-        if (tried) return new PairError(`The other computer was reached, but pairing with it did not finish${broke ? ` (${broke})` : ''}: try again, or show a new code there`, 'failed');
-        if (swarm.stats.connects.client.attempted) return new PairError('The computer offering this code was found, but could not be reached: a router or firewall between the two may be in the way. Try again with both on the same network', 'failed');
-        return new PairError('No computer is offering this code: check the first two words, and that the other computer still shows the code', 'nobody');
+        const seen = (...lines: string[]) => ['', ...lines, ...triesLines(tries), ...hereLines(dht)].join('\n');
+        if (tried) return new PairError(`The other computer was reached, but pairing with it did not finish${broke ? ` (${broke})` : ''}: try again, or show a new code there${seen()}`, 'failed');
+        if (swarm.stats.connects.client.attempted) return new PairError(`The computer offering this code was found, but could not be reached: check that the code is still shown there, that no VPN is on, and that Kuraa may use the local network on both (on a Mac: Privacy & Security › Local Network)${seen()}`, 'failed');
+        return new PairError(`No computer is offering this code: check the first two words, and that the other computer still shows the code${seen(`No offer found under the first two words in ${Math.round((Date.now() - begun) / 1000)} s of looking`)}`, 'nobody');
       };
       const timer = setTimeout(() => fail(failure()), o.ms ?? REDEEM_MS);
       timer.unref?.();

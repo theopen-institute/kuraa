@@ -3,36 +3,10 @@ import type { MadeFrom } from '@kuraa-writer/run-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { Theme } from '@kuraa-writer/theme-kit';
 
-export interface WorkspaceInfo {
-  /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
-  name: string;
-  /** Whether the workspace has a name of its own yet (0061). */
-  named?: boolean;
-  branch: string; head: string | null; types: { id: string; label: string; version: number }[];
-  /** Whether this host runs code chunks: with which engines, in which environment. */
-  run?: RunInfo;
-  /** Whether the host opens a workspace file in this computer's own app for its kind (0301): a hub on this computer. */
-  opensFiles?: boolean;
-}
 /** A kind of work a device can do (0368: the host's peers/offers.ts, Offer). */
 export type DeviceOffer =
   | { work: 'render'; extensions: string[]; formats: string[]; code: boolean; for: 'nobody' | 'own' | 'members' }
   | { work: 'run'; engines: { id: string; label: string; handles: string[] }[]; environment: { id: string; label: string }; for: 'nobody' | 'own' | 'members' };
-export interface RunInfo {
-  enabled: boolean;
-  engines: { id: string; label: string; handles: string[]; packages: boolean }[];
-  /** Whether people may install packages here. */
-  allowInstalls: boolean;
-  /** Where this workspace's code runs, and whether that is available. */
-  environment: { id: string; label: string; sandboxed: boolean; available: boolean; message: string } | null;
-  /** Where code cannot run here: which other device of the workspace could (0368), in words. */
-  elsewhere?: string;
-  /**
-   * The devices that would run code for this one (0368), the first to be asked first: what they run, and whether they
-   * are online. A chunk none here runs is sent to them.
-   */
-  runsFor?: { device: string; online: boolean; engines: { id: string; label: string; handles: string[] }[] }[];
-}
 /** Your settings as the hub keeps them (0205): each absent where never set. */
 export interface YouSettings {
   name?: string;
@@ -73,29 +47,6 @@ export interface YouSettings {
   workspaceOrder?: string[];
   /** The theme you chose (0471, step 5): a host's, one of yours or one that comes with the app (0558), with the theme then; or the app's own. */
   theme?: { from: 'host' | 'own' | 'kuraa'; id: string; theme: Theme } | { from: 'app' };
-}
-/** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
-export interface ComponentsInfo {
-  /** The languages code runs in, each with the feature that gives it (0427 §6). */
-  engines: { id: string; label: string; description: string; on: boolean; feature: string | null }[];
-  /** Places code can run; the one in use is on. */
-  environments: { id: string; label: string; description: string; sandboxed: boolean; on: boolean; available: boolean; message: string; feature: string | null }[];
-  /** What renders documents, each with the feature that gives it. */
-  renderers?: { id: string; label: string; feature: string | null }[];
-  /** Every format the host has, each on (0201). */
-  formats: { id: string; label: string; description: string; extensions: string[] }[];
-  /** What the host lets code do (0201): its operator's, shown to everyone using it. */
-  allows: HostAllows;
-}
-/** What a host lets code do (0201). */
-export interface HostAllows {
-  runCode: boolean;
-  environment: { label: string; sandboxed: boolean } | null;
-  network: boolean;
-  write: boolean;
-  installs: boolean;
-  /** The longest a run may take here, in ms (0137); null: no longest. */
-  longestRun?: number | null;
 }
 /** A tool (TeX, say): downloaded on request, kept once per computer (the host's tools.ts). */
 export interface ToolInfo {
@@ -441,10 +392,6 @@ export interface InviteLinkInfo {
   by?: string;
 }
 
-export interface RoomInfo {
-  room: string; path: string; branch: string; type: string; generation: string; baseCommit: string | null;
-  lastFlushAt: string | null; lastCommitAt: string | null; lastCommit: string | null; dirty: boolean; uncommitted: boolean;
-}
 
 /** A format by its id: Kuraa's own, or one a renderer on the host describes (0196, step 9). */
 export type RenderFormat = string;

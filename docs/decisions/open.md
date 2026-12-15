@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 280 not decided and 394 left for later, in 311 records.
+279 not decided and 393 left for later, in 310 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -19,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 89
 - [Identity, keys and permissions](#identity-keys-and-permissions): 58
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 67
+- [Components and the core](#components-and-the-core): 66
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
 - [How Kuraa is made](#how-kuraa-is-made): 31
 
@@ -2050,7 +2051,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - `useYou`: `hubApi`, `hub`, `settings`, `person`.
 - `useAppKeys`: `ready`, `layout`, `notice`.
 - `useFolderViews`: `layout`; `select` (through `openTarget`).
-- `useMayMake`: `api`, `savingBattery`.
 - `usePeopleSignedIn`: `hubApi`.
 - `useWorkspaceSync`: `hubApi`, `api`, `hub` (as arranged), `chosen`, `ready`, `notice`, `savingBattery`; `refreshTree`.
 - `useRooms`: `api`, `settings`, `workspace`, `fileByPath`, `savingBattery`.

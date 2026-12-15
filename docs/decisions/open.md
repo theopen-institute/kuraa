@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-267 not decided and 390 left for later, in 298 records.
+266 not decided and 390 left for later, in 298 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 82
-- [Identity, keys and permissions](#identity-keys-and-permissions): 56
+- [Identity, keys and permissions](#identity-keys-and-permissions): 55
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -1667,7 +1667,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0778-every-workspace-sealed-without-asking.md#not-decided)):
 
-- 0670 under load: Whether anything else of a device held back's work reaches it in a sealed workspace when devices are slow: the test that failed once, above, to be run under load with the peers' log before 0.33.
 - Your settings' store: It is founded unsealed still (`YouStore`, `unsealed`), as before: it has one reader, you, and no Permissions to seal it from, and servers that keep it for a browser may read it.
 
 ### [0781](0781-a-server-devices-own-keys.md) A server device's own keys

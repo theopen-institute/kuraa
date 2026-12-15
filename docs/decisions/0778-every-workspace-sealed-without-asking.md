@@ -5,6 +5,10 @@ changes: [0073]
 ---
 # 0778 · Every workspace sealed without asking: new ones from their start, the others by their owner's device
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0799](0799-a-device-held-back-under-load.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-14); built, but for the unsealed way's removal at 0.33.**
 
 ## Why
@@ -64,7 +68,8 @@ go.
 ## Not decided
 
 - **0670 under load.** Whether anything else of a device held back's work reaches it in a sealed workspace when devices
-  are slow: the test that failed once, above, to be run under load with the peers' log before 0.33.
+  are slow: the test that failed once, above, to be run under load with the peers' log before 0.33. *Done in
+  [0799](0799-a-device-held-back-under-load.md).*
 
 - **Your settings' store.** It is founded unsealed still (`YouStore`, `unsealed`), as before: it has one reader, you,
   and no Permissions to seal it from, and servers that keep it for a browser may read it. Whether it is sealed as a

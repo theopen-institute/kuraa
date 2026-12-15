@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 16 records
 - [Sync, history and backups](#sync-history-and-backups): 101 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 117 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 118 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 51 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 46 records
@@ -668,7 +668,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0659](0659-links-after-a-removal.md) | Links after a removal | done; changed by [0670](0670-the-removals-gaps.md) |
 | [0660](0660-the-settings-key-kept.md) | The settings key kept | done |
 | [0665](0665-the-keys-small-fixes.md) | The keys' small fixes | done |
-| [0670](0670-the-removals-gaps.md) | The removals' gaps | done |
+| [0670](0670-the-removals-gaps.md) | The removals' gaps | done; changed by [0799](0799-a-device-held-back-under-load.md) |
 | [0672](0672-a-quieter-welcome.md) | A quieter welcome, with identities already here last | done |
 | [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) | A hello names its workspace only to its own | done |
 | [0675](0675-someone-new-closed-is-gone.md) | Someone new, their window closed, is gone | done |
@@ -717,10 +717,11 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0775](0775-who-can-change-it-of-those-who-read-it.md) | Who can change it, of those who read it | done |
 | [0776](0776-only-you-to-read-and-no-default-row.md) | Only you, to read as to change; no Default row | done |
 | [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md) | A reader's key carried once its X-Wing key is named, and a key long awaited said | done; changed by [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) |
-| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress |
+| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md) |
 | [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) | An X-Wing key named as each device is added | done; changed by [0781](0781-a-server-devices-own-keys.md) |
 | [0781](0781-a-server-devices-own-keys.md) | A server device's own keys | done |
 | [0793](0793-each-makers-share-of-records-of-who-people-are.md) | Each maker's share of records of who people are | done |
+| [0799](0799-a-device-held-back-under-load.md) | A device held back, under load: given nothing by any way, and let go of however the records came | done |
 
 ## Hosts, hubs and servers
 
@@ -1024,5 +1025,5 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md) |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
 | [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md) |
-| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress |
+| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md) |
 | [0792](0792-what-the-architecture-review-of-15-december-found.md) | What the architecture review of 15 December found | in progress |

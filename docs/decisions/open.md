@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-280 not decided and 379 left for later, in 312 records.
+280 not decided and 378 left for later, in 312 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 45
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
-- [How Kuraa is made](#how-kuraa-is-made): 36
+- [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
 
@@ -2304,7 +2304,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0831-what-the-core-audit-of-15-december-found.md#later)):
 
-- R2: `flushNow`, `commitPaths`, `commitIntoSpace` and what hangs below them given a `Turn` (about 80 callers), so that `assertInTurn` can go.
 - R5: a title typed telling only the navigation view it changes, not the whole file list (a change to the page kit's contract).
 - R6: `HubOptions` split by kind (the app's, the server's, a server device's).
 - R7: letGo's device setting (past versions fetched when opened) and its health facts in the `Device`.

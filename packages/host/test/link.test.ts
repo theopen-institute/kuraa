@@ -269,7 +269,7 @@ describe('what goes back and forth on a link', () => {
 });
 
 // 0792 F10: each link held up to 256 MiB waiting to be written and 256 MiB waiting to be taken, across 64 links and
-// more: now the node's links together hold at most what its budget says (0803), the link holding the most slowed or
+// more: now the node's links together hold at most what its budget says (0807), the link holding the most slowed or
 // closed first.
 describe('what a node’s links hold together', () => {
   const MB = 1024 * 1024;
@@ -410,7 +410,7 @@ describe('what a link takes before it is let in, and the most it sends', () => {
   });
 
   // 0792 F10: a device joining took without limit from a device it had not let in yet.
-  it('takes a welcome’s worth from a device before a device joining lets it in, and closes one that sends more (0803)', async () => {
+  it('takes a welcome’s worth from a device before a device joining lets it in, and closes one that sends more (0807)', async () => {
     const [x, y] = duplexPair();
     const said: string[] = [];
     const a = raw(x, 1, { beforeLetIn: JOINING_BEFORE_LET_IN, log: (m) => said.push(m) });

@@ -268,7 +268,7 @@ describe('edits passed on in a room', () => {
   const PERSON: Record<string, string> = { [ME]: 'p-me', [ALLOWED]: 'p-allowed', [BARRED]: 'p-barred', [FORWARDER]: 'p-forwarder', [OTHER]: 'p-other' };
   const sha = (v: string | Uint8Array) => createHash('sha256').update(v).digest('hex');
 
-  /** An edit signed as a device of this release signs its own (0803). `session`, `workspace`: where not this one's. */
+  /** An edit signed as a device of this release signs its own (0807). `session`, `workspace`: where not this one's. */
   function signed(by: Key, update: Uint8Array, o: { session?: string; workspace?: string } = {}) {
     return { sig: crypto.sign(Buffer.from(roomEditText(o.workspace ?? WS, o.session ?? SESSION, sha(KEY), sha(update))), by.secretKey) };
   }
@@ -357,7 +357,7 @@ describe('edits passed on in a room', () => {
   it('takes an edit passed on only as signed by the device it was made on, which may change the document too; credits whom the records say', async () => {
     const { r, applied, forwarder, logs } = rooms();
     const [one, two] = [new Uint8Array([1]), new Uint8Array([2])];
-    // Said to be another's, and not signed by it (0803): not taken.
+    // Said to be another's, and not signed by it (0807): not taken.
     said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: one, origin: ALLOWED });
     expect(applied).toEqual([]);
     expect(logs.at(-1)).toMatch(/not signed by it.*not taken/);
@@ -378,7 +378,7 @@ describe('edits passed on in a room', () => {
 
   // 0792 F8: the maker of a person's notes in a room (0082) was the device the one passing an edit on named, so a
   // writer could put notes under another writer's name, and that writer's own devices wrote them into their file.
-  it('refuses a writer passing on its own edit as another writer’s (0803)', () => {
+  it('refuses a writer passing on its own edit as another writer’s (0807)', () => {
     // The edit holds notes of Allowed's person, and nothing of the document.
     const theirs = new Uint8Array([7]);
     const { r, applied, forwarder } = rooms({ changes: () => ({ doc: false, people: new Set([PERSON[ALLOWED]!]), other: false }) });
@@ -396,7 +396,7 @@ describe('edits passed on in a room', () => {
     r.close();
   });
 
-  it('takes an edit passed on as its origin’s exactly where that device signed it, in this session, and may change the document (0803)', () => {
+  it('takes an edit passed on as its origin’s exactly where that device signed it, in this session, and may change the document (0807)', () => {
     const devices = { [ALLOWED]: allowed, [BARRED]: barred, [FORWARDER]: forwarding, [OTHER]: other } as Record<string, Key>;
     const key = fc.constantFrom(ALLOWED, BARRED, FORWARDER, OTHER);
     // An edit, the device it is said to be made on (none: the one passing it on), who signed it, and in which session.
@@ -428,7 +428,7 @@ describe('edits passed on in a room', () => {
     r.close();
   });
 
-  it('signs its own edits, so that a device it reaches through another takes them as its (0803)', () => {
+  it('signs its own edits, so that a device it reaches through another takes them as its (0807)', () => {
     const here = rooms({ inSession: [OTHER] });
     const update = new Uint8Array([9, 9]);
     here.changed(update, { from: 'client', user: { name: 'Ada', email: '', color: '#0a0' } });
@@ -446,7 +446,7 @@ describe('edits passed on in a room', () => {
     there.r.close();
   });
 
-  it('passes a sync’s changes on as a sync’s, judged as from the device passing them on, never as anyone’s own (0803)', () => {
+  it('passes a sync’s changes on as a sync’s, judged as from the device passing them on, never as anyone’s own (0807)', () => {
     const notes = new Uint8Array([7]);
     const { r, applied, forwarder, sent, changed, inSession } = rooms({ inSession: [OTHER], changes: (u) => (u[0] === 7 ? { doc: false, people: new Set([PERSON[ALLOWED]!]), other: false } : { doc: true, people: new Set(), other: false }) });
     // Taken whole from a writer, as a sync is: shown, written into no one's file (applied as a sync), credited to no one.
@@ -476,7 +476,7 @@ describe('edits passed on in a room', () => {
   });
 
   // 0792 F9 (0136's open item): a `base` said a state vector of any size, kept from each writer and in each commit said.
-  it('takes a commit said with a state vector no larger than any session has, and none larger (0803)', () => {
+  it('takes a commit said with a state vector no larger than any session has, and none larger (0807)', () => {
     const { r, forwarder } = rooms();
     const holds: unknown[] = [];
     (r as unknown as { host: { roomHolds: (...a: unknown[]) => void } }).host.roomHolds = (...a) => holds.push(a);

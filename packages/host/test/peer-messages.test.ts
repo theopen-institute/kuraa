@@ -33,12 +33,12 @@ const kinds: [string, Record<string, unknown>, Record<string, unknown>][] = [
   ['room open (key)', room('open', { session: 's1', sv: bytes }), { key: 'k'.repeat(16 * 1024 + 1) }],
   ['room sync', room('sync', { session: 's1', sv: bytes, update: bytes, base: null, leader: null }), { leader: 'not a key' }],
   ['room update', room('update', { update: bytes, by: null, origin: KEY }), { update: 'AAEC' }],
-  ['room update (signed, 0803)', room('update', { update: bytes, origin: KEY, sig: new Uint8Array(64) }), { sig: new Uint8Array(63) }],
-  ['room update (a sync passed on, 0803)', room('update', { update: bytes, sync: true }), { sync: false }],
+  ['room update (signed, 0807)', room('update', { update: bytes, origin: KEY, sig: new Uint8Array(64) }), { sig: new Uint8Array(63) }],
+  ['room update (a sync passed on, 0807)', room('update', { update: bytes, sync: true }), { sync: false }],
   ['room awareness', room('awareness', { update: bytes }), { update: undefined }],
   ['room close', room('close', { base: COMMIT, at: bytes }), { base: 'not a commit' }],
   ['room base', room('base', { session: 's1', commit: COMMIT, sv: bytes, at: bytes, by: KEY, id: 'b1' }), { commit: 'x' }],
-  // 0803 (0136's open item): a state vector of any size was kept, from each writer and in each commit said.
+  // 0807 (0136's open item): a state vector of any size was kept, from each writer and in each commit said.
   ['room base (state vector)', room('base', { session: 's1', commit: COMMIT, sv: new Uint8Array(STATE_VECTOR_MOST), id: 'b1' }), { sv: new Uint8Array(STATE_VECTOR_MOST + 1) }],
   ['room base (at)', room('base', { session: 's1', commit: COMMIT, at: bytes }), { at: new Uint8Array(STATE_VECTOR_MOST + 1) }],
   ['room open (state vector)', room('open', { session: 's1', sv: bytes }), { sv: new Uint8Array(STATE_VECTOR_MOST + 1) }],

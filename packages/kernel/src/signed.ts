@@ -252,7 +252,7 @@ export const roomLeadText = (session: string, id: string, from: string, to: stri
 /** What the device asking for a stalled holder's lead (0246's `pass`) signs: the session, the message's id, the holder passed over, itself. */
 export const roomPassText = (session: string, id: string, over: string, to: string) => signedText('kuraa-room-pass', session, id, over, to);
 /**
- * What a device signs of each edit it makes in a room (0803), so that a device it reaches through others takes it as its,
+ * What a device signs of each edit it makes in a room (0807), so that a device it reaches through others takes it as its,
  * and as no other's: the workspace, the session, and the room's key and the edit, hashed (SHA-256, hex).
  */
 export const roomEditText = (workspace: string, session: string, room: string, edit: string) => signedText('kuraa-room-edit', workspace, session, room, edit);

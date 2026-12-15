@@ -28,7 +28,7 @@ const bytes = z.custom<Buffer>((v) => v instanceof Uint8Array, 'not bytes');
 /** Bytes of a length (a signature). */
 const bytesOf = (n: number) => z.custom<Buffer>((v) => v instanceof Uint8Array && v.length === n, `not ${n} bytes`);
 /**
- * The most bytes of a room's state vector taken (0803, 0136's open item): a pair of numbers (a Yjs client and its clock,
+ * The most bytes of a room's state vector taken (0807, 0136's open item): a pair of numbers (a Yjs client and its clock,
  * some 10 bytes) for each client that wrote in the session, a client for each time a page opened the document there: so
  * some 25,000 of them, far past any session. A device keeps those it is told by each writer and the last commits said
  * (CLAIMS_MOST), so a few MB at most, where a state vector of 15 MB (a frame's most) each was some hundreds.
@@ -90,7 +90,7 @@ const session = z.string().min(1).max(SESSION_ID_MOST);
 const roomOps = {
   open: room('open', { session, sv: stateVector.optional(), base: commit.nullish(), people: z.array(z.unknown()).optional(), was: z.string().max(SESSION_ID_MOST).optional(), leader: hexKey.nullish() }),
   sync: room('sync', { session, sv: stateVector.optional(), update: bytes.optional(), base: commit.nullish(), people: z.array(z.unknown()).optional(), leader: hexKey.nullish() }),
-  // Signed by the device it was made on (0803, `sig`); or a sync's changes, passed on (`sync`).
+  // Signed by the device it was made on (0807, `sig`); or a sync's changes, passed on (`sync`).
   update: room('update', { update: bytes, by: z.unknown().optional(), origin: hexKey.optional(), sig: bytesOf(64).optional(), sync: z.literal(true).optional() }),
   awareness: room('awareness', { update: bytes }),
   close: room('close', { base: commit.nullish(), at: stateVector.optional() }),

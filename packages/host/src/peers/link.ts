@@ -165,7 +165,7 @@ export const minProtocolFor = (sealed: boolean | undefined): number => (sealed ?
 /**
  * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those
  * it is linked to (0077); 2, one device holds the lead until it hands it on, known across the session by what each
- * device sees; 3 (0803), and each edit signed by the device it was made on, passed on as it came. Devices share
+ * device sees; 3 (0807), and each edit signed by the device it was made on, passed on as it came. Devices share
  * sessions only with devices of the same: the others' sessions meet theirs in git.
  */
 export const ROOM_PROTOCOL = 3;
@@ -255,14 +255,14 @@ const HOLD_BYTES = 32 * 1024 * 1024;
 /** Bytes waiting past which the link is closed, as for MAX_WAITING: only frames read before the hold took hold come past HOLD_BYTES. */
 const MAX_WAITING_BYTES = 256 * 1024 * 1024;
 /**
- * What a device joining takes from a device before it lets it in (0803): its hellos (BEFORE_LET_IN), then its welcome
+ * What a device joining takes from a device before it lets it in (0807): its hellos (BEFORE_LET_IN), then its welcome
  * and the welcome's parts (0615), which hold the records of the workspace: some 40 MB at its limits (MAX_BACKLOG), the
  * largest kinds about 1 KB each. Twice and more that; past it, the link is closed, as any is past BEFORE_LET_IN.
  */
 export const JOINING_BEFORE_LET_IN = 96 * 1024 * 1024;
 
 /**
- * What all the links of a node may hold at once (0803), each within its own limits (MAX_BACKLOG, HOLD_BYTES,
+ * What all the links of a node may hold at once (0807), each within its own limits (MAX_BACKLOG, HOLD_BYTES,
  * MAX_WAITING_BYTES), across up to its swarm's maxPeers links (64; more on a server). Waiting to be written to devices
  * not reading it (backlog): past NODE_BACKLOG_MOST, the link with the most is closed, as one past its own is. Waiting to
  * be taken from devices: past NODE_HOLD_BYTES, the link with the most is read no more until it has less (slowed, as one
@@ -274,7 +274,7 @@ export const NODE_BACKLOG_MOST = 512 * 1024 * 1024;
 export const NODE_HOLD_BYTES = 128 * 1024 * 1024;
 export const NODE_WAITING_MOST = 512 * 1024 * 1024;
 
-/** What a node's links hold at once (0803): the bytes each has waiting to be written and to be taken, and their sums. */
+/** What a node's links hold at once (0807): the bytes each has waiting to be written and to be taken, and their sums. */
 export class LinkBudget {
   backlog = 0;
   waiting = 0;
@@ -548,7 +548,7 @@ export interface LinkOptions {
   beforeLetIn?: number;
   /** Where to say what was not sent, or why the link was closed (0615). */
   log?(m: string): void;
-  /** What all the node's links may hold at once (0803): shared by them; none, this link's own. */
+  /** What all the node's links may hold at once (0807): shared by them; none, this link's own. */
   budget?: LinkBudget;
   /** The device key it is known by, where it said whose it is over a connection made under another (whose.ts, 0677). */
   key?: string;
@@ -615,7 +615,7 @@ export class PeerLink {
   private before = 0;
   private readonly beforeLetIn: number;
   private readonly log: (m: string) => void;
-  /** What all the node's links hold at once (0803). */
+  /** What all the node's links hold at once (0807). */
   private readonly budget: LinkBudget;
   /** The size of the message coming, as it came (taking), for the one delivered next (deliver). */
   private coming = 0;
@@ -728,7 +728,7 @@ export class PeerLink {
     if (drained) return this.setBacklog(0);
     this.setBacklog(this.backlog + size.last);
     if (this.backlog > MAX_BACKLOG) return this.close();
-    // The node's links together past what they may hold (0803): the one not reading the most of it is closed.
+    // The node's links together past what they may hold (0807): the one not reading the most of it is closed.
     if (this.budget.backlog > this.budget.most.backlog) this.overBudget('backlog', 'not reading what it is sent');
   }
 
@@ -748,7 +748,7 @@ export class PeerLink {
     if (!this.closed) this.budget.waiting -= bytes;
   }
 
-  /** The node's links together hold more than they may (0803): the link holding the most of it is closed, said in the log. */
+  /** The node's links together hold more than they may (0807): the link holding the most of it is closed, said in the log. */
   private overBudget(what: 'backlog' | 'waiting', why: string): void {
     const most = this.budget.largest(what);
     if (!most) return;
@@ -756,12 +756,12 @@ export class PeerLink {
     most.close();
   }
 
-  /** Whether its connection is read (not held: HOLD_AT, HOLD_BYTES, and the node's, 0803). */
+  /** Whether its connection is read (not held: HOLD_AT, HOLD_BYTES, and the node's, 0807). */
   get reading(): boolean {
     return !this.held;
   }
 
-  /** Read no more until what waits is taken (HOLD_AT, HOLD_BYTES; and the node's, 0803). */
+  /** Read no more until what waits is taken (HOLD_AT, HOLD_BYTES; and the node's, 0807). */
   private hold(): void {
     if (this.held || this.closed) return;
     this.held = true;
@@ -864,7 +864,7 @@ export class PeerLink {
     this.budget.waiting += bytes;
     if (++this.waiting > MAX_WAITING || this.waitingBytes > MAX_WAITING_BYTES) return this.close();
     if (this.waiting >= HOLD_AT || this.waitingBytes >= HOLD_BYTES) this.hold();
-    // The node's links together (0803): past what may wait at once, the one with the most closed; past what may wait
+    // The node's links together (0807): past what may wait at once, the one with the most closed; past what may wait
     // read, the one with the most still read is read no more, until it has less (and, if more comes, the next).
     if (this.budget.waiting > this.budget.most.waiting) this.overBudget('waiting', 'sent more than is taken');
     else if (this.budget.waiting >= this.budget.most.hold) this.budget.largest('waiting', (l) => l.reading && l.holding('waiting') > 0)?.hold();

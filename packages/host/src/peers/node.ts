@@ -273,7 +273,7 @@ export class PeerNode {
   private readonly serverWord: ServerWord;
   /** A device let in by a link welcomed, and this one welcomed as it joins (welcomes.ts). */
   private readonly welcomes: Welcomes;
-  /** What all this node's links may hold at once (0803): waiting to be written to devices, and to be taken from them. */
+  /** What all this node's links may hold at once (0807): waiting to be written to devices, and to be taken from them. */
   private readonly budget = new LinkBudget();
   // Kept for the firewall, which must answer at once; and for links let in before their device was out (isOut).
   private removedKeys = new Set<string>();
@@ -1614,7 +1614,7 @@ export class PeerNode {
       this.lookAgain();
     }, {
       // Joining: its welcome, and all its records, come from a device it has not let in yet (welcomed): as much as they
-      // may be, and no more (0803).
+      // may be, and no more (0807).
       beforeLetIn: this.o.joining ? JOINING_BEFORE_LET_IN : BEFORE_LET_IN,
       log: (m) => this.o.log(m),
       budget: this.budget,

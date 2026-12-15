@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0246, 0615, 0136]
 ---
-# 0803 · Edits in a room signed by their device; what a node's links hold, together and while joining
+# 0807 · Edits in a room signed by their device; what a node's links hold, together and while joining
 
 > The architecture review of 15 December ([0792](0792-what-the-architecture-review-of-15-december-found.md), A7: F8,
 > F9, F10). `ROOM_PROTOCOL` is now 3: devices of an earlier release share no sessions with these (their sessions meet

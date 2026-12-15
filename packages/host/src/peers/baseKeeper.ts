@@ -86,7 +86,7 @@ export class BaseKeeper {
 
   /**
    * Open the base the workspace names, or make it on its owner's device where it names none (not where `make` is false:
-   * a copy that may not hold the workspace's `base` record yet, node.ts's mayMakeBase); then append what it lacks.
+   * a copy that may not hold the workspace's `base` record yet, nodeMembership.ts's mayMakeBase); then append what it lacks.
    * Called as the node starts, and whenever records are taken or made here.
    */
   ensure(make = true): Promise<void> {

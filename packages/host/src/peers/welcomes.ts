@@ -48,7 +48,7 @@ export interface WelcomesContext {
   /** NodeEvents.out and welcome. */
   out(why: string): void;
   welcomed(link: PeerLink, m: Extract<ControlMessage, { type: 'welcome' }>, fromServer: boolean): void;
-  /** A device that let this one in, held back until another shows it in still (0670: node.ts, holdBack). */
+  /** A device that let this one in, held back until another shows it in still (0670: nodeMembership.ts, holdBack). */
   holdBack(device: string): Promise<void>;
   log(m: string): void;
 }
@@ -161,7 +161,7 @@ export class Welcomes {
       members = members.filter((x) => known.has(x.key));
       // Neither the link's maker nor a server (0670): it may have been taken out since the link was made, its records
       // from before; this device starts from its copy, but gives it nothing of its own until another device of the
-      // workspace shows it in still (node.ts, confirmHeld). The maker is not held back (0702, H7, a limit kept): a
+      // workspace shows it in still (nodeMembership.ts, confirmHeld). The maker is not held back (0702, H7, a limit kept): a
       // device joining may meet no other, and would give its own to no one; a removed computer's links are closed on
       // every other device instead (Inviting.refuseGrant, judging.ts).
       if (link.key !== l.issuer.key && !fromServer) await this.ctx.holdBack(link.key);

@@ -654,7 +654,7 @@ describe('a stream between devices', () => {
     }
     expect(again.destroyed).toBe(false);
     // A device out of the workspace (0072), its link being let go of: nothing served it.
-    (node as unknown as { removedKeys: Set<string> }).removedKeys = new Set(['d'.repeat(64)]);
+    (node as unknown as { membership: { removedKeys: Set<string> } }).membership.removedKeys = new Set(['d'.repeat(64)]);
     expect(serve('d'.repeat(64)).destroyed).toBe(true);
     for (const s of [...streams, cy, again]) s.destroy();
   });
@@ -756,7 +756,7 @@ describe('a device closed while it starts', () => {
     const port = await freePort();
     const node = new PeerNode({ dir, git: repositoryAt(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', keys: new PersonKeys(personFile()), log: () => undefined, peerPort: port, lan });
     (node as unknown as { key: Key }).key = crypto.keyPair();
-    const inner = node as unknown as { startTcp(): Promise<void>; tcp: unknown; lan: unknown };
+    const inner = (node as unknown as { transport: { startTcp(): Promise<void>; tcp: unknown; lan: unknown } }).transport;
     return { node, inner, port };
   };
 
@@ -776,7 +776,7 @@ describe('a device closed while it starts', () => {
     let tcp: unknown = null;
     const started = inner.startTcp();
     // Its TCP and local network (transport.ts, 0360): made as it starts, given its port once it listens.
-    Object.defineProperty((node as unknown as { local: object }).local, 'tcp', {
+    Object.defineProperty((node as unknown as { transport: { local: object } }).transport.local, 'tcp', {
       get: () => tcp,
       set: (v) => {
         tcp = v;
@@ -829,7 +829,7 @@ describe('a device its own person removed comes back (0433)', () => {
     expect([...(await id.mayComeBack())]).toEqual([hex(phone.device)]);
 
     // The tablet and the laptop showing a new key: still out, and nothing they sign counts (a node turns them away
-    // before their proof, too: node.ts, refuse). Their records of who people are may be kept, as a stranger's are
+    // before their proof, too: nodeMembership.ts, refuse). Their records of who people are may be kept, as a stranger's are
     // (0801: refused from a removed device alone, devices came to different people); what keeps them out is that
     // the new key's vouch is made by a device out, not that it is refused.
     for (const [d, who, name] of [[tablet, ada, 'Tablet'], [laptop, bo, 'Laptop']] as const) {

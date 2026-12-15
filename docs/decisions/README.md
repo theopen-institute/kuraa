@@ -47,13 +47,13 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 170 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 16 records
-- [Sync, history and backups](#sync-history-and-backups): 107 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 108 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 123 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 51 records, 4 replaced
 - [Components and the core](#components-and-the-core): 62 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 46 records
 - [How Kuraa is made](#how-kuraa-is-made): 50 records
-- [Open](#open): 44 records proposed, decided or in progress
+- [Open](#open): 43 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -581,20 +581,21 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0744](0744-a-workspaces-health-in-settings-workspace.md) | A workspace's health in Settings › Workspace | done; changed by [0771](0771-one-whole-copy-not-warned-of.md) |
 | [0745](0745-what-kuraa-writes-by-itself.md) | What Kuraa writes by itself, held to one set of rules | done |
 | [0751](0751-a-device-that-settles-writes-once.md) | A device that settles writes once, not each time it opens | done |
-| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md) |
+| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md) |
 | [0763](0763-settings-says-your-other-devices-only-with-one-to-copy.md) | Settings says your other devices' workspaces only with one to copy | done |
-| [0769](0769-packs-that-leave-past-versions-out.md) | Packs that leave past versions out | done; changed by [0803](0803-past-versions-fetched-when-opened-experimental.md) |
+| [0769](0769-packs-that-leave-past-versions-out.md) | Packs that leave past versions out | done; changed by [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md) |
 | [0771](0771-one-whole-copy-not-warned-of.md) | One whole copy not warned of | done; changed by [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md) |
 | [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md) | No whole copy warned of only where one is relied on | done |
 | [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md) | What a copy and a backup say of how they stand | done; changed by [0789](0789-one-of-your-workspaces-from-its-server.md) |
 | [0788](0788-a-workspace-from-a-repository.md) | A workspace from a repository | done |
 | [0789](0789-one-of-your-workspaces-from-its-server.md) | One of your workspaces from its server | done |
 | [0800](0800-a-move-made-in-the-file-browser.md) | A move made in the file browser is a move: what is kept beside a document goes with it | done |
-| [0803](0803-past-versions-fetched-when-opened-experimental.md) | Past versions fetched when opened, experimental | done |
+| [0803](0803-past-versions-fetched-when-opened-experimental.md) | Past versions fetched when opened, experimental | done; changed by [0815](0815-partial-clones-list-kept-whole.md) |
 | [0804](0804-git-audited.md) | Git, audited | done; changed by [0814](0814-narrower-losses-closed.md) |
 | [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) | Edits in a room signed by their device; what a node's links hold, together and while joining | done |
 | [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md) |
 | [0814](0814-narrower-losses-closed.md) | Narrower losses closed | done |
+| [0815](0815-partial-clones-list-kept-whole.md) | Partial clone's list kept whole | done |
 
 ## Identity, keys and permissions
 
@@ -993,7 +994,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0725](0725-a-release-on-main-not-tested-again.md) | A release on main not tested again | done |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
 | [0758](0758-testflight-after-the-release.md) | TestFlight after the release | done |
-| [0792](0792-what-the-architecture-review-of-15-december-found.md) | What the architecture review of 15 December found | in progress |
+| [0792](0792-what-the-architecture-review-of-15-december-found.md) | What the architecture review of 15 December found | done |
 
 ## Open
 
@@ -1039,9 +1040,8 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0635](0635-the-windows-shared-state-shellstate.md) | The window's shared state, `ShellState`, taken by composables one at a time | in progress |
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md) |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
-| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md) |
+| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md) |
 | [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md) |
-| [0792](0792-what-the-architecture-review-of-15-december-found.md) | What the architecture review of 15 December found | in progress |
 | [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md) |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |

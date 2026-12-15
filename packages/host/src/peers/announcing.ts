@@ -32,7 +32,7 @@ export interface AnnouncingContext {
   /** Say where this device is on the local network, asking the others to (lan.ts). */
   sayOnLan(): void;
   /**
-   * Be on the DHT under the key this device should be under now (node.ts, rekey: a member's of the week, 0677), its
+   * Be on the DHT under the key this device should be under now (nodeTransport.ts, rekey: a member's of the week, 0677), its
    * swarm made again where it is another: its topics then joined anew.
    */
   rekey(): Promise<void>;

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { digestOf } from '../src/peers/gossip.js';
 import { Inviting, type InvitingContext } from '../src/peers/inviting.js';
-import { PeerNode } from '../src/peers/node.js';
+import { NodeMembership } from '../src/peers/nodeMembership.js';
 import { Welcomes, type WelcomesContext } from '../src/peers/welcomes.js';
 import { encodeLink, type InviteLink } from '../src/peers/invite.js';
 import { signRecord, type MemberRecord } from '../src/peers/records.js';
@@ -130,16 +130,19 @@ describe('a device that let this one in, held back (0670)', () => {
     const setHeldBack = vi.fn(async () => undefined);
     // Its rooms told of the device let go of, so they send it what they hold (0670: peers.ts, rooms.connected).
     const heldIn = vi.fn();
-    // And said its space keys and pack logs, held from it meanwhile (0778: node.ts, sayKeys).
+    // And said its space keys and pack logs, held from it meanwhile (0778: nodeHistory.ts, sayKeys).
     const sayKeys = vi.fn();
     const welcomer = { key: WELCOMER, accepted: true, closed: false };
+    const links = new Map([[WELCOMER, welcomer]]);
     const n = {
-      held: new Set([WELCOMER]), removedKeys: new Set<string>(), ws: { id: WS },
-      links: new Map([[WELCOMER, welcomer]]),
-      identity: { records: async () => records, removed: async () => removed, setHeldBack },
-      o: { log: () => undefined }, refsMissed, refsUnsaid: new WeakSet(), logUnlessClosing: () => undefined, events: { heldIn }, sayKeys,
+      held: new Set([WELCOMER]), removedKeys: new Set<string>(), links,
+      ctx: {
+        ws: () => ({ id: WS }), links: () => links,
+        identity: { records: async () => records, removed: async () => removed, setHeldBack },
+        log: () => undefined, refsMissed, events: () => ({ heldIn }), sayKeys,
+      },
     };
-    const confirm = (by: unknown) => (PeerNode.prototype as unknown as { confirmHeld(this: unknown, by: unknown): Promise<void> }).confirmHeld.call(n, by);
+    const confirm = (by: unknown) => (NodeMembership.prototype as unknown as { confirmHeld(this: unknown, by: unknown): Promise<void> }).confirmHeld.call(n, by);
     return { n, confirm, refsMissed, setHeldBack, heldIn, sayKeys };
   }
   const peer = (key: string, digest: string) => ({ key, accepted: true, closed: false, remote: 'desk', hello: { workspace: WS, digest } });

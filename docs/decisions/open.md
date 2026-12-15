@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-278 not decided and 391 left for later, in 306 records.
+279 not decided and 391 left for later, in 307 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 87
+- [Sync, history and backups](#sync-history-and-backups): 88
 - [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1497,6 +1497,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0809-edits-kept-on-the-disk-as-they-come.md#not-decided)):
 
 - Whether the page should also keep its copy of an edit until the host says it is written (a `flushed` naming how far the room's edits go), as well as the host's journal: the page cannot tell a room its host writes…
+
+### [0815](0815-partial-clones-list-kept-whole.md) Partial clone's list kept whole
+
+*Not decided* ([Not decided](0815-partial-clones-list-kept-whole.md#not-decided)):
+
+- When letting past versions go stops being experimental (0803's Not decided).
 
 ## Identity, keys and permissions
 

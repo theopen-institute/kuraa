@@ -11,7 +11,7 @@ import type { Admission } from './admission.js';
 import type { Gossip } from './gossip.js';
 import type { Hints, HintsStore } from './hints.js';
 import type { Saying } from './saying.js';
-import type { NodeEvents } from './node.js';
+import type { NodeEvents } from './nodeTypes.js';
 import { MAX_PROOF } from './identity.js';
 import { belongs } from './topics.js';
 import { isVersion, heardNewerProtocol, heardRelease } from './versions.js';
@@ -53,7 +53,7 @@ export interface HearingContext {
   /** What a device does by its kind, and whether it is a server's (access.ts). */
   can(device: string, cap: Capability): boolean;
   isServerDevice(device: string): boolean;
-  /** A link of a device out of the workspace, closed in a moment (node.ts, letGo). */
+  /** A link of a device out of the workspace, closed in a moment (nodeMembership.ts, letGo). */
   letGo(link: PeerLink): void;
   /** What shows this device is in, said to a device that asked (hellos.ts, prove). */
   prove(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void>;
@@ -77,7 +77,7 @@ export interface HearingContext {
   tellPresence(): void;
   /** Tell a device which of this computer's other workspaces it is in (tunnels.ts, sayAlso). */
   sayAlso(link: PeerLink): void;
-  /** Where this device's branches are, told a device let in that missed their moving while it was not (node.ts, refsMissed). */
+  /** Where this device's branches are, told a device let in that missed their moving while it was not (nodeHistory.ts, refsMissed). */
   refsMissed(link: PeerLink): void;
   log(m: string): void;
   logUnlessClosing(e: Error): void;

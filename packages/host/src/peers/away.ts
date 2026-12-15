@@ -14,7 +14,7 @@ export interface AwayContext {
   transports(): Transport[];
   /** Every dial let go of (reach.ts, letGo). */
   letGoDials(): void;
-  /** The devices to meet, the one seen here last first (node.ts, devicesToDial). */
+  /** The devices to meet, the one seen here last first (nodeTransport.ts, devicesToDial). */
   devicesToDial(): Promise<Member[]>;
   /** The devices this one has to meet (identity.ts, devicesToMeet). */
   devicesToMeet(): Promise<Member[]>;

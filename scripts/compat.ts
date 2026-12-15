@@ -359,6 +359,13 @@ function shareUniqueSymbols(work: string): void {
   writeFileSync(join(work, 'symbols.d.ts'), `${shared.join('\n')}\n`);
 }
 
+/**
+ * A kit's tables of its points and of the older majors it serves (`POINTS`, `SERVED`; the editor contract's `POINTS`):
+ * compared as points, through kits.json (each one offered still served), not by their types, whose versions are literal
+ * ('6.4'), so that a point's minor going up is no break (0808). That they are still there is held, as for any export.
+ */
+const POINT_TABLES = new Set(['POINTS', 'SERVED']);
+
 /** What a kit's record serves of a point asked for: its newest, or an older major (0434 §2). */
 const servedIn = (record: KitsRecord, point: string, version: string): boolean =>
   Object.values(record).some((k) => servedBy(k.points[point], k.served[point], version) !== null);
@@ -432,7 +439,7 @@ export function compare(oldDir: string, newDir: string, o: { strict?: boolean; p
           if (d.given) assert(`N${i}.${d.name}${args}`, `O${i}.${d.name}${args}`, 'an old consumer\'s view of it no longer fits (what the host gives: the new type is not assignable to the old)');
           if (d.contributed) assert(`O${i}.${d.name}${args}`, `N${i}.${d.name}${args}`, 'an old provider\'s contribution no longer satisfies it (what components give: the old type is not assignable to the new; a member a provider must give is optional, or a major)');
         }
-        if (d.value && !d.unique) assert(`typeof N${i}.${d.name}`, `typeof O${i}.${d.name}`, 'what an old component calls or reads of it no longer fits (the new is not assignable to the old)');
+        if (d.value && !d.unique && !POINT_TABLES.has(d.name)) assert(`typeof N${i}.${d.name}`, `typeof O${i}.${d.name}`, 'what an old component calls or reads of it no longer fits (the new is not assignable to the old)');
       }
     });
     const check = join(work, 'check.ts');

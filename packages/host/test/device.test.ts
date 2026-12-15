@@ -36,6 +36,16 @@ describe("the device's own state", () => {
     expect(d.isClosed).toBe(true);
   });
 
+  it('holds one tool store per data folder, the device’s own, let go of as it closes', async () => {
+    const [d, other] = [new Device(), new Device()];
+    const data = temp();
+    const store = d.tools.at(data);
+    expect(d.tools.at(data)).toBe(store);
+    expect(other.tools.at(data)).not.toBe(store);
+    await d.close();
+    expect(d.tools.at(data)).not.toBe(store);
+  });
+
   it('is closed by the device’s hubs once they have all stopped', async () => {
     const d = new Device();
     const hubs = new DeviceHub({ data: temp(), device: d, start: () => Promise.reject(new Error('none started')), log: () => undefined });

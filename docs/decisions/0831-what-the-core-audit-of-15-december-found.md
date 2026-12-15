@@ -201,3 +201,9 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
 - R10e: the core's routes still written out (your identity, accounts, pairing, credentials, tools, renders, features,
   outside links, drawings, themes, styles, languages, companions; the hub's and the formats'), declared in
   `@kuraa-writer/core-routes` with `apiTypes.ts`'s types for them; then one error shape (`ApiError`, `RouteError`).
+  *Done in part (worktree-core-routes-2): a workspace's host's routes all declared (tools, renders and drawings, outside
+  links, credentials, themes, styles and languages, features with their slots, components' client halves and
+  companions, pairing, your identity, your account), their types out of `apiTypes.ts` and `shell.ts`, the host's typed
+  by them. Left: the hub's (`hubApi` and its areas, under `/hub/api/`, which `coreRoute` does not take yet), the
+  formats' (a pass-through to a format's own routes, its path's rest and answer the format's, as a feature's own
+  routes are: not a core route as `coreRoute` says one), and then the one error shape.*

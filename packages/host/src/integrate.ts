@@ -193,7 +193,7 @@ export class Integrator {
   async bringInFrom(name: string): Promise<string> {
     const prefix = `refs/remotes/${name}/`;
     const refs = (await this.host.git.refs(prefix)).map((r) => r.name).filter((r) => r !== `${prefix}HEAD`);
-    return this.host.serial(async () => {
+    return this.host.serial(async (turn) => {
       const current = await this.host.branchName();
       let said = '';
       for (const ref of refs) {
@@ -210,7 +210,7 @@ export class Integrator {
           const m = /^([0-9a-f]{32})\/heads\/(.+)$/.exec(ref.slice(at.length));
           if (!m || node.spaceAccess(node.myKey, m[1]!) !== 'read') continue;
           try {
-            await this.host.peers!.asOwnDevice(() => this.host.bringSpace(m[1]!, m[2]!, ref));
+            await this.host.peers!.asOwnDevice(() => this.host.bringSpace(turn, m[1]!, m[2]!, ref));
           } catch (e) {
             this.host.log(`backup ${name}: a space's ${m[2]} not brought in: ${(e as Error).message}`);
           }

@@ -28,7 +28,7 @@ import { HttpError, NotAllowed } from './base/errors.js';
 import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type Route as RouteOf } from './http-core.js';
-import { BACKUPS, FILES, HISTORY, RUNS, WORKSPACE, type CommitInfo, type ComponentsInfo, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
+import { ACCESS, BACKUPS, FILES, HISTORY, RUNS, WORKSPACE, type CommitInfo, type ComponentsInfo, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
 import type { Backups } from '@kuraa-writer/page-kit';
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
@@ -814,123 +814,121 @@ const peerRoutes: Route[] = [
   }),
 
   // Who may change what (0066): a file's access; rules and groups.
-  route('GET', '/api/access', async ({ host, res, q }) => {
-    const { path } = query(PathIn, q);
-    send(res, 200, host.peers ? await host.peers.access(path) : { canWrite: true, rule: null, admin: false, you: null, readers: null, notKept: [] });
+  served(ACCESS.file, async ({ host, query }) => {
+    const { path } = query(PathIn);
+    return host.peers ? await host.peers.access(path) : { canWrite: true, rule: null, admin: false, you: null, readers: null, notKept: [] };
   }),
   // Whether this person may make a file in a folder ('' the top), by the rules that hold there (0508): ＋ offered or not.
-  route('GET', '/api/access/make', async ({ host, res, q }) => {
+  served(ACCESS.mayMake, async ({ host, q }) => {
     const folder = (q.get('folder') ?? '').replace(/^\/+|\/+$/g, '');
-    send(res, 200, { may: host.peers ? await host.peers.mayMake(folder) : true });
+    return { may: host.peers ? await host.peers.mayMake(folder) : true };
   }),
   // A file's or folder's permissions (0069): who may change it, who reads it (a folder's: what is made in it).
-  route('GET', '/api/permissions', async ({ host, res, q }) => {
+  served(ACCESS.permissions, async ({ host, query }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Permissions are for a workspace shared with other devices');
-    const raw = query(RulePathIn, q).path;
+    const raw = query(RulePathIn).path;
     const path = raw === '' || raw === '/' ? '' : raw.endsWith('/') ? `${host.relPath(raw.slice(0, -1))}/` : host.relPath(raw);
-    send(res, 200, await peers.permissions(path));
+    return peers.permissions(path);
   }),
-  route('POST', '/api/permissions', async ({ host, req, res }) => {
+  served(ACCESS.setPermissions, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Permissions are for a workspace shared with other devices');
     // Who may change it and who reads it: each a list, null for everyone, or left as it is if not said.
     const list = whom('Name people, groups or admins').nullable().optional();
-    const b = await readChecked(req, body({ path: rulePath, write: list, read: list }));
+    const b = await read(body({ path: rulePath, write: list, read: list }));
     const raw = b.path;
     const path = raw === '' || raw === '/' ? '' : raw.endsWith('/') ? `${host.relPath(raw.slice(0, -1))}/` : host.relPath(raw);
     const change = { write: b.write, read: b.read };
     await allowed(() => peers.setPermissions(path, change));
-    send(res, 200, await peers.permissions(path));
+    return peers.permissions(path);
   }),
   // Who reads a file (0066): everyone in the workspace (null), or an audience; it moves to that audience's space.
-  route('POST', '/api/audience', async ({ host, req, res }) => {
+  served(ACCESS.audience, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
-    const b = await readChecked(req, body({ path: given('path'), audience: whom('An audience is a list of people, groups or admins, or null for everyone').nullable() }));
+    const b = await read(body({ path: given('path'), audience: whom('An audience is a list of people, groups or admins, or null for everyone').nullable() }));
     const path = host.relPath(b.path);
     const audience = b.audience;
     await allowed(() => peers.setAudience(path, audience));
-    send(res, 200, await peers.access(path));
+    return peers.access(path);
   }),
   // A reader's yes to whom a file's audience now names (0073, step 2b), where someone who did not read it added them.
-  route('POST', '/api/audience/agree', async ({ host, req, res }) => {
+  served(ACCESS.agree, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
-    const path = host.relPath((await readChecked(req, body({ path: given('path') }))).path);
+    const path = host.relPath((await read(body({ path: given('path') }))).path);
     await allowed(() => peers.agreeToReaders(path));
-    send(res, 200, await peers.access(path));
+    return peers.access(path);
   }),
   // A reader's no to whom a file's audience proposes (0073, step 5): the audience agreed to said again.
-  route('POST', '/api/audience/decline', async ({ host, req, res }) => {
+  served(ACCESS.decline, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
-    const path = host.relPath((await readChecked(req, body({ path: given('path') }))).path);
+    const path = host.relPath((await read(body({ path: given('path') }))).path);
     await allowed(() => peers.declineReaders(path));
-    send(res, 200, await peers.access(path));
+    return peers.access(path);
   }),
   // Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's word.
-  route('POST', '/api/workspace/owner-reads', async ({ host, req, res }) => {
+  served(ACCESS.ownerReads, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
-    const { on } = await readChecked(req, body({ on: z.boolean() }));
+    const { on } = await read(body({ on: z.boolean() }));
     await allowed(() => peers.ownerReads(on));
-    send(res, 200, { ownerReads: on });
+    return { ownerReads: on };
   }),
   // A file's pages published (0268): listed; published (or one updated, `update`, to the file as it is now); unpublished.
-  route('GET', '/api/publications', async ({ host, res, q }) => {
+  served(ACCESS.publications, async ({ host, query }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
-    send(res, 200, await peers.publications(host.relPath(query(PathIn, q).path)));
+    return peers.publications(host.relPath(query(PathIn).path));
   }),
-  route('POST', '/api/publications', async ({ host, req, res }) => {
+  served(ACCESS.publish, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
-    const b = await readChecked(req, body({ path: given('path'), update: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }).optional() }));
+    const b = await read(body({ path: given('path'), update: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }).optional() }));
     const path = host.relPath(b.path);
-    send(res, 200, await allowed(() => peers.publish(path, b.update)));
+    return allowed(() => peers.publish(path, b.update));
   }),
-  route('DELETE', '/api/publications', async ({ host, res, q }) => {
+  served(ACCESS.unpublish, async ({ host, query }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
-    const { path, id } = query(z.object({ path: z.string({ error: 'Say which file' }), id: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }) }), q);
-    send(res, 200, await allowed(() => peers.unpublish(host.relPath(path), id)));
+    const { path, id } = query(z.object({ path: z.string({ error: 'Say which file' }), id: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }) }));
+    return allowed(() => peers.unpublish(host.relPath(path), id));
   }),
   // What the workspace is made of, counted (0744): its owner's and admins', who can do something about what it shows;
   // anyone's where it has no policy yet (everyone has the same say) or does not sync.
-  route('GET', '/api/health', async ({ host, res }) => {
+  served(ACCESS.health, async ({ host }) => {
     const peers = host.peers;
     const people = peers ? await peers.people() : null;
     if (people?.founded && !people.admin) throw new HttpError(403, 'A workspace’s health is for its owner and admins');
     const id = peers?.node.identity;
-    send(res, 200, await workspaceHealth({
+    return workspaceHealth({
       dir: host.dir,
       repo: host.git,
       peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), order: () => id.baseOrder(), wholeCopies: () => peers.node.wholeCopies() } : null,
-    }));
+    });
   }),
-  route('GET', '/api/rules', async ({ host, res }) => {
-    send(res, 200, host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] });
-  }),
+  served(ACCESS.rules, async ({ host }) => (host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] })),
   // A clash's losing change made again, on purpose, after both (0078): an admin's (as the change needs).
-  route('POST', /^\/api\/clashes\/([0-9a-f]{64})\/redo$/, async ({ host, res, params }) => {
+  served(ACCESS.redo, async ({ host, params }) => {
     const peers = await host.peersForInvites();
-    await allowed(() => peers.redo(params[0]!));
-    send(res, 200, await peers.rules());
+    await allowed(() => peers.redo(params.op));
+    return peers.rules();
   }),
-  route('POST', '/api/rules', async ({ host, req, res }) => {
+  served(ACCESS.setRule, async ({ host, body: read }) => {
     const peers = await host.peersForInvites();
     const rule = 'A rule has a path and whom it names';
-    const { path, by } = await readChecked(req, body({ path: z.string({ error: rule }), by: whom(rule) }));
+    const { path, by } = await read(body({ path: z.string({ error: rule }), by: whom(rule) }));
     await allowed(() => peers.setRule(path, by));
-    send(res, 200, await peers.rules());
+    return peers.rules();
   }),
-  route('POST', /^\/api\/groups\/([a-z0-9][a-z0-9-]{0,39})$/, async ({ host, req, res, params }) => {
+  served(ACCESS.group, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
     // An admin or a member of the group; anything else, out of it.
-    const { who, role } = await readChecked(req, body({ who: given('who'), role: z.enum(['admin', 'member']).nullable().catch(null) }));
-    await allowed(() => peers.setGroupRole(params[0]!, who, role));
-    send(res, 200, await peers.rules());
+    const { who, role } = await read(body({ who: given('who'), role: z.enum(['admin', 'member']).nullable().catch(null) }));
+    await allowed(() => peers.setGroupRole(params.group, who, role));
+    return peers.rules();
   }),
 
   route('POST', '/api/peers/name', async ({ host, req, res }) => {

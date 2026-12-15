@@ -9,7 +9,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.open': "1.0";
     readonly 'platform.menuBar': "1.1";
     readonly 'platform.pick': "1.0";
-    readonly 'platform.popupMenus': "1.2";
+    readonly 'platform.popupMenus': "1.3";
     readonly 'platform.haptics': "1.0";
     readonly 'platform.device': "1.0";
     readonly 'platform.notify': "1.3";
@@ -271,6 +271,13 @@ interface PopupMenuItem {
      * the system's menus can show them so; plain elsewhere. @since platform.popupMenus 1.2
      */
     muted?: boolean;
+    /**
+     * One of the system's own edits (0790: a text's right-click menu), done by the system on what has the focus, as its
+     * Edit menu's Cut, Copy and Paste are: drawn as the system draws that item, its words and keys its own, and when it
+     * is chosen, the menu answers none (the system has done it). A system without them shows the item as any other.
+     * @since platform.popupMenus 1.3
+     */
+    edit?: 'cut' | 'copy' | 'paste';
 }
 /** A menu of the page's, at a point of the page (its CSS pixels from the top left), `null` a line between items. */
 interface PopupMenu {

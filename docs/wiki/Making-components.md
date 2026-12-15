@@ -93,7 +93,7 @@ offers points of its own, provided by its manifest as any component's are, their
 
 | Contribution point | What a contribution is |
 |---|---|
-| `editor.plugins` | What a component does in each open document: ProseMirror plugins, what is shown at the cursor, marks in the margin, the bar beside a selection, its editor commands (and, read only, on a past version); from 1.1, whether a transaction is someone else's, a merge's or Undo's rather than the person's own (`isRemote`), for a plugin that keeps something |
+| `editor.plugins` | What a component does in each open document: ProseMirror plugins, what is shown at the cursor, marks in the margin, what it does with the selection (in the text's right-click menu on a computer, the bar at the foot on a touch screen), its editor commands (and, read only, on a past version); from 1.1, whether a transaction is someone else's, a merge's or Undo's rather than the person's own (`isRemote`), for a plugin that keeps something; from 1.2, a margin mark's own test id (`testid`) |
 | `editor.overTitle`, `editor.underTitle` | A band over a document's title (and what it offers in the row above it), fields under it |
 
 and one service point, `editor.embed` (its types `EmbeddedEditor`, `EmbedOptions`, `TextEditorOptions`,

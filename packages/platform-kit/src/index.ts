@@ -19,7 +19,7 @@ export { POINTS, SERVED } from './points.js';
 export { TRANSLATIONS } from './translate/index.js';
 
 // No version of the platform as a whole (0403): each service is a point with its own (POINTS' `platform.…`), a member
-// added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394), 1.2: its `muted` (0496); notify 1.1: `clear`
+// added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394), 1.2: its `muted` (0496), 1.3: its `edit` (0790); notify 1.1: `clear`
 // (0402), 1.3: `withdraw` (0651); menuBar 1.1: an item's `disabled` (0488); keyStore 1.1: `unlock` (0578), 1.2: `hold`, `make`, `unlockHold` (0743), 1.3: X-Wing keys
 // held and made (0755); speech 1.1:
 // `player` (0695).
@@ -254,6 +254,13 @@ export interface PopupMenuItem {
    * the system's menus can show them so; plain elsewhere. @since platform.popupMenus 1.2
    */
   muted?: boolean;
+  /**
+   * One of the system's own edits (0790: a text's right-click menu), done by the system on what has the focus, as its
+   * Edit menu's Cut, Copy and Paste are: drawn as the system draws that item, its words and keys its own, and when it
+   * is chosen, the menu answers none (the system has done it). A system without them shows the item as any other.
+   * @since platform.popupMenus 1.3
+   */
+  edit?: 'cut' | 'copy' | 'paste';
 }
 
 /** A menu of the page's, at a point of the page (its CSS pixels from the top left), `null` a line between items. */
@@ -786,7 +793,7 @@ const FROM_CALLS: {
   }),
   popupMenus: (call) => ({
     show: async (menu) => {
-      const items = menu.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.disabled ? { disabled: true } : {}), ...(i.checked !== undefined ? { checked: !!i.checked } : {}), ...(typeof i.keys === 'string' && i.keys ? { keys: i.keys } : {}) } : null));
+      const items = menu.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.disabled ? { disabled: true } : {}), ...(i.checked !== undefined ? { checked: !!i.checked } : {}), ...(typeof i.keys === 'string' && i.keys ? { keys: i.keys } : {}), ...(i.edit === 'cut' || i.edit === 'copy' || i.edit === 'paste' ? { edit: i.edit } : {}) } : null));
       const chosen = await call('show', { at: { x: Number(menu.at.x), y: Number(menu.at.y) }, items });
       return typeof chosen === 'string' ? chosen : null;
     },

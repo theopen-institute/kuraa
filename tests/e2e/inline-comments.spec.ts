@@ -45,12 +45,12 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const council = editor.locator('p', { hasText: 'After the flood' });
 
-  // The caret in a paragraph (once the document, reopened as the feature came on, offers it: Inline beside a
-  // selection), then ⌥⇧⌘M: a box to begin the discussion in, in the text, just after that paragraph.
+  // The caret in a paragraph (once the document, reopened as the feature came on, offers it: the ＋ in the margin for a
+  // selection, 0790), then ⌥⇧⌘M: a box to begin the discussion in, in the text, just after that paragraph.
   await council.selectText();
-  await expect(page.getByTestId('annotations-inline')).toBeVisible();
+  await expect(page.getByTestId('comment-new')).toBeVisible();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByTestId('selection-actions')).toHaveCount(0);
+  await expect(page.getByTestId('comment-new')).toHaveCount(0);
   await page.keyboard.press(`${mod}+Alt+Shift+m`);
   const begun = editor.getByTestId('inline-new');
   await expect(begun).toBeVisible();
@@ -86,7 +86,8 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   await expect(first.getByTestId('inline-reply-text')).toHaveValue('');
   await expect.poll(() => annotations(path).length).toBe(2);
 
-  // A passage selected, then Inline beside it: the passage quoted in its thread, after its own paragraph.
+  // A passage selected, then Inline from the text's right-click menu (0790): the passage quoted in its thread, after its
+  // own paragraph.
   const nobody = editor.locator('p', { hasText: 'Nobody came' });
   await nobody.getByText('Nobody came for us.', { exact: false }).evaluate((p) => {
     const t = p.firstChild!;
@@ -97,6 +98,7 @@ test('inline comments: a discussion in the text, after its block, kept beside th
     s.removeAllRanges();
     s.addRange(r);
   });
+  await nobody.click({ button: 'right', position: { x: 12, y: 8 } });
   await page.getByTestId('annotations-inline').click();
   await expect(begun.locator('.comments-inline-quote')).toHaveText('“Nobody came for us.”');
   await expect(editor.locator('.comments-inline-passage')).toHaveText('Nobody came for us.');

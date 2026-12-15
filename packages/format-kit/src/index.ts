@@ -46,6 +46,27 @@ export interface EditorUi {
    * suggestions (a table's). Absent in a browser, which does not say.
    */
   spelling?: Spelling;
+  /**
+   * The text's right-click menu (0790), the editor's, opened at a point of the page (a right-click's, in CSS pixels)
+   * for the selection as it now is, with the format's own items after the editor's (the spelling of the word there,
+   * Cut, Copy and Paste, what components do with the selection): a table's rows and columns. Absent where the editor
+   * has none: the format draws its own menu.
+   * @since kuraa.format 4.10
+   */
+  textMenu?(at: { x: number; y: number }, items: FormatMenuItem[]): void;
+}
+
+/**
+ * An item of the format's in the text's right-click menu (0790: `EditorUi.textMenu`): its words, what it does (none:
+ * shown, not to be chosen now), drawn as a warning, a line before it.
+ * @since kuraa.format 4.10
+ */
+export interface FormatMenuItem {
+  label: string;
+  run?: () => void;
+  danger?: boolean;
+  divided?: boolean;
+  testid?: string;
 }
 
 /** An image to add to the workspace: its file, the name to keep it under, and its description (alt text). */

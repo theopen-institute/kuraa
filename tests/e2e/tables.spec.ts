@@ -42,9 +42,11 @@ test('a typed table is edited with Tab and the right-click menu, and written as 
   await type(' roof');
   await expect(editor.locator('table td').nth(2)).toHaveText('South roof');
 
-  // A column to the right of Bees, then a row above South.
+  // A column to the right of Bees, then a row above South: from the text's right-click menu, the table's items after
+  // its own (0790).
   await editor.locator('table th', { hasText: 'Bees' }).click({ button: 'right' });
-  await expect(page.getByTestId('table-menu')).toBeVisible();
+  await expect(page.getByTestId('context-menu')).toBeVisible();
+  await expect(page.getByTestId('text-menu:paste')).toBeVisible();
   await page.getByTestId('table:column-right').click();
   await type('Year');
   await editor.locator('table td', { hasText: 'South roof' }).click({ button: 'right' });

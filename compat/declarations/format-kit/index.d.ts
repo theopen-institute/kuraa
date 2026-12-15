@@ -71,7 +71,7 @@ declare const iconValue: (icon: DocumentIcon) => string;
 type PointVersion = `${number}.${number}`;
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.9";
+    readonly 'kuraa.format': "4.10";
     readonly 'kuraa.block': "1.2";
 }>;
 /**
@@ -250,6 +250,29 @@ interface EditorUi {
      * suggestions (a table's). Absent in a browser, which does not say.
      */
     spelling?: Spelling;
+    /**
+     * The text's right-click menu (0790), the editor's, opened at a point of the page (a right-click's, in CSS pixels)
+     * for the selection as it now is, with the format's own items after the editor's (the spelling of the word there,
+     * Cut, Copy and Paste, what components do with the selection): a table's rows and columns. Absent where the editor
+     * has none: the format draws its own menu.
+     * @since kuraa.format 4.10
+     */
+    textMenu?(at: {
+        x: number;
+        y: number;
+    }, items: FormatMenuItem[]): void;
+}
+/**
+ * An item of the format's in the text's right-click menu (0790: `EditorUi.textMenu`): its words, what it does (none:
+ * shown, not to be chosen now), drawn as a warning, a line before it.
+ * @since kuraa.format 4.10
+ */
+interface FormatMenuItem {
+    label: string;
+    run?: () => void;
+    danger?: boolean;
+    divided?: boolean;
+    testid?: string;
 }
 /** An image to add to the workspace: its file, the name to keep it under, and its description (alt text). */
 interface ImageToAdd {
@@ -668,4 +691,4 @@ declare function defineFormat<F extends Format>(format: F): F;
 declare function isFormat(v: unknown): v is Format;
 
 export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, DOC_SCHEME, FORMAT_API_MINOR, FORMAT_API_VERSION, FormatType, ICON_FIELD, POINTS, SERVED, TRANSLATIONS, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, iconValue, isBlockRenderer, isFormat, serviceToken, untitledName, versionParts };
-export type { Acknowledgment, AcknowledgmentGroup, BlockDrawing, BlockEditOptions, BlockEditing, BlockRenderOptions, BlockRenderer, DocumentIcon, EditorUi, FilePlaces, FileSelection, Format, FormatPage, FormatPageContext, FormatView, FormatViewContext, HeaderForm, HeaderFormContext, HighlightLanguage, HighlightStream, ImageToAdd, OpenDocumentHeader, PageLayer, PassageMark, PointVersion, ServiceOffer, ServiceToken, Spelling, WorkspaceFiles };
+export type { Acknowledgment, AcknowledgmentGroup, BlockDrawing, BlockEditOptions, BlockEditing, BlockRenderOptions, BlockRenderer, DocumentIcon, EditorUi, FilePlaces, FileSelection, Format, FormatMenuItem, FormatPage, FormatPageContext, FormatView, FormatViewContext, HeaderForm, HeaderFormContext, HighlightLanguage, HighlightStream, ImageToAdd, OpenDocumentHeader, PageLayer, PassageMark, PointVersion, ServiceOffer, ServiceToken, Spelling, WorkspaceFiles };

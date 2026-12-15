@@ -36,7 +36,7 @@
     "points": {
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.2",
-      "kuraa.page.window": "1.0",
+      "kuraa.page.window": "1.1",
       "kuraa.drag": "1.0",
       "shell.surfaces": "2.5",
       "editor.footer": "1.0",
@@ -112,7 +112,7 @@
       "platform.open": "1.0",
       "platform.menuBar": "1.1",
       "platform.pick": "1.0",
-      "platform.popupMenus": "1.2",
+      "platform.popupMenus": "1.3",
       "platform.haptics": "1.0",
       "platform.device": "1.0",
       "platform.notify": "1.3",
@@ -134,7 +134,7 @@
   },
   "format-kit": {
     "points": {
-      "kuraa.format": "4.9",
+      "kuraa.format": "4.10",
       "kuraa.block": "1.2"
     },
     "served": {}

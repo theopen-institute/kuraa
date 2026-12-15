@@ -19,7 +19,7 @@
 // with its title, icon and conflicts ahead of the host. Who may change the document is its room's (`mayChange`).
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { documentIcon, iconValue, ICON_FIELD, sourceMapOf } from '@kuraa-writer/format-kit';
-import { KURAA_BLOCKS, KURAA_CODE, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room } from '@kuraa-writer/page-kit';
+import { KURAA_BLOCKS, KURAA_CODE, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room, type WindowMenuItem } from '@kuraa-writer/page-kit';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
@@ -42,7 +42,7 @@ import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './
 import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { editableChanged } from './nodeviews.js';
-import type { WorkspaceFiles } from '@kuraa-writer/format-kit';
+import type { FormatMenuItem, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import type { EditorContext, FormatBarItem, FormatCommands } from '@kuraa-writer/prosemirror-kit';
 import { makeDocument, placeCursor, typedInto, type PreviewTyped } from './previewTyped.js';
 import { placeholderPlugin } from './placeholder.js';
@@ -59,6 +59,7 @@ import { blackClipboard } from './clipboard.js';
 import { escapeUntaken } from './escape.js';
 import { smartPunctuationOn } from './smartPunctuation.js';
 import { formatBarFades } from './barFade.js';
+import { clipboardItems, grouped, onText, spellingItems, takeDomSelection, type TextMenuWords } from './textMenu.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
 
 /** Whether this is a Mac (⌘ rather than Ctrl), for ⌘-click on a link. */
@@ -619,7 +620,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // The device's spell checker, for the format's own menus (a table's), where it has one: asked each time it is wanted.
     const spelling = ctx.platform('spelling') ? { suggest: (word: string) => ctx.platform('spelling')?.suggest(word) ?? null, learn: (word: string) => ctx.platform('spelling')?.learn(word) } : undefined;
     // Images pasted or dropped are added through the window's dialog (0108); questions asked as the window asks them.
-    const ectx = editorContext(type, questions, { history, isRemote: pm.isRemote, language: () => shownLanguage, path, files, services: references ? { [CITING_SERVICE]: references } : {}, notify, spelling, chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p), typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }) });
+    const ectx = editorContext(type, questions, { history, isRemote: pm.isRemote, language: () => shownLanguage, path, files, services: references ? { [CITING_SERVICE]: references } : {}, notify, spelling, textMenu: (at, own) => void openTextMenu(at, own), chooseImages: (images) => ctx.window.chooseImages(images), openFile: (p) => ctx.files.open(p), typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }) });
     commands = fe?.commands?.(ectx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.
     let barItems: FormatBarItem[] = [];
@@ -822,7 +823,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     disposeFiles();
     disposeFeatures();
     margin.value = [];
-    selectionBar.value = null;
+    selectionActions.value = [];
     cancelled = true;
     stopReplaced();
     stopGone();
@@ -1051,8 +1052,9 @@ const documentActions = {
   text: (): string | null => (view.value && !view.value.isDestroyed ? frame.type.serialize(view.value.state.doc) : null),
 };
 
-// What features put beside the text (0082): marks in the margin, at their lines,
-// kept clear of each other, and what can be done with the selection, beside it.
+// What features put beside the text (0082): marks in the margin, at their lines, kept clear of each other. What can be
+// done with the selection is in the text's right-click menu on a computer (0790), in the bar at the foot on a touch
+// screen (0343), no longer in a bar beside it.
 const scroller = useTemplateRef<HTMLDivElement>('scroller');
 const overs = useTemplateRef<HTMLDivElement>('overs');
 /** How to stop the layer over this editor, while it is drawn. */
@@ -1073,14 +1075,27 @@ const marginTags = computed(() => margin.value.some((m) => m.kind === 'tag'));
 function runMark(m: MarginItem, e: MouseEvent) {
   m.run?.(e.currentTarget as HTMLElement);
 }
-const selectionBar = shallowRef<{ top: number; left: number; items: FeatureMenuItem[] } | null>(null);
+/** What features offer with the selection now (0082), for the bar at the foot on a touch screen (0343). */
+const selectionActions = shallowRef<FeatureMenuItem[]>([]);
+/** What features offer with the selection in `v` (none with none selected), each feature's guarded. */
+function selectionActionsIn(v: EditorView): FeatureMenuItem[] {
+  if (v.state.selection.empty) return [];
+  return featureEditors.flatMap((f) => {
+    try {
+      return menuItems(f.id, f.editor.selectionActions?.(v) ?? []);
+    } catch (e) {
+      console.error(`[kuraa] the feature ${f.id} could not say what to do with the selection`, e);
+      return [];
+    }
+  });
+}
 function drawFeatures() {
   const v = view.value;
   const box = scroller.value;
   if (!v || v.isDestroyed || !box || !featureEditors.length || showSource.value) {
     // (Only when there was something: most documents have no feature at work, and type on undisturbed.)
     if (margin.value.length) margin.value = [];
-    if (selectionBar.value) selectionBar.value = null;
+    if (selectionActions.value.length) selectionActions.value = [];
     return;
   }
   const outer = box.getBoundingClientRect();
@@ -1109,23 +1124,11 @@ function drawFeatures() {
   const least = coarse.value ? 44 : MARK_WIDTH;
   const room = Math.max(least, right - left - 12);
   margin.value = marginLayout(items).map((m) => ({ ...m, left: Math.max(0, Math.min(left, right - (m.kind === 'tag' ? room : least))), room }));
-  const sel = v.state.selection;
   // (A document you may not change, too: what is yours to say about it, features offer where they have your state.) Only while
   // the editor has the focus: typing elsewhere (a feature's panel), the selection stays, but what to do with it is done.
-  const actions = sel.empty || !v.hasFocus() ? [] : featureEditors.flatMap((f) => {
-    try {
-      return menuItems(f.id, f.editor.selectionActions?.(v) ?? []);
-    } catch (e) {
-      console.error(`[kuraa] the feature ${f.id} could not say what to do with the selection`, e);
-      return [];
-    }
-  });
-  if (!actions.length) {
-    selectionBar.value = null;
-    return;
-  }
-  const end = v.coordsAtPos(sel.to);
-  selectionBar.value = { top: at(end.bottom) + 6, left: Math.max(8, end.left - outer.left + box.scrollLeft - 12), items: actions };
+  // Asked only on a touch screen, whose bar at the foot shows them; a computer's menu asks as it opens.
+  const actions = coarse.value && v.hasFocus() ? selectionActionsIn(v) : [];
+  if (actions.length || selectionActions.value.length) selectionActions.value = actions;
 }
 watch([tick, featureTick, focusTick, view, () => showSource.value], drawFeatures, { flush: 'post' });
 
@@ -1142,6 +1145,16 @@ const barShown = computed(() => {
   const v = view.value;
   if (props.embedded && !paneFoot.value) return false;
   return coarse.value && touchedText.value && !!bar.value && !!v && !v.isDestroyed && !readOnly.value && !showSource.value && v.hasFocus();
+});
+/**
+ * The bar at the foot with only what features offer with the selection (0790), on a touch screen where the formatting
+ * bar is not there (a document read only, which you may still comment on): where they were, beside the selection,
+ * before.
+ */
+const actionsShown = computed(() => {
+  void focusTick.value;
+  if (props.embedded && !paneFoot.value) return false;
+  return coarse.value && !barShown.value && selectionActions.value.length > 0 && !showSource.value;
 });
 /**
  * The bar at the foot over the preview (0653, on a touch screen): while the room connects and the preview, touched, is
@@ -1182,7 +1195,7 @@ const topBarShown = computed(() => {
 
 // What a feature shows beside the cursor (0316: the links component's bubble, where the link the cursor is in goes,
 // with Open and Edit): the first to offer, only while the editor has the focus and the document may be changed.
-const atCursor = shallowRef<(FeatureAtCursor & { top: number; left: number; above: boolean }) | null>(null);
+const atCursor = shallowRef<(FeatureAtCursor & { top: number; left: number }) | null>(null);
 function drawAtCursor() {
   const v = view.value;
   const box = scroller.value;
@@ -1203,31 +1216,27 @@ function drawAtCursor() {
   }
   const outer = box.getBoundingClientRect();
   const c = v.coordsAtPos(offer.pos);
-  // Over the line where what features offer with the selection is under it (a document's link selected whole); not
-  // where they are in the formatting bar (0343).
-  const above = !!selectionBar.value && !barShown.value;
   atCursor.value = {
     ...offer,
-    top: (above ? c.top - 6 : c.bottom + 6) - outer.top + box.scrollTop,
+    top: c.bottom + 6 - outer.top + box.scrollTop,
     left: Math.max(8, c.left - outer.left + box.scrollLeft - 12),
-    above,
   };
 }
-watch([tick, featureTick, focusTick, view, () => showSource.value, () => readOnly.value, selectionBar, barShown], drawAtCursor, { flush: 'post' });
+watch([tick, featureTick, focusTick, view, () => showSource.value, () => readOnly.value], drawAtCursor, { flush: 'post' });
 /**
- * What is drawn beside the text (the selection's actions, what is at the cursor) kept inside the pane (0343): placed at
- * the selection's end, it would reach past a narrow pane's edge, and the whole document scroll sideways.
+ * What is drawn beside the text at the cursor kept inside the pane (0343): placed at the cursor, it would reach past a
+ * narrow pane's edge, and the whole document scroll sideways.
  */
 function keepInside() {
   const box = scroller.value;
   if (!box) return;
   const edge = box.clientWidth + box.scrollLeft - 8;
-  for (const el of box.querySelectorAll<HTMLElement>(':scope > .editor-selection-actions, :scope > .editor-at-cursor')) {
+  for (const el of box.querySelectorAll<HTMLElement>(':scope > .editor-at-cursor')) {
     const over = el.offsetLeft + el.offsetWidth - edge;
     if (over > 0) el.style.left = `${Math.max(box.scrollLeft + 8, el.offsetLeft - over)}px`;
   }
 }
-watch([selectionBar, atCursor, barShown], keepInside, { flush: 'post' });
+watch([atCursor, barShown], keepInside, { flush: 'post' });
 // How the features stand changed (their settings, say): drawn again with it.
 watch(contributed, () => featureTick.value++);
 let resizeObserver: ResizeObserver | null = null;
@@ -1254,6 +1263,46 @@ function menuItems(feature: string, entries: FeatureMenuEntry[]): FeatureMenuIte
     }
     return [{ label: e.label ?? c.label, ...(c.keys ? { keys: c.keys } : {}), ...(e.testid ? { testid: e.testid } : {}), run: () => void runFeatureCommand(feature, c.id) }];
   });
+}
+
+/** The text's right-click menu's words (0790), in the language shown now. */
+const menuWords = (): TextMenuWords => ({ cut: S.menu.cut, copy: S.menu.copy, paste: S.menu.paste, noSuggestions: S.menu.noSuggestions, learn: S.menu.learn });
+/**
+ * The text's right-click menu (0790), at a point of the page, for the selection as it now is: the spelling of the word
+ * there (the device's spell checker, where the page can ask it), Cut, Copy and Paste, what features offer with the
+ * selection, then the format's own (`own`: a table's rows and columns, which asks for it through its editor context).
+ */
+async function openTextMenu(at: { x: number; y: number }, own: FormatMenuItem[] = []): Promise<void> {
+  const v = view.value;
+  if (!v || v.isDestroyed) return;
+  const hit = v.posAtCoords({ left: at.x, top: at.y });
+  const checker = props.ctx.platform('spelling');
+  const spelling = checker ? { suggest: (word: string) => checker.suggest(word), learn: (word: string) => checker.learn(word) } : undefined;
+  const words = menuWords();
+  const spelled = hit ? await spellingItems(v, spelling, hit.pos, words) : [];
+  // (The spell checker answers a moment later in the desktop app: the document may have gone meanwhile.)
+  if (v.isDestroyed || view.value !== v) return;
+  const keysOf: Record<'cut' | 'copy' | 'paste', string> = { cut: 'Mod-x', copy: 'Mod-c', paste: 'Mod-v' };
+  const refused = (edit: 'cut' | 'copy' | 'paste') => props.ctx.notify(S.menu.byKeys(props.ctx.keyLabel(keysOf[edit])), 'info');
+  const actions = selectionActionsIn(v).map((a): WindowMenuItem => ({ label: a.label, run: a.run, ...(a.keys ? { keys: a.keys } : {}), ...(a.disabled ? { disabled: true } : {}), ...(a.title ? { title: a.title } : {}), ...(a.testid ? { testid: a.testid } : {}) }));
+  const format = own.map((i): WindowMenuItem => ({ label: i.label, run: () => i.run?.(), ...(i.run ? {} : { disabled: true }), ...(i.danger ? { danger: true } : {}), ...(i.divided ? { divided: true } : {}), ...(i.testid ? { testid: i.testid } : {}) }));
+  await props.ctx.window.menu(at, grouped([spelled, clipboardItems(v, words, refused), actions, format]));
+}
+/**
+ * A right-click in the text (0790), on a computer: the text's menu, for the selection as the system leaves it (a word
+ * selected on a Mac). Not on a touch screen, whose long press is the system's (it selects); not with ⇧ held, which
+ * gives the browser's own menu (its spelling where the page cannot ask the spell checker, in a browser); not in a part
+ * of the text with a menu of its own (a table's cells, whose format opens this menu with its items: taken already).
+ */
+function onTextMenu(e: MouseEvent) {
+  const v = view.value;
+  if (e.defaultPrevented || e.shiftKey || !v || v.isDestroyed || showSource.value) return;
+  const pointer = 'pointerType' in e ? (e as PointerEvent).pointerType : '';
+  if (pointer === 'touch' || (!pointer && coarse.value)) return;
+  if (!onText(v, e.target)) return;
+  e.preventDefault();
+  takeDomSelection(v);
+  void openTextMenu({ x: e.clientX, y: e.clientY });
 }
 
 /** A feature's state in the open document's room, for its panels (null if it keeps none here). */
@@ -1387,7 +1436,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
     </Teleport>
     <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
     <div v-show="view && !showSource" ref="overs" class="editor-overs" />
-    <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'editor-margin-tags': marginTags, 'editor-margin-marks': margin.length > 0, 'editor-under-bar': topBarShown }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
+    <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'editor-margin-tags': marginTags, 'editor-margin-marks': margin.length > 0, 'editor-under-bar': topBarShown }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown" @contextmenu="onTextMenu">
       <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
       <OverTitle v-if="view && !embedded && !frame.type.lines && frame.type.header?.block" :parts="overParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" :dialog="ctx.window.dialog" />
       <div ref="mount" :class="frame.type.lines ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
@@ -1400,18 +1449,15 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
         :style="m.kind === 'tag' ? { top: `${m.at}px`, left: `${m.left}px`, maxWidth: `${m.room}px`, '--mark-color': m.color ?? 'var(--muted)' } : { top: `${m.at}px`, left: `${m.left}px`, color: m.color }"
         :title="m.title"
         :aria-label="m.title ?? m.label"
-        :data-testid="m.kind === 'tag' ? 'feature-tag' : 'feature-mark'"
+        :data-testid="m.testid ?? (m.kind === 'tag' ? 'feature-tag' : 'feature-mark')"
         @mousedown.stop.prevent
         @mouseenter="m.hover?.(true)"
         @mouseleave="m.hover?.(false)"
         @click="runMark(m, $event)"
       ><svg v-if="m.kind !== 'tag' && m.icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in m.icon.paths" :key="i" :d="d" /></svg><template v-else>{{ m.label }}</template></button>
-      <div v-if="selectionBar && !barShown" class="editor-selection-actions" role="toolbar" :aria-label="S.selection" :style="{ top: `${selectionBar.top}px`, left: `${selectionBar.left}px` }" data-testid="selection-actions" @mousedown.stop.prevent>
-        <button v-for="a in selectionBar.items" :key="a.label" type="button" :data-testid="a.testid" @click="a.run()">{{ a.label }}</button>
-      </div>
       <div
         v-if="atCursor"
-        :class="['editor-at-cursor', { 'editor-at-cursor-above': atCursor.above }]"
+        class="editor-at-cursor"
         role="toolbar"
         :aria-label="atCursor.label"
         :style="{ top: `${atCursor.top}px`, left: `${atCursor.left}px` }"
@@ -1438,7 +1484,10 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
       <FormatBar :view="previewFootBar.view" :items="previewFootBar.items" :undo="nothingToDo" :redo="nothingToDo" :tick="previewTick" :key-label="ctx.keyLabel" />
     </Teleport>
     <Teleport v-if="barShown && view && bar" :to="paneFoot ?? 'body'" :disabled="!embedded">
-      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" :actions="selectionBar?.items ?? []" />
+      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" :actions="selectionActions" />
+    </Teleport>
+    <Teleport v-else-if="actionsShown && view" :to="paneFoot ?? 'body'" :disabled="!embedded">
+      <FormatBar :view="view" :items="[]" :undo="nothingToDo" :redo="nothingToDo" :tick="tick" :key-label="ctx.keyLabel" :actions="selectionActions" actions-only />
     </Teleport>
   </div>
 </template>

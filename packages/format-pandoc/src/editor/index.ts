@@ -284,7 +284,7 @@ export function pandocKeys(schema: Schema, ctx: EditorContext, ext: PandocEditor
     ),
     Backspace: chainCommands(undoInputRule, untask(n.list_item!), liftAtItemStart(n.list_item!), columnBackspace, joinAfterList),
     Delete: columnDelete,
-    ...tableKeys(ctx.ui.askText),
+    ...tableKeys(ctx.ui.askText, ctx.ui.textMenu),
     Tab: chainCommands(tableKeys().Tab!, sinkListItem(n.list_item!)),
     'Shift-Tab': chainCommands(tableKeys()['Shift-Tab']!, liftListItem(n.list_item!)),
     F8: nextConflict,

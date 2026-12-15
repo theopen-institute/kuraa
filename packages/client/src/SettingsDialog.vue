@@ -63,7 +63,7 @@ const switchError = ref<string | null>(null);
 const recoveryOnlyHere = ref(false);
 onMounted(async () => {
   if (!welcome.value || part.value !== 'profile' || props.shell.signedIn || !props.api || !props.hub) return;
-  const [p, here] = await Promise.all([personShellFor(props.api), props.hub.people().catch(() => null)]);
+  const [p, here] = await Promise.all([personShellFor(props.api), props.hub.peopleHere.people().catch(() => null)]);
   person.value = p;
   void p?.get().then((i) => (recoveryOnlyHere.value = i.identity?.recovery === 'here'), () => undefined);
   // Anyone but whoever is in this window: someone signed in beside them too (0479). In a window beside the others'
@@ -91,7 +91,7 @@ async function forget(force: boolean) {
   if (!f || !props.hub) return;
   switchError.value = null;
   try {
-    const refused = await props.hub.forgetPerson(f.person.folder, force);
+    const refused = await props.hub.peopleHere.forgetPerson(f.person.folder, force);
     if (refused) {
       forgetting.value = { person: f.person, onlyHere: refused.onlyHere.map((w) => w.name) };
       return;

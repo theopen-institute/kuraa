@@ -265,13 +265,13 @@ export const shellStrings = {
     delete: 'Delete for everyone',
     restore: 'Put them back',
     which: (paths: string[]) => (paths.length > 12 ? `${paths.slice(0, 12).join('\n')}\n…and ${paths.length - 12} more` : paths.join('\n')),
-  }, 'held deletions'),
+  }, 'heldDeletions'),
 
   /** This device's copy of the history damaged, and not mended (0826). */
   historyDamaged: messages('core', {
     title: 'This computer’s copy of the workspace’s history is damaged.',
     body: 'Kuraa could not mend it from your other devices. Your files are as they were, and your other devices and online copies keep the history whole; keep one of them reachable, and Kuraa tries again each day.',
-  }, 'history damaged'),
+  }, 'historyDamaged'),
 
   /** Many files deleted on another device, put away on this one (0822). */
   deletedElsewhere: messages('core', {
@@ -281,7 +281,7 @@ export const shellStrings = {
     ok: 'OK',
     putBack: 'Put them back for everyone',
     putBackTitle: 'Bring them back as they were before they were deleted, on every device: those you may change',
-  }, 'deleted elsewhere'),
+  }, 'deletedElsewhere'),
 
   menu: messages('core', {
     source: 'Source',

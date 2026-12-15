@@ -38,6 +38,8 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['POST', '/hub/api/people/recovery/saved', 'owner'],
   ['POST', '/hub/api/people/sign-in/preview', 'owner'],
   ['POST', '/hub/api/people/sign-in', 'owner'],
+  ['POST', '/hub/api/recover/find', 'owner'],
+  ['POST', '/hub/api/recover', 'owner'],
   ['POST', '/hub/api/people/forget', 'owner'],
   ['POST', '/hub/api/people/switch', 'owner'],
   ['GET', '/hub/api/people/nothing', 'owner'],
@@ -154,7 +156,7 @@ describe('the hub’s routes', () => {
         reached.add(found!.route);
       }
       // A route added to the table is added here too, with the gate it is meant to have.
-      expect(reached.size).toBe(table.length);
+      expect(table.filter((r) => !reached.has(r)).map((r) => `${r.method} ${String(r.path)}`)).toEqual([]);
     }
   });
 

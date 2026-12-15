@@ -19,7 +19,7 @@
       ]
     },
     "requires": {
-      "kuraa.format": "4.0"
+      "kuraa.format": "4.11"
     },
     "uses": {
       "shown.view": "1.3"

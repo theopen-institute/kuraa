@@ -441,7 +441,8 @@ describe('cutoffs for keys no longer a person’s (0066, step 4)', () => {
     const bo2 = { id: bo1.id, key: bo1.recovery, recovery: next, events: [...bo1.events, rotate(bo1.events, bo1.recovery, next, [hex(laptop)])] };
     await id.takeRecords(eventRecords(ws.id, bo2));
     expect(await id.droppedKeys(bo1.id)).toEqual([hex(stolen)]);
-    expect((await id.cutKeys()).size).toBe(0);
+    // Until a device of Bo's says a cutoff, its past word is all of it (commits: null), and nothing more (0830).
+    expect(await id.cutKeys()).toEqual(new Map([[hex(stolen), { person: bo1.id, commits: null, ops: null, why: 'revoked' }]]));
     const heads = ['cd'.repeat(20)];
     await id.takeRecords([signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(stolen), person: bo1.id, personKey: hex(bo2.key), proof: sign(revokeKeyMessage(hex(stolen)), bo2.key, 'identity'), heads }, bo)]);
     expect(await id.droppedKeys(bo1.id)).toEqual([]);

@@ -367,8 +367,8 @@ export class Host implements HostPorts, HostServed {
   });
   private relay!: Relay;
   runner!: Runner;
-  /** What components fetch when first needed (downloads.ts, 0625), whoever's they are. */
-  readonly downloads = new Downloads((m) => this.log(m));
+  /** What components fetch when first needed (downloads.ts, 0625), whoever's they are, as they stand on the device. */
+  readonly downloads: Downloads;
   private stopDownloads: (() => void) | null = null;
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
@@ -488,6 +488,7 @@ export class Host implements HostPorts, HostServed {
     this.workspace = basename(this.dir);
     this.timings = { ...DEFAULT_TIMINGS, ...options.timings };
     this.device = options.device ?? thisDevice();
+    this.downloads = new Downloads((m) => this.log(m), this.device.downloads);
     this.budget = options.budget ?? new DeviceBudget();
     this.stopBudget = this.budget.onBudget((b) => {
       for (const fn of this.budgetHeard) {
@@ -2242,6 +2243,7 @@ export class Host implements HostPorts, HostServed {
   private featurePort(): import('./features.js').FeaturePort {
     return {
       notes: () => !!this.options.notes,
+      download: (f, id) => this.downloads.given(f, id),
       budget: () => this.budget.budget(),
       onBudget: (fn) => this.onBudget(fn),
       onMemoryLow: (fn) => this.onMemoryLow(fn),

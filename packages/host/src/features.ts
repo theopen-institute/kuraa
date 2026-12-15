@@ -27,7 +27,9 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { givenDownload } from './downloads.js';
+import { thisDevice } from './device.js';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { creditFor } from './committer.js';
@@ -58,6 +60,8 @@ export interface FeaturePort {
   onMemoryLow?(fn: (level: MemoryLevel) => void): () => void;
   /** The person told something while Kuraa is not in front (0391); none said where absent. */
   notice?(n: Notice): void;
+  /** One of a feature's downloads as its part has it (Downloads.given): the host's; the process's device's where absent. */
+  download?(f: { id: string; downloads?: Download[] }, id: string): GivenDownload;
   /** A feature's person part's routes, where it runs here (0298): a workspace part's that could be the same are refused. */
   personRoutes?(id: string): readonly PartRoute[] | undefined;
   /**
@@ -1222,6 +1226,7 @@ export class HostFeatures {
     },
     credential: async (feature, name) => (await this.port.credential?.(feature, name)) ?? null,
     onCredentialsChange: (feature, fn) => this.port.onCredentialsChange?.(feature, fn) ?? (() => undefined),
+    download: (f, id) => this.port.download?.(f, id) ?? givenDownload(f, id, (m) => this.port.log(m), thisDevice().downloads),
   };
 
   /** The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417 §7); null for none. One that throws says nothing. */

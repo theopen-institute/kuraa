@@ -1,10 +1,4 @@
-import { randomBytes } from './crypto.js';
-import { Host, type CloseOptions, type HostOptions } from './host.js';
-import { withComponents } from './component-packages.js';
-import { localUrl } from './http-core.js';
-import { startLibgitThread } from './repositoryThreaded.js';
-import { isNotesWorkspace } from './workspaceFormat.js';
-
+export { startHost, joinWorkspace, copyFromDevice, type KeptHost, type RunningHost } from './host-start.js';
 export { Host, DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
 export { HttpError } from './errors.js';
 export { gitVersion, useGit } from './git.js';
@@ -108,23 +102,6 @@ export { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './peers/bac
 export { openSealed, sign, signer, signHex, SignRefused, useSigner, type Role } from './signer.js';
 export { startSigner } from './signerProgram.js';
 
-/** Whose device joins, where a caller names no one: the keys of the one person this process keeps (PersonKeys, 0719). */
-type KeysOrOne<T extends { keys: import('./peers/person.js').PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };
-const keysOrOne = async <T extends { keys?: import('./peers/person.js').PersonKeys }>(o: T) => {
-  const { PersonKeys, personFile } = await import('./peers/person.js');
-  return { ...o, keys: o.keys ?? new PersonKeys(personFile()) };
-};
-
-/** Join a workspace from an invite link (loads the peer layer, and Hyperswarm with it, only when called). */
-export async function joinWorkspace(o: KeysOrOne<import('./peers/join.js').JoinOptions>) {
-  return (await import('./peers/join.js')).joinWorkspace(await keysOrOne(o));
-}
-
-/** Copy a workspace for another computer of a person in it, from a device of it on this computer (0170: a server device). */
-export async function copyFromDevice(o: KeysOrOne<import('./peers/join.js').CopyOptions>) {
-  return (await import('./peers/join.js')).copyFromDevice(await keysOrOne(o));
-}
-
 /** An invite link bound to one signing key (0698): its key's secret half out, its word for that key in; null where it cannot be. */
 export async function linkBoundTo(code: string, signer: string) {
   return (await import('./peers/invite.js')).boundTo(code, signer);
@@ -133,34 +110,4 @@ export async function linkBoundTo(code: string, signer: string) {
 /** An invite link, read (its workspace, expiry, grant), unchecked: refused if it is not one (0170: joining from a browser). */
 export async function readInviteLink(code: string) {
   return (await import('./peers/invite.js')).decodeLink(code);
-}
-
-/** A host a hub keeps (0497): in the hub's process, handed what is asked of it (`host.answer`, `host.take`), on no port. */
-export interface KeptHost {
-  host: Host;
-  token: string;
-  close(o?: CloseOptions): Promise<void>;
-}
-
-/** A host on a port of its own. */
-export interface RunningHost extends KeptHost {
-  url: string;
-}
-
-type StartOptions = Omit<HostOptions, 'token'> & { token?: string };
-
-/** Start a host on a git working tree: listening, or (`listens: false`) kept by a hub, which hands it its requests. */
-export async function startHost(given: StartOptions & { listens: false }): Promise<KeptHost>;
-export async function startHost(given: StartOptions & { listens?: true }): Promise<RunningHost>;
-export async function startHost(given: StartOptions): Promise<RunningHost | KeptHost> {
-  startLibgitThread();
-  // The components named by package (0196): their features, formats and data, before the host is made.
-  const options = await withComponents(given);
-  const token = options.token ?? randomBytes(18).toString('base64url');
-  // A notes workspace (0601 §2): opened as one, with Markdown alone, whatever this host was given.
-  const notes = options.notes ?? (await isNotesWorkspace(options.dir));
-  const host = new Host({ ...options, token, notes });
-  const address = await host.start();
-  const close = (o?: CloseOptions) => host.close(o);
-  return address ? { host, url: localUrl(address), token, close } : { host, token, close };
 }

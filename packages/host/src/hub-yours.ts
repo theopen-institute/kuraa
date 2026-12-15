@@ -16,7 +16,7 @@ import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './pe
 import { backupSignIn } from './shared-credentials.js';
 import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
 import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, JoinStatus } from './hub.js';
-import type { KeptHost } from './index.js';
+import type { KeptHost } from './host-start.js';
 import type { PeerNode } from './peers/node.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { PersonKeys } from './peers/person.js';

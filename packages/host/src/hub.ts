@@ -81,7 +81,7 @@ import type { SecretPair } from './keys.js';
 import type { JoinProgress, ServersToCopyFrom } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/invite.js';
-import { startHost, joinWorkspace, copyFromDevice, type KeptHost } from './index.js';
+import { startHost, joinWorkspace, copyFromDevice, type KeptHost } from './host-start.js';
 import { RenderPage, renderPagePrograms } from './render-page.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import { loadComponents, loadedIds, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';

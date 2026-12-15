@@ -18,7 +18,7 @@ import type { KeyNaming } from './peers/keyRecords.js';
 import type { Left } from './deviceHub.js';
 import type { Host } from './host.js';
 import type { HubOptions } from './hub.js';
-import type { KeptHost } from './index.js';
+import type { KeptHost } from './host-start.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import type { PersonHere, PersonScope } from './person-scope.js';

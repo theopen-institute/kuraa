@@ -11,7 +11,7 @@ import { deviceLabel, unnamedDevice } from './peers/config.js';
 import type { DeviceBudget } from './budget.js';
 import type { SerialQueue } from './serial.js';
 import type { HubOptions } from './hub.js';
-import type { KeptHost } from './index.js';
+import type { KeptHost } from './host-start.js';
 import type { YouKeeper } from './youStore.js';
 import { letGoListFor, openedListFor, setPastVersionsFetched } from './letGo.js';
 

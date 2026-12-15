@@ -20,7 +20,7 @@ import { readIfThere, writeAtomic } from './files.js';
 import { repositoryAt } from './repositoryAt.js';
 import type { CloseOptions } from './host.js';
 import type { HostTimings } from './host-ports.js';
-import { startHost, type KeptHost } from './index.js';
+import { startHost, type KeptHost } from './host-start.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import { deviceFor, personOf, type PersonKeys } from './peers/person.js';

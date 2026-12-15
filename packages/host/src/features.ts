@@ -123,8 +123,8 @@ export interface FeaturePort {
   create(files: NewFile[], o: { message: string; by?: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   /** A folder's files made these, in one commit (0471, step 4); checked as the feature may before. */
   replaceFolder(folder: string, files: NewFile[], o: { message: string; by: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
-  /** Fields of a document's header set as the core sets them (its room's edits first, the room told); whether anything changed. Call inside serial(). */
-  setHeader(path: string, fields: Record<string, unknown>): Promise<boolean>;
+  /** Fields of a document's header set as the core sets them (its room's edits first, the room told); whether anything changed. */
+  setHeader(turn: Turn, path: string, fields: Record<string, unknown>): Promise<boolean>;
   /** A file or folder renamed or moved as the file tree does it (file-moves.ts, 0465): its commit. */
   renameFile(from: string, to: string, o: { title?: string; message?: string; by: Person | null }): Promise<string | null>;
   /** A file or folder deleted as the file tree does it, undoably (file-moves.ts, 0397, 0465): its commit. */

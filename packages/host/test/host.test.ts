@@ -190,7 +190,7 @@ describe('host', () => {
     // Edits not yet written when the host stops are written as it stops; the next session starts from the file (0077).
     const { generation } = await roomFor('notes.md');
     a.write(insertAt(a.read(), 'The tide', 'Late: '));
-    await until(() => (running.host as unknown as { records: Map<string, { dirty: boolean }> }).records.get('main:notes.md')!.dirty, 5000, 'the edit at the host');
+    await until(() => (running.host as unknown as { desk: { records: Map<string, { dirty: boolean }> } }).desk.records.get('main:notes.md')!.dirty, 5000, 'the edit at the host');
     a.destroy();
     clients.splice(0);
     await running.close();

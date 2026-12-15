@@ -25,7 +25,6 @@ import { TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
-import { RoomCache } from './room-cache.js';
 import { SLOW_MS, serialQueue, whereAsked } from './serial.js';
 import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
@@ -78,14 +77,10 @@ import { OutsideChanges } from './outside.js';
 import { OutsideFiles } from './outside-files.js';
 import { OutsideMoves } from './outside-moves.js';
 import { FollowGit } from './follow-git.js';
-import { Saving } from './saving.js';
-import { RoomOpening } from './room-opening.js';
-import { RoomLife } from './room-life.js';
-import { RoomSessions } from './room-sessions.js';
-import { RoomClosing } from './room-closing.js';
+import { RoomDesk } from './room-desk.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
-import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
+import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js';
 import { RUNS_SERVICE, STANDARD_FORMATS, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
 import { Backups, type BackupStore } from './backups.js';
@@ -337,23 +332,37 @@ export class Host implements HostPorts {
   /** Work brought in, and merges made (integrate.ts): given the host, and these of its own. */
   private readonly integrator: Integrator = new Integrator(this, {
     mergeTypes: () => this.mergeTypes,
-    rooms: () => this.records,
+    rooms: () => this.desk.records,
     checkOutside: (rec) => this.outside.checkOutside(rec),
     makeWayForOwn: (head, next) => this.spaceMoves.makeWayForOwn(head, next),
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
   });
   private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {
-    roomAt: (branch, path) => this.records.at(branch, path),
-    current: (rec) => this.life.current(rec),
-    closeGone: (rec, to) => this.closing.closeGone(rec, to),
+    roomAt: (branch, path) => this.desk.records.at(branch, path),
+    current: (rec) => this.desk.life.current(rec),
+    closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
     checkOutside: (rec) => this.outside.checkOutside(rec),
-    unmarkWritten: (rec) => this.roomCache.unmarkWritten(rec),
+    unmarkWritten: (rec) => this.desk.roomCache.unmarkWritten(rec),
     policyTrailer: () => this.commits.policyTrailer(),
     signRaw: (raw) => this.commits.signRaw(raw),
     commitRemoval: (path, message) => this.commits.commitRemoval(path, message),
   });
-  /** The rooms open, or kept warm, here (room-records.ts). */
-  private readonly records = new RoomTable();
+  /** The rooms open here, and the parts that open, save, share and close them (room-desk.ts). */
+  private readonly desk: RoomDesk = new RoomDesk(this, {
+    closed: () => this.closed,
+    relay: () => this.relay,
+    cacheDir: () => this.cacheDir,
+    broadcast: (rec, message) => this.broadcast(rec, message),
+    widened: (rec) => this.reads.widened(rec),
+    saveBeside: (rec, content) => this.outside.saveBeside(rec, content),
+    applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
+    commits: () => this.commits,
+    gitState: () => this.following.gitState,
+    onBranch: () => this.following.onBranch,
+    setAsideInSpace: (path, space, bytes, by) => this.spaceMoves.setAsideInSpace(path, space, bytes, by),
+    addedBy: (rev, path) => this.spaceMoves.addedBy(rev, path),
+    takenByCommit: (path) => this.integrator.takenByCommit(path),
+  });
   private relay!: Relay;
   runner!: Runner;
   /** What components fetch when first needed (downloads.ts, 0625), whoever's they are. */
@@ -368,8 +377,6 @@ export class Host implements HostPorts {
   /** Every page of the workspace told when its files change, a document open or not (0204). */
   changes: ChangeFeed | null = null;
   private cacheDir = '';
-  /** What the host keeps of its rooms in the room cache for its next start (room-cache.ts). */
-  private readonly roomCache = new RoomCache(() => this.cacheDir);
   /** What a delete took away, held a while so it can be undone (0397), beside the room cache. */
   readonly deleted = new DeletedFiles(() => join(this.cacheDir, '..', 'deleted'), (p) => this.resolvePath(p, { link: 'self' }), (m) => this.log(m));
   /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
@@ -379,112 +386,52 @@ export class Host implements HostPorts {
   /** The workspace's files, as the file list shows them (file-list.ts). */
   /** The files the app makes (file-making.ts). */
   private readonly making = new FileMaking(this);
-  /** Rooms as other devices see them (room-sessions.ts): given the host, and these of its own. */
-  private readonly sessions: RoomSessions = new RoomSessions(this, {
-    rooms: () => this.records,
-    relay: () => this.relay,
-    current: (rec) => this.life.current(rec),
-    scheduleDrop: (rec) => this.life.scheduleDrop(rec),
-    applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
-  });
-  /** Rooms in the relay, from their first client to their session left (room-life.ts): given the host, and these of its own. */
-  private readonly life: RoomLife = new RoomLife(this, {
-    closed: () => this.closed,
-    rooms: () => this.records,
-    relay: () => this.relay,
-    roomCache: () => this.roomCache,
-    writeOwn: (rec, leaving) => this.saving.writeOwn(rec, leaving),
-    saveUnsaved: (rec) => this.saving.saveUnsaved(rec),
-    keepRecord: (rec) => this.opener.keepRecord(rec),
-  });
-  /** Rooms opened (room-opening.ts): given the host, and these of its own. */
-  private readonly opener: RoomOpening = new RoomOpening(this, {
-    relay: () => this.relay,
-    rooms: () => this.records,
-    scheduleDrop: (rec) => this.life.scheduleDrop(rec),
-    roomCache: () => this.roomCache,
-    onBranch: () => this.following.onBranch,
-    applyOutside: (rec, text) => this.outside.applyOutside(rec, text),
-  });
-  /** Rooms saved (saving.ts): given the host, and these of its own. */
-  private readonly saving: Saving = new Saving(this, {
-    closed: () => this.closed,
-    rooms: () => this.records,
-    relay: () => this.relay,
-    current: (rec) => this.life.current(rec),
-    broadcast: (rec, message) => this.broadcast(rec, message),
-    featureView: (rec) => this.life.featureView(rec),
-    parsedOf: (rec, doc) => this.life.parsedOf(rec, doc),
-    widened: (rec) => this.reads.widened(rec),
-    keepAside: (rec, space) => this.closing.keepAside(rec, space),
-    folderGone: (rec) => this.closing.folderGone(rec),
-    movedOutside: (rec) => this.closing.movedOutside(rec),
-    branchGone: (rec, text) => this.closing.branchGone(rec, text),
-    saveBeside: (rec, content) => this.outside.saveBeside(rec, content),
-    applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
-    roomCache: () => this.roomCache,
-    commits: () => this.commits,
-    gitState: () => this.following.gitState,
-  });
   /** Git followed as others move it (follow-git.ts): given the host, and these of its own. */
   private readonly following: FollowGit = new FollowGit(this, {
     closed: () => this.closed,
-    rooms: () => this.records,
+    rooms: () => this.desk.records,
     relay: () => this.relay,
     broadcast: (rec, message) => this.broadcast(rec, message),
     checkOutside: (rec) => this.outside.checkOutside(rec),
-    ensureRecord: (path) => this.opener.ensureRecord(path),
+    ensureRecord: (path) => this.desk.opener.ensureRecord(path),
     commitSpaceOn: (id, branch, paths, message) => this.commits.commitSpaceOn(id, branch, paths, message),
-  });
-  /** Rooms closed for good, their file gone (room-closing.ts): given the host, and these of its own. */
-  private readonly closing: RoomClosing = new RoomClosing(this, {
-    rooms: () => this.records,
-    relay: () => this.relay,
-    current: (rec) => this.life.current(rec),
-    broadcast: (rec, message) => this.broadcast(rec, message),
-    unmarkWritten: (rec) => this.roomCache.unmarkWritten(rec),
-    removeUnsaved: (key) => this.roomCache.removeUnsaved(key),
-    discardUnsaved: (key) => this.roomCache.discardUnsaved(key),
-    setAsideInSpace: (path, space, bytes, by) => this.spaceMoves.setAsideInSpace(path, space, bytes, by),
-    addedBy: (rev, path) => this.spaceMoves.addedBy(rev, path),
-    takenByCommit: (path) => this.integrator.takenByCommit(path),
   });
   /** Files changed outside the app that no room holds, committed (outside-files.ts, 0373). */
   private readonly outsideFiles: OutsideFiles = new OutsideFiles(this, {
     // A room holds the file: its own, or one a feature keeps beside its document (0082). The room commits it.
     held: (path) => {
-      if (this.records.hasPath(path)) return true;
+      if (this.desk.records.hasPath(path)) return true;
       const doc = this.features.documentOf(path);
-      return !!doc && this.records.hasPath(doc);
+      return !!doc && this.desk.records.hasPath(doc);
     },
     // A move made in the file browser, done as the app does one (0800).
     moves: new OutsideMoves(this),
   });
   /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */
   private readonly outside: OutsideChanges = new OutsideChanges(this, {
-    rooms: () => this.records,
+    rooms: () => this.desk.records,
     relay: () => this.relay,
-    current: (rec) => this.life.current(rec),
+    current: (rec) => this.desk.life.current(rec),
     broadcast: (rec, message) => this.broadcast(rec, message),
-    roomHere: (path) => this.opener.roomHere(path),
-    folderGone: (rec) => this.closing.folderGone(rec),
-    movedOutside: (rec) => this.closing.movedOutside(rec),
-    closeGone: (rec, to) => this.closing.closeGone(rec, to),
+    roomHere: (path) => this.desk.opener.roomHere(path),
+    folderGone: (rec) => this.desk.closing.folderGone(rec),
+    movedOutside: (rec) => this.desk.closing.movedOutside(rec),
+    closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
     commitSoon: (path) => this.outsideFiles.soon(path),
   });
   /** Files changed by the app (file-edits.ts): given the host, and these of its own. */
   private readonly edits: FileEdits = new FileEdits(this, {
-    roomHere: (path) => this.opener.roomHere(path),
-    roomAt: (branch, path) => this.records.at(branch, path),
-    current: (rec) => this.life.current(rec),
+    roomHere: (path) => this.desk.opener.roomHere(path),
+    roomAt: (branch, path) => this.desk.records.at(branch, path),
+    current: (rec) => this.desk.life.current(rec),
     applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
     applyDoc: (rec, doc, text) => this.outside.applyDoc(rec, doc, text),
   });
   private readonly files: FileList = new FileList(this, {
     facts: () => this.factsCache,
-    roomAt: (branch, path) => this.records.at(branch, path),
-    current: (rec) => this.life.current(rec),
+    roomAt: (branch, path) => this.desk.records.at(branch, path),
+    current: (rec) => this.desk.life.current(rec),
     notSynced: (path) => this.outsideFiles.notSynced.get(path),
   });
   /** The workspace's other devices, when this host is one of them (see peers/). */
@@ -816,16 +763,16 @@ export class Host implements HostPorts {
           color: oneLine(params.get('color') ?? '') || '#888888',
         };
       },
-      load: (room) => this.life.loadRoom(room),
-      loaded: (room) => this.life.onRoomLoaded(room),
+      load: (room) => this.desk.life.loadRoom(room),
+      loaded: (room) => this.desk.life.onRoomLoaded(room),
       changed: (room, user) => this.onClientChange(room, user),
-      empty: (room) => this.life.onRoomEmpty(room),
+      empty: (room) => this.desk.life.onRoomEmpty(room),
       // A room no one is in here stays open, still in its session, until it is dropped (dropMs).
       keep: (room) => {
-        const rec = this.records.named(room);
+        const rec = this.desk.records.named(room);
         return !!rec && !rec.releasing && !this.closed;
       },
-      unloaded: (room, state) => this.life.onRoomUnloaded(room, state),
+      unloaded: (room, state) => this.desk.life.onRoomUnloaded(room, state),
       request: handler,
       upgrade: (req) => upgradeAllowed(req, this.requests),
       // The workspace's change feed (0204), a WebSocket of its own beside the rooms'.
@@ -835,7 +782,7 @@ export class Host implements HostPorts {
     if (this.options.listens !== false) this.address = await this.relay.listen();
     // What this host's person does in rooms (0082): their own clients' changes, their devices' edits, and their seeding, never a sync's.
     this.relay.onFeatureChange((room, id, person, keys, source) => {
-      const rec = this.records.named(room);
+      const rec = this.desk.records.named(room);
       if (!rec || person !== this.features.person()) return;
       const theirs = source.from !== 'peer' || (!source.sync && this.ownDevice(source.peer));
       const set = rec.mine.get(id) ?? new Set<string>();
@@ -852,7 +799,7 @@ export class Host implements HostPorts {
     // (Nothing edits a server's folders, which are not watched: 0099.)
     let polls = 0;
     this.gitPoll = setInterval(() => {
-      if (this.records.size || (this.options.watchFiles !== false && !this.outside.watcher && ++polls % 10 === 0)) void this.checkGit();
+      if (this.desk.records.size || (this.options.watchFiles !== false && !this.outside.watcher && ++polls % 10 === 0)) void this.checkGit();
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
     if (personFolderOf(this) !== null) {
@@ -874,7 +821,7 @@ export class Host implements HostPorts {
     // Before what rooms wrote is written again: a branch switched while no host ran, its files of spaces made its own.
     if (laidOut !== undefined) await this.serial(() => this.following.followSpacesLaidOutFor(laidOut));
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
-    await this.serial(() => this.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
+    await this.serial(() => this.desk.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
     // What changed outside the app while it was not running (0373): committed as the watcher would have, a moment after.
     if (this.options.watchFiles !== false) this.outsideFiles.soon(null);
     steps.done();
@@ -925,18 +872,18 @@ export class Host implements HostPorts {
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
     await this.serial(async () => {
-      for (const rec of this.records.values()) {
+      for (const rec of this.desk.records.values()) {
         try {
           await this.flushNow(rec);
           await this.commitNow(rec);
           // This person's own, from a room another device leads (0082).
-          if (!leads(rec)) await this.saving.writeOwn(rec);
+          if (!leads(rec)) await this.desk.saving.writeOwn(rec);
         } catch (e) {
           this.log(`could not save ${rec.path} while stopping (kept for next time): ${(e as Error).message}`);
         }
         clearTimers(rec);
-        if (rec.session) this.peerRooms?.left(roomKey(rec), rec.baseCommit, this.sessions.roomVector(rec.room));
-        if (leads(rec)) await this.saving.saveUnsaved(rec).catch(() => undefined);
+        if (rec.session) this.peerRooms?.left(roomKey(rec), rec.baseCommit, this.desk.sessions.roomVector(rec.room));
+        if (leads(rec)) await this.desk.saving.saveUnsaved(rec).catch(() => undefined);
       }
     });
     const savedIn = Date.now() - began;
@@ -964,13 +911,13 @@ export class Host implements HostPorts {
     // What was said to the host after its room was saved (pages are connected until the relay closes): kept for the
     // next start, as edits that could not be written are, and nothing left waiting to write or commit it later.
     await this.serial(async () => {
-      for (const rec of this.records.values()) {
+      for (const rec of this.desk.records.values()) {
         clearTimers(rec);
-        if (rec.dirty && leads(rec)) await this.saving.saveUnsaved(rec).catch(() => undefined);
+        if (rec.dirty && leads(rec)) await this.desk.saving.saveUnsaved(rec).catch(() => undefined);
       }
     }).catch(() => undefined);
     await parts.time('its pages', this.relay.close());
-    for (const rec of this.records.values()) clearTimers(rec);
+    for (const rec of this.desk.records.values()) clearTimers(rec);
     forgetLinkedDocuments(this.workspaceFiles);
     this.git.close();
     await parts.time('letting go of its folder', this.letGoOfFolder?.() ?? Promise.resolve());
@@ -1056,17 +1003,17 @@ export class Host implements HostPorts {
 
   /** The current room for a file, creating it if need be (room-opening.ts). */
   room(path: string, o: { draft?: boolean } = {}): Promise<RoomRecord> {
-    return this.opener.room(path, o);
+    return this.desk.opener.room(path, o);
   }
 
   /** What is typed in a room, said by the relay (room-life.ts). */
   private onClientChange(room: string, user: PresenceUser | null): void {
-    this.life.onClientChange(room, user);
+    this.desk.life.onClientChange(room, user);
   }
 
   /** Rooms open here whose maps for this host's person are not seeded (0082), seeded now from their own files. */
   seedOpenRooms(only?: RoomRecord): Promise<void> {
-    return this.life.seedOpenRooms(only);
+    return this.desk.life.seedOpenRooms(only);
   }
 
   // -------------------------------------------------------------------------
@@ -1136,12 +1083,12 @@ export class Host implements HostPorts {
 
   /** Send a message to everyone with `path` open, on any branch or generation. */
   broadcastPath(path: string, message: RoomMessage): void {
-    for (const rec of this.records.ofPath(path)) this.broadcast(rec, message);
+    for (const rec of this.desk.records.ofPath(path)) this.broadcast(rec, message);
   }
 
   /** Send a message to everyone with any document open. */
   tellOpen(message: RoomMessage): void {
-    for (const rec of this.records.values()) this.broadcast(rec, message);
+    for (const rec of this.desk.records.values()) this.broadcast(rec, message);
   }
 
   /** To everyone with any document open (the runner's packages; tools and downloads, below). */
@@ -1189,7 +1136,7 @@ export class Host implements HostPorts {
     this.changes?.changed(paths);
     if (!o.rooms) return;
     const at = new Date().toISOString();
-    for (const rec of this.records.values()) this.broadcast(rec, { type: 'files-changed', at });
+    for (const rec of this.desk.records.values()) this.broadcast(rec, { type: 'files-changed', at });
   }
 
   // -------------------------------------------------------------------------
@@ -1709,87 +1656,87 @@ export class Host implements HostPorts {
 
   /** A room as other devices know it, by its name here (room-sessions.ts). */
   roomView(name: string): RoomView | undefined {
-    return this.sessions.roomView(name);
+    return this.desk.sessions.roomView(name);
   }
 
   /** Rooms in a session, open here. */
   liveRooms(): RoomView[] {
-    return this.sessions.liveRooms();
+    return this.desk.sessions.liveRooms();
   }
 
   /** The room in a session, open here, with this key among devices, if any. */
   liveRoom(key: string): RoomView | undefined {
-    return this.sessions.liveRoom(key);
+    return this.desk.sessions.liveRoom(key);
   }
 
   /** A room's text as it is now. */
   roomText(name: string): string | undefined {
-    return this.sessions.roomText(name);
+    return this.desk.sessions.roomText(name);
   }
 
   /** The commit a room's text was last based on (where it started, its last commit or a merge brought in). */
   roomBase(name: string): string | null {
-    return this.sessions.roomBase(name);
+    return this.desk.sessions.roomBase(name);
   }
 
   /** Who has edited a room since its last commit. */
   roomContributors(name: string): PresenceUser[] {
-    return this.sessions.roomContributors(name);
+    return this.desk.sessions.roomContributors(name);
   }
 
   /** Credit people who edited a room on another device, for the next commit. */
   addContributors(name: string, users: PresenceUser[]): void {
-    this.sessions.addContributors(name, users);
+    this.desk.sessions.addContributors(name, users);
   }
 
   /** A commit the room holds, as the device that leads its session says (it left, or committed; `at`: its room's state vector then): the next to lead builds on it, once held here too (0246). */
   roomHolds(name: string, commit: string, at: Uint8Array | null = null): void {
-    this.sessions.roomHolds(name, commit, at);
+    this.desk.sessions.roomHolds(name, commit, at);
   }
 
   /** A room's state vector now (null where it is not open), for what other devices are told it held a commit at (0246). */
   roomVector(name: string): Uint8Array | null {
-    return this.sessions.roomVector(name);
+    return this.desk.sessions.roomVector(name);
   }
 
   /** How far a room's edits went in a commit it made here (its last), for the others (0246); null if not known. */
   committedSvOf(name: string, commit: string): Uint8Array | null {
-    return this.sessions.committedSvOf(name, commit);
+    return this.desk.sessions.committedSvOf(name, commit);
   }
 
   /** Whether this device, leading a room, cannot save it now (0246: it hands the lead on). */
   cannotSave(name: string): Promise<boolean> {
-    return this.sessions.cannotSave(name);
+    return this.desk.sessions.cannotSave(name);
   }
 
   /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */
   setSession(name: string, session: string): void {
-    this.sessions.setSession(name, session);
+    this.desk.sessions.setSession(name, session);
   }
 
   /** Whether this device may lead a room's session now changed (peers/rooms.ts): the lead given up, or taken over. */
   leadingChanged(name: string, may: boolean): void {
-    this.sessions.leadingChanged(name, may);
+    this.desk.sessions.leadingChanged(name, may);
   }
 
   /** The room as last committed, if nothing has been written since: the commit, and how far the room's edits went then. */
   committedOf(name: string): Promise<{ commit: string; sv: Uint8Array } | null> {
-    return this.sessions.committedOf(name);
+    return this.desk.sessions.committedOf(name);
   }
 
   /** A named version of a room this device leads, asked for by another device in its session. */
   namedVersion(name: string, message: string): Promise<string | null> {
-    return this.sessions.namedVersion(name, message);
+    return this.desk.sessions.namedVersion(name, message);
   }
 
   /** Write and commit a room now, if this device leads it (one moving to another session: rooms.ts). */
   settleRoom(name: string): Promise<void> {
-    return this.sessions.settleRoom(name);
+    return this.desk.sessions.settleRoom(name);
   }
 
   /** Move a room to another device's session of the file (0077), only while `ready`; else false. */
   switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean): Promise<boolean> {
-    return this.sessions.switchRoom(name, session, state, base, ready);
+    return this.desk.sessions.switchRoom(name, session, state, base, ready);
   }
 
   /**
@@ -1797,7 +1744,7 @@ export class Host implements HostPorts {
    * branch the room is for, and not while git is in the middle of an operation (saving.ts).
    */
   flushNow(rec: RoomRecord, at?: GitState): Promise<void> {
-    return this.saving.flushNow(rec, at);
+    return this.desk.saving.flushNow(rec, at);
   }
 
   /**
@@ -1807,7 +1754,7 @@ export class Host implements HostPorts {
    */
   async writeOpen(path: string): Promise<void> {
     await this.serial(async () => {
-      for (const rec of this.records.values()) {
+      for (const rec of this.desk.records.values()) {
         if (path && rec.path !== path && !rec.path.startsWith(`${path}/`)) continue;
         await this.flushNow(rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));
       }
@@ -1816,28 +1763,28 @@ export class Host implements HostPorts {
 
   /** Write and commit a room; a named version of one another device leads is made there (0077). */
   commitRoom(rec: RoomRecord, message?: string): Promise<string | null> {
-    return this.saving.commitRoom(rec, message);
+    return this.desk.saving.commitRoom(rec, message);
   }
 
   /** Commit the room's file, with each contributor since the last commit as co-author. */
   commitNow(rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
-    return this.saving.commitNow(rec, message, at);
+    return this.desk.saving.commitNow(rec, message, at);
   }
 
   /** A document's room, where it is open here, written and committed now: what another workspace imports is its last commit (0415). Not inside serial(). */
   async commitOpenRoom(path: string): Promise<void> {
-    const rec = this.records.at((await this.branchName()) ?? 'HEAD', path);
+    const rec = this.desk.records.at((await this.branchName()) ?? 'HEAD', path);
     if (rec) await this.commitRoom(rec);
   }
 
   /** Flush and commit every open room: each of them, even if one fails (the first failure is thrown after). */
   commitAll(message?: string): Promise<void> {
-    return this.saving.commitAll(message);
+    return this.desk.saving.commitAll(message);
   }
 
   /** Commit a room after a wait (the usual one, or `ms`). */
   commitSoon(name: string, ms = this.timings.idleCommitMs): void {
-    this.saving.commitSoon(name, ms);
+    this.desk.saving.commitSoon(name, ms);
   }
 
   /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds (file-list.ts). */
@@ -1908,8 +1855,8 @@ export class Host implements HostPorts {
   /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
   async liveTextOf(path: string): Promise<string | undefined> {
     // Most files have no room: answered without asking git which branch is checked out.
-    if (!this.records.hasPath(path)) return undefined;
-    const rec = await this.opener.roomHere(path);
+    if (!this.desk.records.hasPath(path)) return undefined;
+    const rec = await this.desk.opener.roomHere(path);
     return rec ? this.roomText(rec.room) : undefined;
   }
 
@@ -2009,12 +1956,12 @@ export class Host implements HostPorts {
 
   /** Close a file's room and forget its cache (before a rename or delete): saved first, its people told where it went (room-closing.ts). */
   dropRoom(path: string, to: string | null = null): Promise<void> {
-    return this.closing.dropRoom(path, to);
+    return this.desk.closing.dropRoom(path, to);
   }
 
   /** Close the rooms of every open file under a folder (before the folder moves to `to`, or is deleted). */
   dropRoomsUnder(folder: string, to: string | null = null): Promise<void> {
-    return this.closing.dropRoomsUnder(folder, to);
+    return this.desk.closing.dropRoomsUnder(folder, to);
   }
 
   /**
@@ -2028,10 +1975,10 @@ export class Host implements HostPorts {
   private async editedDocuments(): Promise<EditedDocument[]> {
     const branch = await this.branchName();
     const out: EditedDocument[] = [];
-    for (const rec of this.records.values()) {
+    for (const rec of this.desk.records.values()) {
       if (rec.branch !== branch || !rec.contributors.size) continue;
       const before = await this.textAt('HEAD', rec.path);
-      const after = rec.type.serialize(this.life.current(rec), rec.previous);
+      const after = rec.type.serialize(this.desk.life.current(rec), rec.previous);
       if (after === before) continue;
       out.push({ path: rec.path, before, after, people: [...rec.contributors.values()].map((u) => ({ name: u.name, email: u.email })) });
     }
@@ -2042,7 +1989,7 @@ export class Host implements HostPorts {
   private async writeForRender(path: string): Promise<void> {
     // Not while git is busy outside the app: the file may be half-way through it.
     await this.requireWritable();
-    const rec = await this.opener.roomHere(path);
+    const rec = await this.desk.opener.roomHere(path);
     // Written and committed (where this device leads the room), so the commit it is rendered from holds it (0081).
     if (rec) {
       await this.serial(async () => {
@@ -2132,7 +2079,7 @@ export class Host implements HostPorts {
   private memoryShort(level: MemoryLevel): void {
     if (this.closed) return;
     this.log(`memory is ${level === 'critical' ? 'very ' : ''}short on this device: letting go of what can be made again`);
-    this.life.dropIdle();
+    this.desk.life.dropIdle();
     void this.git.letGo?.().catch(() => undefined);
     for (const fn of this.memoryHeard) {
       try {
@@ -2217,9 +2164,9 @@ export class Host implements HostPorts {
         const m: RoomMessage = { type: 'feature', feature, message, path };
         if (path) this.broadcastPath(path, m);
         else if (this.changes) this.changes.feature(feature, message);
-        else for (const rec of this.records.values()) this.broadcast(rec, m);
+        else for (const rec of this.desk.records.values()) this.broadcast(rec, m);
       },
-      roomOpen: (p) => this.records.ofPath(p).some((r) => !!this.relay && this.relay.isOpen(r.room)),
+      roomOpen: (p) => this.desk.records.ofPath(p).some((r) => !!this.relay && this.relay.isOpen(r.room)),
       person: () => this.personId(),
     };
   }
@@ -2243,7 +2190,7 @@ export class Host implements HostPorts {
   }
 
   openRooms(): RoomRecord[] {
-    return [...this.records.values()];
+    return [...this.desk.records.values()];
   }
 }
 

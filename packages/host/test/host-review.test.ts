@@ -92,7 +92,7 @@ describe('what the review of the host found', () => {
   };
   const file = (name = 'notes.md') => readFileSync(join(dir, name), 'utf8');
   /** The host's record of a room (private): to save it now, or to see that an edit reached it. */
-  const record = (path = 'notes.md') => (running.host as unknown as { records: Map<string, Parameters<RunningHost['host']['commitRoom']>[0]> }).records.get(`main:${path}`)!;
+  const record = (path = 'notes.md') => (running.host as unknown as { desk: { records: Map<string, Parameters<RunningHost['host']['commitRoom']>[0]> } }).desk.records.get(`main:${path}`)!;
   const start = async (timings: Partial<HostTimings> = FAST) => {
     running = await startHost({ dir, timings, run: { engines: [] }, log: (m) => logged.push(m) });
   };

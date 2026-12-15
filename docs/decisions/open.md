@@ -2045,7 +2045,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([What is left (as of this record)](0635-the-windows-shared-state-shellstate.md#what-is-left-as-of-this-record)):
 
 - `useDeviceFeatures`: `hubApi`.
-- `useFeatureHost`: `api`, `hubApi`, `hub`, `ready`, `workspace`, `files`, `fileByPath`, `path`, `settings`, `notify`, `person`; `refreshTree` as lambdas.
+- `useFeatureHost`: its options made from the state by `makeFeatureApp` (featureApp.ts, 0831 R9), but `person` (the features' `Person` has its colour always); the runtime itself takes options, as its tests make it…
 - `usePageAlone`: `path`.
 - `useWorkspaceKeys`: `hub`, `chosen`, `ready`.
 - `useYou`: `hubApi`, `hub`, `settings`, `person`.

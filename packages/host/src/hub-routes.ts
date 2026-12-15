@@ -29,13 +29,12 @@ import type { YourServers } from './yourServers.js';
 import type { ServerSettingsChange } from './peers/serverAdd.js';
 import type { PersonHere } from './person-scope.js';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
-import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import type { Across } from './across.js';
 import type { RenderPage } from './render-page.js';
 import type { PutAway } from './putAway.js';
 import type { SettingsView } from './settings.js';
-import type { PastVersions } from './hub-device-settings.js';
-import type { DiskUse } from './diskUse.js';
+import type { DeviceSettings } from './hub-device-settings.js';
+import type { DiskUseReader } from './diskUse.js';
 import type { NewerData } from './base/newerData.js';
 import type { YoursNow } from './yourWorkspaces.js';
 import type { ServerShown } from './yourServers.js';
@@ -103,19 +102,6 @@ export interface HubServed {
   workspacesForServer(serverKey: string): Promise<ServerWorkspace[]>;
   giveWorkspace(serverKey: string, workspace: string, whom: { domains: string[]; emails: string[]; kept: boolean }): Promise<ServerGivenShown[]>;
   ungiveWorkspace(serverKey: string, workspace: string): Promise<ServerGivenShown[]>;
-  deviceName(): Promise<{ name: string; chosen: boolean }>;
-  setDeviceName(given: string): Promise<{ name: string; chosen: boolean }>;
-  saveChoices(): SaveChoices;
-  setSaveChoices(given: unknown): Promise<SaveChoices>;
-  pastVersions(): Promise<PastVersions>;
-  setPastVersions(given: unknown): Promise<PastVersions>;
-  letGoOpened(given: unknown): Promise<PastVersions>;
-  diskUse(): Promise<DiskUse>;
-  scopedFeatures(): FeatureStatus[];
-  deviceFeatures(): Record<string, boolean> | null;
-  setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>>;
-  deviceSlots(): Record<string, string> | null;
-  setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>>;
   settingsView(): Promise<SettingsView>;
   saveSettings(v: unknown): Promise<SettingsView>;
   acknowledgments(): Promise<Acknowledgment[]>;
@@ -123,7 +109,18 @@ export interface HubServed {
   removeComponent(id: string): Promise<SettingsView>;
 }
 
-/** What the routes are given of the hub's own, beyond its public face (Hub.forRoutes). */
+/**
+ * The hub's parts the routes call (0831 R10c), each as the view of it they use: the hub's own collaborators, public on it
+ * (hub.ts's Hub implements it), so that it keeps no method that only hands a request on to one of them.
+ */
+export interface HubParts {
+  /** The device's own settings (hub-device-settings.ts): its name, what it saves, past versions, its features and slots. */
+  readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'deviceSlots' | 'setDeviceSlot'>;
+  /** What the workspaces here take on the disk (0742). */
+  readonly diskReader: Pick<DiskUseReader, 'read'>;
+}
+
+/** What the routes are given of the hub's own, beyond its public face and its parts (Hub.forRoutes). */
 export interface HubOwn {
   mayOwn(): void;
   mayYours(): void;
@@ -156,6 +153,7 @@ export interface HubOwn {
 
 export interface HubContext extends Asked {
   hub: HubServed;
+  parts: HubParts;
   own: HubOwn;
 }
 
@@ -350,34 +348,34 @@ const peopleRoutes: HubRoute[] = [
 const deviceRoutes: HubRoute[] = [
   // This device's name (0332): what it is called in every workspace, the owner's to give.
   // Its name, and the release it runs (null from the repository): shown quietly at the foot of Settings' list.
-  route('GET', '/hub/api/device', 'token', async ({ hub, res }) => send(res, 200, { ...(await hub.deviceName()), release: kuraaVersion() })),
-  route('PUT', '/hub/api/device', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name))),
-  route('GET', '/hub/api/saving', 'token', ({ hub, res }) => send(res, 200, hub.saveChoices())),
+  route('GET', '/hub/api/device', 'token', async ({ parts, res }) => send(res, 200, { ...(await parts.device.deviceName()), release: kuraaVersion() })),
+  route('PUT', '/hub/api/device', 'owner', async ({ parts, req, res }) => send(res, 200, await parts.device.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name))),
+  route('GET', '/hub/api/saving', 'token', ({ parts, res }) => send(res, 200, parts.device.saveChoices())),
   // What the workspaces here take on the disk (0742): the owner's, as their folders are (0047).
-  route('GET', '/hub/api/disk', 'owner', async ({ hub, res }) => send(res, 200, await hub.diskUse())),
-  route('PUT', '/hub/api/saving', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setSaveChoices(await readChecked(req, z.unknown())))),
+  route('GET', '/hub/api/disk', 'owner', async ({ parts, res }) => send(res, 200, await parts.diskReader.read())),
+  route('PUT', '/hub/api/saving', 'owner', async ({ parts, req, res }) => send(res, 200, await parts.device.setSaveChoices(await readChecked(req, z.unknown())))),
   // Past versions of large files (0756): kept here or fetched when opened, the owner's, as the folders are.
-  route('GET', '/hub/api/past-versions', 'owner', async ({ hub, res }) => send(res, 200, await hub.pastVersions())),
-  route('PUT', '/hub/api/past-versions', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setPastVersions(await readChecked(req, z.unknown())))),
-  route('POST', '/hub/api/past-versions/let-go-opened', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.letGoOpened(await readChecked(req, z.unknown())))),
+  route('GET', '/hub/api/past-versions', 'owner', async ({ parts, res }) => send(res, 200, await parts.device.pastVersions())),
+  route('PUT', '/hub/api/past-versions', 'owner', async ({ parts, req, res }) => send(res, 200, await parts.device.setPastVersions(await readChecked(req, z.unknown())))),
+  route('POST', '/hub/api/past-versions/let-go-opened', 'owner', async ({ parts, req, res }) => send(res, 200, await parts.device.letGoOpened(await readChecked(req, z.unknown())))),
   // The features for you and for this device, with no workspace open (0417 §10); this device's choices of its own.
-  route('GET', '/hub/api/features', 'token', ({ hub, res }) => send(res, 200, { features: hub.scopedFeatures() })),
-  route('GET', '/hub/api/device-features', 'token', ({ hub, res }) => {
-    const chosen = hub.deviceFeatures();
+  route('GET', '/hub/api/features', 'token', ({ parts, res }) => send(res, 200, { features: parts.device.scopedFeatures() })),
+  route('GET', '/hub/api/device-features', 'token', ({ parts, res }) => {
+    const chosen = parts.device.deviceFeatures();
     return chosen ? send(res, 200, { features: chosen }) : send(res, 404, { error: 'This host keeps no settings of its own' });
   }),
-  route('PUT', '/hub/api/device-features', 'owner', async ({ hub, req, res }) => {
+  route('PUT', '/hub/api/device-features', 'owner', async ({ parts, req, res }) => {
     const b = await readChecked(req, z.object({ id: z.string().regex(FEATURE_ID), on: z.boolean() }, { error: 'A device’s feature (id) and whether it is on (on)' }));
-    return send(res, 200, { features: await hub.setDeviceFeature(b.id, b.on) });
+    return send(res, 200, { features: await parts.device.setDeviceFeature(b.id, b.on) });
   }),
   // What this device chose for its slots (0417 §7: which navigation, which pop-up menus).
-  route('GET', '/hub/api/device-slots', 'token', ({ hub, res }) => {
-    const chosen = hub.deviceSlots();
+  route('GET', '/hub/api/device-slots', 'token', ({ parts, res }) => {
+    const chosen = parts.device.deviceSlots();
     return chosen ? send(res, 200, { slots: chosen }) : send(res, 404, { error: 'This host keeps no settings of its own' });
   }),
-  route('PUT', '/hub/api/device-slots', 'owner', async ({ hub, req, res }) => {
+  route('PUT', '/hub/api/device-slots', 'owner', async ({ parts, req, res }) => {
     const b = await readChecked(req, z.object({ slot: z.string().max(40), chosen: z.string().min(1).max(200).nullable() }, { error: 'A device’s slot (slot) and what is chosen for it (chosen), or null for Kuraa’s own' }));
-    return send(res, 200, { slots: await hub.setDeviceSlot(b.slot, b.chosen) });
+    return send(res, 200, { slots: await parts.device.setDeviceSlot(b.slot, b.chosen) });
   }),
 ];
 
@@ -813,12 +811,12 @@ export const HUB_OPEN: readonly OpenPath<HubAsked>[] = [
 ];
 
 /** Every request to the hub: its API, a workspace's (passed to its host), your identity's, and the app's own files. */
-export async function hubRequest(hub: HubServed, own: HubOwn, req: IncomingMessage, res: ServerResponse): Promise<void> {
+export async function hubRequest(hub: HubServed, parts: HubParts, own: HubOwn, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = requestUrl(req);
   if (!url) return send(res, 400, { error: 'Bad request' });
   const w = /^\/w\/([a-z0-9-]+)(\/.*)?$/.exec(url.pathname);
   if (!hostAllowed(req, own.gate())) return refuseHost(res);
-  const c = { hub, own, req, res, url, q: url.searchParams };
+  const c = { hub, parts, own, req, res, url, q: url.searchParams };
   try {
     // A server is headless (0099): its own few routes, with the access code, and nothing else.
     if (hub.o.server) {

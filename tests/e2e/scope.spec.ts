@@ -68,7 +68,7 @@ test('Settings › Host: its features this device runs, each with its settings h
     // Kept by the hub, for its notices too.
     const kept = async () => (await (await fetch(`${hub.url}/hub/api/device-features`, { headers: { authorization: `Bearer ${hub.token}` } })).json()) as { features: Record<string, boolean> };
     await expect.poll(kept).toEqual({ features: { notifications: false } });
-    expect(hub.hub.deviceFeatureOn('notifications')).toBe(false);
+    expect(hub.hub.device.deviceFeatureOn('notifications')).toBe(false);
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     await openSettings(page);

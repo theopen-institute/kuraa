@@ -12,6 +12,7 @@ import { callRoute, COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, route,
 const PING = defineRoute({ method: 'GET', path: 'ping', reply: { '~standard': { version: 1, vendor: 'test', validate: (value: unknown) => ({ value: value as string }) } } });
 import { manifestOf } from './manifest-of.js';
 import { HostFeatures, type FeaturePort } from '../src/features.js';
+import { readPlainBytes } from '../src/feature-disk.js';
 
 const ME = 'a'.repeat(64);
 const dirs: string[] = [];
@@ -35,6 +36,7 @@ function setUp(features: HostFeature[], given: readonly unknown[] = []) {
     requireWritable: async () => undefined,
     ensureFormat: async () => undefined,
     resolvePath: (p: string) => join(dir, p),
+    readPlainPath: (p: string, maxBytes?: number) => readPlainBytes(join(dir, p), maxBytes),
     writeAtomic: async (abs: string, text: string) => writeFileSync(abs, text),
     commitPaths: async (_paths: string[], message: string) => {
       commits.push(message);

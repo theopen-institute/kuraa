@@ -8,7 +8,7 @@
 // theirs, they stay here.
 
 import { lstatSync } from 'node:fs';
-import { readFile, readdir, rm, rmdir } from 'node:fs/promises';
+import { readdir, rm, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/feature-kit';
 import { filesFolderOf, isAppPath } from '@kuraa-writer/kernel';
@@ -167,7 +167,7 @@ async function carry(from: Host, to: Host, planned: Planned, names: { from: stri
     let size = 0;
     const files: { path: string; bytes: Uint8Array }[] = [];
     for (const p of carried) {
-      const bytes = await readFile(from.resolvePath(p, { link: 'self' }));
+      const bytes = await from.readPathBytes(p);
       size += bytes.length;
       if (size > MAX_MOVE_BYTES) throw new HttpError(413, `That is more than ${MAX_MOVE_BYTES / 1024 / 1024} MB to move at once: move what is in it a part at a time`);
       files.push({ path: target(p), bytes });

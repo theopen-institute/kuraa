@@ -10,7 +10,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { hashing, randomBytes, sameSecret } from './crypto.js';
 import { constants, existsSync, lstatSync, readFileSync, statSync } from 'node:fs';
-import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import sirv from 'sirv';
 import type { ChunkRef } from '@kuraa-writer/run-kit';
@@ -491,17 +491,17 @@ const fileRoutes: Route[] = [
 
   route('GET', '/api/files', async ({ host, res, q }) => {
     const path = host.relPath(query(PathIn, q).path);
-    const abs = host.resolvePath(path);
     // A read that may find nothing (a workspace's bibliography, not made yet): `if-any=1` has none answered as nothing
     // there (204), not as a failure, which a page's console shows as an error each time it reads.
     const none = () => {
       if (q.get('if-any') === '1') return void send204(res);
       throw new HttpError(404, 'No such file');
     };
-    // Opened refusing a link, then read from what was opened: a link put there since it was checked is not followed (0037).
+    // Opened refusing a link, then read from what was opened: a link put anywhere in its path since it was checked is
+    // not followed (0037, 0792 F6).
     let fh;
     try {
-      fh = await open(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+      fh = await host.openPath(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
       if (code === 'ELOOP') throw new HttpError(403, `${path} is a link to somewhere else: the app does not open or follow links`);

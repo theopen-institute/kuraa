@@ -40,7 +40,7 @@ import { coreKnows, coreWritten } from './workspaceFormat.js';
 import { type NetworkRule } from './network.js';
 import { checkFeatures, knownFeatures, type KnownFeature } from './feature-shape.js';
 import { nameMatches } from './feature-paths.js';
-import { keptFormatFile, readPlain } from './feature-disk.js';
+import { keptFormatFile, readPlain, utf8OrNull } from './feature-disk.js';
 import { contextFor } from './workspace-context.js';
 import { SLOT_WORDS, entriesOf, isObject, readRaw, readRecorded, type Entry } from './workspace-choices.js';
 import { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
@@ -77,6 +77,8 @@ export interface FeaturePort {
   /** `.kuraa/format.json` made to require what the features on now write (0208). Inside serial(). */
   ensureFormat(): Promise<void>;
   resolvePath(path: string): string;
+  /** A workspace file's bytes where it is a plain file no larger than `maxBytes`, never through a link put in its path since it was checked (0792 F6); else null. */
+  readPlainPath(path: string, maxBytes?: number): Promise<Buffer | null>;
   writeAtomic(abs: string, text: string): Promise<void>;
   commitPaths(paths: string[], message: string, coAuthors?: Person[]): Promise<string | null>;
   commitIntoSpace(id: string, paths: string[], message: string): Promise<string | null>;
@@ -913,7 +915,7 @@ export class HostFeatures {
     const companions = new Map<string, string | null>();
     for (const f of features) {
       const c = ownFile(path, f.room!.companion, person, f.room!.extension);
-      companions.set(f.id, kept && c in kept ? kept[c]! : await readPlain(this.port.resolvePath(c)));
+      companions.set(f.id, kept && c in kept ? kept[c]! : utf8OrNull(await this.port.readPlainPath(c)));
     }
     return (type, doc, parsed) => {
       const sourceMap = sourceMapOf(type, doc, parsed);
@@ -987,7 +989,7 @@ export class HostFeatures {
     for (const f of this.roomFeatures()) {
       if (!mine.get(f.id)?.size || this.documentOf(path)) continue;
       const c = ownFile(path, f.room!.companion, person, f.room!.extension);
-      current.set(c, await readPlain(this.port.resolvePath(c)));
+      current.set(c, utf8OrNull(await this.port.readPlainPath(c)));
     }
     for (const [c, { text }] of this.companionTexts(path, type, doc, parsed, view, current, mine)) {
       const before = current.get(c) ?? null;

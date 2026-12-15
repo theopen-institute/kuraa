@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 62 records, 1 replaced
 - [Formats and files](#formats-and-files): 40 records
 - [Reading and research](#reading-and-research): 62 records
-- [The window](#the-window): 170 records, 4 replaced
+- [The window](#the-window): 171 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 16 records
 - [Sync, history and backups](#sync-history-and-backups): 111 records, 1 replaced
@@ -389,7 +389,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0555](0555-the-theme-editor-in-three-sections.md) | The theme editor in three sections | done |
 | [0556](0556-a-font-chosen-for-nothing-kept.md) | A font a theme brings, chosen for nothing, kept | done |
 | [0557](0557-done-says-a-theme-is-not-saved.md) | Done says a theme is not saved | done; changed by [0559](0559-a-theme-too-hard-to-read-kept-as-a-draft.md) |
-| [0558](0558-a-page-for-writing.md) | A page for writing: Literata, sizes from the text, the caret's line kept | done; changed by [0567](0567-kuraa-default-in-recursive-and-literata.md) |
+| [0558](0558-a-page-for-writing.md) | A page for writing: Literata, sizes from the text, the caret's line kept | done; changed by [0567](0567-kuraa-default-in-recursive-and-literata.md), [0820](0820-kuraa-serif.md) |
 | [0559](0559-a-theme-too-hard-to-read-kept-as-a-draft.md) | A theme too hard to read kept as a draft | done |
 | [0560](0560-the-theme-editor-in-cards.md) | The theme editor in cards; Remove this theme asks | done |
 | [0561](0561-recursive-drafting-mono-and-a-faces-axes.md) | Recursive and Drafting Mono, and a face's axes set by a theme | done |
@@ -423,6 +423,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md) | A folder view kept as the workspaces' list is read again | done |
 | [0787](0787-a-sets-new-document-field-reads-as-an-action.md) | A set's new-document field reads as an action | done |
 | [0796](0796-each-thing-once-in-the-palette.md) | Each thing once in the palette | done |
+| [0820](0820-kuraa-serif.md) | Kuraa Serif: a theme of Kuraa's own in a serif | done |
 
 ## Rendering, export and publishing
 

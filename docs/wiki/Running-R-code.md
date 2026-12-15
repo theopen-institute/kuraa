@@ -179,8 +179,8 @@ Recursive's `CASL`, `CRSV` and `MONO`, and a document's weights, `wght`; Kuraa's
 Mono and Drafting Mono, whose axes the theme editor offers as sliders, [0561](../decisions/0561-recursive-drafting-mono-and-a-faces-axes.md)) and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`; one chosen for none
 of them is kept with the theme, not loaded, 0556). It is checked to be
 only that, and legible (its text at least 7:1 on the page, 0558), before it is offered; everyone using the host chooses
-their own in Settings › You › Theme, beside **Kuraa Default** (Recursive, its titles in Literata) and the two that come with it, **Kuraa Sans** (Inter) and
-**Kuraa Draft** (Plex Mono, a typewriter's page), where **Edit…** opens the theme editor (0212): on one of your own, that
+their own in Settings › You › Theme, beside **Kuraa Default** (Recursive, its titles in Literata) and the three that come with it, **Kuraa Sans** (Inter),
+**Kuraa Serif** (Literata, its titles too) and **Kuraa Draft** (Plex Mono, a typewriter's page), where **Edit…** opens the theme editor (0212): on one of your own, that
 theme; on any other, which can't be changed, a theme of your own based on it, kept once you change something. The editor
 shows what the theme changes from the one it is based on, each value put back to that one's by **Reset** and all at once
 by **Reset all**; **Based on** takes another, your changes kept and the rest from it. The base is kept beside the theme,

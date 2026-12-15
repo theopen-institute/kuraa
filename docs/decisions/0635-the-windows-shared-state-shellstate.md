@@ -4,6 +4,10 @@ area: components
 ---
 # 0635 · The window's shared state, `ShellState`, taken by composables one at a time
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0831](0831-what-the-core-audit-of-15-december-found.md).
+<!-- /made -->
+
 > Begins what [0613](0613-what-the-core-review-of-10-december-found.md) §5 left of `App.vue` ("the one `ShellState`
 > provided at the root"), the simpler way the owner chose: the state and its rule now, the four composables that needed
 > each other switched to it, the rest one at a time after it. Carries on the split of App.vue into composables (0613 §2–§5,

@@ -49,7 +49,7 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
   every later one unread; what a carrier sees said in the wiki.*
   - **F2.** `xwing-1`'s associated data is the constant `kuraa-xwing-1` (`signerCore.ts:363`): binds neither the
     recipient nor the purpose. A sealing that binds both, the old one read until no device needs it (a TRANSITION).
-    *Done (sealed-audit): [0799](0799-sealed-to-a-device-for-what-it-is.md).*
+    *Done (sealed-audit): [0802](0802-sealed-to-a-device-for-what-it-is.md).*
   - **F3.** `spaceKeyring.ts:17`'s head comment says nothing seals with these keys yet: stale, in a file that matters.
     *Done (sealed-audit).*
 - **A4. Server accounts and recovery** (`server/src/accounts.ts`, `vault.ts`, the account flows in `web.ts`,

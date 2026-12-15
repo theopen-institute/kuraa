@@ -70,7 +70,7 @@ export function sign(role: Role, key: SigningKey, message: Buffer | string): Buf
 /** `sign`, as hex: how a signature is kept in a record. */
 export const signHex = (role: Role, key: SigningKey, message: Buffer | string): string => sign(role, key, message).toString('hex');
 
-/** What was sealed to a box key (libsodium's sealed box) or an X-Wing key (`xwing-2`, for `purpose`: 0799), opened by it: null where it does not open. */
+/** What was sealed to a box key (libsodium's sealed box) or an X-Wing key (`xwing-2`, for `purpose`: 0802), opened by it: null where it does not open. */
 export const openSealed = (box: SigningKey, sealed: Buffer, purpose: OpenedFor): Buffer | null => backend.open(keyName(box.publicKey.length === XWING_PUBLIC ? 'xwing' : 'box', box), sealed, purpose);
 
 /** A space's epoch key as the host knows it: the epoch's name alone, its key held by the signer. */

@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0755, 0743]
 ---
-# 0799 · Sealed to a device for what it is, and to whom
+# 0802 · Sealed to a device for what it is, and to whom
 
 > The architecture review of 15 December ([0792](0792-what-the-architecture-review-of-15-december-found.md), F2):
 > `xwing-1`'s associated data is the constant `kuraa-xwing-1`, binding neither the recipient nor the purpose.
@@ -27,7 +27,7 @@ host at fault could have had every space's key so.
   signers). `open` asks for one of these by name; any other, a lockbox's among them, is refused, not opened. The
   signers' channel's `open` ask carries the purpose as a third field (host, app and server program are released
   together).
-- **Written only as `xwing-2`; `xwing-1` still read** (`// TRANSITION(0799, until 0.33)`), as lockboxes, settings keys
+- **Written only as `xwing-2`; `xwing-1` still read** (`// TRANSITION(0802, until 0.33)`), as lockboxes, settings keys
   and vaults sealed so are kept: what opens as `xwing-1` opens whatever it is asked for. A lockbox says `xwing-2`; one
   saying `xwing-1` is opened, kept and carried as before.
 - **PROTOCOL 29.** A Kuraa from before opens nothing sealed `xwing-2` (a lockbox, your settings key, a vault), and does

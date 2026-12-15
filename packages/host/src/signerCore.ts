@@ -34,7 +34,7 @@ const OWN_KEY: ReadonlySet<string> = new Set(rules.ownKey);
 const SERVER_ADD: Record<Role, string> = rules.serverAdd;
 
 /**
- * What the signer opens and gives the host (`open`), by what it was sealed for (0799): your settings key, a server
+ * What the signer opens and gives the host (`open`), by what it was sealed for (0802): your settings key, a server
  * device's vault key, a server account's (0709). An epoch's key is never among them: its lockbox is opened into the
  * signer alone (lockboxOpen).
  */
@@ -46,7 +46,7 @@ export function openRefusal(purpose: string): string | null {
   return OPENS.has(purpose) ? null : `nothing sealed for ${purpose ? `"${purpose.slice(0, 40)}"` : 'no purpose'} is opened for the host`;
 }
 
-/** What an epoch's lockbox is sealed for, sealed `xwing-2` (0799): that epoch's key, by its name. */
+/** What an epoch's lockbox is sealed for, sealed `xwing-2` (0802): that epoch's key, by its name. */
 export const lockboxPurpose = (epoch: string): string => `kuraa-lockbox:${epoch}`;
 
 /** An ask the signer will not answer: nothing signed or opened, and said why. */
@@ -168,7 +168,7 @@ export interface SignerBackend {
   sign(role: Role, key: string, message: Buffer): Buffer;
   /**
    * What was sealed to a box key for `purpose`, opened: null where it does not open. To an X-Wing key, sealed `xwing-2`
-   * for that purpose (0799; or `xwing-1`, from before). Refused (SignRefused) for a purpose not among `opens`.
+   * for that purpose (0802; or `xwing-1`, from before). Refused (SignRefused) for a purpose not among `opens`.
    */
   open(box: string, sealed: Buffer, purpose: OpenedFor): Buffer | null;
   /** A new epoch's key for a space, made and held here: its name. */
@@ -177,7 +177,7 @@ export interface SignerBackend {
   epochSealBack(later: string, earlier: string, ad: Buffer): Buffer;
   /** An earlier epoch's key opened from what a later one's sealed (`sealedBack`), held where it is that epoch's. */
   epochOpenBack(later: string, sealedBack: Buffer, ad: Buffer, workspace: string, space: string, earlier: string): boolean;
-  /** An epoch's key sealed for a box key (hex): libsodium's sealed box; for an X-Wing key, `xwing-2`, for that epoch (0799). */
+  /** An epoch's key sealed for a box key (hex): libsodium's sealed box; for an X-Wing key, `xwing-2`, for that epoch (0802). */
   lockboxSeal(epoch: string, forKey: string): Buffer;
   /** An epoch's key opened from a lockbox with a box key, held where it is that epoch's. */
   lockboxOpen(box: string, sealed: Buffer, workspace: string, space: string, epoch: string): boolean;
@@ -368,7 +368,7 @@ export function p256Signer(secret = p256.utils.randomSecretKey()): { publicKey: 
 }
 
 // Sealed to a device against a quantum computer (0755): X-Wing, ML-KEM-768 with X25519 (draft-connolly-cfrg-xwing-kem),
-// so that what is sealed opens only with both. `xwing-2` (0799): X-Wing's ciphertext, then a nonce, then what is sealed,
+// so that what is sealed opens only with both. `xwing-2` (0802): X-Wing's ciphertext, then a nonce, then what is sealed,
 // sealed with XChaCha20-Poly1305 under the secret X-Wing gives both ends, bound (its associated data) to what it is
 // sealed for and to whom: `kuraa-xwing-2`, the purpose, the recipient's X-Wing public key; so what was sealed for one
 // thing (an epoch's lockbox, opened into the signer alone) opens as no other (a settings key, given to the host), nor
@@ -394,7 +394,7 @@ function xwingAd(purpose: string, publicKey: Buffer): Buffer {
   return Buffer.concat([Buffer.from(`kuraa-xwing-2\0${purpose}\0`), publicKey]);
 }
 
-// TRANSITION(0799, until 0.33): `xwing-1`'s associated data, a constant: what was sealed so before 0799 (lockboxes, your
+// TRANSITION(0802, until 0.33): `xwing-1`'s associated data, a constant: what was sealed so before 0802 (lockboxes, your
 // settings key, a server device's vault) is opened still, whatever it is opened for; nothing is sealed so.
 const AD_BEFORE = Buffer.from('kuraa-xwing-1');
 
@@ -434,7 +434,7 @@ export function xwingSeal(publicKey: Buffer, plain: Buffer, purpose: string, dra
 
 /**
  * What was sealed `xwing-2` for `purpose` to `publicKey`, opened with its seed: null where it does not open, or was sealed
- * for another purpose or another key. What was sealed `xwing-1`, before 0799, opened too (TRANSITION, above).
+ * for another purpose or another key. What was sealed `xwing-1`, before 0802, opened too (TRANSITION, above).
  */
 function xwingOpen(seed: Buffer, publicKey: Buffer, sealed: Buffer, purpose: string): Buffer | null {
   if (sealed.length < XWING_OVERHEAD || !purpose || purpose.length > 256 || purpose.includes('\0')) return null;

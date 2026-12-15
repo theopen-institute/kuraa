@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-268 not decided and 390 left for later, in 299 records.
-267 not decided and 391 left for later, in 299 records.
+268 not decided and 391 left for later, in 300 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,10 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 82
-- [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Sync, history and backups](#sync-history-and-backups): 84
-- [Identity, keys and permissions](#identity-keys-and-permissions): 55
+- [Identity, keys and permissions](#identity-keys-and-permissions): 56
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -1688,9 +1685,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The server's own hub: reads the server process's default person file too: a server is no one's device, and holds no key a reader seals to, so nothing is known to depend on it.
 
-### [0799](0799-sealed-to-a-device-for-what-it-is.md) Sealed to a device for what it is, and to whom
+### [0802](0802-sealed-to-a-device-for-what-it-is.md) Sealed to a device for what it is, and to whom
 
-*Not decided* ([Not decided](0799-sealed-to-a-device-for-what-it-is.md#not-decided)):
+*Not decided* ([Not decided](0802-sealed-to-a-device-for-what-it-is.md#not-decided)):
 
 - X25519 sealed boxes bind nothing: libsodium's sealed box has no associated data, so a lockbox sealed to a box key (a device with no X-Wing key named, a backup key) still opens through `open` as a settings key would:…
 

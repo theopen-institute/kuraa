@@ -11,7 +11,7 @@
 //   statement for it names it, or a person's backup key (backupKey.ts), so that a recovery opens their spaces too. It
 //   says how it is sealed (`seal`), so that another way can come beside it without a break; one sealed a way not known
 //   here is kept and passed on, never opened. Against a quantum computer (0755): `xwing-2`, to a device's X-Wing key as
-//   its identity named it, bound to the epoch and the key (0799; `xwing-1`, from before, still opened), the lockbox naming
+//   its identity named it, bound to the epoch and the key (0802; `xwing-1`, from before, still opened), the lockbox naming
 //   the key by a hash of it (lockboxFor: 64 hex digits, as a box key); such lockboxes, and epochs, carriers keep and pass
 //   on too (carriable), where X25519 ones go among readers' devices alone.
 import crypto from 'hypercore-crypto';
@@ -24,10 +24,10 @@ import { makeEpochKey, openBack as openSealedBack, openLockboxWith, sealBack, se
 export const SEAL = 'x25519-sealed-box';
 /**
  * Or to an X-Wing key (0755): its ciphertext, a nonce, XChaCha20-Poly1305 under its secret, bound to the epoch and the
- * key (0799: `xwing-2`; signerCore.ts, xwingSeal).
+ * key (0802: `xwing-2`; signerCore.ts, xwingSeal).
  */
 export { XWING_SEAL };
-// TRANSITION(0799, until 0.33): lockboxes sealed `xwing-1` before 0799 (bound to nothing): opened, kept and carried still.
+// TRANSITION(0802, until 0.33): lockboxes sealed `xwing-1` before 0802 (bound to nothing): opened, kept and carried still.
 const XWING_BEFORE = 'xwing-1';
 
 /** Whether a lockbox says it is sealed to an X-Wing key: `xwing-2`, or `xwing-1` from before. */

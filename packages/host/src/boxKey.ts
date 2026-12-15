@@ -3,7 +3,7 @@
 // key pair and held by the signer, which alone opens what is sealed to them. Your settings key reaches each computer of
 // yours sealed to one of them (settingsKeys.ts), so without the identity's key; a server device's vault key reaches your
 // devices so too (yourServers.ts). Sealing needs only the public half: sealTo, sealToKey (to an X-Wing key `xwing-2`,
-// bound to what it is sealed for: 0799). Out of sealing.ts (0660).
+// bound to what it is sealed for: 0802). Out of sealing.ts (0660).
 import sodium from 'sodium-universal';
 import { dirname, join } from 'node:path';
 import { keyJson, writePrivate, type SecretPair } from './keys.js';
@@ -102,7 +102,7 @@ export function sealTo(boxPublic: Buffer, plain: Buffer): string {
 
 /**
  * `plain` sealed to a key (hex), for `purpose`: a box key, as sealTo (bound to nothing); an X-Wing key (0755), `xwing-2`,
- * bound to `purpose` and the key (signerCore.ts, xwingSeal: 0799); as text either way. Opened by openSealedTo with the
+ * bound to `purpose` and the key (signerCore.ts, xwingSeal: 0802); as text either way. Opened by openSealedTo with the
  * key's own pair, whichever it is, for the same purpose.
  */
 export function sealToKey(key: string, plain: Buffer, purpose: OpenedFor): string {

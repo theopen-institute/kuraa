@@ -100,7 +100,7 @@ pub fn refusal(role: Role, message: &[u8], key: &str) -> Option<String> {
     None
 }
 
-/// Why nothing sealed for `purpose` is opened for the host, or None where it is (0799: signerRoles.json's `opens`, as
+/// Why nothing sealed for `purpose` is opened for the host, or None where it is (0802: signerRoles.json's `opens`, as
 /// signerCore.ts's openRefusal). An epoch's lockbox is opened into the signer alone, never so.
 pub fn open_refusal(purpose: &str) -> Option<String> {
     if rules().opens.contains(purpose) {

@@ -64,12 +64,12 @@ function sealedTo(publicKey: Buffer, plain: Buffer): Buffer {
   return out;
 }
 
-// An X-Wing key (0755), and what was sealed to it `xwing-2` for a purpose (0799), its randomness drawn once and kept.
+// An X-Wing key (0755), and what was sealed to it `xwing-2` for a purpose (0802), its randomness drawn once and kept.
 const xwingSecret = seeded('xwing');
 const xwingPublic = xwingPublicOf(xwingSecret);
 const drawnFor = (label: string) => ({ kem: Buffer.concat([seeded(`${label} kem`), seeded(`${label} kem 2`)]), nonce: seeded(`${label} nonce`, 24) });
 const xwingSealed = (publicKey: Buffer, plain: Buffer, label: string, purpose: string): Buffer => xwingSeal(publicKey, plain, purpose, drawnFor(label));
-// TRANSITION(0799, until 0.33): what was sealed `xwing-1` before 0799 (bound to the constant `kuraa-xwing-1` alone), made
+// TRANSITION(0802, until 0.33): what was sealed `xwing-1` before 0802 (bound to the constant `kuraa-xwing-1` alone), made
 // here, as nothing in the host seals so now: both signers still open it.
 function xwingSealedBefore(publicKey: Buffer, plain: Buffer, label: string): Buffer {
   const { kem, nonce } = drawnFor(label);
@@ -149,7 +149,7 @@ const vectors = {
     { sealed: hex(sealedTo(boxPublic, Buffer.from('a secret, sealed to the box key'))), plain: hex(Buffer.from('a secret, sealed to the box key')) },
     { sealed: hex(sealedTo(seeded('another box'), Buffer.from('sealed to another'))), plain: null },
   ],
-  // Each opened for `purpose` (0799): what was sealed for it, to this key, alone; `xwing-1` from before, for any.
+  // Each opened for `purpose` (0802): what was sealed for it, to this key, alone; `xwing-1` from before, for any.
   xwingOpens: [
     { purpose: 'kuraa-settings-key', sealed: hex(xwingSealed(xwingPublic, Buffer.from('a secret, sealed to the X-Wing key'), 'open', 'kuraa-settings-key')), plain: hex(Buffer.from('a secret, sealed to the X-Wing key')) },
     { purpose: 'kuraa-server-device-vault', sealed: hex(xwingSealed(xwingPublic, Buffer.from('sealed for a settings key'), 'purpose', 'kuraa-settings-key')), plain: null },
@@ -162,7 +162,7 @@ const vectors = {
     later: {
       key: hex(later), id: epochId(later), lockbox: hex(sealedTo(boxPublic, later)),
       xwingLockbox: hex(xwingSealed(xwingPublic, later, 'lockbox', lockboxPurpose(epochId(later)))),
-      // Sealed for another epoch's lockbox: opens as this one's for neither signer (0799).
+      // Sealed for another epoch's lockbox: opens as this one's for neither signer (0802).
       xwingLockboxElsewhere: hex(xwingSealed(xwingPublic, later, 'elsewhere', lockboxPurpose(epochId(earlier)))),
       xwingLockboxBefore: hex(xwingSealedBefore(xwingPublic, later, 'lockbox before')),
     },

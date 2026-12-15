@@ -6,7 +6,7 @@ import { vectorOf, type FeatureView, type PresenceUser, type Relay, type RoomSee
 import { decodeDoc, encodeDoc, featuresOfState, roomContent } from '@kuraa-writer/session-prosemirror/server';
 import type { HostPorts } from './host-ports.js';
 import type { RoomCache } from './room-cache.js';
-import { clearTimers, joinSession, leads, leaveSession, roomKey, startSession, type RoomRecord, type RoomTable } from './room-records.js';
+import { clearTimers, leads, roomKey, type RoomRecord, type RoomTable } from './room-records.js';
 
 /** Rooms kept warm with nobody in them, at most (scheduleDrop). */
 const MAX_IDLE_ROOMS = 24;
@@ -58,7 +58,7 @@ export class RoomLife {
     const joined = !rec.dirty && this.host.peerRooms ? await this.host.peerRooms.join(roomKey(rec)).catch(() => null) : null;
     if (this.port.rooms().named(room) !== rec || rec.session) return rec.session && rec.state ? { state: rec.state } : null;
     if (joined) {
-      joinSession(rec, joined.session, joined.base);
+      rec.joinSession(joined.session, joined.base);
       this.host.log(`joined ${rec.path}'s session on another device`);
       return { state: joined.state };
     }
@@ -69,7 +69,7 @@ export class RoomLife {
       return undefined;
     }) : undefined;
     if (this.port.rooms().named(room) !== rec || rec.session) return rec.session && rec.state ? { state: rec.state } : null;
-    startSession(rec);
+    rec.startSession();
     // Afresh, written by a client id of its own: never the state of a session before.
     const doc = this.current(rec);
     const state = encodeDoc(doc, seeding?.(rec.type, doc, this.parsedOf(rec, doc)));
@@ -145,7 +145,7 @@ export class RoomLife {
     const key = roomKey(rec);
     const leading = leads(rec);
     this.port.rooms().renew(rec, this.host.workspace);
-    leaveSession(rec);
+    rec.leaveSession();
     rec.state = state;
     if (!leading) rec.dirty = false;
     void this.host.serial(async () => {

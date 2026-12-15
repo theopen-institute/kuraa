@@ -20,7 +20,7 @@ import type { HostPorts } from './host-ports.js';
 import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';
 import { nothingWritten } from './nothing-written.js';
 import type { RoomCache, Unsaved } from './room-cache.js';
-import { fileSeen, leads, noteBase, stopTimers, type RoomRecord, type RoomTable } from './room-records.js';
+import { leads, stopTimers, type RoomRecord, type RoomTable } from './room-records.js';
 
 /** How soon a room's file is written once more where git was writing the folder (flushNow). */
 const WRITING_RETRY_MS = 100;
@@ -280,7 +280,7 @@ export class Saving {
         // Never for more readers than it was opened for, or made for (0066): its space's, whatever its branch has now.
         const opened = { space: rec.madeInSpace ?? rec.openedIn, at: st };
         committed = await this.port.commits().commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]), opened);
-        fileSeen(rec, now);
+        rec.fileSeen(now);
         rec.dirty = false;
         // This person's own files written from the room before the branch was switched (0082): onto its branch too, and
         // put back as the branch checked out has them.
@@ -309,7 +309,7 @@ export class Saving {
       return null;
     }
     rec.contributors.clear();
-    noteBase(rec, committed);
+    rec.noteBase(committed);
     rec.lastCommit = committed;
     // The text written last, as the room was then: what the commit holds (0246, said with it to the others).
     rec.committedSv = st.branch === rec.branch ? rec.flushedSv : null;

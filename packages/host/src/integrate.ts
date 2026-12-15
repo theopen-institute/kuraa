@@ -12,7 +12,7 @@ import { readText, renameOver, writeAtomic } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
-import { fileSeen, leads, noteBase, type RoomRecord, type RoomTable } from './room-records.js';
+import { leads, type RoomRecord, type RoomTable } from './room-records.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 import type { KeptAside } from './incoming-deletions.js';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
@@ -122,7 +122,7 @@ export class Integrator {
         if (before !== null) await writeAtomic(this.host.resolvePath(rec.path), before);
         else await rm(this.host.resolvePath(rec.path), { force: true });
         const text = before ?? '';
-        fileSeen(rec, text);
+        rec.fileSeen(text);
         rec.dirty = true;
         rec.uncommitted = false;
       }
@@ -143,7 +143,7 @@ export class Integrator {
         const abs = this.host.resolvePath(rec.path);
         const now = existsSync(abs) ? await readText(abs, rec.path).catch(() => null) : '';
         if (now === null) continue;
-        fileSeen(rec, now);
+        rec.fileSeen(now);
         rec.committedHash = null;
       }
       for (const rec of kept) this.host.commitSoon(rec.room);
@@ -152,7 +152,7 @@ export class Integrator {
       // The rooms this device leads hold the commit now: the others in their sessions build on it.
       for (const rec of here) {
         if (members.includes(rec) || this.port.rooms().get(rec.key) !== rec) continue;
-        noteBase(rec, outcome.commit);
+        rec.noteBase(outcome.commit);
         if (rec.session) this.host.peerRooms?.committed(rec.room);
       }
       this.host.refsChanged();

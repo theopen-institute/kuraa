@@ -124,6 +124,8 @@ interface Asked {
   account?: true;
   /** A passkey made by a server-device link (0702): the link, taken once the passkey is made. */
   device?: string;
+  /** Asked by `/signin`: answered only at `/signin/finish`. */
+  signin?: true;
 }
 
 /** How long a link for a passkey on a server made your device is good for, unused (0702). */
@@ -299,6 +301,12 @@ export class Web {
           return send(res, 200, await this.accountAuthentication());
         case '/passkey/used': {
           const { account, passkey } = await this.accountPasskey(accounts, body.challenge, body.response);
+          // Passkeys added by mail stopped before they open anything (0803), by one of the account's that opens: all that
+          // wait, or one.
+          if (body.stop !== undefined) {
+            if (body.stop !== 'all' && (typeof body.stop !== 'string' || !/^[A-Za-z0-9_-]{1,512}$/.test(body.stop))) return send(res, 400, { error: 'Which passkey to stop' });
+            return send(res, 200, { stopped: await accounts.stopWaiting(account, passkey.id, body.stop) });
+          }
           return await this.withAccount(req, res, accounts, account, passkey, prfOf(body.prf), body);
         }
         // The page: a passkey made for an account, by an address proved: a new account, a passkey lost, or a move here.
@@ -317,8 +325,11 @@ export class Web {
             return send(res, 200, await accounts.approveMoveIn(body.app, body.proof, passkey, prf));
           }
           const account = said.purpose === 'make' ? await accounts.create(body, passkey, prf) : await accounts.addPasskey(body.proof, passkey, prf);
-          // One added by mail to an identity its passkeys seal (0709) unlocks nothing: said, and nothing done with it.
+          // One added by mail to an identity its passkeys seal (0709) unlocks nothing: said, and nothing done with it. Nor one
+          // that waits before it opens anything (0803): said with when, the passkey kept (not refused, which would have the
+          // page tell the browser to forget it).
           if ('locked' in account && account.locked) return send(res, 200, { name: account.name, email: account.email, locked: true });
+          if ('waits' in account && account.waits) return send(res, 200, { name: account.name, email: account.email, waits: account.waits });
           // A new account's log, for the page to put in the recovery key it made, which it shows its person to save (0702).
           return await this.withAccount(req, res, accounts, account, passkey, prf, body, said.purpose === 'make' ? { events: account.events } : {});
         }
@@ -437,8 +448,12 @@ export class Web {
    * this browser signed in by it (`browser`, 0702: no code); else just whose it is.
    */
   private async withAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, prf: Buffer | null, body: Record<string, unknown>, more: Record<string, unknown> = {}): Promise<void> {
+    // Passkeys added by mail that wait to open the identity (0803), told at this passkey's use: the page asks whether to
+    // stop them.
+    const waiting = accounts.waitingOf(account);
+    if (waiting.length) more = { ...more, waiting };
     if (typeof body.app === 'string') return send(res, 200, { ...(await accounts.approve(body.app, account, passkey.id, prf)), ...more });
-    if (body.browser === true) return this.browserByAccount(req, res, accounts, account, passkey, prf, body.shared === true);
+    if (body.browser === true) return this.browserByAccount(req, res, accounts, account, passkey, prf, body.shared === true, more);
     return send(res, 200, { name: account.name, email: account.email, ...more });
   }
 
@@ -765,7 +780,7 @@ export class Web {
       if (path === '/signin' && method === 'POST') {
         const options = { ...(await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'preferred' })), extensions: prfAsked() };
         const id = randomBytes(16).toString('base64url');
-        keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now() });
+        keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), signin: true });
         return send(res, 200, { ask: id, options });
       }
       if (path === '/signin/finish' && method === 'POST') {
@@ -773,7 +788,8 @@ export class Web {
         const asked = typeof ask === 'string' ? this.asked.get(ask) : undefined;
         if (typeof ask === 'string') this.asked.delete(ask);
         const r = response as AuthenticationResponseJSON | undefined;
-        if (!asked || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
+        // Only this question, asked for it, within its time (as every other is): not one asked for another step.
+        if (!asked?.signin || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
         const found = await this.o.serverDevices.findPasskey(r.id);
         // An account's passkey (0643) with no server device here yet: by “I have an account here”, which makes it, as its
         // identity's word for that device's key needs the passkey with user verification.
@@ -803,7 +819,10 @@ export class Web {
         // the server device is signed in to asks for the passkey again first.
         await this.signIn(res, found.serverDevice, req, shared === true, { credential: found.passkey.id, unverified: !v.authenticationInfo.userVerified, vault });
         // `unsealed`: a server device from before 0709, its keys as they are until a passkey with a PRF signs in or is added.
-        return send(res, 200, { name: found.serverDevice.name, ...(vault ? {} : { unsealed: true }) });
+        // `waiting`: passkeys added to their account by mail that wait to open anything (0803), for the page to ask whether
+        // to stop them (this session may).
+        const waiting = (await this.o.accounts?.waitingFor(found.serverDevice.person)) ?? [];
+        return send(res, 200, { name: found.serverDevice.name, ...(vault ? {} : { unsealed: true }), ...(waiting.length ? { waiting } : {}) });
       }
 
       // Signed in: who, their passkeys, another passkey, signing out.
@@ -812,7 +831,8 @@ export class Web {
       if (path === '/me' && method === 'GET') {
         // Which open the server device's keys (0709): one that does not signs in to nothing once the server device stops.
         const sealedBy = await this.o.serverDevices.sealedBy(serverDevice.id);
-        const passkeys = (await this.o.serverDevices.passkeys(serverDevice.id)).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, opens: !sealedBy.sealed || sealedBy.passkeys.has(p.id) }));
+        // One added to their account by mail that waits (0803): said with when it opens, for any session of theirs to stop.
+        const passkeys = (await this.o.serverDevices.passkeys(serverDevice.id)).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, opens: !sealedBy.sealed || sealedBy.passkeys.has(p.id), ...(waitsOf(p) ? { waits: waitsOf(p) } : {}) }));
         // Its id: whose storage in this browser to forget on signing out (0173). `confirmed`: whether what changes how
         // they sign in is open to them now, or asks for their passkey first (`mayChange`).
         return send(res, 200, { name: serverDevice.name, kind: serverDevice.kind, passkeys, sealed: sealedBy.sealed, sessions: (await this.o.serverDevices.sessions(serverDevice.id)).length, server: this.o.name, serverDevice: serverDevice.id, shared: session.shared === true, confirmed: !session.shared && fresh(session) });
@@ -872,7 +892,10 @@ export class Web {
       }
       const passkey = /^\/passkeys\/([A-Za-z0-9_-]{1,512})$/.exec(path);
       if (passkey && method === 'DELETE') {
-        this.mayChange(session);
+        // One added to their account by mail that waits to open anything (0803): stopped by any session of theirs, as
+        // stopping it takes away and adds nothing. Anything else, by one that may change how they sign in.
+        const waits = waitsOf((await this.o.serverDevices.passkeys(serverDevice.id)).find((p) => p.id === passkey[1]));
+        if (!waits) this.mayChange(session);
         try {
           // From wherever their passkeys are kept: their account's, where they have one (0713), which it approved for too.
           await this.o.serverDevices.removePasskey(serverDevice.id, passkey[1]!, { keep: cookie });
@@ -925,7 +948,7 @@ export class Web {
    * browser is signed in with that passkey, which signs in to the server device from then on too: the account's passkeys are
    * its server device's (0713, one store), each given its wrap of the server device's vault key as it first signs a browser in.
    */
-  private async browserByAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, prf: Buffer | null, shared: boolean): Promise<void> {
+  private async browserByAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, prf: Buffer | null, shared: boolean, more: Record<string, unknown> = {}): Promise<void> {
     try {
       const person = account.person;
       if (!(await this.o.server.workspacesOf(person)).length) throw new AccountRefused(403, `None of the workspaces on ${this.o.name} has you in yet: once one does, sign in here; in the Kuraa app, you can sign in now`);
@@ -946,7 +969,7 @@ export class Web {
       if (vault) await this.o.serverDevices.keepWays(serverDevice.id, vault, { passkey: passkey.id, prf, account: unlocked.vault });
       await this.signIn(res, serverDevice, req, shared, { credential: passkey.id, ...(shared ? {} : { made: true }), vault });
       this.log(`${serverDevice.name} signed in to a browser with their account`);
-      return send(res, 200, { state: shared ? 'signed-in' : 'account', name: serverDevice.name, credential: passkey.id });
+      return send(res, 200, { state: shared ? 'signed-in' : 'account', name: serverDevice.name, credential: passkey.id, ...more });
     } catch (e) {
       if (e instanceof AccountRefused) return send(res, e.status, { error: e.message, ...e.more });
       return send(res, 409, { error: (e as Error).message });
@@ -1086,6 +1109,12 @@ class Refused extends Error {
     super(message);
   }
 }
+
+/** When a passkey added to an account by mail opens anything (0803), where it waits still; else null. */
+const waitsOf = (p: Passkey | undefined): number | null => {
+  const w = (p as { waits?: unknown } | undefined)?.waits;
+  return typeof w === 'number' && w > Date.now() ? w : null;
+};
 
 /** Whether a session's person showed it was them lately (`FRESH_MS`). */
 const fresh = (s: Session) => typeof s.verified === 'number' && Date.now() - s.verified < FRESH_MS;

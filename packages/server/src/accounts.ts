@@ -55,8 +55,13 @@ const MAIL_GAP_MS = 60_000;
 const MAIL_AN_HOUR = 10;
 /** The most passcodes, proofs, asks, moves and addresses counted at once: past it, the oldest let go of. */
 const MOST = 10_000;
-/** The most passkeys an account keeps: past it, the one used longest ago let go of. */
+/** The most passkeys an account keeps: past it, one waiting let go of first (0803), else the one used longest ago. */
 const PASSKEYS_MOST = 20;
+/**
+ * How long a passkey added by a passcode mailed to the account's address waits before it opens anything (0803), where the
+ * account has another passkey to be told of it: whoever has the mailbox alone gains nothing before its person can stop it.
+ */
+export const PASSKEY_WAIT_MS = 3 * DAY_MS;
 const LOG_MOST = 200;
 const YOU_MOST = 64 * 1024;
 export const HEX64 = /^[0-9a-f]{64}$/;
@@ -193,8 +198,17 @@ const ASK_FOR: readonly AskFor[] = ['sign-in', 'act', 'move-in', 'move-out', 'em
 /** What asks for an identity the app names: approved only by that identity's account. */
 const FOR_SOMEONE: readonly AskFor[] = ['act', 'move-out', 'email'];
 
-/** A passkey of an account's, and whether a passcode mailed to its address added it (never sealed for, 0702). */
-export type AccountPasskey = Passkey & { byEmail?: true };
+/**
+ * A passkey of an account's, and whether a passcode mailed to its address added it (never sealed for, 0702); `waits`,
+ * when one so added opens the identity (0803), until then nothing: kept until it is first used after.
+ */
+export type AccountPasskey = Passkey & { byEmail?: true; waits?: number };
+
+/** A passkey waiting to open the identity (0803), as its person is told of it. */
+export interface PasskeyWaiting { id: string; label: string; created: number; waits: number }
+
+/** Said where a passkey added by mail is used before it opens anything (0803). */
+export const passkeyWaits = (waits: number) => `This passkey was added by a passcode mailed to you, and opens your identity key here from ${new Date(waits).toUTCString()}: until then, so that a passkey of yours, or a device of yours, can stop it if it was not you. Have a passkey you had before? Use it now`;
 
 /**
  * An act the server signs with the identity it keeps, for the app (0702: the server as holder, wholly; the key never
@@ -590,6 +604,8 @@ export class Accounts {
       },
       remove: async (id) => {
         const a = await account();
+        // One waiting (0803), stopped by a session of theirs: mailed as stopped.
+        if (a.passkeys?.some((p) => p.id === id && this.stillWaits(p))) return void (await this.stopWaiting(a, null, id));
         const left = (a.passkeys ?? []).filter((p) => p.id !== id);
         if (left.length === a.passkeys?.length) return;
         if (!left.length) throw new AccountRefused(409, 'This is your account’s only passkey: add another before you remove this one');
@@ -819,13 +835,63 @@ export class Accounts {
     await this.save();
   }
 
-  /** A passkey kept for an account, the one used longest ago let go of past the most kept (and its wrap of the vault). */
+  /**
+   * A passkey kept for an account, past the most kept one let go of (and its wrap of the vault): one waiting first, the
+   * oldest (0803), so that passkeys added by mail never push out those that open, which would leave the account none to
+   * be told by, and the next one by mail open at once; else the one used longest ago. Refused where it would be the one let
+   * go of (waiting, the account full of passkeys that open).
+   */
   private keepPasskey(account: Account, passkey: AccountPasskey): void {
     const kept = (account.passkeys ?? []).filter((p) => p.id !== passkey.id);
     kept.push(passkey);
     kept.sort((a, b) => (b.lastUsed ?? b.created) - (a.lastUsed ?? a.created));
-    account.passkeys = kept.slice(0, PASSKEYS_MOST);
+    while (kept.length > PASSKEYS_MOST) {
+      const waiting = kept.filter((p) => this.stillWaits(p)).sort((a, b) => a.created - b.created);
+      kept.splice(kept.indexOf(waiting[0] ?? kept.at(-1)!), 1);
+    }
+    if (!kept.includes(passkey)) throw new AccountRefused(409, `Your account keeps ${PASSKEYS_MOST} passkeys: remove one first, from a device of yours (Settings › You › Passkeys)`);
+    account.passkeys = kept;
     this.vaultOnlyFor(account);
+  }
+
+  /** Whether a passkey of an account's waits still before it opens anything (0803). */
+  private stillWaits(p: AccountPasskey): p is AccountPasskey & { waits: number } {
+    return typeof p.waits === 'number' && p.waits > this.now();
+  }
+
+  /** The passkeys of an account's that wait to open its identity (0803): what its person is told of, to stop them. */
+  waitingOf(account: Account): PasskeyWaiting[] {
+    return (account.passkeys ?? []).filter((p) => this.stillWaits(p)).map((p) => ({ id: p.id, label: p.label, created: p.created, waits: p.waits! }));
+  }
+
+  /** The passkeys of `person`'s account that wait (0803), for their server device's sign-in to tell; none where no account. */
+  async waitingFor(person: string): Promise<PasskeyWaiting[]> {
+    const a = await this.ofPerson(person);
+    return a ? this.waitingOf(a) : [];
+  }
+
+  /**
+   * Passkeys added by mail stopped before they open anything (0803): `which` of those waiting, or all, by a passkey of the
+   * account's used now (`by`: never one that waits itself) or a session of its person's server device (`by` null). How many.
+   */
+  async stopWaiting(account: Account, by: string | null, which: string): Promise<number> {
+    if (by !== null) {
+      const p = account.passkeys?.find((k) => k.id === by);
+      if (!p || this.stillWaits(p)) throw new AccountRefused(403, 'Only a passkey that opens your identity key stops one that waits');
+    }
+    const stopped = this.waitingOf(account).filter((p) => which === 'all' || p.id === which);
+    if (!stopped.length) return 0;
+    const gone = new Set(stopped.map((p) => p.id));
+    account.passkeys = (account.passkeys ?? []).filter((p) => !gone.has(p.id));
+    this.vaultOnlyFor(account);
+    account.changed = this.now();
+    await this.save();
+    this.o.log?.(`accounts: ${stopped.length} passkey${stopped.length === 1 ? '' : 's'} added by mail stopped before opening anything`);
+    for (const p of stopped) await this.o.passkeyRemoved?.(account.person, p.id).catch(() => undefined);
+    const one = stopped.length === 1;
+    await this.tell(account.email, `A passkey for your account on ${this.o.name} was stopped`,
+      `${one ? `The passkey ${stopped[0]!.label}, added` : `${stopped.length} passkeys, added`} by a passcode mailed to this address, ${one ? 'was' : 'were'} stopped before opening anything, and removed from your account on ${this.o.name}.\n\nIf you did not ask for ${one ? 'it' : 'them'}, someone can read your mail: change your email password.`);
+    return stopped.length;
   }
 
   /** The vault's wraps for the account's passkeys alone: one removed, or let go of, opens nothing here. */
@@ -845,6 +911,13 @@ export class Accounts {
    * null`). Where the account has a vault: refused for a passkey that gave no PRF, or has no wrap (added by mail).
    */
   async unlock(account: Account, passkey: string, prf: Buffer | null): Promise<Unlocked> {
+    // Added by mail, and its time not come (0803): it opens nothing, refused before anything is opened or wrapped for it.
+    const p = account.passkeys?.find((k) => k.id === passkey);
+    if (p && this.stillWaits(p)) throw new AccountRefused(403, passkeyWaits(p.waits), { waits: p.waits });
+    if (p?.waits !== undefined) {
+      delete p.waits;
+      await this.save();
+    }
     if (!isVaulted(account.key)) {
       const secret = Buffer.from(account.key, 'hex');
       if (!prf && !this.o.recoveryKey) return { secret, vault: null };
@@ -925,31 +998,39 @@ export class Accounts {
    * A passkey made for an account by its address proved (a passkey lost, a browser new to it, or an account kept before
    * passkeys): kept, and the address mailed so.
    */
-  async addPasskey(proof: unknown, passkey: Passkey, prf: Buffer | null): Promise<Account & { locked?: true }> {
+  async addPasskey(proof: unknown, passkey: Passkey, prf: Buffer | null): Promise<Account & { locked?: true; waits?: number }> {
     const byDevice = this.proofSays(proof)?.purpose === 'passkey';
     const given = this.proofs.get(typeof proof === 'string' ? sha256(proof).toString('hex') : '')?.vault;
     const email = this.useProof(proof, byDevice ? 'passkey' : 'sign-in');
     const account = (await this.load())[email];
     if (!account) throw new AccountRefused(404, 'There is no account at this address: make one');
     if (!byDevice && !this.byMail(account)) throw new AccountRefused(403, 'Your account adds passkeys only from a device of yours: in Kuraa, Settings › You › Add a passkey…');
-    this.keepPasskey(account, byDevice ? passkey : { ...passkey, byEmail: true });
+    // By the address alone, where it would open the identity (by the server's copy, or an identity in no vault yet) and the
+    // account has another passkey to be told of it by (0803): it waits, opening nothing until then. With none, at once: the
+    // mail is all there is.
+    const others = (account.passkeys ?? []).some((p) => p.id !== passkey.id && !this.stillWaits(p));
+    const waits = !byDevice && others && (this.recovers || !isVaulted(account.key)) ? this.now() + PASSKEY_WAIT_MS : undefined;
+    this.keepPasskey(account, byDevice ? passkey : { ...passkey, byEmail: true, ...(waits ? { waits } : {}) });
     // Given the vault (0709): by the vault key the device that asked for the link gave, or by mail, the server's copy (where
     // it has a recovery key); an identity in no vault yet put in one for it. One added by mail on a server with no recovery
     // key opens nothing: it signs in, and unlocks nothing. One with no PRF has no wrap of its own: the server's copy opens it.
+    // One that waits is given nothing yet: the server's copy wraps for it as it is first used after (`unlock`).
     let locked = false;
-    if (!isVaulted(account.key)) this.vaultNew(account, passkey.id, prf);
-    else {
+    if (!waits && !isVaulted(account.key)) this.vaultNew(account, passkey.id, prf);
+    else if (!waits) {
       const vault = given ?? this.byServer(account);
       if (!vault) locked = true;
       else if (prf) this.wrapFor(account, vault, passkey.id, prf);
     }
     account.changed = this.now();
     await this.save();
-    this.o.log?.(`accounts: a passkey made for an account, ${byDevice ? 'from a device of its person’s' : 'by a passcode'}${locked ? ', unlocking nothing' : ''}`);
+    this.o.log?.(`accounts: a passkey made for an account, ${byDevice ? 'from a device of its person’s' : 'by a passcode'}${locked ? ', unlocking nothing' : waits ? ', waiting before it opens anything' : ''}`);
     await this.tell(email, `A passkey was made for your account on ${this.o.name}`, byDevice
       ? `A passkey was made for your account on ${this.o.name} (${passkey.label}), from a device of yours. It signs in to your account from now on.\n\nIf it was not you, remove it (Settings › You), and the device that asked for it.`
-      : `A passkey was made for your account on ${this.o.name} (${passkey.label}), by a passcode sent to this address. It signs in to your account from now on.\n\nIf it was not you, someone can read your mail: change your email password, and tell whoever runs ${this.o.name}.`);
-    return locked ? { ...account, locked: true } : account;
+      : waits
+        ? `A passkey was made for your account on ${this.o.name} (${passkey.label}), by a passcode sent to this address. It opens your identity key from ${new Date(waits).toUTCString()}, and nothing before.\n\nIf it was not you, someone can read your mail: stop it before then. Sign in with a passkey you had at ${this.o.origin}/auth/ (the page asks whether to stop it), or remove it in Kuraa (Settings › You › Passkeys); then change your email password, and tell whoever runs ${this.o.name}.`
+        : `A passkey was made for your account on ${this.o.name} (${passkey.label}), by a passcode sent to this address. It signs in to your account from now on.\n\nIf it was not you, someone can read your mail: change your email password, and tell whoever runs ${this.o.name}.`);
+    return locked ? { ...account, locked: true } : waits ? { ...account, waits } : account;
   }
 
   /**
@@ -969,13 +1050,17 @@ export class Accounts {
   }
 
   /** An account's passkeys, and how passkeys may be added, for a device of its person's (0702), signed for that. */
-  async passkeysFor(body: Record<string, unknown>): Promise<{ passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean; unlocks: boolean }[]; emailPasskeys: { mine: boolean; server: boolean }; vault?: string }> {
+  async passkeysFor(body: Record<string, unknown>): Promise<{ passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean; unlocks: boolean; waits?: number }[]; emailPasskeys: { mine: boolean; server: boolean }; vault?: string }> {
     const account = await this.deviceAsking(body, 'passkeys');
     // The vault key sealed to the asking device's box key (0709), for it to give back with a link it asks for.
     const sealed = account.devices.find((d) => d.key === body.key)?.vault;
     const vaulted = isVaulted(account.key);
     return {
-      passkeys: (account.passkeys ?? []).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, byEmail: p.byEmail === true, unlocks: !vaulted || !!account.vault?.[p.id] || !!this.byServer(account) })),
+      // One waiting (0803) said with when it opens, for its person to remove it before then if it was not them.
+      passkeys: (account.passkeys ?? []).map((p) => ({
+        id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, byEmail: p.byEmail === true,
+        ...(this.stillWaits(p) ? { unlocks: false, waits: p.waits } : { unlocks: !vaulted || !!account.vault?.[p.id] || !!this.byServer(account) }),
+      })),
       emailPasskeys: { mine: this.mineByMail(account), server: !!this.o.emailPasskeys },
       ...(sealed ? { vault: sealed } : {}),
     };
@@ -1111,7 +1196,7 @@ export class Accounts {
     if (typeof g.secret !== 'string' || g.secret.length > 200 || !sameHash(sha256(g.secret), Buffer.from(a.hash, 'hex'))) throw new AccountRefused(403, 'Not the device that asked');
     const typed = typeof g.code === 'string' ? g.code.replace(/\D/g, '') : '';
     if (typed.length !== CODE_DIGITS || !sameHash(sha256(typed), a.approved.code)) {
-      if (++a.tries >= ASK_TRIES) this.asks.delete(id);
+      if (++a.tries >= ASK_TRIES) this.letGo(id, a);
       throw new AccountRefused(400, 'That is not the code the page shows');
     }
     this.asks.delete(id);
@@ -1449,16 +1534,14 @@ export class Accounts {
    * now on, kept in its own folder (0713): told after, a stop between the two would leave it none.
    */
   private async forgetAccount(account: Account): Promise<void> {
-    await this.o.accountGone?.(account.person, account.passkeys ?? []).catch((e: Error) => this.o.log?.(`accounts: an account deleted, but its server device not told: ${e.message}`));
+    // Not those added by mail that wait still (0803): they never opened anything, and the server device keeps no wait.
+    await this.o.accountGone?.(account.person, (account.passkeys ?? []).filter((p) => !this.stillWaits(p))).catch((e: Error) => this.o.log?.(`accounts: an account deleted, but its server device not told: ${e.message}`));
     const accounts = await this.load();
     delete accounts[account.email];
     await this.save();
     for (const [id, a] of this.asks) {
       const theirs = a.person === account.person || a.approved?.person === account.person || a.approved?.email === account.email;
-      if (!theirs) continue;
-      a.approved?.unlocked?.secret.fill(0);
-      a.approved?.unlocked?.vault?.fill(0);
-      this.asks.delete(id);
+      if (theirs) this.letGo(id, a);
     }
     for (const [k, p] of this.proofs) {
       if (p.email !== account.email) continue;
@@ -1576,12 +1659,22 @@ export class Accounts {
       .sort((a, b) => a.email.localeCompare(b.email));
   }
 
+  /**
+   * An ask let go of unused (run out, its code guessed at too often, its account gone): the identity's key its approval
+   * opened wiped, not left in the heap until it is collected. One used goes to what its grant does, which ends with it.
+   */
+  private letGo(id: string, a: AppAsk): void {
+    a.approved?.unlocked?.secret.fill(0);
+    a.approved?.unlocked?.vault?.fill(0);
+    this.asks.delete(id);
+  }
+
   /** Passcodes, proofs, asks, moves and counts gone stale. */
   forget(): void {
     const now = this.now();
     for (const [k, p] of this.passcodes) if (now - p.made > PASSCODE_MS) this.passcodes.delete(k);
     for (const [k, p] of this.proofs) if (now - p.made > PROOF_MS) this.proofs.delete(k);
-    for (const [k, a] of this.asks) if (now - a.made > ASK_MS) this.asks.delete(k);
+    for (const [k, a] of this.asks) if (now - a.made > ASK_MS) this.letGo(k, a);
     for (const [k, m] of this.movesIn) if (now - m.made > MOVE_MS) this.movesIn.delete(k);
     for (const [k, m] of this.movesOut) if (now - m.made > MOVE_MS) this.movesOut.delete(k);
     for (const [k, m] of this.mailed) if (!m.length || now - m[m.length - 1]! > 60 * 60_000) this.mailed.delete(k);

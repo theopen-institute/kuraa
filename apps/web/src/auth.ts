@@ -121,10 +121,10 @@ function start(): void {
   signIn.onclick = busy(signIn, err, async () => {
     const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialRequestOptionsJSON }>('/signin', {});
     const used = await usePasskey(options);
-    const r = await call<{ unsealed?: boolean }>('/signin/finish', { ask, ...used, shared });
+    const r = await call<{ unsealed?: boolean; waiting?: Waiting[] }>('/signin/finish', { ask, ...used, shared });
     // A place here from before 0709, its keys not yet sealed by a passkey (this one gives no PRF): asked to add one.
     if (r.unsealed && !shared) return account('Your keys on this server are not protected by a passkey yet: add a passkey (kept by a recent browser, your phone or a password manager) to protect them.');
-    intoApp();
+    toldOfWaiting(r.waiting, () => stopWaiting(r.waiting!), intoApp);
   });
   const sharedBox = el('input', { type: 'checkbox', id: 'shared', checked: shared, dataset: { testid: 'auth-shared' } });
   sharedBox.onchange = () => {
@@ -175,11 +175,64 @@ interface Approved { code: string; person?: string }
 /** What signing a browser in by an account answers: as a pairing approved, signed in with that passkey. */
 interface AccountSignedIn { state: 'account' | 'signed-in'; name: string; credential: string }
 
+/** A passkey added to the account by a passcode mailed to it, waiting before it opens anything (0803). */
+interface Waiting { id: string; label: string; created: number; waits: number }
+
+/**
+ * What a passkey used or made for an account may say besides (0709, 0803): made by mail, that it opens nothing (`locked`:
+ * on a server with no copy to open it by), or nothing yet (`waits`, until when); used, the passkeys added by mail that
+ * wait (`waiting`), for its person to stop if they were not theirs.
+ */
+interface AccountMore { locked?: boolean; waits?: number; waiting?: Waiting[]; name?: string; email?: string }
+
+const when = (t: number) => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+
+/**
+ * A passkey made by mail that opens nothing yet (0803) or at all here (0709): said, and nothing more done with it (no code
+ * for the app, no sign-in), the passkey kept.
+ */
+function notYet(r: AccountMore): boolean {
+  if (!r.locked && !r.waits) return false;
+  show(
+    el('h1', { textContent: 'Passkey added' }),
+    el('p', { className: 'muted', dataset: { testid: 'auth-passkey-waits' }, textContent: r.waits
+      ? `It opens your identity key on ${server.name} on ${when(r.waits)}, and nothing before: added by a passcode mailed to you, it waits, so that a passkey or a device of yours can stop it if it was not you. Have a passkey you had before? Use it instead now.`
+      : 'It cannot unlock your identity key here, as it was added by mail: to approve what Kuraa does as you, use a passkey you had, or add one from a device of yours.' }),
+    button('Back', start, { link: true }),
+  );
+  return true;
+}
+
+/**
+ * Passkeys added by mail that wait (0803), told as a passkey of the account's is used: stopped (by `stop`), or gone on
+ * from (`then`). Nothing shown where none wait.
+ */
+function toldOfWaiting(waiting: Waiting[] | undefined, stop: () => Promise<void>, then: () => void): void {
+  if (!waiting?.length) return then();
+  const err = errorLine();
+  const stopIt = button(waiting.length === 1 ? 'It was not me: stop it' : 'They were not me: stop them', () => undefined, { primary: true, testid: 'auth-waiting-stop' });
+  stopIt.onclick = busy(stopIt, err, async () => {
+    await stop();
+    show(
+      el('h1', { textContent: 'Stopped' }),
+      el('p', { textContent: 'It opens nothing, and is gone from your account. Someone may be able to read your mail: change your email password.' }),
+      button('Go on', then, { primary: true, testid: 'auth-waiting-on' }),
+    );
+  });
+  show(
+    el('h1', { textContent: 'A passkey waits to open your identity key' }),
+    el('ul', { className: 'list' }, ...waiting.map((w) => el('li', { dataset: { testid: 'auth-waiting' } }, `${w.label}, added ${when(w.created)} by a passcode mailed to you: it opens your identity key on ${when(w.waits)}.`))),
+    el('p', { className: 'muted', textContent: 'If you added it yourself (a passkey lost, a new device), go on. If not, stop it: whoever added it can read your mail.' }),
+    el('div', { className: 'stack' }, stopIt, err),
+    button('It was me: go on', then, { link: true, testid: 'auth-waiting-mine' }),
+  );
+}
+
 /** A code as shown to be read and typed: six digits in two groups of three (0694). */
 const shownCode = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 /** An account's passkey used: `app`, an app's ask approved by it; `pair`, this browser signed in by it. */
-async function accountPasskeyUsed<T>(extra: { app?: string; browser?: true; shared?: boolean }): Promise<T> {
+async function accountPasskeyUsed<T>(extra: { app?: string; browser?: true; shared?: boolean; stop?: 'all' }): Promise<T> {
   const { challenge, options } = await accountCall<{ challenge: string; options: PublicKeyCredentialRequestOptionsJSON }>('/passkey/use', extra.app ? { ask: extra.app } : {});
   const used = await usePasskey(options);
   return accountCall<T>('/passkey/used', { challenge, ...used, ...extra });
@@ -326,7 +379,11 @@ function deviceLink(): void {
 /** `/auth/app#ask=…`: an app's ask, approved by the account's passkey (or for a move here, a new address's). */
 async function approveApp(): Promise<void> {
   const link = new URLSearchParams(location.hash.slice(1)).get('passkey');
-  if (link) return passkeyByLink(link);
+  // The link's proof is not kept in the address bar (or its history) once read, as a device's link is not.
+  if (link) {
+    history.replaceState(null, '', location.pathname + location.search);
+    return passkeyByLink(link);
+  }
   const ask = new URLSearchParams(location.hash.slice(1)).get('ask') ?? '';
   const again = () => void approveApp();
   let asked: AskShown;
@@ -371,7 +428,11 @@ async function approveApp(): Promise<void> {
       : 'A passcode is mailed to your account’s address, and you make a new passkey for it on this device.',
     back: again,
     then: async (p) => {
-      if (p.account) return handBack(ask, await accountPasskeyMade<Approved>(p.proof, null, { app: ask }));
+      if (p.account) {
+        const r = await accountPasskeyMade<Approved & AccountMore>(p.proof, null, { app: ask });
+        if (!notYet(r)) toldOfWaiting(r.waiting, () => accountPasskeyUsed({ stop: 'all' }), () => handBack(ask, r));
+        return;
+      }
       if (asked.for !== 'sign-in') throw new Error('There is no account at this address here.');
       nameFor({
         heading: 'Make your account',
@@ -382,7 +443,10 @@ async function approveApp(): Promise<void> {
       });
     },
   }), { link: true, testid: 'auth-app-email' });
-  use.onclick = busy(use, err, async () => handBack(ask, await accountPasskeyUsed<Approved>({ app: ask })));
+  use.onclick = busy(use, err, async () => {
+    const r = await accountPasskeyUsed<Approved & AccountMore>({ app: ask });
+    toldOfWaiting(r.waiting, () => accountPasskeyUsed({ stop: 'all' }), () => handBack(ask, r));
+  });
   show(...head, el('div', { className: 'stack' }, use, err), byAddress);
 }
 
@@ -488,14 +552,14 @@ function fromApp(): void {
 function byAccount(): void {
   const err = errorLine();
   const use = button('Sign in with my passkey', () => undefined, { primary: true, testid: 'auth-account-passkey' });
-  use.onclick = busy(use, err, () => signedInByAccount(() => accountPasskeyUsed<AccountSignedIn>({ browser: true, shared })));
+  use.onclick = busy(use, err, () => signedInByAccount(() => accountPasskeyUsed<AccountSignedIn & AccountMore>({ browser: true, shared })));
   const byAddress = button('No passkey on this device? Use your email address', () => byEmail({
     heading: 'A passkey for your account',
     about: `A passcode is mailed to your account’s address, and you make a passkey for it on this device.`,
     back: byAccount,
     then: async (p) => {
       if (!p.account) throw new Error(`There is no account at this address on ${server.name}. Make one in the Kuraa app, or with the link in your invitation.`);
-      await signedInByAccount(() => accountPasskeyMade<AccountSignedIn>(p.proof, null, { browser: true }));
+      await signedInByAccount(() => accountPasskeyMade<AccountSignedIn & AccountMore>(p.proof, null, { browser: true }));
     },
   }), { link: true, testid: 'auth-account-email' });
   show(
@@ -508,10 +572,20 @@ function byAccount(): void {
   );
 }
 
-/** This browser signed in by its account's passkey, used or made in `by` (0702: no code, no keys of its own). */
-async function signedInByAccount(by: () => Promise<AccountSignedIn>): Promise<void> {
-  await by();
-  intoApp();
+/**
+ * This browser signed in by its account's passkey, used or made in `by` (0702: no code, no keys of its own); told first of
+ * passkeys added by mail that wait (0803), stopped by this session if not theirs. One made by mail that opens nothing yet
+ * signs nothing in.
+ */
+async function signedInByAccount(by: () => Promise<AccountSignedIn & AccountMore>): Promise<void> {
+  const r = await by();
+  if (notYet(r)) return;
+  toldOfWaiting(r.waiting, () => stopWaiting(r.waiting!), intoApp);
+}
+
+/** Passkeys that wait (0803) stopped by this browser's session, one by one. */
+async function stopWaiting(waiting: Waiting[]): Promise<void> {
+  for (const w of waiting) await call(`/passkeys/${encodeURIComponent(w.id)}`, undefined, 'DELETE');
 }
 
 /** An account's recovery key, shown once: kept by the person, never sent (0702). `then`: what its button does once it is saved. */
@@ -546,7 +620,7 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
 
 // --- Signed in: your sign-in here ------------------------------------------
 
-interface Me { name: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null; opens?: boolean }[]; sessions: number; server: string; serverDevice: string; shared: boolean; confirmed: boolean }
+interface Me { name: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null; opens?: boolean; waits?: number }[]; sessions: number; server: string; serverDevice: string; shared: boolean; confirmed: boolean }
 
 async function account(note = ''): Promise<void> {
   const me = await call<Me>('/me');
@@ -585,8 +659,12 @@ async function account(note = ''): Promise<void> {
     el('p', { className: 'muted', textContent: `Signed in to ${me.server}${me.sessions > 1 ? `, in ${me.sessions} places` : ''}.` }),
     el('h2', { textContent: 'Passkeys' }),
     el('ul', { className: 'list' }, ...me.passkeys.map((p) => el('li', {},
-      el('span', {}, p.label, el('br'), el('span', { className: 'muted', textContent: `Made ${day(p.created)}, last used ${day(p.lastUsed)}${p.opens === false ? '. It cannot open your keys here: sign in with another' : ''}` })),
-      open && me.passkeys.length > 1 ? button('Remove', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account(), unconfirmed).catch((e: Error) => { err.textContent = e.message; })) : null,
+      el('span', {}, p.label, el('br'), el('span', { className: 'muted', textContent: p.waits
+        ? `Added ${day(p.created)} by a passcode mailed to you: it opens your identity key on ${when(p.waits)}, unless you stop it`
+        : `Made ${day(p.created)}, last used ${day(p.lastUsed)}${p.opens === false ? '. It cannot open your keys here: sign in with another' : ''}` })),
+      // One that waits (0803): stopped by any session, as stopping it adds nothing.
+      p.waits ? button('Stop it', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account()).catch((e: Error) => { err.textContent = e.message; }), { testid: 'auth-passkey-stop' })
+        : open && me.passkeys.length > 1 ? button('Remove', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account(), unconfirmed).catch((e: Error) => { err.textContent = e.message; })) : null,
     ))),
     // Not on a shared computer, where the next person at it could add theirs: the server refuses it there too.
     me.shared ? el('p', { className: 'muted', textContent: 'Signed in as on a shared computer: add or remove passkeys from a computer or phone of your own.' })

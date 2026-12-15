@@ -17,7 +17,7 @@ import { move, rotate } from '../../host/src/peers/kel.js';
 import { edSigner } from '../../host/src/peers/keyKinds.js';
 import { accountsKey, accountsKeyFile, sealSecret } from '../src/accountsKey.js';
 import type { KeyPair } from '../../host/src/keys.js';
-import { Accounts, AccountRefused, emailOf, type Account, type AccountAct, type AccountsOptions, type AskFor } from '../src/accounts.js';
+import { Accounts, AccountRefused, PASSKEY_WAIT_MS, emailOf, type Account, type AccountAct, type AccountsOptions, type AskFor } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 import type { Passkey } from '../src/serverDevices.js';
 import { Web } from '../src/web.js';
@@ -290,11 +290,16 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const lost = passkey();
     const restored = await y.a.addPasskey((await prove(y, ada.account.email)).proof, ...withPrf(lost));
     expect(restored.locked).toBeUndefined();
-    const opened = await y.a.unlock(restored, lost.id, prfOfKey(lost));
+    // Its other passkey there to be told of it, it waits three days first (0803).
+    expect(restored.waits).toBe(y.clock.now + PASSKEY_WAIT_MS);
+    y.clock.now += PASSKEY_WAIT_MS;
+    const opened = await y.a.unlock((await y.a.byCredential(lost.id))!.account, lost.id, prfOfKey(lost));
     expect(opened.vault).not.toBeNull();
     const plain = passkey();
     const withNone = await y.a.addPasskey((await prove(y, ada.account.email)).proof, plain, null);
-    expect((await y.a.unlock(withNone, plain.id, null)).secret).toEqual(opened.secret);
+    expect(withNone.waits).toBeDefined();
+    y.clock.now += PASSKEY_WAIT_MS;
+    expect((await y.a.unlock((await y.a.byCredential(plain.id))!.account, plain.id, null)).secret).toEqual(opened.secret);
     // The data folder without the recovery key (a disk copy, a backup) opens it for no passkey but those that wrap it.
     const copy = new Accounts({ file: y.file, mail: async () => undefined, serverKey: SERVER, name: 'Field server', origin: 'https://field.example.org' });
     const there = (await copy.byCredential(plain.id))!.account;

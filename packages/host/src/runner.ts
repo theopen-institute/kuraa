@@ -18,7 +18,7 @@ import { lstat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import type {
   ChunkOutput, Engine, EngineSession, Environment,
-  DocumentRenderer, PackageContext, PackageInfo, PackageResult, RenderContext, Renderer, RenderTools, RunResult,
+  DocumentRenderer, PackageInfo, PackageResult, RenderContext, Renderer, RenderTools, RunResult,
   SandboxProcess, Tool,
 } from '@kuraa-writer/run-kit';
 import { emptiedDir } from '@kuraa-writer/run-kit/node';
@@ -32,13 +32,12 @@ import { RunCache } from './run-cache.js';
 import { RunEnvironment, type HostAllows, type RunDescription, type RunOptions } from './run-environment.js';
 import type { ToolInfo, ToolResult, ToolStores } from './tools.js';
 import { RunTools } from './run-tools.js';
+import { RunPackages } from './run-packages.js';
 
 const MAX_TEXT = 200_000;
 /** The most outputs a run keeps (a loop that draws ten thousand plots, say). */
 const MAX_OUTPUTS = 1000;
 
-/** The most packages remembered as already passed on to be recorded as used from the environment (0136). */
-const MAX_RECORDED = 10_000;
 /** The most steps a session's history keeps (the oldest go first). */
 const MAX_STEPS = 1000;
 /** How long an engine has, once a session has stopped or ended, to say how the run it was given ended (settled()). */
@@ -166,6 +165,7 @@ export class Runner {
     this.environment = new RunEnvironment(o);
     this.cache = new RunCache({ stateDir: o.stateDir });
     this.tools = new RunTools(this.environment, o);
+    this.packages = new RunPackages(this.environment, o);
   }
 
   /** The latest output of each chunk (run-cache.ts). */
@@ -174,8 +174,8 @@ export class Runner {
   /** The tools the features give, and what renders use of them (run-tools.ts). */
   private readonly tools: RunTools;
 
-  private installs: Promise<unknown> = Promise.resolve();
-  private recorded = new Set<string>();
+  /** An engine's packages, one change at a time (run-packages.ts). */
+  private readonly packages: RunPackages;
 
   /** Where code runs, and on what terms (run-environment.ts). */
   private readonly environment: RunEnvironment;
@@ -319,48 +319,16 @@ export class Runner {
     return this.tools.toolOffer(id);
   }
 
-  /** What a package manager works with, for this workspace, crediting `by`. */
-  private async packageContext(engine: Engine, by: PresenceUser | null): Promise<PackageContext> {
-    await this.environment.available();
-    return {
-      ...this.environment.context(engine, await this.environment.config()),
-      log: (m) => this.o.log(`${engine.id} packages: ${m}`),
-      commit: (paths, message) => this.o.commit(paths, message, by),
-    };
+  listPackages(engineId: string): Promise<PackageInfo[]> {
+    return this.packages.listPackages(engineId);
   }
 
-  /** One package operation at a time per workspace. */
-  private queueInstall<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.installs.then(fn, fn);
-    this.installs = run.catch(() => undefined);
-    return run;
+  installPackages(engineId: string, refs: string[], by: PresenceUser | null): Promise<PackageResult> {
+    return this.packages.installPackages(engineId, refs, by);
   }
 
-  private packagesOf(engineId: string): Engine & { packages: NonNullable<Engine['packages']> } {
-    const engine = this.environment.engines.find((e) => e.id === engineId);
-    if (!engine?.packages) throw new Error(`No engine here manages ${engineId} packages.`);
-    return engine as Engine & { packages: NonNullable<Engine['packages']> };
-  }
-
-  async listPackages(engineId: string): Promise<PackageInfo[]> {
-    const engine = this.packagesOf(engineId);
-    return engine.packages.list(await this.packageContext(engine, null));
-  }
-
-  async installPackages(engineId: string, refs: string[], by: PresenceUser | null): Promise<PackageResult> {
-    if (!this.o.options?.allowInstalls) return { ok: false, message: 'Installing packages is turned off in this host’s Settings (Let documents install packages and download tools).', log: '', restart: false };
-    const engine = this.packagesOf(engineId);
-    const result = await this.queueInstall(async () => engine.packages.install(await this.packageContext(engine, by), refs));
-    this.o.broadcastAll(runsMessage(null, { type: 'packages', engine: engine.id, message: result.message }));
-    return result;
-  }
-
-  async removePackages(engineId: string, names: string[], by: PresenceUser | null): Promise<PackageResult> {
-    if (!this.o.options?.allowInstalls) return { ok: false, message: 'Changing packages is turned off in this host’s Settings (Let documents install packages and download tools).', log: '', restart: false };
-    const engine = this.packagesOf(engineId);
-    const result = await this.queueInstall(async () => engine.packages.remove(await this.packageContext(engine, by), names));
-    this.o.broadcastAll(runsMessage(null, { type: 'packages', engine: engine.id, message: result.message }));
-    return result;
+  removePackages(engineId: string, names: string[], by: PresenceUser | null): Promise<PackageResult> {
+    return this.packages.removePackages(engineId, names, by);
   }
 
   /** The latest run of each chunk, as cached. */
@@ -549,11 +517,8 @@ export class Runner {
     const config = await this.environment.config();
     // A fresh clone, or another machine: install what the workspace's manifest lists.
     if (engine.packages && this.o.options?.allowInstalls) {
-      const pkgs = engine.packages;
-      const restored = await this.queueInstall(async () => {
-        const pctx = await this.packageContext(engine, null);
-        return pkgs.restore({ ...pctx, status: (m) => this.setInfo(s, 'starting', m) });
-      }).catch((e: Error) => ({ ok: false, message: e.message, log: '', restart: false }));
+      const restored = await this.packages.restore(engine, engine.packages, (m) => this.setInfo(s, 'starting', m))
+        .catch((e: Error) => ({ ok: false, message: e.message, log: '', restart: false }));
       if (restored && !restored.ok) this.o.log(`${engine.id} (${path}): restoring packages failed: ${restored.message}\n${restored.log}`);
     }
     // Restarted (or the host closed) while the packages were restored: open nothing.
@@ -592,19 +557,7 @@ export class Runner {
       scratch,
       install: (refs) => this.installPackages(engine.id, refs, byNow()),
       remove: (names) => this.removePackages(engine.id, names, byNow()),
-      usedFromEnvironment: (used) => {
-        const fresh = used.filter((p) => !this.recorded.has(`${engine.id}:${p.name}@${p.version}`));
-        if (!fresh.length || !engine.packages) return;
-        for (const p of fresh) this.recorded.add(`${engine.id}:${p.name}@${p.version}`);
-        // A process can name packages without end: the oldest are forgotten (and, named again, asked again: recording twice changes nothing).
-        for (const key of this.recorded) {
-          if (this.recorded.size <= MAX_RECORDED) break;
-          this.recorded.delete(key);
-        }
-        const by = byNow();
-        void this.queueInstall(async () => engine.packages!.recordUsed(await this.packageContext(engine, by), fresh))
-          .catch((e: Error) => this.o.log(`could not record packages: ${e.message}`));
-      },
+      usedFromEnvironment: (used) => this.packages.recordUsed(engine, used, byNow()),
       log: (m) => this.o.log(`${engine.id} (${path}): ${m}`),
       status: (m) => this.setInfo(s, s.ready ? (s.info.state as 'ready' | 'busy') : 'starting', m),
     });

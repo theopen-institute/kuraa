@@ -4,6 +4,13 @@
 import type { RecoveryChoiceShown } from './RecoveryPanel.vue';
 import { ApiError, type HubAsk } from './hostApi.js';
 
+/** What your servers keep of yours, found with your recovery key (0806, step 3), beside the keys a recovery would keep. */
+export interface FoundShown extends RecoveryChoiceShown {
+  servers: string[];
+  workspaces: { id: string; name: string }[];
+  settings: boolean;
+}
+
 /** Someone kept on this device (0402): their folder there, their name and identity's id (none while signed out). */
 export interface PersonHere {
   folder: string;
@@ -121,6 +128,19 @@ export class HubPeople {
   /** Signing in again where you deleted your keys: your recovery key, yours alone, keeping the keys chosen. */
   signInAgain(line: string, keep?: string[], undo?: string[]): Promise<{ name: string }> {
     return this.hub.json<{ name: string }>('/hub/api/people/sign-in', { method: 'POST', body: JSON.stringify({ line, ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }) });
+  }
+
+  /**
+   * "I have my recovery key" (0806, step 3): your servers found with it (or the one at `address`), what they keep of
+   * yours, and the keys to keep, as every recovery shows them first.
+   */
+  findByRecoveryKey(line: string, address?: string): Promise<FoundShown> {
+    return this.hub.json<FoundShown>('/hub/api/recover/find', { method: 'POST', body: JSON.stringify({ line, ...(address ? { address } : {}) }) });
+  }
+
+  /** Recovered from what your servers keep (0806, step 3), keeping the keys chosen; your workspaces then offered. */
+  recoverFound(line: string, keep?: string[], undo?: string[]): Promise<{ name: string }> {
+    return this.hub.json<{ name: string }>('/hub/api/recover', { method: 'POST', body: JSON.stringify({ line, ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }) });
   }
 
   /** Forget someone whose keys were deleted, with the workspaces kept for them; refused where one has work only here. */

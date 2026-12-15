@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
-import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
+import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { firstBase, membersOf, movingOrder, policyOf, recordsIn } from '../src/peers/policyOrder.js';
@@ -100,6 +100,42 @@ describe('a workspace from before, moved into its base (0504)', () => {
     const order = movingOrder(held, WS);
     expect(order[order.length - 1]!.kind).toBe('revoke-key');
     expect(policyOf(order, WS).groups.get(WORKSPACE)!.has(carol.id)).toBe(true);
+  });
+
+  // 0806: a device recovering Ada's identity, with none of hers kept, copying her workspace (no base's order yet).
+  describe('an identity recovered, its old devices left behind', () => {
+    const recovery = crypto.keyPair();
+    const firstKey = crypto.keyPair();
+    const icp = incept(firstKey, recovery);
+    const her: Person = { id: identityId(icp), key: firstKey, events: [icp] };
+    const fresh = device();
+    const rot = rotate([icp], recovery, crypto.keyPair(), []);
+    const after: Person = { ...her, key: recovery, events: [icp, rot] };
+    const atRecovery = (by: Device) => signRecord({ kind: 'key-event', workspace: WS, subject: her.id, event: rot }, by.device);
+    const founded = (made: [PolicyOp, Device][]) => {
+      const genesis = makeOp(WS, { t: 'genesis', admins: [her.id], legacy: false }, [], laptop.signing);
+      const ops = [genesis, startAfter(WS, genesis, laptop.signing)];
+      for (const [op, d] of made) ops.push(makeOp(WS, op, [ops[ops.length - 1]!.id], d.signing));
+      return { ops, records: ops.map((e) => record(e, laptop.device)) };
+    };
+
+    it('keeps what they did: the recovery, said of nothing, goes last', () => {
+      const h = founded([[member(bo.id), laptop]]);
+      // As a copy takes them: her new device's records, the recovery among them, before the workspace's operations.
+      const held = [...events(her, laptop.device), signs(laptop), vouch(laptop, her, 'Ada'), atRecovery(fresh), signs(fresh), vouch(fresh, after, 'Ada'), ...h.records];
+      const order = movingOrder(held, WS);
+      expect(order[order.length - 1]).toBe(held[3]);
+      expect(policyOf(order, WS).groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
+    });
+
+    it('cuts what they did after her own revocation of them had seen, as any revoked key', () => {
+      const h = founded([[member(bo.id), laptop], [member(carol.id), laptop]]);
+      const revoked = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(laptop.signing), person: her.id, personKey: hex(recovery), proof: sign(revokeKeyMessage(hex(laptop.signing)), recovery, 'identity'), policyHeads: [h.ops[2]!.id] }, fresh.device);
+      const held = [...events(her, laptop.device), signs(laptop), vouch(laptop, her, 'Ada'), atRecovery(fresh), signs(fresh), vouch(fresh, after, 'Ada'), revoked, ...h.records];
+      const p = policyOf(movingOrder(held, WS), WS);
+      expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
+      expect(p.groups.get(WORKSPACE)!.has(carol.id)).toBe(false);
+    });
   });
 
   it('puts each record in once, who is who first, operations parents first', () => {

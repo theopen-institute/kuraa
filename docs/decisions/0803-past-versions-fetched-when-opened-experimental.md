@@ -37,4 +37,5 @@ Changing back to *Kept on this device* fetches everything back, so trying it is 
 ## Not decided
 
 - When it stops being experimental: tried on a phone and a computer letting go in a real workspace for some weeks,
-  with a server as the whole copy, and nothing lost or left unfetched.
+  with a server as the whole copy, and nothing lost or left unfetched. *Settled by the owner (2026-12-15): experimental
+  for some time yet; not to be asked again until they bring it up.*

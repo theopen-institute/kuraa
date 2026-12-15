@@ -29,7 +29,7 @@ import { DEVICE_KINDS, type DeviceAccount, type DeviceConnection, type DeviceKin
 import { clientCloud, clientLibraryWriter, clientWriter, sharedListing } from './cloud.js';
 import { withComments } from './comments.js';
 import { loadCore } from './core.js';
-import { KuraaFolder, LIMITS, pool, type Limits } from './folder.js';
+import { KuraaFolder, LIMITS, pool, type FolderMemory, type Limits } from './folder.js';
 import { notebookMarkdown } from './notebook.js';
 import { originOf, withOrigin } from './origin.js';
 import { clock, filePaceStore, Pace, PACE, type PaceLimits } from './pace.js';
@@ -111,6 +111,8 @@ export const REMARKABLE_HOSTS = ['webapp-prod.cloud.remarkable.engineering', '*.
 /** What the tablet is given as it opens: its own folder, the log, and the PDF format's reading of a PDF's text. */
 export interface RemarkableContext {
   cacheDir: string;
+  /** A file kept by a name, written whole by the host (its part's `kept`, 0823): where the folder's choices go. */
+  kept?(name: string): { read(): Promise<string | null>; write(text: string): Promise<void> };
   log(message: string): void;
   pdfText(pdf: Uint8Array): Promise<PdfPage[]>;
 }
@@ -297,7 +299,7 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
       };
       // Documents found anywhere (0251: a PDF linked, wherever the person keeps it), whose file and marks may be read.
       const found = new Set<string>();
-      const folder = async () => new KuraaFolder(clientCloud(await client(), ctx.log, listing), ctx.cacheDir, limits, o.dpi, found);
+      const folder = async () => new KuraaFolder(clientCloud(await client(), ctx.log, listing), ctx.cacheDir, folderMemory(ctx), limits, o.dpi, found);
       const stops = new Set<() => void>();
       // Where each document sent came from, as its PDF says: read once for each (what was sent never changes), kept
       // in the component's own folder on this computer across restarts.
@@ -600,6 +602,32 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
   };
 }
 
+/**
+ * Where the folder's choices are kept (0823): the host's kept file where the context gives one, else (a test's context)
+ * the cache's `folder.json`, as before.
+ */
+function folderMemory(ctx: RemarkableContext): FolderMemory {
+  const old = join(ctx.cacheDir, 'folder.json');
+  if (!ctx.kept) return { read: () => readFile(old, 'utf8').catch(() => null), write: (t) => writeFile(old, t) };
+  const kept = ctx.kept('folder');
+  return {
+    // TRANSITION(0823, until 0.33): the folder's id kept in the cache before 0823, moved where nothing is kept yet.
+    read: async () => {
+      const now = await kept.read();
+      if (now !== null) return now;
+      const before = await readFile(old, 'utf8').catch(() => null);
+      if (before === null) return null;
+      await kept.write(before);
+      await rm(old, { force: true });
+      return before;
+    },
+    write: async (t) => {
+      await kept.write(t);
+      await rm(old, { force: true });
+    },
+  };
+}
+
 /** The longest a PDF's text may take to read for the tablet. */
 const PDF_TEXT_MS = 60_000;
 
@@ -611,6 +639,7 @@ export function remarkablePart(ctx: PersonContext, device: RemarkableDevice): Pe
     mkdirSync(dir, { recursive: true });
     return {
       cacheDir: dir,
+      kept: (name) => ctx.kept(name),
       log: (m) => ctx.log(m),
       pdfText: async (pdf) => {
         const type = ctx.shownType('sent.pdf');

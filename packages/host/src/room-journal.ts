@@ -27,6 +27,8 @@ export interface JournalHead {
   text: string;
   lastHash: string;
   baseCommit: string | null;
+  /** A new document's, with no file yet (0097): kept as the file it was to become, where it is not opened again (0823). */
+  draft?: boolean;
 }
 
 /** A journal as read: its head, and the room's state then with every update since, in order. */

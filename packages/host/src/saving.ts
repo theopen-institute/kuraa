@@ -415,7 +415,7 @@ export class Saving {
       }
     }
     if (pending === rec.previous.text && !companions) return;
-    const entry: Unsaved = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, lastHash: rec.lastHash, text: rec.previous.text, pending, baseCommit: rec.baseCommit, ...(companions ? { companions } : {}) };
+    const entry: Unsaved = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, lastHash: rec.lastHash, text: rec.previous.text, pending, baseCommit: rec.baseCommit, ...(companions ? { companions } : {}), ...(rec.draft ? { draft: true } : {}) };
     await this.port.roomCache().writeUnsaved(entry);
   }
 

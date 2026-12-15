@@ -8,7 +8,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import { writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import type { RoomRecord } from './room-records.js';
-import { RoomJournal, type JournalHead } from './room-journal.js';
+import { recordsOf, RoomJournal, type JournalHead } from './room-journal.js';
 import { combineStates } from '@kuraa-writer/session/server';
 import { decodeDoc } from '@kuraa-writer/session-prosemirror/server';
 
@@ -34,6 +34,17 @@ export interface Unsaved {
   baseCommit: string | null;
   /** What features kept beside it, as their companions' text then (0082). */
   companions?: Record<string, string | null>;
+  /** A new document's, with no file yet (0097): kept as the file it was to become, where it is not opened again (0823). */
+  draft?: boolean;
+}
+
+/** An entry of the room cache: whose edits are kept, as its journal or its kept edits say (0823). */
+export interface KeptEntry {
+  key: string;
+  path: string;
+  branch: string;
+  typeId: string;
+  draft: boolean;
 }
 
 /** Whether a string is a blob id, as blobId makes. */
@@ -110,7 +121,7 @@ export class RoomCache {
     const pending: string | null = typeof raw.pending === 'string' ? raw.pending : null;
     if (pending === null || (pending === raw.text && !companions)) return none();
     const lastHash = isBlobId(raw.lastHash) ? raw.lastHash : blobId(raw.text);
-    return { key, path: String(raw.path), branch: String(raw.branch), typeId: type.id, typeVersion: type.version, lastHash, text: raw.text, pending, baseCommit: typeof raw.baseCommit === 'string' ? raw.baseCommit : null, ...(companions ? { companions } : {}) };
+    return { key, path: String(raw.path), branch: String(raw.branch), typeId: type.id, typeVersion: type.version, lastHash, text: raw.text, pending, baseCommit: typeof raw.baseCommit === 'string' ? raw.baseCommit : null, ...(companions ? { companions } : {}), ...(raw.draft === true ? { draft: true } : {}) };
   }
 
   /**
@@ -144,7 +155,7 @@ export class RoomCache {
     }
     if (pending === head.text) return null;
     this.unsaved.add(key);
-    return { key, path: head.path, branch: head.branch, typeId: type.id, typeVersion: type.version, lastHash: head.lastHash, text: head.text, pending, baseCommit: head.baseCommit };
+    return { key, path: head.path, branch: head.branch, typeId: type.id, typeVersion: type.version, lastHash: head.lastHash, text: head.text, pending, baseCommit: head.baseCommit, ...(head.draft ? { draft: true } : {}) };
   }
 
   /** Keep a room's edits not yet written (Host.saveUnsaved), for the next time the host starts. */
@@ -157,6 +168,32 @@ export class RoomCache {
   async discardUnsaved(key: string): Promise<void> {
     this.unsaved.add(key);
     await this.removeUnsaved(key);
+  }
+
+  /**
+   * Every room whose edits are kept, by a host before this one: from its journal's head, or its kept edits (0823), each
+   * once. Those that cannot be read are passed over (readUnsaved sets a journal aside).
+   */
+  async keptEntries(): Promise<KeptEntry[]> {
+    const out = new Map<string, KeptEntry>();
+    const take = (v: Record<string, unknown>) => {
+      if (typeof v.key !== 'string' || typeof v.path !== 'string' || typeof v.branch !== 'string' || typeof v.typeId !== 'string' || out.has(v.key)) return;
+      out.set(v.key, { key: v.key, path: v.path, branch: v.branch, typeId: v.typeId, draft: v.draft === true });
+    };
+    for (const f of await this.journal.files()) {
+      const [head] = recordsOf(await readFile(f).catch(() => Buffer.alloc(0)));
+      if (!head) continue;
+      try {
+        take(JSON.parse(Buffer.from(head).toString('utf8')) as Record<string, unknown>);
+      } catch { /* not read: passed over */ }
+    }
+    for (const f of await readdir(this.dir()).catch(() => [] as string[])) {
+      if (!/^[0-9a-f]{40}\.json$/.test(f)) continue;
+      try {
+        take(JSON.parse(await readFile(join(this.dir(), f), 'utf8')) as Record<string, unknown>);
+      } catch { /* not read: passed over */ }
+    }
+    return [...out.values()];
   }
 
   /** The notes of files written from rooms and not committed (markWritten), by a host before this one: where each is. */

@@ -29,4 +29,5 @@ or, the list unreadable, any file at all.
 
 ## Not decided
 
-- When letting past versions go stops being experimental (0803's *Not decided*).
+- When letting past versions go stops being experimental (0803's *Not decided*). *Settled with 0803's (owner, 2026-12-15):
+  experimental for some time yet.*

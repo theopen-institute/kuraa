@@ -387,8 +387,8 @@ Accessibility › Spoken Content), the iPhone app with the iPhone's (Settings �
 or later), a browser with its own. On a Mac and an iPhone the app keeps reading when it is not in front: in a hidden
 window, in the background, with the screen locked; the lock screen, Control Center and the media keys pause it, go on,
 and go a passage on or back. On an iPhone a call pauses it, and so does taking out your headphones
-([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on a computer (not yet on an
-iPhone: [0812](../decisions/0812-kokoro-on-an-iphone.md)), nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
+([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on a computer and, in English, on an iPhone
+([0812](../decisions/0812-kokoro-on-an-iphone.md)), nothing sent away: the player offers them while it reads (a download of 123 MB, kept once per device and listed
 on Kokoro's page in Settings › Components), and once they are here they come first for English; in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
 fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added on Cloud voices' page in

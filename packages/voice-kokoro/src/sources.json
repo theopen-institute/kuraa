@@ -1,14 +1,9 @@
 {
   "kokoro": {
-    "model": "Kokoro-82M v1.0, timestamped: fp16, and q8f16 where the device’s app runs it (0812)",
+    "model": "Kokoro-82M v1.0, timestamped, q8f16 (0812)",
     "revision": "dd4401a9add81ac692d20e240d22ec9dda82cc29",
     "misaki": "0.2.0",
     "files": {
-      "model_fp16.onnx": {
-        "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/dd4401a9add81ac692d20e240d22ec9dda82cc29/onnx/model_fp16.onnx",
-        "sha256": "220724d5c5e0cc01be30f38faa6cf0c895a7cde6e7773e91db2973c8c7e5123c",
-        "bytes": 163232776
-      },
       "model_q8f16.onnx": {
         "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/dd4401a9add81ac692d20e240d22ec9dda82cc29/onnx/model_q8f16.onnx",
         "sha256": "db06e3f12daac36b13638ff6f6c4541241705405dac6d23126a7827dadf4c677",

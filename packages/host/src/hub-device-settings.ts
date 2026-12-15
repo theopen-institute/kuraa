@@ -206,14 +206,31 @@ export class DeviceSettings {
     const f = knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).find((x) => x.id === id);
     if (!f) throw new HttpError(404, `No feature "${id}" here`);
     if (f.scope !== 'device') throw new HttpError(409, `${f.label} is not switched on for a device`);
-    // Said only where it differs from the feature's default, as a workspace's file says it (0087).
-    const next = { ...store.saved.deviceFeatures };
-    if (on === (f.onByDefault === true)) delete next[id];
-    else next[id] = on;
     const runs = (this.p.o.hosts?.features ?? []).some((x) => x.id === id && (x.contributes ?? []).some((c) => CODE_POINTS.some((p) => p.point.id === c.point.id)));
-    await this.p.serial(async () => {
-      if ((await store.save({ ...store.saved, deviceFeatures: next })) && runs) await this.p.reconfigure();
+    const changed = await this.p.serial(() => {
+      // Said only where it differs from the feature's default, as a workspace's file says it (0087); read in its turn,
+      // so a switch saved meanwhile is kept.
+      const next = { ...store.saved.deviceFeatures };
+      if (on === (f.onByDefault === true)) delete next[id];
+      else next[id] = on;
+      return store.save({ ...store.saved, deviceFeatures: next });
     });
+    if (changed && runs) await this.reopenSoon();
     return this.deviceFeatures() ?? {};
+  }
+
+  /** The workspaces' reopening waiting its turn, not begun: a switch saved meanwhile is taken by it too. */
+  private reopening: Promise<void> | null = null;
+
+  /**
+   * Every workspace opened again in the hub's turn, after what is saved before it (0427 §6): switches made one after
+   * another while the workspaces reopen share the next reopening, rather than each closing and opening them all again.
+   */
+  private reopenSoon(): Promise<void> {
+    this.reopening ??= this.p.serial(async () => {
+      this.reopening = null;
+      await this.p.reconfigure();
+    });
+    return this.reopening;
   }
 }

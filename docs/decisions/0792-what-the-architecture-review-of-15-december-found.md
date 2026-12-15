@@ -40,7 +40,7 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
     device can fill it; then every batch with a vouch, a new device's key or a key event throws `PeopleTooMany` on
     every device. Revocations still pass. A quota per maker (identity, or device where there is none yet), so one
     maker filling its own share blocks only itself; key events of identities already in, and revocations, always
-    taken.
+    taken. *Done (people-quota): [0793](0793-each-makers-share-of-records-of-who-people-are.md).*
 - **A3. Sealed spaces** (`peers/sealedPacks.ts`, 1,522 lines no test imports directly; `spaceKeyring.ts`,
   `spaceKeys.ts`, `workspaceSecret.ts`, `xwingNamed.ts`): what a carrier that is not a reader learns, keys after a
   reader is removed, epochs on rejoin, a log replayed or cut short. Tests of `sealedPacks.ts` of its own.

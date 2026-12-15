@@ -151,14 +151,20 @@ const components = shallowRef<ComponentsInfo | null>(null);
 const componentsError = shallowRef<unknown>(null);
 // Asked of the open workspace's host: with none open there is none to ask (a hub answers that it is one), and the
 // formats are the hub's, from its settings (formatRows).
-watch(() => [props.api, props.workspaceName] as const, ([api, name]) => {
-  components.value = null;
+/** The components asked for last: an answer to an earlier asking (another workspace's host's, or overtaken) is not taken. */
+let componentsAsked = 0;
+function loadComponents(api: HostApi, name: string | null | undefined) {
+  const n = ++componentsAsked;
   componentsError.value = null;
   if (name) api.components().then((p) => {
-    if (api === props.api) components.value = p;
+    if (n === componentsAsked && api === props.api) components.value = p;
   }, (e: unknown) => {
-    if (api === props.api) componentsError.value = e;
+    if (n === componentsAsked && api === props.api) componentsError.value = e;
   });
+}
+watch(() => [props.api, props.workspaceName] as const, ([api, name]) => {
+  components.value = null;
+  loadComponents(api, name);
 }, { immediate: true });
 const title = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
 /** An environment's name, without a '(not sandboxed)' its label may carry: that is shown apart. */
@@ -217,6 +223,8 @@ async function toolAction(t: ToolInfo, action: 'download' | 'remove') {
 /** What a feature contributes to running code (0427 §6): its languages, environments, renderers and tools. */
 const enginesOf = (id: string) => components.value?.engines.filter((e) => e.feature === id) ?? [];
 const environmentsOf = (id: string) => components.value?.environments.filter((e) => e.feature === id) ?? [];
+/** Its environments that would be used but are not there (0427 §6): said only while it is switched on. */
+const unavailableOf = (x: FeatureRow) => (wanted(x) ? environmentsOf(x.id).filter((e) => e.on && !e.available) : []);
 const renderersOf = (id: string) => components.value?.renderers?.filter((r) => r.feature === id) ?? [];
 /** A feature's or a format's tools and downloads; those of neither (a format the host no longer shows), after the features. */
 const toolsOf = (id: string) => tools.value?.tools.filter((t) => t.component === id) ?? [];
@@ -321,7 +329,7 @@ const onForMe = (x: FeatureRow) => wanted(x) && !!x.status?.on;
  */
 function needsAttention(x: FeatureRow): boolean {
   const rel = props.featureRelations.get(x.id);
-  return (wanted(x) && !!rel?.waitingFor.length) || (rel?.otherVersion ?? null) !== null || !!rel?.refused.length || environmentsOf(x.id).some((e) => e.on && !e.available);
+  return (wanted(x) && !!rel?.waitingFor.length) || (rel?.otherVersion ?? null) !== null || !!rel?.refused.length || unavailableOf(x).length > 0;
 }
 /** How many need attention: the features that do, and those the workspace has on that this host lacks. */
 const attentionCount = computed(() => featureRows.value.filter(needsAttention).length + missingFeatures.value.length);
@@ -550,6 +558,8 @@ async function setDevice(id: string, on: boolean) {
   featureError.value = null;
   try {
     await props.setDeviceFeature?.(id, on);
+    // Taken by every workspace by now: what runs code there asked again, so an environment switched off is not said.
+    loadComponents(props.api, props.workspaceName);
   } catch (e) {
     featureError.value = S.features.failed(featureRows.value.find((x) => x.id === id)?.label ?? id, (e as Error).message);
   }
@@ -619,7 +629,7 @@ const featurePage = computed(() => {
   for (const q of rel?.passedOver ?? []) problems.push({ text: S.components.passedOver(q.point, q.version, q.owner, q.offered), testid: `feature-passed-over-${x.id}` });
   if (rel?.lacks.length && x.scope !== 'device') problems.push({ text: S.components.lacks(rel.lacks), testid: `feature-lacks-${x.id}` });
   for (const r of rel?.refused ?? []) problems.push({ text: S.components.refused(r), testid: `feature-refused-${x.id}` });
-  for (const e of environmentsOf(x.id)) if (e.on && !e.available) problems.push({ text: S.components.unavailable(e.message), testid: `environment-unavailable:${e.id}` });
+  for (const e of unavailableOf(x)) problems.push({ text: S.components.unavailable(e.message), testid: `environment-unavailable:${e.id}` });
   // Running code with no environment loaded (0427 §6): none of it runs here.
   if (x.id === RUN_FEATURE && runsCode.value && !components.value!.environments.length) problems.push({ text: S.components.noEnvironment });
   if (featureError.value) problems.push({ text: featureError.value });
@@ -767,7 +777,7 @@ watch(shownPage, (p) => {
                           <!-- What the shell refused of it on this page (0417 §2): keys something else has, a surface it cannot place. -->
                           <span v-for="r in featureRelations.get(x.id)?.refused ?? []" :key="r" class="component-about component-unavailable" :data-testid="`feature-refused-${x.id}`">{{ S.components.refused(r) }}</span>
                           <!-- Where its code would run, not available (0427 §6): what to see to is on its page. -->
-                          <span v-for="e in environmentsOf(x.id).filter((e) => e.on && !e.available)" :key="`environment:${e.id}`" class="component-about component-unavailable" :data-testid="`feature-unavailable-${x.id}`">{{ S.components.unavailable(e.message) }}</span>
+                          <span v-for="e in unavailableOf(x)" :key="`environment:${e.id}`" class="component-about component-unavailable" :data-testid="`feature-unavailable-${x.id}`">{{ S.components.unavailable(e.message) }}</span>
                           <!-- How its credentials stand (0417's credentials step), yours: added on its page. -->
                           <span v-for="c in featureKeys(x.id)" :key="c.name" class="component-about" :data-testid="`feature-key-${c.name}`">{{ c.serverDevice && !c.serverDevice.here ? S.credentials.notOnServerShort : c.account ? S.components.credentialYours(c.account.name) : S.components.credentialNone }}</span>
                         </td>

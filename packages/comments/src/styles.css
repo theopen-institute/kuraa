@@ -59,7 +59,11 @@
 .comments-inline-passage { background: color-mix(in srgb, var(--accent, #2f6f5e) 16%, transparent); border-radius: 2px; }
 @media (prefers-reduced-motion: reduce) { .comments-inline-tools { transition: none; } }
 
-/* A file shown as it is (0202: a PDF): the bar by the selection is the core's, the card the inline comments' own. */
+/* A file shown as it is (0202: a PDF): what is done with a selection is in the core's right-click menu (0794), the card
+   the inline comments' own; a ＋ beside the page to comment on the passage selected. */
+.comments-shown-new { position: absolute; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted, #666); cursor: pointer; }
+.comments-shown-new:hover, .comments-shown-new:focus-visible { color: inherit; background: var(--accent-soft, rgb(0 0 0 / 0.06)); }
+.comments-shown-new-icon { width: 18px; height: 18px; }
 .comments-shown-said { margin: 0 0 6px; font-size: 12px; color: var(--muted, #666); }
 .comments-shown-chip { position: absolute; right: 20px; bottom: 14px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); padding: 3px 10px; font: 12px var(--font, system-ui); color: var(--muted, #666); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
 .comments-shown-chip-icon { width: 14px; height: 14px; }

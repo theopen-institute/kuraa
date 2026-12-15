@@ -80,6 +80,8 @@ const emit = defineEmits<{
   place: [place: PdfPlace];
   /** A click on its text that selected nothing: where in the text (with `places`; 0254, a click moving the reading). */
   point: [offset: number];
+  /** A right-click on its pages (with `places`; 0794), the passage selected said first, as the right-click left it. */
+  menu: [event: MouseEvent];
 }>();
 
 /** A Lucide icon, as the formatting bar draws its own (0396). */
@@ -422,19 +424,39 @@ function say(s: PdfSelection | null) {
   emit('selection', s);
 }
 
+/** The passage selected in the pages now, said: true where there is one. */
+function sayNow(): boolean {
+  const sel = window.getSelection();
+  const r = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  if (!r || r.collapsed || !box.value?.contains(r.commonAncestorContainer)) return false;
+  const at = placesOf(r);
+  const end = r.endContainer instanceof Element ? r.endContainer : r.endContainer.parentElement;
+  const page = end?.closest<HTMLElement>('.format-pdf-page')?.getBoundingClientRect();
+  say(at ? { ...at, rect: r.getBoundingClientRect(), ...(page ? { page } : {}) } : null);
+  return true;
+}
+
+/**
+ * A right-click on the pages (0794), not a finger's (a touch screen's long press is the system's) nor with ⇧ (the
+ * browser's own menu): the passage selected said at once, as the right-click left it (a word selected on a Mac), then
+ * the right-click, for the file's menu.
+ */
+function menu(e: MouseEvent) {
+  if (!props.places || !box.value || e.shiftKey) return;
+  if ('pointerType' in e && (e as PointerEvent).pointerType === 'touch') return;
+  if (!sayNow()) say(null);
+  emit('menu', e);
+}
+
 /** A selection made (the pointer let go, a key): said, by its places; a click with none, on a mark: that mark said. */
 function selected(e: Event) {
   if (!props.places || !box.value) return;
+  // A right-click's is said as it opens its menu.
+  if (e instanceof MouseEvent && e.button === 2) return;
   const point = e instanceof PointerEvent || e instanceof MouseEvent ? { x: e.clientX, y: e.clientY } : null;
   // Once the click has settled the selection.
   setTimeout(() => {
-    const sel = window.getSelection();
-    const r = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-    if (r && !r.collapsed && box.value?.contains(r.commonAncestorContainer)) {
-      const at = placesOf(r);
-      say(at ? { ...at, rect: r.getBoundingClientRect() } : null);
-      return;
-    }
+    if (sayNow()) return;
     say(null);
     if (!point || !box.value) return;
     const o = offsetAt(point.x, point.y);
@@ -757,6 +779,7 @@ const step = (by: number) => {
         @scroll.passive="scrolled"
         @click="clicked"
         @auxclick="clicked"
+        @contextmenu="menu"
       >
         <div ref="inner" />
       </div>

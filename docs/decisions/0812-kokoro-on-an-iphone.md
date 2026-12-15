@@ -139,18 +139,34 @@ reads), and only the model's runs go to the app:
    A person part asks for it as system search asks for `platform.searchIndex` (`ctx.service('platform.onnx')`).
    *Built.*
 2. **The app's runner** (`apps/tauri/src-tauri/src/onnx.rs`, iOS only): ONNX Runtime 1.31.1 (`ort` 2.0.0-rc.15,
-   static), one thread, the CPU arena off; while the app is in the background each run waits until the process's
+   static), on the threads the host asks for, the CPU arena off; while the app is in the background each run waits until the process's
    whole CPU time since it went there is under 60% of one core. Swift (`Platform.swift`) calls it on a queue of its own;
    `Host.swift` tells it the app's going and coming back. Tried on the Mac (`rust/tests/app_onnx.rs`: the fixture's
    samples as the bench's; paced, 66% of a core). *Built.*
 3. **Kokoro's component on the phone** (`voice-kokoro`, `runtimes: node, bare`): a runner chosen by where it is,
    onnxruntime-node in a computer's host, the app's (`deviceRunner`) on an iPhone, where its download holds
    `model_q8f16.onnx` (86 MB) in place of fp16 (163 MB) and its other languages are not offered (espeak is a process).
-   A run given as NaN is said again on two threads there (one on a computer), and a failure if still NaN. The phone's
+   It runs there on two threads, a run given as NaN said again on four (below), and a failure if still NaN. The phone's
    host passes it (phone.ts); its bundle has no onnxruntime-node (build.mjs). *Built.*
 4. **The build**: NuGet's Microsoft.ML.OnnxRuntime 1.31.1 pinned (sha256) in `apps/ios/build.mjs`, its xcframework
    given to cargo and linked into the app with CoreML, `-lc++ -lz -lsqlite3`. *Built.*
 5. **On the phone**: a reading in front and locked, the first sound, memory, the battery. *Not yet.*
+
+**NaN by threads** (`nan-survey.ts`, the first 300 sentences of the wiki, ONNX Runtime 1.31.1 on an M-series Mac, a
+run given as NaN being silence):
+
+| model | threads | runs NaN of 300 |
+|---|---|---|
+| q8f16 | 1 | 62 |
+| q8f16 | 2 | 0 |
+| q8f16 | 4 | 0 |
+| fp16 | 1 | 29 |
+| fp16 | 4 | 34 (two of them NaN on one thread too) |
+| int8 | 1 | 0 |
+
+So the phone runs q8f16 on two threads (not one, as the spike did: a fifth of its runs would be said twice, and a second
+session loaded, 400 MB, to say them), four on a retry. The computer's fp16 on four with a retry on one (e2b57a649)
+says a tenth of its runs twice and fails on a few: see *Not decided*.
 
 ## Not decided
 
@@ -159,6 +175,9 @@ reads), and only the model's runs go to the app:
 - ~~**B or A′**~~: B; A′ tried and given up (above), 15 December 2026.
 - ~~**q8f16 or fp16**~~: q8f16; the owner hears no difference (15 December 2026).
 - **Other languages on an iPhone**: a pronouncer that is not GPL, or the system's voices for them as now.
+- **The computer's model**: fp16 on four threads gives a tenth of runs as NaN, said again on one (itself NaN for a
+  tenth), so a few passages still fail. q8f16 on four gave none, is no slower, half the download, and sounds the same
+  to the owner: the computer could run it too.
 - **The same renderer on a Mac**: Kokoro read in the background with no page, which the Mac does not need today.
 
 ## Later

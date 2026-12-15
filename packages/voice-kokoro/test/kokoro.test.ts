@@ -93,7 +93,7 @@ describe('the model run by the device’s app (0812)', () => {
     const style = new Float32Array(256).fill(0.5);
     const out = await model.run([50, 51], style);
     await model.release();
-    expect(asked[0]).toEqual(['open', '/k/model_q8f16.onnx', { threads: 1 }]);
+    expect(asked[0]).toEqual(['open', '/k/model_q8f16.onnx', { threads: 2 }]);
     const [, m, inputs, outputs] = asked[1] as [string, number, OnnxTensor[], string[]];
     expect(m).toBe(7);
     expect(outputs).toEqual(['waveform', 'durations']);

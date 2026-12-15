@@ -91,14 +91,15 @@ export const hostRunner: Runner = {
 };
 
 /**
- * The device's app (0812: `platform.onnx`, an iPhone's ONNX Runtime in its Rust): q8f16 on one thread, paced by the app
- * while the phone is locked (iOS ends an app in the background that takes more than 80% of a core for a minute).
- * A run given as NaN said again on two.
+ * The device's app (0812: `platform.onnx`, an iPhone's ONNX Runtime in its Rust): q8f16 on two threads, paced by the app
+ * while the phone is locked (iOS ends an app in the background that takes more than 80% of a core for a minute). On
+ * one, ONNX Runtime 1.31.1 gave 62 of 300 sentences of the wiki as NaN; on two and on four, none (nan-survey.ts, on a
+ * Mac's cores, as an iPhone's are ARM's too). A run given as NaN said again on four.
  */
 export function deviceRunner(onnx: OnnxService): Runner {
   return {
-    threads: 1,
-    careful: 2,
+    threads: 2,
+    careful: 4,
     async open(path, threads) {
       const model = await onnx.open(path, { threads });
       return {

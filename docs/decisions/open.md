@@ -8,11 +8,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-276 not decided and 391 left for later, in 305 records.
+277 not decided and 391 left for later, in 305 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 99
+- [Reading and research](#reading-and-research): 100
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
@@ -601,6 +601,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether to go on after the spike: the owner's, on its figures above.
 - Other languages on an iPhone: a pronouncer that is not GPL, or the system's voices for them as now.
+- The computer's model: fp16 on four threads gives a tenth of runs as NaN, said again on one (itself NaN for a tenth), so a few passages still fail.
 - The same renderer on a Mac: Kokoro read in the background with no page, which the Mac does not need today.
 
 *Later* ([Later](0812-kokoro-on-an-iphone.md#later)):

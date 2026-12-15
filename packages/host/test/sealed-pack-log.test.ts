@@ -183,6 +183,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
     workspace: () => WS,
     identity,
     personOfDevice,
+    heldBack: () => false,
     links: () => d.links as unknown as PeerLink[],
     signingKeyNow: async () => d.signing,
     box: async () => d.box,

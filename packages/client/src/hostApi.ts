@@ -1,9 +1,8 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef } from '@kuraa-writer/run-kit';
-import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply } from '@kuraa-writer/feature-kit';
-import { ACCESS, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
+import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -64,7 +63,7 @@ export class HostApi {
         const account = await this.serverAccount().catch(() => null);
         // The act the server is to sign, as the host named it (0702): its page shows it as your passkey approves it.
         const act = (body as { act?: unknown }).act;
-        const given = await identityLineFor(msg, this.baseUrl, account, (o) => this.accountAsk({ ...o, ...(act && typeof act === 'object' ? { act } : {}) }).catch((e: Error) => e.message));
+        const given = await identityLineFor(msg, this.baseUrl, account, (o) => this.accountAsk({ ...o, ...(act && typeof act === 'object' ? { act: act as Record<string, unknown> } : {}) }).catch((e: Error) => e.message));
         if (given) return this.req(path, { ...init, headers: { ...headers, ...identityHeaders(given) } });
       }
       if (res.status === 404 && (body as { noWorkspace?: unknown } | undefined)?.noWorkspace === true) this.onGone?.();
@@ -350,20 +349,20 @@ export class HostApi {
   /** Stop a move of your identity this device never made (0702, M6), by a move of its own at the same place. */
   stopMove() { return this.call(PERSON.stopMove); }
   /** The server keeping your identity (0611), where one does; else null. */
-  serverAccount() { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account').then((r) => r.account); }
-  accountServer(server: string) { return this.json<AccountServer>('/api/person/account/server', { method: 'POST', body: JSON.stringify({ server }) }); }
+  serverAccount() { return this.call(ACCOUNT.info).then((r) => r.account); }
+  accountServer(server: string) { return this.call(ACCOUNT.server, { body: { server } }); }
   /** An ask for a server's page to approve by your passkey (0643): the page's address, the ask's id, and the server. */
-  accountAsk(o: { server?: string; for: AccountAskFor; hash: string; act?: object }) { return this.json<{ id: string; url: string; server: string }>('/api/person/account/ask', { method: 'POST', body: JSON.stringify(o) }); }
-  accountPasscode(email: string) { return this.json<{ id: string }>('/api/person/account/passcode', { method: 'POST', body: JSON.stringify({ email }) }); }
-  accountConfirm(id: string, code: string) { return this.json<{ proof: string }>('/api/person/account/confirm', { method: 'POST', body: JSON.stringify({ id, code }) }); }
-  accountSignIn(o: { server: string; grant: AccountGrant; again?: boolean }) { return this.json('/api/person/account/sign-in', { method: 'POST', body: JSON.stringify(o) }); }
-  accountMoveIn(o: { server: string; grant: AccountGrant }) { return this.json('/api/person/account/move-in', { method: 'POST', body: JSON.stringify(o) }); }
-  accountChangeEmail(o: { proof: string; grant: AccountGrant }) { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account/email', { method: 'POST', body: JSON.stringify(o) }); }
-  accountPasskeys() { return this.json<AccountPasskeys>('/api/person/account/passkeys'); }
-  accountPasskeyLink() { return this.json<{ url: string }>('/api/person/account/passkeys/link', { method: 'POST', body: '{}' }); }
-  accountRemovePasskey(id: string, label: string) { return this.json<AccountPasskeys>('/api/person/account/passkeys/remove', { method: 'POST', body: JSON.stringify({ id, label }) }); }
-  accountEmailPasskeys(on: boolean) { return this.json<AccountPasskeys>('/api/person/account/email-passkeys', { method: 'POST', body: JSON.stringify({ on }) }); }
-  accountMoveOut(grant: AccountGrant) { return this.json<{ recoveryMade: boolean; leftOnServer?: string }>('/api/person/account/move-out', { method: 'POST', body: JSON.stringify({ grant }) }); }
+  accountAsk(o: { server?: string; for: AccountAskFor; hash: string; act?: Record<string, unknown> }) { return this.call(ACCOUNT.ask, { body: o }); }
+  accountPasscode(email: string) { return this.call(ACCOUNT.passcode, { body: { email } }); }
+  accountConfirm(id: string, code: string) { return this.call(ACCOUNT.confirm, { body: { id, code } }); }
+  accountSignIn(o: { server: string; grant: AccountGrant; again?: boolean }) { return this.call(ACCOUNT.signIn, { body: o }); }
+  accountMoveIn(o: { server: string; grant: AccountGrant }) { return this.call(ACCOUNT.moveIn, { body: o }); }
+  accountChangeEmail(o: { proof: string; grant: AccountGrant }) { return this.call(ACCOUNT.email, { body: o }); }
+  accountPasskeys() { return this.call(ACCOUNT.passkeys); }
+  accountPasskeyLink() { return this.call(ACCOUNT.passkeyLink, { body: {} }); }
+  accountRemovePasskey(id: string, label: string) { return this.call(ACCOUNT.removePasskey, { body: { id, label } }); }
+  accountEmailPasskeys(on: boolean) { return this.call(ACCOUNT.emailPasskeys, { body: { on } }); }
+  accountMoveOut(grant: AccountGrant) { return this.call(ACCOUNT.moveOut, { body: { grant } }); }
   /** Your new name said by your identity (0578), asking that it is you. */
   sayName() { return this.call(PERSON.sayName); }
   recoveryLine() { return this.call(PERSON.recovery).then((r) => r.line); }

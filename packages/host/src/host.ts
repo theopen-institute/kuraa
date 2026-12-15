@@ -326,7 +326,7 @@ export class Host implements HostPorts, HostServed {
     mergeTypes: () => this.mergeTypes,
     rooms: () => this.desk.records,
     checkOutside: (rec) => this.outside.checkOutside(rec),
-    makeWayForOwn: (head, next) => this.spaceMoves.makeWayForOwn(head, next),
+    makeWayForOwn: (turn, head, next) => this.spaceMoves.makeWayForOwn(turn, head, next),
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
     keepAside: (paths) => this.deletedElsewhere.keep(paths),
   });
@@ -1713,14 +1713,14 @@ export class Host implements HostPorts, HostServed {
     return this.integrator.remakeMergeTree(a, b);
   }
 
-  /** Bring a commit into the current branch: a fast-forward, or a merge made as every device makes it. Call inside serial(). */
-  integrate(ref: string): Promise<MergeOutcome> {
-    return this.integrator.integrate(ref);
+  /** Bring a commit into the current branch: a fast-forward, or a merge made as every device makes it. */
+  integrate(turn: Turn, ref: string): Promise<MergeOutcome> {
+    return this.integrator.integrate(turn, ref);
   }
 
-  /** Bring a commit into a branch, as every device merges. Call inside serial(). */
-  bringBranch(branch: string, ref: string): Promise<MergeOutcome> {
-    return this.integrator.bringBranch(branch, ref);
+  /** Bring a commit into a branch, as every device merges. */
+  bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome> {
+    return this.integrator.bringBranch(turn, branch, ref);
   }
 
   /** Bring a personal backup's branches in, as fetched (backups.ts, `bringIn`): what the merge into the open branch kept, to say. */

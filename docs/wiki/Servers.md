@@ -353,7 +353,13 @@ without `--accounts`.
 
 **The server's recovery key: email restores everything.** With one, a passcode mailed to an account's address that
 adds a passkey opens the account's vault by the server's copy, so someone who lost every passkey is back with their
-address alone, and a passkey that gives no PRF is accepted too (it opens by that copy). Without one, a passkey added by
+address alone, and a passkey that gives no PRF is accepted too (it opens by that copy). **A passkey added by mail
+waits three days** before it opens anything, where the account has another passkey
+([0805](../decisions/0805-a-passkey-added-by-mail-waits.md)): its mail says when, the account's other passkeys are told
+as they are next used on the server's page (which offers to stop it), and Settings › You › *Passkeys* lists it with when
+it opens; any passkey of theirs that opens, any session signed in to their place on the server (*Stop it*), or removing
+it from a device of theirs stops it. With no other passkey, it opens at once: the mail is all there is. Passkeys that
+wait never push out those that open (an account keeps twenty). Without one, a passkey added by
 mail only signs in (the page says so: it opens the identity once a passkey they had, or a device of theirs, adds it
 again), every passkey must give a PRF, and the server says so in its log and in the app's server settings. It is not
 the identity's recovery key, which never goes on a server. **The cost:** the server, whoever runs it, and whoever reads

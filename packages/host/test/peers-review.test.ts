@@ -28,6 +28,7 @@ import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { PeerLink, ROOM_PROTOCOL, type RoomMessage } from '../src/peers/link.js';
 import { checkMessage, STATE_VECTOR_MOST } from '../src/peers/messages.js';
 import { PeerNode } from '../src/peers/node.js';
+import { PACK_SERVICE } from '../src/peers/packs.js';
 import { ROOMS_MOST, Rooms, readAwareness, writeAwareness } from '../src/peers/rooms.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { lanTag, saidBy } from '../src/peers/lan.js';
@@ -46,8 +47,6 @@ type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 /** A device's box key, which its person's statement names (0702): a statement, which alone makes a key a device. */
 const BOX = 'cd'.repeat(32);
-// With libgit2 alone (CI's job, as a phone has it), no git program serves an upload-pack (0346).
-const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
@@ -626,23 +625,23 @@ describe('a stream between devices', () => {
   });
 
   // The audit of 2026-12: each git stream a device let in asked for ran a git upload-pack, as many at once as it asked;
-  // and one taken out kept fetching on the link it had.
-  it.skipIf(!SERVES_GIT)('runs a few git upload-packs for a device at once, the rest refused; none for one out of the workspace', async () => {
+  // and one taken out kept fetching on the link it had. Since 0804 a device serves its packs alone, and git's fetch not.
+  it('serves a few packs for a device at once, the rest refused; none for one out of the workspace, nor git\'s fetch', async () => {
     const dir = tmp('serve');
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'commit', '-q', '--allow-empty', '-m', 'Base');
     const node = new PeerNode({ dir, git: repositoryAt(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', keys: new PersonKeys(personFile()), log: () => undefined });
-    const serve = (key: string) => {
+    const serve = (key: string, service = PACK_SERVICE) => {
       const stream = new PassThrough();
-      (node as unknown as { serveGit(l: unknown, s: string, p: string, d: Duplex): void }).serveGit({ key, accepted: true }, 'git-upload-pack', '', stream);
+      (node as unknown as { serveGit(l: unknown, s: string, p: string, d: Duplex): void }).serveGit({ key, accepted: true }, service, '', stream);
       return stream;
     };
-    const advertised = (s: PassThrough) => new Promise<void>((r) => s.once('data', () => r()));
     const bo = 'b'.repeat(64);
+    // Git's own fetch: refused at once.
+    expect(serve(bo, 'git-upload-pack').destroyed).toBe(true);
     const streams = Array.from({ length: 6 }, () => serve(bo));
     expect(streams.map((s) => s.destroyed)).toEqual([false, false, false, false, true, true]);
-    // Each of the four runs (git says what it has), another device's not counted against them.
-    await Promise.all(streams.slice(0, 4).map(advertised));
+    // Another device's not counted against them.
     const cy = serve('c'.repeat(64));
     expect(cy.destroyed).toBe(false);
     // One done, another may begin.

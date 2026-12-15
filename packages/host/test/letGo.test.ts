@@ -147,6 +147,9 @@ describe('versions let go of, fetched first', () => {
 });
 
 describe('a round of letting go', () => {
+  /** A space's id, as spaces have them: 32 hex digits. */
+  const SPACE = 'abc0'.repeat(8);
+
   /**
    * A history with paper.pdf in three versions (the second still a peer's branch tip), a small file in two, and a
    * space with figure.png in two; a whole copy of it all, whose answers to challenges can be made wrong.
@@ -177,7 +180,7 @@ describe('a round of letting go', () => {
     run('checkout', '-q', '-b', 'space');
     const f1 = version({ 'figure.png': big(4) });
     version({ 'figure.png': big(5) });
-    run('update-ref', 'refs/spaces/abc/heads/main', 'HEAD');
+    run('update-ref', `refs/spaces/${SPACE}/heads/main`, 'HEAD');
     run('checkout', '-q', 'main');
     run('branch', '-q', '-D', 'space');
     const id = (rev: string) => run('rev-parse', rev);
@@ -207,20 +210,44 @@ describe('a round of letting go', () => {
     }
   };
 
+  it('lets go only in the host\'s turn, what a ref holds read again there: a file put back as it was while the whole copies were asked is kept (0804)', async () => {
+    const h = history();
+    const p1 = h.id(`${h.c1}:paper.pdf`);
+    const fig1 = h.id(`${h.f1}:figure.png`);
+    const first = execFileSync('git', ['cat-file', 'blob', p1], { cwd: h.dir });
+    let turns = 0;
+    const turn = async <T>(fn: () => Promise<T>): Promise<T> => {
+      // Before the first is taken: the paper put back on main as it first was, as a commit made meanwhile would.
+      if (!turns++) {
+        writeFileSync(join(h.dir, 'paper.pdf'), first);
+        git(h.dir, 'commit', '-q', '-am', 'The first paper again');
+      }
+      return fn();
+    };
+    expect(await letGoRound(h.inner, h.copies, { minBytes: 1000, turn })).toEqual({ versions: 1, bytes: 5011 });
+    expect(turns).toBeGreaterThan(0);
+    expect(here(h.dir, p1)).toBe(true);
+    expect(here(h.dir, fig1)).toBe(false);
+    // Kept, and not listed as let go of: it was never let go.
+    const list = letGoListFor(join(h.dir, '.git'));
+    expect(await list.get(p1)).toBeUndefined();
+    expect(await list.get(fig1)).toBeDefined();
+  });
+
   it('lets go of past versions of large files a whole copy proves it holds, and keeps those any ref has now', async () => {
     const h = history();
     const [p1, p2, p3, s1] = [h.id(`${h.c1}:paper.pdf`), h.id('refs/remotes/laptop/main:paper.pdf'), h.id('main:paper.pdf'), h.id(`${h.c1}:small.md`)];
     const fig1 = h.id(`${h.f1}:figure.png`);
     expect(await letGoRound(h.inner, h.copies, { minBytes: 1000 })).toEqual({ versions: 2, bytes: 5011 * 2 });
     // Each asked for where it is: its space, a commit of it that has it, and its path there.
-    expect(h.asked.sort()).toEqual([`- ${h.c1.slice(0, 7)} paper.pdf`, `abc ${h.f1.slice(0, 7)} figure.png`]);
+    expect(h.asked.sort()).toEqual([`- ${h.c1.slice(0, 7)} paper.pdf`, `${SPACE} ${h.f1.slice(0, 7)} figure.png`]);
     expect(here(h.dir, p1)).toBe(false);
     expect(here(h.dir, fig1)).toBe(false);
     // A peer's branch has the second, main the third; the small file's first is under the size.
     for (const kept of [p2, p3, s1]) expect(here(h.dir, kept)).toBe(true);
     const list = letGoListFor(join(h.dir, '.git'));
     expect(await list.get(p1)).toMatchObject({ type: 'blob', size: 5011, space: '', commit: h.c1, path: 'paper.pdf' });
-    expect((await list.get(fig1))?.space).toBe('abc');
+    expect((await list.get(fig1))?.space).toBe(SPACE);
     // The challenge asked is used; the rest kept for later.
     expect((await list.get(p1))!.challenges).toHaveLength(3);
     // Nothing more to let go of; and what was is read again by fetching it first.
@@ -320,7 +347,7 @@ describe('a round of letting go', () => {
     try {
       // Still reading every space: nothing to do.
       expect(await keeping.unread(() => true)).toBeNull();
-      expect(await keeping.unread((space) => space !== 'abc')).toEqual({ back: 1, lacking: 0 });
+      expect(await keeping.unread((space) => space !== SPACE)).toEqual({ back: 1, lacking: 0 });
       expect(here(h.dir, h.id(`${h.f1}:figure.png`))).toBe(true);
       expect(here(h.dir, h.id(`${h.c1}:paper.pdf`))).toBe(false);
       expect(await letGoListFor(join(h.dir, '.git')).size()).toBe(1);

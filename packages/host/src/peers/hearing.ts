@@ -202,16 +202,15 @@ export class Hearing {
       if (this.ctx.isOut(link.key)) return this.ctx.letGo(link);
       // A device is let in as one workspace's, or a related one's: it does not become another's (0071).
       if (h.workspace !== link.hello?.workspace) return link.close();
-      const before = JSON.stringify([link.heads, link.spaces, link.hello?.servesGit]);
+      const before = JSON.stringify([link.heads, link.spaces]);
       link.hello = h;
       link.heads = readHeads(h.heads);
       link.spaces = readHeads(h.spaces);
       link.data = readData(h.data);
       if (h.workspace === this.ctx.ws().id && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);
       if (h.workspace === this.ctx.ws().id) await this.ctx.gossiping.asked(link, { gossip: true });
-      // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071). And
-      // where it now says it serves no git (0263): a fetch refused by git's protocol is made again by packs, at once.
-      if (JSON.stringify([link.heads, link.spaces, h.servesGit]) !== before) this.ctx.events().refs?.(link);
+      // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071).
+      if (JSON.stringify([link.heads, link.spaces]) !== before) this.ctx.events().refs?.(link);
       return;
     }
     const bye = (reason: string) => {

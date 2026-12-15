@@ -5,9 +5,9 @@
 // can stand behind it: libgit2 in the host's process everywhere (repositoryLibgit.ts, 0346), the git program
 // beside it on computers for what it does better (gitProgram.ts).
 //
-// Ids are git's object ids, as hex. A `rev` is anything git takes for a commit
-// (an id, a ref, HEAD); object ids are what the repository hands back.
-import type { Duplex, Readable, Writable } from 'node:stream';
+// Ids are git's object ids, as hex: SHA-1, the only kind libgit2 here opens (and every git, by default). A `rev` is
+// anything git takes for a commit (an id, a ref, HEAD); object ids are what the repository hands back.
+import type { Readable, Writable } from 'node:stream';
 
 /** A file in a tree: its mode (100644, 100755, a link's 120000, a submodule's 160000) and object. */
 export interface Entry { mode: string; oid: string }
@@ -181,8 +181,6 @@ export interface Repository {
   topLevel(): Promise<string | null>;
   /** Make a repository here, its first branch named `branch` (else the settings' default). */
   init(branch?: string): Promise<void>;
-  /** sha1 or sha256. */
-  objectFormat(): Promise<string>;
   /** Who commits made here are by, where not said otherwise. */
   setAuthor(who: { name: string; email: string }): void;
   /**
@@ -247,6 +245,8 @@ export interface Repository {
 
   /** Whether an object is here (an id, or `rev:path`). */
   has(rev: string): Promise<boolean>;
+  /** Of these object ids, those not here, in order: each looked up, none read. */
+  missing(oids: string[]): Promise<string[]>;
   /** A file's bytes at `path` in a commit, or null. */
   fileAt(rev: string, path: string): Promise<Buffer | null>;
   /** An object's bytes (a blob's contents), by id. */
@@ -366,7 +366,7 @@ export interface Repository {
 
   // —— Other computers ——
 
-  fetch(remote: string, refspecs: string[], o?: NetworkOptions & { prune?: boolean; checkObjects?: boolean }): Promise<NetworkResult>;
+  fetch(remote: string, refspecs: string[], o?: NetworkOptions & { prune?: boolean }): Promise<NetworkResult>;
   push(remote: string, refspecs: string[], o?: NetworkOptions): Promise<NetworkResult>;
   /**
    * A pack of what the commits `want` hold that the commits `have` do not (packs.ts, 0227): objects stored as deltas
@@ -385,8 +385,12 @@ export interface Repository {
    * does.
    */
   writePackLeaving(want: string[], have: string[], file: string, o?: { minBytes?: number; most?: number }): Promise<PackLeaving>;
-  /** A pack taken in as it comes: its objects stored and indexed, not checked (the caller checks what it reaches). */
-  takePack(chunks: AsyncIterable<Uint8Array>): Promise<void>;
+  /**
+   * A pack taken in as it comes: its objects stored and indexed, not checked (the caller checks what it reaches). Held
+   * to `bounds` as it comes, before any object is made (a pack that says more is refused, nothing of it kept): a delta
+   * is made whole in memory, and a few megabytes of pack can say gigabytes.
+   */
+  takePack(chunks: AsyncIterable<Uint8Array>, bounds?: PackBounds): Promise<void>;
   /** A repository of its own to take a pack into and check it, seeing this one's objects too; kept, or dropped whole (quarantine.ts). */
   quarantine(): Promise<Quarantine>;
   /**
@@ -404,11 +408,17 @@ export interface Repository {
    * A pack's objects (`ids`, as its index lists them) stored here each as its own (loose), as git's fetch keeps a small
    * one (quarantine.ts): the pack is in `from`, a quarantine of this repository's.
    */
-  unpack(packFile: string, ids: string[], from: Repository): Promise<void>;
-  /** Serve a device's fetch over `stream` (upload-pack, protocol v0, `hidden` refs not offered): settles when it ends. */
-  serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void>;
+  unpack(ids: string[], from: Repository): Promise<void>;
   /** git's smart HTTP, for one request (http-backend): pushes run the hooks in `hooks`. */
   serveHttp(env: Record<string, string>, o: { hooks: string }): Served;
+}
+
+/** What a pack taken in may make (takePack): each in bytes, none where left out. */
+export interface PackBounds {
+  /** The most one delta may make, or have as its base: both held whole in memory as it is made. */
+  maxDeltaBytes?: number;
+  /** The most one whole object may make (the room on the disk). Not all together: a long history makes far more. */
+  maxInflatedBytes?: number;
 }
 
 /** A pack that left past versions out (writePackLeaving): its bytes, and each left out, where a commit has it. */
@@ -420,6 +430,8 @@ export interface PackLeaving {
 /** Objects taken in, held apart until checked (quarantine.ts): its repository, then the objects kept among the workspace's, or dropped. */
 export interface Quarantine {
   readonly repo: Repository;
+  /** The id of every object its packs hold. */
+  ids(): Promise<string[]>;
   /** Its objects moved among the workspace's, and it is done. */
   keep(): Promise<void>;
   /** It and every object in it taken away. */

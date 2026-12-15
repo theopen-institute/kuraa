@@ -8,7 +8,8 @@
 // what was taken back forgotten as revoked; each copy started again as this device signs now; then your settings' key
 // made anew sealed to none of the keys let go of, your servers told, and a server account that kept the identity, worth
 // nothing now, deleted.
-import { identityAct, readRecoveryLine } from './peers/person.js';
+import { backupOfLine, identityAct, readRecoveryLine } from './peers/person.js';
+import type { BoxPair } from './peers/spaceKeys.js';
 import { keysToKeep, recoveryChoice, type RecoveryChoiceFrom } from './recoveryChoice.js';
 import type { KeyEvent } from './peers/kel.js';
 import type { Person } from './peers/person.js';
@@ -27,6 +28,12 @@ export interface Recovering {
   serversTold(): Promise<void>;
   /** A server account that kept the identity (0611), worthless now, deleted. */
   accountLeft(): Promise<void>;
+  /**
+   * Each workspace's sealed spaces this person reads opened with the identity's backup key (made again from the recovery
+   * key in hand) and sealed to this device from then on (0806, step 0): what was sealed to devices of yours now gone
+   * opens here. How many spaces.
+   */
+  spacesReopened(backup: BoxPair): Promise<number>;
   log(m: string): void;
 }
 
@@ -76,5 +83,12 @@ export async function recoverIdentity(r: Recovering, ask: RecoveryAsk): Promise<
   await r.settingsKeyAnew([...new Set([...dropped, ...besides])]).catch((e: Error) => r.log(`your settings' key: ${e.message}`));
   void r.serversTold().catch((e: Error) => r.log(`your servers: ${e.message}`));
   await r.accountLeft().catch((e: Error) => r.log(`your account: ${e.message}`));
+  // Your sealed spaces opened with your backup key: the lockboxes for devices let go of, or whose keys are gone, open
+  // nothing here, and a device of yours that reads them may be none of those left (0806, step 0).
+  const spaces = await r.spacesReopened(backupOfLine(line)).catch((e: Error) => {
+    r.log(`your sealed spaces: ${e.message}`);
+    return 0;
+  });
+  if (spaces) r.log(`opened ${spaces} sealed space${spaces === 1 ? '' : 's'} of yours again with your backup key`);
   return { id: who.id, name: who.name, kept, dropped };
 }

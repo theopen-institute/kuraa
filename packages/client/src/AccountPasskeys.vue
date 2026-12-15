@@ -72,7 +72,7 @@ const byMail = (on: boolean) => run(() => props.account.emailPasskeys(on));
     <template v-if="kept">
       <ul class="account-passkeys">
         <li v-for="p in kept.passkeys" :key="p.id" data-testid="account-passkey">
-          <span>{{ p.label }}<span class="menu-facts"> · {{ T.passkeyMade(day(p.created), day(p.lastUsed)) }}{{ p.byEmail ? ` · ${T.passkeyByEmail}` : '' }}</span></span>
+          <span>{{ p.label }}<span class="menu-facts"> · {{ T.passkeyMade(day(p.created), day(p.lastUsed)) }}{{ p.byEmail ? ` · ${T.passkeyByEmail}` : '' }}</span><span v-if="p.waits" class="menu-facts" data-testid="account-passkey-waits"> · {{ T.passkeyWaits(new Date(p.waits).toLocaleString()) }}</span></span>
           <button v-if="kept.passkeys.length > 1" type="button" class="link" :disabled="busy" data-testid="account-passkey-remove" @click="remove(p)">{{ T.passkeyRemove }}</button>
         </li>
       </ul>

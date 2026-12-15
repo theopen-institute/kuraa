@@ -411,8 +411,8 @@ export type ControlMessage =
        */
       packs?: number;
       /**
-       * False: it serves no git protocol (no git program beside libgit2: a phone, 0260, 0263), so a device fetches from it by
-       * packs alone, whatever it fetches by otherwise. Only to a device it is paired with; none: it serves git.
+       * False: it serves no git protocol (0263; no device does since 0804), so a device fetches from it by packs alone,
+       * whatever it fetches by otherwise. Only to a device it is paired with; read by older versions alone.
        */
       servesGit?: boolean;
       /**

@@ -1,16 +1,15 @@
 // What the network review found, and how it is held to now (docs/decisions/0071-network-review.md):
-// git served without what it hides, records compared by what they say, grants
+// records compared by what they say (what a device is served without what it hides: packs.test.ts), grants
 // that sign their link's expiry, devices paired only as the admins let them be.
 import { afterEach, describe, expect, it } from 'vitest';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink, linkProofFor } from '../src/peers/invite.js';
 import { digestOf } from '../src/peers/gossip.js';
-import { uploadPackArgs, uploadPackEnv } from '../src/gitProgram.js';
 import { readHeads } from '../src/peers/link.js';
 import { FUTURE_MS, judge, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
@@ -29,7 +28,6 @@ const tmp = (name: string) => {
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 /** A device's box key, which its person's statement names (0702): a statement, which alone makes a key a device. */
 const BOX = 'cd'.repeat(32);
-const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
 interface TestIdentity { id: string; key: ReturnType<typeof crypto.keyPair>; events: KeyEvent[] }
 function identity(): TestIdentity {
@@ -38,48 +36,7 @@ function identity(): TestIdentity {
   return { id: identityId(icp), key, events: [icp] };
 }
 
-describe('git, as a device serves it', () => {
-  it('hides what a device may not read, even asked for by its commit under protocol v2', () => {
-    const server = tmp('serve');
-    git(server, 'init', '-q', '-b', 'main');
-    git(server, 'config', 'user.name', 'T');
-    git(server, 'config', 'user.email', 't@example.org');
-    writeFileSync(join(server, 'open.txt'), 'everyone\n');
-    git(server, 'add', '.');
-    git(server, 'commit', '-q', '-m', 'open');
-    // A space's commit, under refs/spaces/, unrelated to the branch.
-    git(server, 'checkout', '-q', '--orphan', 'secret');
-    writeFileSync(join(server, 'open.txt'), 'hidden\n');
-    git(server, 'add', '.');
-    git(server, 'commit', '-q', '-m', 'hidden');
-    const hidden = git(server, 'rev-parse', 'HEAD');
-    git(server, 'update-ref', 'refs/spaces/x/heads/main', hidden);
-    git(server, 'checkout', '-q', 'main');
-    git(server, 'branch', '-q', '-D', 'secret');
-    // As node.ts runs it: those arguments, and no GIT_PROTOCOL (uploadPackEnv), whatever the fetching side asks for.
-    const uploadPack = ['env -u GIT_PROTOCOL git', ...uploadPackArgs(['refs/spaces/']).map((a) => `'${a}'`), 'upload-pack'].join(' ');
-    for (const version of ['0', '2']) {
-      const client = tmp('fetch');
-      git(client, 'init', '-q');
-      // The commit, asked for by its id (a member may learn it from a cutoff): not sent.
-      const r = spawnSync('git', ['-c', `protocol.version=${version}`, 'fetch', '-q', `--upload-pack=${uploadPack}`, `file://${server}`, hidden], { cwd: client, encoding: 'utf8' });
-      expect(r.status).not.toBe(0);
-      expect(spawnSync('git', ['cat-file', '-e', hidden], { cwd: client }).status).not.toBe(0);
-      // The branches still come.
-      git(client, '-c', `protocol.version=${version}`, 'fetch', '-q', `--upload-pack=${uploadPack}`, `file://${server}`, '+refs/heads/*:refs/remotes/s/*');
-      expect(git(client, 'rev-parse', 'refs/remotes/s/main')).toBe(git(server, 'rev-parse', 'main'));
-    }
-  });
-
-  it('runs upload-pack with no GIT_PROTOCOL, even one this process has', () => {
-    process.env.GIT_PROTOCOL = 'version=2';
-    try {
-      expect(uploadPackEnv().GIT_PROTOCOL).toBeUndefined();
-    } finally {
-      delete process.env.GIT_PROTOCOL;
-    }
-  });
-
+describe('what a device says', () => {
   it('takes branch names only as git allows them', () => {
     const oid = 'a'.repeat(40);
     expect(readHeads({ main: oid, 'feature/x': oid })).toEqual({ main: oid, 'feature/x': oid });

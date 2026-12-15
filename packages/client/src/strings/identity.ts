@@ -372,6 +372,7 @@ export const identityStrings = {
     passkeyMade: (made: string, used: string) => `made ${made}, last used ${used}`,
     passkeyNeverUsed: 'never',
     passkeyByEmail: 'added by email',
+    passkeyWaits: (when: string) => `opens your identity key on ${when}: if you did not add it, remove it before then`,
     passkeyRemove: 'Remove…',
     passkeyRemoveAsk: (label: string) => `Remove the passkey “${label}” from your account? It no longer signs in. You confirm with a passkey on your server’s page.`,
     passkeyRemoved: (label: string) => `“${label}” removed: it no longer signs in to your account.`,

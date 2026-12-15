@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 269 not decided and 391 left for later, in 301 records.
+270 not decided and 390 left for later, in 302 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -18,6 +19,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 85
 - [Identity, keys and permissions](#identity-keys-and-permissions): 56
+- [Sync, history and backups](#sync-history-and-backups): 84
+- [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -1246,7 +1249,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0283-libgit2-and-packs-the-default.md#not-yet)):
 
-- Git's fetch between devices taken out: now kept only for `KURAA_PEER_PACKS=0` and the command line; the helper (`git-remote-kuraa`) and serving `upload-pack` to devices could go, with the code for protocols before 15.
 - 0248's remaining gaps without a git program: credentials for online copies, GPG signing, serving `/git`, pruning.
 
 ### [0286](0286-kuraa-serving-clones.md) Kuraa serving clones without the git program
@@ -1463,6 +1465,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0803-edits-signed-by-their-device-and-what-links-hold.md#not-decided)):
 
 - A device joining lets more links wait to be let in than `MAX_UNACCEPTED` (node.ts skips the count while joining), each now bounded: a bound on how many is the open question.
+### [0803](0803-past-versions-fetched-when-opened-experimental.md) Past versions fetched when opened, experimental
+
+*Not decided* ([Not decided](0803-past-versions-fetched-when-opened-experimental.md#not-decided)):
+
+- When it stops being experimental: tried on a phone and a computer letting go in a real workspace for some weeks, with a server as the whole copy, and nothing lost or left unfetched.
 
 ## Identity, keys and permissions
 
@@ -1670,10 +1677,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0761](0761-a-recovery-key-of-fixed-length.md) A recovery key of fixed length, and invite links written compactly
 
-*Not decided* ([Not decided](0761-a-recovery-key-of-fixed-length.md#not-decided)):
-
-- Recovering on a device that knows nothing of the identity: No door does this today; a server's account page says the recovery key gets your identity back, in the Kuraa app, which holds where the app has signed in to…
-
 *Later* ([Later](0761-a-recovery-key-of-fixed-length.md#later)):
 
 - Devices keeping the log only from the last rotation on: What came before a rotation is settled; a device that has followed it could keep the identity's state there and the events after.
@@ -1696,6 +1699,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0802-sealed-to-a-device-for-what-it-is.md#not-decided)):
 
 - X25519 sealed boxes bind nothing: libsodium's sealed box has no associated data, so a lockbox sealed to a box key (a device with no X-Wing key named, a backup key) still opens through `open` as a settings key would:…
+
+### [0806](0806-the-recovery-key-opens-and-finds.md) The recovery key: it rotates, it opens, and it finds
+
+*Not decided* ([Not decided](0806-the-recovery-key-opens-and-finds.md#not-decided)):
+
+- Whether members' devices wait at your meeting point too, for someone with no server: one topic more on each device for each member, against a link asked of a colleague.
+- How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and your workspaces as long as it holds them now.
 
 ## Hosts, hubs and servers
 

@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { duplexPair } from 'node:stream';
@@ -13,8 +13,8 @@ import type { Repository } from '../src/repository.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from './programRepository.js';
 import { GitProgram } from '../src/gitProgram.js';
-import { commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/objectCheck.js';
-import { fetchPack, isHidden, servePack } from '../src/peers/packs.js';
+import { checkReached, commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/objectCheck.js';
+import { fetchPack, frame, isHidden, Reader, refNameOk, servePack } from '../src/peers/packs.js';
 import { rm } from 'node:fs/promises';
 import { whenLetGo } from '../src/heldFiles.js';
 import { challengesFor, letGoFile, letGoListFor, proofOf, type WholeCopies } from '../src/letGo.js';
@@ -83,6 +83,30 @@ async function exchange(from: Repository, to: Repository, o: { hidden?: string[]
   return got;
 }
 
+/**
+ * A fetch from a device that answers with these refs and a pack of exactly these objects (`git pack-objects`, in
+ * `from`), whatever they reach: as only a broken or hostile device would (0804).
+ */
+async function servedOdd(to: Repository, from: string, refs: Record<string, string>, objects: string[]) {
+  const pack = execFileSync('git', ['pack-objects', '--stdout'], { cwd: from, input: `${objects.join('\n')}\n` });
+  const [asking, serving] = duplexPair();
+  asking.once('close', () => serving.destroy());
+  const answered = (async () => {
+    await new Reader(serving).frame();
+    serving.write(frame({ refs, size: pack.length }));
+    // Done once sent, as a device serving ends its stream.
+    serving.end(pack);
+  })().catch(() => undefined);
+  const got = await fetchPack(to, asking, { refspecs: ['+refs/heads/*:refs/remotes/laptop/*'], maxBytes: 1e9, timeoutMs: 30_000 });
+  await answered;
+  return got;
+}
+
+/** A commit's objects: itself, its trees and its files (`git rev-list --objects`). */
+function objectsOf(dir: string, commit: string): string[] {
+  return git(dir, 'rev-list', '--objects', commit).split('\n').map((l) => l.split(' ')[0]!);
+}
+
 describe('what a pack brings, checked as git checks a fetch', () => {
   const id = 'a'.repeat(40);
   const tree = (...entries: [string, string][]) => Buffer.concat(entries.flatMap(([mode, name]) => [Buffer.from(`${mode} ${name}\0`), Buffer.from(id, 'hex')]));
@@ -118,6 +142,35 @@ describe('what a pack brings, checked as git checks a fetch', () => {
     expect(gitmodulesProblem(Buffer.from('[submodule "../../hooks"]\n\tpath = a\n'))).toContain('..');
   });
 
+  for (const [kind, make] of kinds) {
+    it(`says each file the new snapshots hold that is not here, with the commit and path it was seen at, and refuses those not accounted for (0804; ${kind})`, async () => {
+      const dir = repo();
+      const had = commitFile(dir, 'a.md', 'kept\n');
+      // A file in a folder that was never written here: its id alone, as a pack that lacked it would name it.
+      const absent = execFileSync('git', ['hash-object', '--stdin'], { cwd: dir, input: 'nowhere\n', encoding: 'utf8' }).trim();
+      const inner = execFileSync('git', ['mktree', '--missing'], { cwd: dir, input: `100644 blob ${absent}\tlost.md\n`, encoding: 'utf8' }).trim();
+      const kept = git(dir, 'rev-parse', `${had}:a.md`);
+      const root = execFileSync('git', ['mktree', '--missing'], { cwd: dir, input: `100644 blob ${kept}\ta.md\n040000 tree ${inner}\tnotes\n`, encoding: 'utf8' }).trim();
+      const tip = git(dir, 'commit-tree', root, '-p', had, '-m', 'Lose a file');
+      const r = open(make, dir);
+      const asked: { absent: string[]; at: unknown }[] = [];
+      const said = (unaccounted: boolean) => async (a: string[], where: (oid: string) => unknown) => {
+        asked.push({ absent: a, at: where(a[0]!) });
+        return unaccounted ? a : [];
+      };
+      expect(await checkReached(r, [tip], [had], { blobs: said(false) })).toBeNull();
+      expect(asked).toEqual([{ absent: [absent], at: { commit: tip, path: 'notes/lost.md' } }]);
+      expect(await checkReached(r, [tip], [had], { blobs: said(true) })).toContain(`the file ${absent} is not here`);
+    });
+  }
+
+  it('takes a ref\'s name only as git takes one (check-ref-format, 0804)', () => {
+    for (const ok of ['refs/heads/main', 'refs/spaces/abc/heads/draft-2', 'refs/heads/a.b', 'refs/heads/ünïcode']) expect(refNameOk(ok), ok).toBe(true);
+    for (const bad of ['heads/main', 'refs/heads/a..b', 'refs/heads/x.lock', 'refs/heads/.hidden', 'refs/heads/end.', 'refs/heads/end/', 'refs/heads//two', 'refs/heads/a b', 'refs/heads/a~1', 'refs/heads/a^', 'refs/heads/a:b', 'refs/heads/a?', 'refs/heads/a*', 'refs/heads/a[', 'refs/heads/a\\b', 'refs/heads/a@{1}', 'refs/heads/tab\there', `refs/heads/${'x'.repeat(1100)}`]) {
+      expect(refNameOk(bad), bad).toBe(false);
+    }
+  });
+
   it('hides refs as git\'s transfer.hideRefs: the last that names one decides', () => {
     const hidden = ['refs/kuraa/peer-spaces/', 'refs/spaces/', '!refs/spaces/abc/'];
     expect(isHidden('refs/spaces/abc/heads/main', hidden)).toBe(false);
@@ -127,6 +180,72 @@ describe('what a pack brings, checked as git checks a fetch', () => {
     expect(isHidden('refs/heads/main', hidden)).toBe(false);
   });
 });
+
+for (const [kind, make] of kinds) {
+  describe(`a pack from a device that sends what it should not, taken by ${kind} (0804)`, () => {
+    it('refuses a pack without a file its snapshot holds, keeping nothing of it and setting no ref', async () => {
+      const a = repo();
+      writeFileSync(join(a, 'a.md'), '# A\n');
+      const c = commitFile(a, 'b.md', '# B\n');
+      const b = git(a, 'rev-parse', `${c}:b.md`);
+      const to = repo();
+      const r = await servedOdd(open(make, to), a, { 'refs/heads/main': c }, objectsOf(a, c).filter((o) => o !== b));
+      expect(r.ok).toBe(false);
+      expect(r.said).toContain(`the file ${b} is not here`);
+      expect(git(to, 'for-each-ref', 'refs/remotes/')).toBe('');
+      expect(() => git(to, 'cat-file', '-e', c)).toThrow();
+      expect(readdirSync(join(to, '.git', 'objects')).filter((f) => f.startsWith('incoming-'))).toEqual([]);
+    });
+
+    it('refuses a pack holding objects nothing it sends reaches', async () => {
+      const a = repo();
+      const c = commitFile(a, 'a.md', '# A\n');
+      const stray = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: a, input: 'reached by nothing\n', encoding: 'utf8' }).trim();
+      const to = repo();
+      const r = await servedOdd(open(make, to), a, { 'refs/heads/main': c }, [...objectsOf(a, c), stray]);
+      expect(r.ok).toBe(false);
+      expect(r.said).toContain(`sent that nothing it sent reaches (${stray})`);
+      expect(git(to, 'for-each-ref', 'refs/remotes/')).toBe('');
+      expect(() => git(to, 'cat-file', '-e', stray)).toThrow();
+    });
+
+    it('takes a pack whose objects are all reached, and of its refs only those named as git names one', async () => {
+      const a = repo();
+      const c = commitFile(a, 'a.md', '# A\n');
+      const to = repo();
+      const refs = Object.fromEntries(['main', 'a..b', 'x.lock', '.hidden', 'end.', 'a b'].map((n) => [`refs/heads/${n}`, c]));
+      const r = await servedOdd(open(make, to), a, refs, objectsOf(a, c));
+      expect(r).toEqual({ ok: true, said: '' });
+      expect(git(to, 'for-each-ref', '--format=%(refname)', 'refs/remotes/')).toBe('refs/remotes/laptop/main');
+    });
+
+    it('takes away an incoming folder left an hour or more as a quarantine opens, and leaves one still written in', async () => {
+      const dir = repo();
+      commitFile(dir, 'a.md', '# A\n');
+      const objects = join(dir, '.git', 'objects');
+      const longAgo = new Date(Date.now() - 2 * 3600_000);
+      const folder = (name: string, packAt: Date | null) => {
+        const at = join(objects, name);
+        mkdirSync(join(at, 'objects', 'pack'), { recursive: true });
+        const pack = join(at, 'objects', 'pack', 'part.pack');
+        writeFileSync(pack, 'part of a pack');
+        if (packAt) utimesSync(pack, packAt, packAt);
+        // Its folders' own times last: a file written in a folder changes the folder's.
+        utimesSync(join(at, 'objects', 'pack'), longAgo, longAgo);
+        utimesSync(at, longAgo, longAgo);
+        return at;
+      };
+      // Left by a stop part way: nothing written in it for two hours.
+      const left = folder('incoming-left', longAgo);
+      // Made two hours ago, its pack still coming: written in now.
+      const coming = folder('incoming-coming', null);
+      const q = await open(make, dir).quarantine();
+      await q.drop();
+      expect(existsSync(left)).toBe(false);
+      expect(existsSync(coming)).toBe(true);
+    });
+  });
+}
 
 for (const [serverKind, server] of kinds) {
   for (const [clientKind, client] of kinds) {

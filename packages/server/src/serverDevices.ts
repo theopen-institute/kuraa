@@ -418,7 +418,7 @@ export class ServerDevices {
    * their ids (`replace`), or only those it has not (kept as it changed them). How many were new to it. In its turn.
    */
   private async toFolder(id: string, passkeys: readonly Passkey[], replace: boolean): Promise<number> {
-    const theirs = passkeys.map(({ byEmail: _, ...p }: Passkey & { byEmail?: unknown }) => p);
+    const theirs = passkeys.map(({ byEmail: _, waits: __, ...p }: Passkey & { byEmail?: unknown; waits?: unknown }) => p);
     const own = await this.readList<Passkey>(id, 'passkeys.json');
     const added = theirs.filter((t) => !own.some((p) => p.id === t.id));
     if (!(replace ? theirs.length : added.length)) return 0;

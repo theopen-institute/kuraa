@@ -3,7 +3,7 @@
 // (repositoryLibgit.ts); the program does what it does better:
 //
 // - fetching from and pushing to remotes with the person's own credential helpers and SSH settings (`fetch`, `push`);
-// - serving other devices and git itself by git's protocol (`serveFetch`, upload-pack; `serveHttp`, http-backend);
+// - serving git itself by git's protocol (`serveHttp`, http-backend);
 // - tidying the repository as git does after a fetch (`tidy`, gc --auto);
 // - commits git's own settings sign (`commit.gpgSign`: `writeCommit`, GPG).
 //
@@ -11,8 +11,7 @@
 // (packages/host/test/programRepository.ts), not the host's.
 import { devNull } from 'node:os';
 import { join } from 'node:path';
-import type { Duplex } from 'node:stream';
-import { Git, gitEnv, killGroup, spawnGit } from './git.js';
+import { Git, killGroup } from './git.js';
 import { packsIn } from './housekeeping.js';
 import type { NetworkOptions, NetworkResult, Served, Signature } from './repository.js';
 
@@ -27,45 +26,6 @@ const LOGIN_HELPER = '!f() { test "$1" = get && printf \'username=%s\\npassword=
 function confine(env: Record<string, string>): string[] {
   Object.assign(env, { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1', GIT_ASKPASS: '', SSH_ASKPASS: '', GIT_TERMINAL_PROMPT: '0' });
   return ['-c', 'credential.helper=', '-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', '-c', 'http.followRedirects=false'];
-}
-
-/**
- * Every object a fetch from a device brings is checked as git checks what it is handed where asked to (0136; off
- * unless asked): a tree with an entry named `.git`, or `..`, a `.gitmodules` that names a command, an object that
- * is not what it says; none of the fetch is kept if one is so. But for what old histories made by other programs
- * hold and hosting sites take (a file mode written with zeros before it, a time zone or a date written oddly): a
- * workspace made of such a repository syncs as before.
- */
-export const CHECK_OBJECTS = [
-  '-c', 'fetch.fsckObjects=true', '-c', 'transfer.fsckObjects=true',
-  ...['zeroPaddedFilemode', 'badTimezone', 'missingSpaceBeforeDate'].flatMap((id) => ['-c', `fetch.fsck.${id}=ignore`]),
-];
-
-/**
- * What `git upload-pack` serving a device runs with (0071): the refs it may not
- * fetch hidden, and fetching by id refused however git is configured here. It
- * runs without GIT_PROTOCOL (uploadPackEnv), so it speaks protocol v0 whatever
- * the device asks for: in v2, upload-pack takes a want for any object it holds,
- * shown or not, so a device that learned a hidden commit's id could fetch it;
- * in v0 it takes wants only for what it showed. Left as it is: git answers a
- * device's `have` for any object held here (ACK), shown or not, so a device in
- * can learn whether a commit whose id it already knows is here, though not
- * fetch it. Closing that needs serving each device from objects of its own.
- */
-export function uploadPackArgs(hidden: string[]): string[] {
-  return [
-    ...hidden.flatMap((h) => ['-c', `transfer.hideRefs=${h}`]),
-    '-c', 'uploadpack.allowAnySHA1InWant=false',
-    '-c', 'uploadpack.allowReachableSHA1InWant=false',
-    '-c', 'uploadpack.allowTipSHA1InWant=false',
-  ];
-}
-
-/** The environment `git upload-pack` serving a device runs in: never with a GIT_PROTOCOL, the device's or this process's (uploadPackArgs). */
-export function uploadPackEnv(): NodeJS.ProcessEnv {
-  const env = gitEnv({});
-  for (const k of Object.keys(env)) if (k.toUpperCase() === 'GIT_PROTOCOL') delete env[k];
-  return env;
 }
 
 export class GitProgram {
@@ -122,9 +82,10 @@ export class GitProgram {
     return { ok: r.code === 0, out: r.stdout, said: (r.stderr || r.stdout).trim() };
   }
 
-  fetch(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean; checkObjects?: boolean } = {}): Promise<NetworkResult> {
+  /** `autoGc: false`: git's housekeeping not started by the fetch (where this device let past versions go, 0756). */
+  fetch(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean; autoGc?: boolean } = {}): Promise<NetworkResult> {
     return this.network([
-      '-c', 'fetch.recurseSubmodules=false', '-c', 'protocol.version=2', ...(o.checkObjects ? CHECK_OBJECTS : []),
+      '-c', 'fetch.recurseSubmodules=false', '-c', 'protocol.version=2', ...(o.autoGc === false ? ['-c', 'gc.auto=0', '-c', 'maintenance.auto=false'] : []),
       'fetch', ...(o.prune !== false ? ['--prune'] : []), '--no-write-fetch-head', ...(o.onProgress ? ['--progress'] : []), remote, ...refspecs,
     ], o);
   }
@@ -141,28 +102,6 @@ export class GitProgram {
     await this.git.run(['gc', '--auto', '--quiet'], { allowFail: true });
     const after = new Set(packsIn(objects).map((p) => p.name));
     return before.some((p) => !after.has(p));
-  }
-
-  async serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {
-    // Its git folder as git says it: beside the folder where its history is kept there (0700), which --strict needs.
-    const gitDir = await this.git.gitDir();
-    const child = spawnGit([...uploadPackArgs(o.hidden), 'upload-pack', '--strict', '--timeout=600', gitDir], { env: uploadPackEnv(), detached: false });
-    child.stderr.resume();
-    // Git gone (done, killed, or its time up) while the device still sends: what it writes then fails (EPIPE), and is
-    // no error of the host's. Unhandled, it would end the host.
-    child.stdin.on('error', () => undefined);
-    child.stdout.on('error', () => undefined);
-    stream.pipe(child.stdin);
-    child.stdout.pipe(stream);
-    stream.on('error', () => child.kill());
-    stream.on('close', () => child.kill());
-    return new Promise((done) => {
-      child.on('close', () => done());
-      child.on('error', () => {
-        stream.destroy();
-        done();
-      });
-    });
   }
 
   serveHttp(env: Record<string, string>, o: { hooks: string }): Served {

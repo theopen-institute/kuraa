@@ -53,11 +53,11 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
   - **F3.** `spaceKeyring.ts:17`'s head comment says nothing seals with these keys yet: stale, in a file that matters.
     *Done (sealed-audit).*
 - **A4. Server accounts and recovery** (`server/src/accounts.ts`, `vault.ts`, the account flows in `web.ts`,
-  `host/src/account-routes.ts`): 3,833 lines changed in five days.
+  `host/src/account-routes.ts`): 3,833 lines changed in five days. *Done (accounts-audit).*
   - **F4.** `web.ts:281-300`: where the server keeps a recovery copy (`accounts.recovers`), a proven address alone adds
     a passkey that opens the identity: whoever has the mailbox has the identity. *Chosen:* a passkey added by the
     address alone waits (three days) before it opens anything, while the account's other passkeys and the address are
-    told and any of its signed-in sessions can stop it; at once only where no other passkey is left to be told.
+    told and any of its signed-in sessions can stop it; at once only where no other passkey is left to be told. *Done (accounts-audit): [0805](0805-a-passkey-added-by-mail-waits.md).*
   - 0137 (a server serves the page that unlocks your keys) stays open; said again in the wiki.
 - **A5. The hub's HTTP surface** (`hub-routes.ts:704` `hubRequest`): the token is checked once per path prefix in an
   if-chain, and what falls past the chain is served without one (component files, render tools, the page's own files);
@@ -77,10 +77,23 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
     macOS, a handle-relative open on Windows), or writing by the workspace's real path with O_NOFOLLOW_ANY on macOS.*
 - **A6. The page as an attack surface:** one bearer token unlocks everything, code runs included.
   - **F7.** The desktop app sets `"csp": null` (`apps/tauri/src-tauri/tauri.conf.json:16`): a CSP of its own, at least
-    the page's.
+    the page's. *Done (page-surface): it covers only the app's own pages, which Tauri serves (the starting page, the
+    launcher, the closing and updates windows, the iPhone's starting page), each of which had a policy of its own in a
+    meta already; the hub's page, which the windows go to, is the hub's (`http://127.0.0.1`) and carries the web
+    client's. Its inline scripts let in by the hashes Tauri adds; styles left `'unsafe-inline'`, as the bridge puts a
+    `<style>` in. The desktop app's shell changes: the next release is a whole-app update (0223).*
   - Read the sanitizers member content passes through: EPUB chapters in a same-origin frame (`format-epub`), KaTeX
     through `innerHTML` (`text-editor/src/nodeviews.ts:55`), imported SVG (`drawing-check`), and any other `innerHTML`
-    or `v-html` of what a workspace holds.
+    or `v-html` of what a workspace holds. *Done (page-surface): an EPUB chapter that said `<parsererror>` was let
+    through unscrubbed, a `java&#9;script:` address, a frame's `srcdoc`, a `<base>` and an SVG `<set to="javascript:…">`
+    were kept (the page's policy still stopped them running), and a stylesheet's `\75rl(…)`, `@import"…"` and
+    `image-set("…")` fetched from the web: scrubbed, and each chapter with a head carries a policy of its own that lets
+    nothing run (a `blob:` frame takes the page's only where the browser follows CSP 3). The frame keeps the page's
+    origin: foliate-js lays it out through its document. A drawing's CSS escapes (`\75rl(https://…)`) passed the check:
+    read as CSS reads them. KaTeX (`trust: false`) found sound, a property test kept. A Zotero link attachment's address
+    is a link only where it is http(s). Mermaid (`securityLevel: 'strict'`, then the drawing check), DAGitty (DOM built
+    by its API), the preview (`sandbox=""`), PDF (pdf.js 6, no scripting, no eval), Office (pictures), release notes
+    (Markdown without HTML, https links) and the editor's links and images (`safeUrl`) found sound.*
 - **A7. Rooms and links from other devices.**
   - **F8.** `peers/rooms.ts:316-327` `takes()`: the maker of a room's feature edits is the origin the relaying link
     claims, so a writer can put annotations under another writer's name. *Done (room-link-limits): each edit signed by its device, passed on as it came ([0803](0803-edits-signed-by-their-device-and-what-links-hold.md)).*

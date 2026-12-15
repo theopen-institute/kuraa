@@ -123,39 +123,27 @@ describe('devices of one workspace', () => {
     expect(git(dirA, 'status', '--porcelain')).toBe('');
   });
 
-  it('fetch by packs of Kuraa\'s own where both serve them, as by default: no git upload-pack runs (0227, 0283)', async () => {
-    const before = process.env.KURAA_PEER_PACKS;
-    delete process.env.KURAA_PEER_PACKS;
-    const served = vi.spyOn(GitProgram.prototype, 'serveFetch');
+  it('fetch by packs of Kuraa\'s own, the one way devices fetch from each other (0227, 0283, 0804)', async () => {
     const packed = [vi.spyOn(LibgitRepository.prototype, 'writePack')];
     try {
       const { a, b, dirA, dirB } = await pair();
-      // Paired now: each has said it serves packs. (Joining, the first fetch may have been git's.)
-      served.mockClear();
       for (const p of packed) p.mockClear();
       await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'by-pack.md', content: '# By pack\n' }) });
       await until(() => { try { return readFileSync(join(dirB, 'by-pack.md'), 'utf8') === '# By pack\n'; } catch { return false; } }, 15_000, 'Ada’s file on Bo’s device, by pack');
       await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'back.md', content: '# Back\n' }) });
       await until(() => { try { return readFileSync(join(dirA, 'back.md'), 'utf8') === '# Back\n'; } catch { return false; } }, 15_000, 'Bo’s file on Ada’s device, by pack');
       await until(() => head(dirA) === head(dirB), 15_000, 'the same commit on both');
-      expect(served).not.toHaveBeenCalled();
-      // A pack made here, where it is seen: on libgit2's own thread (0266) it is made there, out of a spy's sight, and
-      // only that no upload-pack ran, the files having come, shows it.
+      // A pack made here, where it is seen: on libgit2's own thread (0266) it is made there, out of a spy's sight.
       if (!(a.host.git instanceof ThreadedRepository)) expect(packed.reduce((n, p) => n + p.mock.calls.length, 0)).toBeGreaterThan(0);
     } finally {
-      served.mockRestore();
       for (const p of packed) p.mockRestore();
-      if (before === undefined) delete process.env.KURAA_PEER_PACKS;
-      else process.env.KURAA_PEER_PACKS = before;
     }
   });
 
-  it.skipIf(!libgit())('take the work of a device with no git program (a phone), by packs, though this one fetches by git (0263)', async () => {
-    // Bo's device has libgit2 alone, as a phone (0260): it serves no git, and says so; Ada's has the git program beside
-    // libgit2, and fetches by git's protocol where it may (KURAA_PEER_PACKS=0). Joined, each takes the other's file.
-    const before = { git: process.env.KURAA_GIT, packs: process.env.KURAA_PEER_PACKS };
-    process.env.KURAA_PEER_PACKS = '0';
-    const served = vi.spyOn(GitProgram.prototype, 'serveFetch');
+  it.skipIf(!libgit())('take the work of a device with no git program (a phone), by packs, from one that has it (0263)', async () => {
+    // Bo's device has libgit2 alone, as a phone (0260); Ada's has the git program beside libgit2. Joined, each takes the
+    // other's file.
+    const before = { git: process.env.KURAA_GIT };
     try {
       const dirA = repo();
       process.env.KURAA_GIT = 'libgit2';
@@ -178,14 +166,9 @@ describe('devices of one workspace', () => {
       await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-ada.md', content: '# From Ada\n' }) });
       await until(() => { try { return readFileSync(join(dirB, 'from-ada.md'), 'utf8') === '# From Ada\n'; } catch { return false; } }, 15_000, 'Ada’s file on the phone');
       await until(() => head(dirA) === head(dirB), 15_000, 'the same commit on both');
-      // The phone never served git's protocol: it has none to serve.
-      expect(served.mock.contexts.some((r) => (r as GitProgram).dir === dirB)).toBe(false);
     } finally {
-      served.mockRestore();
       if (before.git === undefined) delete process.env.KURAA_GIT;
       else process.env.KURAA_GIT = before.git;
-      if (before.packs === undefined) delete process.env.KURAA_PEER_PACKS;
-      else process.env.KURAA_PEER_PACKS = before.packs;
     }
   });
 

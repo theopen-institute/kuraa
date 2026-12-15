@@ -28,7 +28,7 @@
 // on its own (0103): one slow to open (its folder kept by a cloud service, say)
 // holds up only itself. The list says which are still opening, and a request to
 // one waits for it.
-import { publishedPage, type PublishedPage } from './publications.js';
+import type { PublishedPage } from './publications.js';
 import { randomBytes } from './crypto.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
@@ -63,13 +63,14 @@ import { DeviceSettings, type PastVersions } from './hub-device-settings.js';
 import { DiskUseReader, type DiskUse } from './diskUse.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
-import { AccountServer, type GivenToYou, type WorkspaceHeld } from './hub-accountServer.js';
+import { AccountServer, type GivenToYou } from './hub-accountServer.js';
 import { GIVEN_LINK_HOURS, GivenLinks } from './hub-givenLinks.js';
 import { withServerSets, type SetForYou } from './serverSets.js';
 import type { YouSettings } from './you.js';
 import type { ServerGivenShown } from './peers/serverAdd.js';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
+import { HubNodes } from './hub-nodes.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copyRepository, repositoryAddress, repositoryName } from './fromRepository.js';
@@ -132,8 +133,6 @@ export class FoundedAgainHere extends HttpError {
 const CLOSING = 'Kuraa is closing: try again once it has started again';
 /** Why a listed workspace is not open, where its folder is not where the list has it (0151; 0700 step 3: asked after). */
 const GONE = 'Its folder is gone';
-/** A page published from a sealed workspace, asked of its server (0757): made by a reader's server device, while one runs. */
-const SEALED_PAGE = 'This page is shown while someone who reads it is signed in to this server. Try again later.';
 /** How long the other workspaces wait, at most, for the one shown last to open first (openShownFirst). */
 const SHOWN_FIRST_MS = 3000;
 
@@ -272,7 +271,7 @@ export class Hub implements HubServed {
     this.yourWorkspaces = new HubYours({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, joiningWorkspaces: this.joiningWorkspaces, signal: this.stopping.signal,
       entries: () => this.entries, you: () => this.you, yours: () => this.yours, peerOptions: () => this.peerOptions(), joinName: () => this.joinName(), apart: () => this.apartFor(),
-      opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.sourceOf(e), copyHere: (w, name, copy) => this.copyHere(w, name, copy),
+      opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.nodes.sourceOf(e), copyHere: (w, name, copy) => this.copyHere(w, name, copy),
       copyFromDevices: (...a) => this.copyFromDevices(...a), log: (m) => this.log(m),
     });
     // Your devices' X-Wing keys named in any act, while your identity's key is held for it (0755).
@@ -295,13 +294,13 @@ export class Hub implements HubServed {
       personFile: this.personFile,
       servers: () => (this.closing ? null : this.servers),
       personId: async () => (await this.keys.readPerson())?.id ?? null,
-      workspaces: (me) => this.workspacesHeld(me),
+      workspaces: (me) => this.nodes.workspacesHeld(me),
       give: (serverKey, entry) => this.giveToServer(serverKey, entry),
       // The workspaces the server keeping your identity gives you (0698): asked as this device, joined as by a link.
       given: async (account, serverKey, o) => (await givenFrom(account.server, serverKey, account.email, await this.keys.signingKey(), o)) as { given: GivenToYou[]; sets: SetForYou | null; digest: string } | null,
       setsChanged: () => this.setsChanged(),
       saving: () => this.savingNow(),
-      held: async (workspace) => !!(await this.heldWorkspace(workspace)),
+      held: async (workspace) => !!(await this.nodes.heldWorkspace(workspace)),
       join: async (link) => void (await this.join(link)),
       log: (m) => this.log(m),
     });
@@ -309,10 +308,10 @@ export class Hub implements HubServed {
     this.givenLinks = new GivenLinks({
       servers: () => (this.closing ? null : this.servers),
       makeLinks: (workspace, n) => this.givenLinksFor(workspace, n),
-      held: async (workspace) => !!(await this.heldWorkspace(workspace)),
+      held: async (workspace) => !!(await this.nodes.heldWorkspace(workspace)),
       saving: () => this.savingNow(),
       revoke: async (workspace, ids) => {
-        const e = await this.heldWorkspace(workspace);
+        const e = await this.nodes.heldWorkspace(workspace);
         const peers = e && this.hosts.get(e.id)?.host.peers;
         for (const id of peers ? ids : []) await peers!.revokeLink(id).catch(() => undefined);
       },
@@ -1532,7 +1531,7 @@ export class Hub implements HubServed {
 
   /** Links for one person each, as a member (0698), for a workspace held here by its own id; null where it is not, or you may not invite. */
   private async givenLinksFor(workspace: string, n: number): Promise<string[] | null> {
-    const e = await this.heldWorkspace(workspace);
+    const e = await this.nodes.heldWorkspace(workspace);
     const h = e && this.hosts.get(e.id)?.host;
     if (!h) return null;
     try {
@@ -1620,7 +1619,7 @@ export class Hub implements HubServed {
           const e = this.entries.find((x) => x.id === replaces);
           if (!e) throw new HttpError(404, `No workspace ${replaces}`);
           await this.opened();
-          if ((await this.heldWorkspace(workspace))?.id !== e.id) throw new HttpError(400, `That invite link is for another workspace, not ${e.name}: ask for a link to ${e.name}`);
+          if ((await this.nodes.heldWorkspace(workspace))?.id !== e.id) throw new HttpError(400, `That invite link is for another workspace, not ${e.name}: ask for a link to ${e.name}`);
           // Out of it, this copy (removed): the new one takes its place on the list. In still, or waiting (0712), it stays.
           const node = this.hosts.get(e.id)?.host.peers?.node;
           if (node && (await node.identity.removed()).includes(node.myKey)) old = e;
@@ -1629,7 +1628,7 @@ export class Hub implements HubServed {
         // removed (0730): its device key is refused there as here, so it joins into a new folder, as any removed copy.
         if (!this.o.server) {
           await this.opened();
-          const here = await this.heldWorkspace(workspace);
+          const here = await this.nodes.heldWorkspace(workspace);
           const peers = here ? this.hosts.get(here.id)?.host.peers : undefined;
           const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
           if (here && peers && !out && (await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null })) === null) {
@@ -1642,7 +1641,7 @@ export class Hub implements HubServed {
         // joined again (as the same device: deviceKeyFor).
         if (this.o.server) {
           await this.opened();
-          const held = await this.heldWorkspace(workspace);
+          const held = await this.nodes.heldWorkspace(workspace);
           if (held) {
             const peers = this.hosts.get(held.id)?.host.peers;
             const { policy, me } = peers ? await peers.node.policy() : { policy: null, me: null };
@@ -1720,196 +1719,57 @@ export class Hub implements HubServed {
   private readonly reserved = new Set<string>();
   private readonly joiningWorkspaces = new Set<string>();
 
-  /** The entry whose folder is of a workspace (by its id), if this hub holds it. */
-  private async heldWorkspace(workspace: string): Promise<Entry | null> {
-    for (const e of this.entries) {
-      // One whose folder is gone holds nothing (0151): listed, with why, but git cannot run there, and no join waits on it.
-      if (!existsSync(e.dir)) continue;
-      // An open one by its devices' id (0783): a copy whose settings cannot be read just now is still the one held.
-      const id = this.hosts.get(e.id)?.host.peers?.node.ws.id ?? ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? '');
-      if (id === workspace) return e;
-    }
-    return null;
+  /** What the workspaces here say of themselves, asked across them (hub-nodes.ts). */
+  private readonly nodes = new HubNodes({ entries: () => this.entries, hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
+
+  /** The workspaces this hub holds whose policy has this person in (0170), each by the hub's id, its own id and its name. */
+  workspacesOf(person: string): Promise<{ id: string; workspace: string; name: string }[]> {
+    return this.nodes.workspacesOf(person);
   }
 
-  /**
-   * The workspaces this hub holds whose policy has this person in (0170: what a
-   * server offers someone signed in to it), each by the hub's id, the
-   * workspace's own id and its name.
-   */
-  async workspacesOf(person: string): Promise<{ id: string; workspace: string; name: string }[]> {
-    await this.opened();
-    const out: { id: string; workspace: string; name: string }[] = [];
-    for (const e of this.entries) {
-      const node = this.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt) continue;
-      const { policy } = await node.policy();
-      if (!policy.role(person)) continue;
-      out.push({ id: e.id, workspace: node.ws.id, name: e.name });
-    }
-    return out;
+  /** The box keys of a person's devices in the workspaces here, each with the key to seal to for it (0702, 0755). */
+  sealsOf(person: string): Promise<Map<string, string>> {
+    return this.nodes.sealsOf(person);
   }
 
-  /**
-   * The box keys of a person's devices, as their identity named them in its statements (0702), in the workspaces here,
-   * each with the key to seal to for it: the X-Wing key their identity named for that device (0755), else the box key.
-   * Those a server device seals its vault key for, for an ask from a device of theirs (0073, step 4b).
-   */
-  async sealsOf(person: string): Promise<Map<string, string>> {
-    await this.opened();
-    const out = new Map<string, string>();
-    for (const e of this.entries) {
-      const node = this.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt) continue;
-      const s = await node.identity.sealing().catch(() => null);
-      if (!s) continue;
-      for (const [key, p] of s.personOfKey) {
-        const box = s.boxOfKey.get(key);
-        if (p !== person || !box) continue;
-        const seal = s.sealOfKey.get(key) ?? box;
-        // An X-Wing key named in any workspace here is taken over a box key alone (one that knows the naming, one not yet).
-        if (!out.has(box) || seal.length > out.get(box)!.length) out.set(box, seal);
-      }
-    }
-    return out;
+  /** An identity's log as the workspaces here know it, the longest of them (0453); null where none knows it. */
+  identityLog(person: string): Promise<import('./peers/kel.js').KeyEvent[] | null> {
+    return this.nodes.identityLog(person);
   }
 
-  /**
-   * An identity's log as the workspaces here know it, the longest of them (0453, C1: what an approval's log may not
-   * fall short of); null where none knows it.
-   */
-  async identityLog(person: string): Promise<import('./peers/kel.js').KeyEvent[] | null> {
-    await this.opened();
-    let longest: import('./peers/kel.js').KeyEvent[] | null = null;
-    for (const e of this.entries) {
-      const node = this.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt) continue;
-      const state = await node.identity.identityState(person).catch(() => null);
-      if (state && !state.disputed && state.events.length > (longest?.length ?? 0)) longest = state.events;
-    }
-    return longest;
+  /** A page published from a workspace this hub holds (0268), by its publication's ID. */
+  publishedPage(id: string): Promise<PublishedPage | null> {
+    return this.nodes.publishedPage(id);
   }
 
-  /**
-   * A page published from a workspace this hub holds (0268), by its publication's ID: as its policy has it now, made
-   * from this device's own copy; null where no workspace here has it published, or it is not to be served.
-   */
-  async publishedPage(id: string): Promise<PublishedPage | null> {
-    if (!/^[0-9a-f]{32}$/.test(id)) return null;
-    await this.opened();
-    let sealed = false;
-    for (const e of this.entries) {
-      const host = this.hosts.get(e.id)?.host;
-      const node = host?.peers?.node;
-      if (!host || !node || e.removedAt) continue;
-      const { policy } = await node.policy();
-      const pub = policy.publications.get(id);
-      if (!pub) continue;
-      // A server of a sealed workspace holds nothing of it to make a page from (0757): a server device of someone who
-      // reads it makes it, while it runs (the server's web side asks them: ServerDevices.publishedPage).
-      if (node.withholdsBranches(node.myKey)) {
-        sealed = true;
-        continue;
-      }
-      return publishedPage(host, policy.workspace, pub);
-    }
-    return sealed ? { waiting: SEALED_PAGE } : null;
+  /** The servers of this hub's workspaces a release speaking `release` would no longer sync with (0293). */
+  serversLeftBehind(release: { protocol: number; min: number }): Promise<{ workspace: string; server: string; release: string | null }[]> {
+    return this.nodes.serversLeftBehind(release);
   }
 
-  /**
-   * The servers of this hub's workspaces that a release speaking `release` would no longer sync with, and that will not
-   * follow it on their own (0293: the desktop app asks before it updates itself): by the workspace's name, the
-   * server's, and the release it last said it runs.
-   */
-  async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ workspace: string; server: string; release: string | null }[]> {
-    await this.opened();
-    const out: { workspace: string; server: string; release: string | null }[] = [];
-    for (const e of this.entries) {
-      const node = this.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt) continue;
-      for (const s of await node.serversLeftBehind(release).catch(() => [])) out.push({ workspace: e.name, server: s.name, release: s.release });
-    }
-    return out;
+  /** Whether any workspace this hub holds has blocked a signing key (a drop, 0072). */
+  keyDropped(key: string): Promise<boolean> {
+    return this.nodes.keyDropped(key);
   }
 
-  /**
-   * The workspaces here that sync, as `me` is in them (0697: handed to the server keeping your identity): whether you own
-   * each (its policy founded, you its owner), and the servers in it.
-   */
-  private async workspacesHeld(me: string): Promise<WorkspaceHeld[]> {
-    await this.opened();
-    const out: WorkspaceHeld[] = [];
-    for (const e of this.entries) {
-      const node = this.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt) continue;
-      try {
-        const [{ policy }, ws] = await Promise.all([node.policy(), node.identity.workspace()]);
-        if (!ws) continue;
-        out.push({ entry: e.id, id: ws.id, name: e.name, owned: policy.founded && policy.isOwner(me), servers: policy.servers });
-      } catch (err) {
-        this.log(`[${e.id}] not read for the server keeping your identity: ${(err as Error).message}`);
-      }
-    }
-    return out;
+  /** Whether a signing key is no longer its person's in a workspace here: revoked (0433), or left out (0453). */
+  keyRevoked(key: string): Promise<boolean> {
+    return this.nodes.keyRevoked(key);
   }
 
-  /** Whether any workspace this hub holds has blocked a signing key (a drop, 0072): a server device's, cut off (0170). */
-  async keyDropped(key: string): Promise<boolean> {
-    for (const e of this.entries) {
-      const node = this.hosts.get(e.id)?.host.peers?.node;
-      if (node && (await node.policy()).policy.out.keys.has(key)) return true;
-    }
-    return false;
+  /** Whether a person's identity no longer keeps a signing key it vouched for, in a workspace here (0709). */
+  keyLeftOut(person: string, key: string): Promise<boolean> {
+    return this.nodes.keyLeftOut(person, key);
   }
 
-  /**
-   * Whether a signing key is no longer its person's in a workspace here: revoked by them (Remove…, 0433), or left out
-   * when their identity was recovered (0453, M1: a server device so removed is signed out, as one blocked is).
-   */
-  async keyRevoked(key: string): Promise<boolean> {
-    for (const e of this.entries) {
-      const node = this.hosts.get(e.id)?.host.peers?.node;
-      if (node && (await node.identity.cutKeys().catch(() => new Map())).has(key)) return true;
-    }
-    return false;
+  /** A workspace this hub holds, by its own id, as its device here knows it (0170), for a server device to copy. */
+  source(workspace: string): Promise<DeviceSource | null> {
+    return this.nodes.source(workspace);
   }
 
-  /**
-   * Whether a person's identity no longer keeps a signing key it vouched for, in a workspace here: left out when they
-   * moved their identity off a server or recovered it (a rotation or move that does not list it, kel.ts: vouchCounts),
-   * before any device of theirs has revoked it. Never while their identity is in dispute (droppedKeys). A server device so left
-   * out is ended (0709).
-   */
-  async keyLeftOut(person: string, key: string): Promise<boolean> {
-    for (const e of this.entries) {
-      const node = this.hosts.get(e.id)?.host.peers?.node;
-      if (node && (await node.identity.droppedKeys(person).catch(() => [] as string[])).includes(key)) return true;
-    }
-    return false;
-  }
-
-  /**
-   * A workspace this hub holds, by its own id, as its device here knows it (0170):
-   * for a server device on this computer to copy (copyFrom). Null if not held, or not open.
-   */
-  async source(workspace: string): Promise<DeviceSource | null> {
-    await this.opened();
-    const e = await this.heldWorkspace(workspace);
-    return e ? this.sourceOf(e) : null;
-  }
-
-  /** A workspace on the list as its device here knows it: null where it is not open, or does not sync. */
-  private async sourceOf(e: Entry): Promise<DeviceSource | null> {
-    const h = this.hosts.get(e.id);
-    const node = h?.host.peers?.node;
-    const ws = node && (await node.identity.workspace());
-    if (!h || !node || !ws?.secret) return null;
-    return {
-      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: (await h.host.branchName()) ?? 'HEAD', records: await node.identity.records() },
-      // Dialled over TCP on this computer where it takes connections so, else found as any device is (the DHT).
-      from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
-      name: e.name,
-    };
+  /** The workspaces with work no other device is known to hold (0402). */
+  onlyHere(): Promise<{ id: string; name: string }[]> {
+    return this.nodes.onlyHere();
   }
 
   /** The workspaces you are in that a computer of yours holds and this one does not (0376; hub-yours.ts). */
@@ -2050,7 +1910,7 @@ export class Hub implements HubServed {
     const done = new Promise<void>((r) => (arrived = r));
     const prep = await this.serial(async (): Promise<{ held: HubWorkspace } | { id: string; dir: string }> => {
       this.notClosing();
-      const held = await this.heldWorkspace(workspace.id);
+      const held = await this.nodes.heldWorkspace(workspace.id);
       if (held) return { held: this.list().find((w) => w.id === held.id)! };
       if (this.joiningWorkspaces.has(workspace.id)) throw new HttpError(409, 'This workspace is being opened here already');
       const id = this.freeId(name);
@@ -2226,7 +2086,7 @@ export class Hub implements HubServed {
     const person = given.person === null ? null : (given.person ?? (await this.keys.readPerson().catch(() => null)) ?? (await this.keys.vouchedHere().catch(() => null)));
     const signing = (given.signing ?? (await this.keys.signingKey())).publicKey.toString('hex');
     const copied = await copiedFolder(dir, { person: person?.id ?? null, signing }, async (workspace) => {
-      const e = await this.heldWorkspace(workspace);
+      const e = await this.nodes.heldWorkspace(workspace);
       return e && !sameFolder(e.dir, dir) ? { id: e.id, name: e.name } : null;
     });
     if (!copied) return;
@@ -2629,21 +2489,6 @@ export class Hub implements HubServed {
   /** A component an author is making, loaded again, every workspace opened again. */
   reloadComponent(dir: string): Promise<void> {
     return this.components.reloadComponent(dir);
-  }
-
-  /**
-   * The workspaces with work no other device is known to hold (0402: before their copies are removed from the device):
-   * each by id and name. One that does not sync has nothing elsewhere.
-   */
-  async onlyHere(): Promise<{ id: string; name: string }[]> {
-    await this.opened();
-    const out: { id: string; name: string }[] = [];
-    for (const e of this.entries) {
-      const peers = this.hosts.get(e.id)?.host.peers;
-      const only = peers ? await peers.onlyHere().catch(() => ['?']) : ['?'];
-      if (only.length) out.push({ id: e.id, name: e.name });
-    }
-    return out;
   }
 
   /**

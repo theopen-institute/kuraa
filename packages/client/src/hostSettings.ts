@@ -33,7 +33,7 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
   /** The settings as loaded: changed since, they are applied as the window closes. */
   let loaded = '';
 
-  if (canChange) hub.settings().then((v) => {
+  if (canChange) hub.hostSettings.settings().then((v) => {
     const p = v.settings;
     Object.assign(f, {
       bootstrap: p.bootstrap.join('\n'), relays: p.relays.join('\n'), runCode: p.runCode, environment: p.environment ?? '',
@@ -60,7 +60,7 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
     error.value = '';
     busy.value = true;
     try {
-      await hub.saveSettings({
+      await hub.hostSettings.saveSettings({
         bootstrap: lines(f.bootstrap),
         relays: lines(f.relays),
         runCode: f.runCode,

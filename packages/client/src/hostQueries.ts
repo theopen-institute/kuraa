@@ -1,6 +1,7 @@
 // What the window reads of the open workspace's host again and again (0831 R9), as queries of the page's cache (0363,
 // forApi.ts): how the workspace syncs (its devices and people, your backups, deletions held or made elsewhere, its
-// history checked); who may change each file shown and its link outside the workspace (0066, 0191). Each answer kept under the host it is from, so one asked of a workspace no longer open never lands
+// history checked); who may change each file shown and its link outside the workspace (0066, 0191); whether you may
+// make a file in a folder (0508). Each answer kept under the host it is from, so one asked of a workspace no longer open never lands
 // on the one open (no "asked !== api" guards); read again as the host's change feed says it changed (0622: the feed's
 // `told` asks again whatever is kept under its topic, these too) and every few seconds only where it does not; and not
 // at all while the window is hidden (a query's interval waits for the page to be seen again).
@@ -159,5 +160,32 @@ export function useFileQueries(o: FileQueriesOptions) {
     loadAccess: () => void client.invalidateQueries({ queryKey: hostQueryKey(o.api.value, 'access') }),
     /** A file's link asked again now. */
     loadLink: (p: string) => client.refetchQueries({ queryKey: keyOf(o.api.value, 'outside-link', p), exact: true }),
+  };
+}
+
+export interface MayMakeQueryOptions {
+  api: Readonly<Ref<HostApi>>;
+  /** The folder asked of as it changes ('' the top). */
+  folder: Readonly<Ref<string>>;
+  /** Whether there may be rules (the workspace shared, or not known yet): with none, nothing is asked. */
+  shared: Readonly<Ref<boolean>>;
+  savingBattery: () => boolean;
+}
+
+/**
+ * Whether you may make a file in a folder (0508), one query for each folder, kept under the host and the folder: the
+ * folder `folder` names read again as often as who may change a file is; any other as it is asked (`mayMakeIn`), what
+ * was said kept as long. `here`: undefined until said, or where it could not be; `load` asks them all again.
+ */
+export function useMayMakeQueries(o: MayMakeQueryOptions) {
+  const client = useQueryClient();
+  const every = () => (o.savingBattery() ? FILE_SAVING_MS : FILE_MS);
+  const options = (api: HostApi, folder: string) => ({ queryKey: keyOf(api, 'may-make', folder), queryFn: () => api.mayMake(folder) });
+  const q = useQuery(() => ({ ...options(o.api.value, o.folder.value), enabled: o.shared.value, refetchInterval: every }));
+  return {
+    here: computed(() => (q.isError.value ? undefined : q.data.value)),
+    /** Asked of the host, what it said kept a while; refused where it does not answer. */
+    mayMakeIn: (folder: string) => client.fetchQuery({ ...options(o.api.value, folder), staleTime: every() }),
+    load: () => void client.invalidateQueries({ queryKey: hostQueryKey(o.api.value, 'may-make') }),
   };
 }

@@ -56,7 +56,9 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   to know its memo is still good (`policy`, `pin`, `identities`). The record store counts its changes; the memos key on
   that count. With it, the hub's questions across workspaces stop rescanning each one: the server's sweep
   (`ServerDevices.endedWhy`: three lookups × devices × workspaces a minute), and `/p/<id>`, answered without a sign-in,
-  which waits for every workspace to open (`HubNodes.publishedPage`) and is not paced.
+  which waits for every workspace to open (`HubNodes.publishedPage`) and is not paced. *Done (worktree-records-generation): the
+  store's count and one frozen list for each; policy, pin, who, identities, devices, cut and dropped keys kept to it
+  (policy() 5.3 ms to 0.15 ms at 2,000 records); one sweep question for all devices; /p/ from the open workspaces, paced.*
 - **R4. One way to answer a request.** Six ways of routing (the host's table, the hub's, the features', and three `if`
   chains in the server), `send` written four times, JSON read with limits of 64 MiB, 256 KiB or none. One `dispatch` in
   `http-core.ts` maps errors once; a route says its body's limit (1 MiB unless it takes files) and its gate; the hub's

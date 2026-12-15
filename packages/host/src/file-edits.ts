@@ -6,7 +6,7 @@ import { movedBy, rewriteReferences } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { present, unportablePath, writeAtomic } from './files.js';
+import { present, unportablePath, writeAtomic, writeAtomicOver } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import { fileSeen, leads, type RoomRecord } from './room-records.js';
 
@@ -21,7 +21,7 @@ export interface FileEditsPort {
 
 /** Files changed by the app. */
 export class FileEdits {
-  constructor(private readonly host: Pick<HostPorts, 'typeFor' | 'resolvePath' | 'readPathText' | 'flushNow' | 'relPath' | 'peers' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo' | 'placeNew' | 'workspaceIndex'>, private readonly port: FileEditsPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'typeFor' | 'resolvePath' | 'readPathText' | 'flushNow' | 'relPath' | 'peers' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo' | 'placeNew' | 'workspaceIndex' | 'log'>, private readonly port: FileEditsPort) {}
 
   /**
    * Check that a document can take this title: it has titles, the title is not
@@ -237,7 +237,14 @@ export class FileEdits {
         left.push(path);
         continue;
       }
-      await writeAtomic(abs, next);
+      // What it wrote over, where something wrote the file since it was read (as the write rules were asked): kept
+      // beside it, as an outside version is, never lost (0809).
+      const over = await writeAtomicOver(abs, next);
+      if (over && !over.equals(Buffer.from(text, 'utf8'))) {
+        const savedAs = `${path}.outside-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+        await writeAtomic(this.host.resolvePath(savedAs), over);
+        this.host.log(`${path} was written outside the app as its references were changed: what was written there is kept as ${savedAs}`);
+      }
       if (rec) await this.takeEdit(rec, next, (t) => rewriteReferences(t, type.references!(t), was, path, moved) ?? t);
       changed.push(path);
     }

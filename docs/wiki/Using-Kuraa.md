@@ -856,7 +856,10 @@ for a new file or folder in it, **Rename…** (everything in it goes with it) an
 typing a name's first letters goes to it, Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu
 ([decision 0512](../decisions/0512-the-file-tree-on-reka-ui.md)). A file is deleted at once, with **Undo** in the
 note that says so; where no text is typed, ⌘Z (Ctrl+Z) undoes the last delete, rename, move, new folder or order
-changed, and ⇧⌘Z does it again ([decision 0397](../decisions/0397-undo-for-files.md)).
+changed, and ⇧⌘Z does it again ([decision 0397](../decisions/0397-undo-for-files.md)). Once a delete can no longer be
+undone (the workspace opened again, a day, or twenty deletes later), what it took goes to the system's Trash, or, where
+the device has none, is kept by Kuraa for thirty days: a file never committed is not lost with it
+([decision 0814](../decisions/0814-narrower-losses-closed.md)).
 
 ## A document's header
 

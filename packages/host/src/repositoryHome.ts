@@ -5,7 +5,7 @@
 // <path>`, git's own way), and the git folder recording the folder it belongs to (`kuraa.folder`), so that an open tells
 // a folder moved by hand from a duplicate, and a copy from elsewhere (its pointer leading nowhere) from both.
 import { randomBytes } from './crypto.js';
-import { cp, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { homePersonFile, kuraaHome } from './peers/person.js';
@@ -134,15 +134,51 @@ async function newPlace(folder: string, home: string): Promise<string> {
   return join(dir, `${name}-${randomBytes(3).toString('hex')}.git`);
 }
 
-/** Move a folder, or copy and remove it where it cannot be moved (another disk). */
+/**
+ * Move a folder, or copy and remove it where it cannot be moved (another disk). Copied, it is copied under a name of its
+ * own beside where it goes, put on the disk itself, and only then given its name and the original removed (0809): a
+ * copy cut short (a full disk, a stop) is never where the history is looked for, and the original is never removed
+ * before the copy is whole and lasting.
+ */
 async function moveDir(from: string, to: string): Promise<void> {
   try {
     await rename(from, to);
+    return;
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
-    await cp(from, to, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
-    await rm(from, { recursive: true, force: true });
   }
+  const copying = `${to}.kuraa-copying-${randomBytes(3).toString('hex')}`;
+  try {
+    await cp(from, copying, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
+    await lasting(copying);
+    await rename(copying, to);
+    await lasting(dirname(to), false);
+  } catch (e) {
+    await rm(copying, { recursive: true, force: true }).catch(() => undefined);
+    throw e;
+  }
+  await rm(from, { recursive: true, force: true });
+}
+
+/** A folder put on the disk itself: each file in it, and each folder (where the system lets one be synced), its own too. */
+async function lasting(dir: string, within = true): Promise<void> {
+  if (within) {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const at = join(dir, e.name);
+      if (e.isDirectory()) await lasting(at);
+      else if (e.isFile()) {
+        const fh = await open(at, 'r');
+        try {
+          await fh.sync();
+        } finally {
+          await fh.close();
+        }
+      }
+    }
+  }
+  // A folder's names: on Windows a folder cannot be opened so, and on macOS it gives nothing; not worth failing for.
+  const fh = await open(dir, 'r').catch(() => null);
+  if (fh) await fh.sync().catch(() => undefined).finally(() => void fh.close());
 }
 
 /**
@@ -224,8 +260,16 @@ export async function moveHistoryHome(folder: string, home: string): Promise<str
 export async function bringRepositoryIn(folder: string): Promise<void> {
   const gitDir = await pointerOf(folder);
   if (!gitDir || !(await isDir(gitDir))) return;
-  await rm(join(folder, '.git'), { force: true });
-  await moveDir(gitDir, join(folder, '.git'));
+  const pointer = join(folder, '.git');
+  const said = await readFile(pointer, 'utf8');
+  await rm(pointer, { force: true });
+  try {
+    await moveDir(gitDir, pointer);
+  } catch (e) {
+    // Never a folder left with no history (0809): pointing to it again, where it stayed.
+    await writeFile(pointer, said);
+    throw e;
+  }
   await repositoryAt(folder).unsetSetting(FOLDER_SETTING).catch(() => undefined);
 }
 

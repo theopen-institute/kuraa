@@ -34,7 +34,7 @@ import { runsMessage, type RunSessionInfo } from './run-messages.js';
 import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import type { RunProviders } from './run-providers.js';
 import type { OfferedFor } from './peers/offers.js';
-import { writeAtomic } from './files.js';
+import { absent, writeAtomic } from './files.js';
 import type { ToolEnv, ToolInfo, ToolResult, ToolStore, ToolStores } from './tools.js';
 import { thisDevice } from './device.js';
 
@@ -887,6 +887,7 @@ export class Runner {
   async outputs(path: string): Promise<RunRecord[]> {
     try {
       return (JSON.parse(await readFile(this.cacheFile(path), 'utf8')) as { runs: RunRecord[] }).runs;
+      // eslint-disable-next-line kuraa/read-not-absent -- cache of run outputs
     } catch {
       return [];
     }
@@ -898,6 +899,7 @@ export class Runner {
   /** Every document's cached runs (for sharing them with the workspace's other devices: peers/outputs.ts). */
   async cached(): Promise<{ path: string; runs: RunRecord[] }[]> {
     const dir = join(this.o.stateDir, 'outputs');
+    // eslint-disable-next-line kuraa/read-not-absent -- cache of run outputs
     const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => n.endsWith('.json'));
     const out: { path: string; runs: RunRecord[] }[] = [];
     for (const name of names) {
@@ -912,6 +914,7 @@ export class Runner {
           this.parsed.set(name, c);
         }
         out.push({ path: c.path, runs: c.runs });
+        // eslint-disable-next-line kuraa/read-not-absent -- cache of run outputs
       } catch { /* being written, or not one */ }
     }
     for (const name of this.parsed.keys()) if (!names.includes(name)) this.parsed.delete(name);
@@ -1453,6 +1456,7 @@ const OWN_WRITES_HEARD_MS = 500;
 async function hideStamps(root: string, hide: string[]): Promise<string[]> {
   const out: string[] = [];
   for (const rel of hide) {
+    // eslint-disable-next-line kuraa/read-not-absent -- taken as replaced: only a new session
     const st = await lstat(join(root, rel)).catch(() => null);
     out.push(st ? `${st.isDirectory() ? 'd' : 'f'}:${st.dev}:${st.ino}` : '-');
   }
@@ -1490,7 +1494,8 @@ export async function hiddenOnDisk(root: string, hidden: string[]): Promise<stri
   const here = new Set<string>();
   for (const p of hidden) {
     const rel = p.replace(/^\/+|\/+$/g, '');
-    if (rel && (await lstat(join(root, rel)).then(() => true, () => false))) here.add(rel);
+    // Not there only where there is no such file (0832): one that could not be looked at is never left unhidden.
+    if (rel && (await lstat(join(root, rel)).then(() => true, (e) => absent(e, false)))) here.add(rel);
   }
   // Whether everything in a folder is hidden: each folder read once, and only so many in all.
   let read = 0;
@@ -1500,6 +1505,7 @@ export async function hiddenOnDisk(root: string, hidden: string[]): Promise<stri
     if (!known) {
       known = (async () => {
         if (++read > MAX_FOLDERS_READ) return false;
+        // eslint-disable-next-line kuraa/read-not-absent -- each file then hidden by its own name
         const found = await readdir(join(root, dir), { withFileTypes: true }).catch(() => null);
         if (!found) return false;
         for (const e of found) {

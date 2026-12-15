@@ -71,6 +71,7 @@ export async function xwingNamedHere(key: string, xwing: string, file = personSt
   try {
     const s = readXwingStatement(JSON.parse(await readFile(xwingNamedFile(file), 'utf8')));
     return s && s.key === key && s.xwing === xwing ? s : null;
+    // eslint-disable-next-line kuraa/read-not-absent -- re-signed, numbered by time
   } catch {
     return null;
   }

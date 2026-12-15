@@ -892,6 +892,7 @@ export class Hub implements HubServed {
   private shownLast: string | null = null;
 
   private async readShown(): Promise<string | null> {
+    // eslint-disable-next-line kuraa/read-not-absent -- only the order of opening
     this.shownLast = await readFile(this.shownFile, 'utf8').then((t) => t.trim() || null, () => null);
     return this.shownLast;
   }

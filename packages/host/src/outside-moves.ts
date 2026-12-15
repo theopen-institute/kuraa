@@ -124,6 +124,7 @@ export class OutsideMoves {
   /** A file's text on the disk, if it is text and not too large to read for this. */
   private async readText(path: string): Promise<string | null> {
     const abs = this.host.resolvePath(path, { link: 'self' });
+    // eslint-disable-next-line kuraa/read-not-absent -- not taken for a move: a delete and a new file
     const st = await lstat(abs).catch(() => null);
     if (!st?.isFile() || st.size > TREE_READ_MOST) return null;
     const bytes = await readNoFollow(abs).catch(() => null);

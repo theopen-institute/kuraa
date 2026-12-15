@@ -59,8 +59,74 @@ const HOST = ['@kuraa-writer/host', '@kuraa-writer/host/*', '@kuraa-writer/host-
 // (a file made afresh in a folder of its own, a lock, a mark), the line says why, in an eslint-disable comment.
 const WRITES = ['writeFile', 'writeFileSync'];
 const FS = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'];
+// A file read whose failure is taken for nothing there (0832): a disk's error, a permission, read as a file gone, a list
+// empty, a key never made, and what is written next goes over it, or deletes on every device. Only "no such file" is
+// none: readIfThere, or a catch that looks at the error (absent). Where nothing is lost (a cache, what is only shown), the
+// line says why, in an eslint-disable comment.
+const READS = ['readFile', 'readFileSync', 'readdir', 'readdirSync', 'lstat', 'lstatSync', 'stat', 'statSync'];
 const kuraaRules = {
   rules: {
+    'read-not-absent': {
+      meta: { type: 'problem', schema: [], messages: { absent: 'A read whose failure is taken for nothing there (0832): only "no such file" is none. Read with readIfThere, or catch with absent(e, none) (peers/base/files.ts); where nothing is lost by it (a cache, what is only shown), say why: // eslint-disable-next-line kuraa/read-not-absent -- why.' } },
+      create(context) {
+        const named = new Set();
+        const spaces = new Set();
+        const isRead = (node) => {
+          if (node?.type !== 'CallExpression') return false;
+          const c = node.callee;
+          if (c.type === 'Identifier') return named.has(c.name);
+          return c.type === 'MemberExpression' && !c.computed && c.object.type === 'Identifier' && spaces.has(c.object.name) && READS.includes(c.property.name);
+        };
+        // A read at the head of a chain (`readFile(f).then(…)`), awaited or not.
+        const readChain = (node) => {
+          let n = node;
+          while (n) {
+            if (n.type === 'AwaitExpression') n = n.argument;
+            else if (isRead(n)) return true;
+            else if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression') n = n.callee.object;
+            else return false;
+          }
+          return false;
+        };
+        // Whether a read is in a block, not counting functions made in it (they run elsewhere).
+        const readIn = (node) => {
+          let found = false;
+          const visit = (n) => {
+            if (found || !n || typeof n.type !== 'string') return;
+            if (n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression' || n.type === 'FunctionDeclaration') return;
+            if (isRead(n)) return void (found = true);
+            for (const k of Object.keys(n)) {
+              if (k === 'parent') continue;
+              const v = n[k];
+              if (Array.isArray(v)) v.forEach(visit);
+              else if (v && typeof v === 'object' && typeof v.type === 'string') visit(v);
+            }
+          };
+          visit(node);
+          return found;
+        };
+        return {
+          ImportDeclaration(node) {
+            if (!FS.includes(node.source.value) || node.importKind === 'type') return;
+            for (const s of node.specifiers) {
+              if (s.type === 'ImportSpecifier') {
+                if (READS.includes(s.imported.name) && s.importKind !== 'type') named.add(s.local.name);
+              } else spaces.add(s.local.name);
+            }
+          },
+          CallExpression(node) {
+            const c = node.callee;
+            if (c.type !== 'MemberExpression' || c.computed || !readChain(c.object)) return;
+            // `.catch(() => …)`, or `.then(…, () => …)`.
+            const f = c.property.name === 'catch' ? node.arguments[0] : c.property.name === 'then' ? node.arguments[1] : undefined;
+            if (f && (f.type === 'ArrowFunctionExpression' || f.type === 'FunctionExpression') && !f.params.length) context.report({ node, messageId: 'absent' });
+          },
+          TryStatement(node) {
+            if (node.handler && !node.handler.param && readIn(node.block)) context.report({ node: node.handler, messageId: 'absent' });
+          },
+        };
+      },
+    },
     'write-whole': {
       meta: { type: 'problem', schema: [], messages: { whole: 'Write a file whole with writeAtomic (peers/base/files.ts, 0338, 0818): node’s {{name}} leaves it cut short where a stop comes mid-write. A file made afresh in a folder of its own may say so: // eslint-disable-next-line kuraa/write-whole -- why.' } },
       create(context) {
@@ -563,7 +629,7 @@ export default tseslint.config(
     files: ['packages/host/src/**/*.ts', 'packages/server/src/**/*.ts'],
     ignores: ['**/*.test.ts'],
     plugins: { kuraa: kuraaRules },
-    rules: { 'kuraa/write-whole': 'error' },
+    rules: { 'kuraa/write-whole': 'error', 'kuraa/read-not-absent': 'error' },
   },
   {
     // Points of two kinds (0468): Kuraa's own code asks for a service by its service point's token and offers one with

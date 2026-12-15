@@ -25,7 +25,7 @@ import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
 import { keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from './base/keys.js';
-import { renameOver, writeAtomic } from './base/files.js';
+import { absent, readIfThere, renameOver, writeAtomic } from './base/files.js';
 import { homePersonFile, kuraaHome, personStore, type IdentityHome, type KeyStorePlace } from './base/personStore.js';
 import { createPairOnly, forgetKeyFile, outOfStore, readPair, signingPair, writePair, type StoredPair } from '../storedKeys.js';
 import { HttpError, IdentityNotConfirmed } from './base/errors.js';
@@ -103,6 +103,7 @@ const RECOVERY: StoredPair = { kind: 'recovery', pair: keyFromSecret, damaged: '
 async function secretInFile(f: string): Promise<boolean> {
   try {
     return typeof (JSON.parse(await readFile(f, 'utf8')) as { secretKey?: unknown }).secretKey === 'string';
+    // eslint-disable-next-line kuraa/read-not-absent -- moved to the store later; nothing lost
   } catch {
     return false;
   }
@@ -114,6 +115,7 @@ async function recoveryPublicAt(f: string): Promise<string | null> {
     const v = JSON.parse(await readFile(f, 'utf8')) as { publicKey?: unknown; secretKey?: unknown };
     if (isHexKey(v.publicKey)) return v.publicKey;
     return keyFromSecret(v.secretKey)?.publicKey.toString('hex') ?? null;
+    // eslint-disable-next-line kuraa/read-not-absent -- moved to the store later; nothing lost
   } catch {
     return null;
   }
@@ -124,7 +126,9 @@ async function recoveryPublicAt(f: string): Promise<string | null> {
  * the recovery (its secret the identity's key now, kept as that), taken out of the key store.
  */
 async function takeNextRecovery(file: string): Promise<void> {
+  // eslint-disable-next-line kuraa/read-not-absent -- a key store entry left, nothing lost
   const was = await readFile(recoveryFile(file), 'utf8').then((t) => (JSON.parse(t) as { keyStore?: unknown }).keyStore, () => null);
+  // eslint-disable-next-line kuraa/read-not-absent -- a key store entry left, nothing lost
   const next = await readFile(nextRecoveryFile(file), 'utf8').then((t) => (JSON.parse(t) as { keyStore?: unknown }).keyStore, () => null);
   await renameOver(nextRecoveryFile(file), recoveryFile(file));
   if (typeof was === 'string' && was !== next) await outOfStore(was, recoveryFile(file));
@@ -154,6 +158,7 @@ function renewDeclinedFile(person: string): string {
   return join(dirname(person), 'renew-declined.json');
 }
 
+// eslint-disable-next-line kuraa/read-not-absent -- only a status shown
 const markOf = (f: string) => readFile(f, 'utf8').then((t) => (JSON.parse(t) as { next?: unknown }).next, () => null);
 const lastNext = (p: Person) => p.events[p.events.length - 1]!.next;
 
@@ -332,13 +337,21 @@ async function forgetKeyStore(file: string, name: string): Promise<void> {
   await writeAtomic(file, JSON.stringify(rest), { mode: 0o600 });
 }
 
+/**
+ * What the identity's file holds; null where there is none. One that cannot be read is thrown, never taken for none
+ * (0832): an identity would be made, or recovered, in its place.
+ */
 async function keptAt(file: string): Promise<Kept | null> {
+  const text = await readIfThere(file);
+  if (text === null) return null;
+  let v: unknown;
   try {
-    const v = JSON.parse(await readFile(file, 'utf8')) as unknown;
-    return v && typeof v === 'object' ? (v as Kept) : null;
-  } catch {
-    return null;
+    v = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`Your identity's file (${file}) could not be read (${(e as Error).message}): nothing was changed`, { cause: e });
   }
+  if (!v || typeof v !== 'object') throw new Error(`Your identity's file (${file}) holds no identity: nothing was changed`);
+  return v as Kept;
 }
 
 /**
@@ -403,7 +416,8 @@ async function personBody(file: string, p: Person, before: Kept | null): Promise
 /** The identity written beside its file and renamed over it (0453, M5): the only copy of its key is never half written. */
 async function write(file: string, given: Person): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
-  const before = await keptAt(file);
+  // Only the key store's name is taken of it: one that cannot be read (replace keeps it aside first) names none.
+  const before = await keptAt(file).catch(() => null);
   const p = given;
   const { body, stored } = await personBody(file, p, before);
   // Beside it, flushed, then renamed over it (0473, L1: writeAtomic), so neither a crash nor a power cut leaves it
@@ -573,8 +587,9 @@ export function keysWhenMade(events: readonly KeyEvent[], recovery: string): str
  * saved, and this computer's signing key is made anew, for the new identity.
  */
 async function replace(file: string, p: Person): Promise<void> {
-  const now = await readPerson(file);
-  if (now && now.id !== p.id) {
+  // One that cannot be read (a reason to recover) is kept aside as another's would be, never written over (0832).
+  const now = await readPerson(file).catch(() => undefined);
+  if (now === undefined || (now && now.id !== p.id)) {
     await copyFile(file, `${file}.replaced-${Date.now()}`);
     await aside(recoveryFile(file));
     await forget(signingFile(file));
@@ -767,7 +782,8 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   // This computer's signing key, where it is this identity's: made anew below (0453, H1), as whoever had the key
   // replaced may have revoked it, and a revocation by that key stands for the keys it vouched for. Not kept as theirs.
   const signing = signingFile(file);
-  const old = now?.id === state.id ? await readFile(signing, 'utf8').then(() => signingKey(signing), () => null) : null;
+  // None only where there is no file (0832): one that cannot be read now refuses, never leaving a key unrevoked.
+  const old = now?.id === state.id && (await readIfThere(signing)) !== null ? await signingKey(signing) : null;
   const oldKey = old?.publicKey.toString('hex') ?? null;
   // Checked before anything here changes (a recovery key already used, or another identity's, is refused).
   const nextRecovery = crypto.keyPair();
@@ -879,6 +895,7 @@ export async function vouchedHere(file = personFile()): Promise<Vouched | null> 
   try {
     const key = (await signingKey(signingFile(file))).publicKey.toString('hex');
     return readVouched(JSON.parse(await readFile(vouchedFile(file), 'utf8')), key);
+    // eslint-disable-next-line kuraa/read-not-absent -- re-vouched, numbered by time
   } catch {
     return null;
   }
@@ -1007,6 +1024,7 @@ export function movedWithoutFile(person = personFile()): string {
 
 /** When a move this device never made was seen (ms), and the key it went to; null: none. */
 export async function movedWithout(file = personFile()): Promise<{ seen: number; to: string } | null> {
+  // eslint-disable-next-line kuraa/read-not-absent -- only when it was seen
   const v = await readFile(movedWithoutFile(file), 'utf8').then((t) => JSON.parse(t) as { seen?: unknown; to?: unknown }, () => null);
   return v && typeof v.seen === 'number' && typeof v.to === 'string' ? { seen: v.seen, to: v.to } : null;
 }
@@ -1060,7 +1078,8 @@ export async function revokeKey(key: string, file = personFile(), o: { lost?: bo
 /** Delete the keys kept beside `file` (KEY_FILES, and their copies kept aside, and any half written). Their names. */
 export async function deleteKeys(file = personFile()): Promise<string[]> {
   const dir = dirname(file);
-  const names = await readdir(dir).catch(() => [] as string[]);
+  // None only where the folder is gone (0832): one that cannot be read is thrown, never said deleted with the keys left.
+  const names = await readdir(dir).catch((e) => absent(e, [] as string[]));
   const gone = names.filter((n) => KEY_FILES.some((k) => n === k || n.startsWith(`${k}.replaced-`) || (n.startsWith(`${k}.`) && n.endsWith('.tmp'))));
   // An identity's secret half in the key store (0454) goes with the file naming it.
   for (const n of gone) await forget(join(dir, n));

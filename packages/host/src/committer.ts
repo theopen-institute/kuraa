@@ -3,12 +3,12 @@
 // and whoever listens told when a branch moved. Each commit made by the repository's one builder (commitFiles, 0613
 // 2B); what follows it the same for every one (committed).
 import type { PresenceUser } from '@kuraa-writer/session/server';
-import { existsSync } from 'node:fs';
 import type { HostFeatures } from './features.js';
 import type { Peers } from './peers/peers.js';
 import { POLICY_TRAILER } from './peers/gate.js';
 import type { Repository } from './repository.js';
 import { signCommitObject } from './signing.js';
+import { isThere } from './files.js';
 import type { GitState } from './git-state.js';
 import { assertInTurn, type SerialQueue } from './serial.js';
 import type { Spaces } from './spaces.js';
@@ -111,7 +111,7 @@ export class Committer {
     if (!paths.length) return spaced.commit;
     // A path neither here nor in git (a merge took it away while its room was open) has nothing to commit, and git would refuse it.
     // Git is asked only about paths gone from the working tree (a move's old path, a deleted file): most commits have none.
-    const here = (p: string) => existsSync(this.host.resolvePath(p, { link: 'self' }));
+    const here = (p: string) => isThere(this.host.resolvePath(p, { link: 'self' }));
     const gone = paths.filter((p) => !here(p));
     // A folder (a folder moved) is known by the files in it.
     const known = (p: string, set: Set<string>) => set.has(p) || [...set].some((x) => x.startsWith(`${p}/`));

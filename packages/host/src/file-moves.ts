@@ -2,14 +2,13 @@
 // its routes (`PATCH /api/files`, `DELETE /api/files`) and by a feature's workspace part (`ctx.rename`, `ctx.remove`:
 // kuraa.host 6.1, 0465), so both do it one way.
 import { randomBytes } from './crypto.js';
-import { lstatSync } from 'node:fs';
 import { lstat, mkdir, readdir, rmdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/host-kit';
 import { filesFolderOf } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
-import { exists, renameOver, unportablePath } from './files.js';
+import { exists, isThere, renameOver, unportablePath } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import type { Turn } from './serial.js';
 import { movedTrailer } from './merging.js';
@@ -20,12 +19,8 @@ export type MovesHost = Pick<HostPorts, 'branchName' | 'carrySpaces' | 'checkTit
 
 /** Whether something is at a path, a link (even one pointing nowhere) included. */
 export function lexists(abs: string): boolean {
-  try {
-    lstatSync(abs);
-    return true;
-  } catch {
-    return false;
-  }
+  // A failure to look but "no such file" is thrown (0832): never taken for a name free to move or write to.
+  return isThere(abs);
 }
 
 /** Refuse a new name that some computer the workspace goes to could not hold (files.ts). */
@@ -39,6 +34,7 @@ async function removeEmptyFolders(abs: string): Promise<void> {
   let entries: import('node:fs').Dirent[];
   try {
     entries = await readdir(abs, { withFileTypes: true });
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing removed
   } catch {
     return;
   }
@@ -52,6 +48,7 @@ async function sameFile(a: string, b: string): Promise<boolean> {
     const x = await lstat(a);
     const y = await lstat(b);
     return x.ino === y.ino && x.dev === y.dev;
+    // eslint-disable-next-line kuraa/read-not-absent -- errs toward a clash, refused
   } catch {
     return false;
   }

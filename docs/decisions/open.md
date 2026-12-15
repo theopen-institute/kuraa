@@ -16,10 +16,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 89
+- [Sync, history and backups](#sync-history-and-backups): 90
 - [Identity, keys and permissions](#identity-keys-and-permissions): 58
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 59
+- [Components and the core](#components-and-the-core): 58
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
 - [How Kuraa is made](#how-kuraa-is-made): 31
 
@@ -1507,6 +1507,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a folder set aside by a server's start is said anywhere but its log (`server list`, the status page).
 
+*Later* ([Later](0832-no-step-taken-on-a-guess.md#later)):
+
+- `existsSync`, which takes any failure to look for nothing there as the rest did, held by the rule too: about 120 uses in the host and the server, each looked at as step 2's were.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2052,7 +2056,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - `useBlockDownloads`: `api`.
 - `useShownFiles`: `api`, `fileByPath`, `person`.
 - `usePaneCommands`: `layout`, `files`, `fileByPath`, `notify` (it gives `select`, which App.vue gives the state now).
-- `useBrowserTrail`: `layout`, `hub`, `ready`.
 - `useAppCommands`: `layout`, `path`.
 - `usePaneViews`: `layout`, `api`, `workspace`; the drafts.
 - `useWindowRow`: `layout`, `editingSettings`, `notice`, `settings`.

@@ -161,6 +161,7 @@ function route<H>(method: Route['method'], path: Route['path'], a: Pick<Route, '
 async function isDocument(host: ServedHost, path: string): Promise<boolean> {
   try {
     return (await lstat(host.resolvePath(path))).isFile() && host.typeFor(path) !== undefined;
+    // eslint-disable-next-line kuraa/read-not-absent -- 404
   } catch {
     return false;
   }
@@ -525,6 +526,7 @@ const fileRoutes: Route[] = [
       // Never made (a draft, its room open still): nothing to delete.
       if (!lexists(abs)) return send(res, 200, { path, commit: null, undo: null, kept: false });
       const type = host.typeFor(path);
+      // eslint-disable-next-line kuraa/read-not-absent -- delete of an empty doc refused (kept)
       const text = (await host.liveTextOf(path).catch(() => undefined)) ?? (await readFile(abs, 'utf8').catch(() => null));
       if (text === null) return send(res, 200, { path, commit: null, undo: null, kept: true });
       if (!type || !nothingWritten(type, text, (await host.features.draftText(path)) ?? '')) return send(res, 200, { path, commit: null, undo: null, kept: true });
@@ -1017,6 +1019,7 @@ const featureRoutes: Route[] = [
     } else {
       for (const p of await host.features.filesOf(doc)) {
         if (!p.startsWith(`${folder}/`)) continue;
+        // eslint-disable-next-line kuraa/read-not-absent -- only shown
         const text = await readFile(host.resolvePath(p), 'utf8').catch(() => null);
         if (text !== null) out.push({ person: ownerOf(p)!, path: p, text });
       }

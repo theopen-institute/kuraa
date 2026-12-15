@@ -22,7 +22,7 @@ import { z } from 'zod';
 import { creditFor } from './committer.js';
 import { HttpError } from './errors.js';
 import { given, personOf, query } from './input.js';
-import { MAX_FILE_BYTES, unportablePath, writeAtomic } from './files.js';
+import { absent, MAX_FILE_BYTES, unportablePath, writeAtomic } from './files.js';
 import { filesFolderOf, relativeTarget, shownTypeFor, type ShownType } from '@kuraa-writer/kernel';
 import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage as sniff, type CleanedImage, type ImageDetail } from '@kuraa-writer/kernel/images';
 
@@ -53,6 +53,7 @@ export function workspaceFile(host: Pick<HostPorts, 'dir' | 'resolvePath'>, path
   let st;
   try {
     st = lstatSync(abs);
+    // eslint-disable-next-line kuraa/read-not-absent -- 404
   } catch {
     throw new HttpError(404, 'No such file');
   }
@@ -179,21 +180,19 @@ export async function addImage(host: WritingHost, doc: string, name: string, giv
 /**
  * What is at a name an image might be kept under (`abs`, resolved): nothing ('free'), the same bytes (by their `hash`:
  * 'same'), or something else ('taken'). Looked at without stopping the host: its size first, the whole file read and
- * hashed only where the size is the image's. Anything but a plain file is as an empty one; one that cannot be read, free.
+ * hashed only where the size is the image's. Anything but a plain file is as an empty one; one that cannot be looked at, thrown (0832).
  */
 async function whatIsAt(abs: string, size: number, hash: string): Promise<'free' | 'same' | 'taken'> {
-  let st;
-  try {
-    st = await lstat(abs);
-  } catch {
-    return 'free';
-  }
+  // Free only where nothing is there (0832): a name that could not be looked at is thrown, never written to.
+  const st = await lstat(abs).catch((e) => absent(e, null));
+  if (!st) return 'free';
   if ((st.isFile() ? st.size : 0) !== size) return 'taken';
   let existing: Buffer;
   try {
     existing = st.isFile() ? await readFile(abs) : Buffer.alloc(0);
-  } catch {
-    return 'free';
+  } catch (e) {
+    // Gone meanwhile: free; one that could not be read, thrown.
+    return absent(e, 'free');
   }
   return hashing('sha256').update(existing).digest('hex') === hash ? 'same' : 'taken';
 }
@@ -343,7 +342,7 @@ export async function addFilesToFolder(host: WritingHost, folder: string, files:
   const ready: { from: string; path: string; bytes: Buffer; folder?: string }[] = [];
   // Paths this request makes, by their lowercase (two names one on a computer that does not tell case apart).
   const claimed = new Set<string>();
-  const free = async (path: string) => !claimed.has(path.toLowerCase()) && !(await lstat(host.resolvePath(path)).then(() => true, () => false));
+  const free = async (path: string) => !claimed.has(path.toLowerCase()) && !(await lstat(host.resolvePath(path)).then(() => true, (e) => absent(e, false)));
   for (const f of files) {
     const names = f.path.split('/').filter((n) => n !== '');
     if (!names.length || names.some((n) => n === '.' || n === '..')) throw new HttpError(400, `${f.path} is not a name a file can have`);

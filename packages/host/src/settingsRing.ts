@@ -11,6 +11,7 @@
 // (`settings-key-anew.json`, 0660).
 import { hashing, randomBytes } from './crypto.js';
 import { readFile, rm } from 'node:fs/promises';
+import { readIfThere } from './files.js';
 import { dirname, join } from 'node:path';
 import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
@@ -206,7 +207,8 @@ const HEX_KEY = /^[0-9a-f]{64}$/;
 
 /** The request kept here, or null where there is none (or what is there is not one: it is asked again, never guessed). */
 export async function readAnew(person = personFile()): Promise<AnewAsked | null> {
-  const text = await readFile(anewFile(person), 'utf8').catch(() => null);
+  // None only where none is kept (0832): one that cannot be read now is thrown, never written over by the next.
+  const text = await readIfThere(anewFile(person));
   if (!text) return null;
   try {
     const v = JSON.parse(text) as { except?: unknown; at?: unknown };

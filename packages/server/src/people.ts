@@ -11,8 +11,7 @@
 // admins; anyone may leave.
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { readFile } from 'node:fs/promises';
-import { isHexKey, sameSecret, writePrivate, type CheckedIdentity, type ServerPerson, type ServerPeopleRole } from '@kuraa-writer/host';
+import { isHexKey, readIfThere, sameSecret, writePrivate, type CheckedIdentity, type ServerPerson, type ServerPeopleRole } from '@kuraa-writer/host';
 
 /** Someone with a role, as kept. */
 export interface Kept extends ServerPerson {
@@ -55,14 +54,28 @@ export class ServerPeople {
   private admins: Kept[] = [];
   private claims: Claim[] = [];
   private writing: Promise<void> = Promise.resolve();
+  /** Why its file could not be read as it started, if it could not: nothing is written over it then (0832). */
+  private unreadable: Error | null = null;
 
   constructor(private readonly o: { data: string; log?: (m: string) => void }) {
     this.file = join(o.data, 'people.json');
   }
 
+  /**
+   * Its owner and admins read. None only where there is no file: one there that cannot be read, or not as them, is
+   * thrown, and every change refused after, never taken for none and written over with whoever pairs next (0832).
+   */
   async start(): Promise<void> {
-    const v = await readFile(this.file, 'utf8').then((t) => JSON.parse(t) as Record<string, unknown>, () => null);
-    if (!v) return;
+    let v: Record<string, unknown> | null;
+    try {
+      const text = await readIfThere(this.file);
+      if (text === null) return;
+      v = JSON.parse(text) as Record<string, unknown>;
+      if (!v || typeof v !== 'object') throw new Error('not an object');
+    } catch (e) {
+      this.unreadable = new Error(`The server's owner and admins (${this.file}) could not be read (${(e as Error).message}). Put it right and start the server again: nothing was changed.`, { cause: e });
+      throw this.unreadable;
+    }
     this.owner = keptOf(v.owner);
     this.admins = Array.isArray(v.admins) ? v.admins.map(keptOf).filter((k): k is Kept => !!k && k.id !== this.owner?.id) : [];
     this.claims = Array.isArray(v.claims) ? (v.claims as Claim[]).filter((c) => c && typeof c.hash === 'string' && (c.role === 'owner' || c.role === 'admin' || c.role === 'person') && typeof c.until === 'number') : [];
@@ -73,6 +86,7 @@ export class ServerPeople {
    * so a claim or a role not written is never said to be made (said in the log too).
    */
   save(): Promise<void> {
+    if (this.unreadable) return Promise.reject(this.unreadable);
     const now = Date.now();
     this.claims = this.claims.filter((c) => c.until > now);
     const text = `${JSON.stringify({ owner: this.owner, admins: this.admins, claims: this.claims }, null, 1)}\n`;

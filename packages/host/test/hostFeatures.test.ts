@@ -13,6 +13,7 @@ const PING = defineRoute({ method: 'GET', path: 'ping', reply: { '~standard': { 
 import { manifestOf } from './manifest-of.js';
 import { HostFeatures, type FeaturePort } from '../src/features.js';
 import { readPlainBytes } from '../src/feature-disk.js';
+import type { Turn } from '../src/serial.js';
 
 const ME = 'a'.repeat(64);
 const dirs: string[] = [];
@@ -32,7 +33,7 @@ function setUp(features: HostFeature[], given: readonly unknown[] = []) {
   const commits: string[] = [];
   const port = {
     log: (m: string) => void logs.push(m),
-    serial: <T>(fn: () => Promise<T>) => fn(),
+    serial: <T>(fn: (turn: Turn) => Promise<T>) => fn({} as Turn),
     requireWritable: async () => undefined,
     ensureFormat: async () => undefined,
     resolvePath: (p: string) => join(dir, p),

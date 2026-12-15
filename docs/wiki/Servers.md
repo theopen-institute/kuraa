@@ -488,5 +488,5 @@ may publish it: an admin for the workspace's own files, whoever chose a space's 
 a file in one. In a sealed workspace the server holds nothing to make a page from: one of a reader's server devices on
 it (above) makes it while it runs, and until one does the page says to try again later. Nor does a server serve a
 sealed workspace's repository over git (`/git`). Markdown documents only, for now: a server runs no code. A page runs nothing and asks search
-engines to pass it by. From one address, at most sixty pages a minute are shown, as with the server's other pages open to anyone; past
-that, it says to wait a minute ([0831](../decisions/0831-what-the-core-audit-of-15-december-found.md), R3).
+engines to pass it by. From one address, at most sixty pages a minute are shown; past that, it says to wait a minute, counted
+apart from signing in, which reading pages never stops ([0831](../decisions/0831-what-the-core-audit-of-15-december-found.md), R3).

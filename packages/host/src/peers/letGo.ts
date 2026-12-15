@@ -802,11 +802,6 @@ export class PastVersionsSetting {
   }
 }
 
-/**
- * The process's setting: what every hub here sets, and what a host or node given none reads.
- */
-export const processPastVersions = new PastVersionsSetting();
-
 /** Fetched back at a time, about: what a whole copy sends is held whole until it is written. */
 const BACK_BYTES = 64 << 20;
 
@@ -873,7 +868,7 @@ export class PastVersionsKeeping {
   private busy: Promise<void> | null = null;
   /**
    * `setting`: the device's (its hub's), as it is when a round asks; its node tells it as it changes (`settingChanged`).
-   * Default: the process's. `facts`: the device's, where how the whole copies answered and what could not come back is
+   * Default: kept. `facts`: the device's, where how the whole copies answered and what could not come back is
    * kept for Health.
    */
   constructor(private readonly o: { repo: () => Repository; copies: () => WholeCopies | null; log(said: string): void; setting?: () => PastVersionsSetting; facts?: () => PastVersionsFacts | undefined; everyMs?: number; turn?: <T>(fn: () => Promise<T>) => Promise<T> }) {
@@ -902,7 +897,7 @@ export class PastVersionsKeeping {
     const repo = this.o.repo();
     const list = letGoListFor(await repo.gitDir());
     const facts = this.o.facts?.();
-    const fetchedWhenOpened = (this.o.setting?.() ?? processPastVersions).fetched;
+    const fetchedWhenOpened = this.o.setting?.().fetched ?? false;
     // The versions let go of, and the blocks lent (step 8), asked again; how they were answered kept for Health.
     const versionsRight = fetchedWhenOpened ? await audit(repo, copies, facts ? { facts } : {}) : false;
     const lent = fetchedWhenOpened && copies.auditLent ? await copies.auditLent() : null;

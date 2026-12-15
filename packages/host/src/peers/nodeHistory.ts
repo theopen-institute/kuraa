@@ -20,7 +20,7 @@ import { decodeLink } from './invite.js';
 import { GitTransfer } from './transfer.js';
 import { SpaceKeyring } from './spaceKeyring.js';
 import { SealedPacks } from './sealedPacks.js';
-import { letGoListFor, PastVersionsKeeping, processPastVersions, setVersionSource, type PastVersionsSetting } from './letGo.js';
+import { letGoListFor, PastVersionsKeeping, PastVersionsSetting, setVersionSource } from './letGo.js';
 import type { NodeEvents, NodeOptions } from './nodeTypes.js';
 
 /** What the history part reaches of the node it is part of (node.ts builds it): each read when asked. */
@@ -74,6 +74,8 @@ export class NodeHistory {
   /** The device's setting followed (followSetting), and the function that stops following it (close). */
   private followed: PastVersionsSetting | null = null;
   private unfollow: (() => void) | null = null;
+  /** The setting of a node given none (a test's, the command line's): kept, as unset, and changed by no one. */
+  private ownSetting: PastVersionsSetting | null = null;
   /** Whether this device let past versions go (0771), as its list says; told as that changes (`hearLetGo`). */
   private letGoAny = false;
   private unsetLetGoSaid: (() => void) | null = null;
@@ -266,9 +268,9 @@ export class NodeHistory {
     return !(this.ctx.options().currentContent ?? this.setting().fetched);
   }
 
-  /** The device's setting for past versions (0756): the node's, as its options now say, else the process's. */
+  /** The device's setting for past versions (0756): the node's, as its options now say (its hub's), else kept. */
   private setting(): PastVersionsSetting {
-    return this.ctx.options().pastVersions ?? processPastVersions;
+    return this.ctx.options().pastVersions ?? (this.ownSetting ??= new PastVersionsSetting());
   }
 
   /**

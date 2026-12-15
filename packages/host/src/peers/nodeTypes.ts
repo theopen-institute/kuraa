@@ -81,8 +81,8 @@ export interface NodeOptions extends DeviceFor {
    */
   pastVersionsFacts?: PastVersionsFacts;
   /**
-   * The device's setting for past versions (Settings › Host, 0756), as its hub keeps it: followed where `currentContent`
-   * does not say. Default: the process's.
+   * The device's setting for past versions (Settings › Host, 0756), as its hub keeps it for its person: followed where
+   * `currentContent` does not say. Default: kept (the full history), as unset.
    */
   pastVersions?: PastVersionsSetting;
   /** Whether it keeps components' device data (Peers given data): false, it reads and announces none (0601). Not said: it does. */

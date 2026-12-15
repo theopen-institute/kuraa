@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0114, 0529]
 ---
-# 0793 · Each thing once in the palette
+# 0796 · Each thing once in the palette
 
 **Status: built.** The owner asked why the command palette offered both **Read Aloud** and **Reading aloud**, then
 whether other surfaces were offered twice. Three were:

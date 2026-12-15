@@ -2,7 +2,7 @@
 import type { CompileFormat } from './settings.js';
 
 export const S = {
-  /** Its panel's name, as the palette and a screen reader say it: apart from a document's Export (0793). */
+  /** Its panel's name, as the palette and a screen reader say it: apart from a document's Export (0796). */
   label: 'Export a book',
   compileMenu: 'Export…',
   leftOut: 'Left out of Export',

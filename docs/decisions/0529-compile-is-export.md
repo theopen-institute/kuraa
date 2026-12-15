@@ -5,7 +5,7 @@ area: render
 # 0529 · Compile is Export
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0793](0793-each-thing-once-in-the-palette.md).
+> Changed by [0796](0796-each-thing-once-in-the-palette.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-08), of the workspace menu (▾ beside ＋): *"Is this really "compile"? Would "Export" be

@@ -83,10 +83,12 @@ export interface HubJoinsPort {
   list(): HubWorkspace[];
   /** An id and folder for a new workspace, free on the list and in the hub's folder. */
   freeId(name: string): string;
-  /** A workspace put on the list and opened, its host going on with `joined`. */
-  add(e: Entry, joined?: PeerNode): Promise<HubWorkspace>;
-  /** A workspace taken off the list, in the list's turn. */
-  removeNow(id: string): Promise<unknown>;
+  /** A workspace put on the list and its opening begun, in the list's turn, its host going on with `joined`. */
+  add(e: Entry, joined?: PeerNode): Promise<void>;
+  /** A workspace's row once it has opened, outside the list's turn (Hub.whenOpen, 0831 R10d). */
+  whenOpen(id: string): Promise<HubWorkspace>;
+  /** A workspace taken off the list (Hub.remove), in a turn of its own once it is not opening. */
+  remove(id: string): Promise<unknown>;
   peerOptions(): PeerOptions;
   joinName(): string | undefined;
   apartFor(): ((dir: string) => Promise<void>) | undefined;
@@ -243,14 +245,9 @@ export class HubJoins {
         }
         tell({ step: 'opening', slowNetwork: false, from: joined.inviter });
         const name = (await readWorkspaceName(dir)) ?? 'Shared workspace';
-        return await this.p.serial(async () => {
+        await this.p.serial(async () => {
           try {
-            const added = await this.p.add({ id, name, dir, added: new Date().toISOString() }, joined.node);
-            // The copy it was joined again for, out of the workspace (0730): off the list, its folder as it is.
-            if (old && this.p.table.entries().includes(old)) {
-              await this.p.removeNow(old.id).catch((e: Error) => this.p.log(`[${old.id}] joined again as ${id}, but stays on the list: ${e.message}`));
-            }
-            return added;
+            await this.p.add({ id, name, dir, added: new Date().toISOString() }, joined.node);
           } catch (err) {
             // Joined, but not kept on the list (a full disk, say): let go of, whole, rather than left syncing unlisted. The
             // list saved without it where it can be; what is said is why it was not kept.
@@ -261,6 +258,13 @@ export class HubJoins {
             throw err;
           }
         });
+        // Opened after the list's turn (0831 R10d): a slow one holds no other change meanwhile.
+        const added = await this.p.whenOpen(id);
+        // The copy it was joined again for, out of the workspace (0730): off the list once the new one is open, its folder as it is.
+        if (old && this.p.table.entries().includes(old)) {
+          await this.p.remove(old.id).catch((e: Error) => this.p.log(`[${old.id}] joined again as ${id}, but stays on the list: ${e.message}`));
+        }
+        return added;
       } finally {
         // Listed, or its folder taken away: no longer a join under way.
         await unmark();
@@ -317,10 +321,11 @@ export class HubJoins {
         await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
         throw new HttpError(this.p.signal.aborted ? 503 : 400, (e as Error).message);
       }
-      const added = await this.p.serial(async () => {
+      await this.p.serial(async () => {
         this.p.mayAdd();
-        return this.p.add({ id, name: label, dir, added: new Date().toISOString() });
+        await this.p.add({ id, name: label, dir, added: new Date().toISOString() });
       });
+      const added = await this.p.whenOpen(id);
       // Where your settings are kept (0376): syncing from the start, so that your other computers can copy it.
       const h = this.p.yours() && this.p.table.hostOf(added.id)?.host;
       if (h) {
@@ -416,9 +421,9 @@ export class HubJoins {
       }
       const shownName = (await readWorkspaceName(dir)) ?? name;
       tell({ step: 'opening', slowNetwork: false });
-      const added = await this.p.serial(async () => {
+      await this.p.serial(async () => {
         try {
-          return await this.p.add({ id, name: shownName, dir, added: new Date().toISOString() }, copied.node);
+          await this.p.add({ id, name: shownName, dir, added: new Date().toISOString() }, copied.node);
         } catch (err) {
           // Not kept on the list: let go of whole, as a join is.
           await copied.node?.close().catch(() => undefined);
@@ -428,6 +433,8 @@ export class HubJoins {
           throw err;
         }
       });
+      // Opened after the list's turn (0831 R10d), what is asked of it meanwhile waiting for it (`done` until then).
+      const added = await this.p.whenOpen(id);
       return { added, backup: copied.backup ?? null, ...(copied.waiting ? { waiting: true as const } : {}) };
     } finally {
       // Listed, or its folder taken away: no longer a copy under way.

@@ -254,14 +254,14 @@ export class Hub implements HubServed {
     this.platform = o.platform ?? NO_PLATFORM;
     this.places = new HubFolders({
       profile: this.profile, repositories: this.repositories, keys: this.keys, platform: this.platform, table: this.table, nodes: this.nodes, serial: this.serial, closing: () => this.closing,
-      root: () => this.root, list: () => this.list(), open: (e) => this.open(e), add: (e) => this.add(e), freeId: (name) => this.freeId(name),
+      root: () => this.root, list: () => this.list(), open: (e) => this.open(e), add: (e) => this.add(e), whenOpen: (id) => this.whenOpen(id), freeId: (name) => this.freeId(name),
       mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
     });
     this.joining = new HubJoins({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
       root: () => this.root, you: () => this.you, yours: () => this.yours,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
-      add: (e, joined) => this.add(e, joined), removeNow: (id) => this.removeNow(id), peerOptions: () => this.peerOptions(),
+      add: (e, joined) => this.add(e, joined), whenOpen: (id) => this.whenOpen(id), remove: (id) => this.remove(id), peerOptions: () => this.peerOptions(),
       joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, openYours: (workspace) => this.openYours(workspace), log: (m) => this.log(m),
     });
     this.yourWorkspaces = new HubYours({
@@ -1098,12 +1098,26 @@ export class Hub implements HubServed {
     return id;
   }
 
-  private async add(e: Entry, joined?: PeerNode): Promise<HubWorkspace> {
+  /**
+   * A workspace put on the list, the list saved, and its host's opening begun, in the list's turn (0831 R10d): the
+   * opening runs on after the turn, what is asked of the workspace meanwhile waiting for it (openingWait, whenOpen), so
+   * that a slow one (a folder a cloud storage service keeps) holds no other change of the list, nor the settings.
+   */
+  private async add(e: Entry, joined?: PeerNode): Promise<void> {
     this.notClosing();
     await this.table.add(e);
-    await this.open(e, false, joined);
     this.log(`added workspace ${e.name} (${e.dir})`);
-    return this.list().find((w) => w.id === e.id)!;
+    void this.open(e, false, joined);
+  }
+
+  /**
+   * A workspace's row once it has opened (or could not), waited for outside the list's turn (0831 R10d); refused where it
+   * was taken off the list meanwhile.
+   */
+  private async whenOpen(id: string): Promise<HubWorkspace> {
+    const row = (await this.table.settled(id)) ? this.list().find((w) => w.id === id) : undefined;
+    if (!row) throw new HttpError(409, 'That workspace was taken off the list as it opened');
+    return row;
   }
 
   /** The workspace says it is called `name` now (0061): the list follows, and keeps it. */
@@ -1274,8 +1288,9 @@ export class Hub implements HubServed {
       await mkdir(dir, { recursive: true });
       await initWorkspace(dir, label);
       await this.places.repositoryBeside(dir);
-      return this.add({ id, name: label, dir, added: new Date().toISOString() });
-    });
+      await this.add({ id, name: label, dir, added: new Date().toISOString() });
+      return id;
+    }).then((id) => this.whenOpen(id));
   }
 
   /** Its workspaces' folders and their histories (hub-folders.ts). */

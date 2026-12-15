@@ -54,8 +54,10 @@ export interface HubFoldersPort {
   list(): HubWorkspace[];
   /** A listed workspace's host started (Hub.open). */
   open(e: Entry): Promise<void>;
-  /** A workspace put on the list and opened (Hub.add), by an id free for it (Hub.freeId). */
-  add(e: Entry): Promise<HubWorkspace>;
+  /** A workspace put on the list and its opening begun (Hub.add), in the list's turn, by an id free for it (Hub.freeId). */
+  add(e: Entry): Promise<void>;
+  /** A workspace's row once it has opened, outside the list's turn (Hub.whenOpen, 0831 R10d). */
+  whenOpen(id: string): Promise<HubWorkspace>;
   freeId(name: string): string;
   mayOwn(): void;
   mayAdd(): void;
@@ -205,8 +207,9 @@ export class HubFolders {
    * A folder that is already there (Open a folder…, or `pnpm dev`'s Scratch): added as it is, made a git repository first if `init`, called
    * `name` (default: the folder's name).
    */
-  addFolder(folder: string, init = false, name?: string): Promise<HubWorkspace> {
-    return this.p.serial(async () => {
+  async addFolder(folder: string, init = false, name?: string): Promise<HubWorkspace> {
+    // Listed in the list's turn, opened after it (0831 R10d): the same folder added twice is one workspace, opened once.
+    return this.p.whenOpen(await this.p.serial(async () => {
       this.p.mayAdd();
       const info = await inspectFolder(folder);
       // Asked to make it a repository (`init`), a folder inside another repository is made one of its own:
@@ -217,7 +220,7 @@ export class HubFolders {
       // Windows' folder names ignore case: C:\Users\Ann\notes is c:\users\ann\Notes.
       const same = (a: string) => (process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(dir).toLowerCase() : resolve(a) === resolve(dir));
       const known = this.p.table.entries().find((e) => same(e.dir));
-      if (known) return this.p.list().find((w) => w.id === known.id)!;
+      if (known) return known.id;
       // Open in another person's hub on this device (0479): refused, saying whose, before it is listed here.
       await this.claimFolder(dir).catch((e: Error) => {
         throw new HttpError(409, e.message);
@@ -230,8 +233,10 @@ export class HubFolders {
         await this.repositoryBeside(dir);
       }
       const label = name?.trim() || basename(dir);
-      return this.p.add({ id: this.p.freeId(label), name: label, dir, added: new Date().toISOString() });
-    });
+      const id = this.p.freeId(label);
+      await this.p.add({ id, name: label, dir, added: new Date().toISOString() });
+      return id;
+    }));
   }
 
   /**

@@ -13,10 +13,13 @@ async function marksOn(page: import('@playwright/test').Page, on: boolean) {
   await openComponents(page, 'workspace');
   const box = page.getByTestId('feature-marks');
   await expect(box).toBeVisible();
-  const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/marks') && r.request().method() === 'PATCH');
-  if (on) await box.check();
-  else await box.uncheck();
-  expect((await saved).status()).toBe(200);
+  // Switched only where it is not as asked: a test stopped while it was on (and its retry) leaves no PATCH to wait for.
+  if ((await box.isChecked()) !== on) {
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/marks') && r.request().method() === 'PATCH');
+    if (on) await box.check();
+    else await box.uncheck();
+    expect((await saved).status()).toBe(200);
+  }
   await page.getByTestId('settings-close').click();
 }
 
@@ -39,7 +42,7 @@ test('the search keeps what was typed, and what it found, when another feature i
   await results.evaluate((el) => el.setAttribute('data-drawn', 'first'));
 
   await marksOn(page, true);
-  await expect(page.locator('.editor-scroll[data-features="marks"]')).toBeVisible();
+  await expect(page.locator('.editor-scroll[data-features~="marks"]')).toBeVisible();
   await expect(input).toHaveValue(`kelp ${id}`);
   await expect(input).toHaveAttribute('data-drawn', 'first');
   await expect(results).toHaveAttribute('data-drawn', 'first');

@@ -767,7 +767,7 @@ describe('a server in a workspace (0099)', () => {
 
 describe('the policy settled with a server (0504)', () => {
   /** Whose logs settling counts on now in a host's base (its keeper's, private). */
-  const settlers = (h: RunningHost) => (h.host.peers!.node as unknown as { keeping: { base: { settlers: string[] } | null } }).keeping.base?.settlers ?? [];
+  const settlers = (h: RunningHost) => (h.host.peers!.node as unknown as { membership: { keeping: { base: { settlers: string[] } | null } } }).membership.keeping.base?.settlers ?? [];
   /** A device's log in the base, as its latest signs record names it. */
   const logOf = (o: { records: { kind: string; by: string; writer?: string }[] } | null, key: string) => o?.records.findLast((r) => r.kind === 'signs' && r.by === key && r.writer)?.writer ?? null;
 

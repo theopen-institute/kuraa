@@ -396,7 +396,7 @@ const windowPrimitives = featureWindow({
   closeLabel: S.common.close,
 });
 // This device's features (0417 §10): kept by its hub where the page is its owner's, else in this browser.
-const deviceFeatures = useDeviceFeatures({ hub: () => hubApi.value, owner: () => canChangeSettings.value });
+const deviceFeatures = useDeviceFeatures({ owner: () => canChangeSettings.value });
 onBeforeUnmount(deviceFeatures.stop);
 const queries = useQueryClient();
 /** What the server keeping your identity sets for you (0699), as your settings come with it: taken from `you`, below. */

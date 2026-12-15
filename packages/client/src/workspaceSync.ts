@@ -6,33 +6,30 @@
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import type { SettingsPlace, WorkspaceMenuItem } from '@kuraa-writer/page-kit';
 import type { SyncState, SyncStateService } from '@kuraa-writer/page-kit';
-import type { HostApi, HubApi, HubWorkspace, YourWorkspace, YoursNow } from './api.js';
+import type { HostApi, HubWorkspace, YourWorkspace, YoursNow } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import { useWorkspaceLink } from './hostQueries.js';
 import { loadWorkspaceLink } from './navigation.js';
-import type { Notice, WorkspaceLink } from './types.js';
+import { useShellState } from './shellState.js';
+import type { WorkspaceLink } from './types.js';
 import { S } from './strings.js';
 import { workspaceMenuItems } from './workspaceMenu.js';
 import { yoursSyncLine } from './yoursNow.js';
 
+/**
+ * The window's shared state (0635) gives the rest: the hub and the open workspace's host, the one chosen and whether it
+ * is open, the app's note, whether the device saves its battery (0389: the link asked seldom), the file list asked again.
+ */
 export interface WorkspaceSyncContext {
-  hubApi: Readonly<Ref<HubApi>>;
-  api: Readonly<Ref<HostApi>>;
-  /** The host's workspaces (null before it has answered), the one chosen, and whether it is open. */
-  hub: Readonly<Ref<HubWorkspace[] | null>>;
-  chosen: Readonly<Ref<string | null>>;
-  ready: Readonly<Ref<boolean>>;
+  /** The host's workspaces as you arranged them (0463; null before it has answered). */
+  arranged: Readonly<Ref<HubWorkspace[] | null>>;
   canAdd: Readonly<Ref<boolean>>;
-  /** The device saves its battery (0389): the link asked seldom. */
-  savingBattery: () => boolean;
   /** What the open workspace is called, in the menu. */
   workspaceTitle: () => string;
   /** A workspace's key (0532), one of the first nine's: shown beside it in the menu. */
   keyOf?: (w: HubWorkspace) => string | null;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
-  notice: Ref<Notice | null>;
-  refreshTree: () => Promise<void>;
   switchWorkspace: (id: string, o?: { carry?: boolean }) => Promise<void>;
   addWorkspace: () => void;
   /** A workspace on another computer of yours copied here (0376), asked first. */
@@ -44,7 +41,9 @@ export interface WorkspaceSyncContext {
 const FETCH_AGAIN_MS = 30_000;
 
 export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
-  const { hubApi, api, hub, chosen, ready, coreMenu, notice } = ctx;
+  const state = useShellState();
+  const { hubApi, api, chosen, ready, notice } = state;
+  const { arranged: hub, coreMenu } = ctx;
 
   /**
    * How the open workspace syncs, apart from any document: its devices, its
@@ -53,7 +52,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
    * few seconds where its feed does not say their changes, not while the window
    * is hidden.
    */
-  const { link, load: loadLink } = useWorkspaceLink({ api, ready, savingBattery: ctx.savingBattery });
+  const { link, load: loadLink } = useWorkspaceLink({ api, ready, savingBattery: state.savingBattery });
   /** When the open workspace was last synced with its online copies by fetchSoon, and which it was. */
   let fetched: { api: HostApi; at: number } | null = null;
   watch([api, ready], () => {
@@ -206,7 +205,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     try {
       const r = await asked.sync();
       if (asked === api.value && r.conflicts) notice.value = { kind: 'warn', text: r.message };
-      if (r.brought) await ctx.refreshTree();
+      if (r.brought) await state.refreshTree();
     } catch {
       // Refused, or not reached: what keeps it from syncing is in its trouble, asked next.
     } finally {

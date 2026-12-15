@@ -81,7 +81,6 @@ Made after it, to switch over:
 - `useAppKeys`: `ready`, `layout`, `notice`.
 - `useFolderViews`: `layout`; `select` (through `openTarget`).
 - `usePeopleSignedIn`: `hubApi`.
-- `useWorkspaceSync`: `hubApi`, `api`, `hub` (as arranged), `chosen`, `ready`, `notice`, `savingBattery`; `refreshTree`.
 - `useRooms`: `api`, `settings`, `workspace`, `fileByPath`, `savingBattery`.
 - `useBlockDownloads`: `api`.
 - `useShownFiles`: `api`, `fileByPath`, `person`.

@@ -1149,13 +1149,10 @@ const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, tre
 });
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
 const { shownAt, shownMountOf, revealMatch, shownView } = useShownFiles({
-  api: () => api.value,
   shownTypes,
   views: () => allViews.value,
   fileAt,
-  fileByPath: () => fileByPath.value,
   nameOf,
-  person,
   placeOf: (tab) => tabPlace(tab)?.shown,
   keepPlace: (tab, place) => keepPlace(tab, { shown: place }),
   startFeatures: (p, type, places, layer) => fh.shownFile(p, type, places, layer),

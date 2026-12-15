@@ -142,7 +142,7 @@ export class Integrator {
         const now = existsSync(abs) ? await readText(abs, rec.path).catch(() => null) : '';
         if (now === null) continue;
         rec.fileSeen(now);
-        rec.committedHash = null;
+        rec.notKnownCommitted();
       }
       for (const rec of kept) this.host.commitSoon(rec.room);
       this.host.log(`${outcome.kind === 'merge' ? 'merged' : 'moved to'} ${outcome.commit.slice(0, 7)}${outcome.conflicts.length ? ` (conflicts kept in ${outcome.conflicts.map((c) => c.path).join(', ')})` : ''}`);

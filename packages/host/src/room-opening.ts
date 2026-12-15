@@ -180,7 +180,7 @@ export class RoomOpening {
   private noteCommitted(rec: RoomRecord, text: string): void {
     const hash = blobId(text);
     void this.host.git.objectAt(`refs/heads/${rec.branch}`, rec.path).then((oid) => {
-      if (oid === hash && rec.lastHash === hash && !rec.uncommitted) rec.committedHash = hash;
+      if (oid === hash && rec.lastHash === hash && !rec.uncommitted) rec.knownCommitted();
     }, () => undefined);
   }
 

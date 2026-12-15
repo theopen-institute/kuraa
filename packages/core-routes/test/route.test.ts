@@ -16,6 +16,19 @@ describe('a core route', () => {
     expect(paramNames('/api/themes/:id/fonts/:n')).toEqual(['id', 'n']);
   });
 
+  it('may be a hub’s own, under /hub/api/, matched and asked as a host’s is', () => {
+    expect(matcherOf(coreRoute({ method: 'GET', path: '/hub/api/workspaces' }))).toBe('/hub/api/workspaces');
+    const people = coreRoute({ method: 'DELETE', path: '/hub/api/servers/:key/people/:id', params: { key: '[0-9a-f]{64}', id: '[0-9a-f]{64}' } });
+    const m = matcherOf(people) as RegExp;
+    const key = 'a'.repeat(64);
+    expect(m.exec(`/hub/api/servers/${key}/people/${'b'.repeat(64)}`)?.slice(1)).toEqual([key, 'b'.repeat(64)]);
+    expect(m.test(`/api/servers/${key}/people/${'b'.repeat(64)}`)).toBe(false);
+    const act = coreRoute({ method: 'POST', path: '/hub/api/servers/:key/invitations/:act', params: { key: '[0-9a-f]{64}', act: 'resend|cancel' } });
+    expect((matcherOf(act) as RegExp).exec(`/hub/api/servers/${key}/invitations/cancel`)?.slice(1)).toEqual([key, 'cancel']);
+    expect((matcherOf(act) as RegExp).test(`/hub/api/servers/${key}/invitations/resendx`)).toBe(false);
+    expect(addressOf(people, { params: { key, id: 'b/c' } })).toBe(`/hub/api/servers/${key}/people/b%2Fc`);
+  });
+
   it('is asked at its path, each param one encoded segment, its query encoded as before', () => {
     const def = coreRoute({ method: 'GET', path: '/api/history/:commit', query: wire<{ path: string }>() });
     expect(addressOf(def, { params: { commit: 'abc/def' }, query: { path: 'notes & more.md' } })).toBe('/api/history/abc%2Fdef?path=notes%20%26%20more.md');
@@ -24,8 +37,11 @@ describe('a core route', () => {
     expect(() => addressOf(def, { params: {} })).toThrow(/needs its :commit/);
   });
 
-  it('says its path under /api/, and a GET takes no body', () => {
-    expect(() => coreRoute({ method: 'GET', path: '/hub/api/x' })).toThrow(/\/api\//);
+  it('says its path under /api/ or a hub’s /hub/api/, and a GET takes no body', () => {
+    expect(() => coreRoute({ method: 'GET', path: '/hub/x' })).toThrow(/\/hub\/api\//);
+    expect(() => coreRoute({ method: 'GET', path: '/w/api/x' })).toThrow(/\/api\//);
+    expect(() => coreRoute({ method: 'GET', path: '/hub/api/' })).toThrow();
+    expect(() => coreRoute({ method: 'GET', path: '/hub/api//x' })).toThrow();
     expect(() => coreRoute({ method: 'GET', path: '/api/a b' })).toThrow();
     expect(() => coreRoute({ method: 'GET', path: '/api/x', body: wire<object>() })).toThrow(/takes no body/);
   });

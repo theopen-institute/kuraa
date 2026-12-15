@@ -221,22 +221,26 @@ type Taking<S extends z.ZodType, T> = [T] extends [never] ? { 'the route says it
 export type CoreAnswer<D> = WireOf<ShapeOf<D, 'reply'>> | WithStatus<WireOf<ShapeOf<D, 'reply'>>> | typeof SENT;
 
 /**
- * What a core route's handler is given (0831 R10e): what every route is, its path's params by name, and its query and
- * body read and checked (input.ts) by schemas of the host's, each held by the typechecker to take what the route's
- * definition says the page sends.
+ * What a core route's handler is given (0831 R10e), in a table whose routes are given `C`: what every route of it is, its
+ * path's params by name, and its query and body read and checked (input.ts) by schemas of the host's, each held by the
+ * typechecker to take what the route's definition says the page sends.
  */
-export interface Served<H, D extends CoreRoute> extends Omit<Context<H>, 'params'> {
+export type ServedIn<C extends Asked, D extends CoreRoute> = Omit<C, 'params'> & {
   params: ParamsOf<D['path']>;
   query<S extends z.ZodType>(schema: S & Taking<S, WireOf<ShapeOf<D, 'query'>>>): z.output<S>;
   /** None sent (a body the definition says may be left out) is read as {}. */
   body<S extends z.ZodType>(schema: S & Taking<S, Exclude<WireOf<ShapeOf<D, 'body'>>, undefined>>): Promise<z.output<S>>;
-}
+};
+
+/** What a core route's handler is given in a host's table, answering through `H`. */
+export type Served<H, D extends CoreRoute> = ServedIn<Context<H>, D>;
 
 /**
- * A core route served from its definition (0831 R10e): its method and path the definition's (a param matched by the
- * pattern it says), and its handler's answer sent as the definition's reply. `o`: its gate and the most its body may be.
+ * A core route served from its definition (0831 R10e), in a table whose routes are given `C` (a host's, `Context`; the
+ * hub's, hub-routes.ts): its method and path the definition's (a param matched by the pattern it says), and its
+ * handler's answer sent as the definition's reply. `o`: its gate and the most its body may be.
  */
-export function serve<H, G, D extends CoreRoute>(def: D, o: { gate?: G; body?: { max: number } }, handle: (c: Served<H, D>) => Promise<CoreAnswer<D>>): RouteIn<Context<H>, G> {
+export function serve<C extends Asked, G, D extends CoreRoute>(def: D, o: { gate?: G; body?: { max: number } }, handle: (c: ServedIn<C, D>) => Promise<CoreAnswer<D>>): RouteIn<C, G> {
   const names = paramNames(def.path);
   return {
     method: def.method,
@@ -244,7 +248,7 @@ export function serve<H, G, D extends CoreRoute>(def: D, o: { gate?: G; body?: {
     ...o,
     async handle(c) {
       const params = Object.fromEntries(names.map((n, i) => [n, c.params[i]!])) as ParamsOf<D['path']>;
-      const answer = await handle({ ...c, params, query: (schema) => query(schema, c.q), body: (schema) => readChecked(c.req, schema) });
+      const answer = await handle({ ...c, params, query: (schema) => query(schema, c.q), body: (schema) => readChecked(c.req, schema) } as ServedIn<C, D>);
       if (answer === SENT) return;
       if (answer instanceof WithStatus) send(c.res, answer.status, answer.value);
       else send(c.res, 200, answer);
@@ -261,7 +265,7 @@ export interface ServeFor<H, G> {
 /** What a table serves its core routes by (serve), its host's type and its gates' said once. */
 export function servedBy<H, G = never>(): ServeFor<H, G> {
   return (<D extends CoreRoute>(def: D, a: { gate?: G; body?: { max: number } } | ((c: Served<H, D>) => Promise<CoreAnswer<D>>), b?: (c: Served<H, D>) => Promise<CoreAnswer<D>>) =>
-    typeof a === 'function' ? serve<H, G, D>(def, {}, a) : serve<H, G, D>(def, a, b!)) as ServeFor<H, G>;
+    typeof a === 'function' ? serve<Context<H>, G, D>(def, {}, a) : serve<Context<H>, G, D>(def, a, b!)) as ServeFor<H, G>;
 }
 
 /** The route for a request, and the groups of its path. */

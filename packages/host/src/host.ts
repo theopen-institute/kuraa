@@ -79,6 +79,7 @@ import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
 import { OutsideFiles } from './outside-files.js';
 import { WorkspaceFolder } from './workspace-folder.js';
+import { checkHistory, fullDue, lastChecked, type HistoryChecked } from './history-check.js';
 import { IncomingDeletions } from './incoming-deletions.js';
 import { OutsideMoves } from './outside-moves.js';
 import { FollowGit } from './follow-git.js';
@@ -89,6 +90,10 @@ import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js'
 import { RUNS_SERVICE, STANDARD_FORMATS, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
 import { Backups, type BackupStore } from './backups.js';
+
+/** When this device's history is first checked after the host starts, and how often after (0826). */
+const HISTORY_FIRST_MS = 60_000;
+const HISTORY_EVERY_MS = 24 * 60 * 60_000;
 
 /** How long stopping waits for the last saves to reach the personal backups (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -252,6 +257,8 @@ export interface HostOptions extends PortOptions {
    * watch for every folder in it, which runs out with many large workspaces.
    */
   watchFiles?: boolean;
+  /** Whether this device's history is checked now and then, and mended (0826). Default true. */
+  checkHistory?: boolean;
   /**
    * Who acts for the person across their workspaces (0613 2G: person-scope.ts): a hub's, in every workspace it holds and
    * your settings' store. Absent: this host alone, in its own workspace (hostScope).
@@ -904,6 +911,9 @@ export class Host implements HostPorts, HostServed {
     await this.serial(() => this.desk.closing.keepOrphaned()).catch((e) => this.log(`could not keep the edits kept for files no longer there: ${(e as Error).message}`));
     // What changed outside the app while it was not running (0373): committed as the watcher would have, a moment after.
     if (this.options.watchFiles !== false) this.outsideFiles.soon(null);
+    // This device's history checked, and mended where it can be (0826): a minute after it starts, then each day, in
+    // full once a week. Not where it is to look for nothing of the kind (a test's host, say: `checkHistory: false`).
+    if (this.options.checkHistory !== false) this.historyCheckSoon(HISTORY_FIRST_MS);
   }
 
   /** A request to it, handed to it by its hub (0497), at its own path (the hub's `/w/<id>` taken off): as if it had come to its port. */
@@ -931,6 +941,7 @@ export class Host implements HostPorts, HostServed {
   async close(o: CloseOptions = {}): Promise<void> {
     if (this.closed) return void o.saved?.();
     this.closed = true;
+    if (this.historyTimer) clearTimeout(this.historyTimer);
     const began = Date.now();
     o.step?.({ phase: 'saving' });
     this.stopBudget();
@@ -1840,6 +1851,32 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** The person's answer to the deletions held (0821): they go for everyone, or are put back as last committed. */
+  /** When this device's history was last checked (0826), and how it went; null where it never was. */
+  historyChecked(): Promise<HistoryChecked | null> {
+    return lastChecked(this.git);
+  }
+
+  /** Check this device's history now, mending what can be (0826): in full where a week has gone by, else lightly. */
+  async checkHistoryNow(o: { full?: boolean } = {}): Promise<HistoryChecked> {
+    return checkHistory(
+      { git: this.git, wholeCopies: () => this.peers?.node.wholeCopySource() ?? null, turn: (fn) => this.serial(fn), log: (m) => this.log(m) },
+      { full: o.full ?? (await fullDue(this.git)) },
+    );
+  }
+
+  private historyTimer: NodeJS.Timeout | null = null;
+
+  /** The next check of this device's history, after `ms`, and the one after that a day later. */
+  private historyCheckSoon(ms: number): void {
+    if (this.closed) return;
+    this.historyTimer = setTimeout(() => {
+      void this.checkHistoryNow()
+        .catch((e: Error) => this.log(`could not check this device's history: ${e.message}`))
+        .finally(() => this.historyCheckSoon(HISTORY_EVERY_MS));
+    }, ms);
+    this.historyTimer.unref();
+  }
+
   answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]> {
     return this.serial(() => this.outsideFiles.answerHeld(answer));
   }

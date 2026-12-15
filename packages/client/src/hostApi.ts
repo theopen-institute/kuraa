@@ -287,6 +287,8 @@ export class HostApi {
   heldDeletions() { return this.json<{ held: string[] }>('/api/outside/held'); }
   /** Many files deleted on other devices, put away here (0822), not yet seen; and one seen. */
   deletedElsewhere() { return this.json<{ notices: DeletedElsewhere[] }>('/api/deleted-elsewhere'); }
+  /** This device's history as last checked (0826): what could not be mended, if anything. */
+  historyChecked() { return this.json<{ checked: { at: string; full: boolean; mended: number; problem: string | null } | null }>('/api/history-check'); }
   /** Them put back for everyone: those this person may change (0824). */
   putBackDeletedElsewhere(id: string) { return this.json<{ back: string[] }>('/api/deleted-elsewhere/put-back', { method: 'POST', body: JSON.stringify({ id }) }); }
   seenDeletedElsewhere(id: string) { return this.json<{ ok: boolean }>('/api/deleted-elsewhere/seen', { method: 'POST', body: JSON.stringify({ id }) }); }

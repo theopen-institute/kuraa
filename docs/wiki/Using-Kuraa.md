@@ -949,7 +949,7 @@ two on a workspace's row. A workspace with nothing to sync with has no light. It
 in it is the first letter of their name in a circle of their colour, in the left margin on the line their
 cursor is on (their name on hover); their cursor itself is shown only while they type
 ([decision 0436](../decisions/0436-others-quietly-in-the-margin.md)). While the connection is lost for more than a few seconds, a banner says so (*Connection lost.*), with how many
-changes are waiting to be sent and **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts.
+changes are waiting to be sent and **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts. Kuraa also checks this computer's copy of each workspace's history, a minute after it starts and each day (every file read once a week), and mends anything damaged or missing from your devices that keep a whole copy; where it cannot, a bar says so, your files untouched ([decision 0826](../decisions/0826-history-checked-and-mended.md)).
 Passing news (an outside edit merged) appears as a note in the corner; an outside edit that
 conflicted has **Open** and **Compare** in its note. Errors are said in plain words, with what was
 actually said behind **Details** ([decision 0044](../decisions/0044-polish.md)).

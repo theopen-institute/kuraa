@@ -83,6 +83,8 @@ export interface WorkspaceLink {
   heldDeletions?: string[];
   /** Many files deleted on another device, put away on this one (0822), not yet seen. */
   deletedElsewhere?: DeletedElsewhere[];
+  /** What this device's last check of its history found damaged and could not mend (0826); null where nothing. */
+  historyProblem?: string | null;
 }
 
 /** Many files deleted on another device, put away on this one (0822). */

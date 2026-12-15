@@ -5,6 +5,82 @@
     "libgit2": "1.9.7 (git2 0.20.4, libgit2-sys 0.18.8, vendored)"
   },
   "release": {
-    "tag": "es-git-326e273-kuraa.7"
+    "tag": "es-git-326e273-kuraa.7",
+    "commit": "326e27351a5c717ded07e7b1d7b27644938ad637",
+    "patch": "348ef242dae0863f75b95a331d97bdd57faedf7a74429b42b656304940e3c2df",
+    "platforms": {
+      "darwin-arm64": {
+        "es-git.node": {
+          "sha256": "0c430dd097eb5a6f9e44afe9090e6b73fcea67142851ca0cd0e8397322849adc",
+          "bytes": 2550983,
+          "size": 6765216
+        },
+        "LICENSES.txt": {
+          "sha256": "f115b24da338752c0ac454e629a1ef6d0f57507067292a405c9aa2cb65e17cd0",
+          "bytes": 22087,
+          "size": 271165
+        }
+      },
+      "darwin-x64": {
+        "es-git.node": {
+          "sha256": "3d563e60f517612b86bce948431b2bc9eb52fdb7bcfc318360424b2c45430f90",
+          "bytes": 2312425,
+          "size": 7765200
+        },
+        "LICENSES.txt": {
+          "sha256": "7342e8890f8fe95505f8d701eb2d6770b8d7dda37b525a1cd59dfcfc8b446a4d",
+          "bytes": 22094,
+          "size": 271164
+        }
+      },
+      "win32-x64": {
+        "es-git.node": {
+          "sha256": "e14ceb675b2eb27d660a3f660bb05a14fa4712335d76f762a86f01b2cda51cbe",
+          "bytes": 1317184,
+          "size": 4320256
+        },
+        "LICENSES.txt": {
+          "sha256": "7c7207f8cd059c6afa7d1628e56764961d96ac9b124b159604a7c2b94a7adbe8",
+          "bytes": 21945,
+          "size": 257729
+        }
+      },
+      "win32-arm64": {
+        "es-git.node": {
+          "sha256": "a91626b13ec7e5f33417da1cf7bd64438b9e0fc0315dc62725e30188ff00c922",
+          "bytes": 1074504,
+          "size": 3622912
+        },
+        "LICENSES.txt": {
+          "sha256": "bfa302c1177a533decd812293cb52927fb979233a1336d879bb593efd7c20152",
+          "bytes": 21913,
+          "size": 257735
+        }
+      },
+      "linux-x64": {
+        "es-git.node": {
+          "sha256": "0c0d11ca8914a94f90b7a3234014ee1ba2054304c6a5c40829d4863fb2335c0e",
+          "bytes": 2973948,
+          "size": 10097432
+        },
+        "LICENSES.txt": {
+          "sha256": "5f783789ffe781055efc1d52bee4f13a46adda9815048399dae826a649af80d6",
+          "bytes": 22050,
+          "size": 270129
+        }
+      },
+      "linux-arm64": {
+        "es-git.node": {
+          "sha256": "9dbff92d2fcd25bb89754bbdae335e1a7f0bb534ddc02f7958cbcdb3f0b1dec9",
+          "bytes": 3318531,
+          "size": 9752472
+        },
+        "LICENSES.txt": {
+          "sha256": "d27768789b7e13bebec2e5d8cb50bbe2ebcc491efb1c9ce246c6ae5f1cd9c59f",
+          "bytes": 22081,
+          "size": 270130
+        }
+      }
+    }
   }
 }

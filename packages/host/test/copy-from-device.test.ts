@@ -3,7 +3,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { PersonKeys, personFile } from '../src/peers/person.js';
+import { personFile } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 
 // The device copied from, as a node here sees it: it lets this one in after `acceptAfter` ms, and serves no git for
 // its first fetch (still weighing the vouch), then does.

@@ -5,7 +5,7 @@ area: research
 # 0254 · Read aloud, and voices as a kind of component
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md), [0785](0785-a-voice-its-account-cannot-use.md) and [0790](0790-read-aloud-marks-painted-over-the-text.md).
+> Changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md), [0785](0785-a-voice-its-account-cannot-use.md), [0790](0790-read-aloud-marks-painted-over-the-text.md), [0810](0810-the-player-a-phone-holds.md) and [0812](0812-kokoro-on-an-iphone.md).
 <!-- /made -->
 
 **Status: going ahead; steps 1 to 4 built** (the reader in the editor, with the system's voices: *Step 1, as

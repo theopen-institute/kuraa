@@ -59,6 +59,11 @@ export interface WebOptions {
   sign?: (message: Buffer) => string;
   /** The DHT key it listens on for its people's requests (serverAdd.ts): said by `/info`, to be made a device by its address (0702). */
   listenAt?: string;
+  /**
+   * The DHT key it waits under at the meeting point (0806, step 2): said by `/info`, unsigned, for a device with a recovery
+   * key that is given its address (what it answers there is checked by that device, and sealed to it).
+   */
+  meetAt?: string;
   name: string;
   /** The wake relay (0400), where the server holds the app's push key: `/push/…`. */
   push?: PushRelay | null;
@@ -750,7 +755,7 @@ export class Web {
       if (path === '/info' && method === 'GET') {
         // Signed by its key (0709): its origin, its key and where it listens, which no page of another's can say as its own.
         const proof = this.o.sign?.(serverInfoMessage(this.o.origin, this.o.serverKey, this.o.listenAt ?? ''));
-        return send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, ...(this.o.listenAt ? { at: this.o.listenAt } : {}), ...(proof ? { proof } : {}), signedIn: !!(await this.o.serverDevices.session(cookieOf(req))), accounts: this.o.accounts?.offered ?? null });
+        return send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, ...(this.o.listenAt ? { at: this.o.listenAt } : {}), ...(this.o.meetAt ? { meet: this.o.meetAt } : {}), ...(proof ? { proof } : {}), signedIn: !!(await this.o.serverDevices.session(cookieOf(req))), accounts: this.o.accounts?.offered ?? null });
       }
       // A passkey made by the link the holder gave, making this server one of their devices (0702): asked, then made.
       if (path === '/device' && method === 'POST') {

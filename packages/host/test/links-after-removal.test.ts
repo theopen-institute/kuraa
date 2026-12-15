@@ -16,7 +16,8 @@ import { signRecord, type MemberRecord } from '../src/peers/records.js';
 import { Members } from '../src/peers/members.js';
 import type { PolicyEntry } from '../src/peers/policyOps.js';
 import type { ControlMessage, PeerLink } from '../src/peers/link.js';
-import { PersonKeys, personFile } from '../src/peers/person.js';
+import { personFile } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 
 const hex = (b: Buffer) => b.toString('hex');
 const WS = 'ab'.repeat(16);

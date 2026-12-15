@@ -88,7 +88,8 @@ import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf, whileIdentityHeld } from './peers/person.js';
+import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
+import { PersonKeys, personOf } from './peers/personKeys.js';
 import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
@@ -1359,6 +1360,11 @@ export class Hub implements HubServed {
   /** The box keys of a person's devices in the workspaces here, each with the key to seal to for it (0702, 0755). */
   sealsOf(person: string): Promise<Map<string, string>> {
     return this.nodes.sealsOf(person);
+  }
+
+  /** The X-Wing half of a person's backup key named in a workspace here (0806); null where none names it. */
+  backupXwingOf(person: string, backup: string): Promise<string | null> {
+    return this.nodes.backupXwingOf(person, backup);
   }
 
   /** An identity's log as the workspaces here know it, the longest of them (0453); null where none knows it. */

@@ -386,12 +386,13 @@ Accessibility › Spoken Content), the iPhone app with the iPhone's (Settings �
 or later), a browser with its own. On a Mac and an iPhone the app keeps reading when it is not in front: in a hidden
 window, in the background, with the screen locked; the lock screen, Control Center and the media keys pause it, go on,
 and go a passage on or back. On an iPhone a call pauses it, and so does taking out your headphones
-([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on this computer,
-nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
+([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on a computer (not yet on an
+iPhone: [0812](../decisions/0812-kokoro-on-an-iphone.md)), nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
 on Kokoro's page in Settings › Components), and once they are here they come first for English; in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
 fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added on Cloud voices' page in
-Settings › Components; what is read is sent to the service, so the player asks
+Settings › Components, on a computer and an iPhone alike, and read on there in the background too
+([0811](../decisions/0811-cloud-voices-on-an-iphone.md)); what is read is sent to the service, so the player asks
 first, for each workspace, saying what the service says it does with it. Kokoro and Cloud voices are your features,
 switched for you in Settings › Components: read aloud gathers their voices
 ([0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). The player lists only some of them: those in your
@@ -402,7 +403,10 @@ not listed is never chosen for you, and **More voices…** at the foot of the pl
 ([0721](../decisions/0721-the-voices-in-the-list.md)). A voice your account with its service cannot use now says so
 in the list (on a free ElevenLabs plan, the voices you added from its Voice Library *need a paid plan*) and is never
 chosen for you; and where a voice cannot read, the player stays open and says why, above its voices, so you can choose another there
-([0785](../decisions/0785-a-voice-its-account-cannot-use.md)).
+([0785](../decisions/0785-a-voice-its-account-cannot-use.md)). The player is one row, a phone's width: back, play,
+forward, the speed, the voice's button and stop; the voice's list, and the voices to download (a dot on the button
+while one is offered), open above it from that button, and open of themselves where a voice cannot read
+([0810](../decisions/0810-the-player-a-phone-holds.md)).
 A PDF is read from a passage you select in it (**Read
 Aloud** in its right-click menu; a click on a word there moves the reading), less its running heads, page numbers, footnotes, captions, equations, references and
 numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)). An EPUB is read the same way, from a

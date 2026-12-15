@@ -9,9 +9,9 @@ import { startLibgitThread } from './repositoryThreaded.js';
 import { isNotesWorkspace } from './workspaceFormat.js';
 
 /** Whose device joins, where a caller names no one: the keys of the one person this process keeps (PersonKeys, 0719). */
-type KeysOrOne<T extends { keys: import('./peers/person.js').PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };
-const keysOrOne = async <T extends { keys?: import('./peers/person.js').PersonKeys }>(o: T) => {
-  const { PersonKeys, personFile } = await import('./peers/person.js');
+type KeysOrOne<T extends { keys: import('./peers/personKeys.js').PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };
+const keysOrOne = async <T extends { keys?: import('./peers/personKeys.js').PersonKeys }>(o: T) => {
+  const [{ personFile }, { PersonKeys }] = await Promise.all([import('./peers/person.js'), import('./peers/personKeys.js')]);
   return { ...o, keys: o.keys ?? new PersonKeys(personFile()) };
 };
 

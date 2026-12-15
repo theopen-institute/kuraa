@@ -22,6 +22,7 @@ import WebKit
 
 class PathArgs: Decodable { let path: String }
 class UrlArgs: Decodable { let url: String }
+class NeededArgs: Decodable { let needed: Bool }
 
 class KuraaPlugin: Plugin {
   private weak var view: WKWebView?
@@ -274,6 +275,15 @@ class KuraaPlugin: Plugin {
     DispatchQueue.main.async {
       appLog.info("a link opened in its own app: \(scheme, privacy: .public)")
       UIApplication.shared.open(url)
+      invoke.resolve()
+    }
+  }
+
+  /** Whether the app's player needs the host (0811, the crate's player.rs): reading with a voice it asks the host for. */
+  @objc public func hostNeeded(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(NeededArgs.self)
+    DispatchQueue.main.async {
+      MainActor.assumeIsolated { KuraaHost.shared.readingNeedsHost(args.needed) }
       invoke.resolve()
     }
   }

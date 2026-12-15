@@ -6,7 +6,7 @@ changes: [0712, 0737, 0731]
 # 0747 · What the break left behind, said plainly and mended where it can be
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0750](0750-your-settings-started-late-in-place.md).
+> Changed by [0750](0750-your-settings-started-late-in-place.md) and [0813](0813-claimed-on-another-device-joined-by-its-link.md).
 <!-- /made -->
 
 Follows [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md)'s step 5 (the old judging gone, a release after

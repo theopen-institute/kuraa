@@ -5,6 +5,10 @@ changes: [0100]
 ---
 # 0114 · Export… is the one item
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0793](0793-each-thing-once-in-the-palette.md).
+<!-- /made -->
+
 **Status: built.** Revises [0100](0100-export.md). The open document's ⋯ menu has a single item for
 Preview, **Export…**. The separate **Preview** item is gone.
 

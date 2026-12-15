@@ -505,6 +505,10 @@ export class LibgitRepository implements Repository {
     const repo = await this.repo();
     const tx = repo.transaction();
     try {
+      // A ref never names what is not here (0832): setRef's createReference asks this of libgit2; a transaction's
+      // setTarget does not.
+      const gone = await this.missing(updates.flatMap((u) => (u.oid ? [u.oid] : [])));
+      if (gone.length) throw new Error(`${gone.join(', ')} not in this history`);
       const named = await Promise.all(updates.map(async (u) => ({ ...u, ref: await this.refName(u.name) })));
       for (const u of named) tx.lockRef(u.ref);
       // Each as expected, now that nothing else may change it.

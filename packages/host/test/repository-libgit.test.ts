@@ -325,6 +325,13 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(git(dir, 'rev-parse', 'refs/heads/a')).toBe(head);
     // Its locks let go: changed again at once.
     expect(await n.setRefs([{ name: 'refs/heads/a', oid: parent, expect: head }])).toBe(true);
+    // Never to what is not in the history (0832): none of them moved.
+    const nowhere = 'f'.repeat(head.length);
+    expect(await n.setRefs([{ name: 'refs/heads/c', oid: head }, { name: 'refs/heads/a', oid: nowhere }], { mayFail: true })).toBe(false);
+    await expect(n.setRefs([{ name: 'refs/heads/a', oid: nowhere }])).rejects.toThrow(/not in this history/);
+    expect(await n.setRef('refs/heads/a', nowhere, { mayFail: true })).toBe(false);
+    expect(git(dir, 'rev-parse', 'refs/heads/a')).toBe(parent);
+    expect(git(dir, 'for-each-ref', 'refs/heads/c')).toBe('');
     expect(await n.deleteRef('refs/heads/a')).toBe(true);
     expect(await n.deleteRef('refs/heads/none')).toBe(true);
     expect(git(dir, 'for-each-ref', 'refs/heads/a')).toBe('');

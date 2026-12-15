@@ -72,7 +72,6 @@ Made after it, to switch over:
 - `useFeatureHost`: `api`, `hubApi`, `hub`, `ready`, `workspace`, `files`, `fileByPath`, `path`, `settings`, `notify`,
   `person`; `refreshTree` as lambdas.
 - `usePageAlone`: `path`.
-- `usePaneAccess`: `api`, `hub`, `ready`, `workspace`, `layout`, `person`, `savingBattery`; the drafts.
 - `useWorkspaceActions`: `api`, `hubApi`, `hub`, `chosen`, `ready`, `workspace`, `settings`, `error`, `fail`,
   `notice`; `refreshTree`.
 - `useExternalOpen`: `api`, `hubApi`, `hub`, `chosen`, `workspace`, `files`, `fileByPath`, `path`, `notify`, `person`;

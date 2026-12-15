@@ -11,7 +11,7 @@ import type { BytesReply } from '@kuraa-writer/feature-kit';
 import { hashing, sameSecret } from './crypto.js';
 import { HttpError } from './errors.js';
 import { checked } from './input.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 export const MAX_BODY = 64 * 1024 * 1024;
@@ -121,8 +121,11 @@ export function sameToken(given: string | null | undefined, token: string): bool
   return sameSecret(digest(given), digest(token));
 }
 
-/** What a route is given; `H`, what it answers through: a workspace's host, or for your identity's routes, PersonHere. */
-export interface Context<H = Host> {
+/**
+ * What a route is given; `H`, what it answers through: a workspace's host by its ports (0792 R1), those the route modules
+ * use, or http.ts's own routes' ServedHost; for your identity's routes, PersonHere.
+ */
+export interface Context<H = HostPorts> {
   host: H;
   req: IncomingMessage;
   res: ServerResponse;
@@ -132,7 +135,7 @@ export interface Context<H = Host> {
   params: string[];
 }
 
-export interface Route<H = Host> {
+export interface Route<H = HostPorts> {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   path: string | RegExp;
   handle(c: Context<H>): Promise<void> | void;

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { isShownType, TypeRegistry, type DocumentType } from '@kuraa-writer/kernel';
 import { standardTypes } from '@kuraa-writer/formats';
 import { Git } from '../src/git.js';
@@ -246,6 +246,45 @@ describe('Kuraa’s own merges (0222)', () => {
     expect(r.copies).toEqual([beside]);
     expect(files(dir, r.commit)).toEqual(expect.arrayContaining(['drafts/one.md', beside]));
     expect(show(dir, `${r.commit}:${beside}`)).toBe('A file, changed.');
+  });
+
+  /**
+   * A commit made by git's plumbing alone (no working tree, which a disk that does not tell case or Unicode form apart
+   * would take one name of two for), on `parent`, with these files added.
+   */
+  function plumbed(dir: string, parent: string, who: string, added: Record<string, string>): string {
+    const env = { ...process.env, GIT_INDEX_FILE: join(mkdtempSync(join(tmpdir(), 'kuraa-merge-index-')), 'index') };
+    dirs.push(dirname(env.GIT_INDEX_FILE));
+    execFileSync('git', ['read-tree', parent], { cwd: dir, env });
+    for (const [path, text] of Object.entries(added)) {
+      const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: dir, input: text, encoding: 'utf8' }).trim();
+      execFileSync('git', ['update-index', '--add', '--cacheinfo', `100644,${blob},${path}`], { cwd: dir, env });
+    }
+    const tree = execFileSync('git', ['write-tree'], { cwd: dir, env, encoding: 'utf8' }).trim();
+    return git(dir, '-c', `user.name=${who}`, '-c', `user.email=${who.toLowerCase()}@example.org`, 'commit-tree', tree, '-p', parent, '-m', `${who}'s edit`);
+  }
+
+  it('keeps both of two names a disk takes for one, the same but for case or Unicode form: the later beside (0832)', async () => {
+    for (const [one, other] of [['Chapter.md', 'chapter.md'], ['caf\u00e9.md', 'cafe\u0301.md']] as const) {
+      const dir = repo();
+      // As another system's git writes them: here, git on a Mac would compose a decomposed name given it.
+      git(dir, 'config', 'core.precomposeunicode', 'false');
+      const base = git(dir, 'rev-parse', 'main');
+      const ada = plumbed(dir, base, 'Ada', { [one]: 'Ada’s chapter.\n' });
+      const bo = plumbed(dir, base, 'Bo', { [other]: 'Bo’s chapter.\n' });
+      const r = await both(dir, ada, bo);
+      const [first, second] = [ada, bo].sort() as [string, string];
+      const [kept, moved] = first === ada ? [one, other] : [other, one];
+      const beside = moved.replace(/\.md$/, `.conflict-${second.slice(0, 7)}.md`);
+      expect(r.copies).toEqual([beside]);
+      const tree = execFileSync('git', ['ls-tree', '-r', '-z', '--name-only', r.commit], { cwd: dir, encoding: 'utf8' }).split('\0').filter(Boolean);
+      expect(tree).toEqual(expect.arrayContaining([kept, beside]));
+      expect(tree).not.toContain(moved);
+      expect(execFileSync('git', ['cat-file', 'blob', `${r.commit}:${beside}`], { cwd: dir, encoding: 'utf8' })).toBe(second === ada ? 'Ada’s chapter.\n' : 'Bo’s chapter.\n');
+      // Nothing between two names that differ otherwise.
+      const plain = await both(dir, plumbed(dir, base, 'Ada', { 'one.md': 'One.\n' }), plumbed(dir, base, 'Bo', { 'two.md': 'Two.\n' }));
+      expect(plain.copies).toEqual([]);
+    }
   });
 
   it('merges from the merge of the common ancestors where there are several, so a choice each side made differently stays a conflict', async () => {

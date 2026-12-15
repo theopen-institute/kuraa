@@ -338,7 +338,7 @@ export class Host implements HostPorts, HostServed {
     checkOutside: (rec) => this.outside.checkOutside(rec),
     makeWayForOwn: (turn, head, next) => this.spaceMoves.makeWayForOwn(turn, head, next),
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
-    keepAside: (paths) => this.deletedElsewhere.keep(paths),
+    keepAside: (paths, o) => this.deletedElsewhere.keep(paths, o),
     saveUnsaved: (rec) => this.desk.saving.saveUnsaved(rec),
   });
   private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {

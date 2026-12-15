@@ -1215,6 +1215,12 @@ export class LibgitRepository implements Repository {
     return listed.filter(({ path }) => wanted(path)).map(({ path, status }) => ({ code: porcelain(status), path }));
   }
 
+  async ignoredOf(paths: string[]): Promise<string[]> {
+    if (!paths.length) return [];
+    const repo = await this.worktreeRepo();
+    return paths.filter((p) => repo.isPathIgnored(p));
+  }
+
   async stage(paths: string[]): Promise<void> {
     if (!paths.length) return;
     const { repo, index } = await this.index();
@@ -1388,9 +1394,10 @@ export class LibgitRepository implements Repository {
     const commit = await this.commitAt(start);
     if (!commit) throw new Error(`git has no commit at ${start}`);
     const { repo } = await this.index();
-    // As `git checkout -B`: the files first (refused where they would overwrite a change here), then the branch.
+    // As `git checkout -B`: the files first (refused where they would overwrite a change here, or a file git ignores:
+    // 0832), then the branch.
     await this.allToWrite(commit);
-    this.locked(() => repo.checkoutTree(repo.findObject(commit)!, { safe: true }));
+    this.locked(() => repo.checkoutTree(repo.findObject(commit)!, { safe: true, overwriteIgnored: false }));
     await this.setRef(`refs/heads/${branch}`, commit, { reason: `branch: Reset to ${start}` });
     repo.setHead(`refs/heads/${branch}`);
   }
@@ -1403,9 +1410,10 @@ export class LibgitRepository implements Repository {
     if (head && !(await this.isAncestor(head, target))) return { ok: false, said: 'fatal: Not possible to fast-forward, aborting.' };
     const { repo } = await this.index();
     try {
-      // The files as the commit has them, refused (nothing changed) where that would overwrite a change here.
+      // The files as the commit has them, refused (nothing changed) where that would overwrite a change here, or a file
+      // git ignores (0832: git's own checkout writes over one; its caller puts it away first, integrate).
       await this.allToWrite(target);
-      this.locked(() => repo.checkoutTree(repo.findObject(target)!, { safe: true }));
+      this.locked(() => repo.checkoutTree(repo.findObject(target)!, { safe: true, overwriteIgnored: false }));
     } catch (e) {
       return { ok: false, said: (e as Error).message };
     }

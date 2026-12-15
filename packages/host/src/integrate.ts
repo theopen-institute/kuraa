@@ -1,13 +1,13 @@
 // Work brought in (0025, 0066, 0136): merges made as every device makes them, judged by the workspace's write rules;
 // a commit brought into the branch checked out through the working tree, or into another by its ref; a backup's
 // branches brought in, and Sync; what is in the way committed first, and what follows renamed documents moved.
-import { mkdir, rm, rmdir } from 'node:fs/promises';
+import { lstat, mkdir, rm, rmdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { TypeRegistry } from '@kuraa-writer/kernel';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { bringByRef, commitInTheWay } from './bring-in.js';
 import { needed } from './committer.js';
-import { exists, readText, renameOver, writeAtomic } from './base/files.js';
+import { absent, exists, readText, renameOver, writeAtomic } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
@@ -27,7 +27,7 @@ export interface IntegratorPort {
   /** A path the workspace's own branch gave up that a space holds: the space's now (space-moves.ts). */
   showWhatOwnGaveUp(head: string | null, next: string): Promise<void>;
   /** Files another device's work deletes, linked aside before they go, to be put away, never removed outright (0822). */
-  keepAside(paths: readonly string[]): Promise<KeptAside | null>;
+  keepAside(paths: readonly string[], o?: { why?: string }): Promise<KeptAside | null>;
   /** A room's edits not in its file kept for the next start (Saving.saveUnsaved). */
   saveUnsaved(rec: RoomRecord): Promise<void>;
 }
@@ -133,7 +133,16 @@ export class Integrator {
       // they were where they could not be. A file moved is not deleted (renames).
       const deleting = head ? (await this.host.git.changes(head, outcome.commit, { renames: true }).catch(() => [])).filter((c) => c.old && !c.new).map((c) => c.path) : [];
       const aside = deleting.length ? await this.port.keepAside(deleting) : null;
+      // Files git ignores here, at a name what comes adds (0832): put away as what another device deletes is, never
+      // written over (git's checkout writes over them, and fastForward now refuses to). Put away whether or not the
+      // files are updated: taken out of the folder, they are kept so.
+      const ignored = head ? await this.ignoredInTheWay(head, outcome.commit) : [];
+      const ignoredAside = ignored.length ? await this.port.keepAside(ignored, { why: 'ignored here, in the way of a file of that name' }) : null;
+      for (const p of ignoredAside?.paths ?? []) await rm(this.host.resolvePath(p), { force: true });
+      const putIgnoredAway = () => ignoredAside?.done({ by: [], files: 0, from: head ?? '' }).catch((e) => this.host.log(`could not put away files ignored here: ${(e as Error).message}`));
       const r = await this.host.git.fastForward(outcome.commit);
+      await putIgnoredAway();
+      if (ignoredAside) this.host.log(`${ignoredAside.paths.join(', ')}, ignored here, had the name of a file that came: put away, the file that came in its place`);
       if (!r.ok) {
         await aside?.drop();
         throw new Error(`Could not update the files to ${outcome.commit.slice(0, 7)}: ${r.said}`);
@@ -177,6 +186,18 @@ export class Integrator {
       this.host.filesChanged(diff?.length ? diff : null, { rooms: true });
     }
     return outcome;
+  }
+
+  /** Files here that git ignores at names `next` adds to `head` (each a plain file: what git's checkout would write over). */
+  private async ignoredInTheWay(head: string, next: string): Promise<string[]> {
+    const adding = (await this.host.git.changes(head, next).catch(() => [])).filter((c) => c.new && !c.old).map((c) => c.path);
+    const there: string[] = [];
+    for (const p of adding) {
+      // Not there only where there is no such file (0832): one that could not be looked at stops the change.
+      const st = await lstat(this.host.resolvePath(p, { link: 'self' })).catch((e) => absent(e, null));
+      if (st?.isFile()) there.push(p);
+    }
+    return this.host.git.ignoredOf(there);
   }
 
   /**

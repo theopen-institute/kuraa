@@ -4,7 +4,6 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import type { ShownType } from '@kuraa-writer/kernel';
 import { chooseImages, confirmFiles } from './chooseImages.js';
-import type FileActions from './FileActions.vue';
 import { fileOf } from './webPlatform.js';
 import type { Shell } from './shell.js';
 import { useShellState } from './shellState.js';
@@ -30,8 +29,6 @@ export interface NewFilesContext {
   /** What else the active pane shows: a folder in a view, a component's page. */
   mainView: Readonly<Ref<unknown>>;
   mainPage: Readonly<Ref<unknown>>;
-  /** What can be done to files (0087), once it is drawn. */
-  fileActions: () => InstanceType<typeof FileActions> | null;
   /** The folder shown in the active pane's folder view, if one is. */
   shownFolder: () => string | undefined;
   /** Whether the active pane's file may not be changed by this person (0066): a new document is not made beside it. */
@@ -101,7 +98,7 @@ export function useNewFiles(ctx: NewFilesContext) {
   });
   /** ＋ (0097): a new document at once, where you are (0378); the cursor in its text (0303). */
   function newDocument() {
-    void ctx.fileActions()?.create(newDocumentFolder.value);
+    void state.fileOps().create(newDocumentFolder.value);
   }
   /**
    * A blank page at the top, a new document with no file until something is written in it (0097): no row of its own.
@@ -113,7 +110,7 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (!still()) return;
     makingBlank = true;
     try {
-      void ctx.fileActions()?.create('', { checked: true });
+      void state.fileOps().create('', { checked: true });
     } finally {
       makingBlank = false;
     }
@@ -123,8 +120,8 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (path.value && drafts.value.has(path.value)) return;
     void makeBlank();
   }
-  const nothingOpen = () => ready.value && !path.value && !ctx.mainView.value && !ctx.mainPage.value && !!ctx.fileActions() && !editingSettings.value;
-  watch([ready, path, ctx.mainView, ctx.mainPage, ctx.fileActions], () => {
+  const nothingOpen = () => ready.value && !path.value && !ctx.mainView.value && !ctx.mainPage.value && state.fileOps().live.value && !editingSettings.value;
+  watch([ready, path, ctx.mainView, ctx.mainPage, state.fileOps().live], () => {
     if (nothingOpen()) void makeBlank(nothingOpen);
   });
 

@@ -6,8 +6,9 @@
 // state they are given here (`FileDialogs`).
 //
 // Takes the window's shared state (0635): the open document, the file list asked again and a file opened, the note and
-// what went wrong.
-import { computed, ref, shallowRef, watch, type ComputedRef, type Ref, type ShallowRef } from 'vue';
+// what went wrong. App.vue makes them (`useFileOps`) and gives them to it (`fileOps`), for navigation, the panes, the
+// keys and new files to call: those of the workspace open, none while none is.
+import { computed, effectScope, onScopeDispose, ref, shallowRef, watch, type ComputedRef, type EffectScope, type Ref, type ShallowRef } from 'vue';
 import { inAppFolder, type TypeRegistry } from '@kuraa-writer/kernel';
 import type { FeatureMenuItem, WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { HostApi, TreeFile } from './api.js';
@@ -19,7 +20,7 @@ import { fileTypeChoices, type FileTypeChoice } from './tree.js';
 import { createdStamp, pathForTitle, slugify } from './filenames.js';
 import { S } from './strings.js';
 import { showInLabel } from './openIn.js';
-import { useShellState } from './shellState.js';
+import { useShellState, type ShellState } from './shellState.js';
 import type { ContextItem } from './ContextMenu.vue';
 
 /** The host's other workspaces, which Move to… offers too (0393), and this one's name. */
@@ -185,8 +186,7 @@ export interface FileOperations {
  * The file actions, drawing on `d` for their dialogs. Its watchers are the scope's it is made in. Once stopped, nothing
  * more is said to the window: an answer that comes after is let go of, as a component's events were once it was gone.
  */
-export function fileOperations(o: FileOpsOptions, d: FileDialogs = fileDialogs(o)): FileOperations {
-  const state = useShellState();
+export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellState): FileOperations {
   const { menu, creating, renaming, moving, typeChoices, newType, paths } = d;
   let live = true;
   /** One of the window's handlers, called while these are live. */
@@ -1068,4 +1068,68 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs = fileDialogs(o
     movedTo,
     stop: () => (live = false),
   };
+}
+
+/** The file actions as the window has them (`useFileOps`): those of the workspace open, none while none is. */
+export interface FileOps extends Omit<FileOperations, 'stop'> {
+  /** Whether there are file actions now: a workspace is open, and its page drawn. */
+  live: Readonly<Ref<boolean>>;
+  /** What the dialogs and the menus are drawn from (FileActions.vue). */
+  dialogs: FileDialogs;
+}
+
+/**
+ * The window's file actions (App.vue's), given to the shared state (`fileOps`): made as a workspace opens, once its page
+ * is drawn, and let go of as it closes, with what they kept (undo, new documents followed) and their dialogs; what is
+ * still on its way then said to nobody. While none is open, each does nothing, answering null or false where it answers.
+ */
+export function useFileOps(o: FileOpsOptions): FileOps {
+  const state = useShellState();
+  const d = fileDialogs(o);
+  const now = shallowRef<FileOperations | null>(null);
+  let scope: EffectScope | null = null;
+  function end() {
+    now.value?.stop();
+    scope?.stop();
+    scope = null;
+    now.value = null;
+    d.menu.value = null;
+    d.creating.value = null;
+    d.renaming.value = null;
+    d.moving.value = null;
+  }
+  // As the workspace's page is drawn (after it opens), as they were made by the component it drew; let go of before.
+  watch(state.ready, (ready) => {
+    if (ready && !now.value) {
+      scope = effectScope(true);
+      now.value = scope.run(() => fileOperations(o, d, state))!;
+    }
+  }, { immediate: true, flush: 'post' });
+  watch(state.ready, (ready) => {
+    if (!ready) end();
+  });
+  onScopeDispose(end);
+  const ops: FileOps = {
+    live: computed(() => !!now.value),
+    dialogs: d,
+    create: (folder, c) => now.value?.create(folder, c) ?? Promise.resolve(null),
+    newFolder: (inside) => now.value?.newFolder(inside) ?? Promise.resolve(),
+    rename: (path) => now.value?.rename(path),
+    renameInPlace: (path, typed) => now.value?.renameInPlace(path, typed) ?? Promise.resolve(null),
+    remove: (path) => now.value?.remove(path) ?? Promise.resolve(),
+    move: (from, folder) => now.value?.move(from, folder) ?? Promise.resolve(false),
+    place: (from, folder, names) => now.value?.place(from, folder, names) ?? Promise.resolve(false),
+    sortByName: (folder) => now.value?.sortByName(folder) ?? Promise.resolve(),
+    fileMenu: (path, at) => now.value?.fileMenu(path, at) ?? Promise.resolve(),
+    newMenu: (at, first) => now.value?.newMenu(at, first) ?? Promise.resolve(),
+    newMenuOpen: computed(() => !!now.value?.newMenuOpen.value),
+    undo: (redo) => now.value?.undo(redo) ?? false,
+    menuList: computed(() => now.value?.menuList.value ?? []),
+    menuClosed: (outside) => now.value?.menuClosed(outside),
+    made: (file) => now.value?.made(file) ?? Promise.resolve(),
+    renamed: (change) => now.value?.renamed(change) ?? Promise.resolve(),
+    movedTo: (folder, workspace) => now.value?.movedTo(folder, workspace),
+  };
+  state.give({ fileOps: () => ops });
+  return ops;
 }

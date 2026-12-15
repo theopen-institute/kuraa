@@ -85,7 +85,6 @@ Made after it, to switch over:
 - `useWorkspaceSync`: `hubApi`, `api`, `hub` (as arranged), `chosen`, `ready`, `notice`, `savingBattery`; `refreshTree`.
 - `useRooms`: `api`, `settings`, `workspace`, `fileByPath`, `savingBattery`.
 - `useBlockDownloads`: `api`.
-- `useListedFiles`: `files`, `fileByPath`, `path`, `workspace`; the drafts.
 - `useShownFiles`: `api`, `fileByPath`, `person`.
 - `usePaneCommands`: `layout`, `files`, `fileByPath`, `notify` (it gives `select`, which App.vue gives the state now).
 - `useBrowserTrail`: `layout`, `hub`, `ready`.

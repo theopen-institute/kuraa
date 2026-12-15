@@ -1,0 +1,150 @@
+// What the app gives navigation (navigation.ts `NavigationApp`, 0087; 0417 §2), made out of App.vue (0831 R9): from the
+// window's shared state (0635: the workspace open and the hub's, the files by path, the open document, the host, the new
+// documents with no file yet, a file opened, the file list asked again, the battery) and the parts of the composables
+// that draw navigation, make files and show folders. Each member reads the app as it is when called.
+import type { ConnectionInfo, OpenIn } from '@kuraa-writer/page-kit';
+import type { FeatureHost } from './featureHost.js';
+import type FileActions from './FileActions.vue';
+import { APP_KEYS } from './keys.js';
+import { viewNavigation, type NavigationApp, type NavigationEvents, type Prefetcher } from './navigation.js';
+import type { ShellState } from './shellState.js';
+import { S } from './strings.js';
+
+/** What the shared state does not give. */
+export interface NavAppParts {
+  fh: FeatureHost;
+  events: NavigationEvents;
+  /** The open workspace's name as the window says it, and the light beside it (0662). */
+  title: () => string;
+  connection: () => ConnectionInfo;
+  workspaceMenu: NavigationApp['workspaceMenu'];
+  /** Settings opened at You (0304, 0483); the sync light's warning pressed (0377). */
+  settings: () => void;
+  syncTrouble: () => void;
+  /** What is done to files (FileActions.vue), once it is drawn. */
+  fileActions: () => InstanceType<typeof FileActions> | null;
+  /** ＋'s new document, the folder it is made in, and whether you may make one there (0508). */
+  newDocument: () => void;
+  newDocumentIn: () => string;
+  mayMakeHere: () => boolean;
+  blank: () => void;
+  /** Navigation's column put away or shown (0168), a drawer at a phone's width (0294), the room for the window's buttons (0565). */
+  navHidden: () => boolean;
+  setNavHidden: (hidden: boolean) => void;
+  drawer: () => boolean;
+  windowButtons: () => number;
+  /** The files as the tree lists them, a new document's row before it has a file among them (0378); folders with rules (0069); folders' orders (0093). */
+  treeFiles: NavigationApp['files'];
+  folders: NavigationApp['folders'];
+  orders: () => Record<string, string[]>;
+  openConflicts: (p: string) => void;
+  /** A file shown as it is (0198): no room to get ready. */
+  shownAt: (p: string) => unknown;
+  /** Asking for a file's room ahead; not while the device saves its data (0389). */
+  prefetcher: Prefetcher;
+  savingData: () => boolean;
+  addFiles: NavigationApp['addFiles'];
+  /** A move shown at once while the host makes it (workspaceTree.ts). */
+  movedAtOnce: (from: string, folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined) => Promise<boolean>;
+  icon: NavigationApp['icon'];
+  /** A folder's view, or files chosen together, shown in the main area (folderViews.ts), and which is. */
+  showFolder: (folder: string, view?: string, how?: OpenIn) => boolean;
+  showFiles: (paths: string[], view?: string, how?: OpenIn) => boolean;
+  shownFolderView: () => { folder: string; paths?: string[] | undefined } | null | undefined;
+}
+
+export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp {
+  const { fh, events, fileActions } = parts;
+  const draft = (p: string) => state.drafts().has(p);
+  const app: NavigationApp = {
+    workspace: () => ({ name: parts.title(), open: state.ready.value, menu: !!state.hub.value, id: state.ready.value ? (state.chosen.value ?? undefined) : undefined }),
+    connection: () => parts.connection(),
+    workspaceMenu: (at, more, o) => parts.workspaceMenu(at, more, o),
+    // The sidebar's ⚙ (0304): at You, as everywhere a section isn't asked for (0483).
+    settings: () => parts.settings(),
+    syncTrouble: () => parts.syncTrouble(),
+    newMenu: (at, first) => fileActions()?.newMenu(at, first),
+    newMenuOpen: () => !!fileActions()?.newMenuOpen,
+    newDocument: () => parts.newDocument(),
+    newDocumentKeys: () => APP_KEYS.newDocument,
+    newDocumentIn: () => parts.newDocumentIn(),
+    mayMakeHere: () => parts.mayMakeHere(),
+    hideNavigation: () => parts.setNavHidden(true),
+    showNavigation: () => parts.setNavHidden(false),
+    navigationHidden: () => parts.navHidden(),
+    navigationKeys: () => APP_KEYS.navigation,
+    navigationButton: () => false,
+    windowButtons: () => parts.windowButtons(),
+    search: () => {
+      const s = fh.search.value?.spec;
+      return s ? { placeholder: s.placeholder, hint: s.hint, keys: fh.commands.value.find((c) => c.search)?.keys, empty: s.empty } : null;
+    },
+    mountSearch: (element, field) => fh.mountSearch(element, field),
+    onSearchAsked: (fn) => fh.onSearchAsked(fn),
+    onViewAsked: (fn) => fh.onViewAsked(fn),
+    blank: () => parts.blank(),
+    panelButtons: () => fh.panelButtons.value,
+    askPanel: (feature, id) => fh.askPanel(feature, id),
+    views: () => fh.views.value.map(({ active, view }) => ({
+      key: `${active.feature.id}:${view.id}`,
+      label: view.label,
+      icon: view.icon,
+      keys: fh.commands.value.find((c) => c.feature === active.feature.id && c.view === view.id)?.keys,
+      // Whose it is (0429): the person's places (the Library, Devices) beside the workspaces; else the workspace's.
+      scope: view.scope === 'person' ? 'person' as const : 'workspace' as const,
+      mount: (el: HTMLElement) => view.mount(el, viewNavigation(app, events)),
+    })),
+    workspaceName: () => state.workspace.value?.name ?? S.app.files,
+    // With a new document's row before it has a file (0378).
+    files: () => parts.treeFiles(),
+    folders: () => parts.folders(),
+    selected: () => state.path.value,
+    // A click in the file tree (0192): in place of what the active pane shows; with ⌘ a tab of its own, with ⌥ beside. A
+    // file the list does not have yet (just made by a view: a notebook brought in or linked, 0191): the list as the host
+    // has it first, so its type is known.
+    open: (p, how) => {
+      // At a phone's width (0294) the drawer goes, the file already shown or not.
+      if (parts.drawer()) parts.setNavHidden(true);
+      if (state.fileByPath.value.has(p)) state.select(p, { in: how?.in });
+      else void state.refreshTree().then(() => state.select(p, { in: how?.in }));
+    },
+    openConflicts: (p) => parts.openConflicts(p),
+    // A file shown as it is (0198) has no room to get ready.
+    // Nor a new document's row before it has a file (0378): it is open already.
+    // Not while the device saves its battery or its data (0389): a room opened on a hover is a guess.
+    prefetch: (p, now) => (p && (parts.shownAt(p) || draft(p)) ? undefined : state.savingBattery() || parts.savingData() ? undefined : parts.prefetcher.prefetch(state.api.value, p, state.path.value, now)),
+    newFile: async (folder) => (await fileActions()?.create(folder)) ?? null,
+    newFolder: (parent) => void fileActions()?.newFolder(parent),
+    addFiles: (folder, dropped, paths, emptyFolders) => parts.addFiles(folder, dropped, paths, emptyFolders),
+    // A new document's row before it has a file (0378) is only to show where it will be: nothing is done to it there.
+    rename: (p) => (draft(p) ? undefined : fileActions()?.rename(p)),
+    renameInPlace: async (p, name) => (draft(p) ? null : ((await fileActions()?.renameInPlace(p, name)) ?? null)),
+    remove: (p) => void (draft(p) ? undefined : fileActions()?.remove(p)),
+    move: (p, folder) => void (draft(p) ? undefined : parts.movedAtOnce(p, folder, null, () => fileActions()?.move(p, folder))),
+    order: (folder) => parts.orders()[folder.replace(/\/+$/, '')] ?? null,
+    place: (p, folder, names) => (draft(p) ? Promise.resolve(false) : parts.movedAtOnce(p, folder, names, () => fileActions()?.place(p, folder, names))),
+    sortByName: (folder) => void fileActions()?.sortByName(folder),
+    marks: (p) => fh.fileMarks(p),
+    fileMenu: (p, at) => (draft(p) ? undefined : fileActions()?.fileMenu(p, at)),
+    icon: (f) => parts.icon(f),
+    // At a phone's width (0294) the drawer goes once a folder's view is shown, as for a file: the one already shown too,
+    // where nothing else would close it (it closes as what is shown changes). Not where none is (the tree opens the
+    // folder instead).
+    showFolder: (folder, key, how) => {
+      const shown = parts.showFolder(folder, key, how?.in);
+      if (shown && parts.drawer()) parts.setNavHidden(true);
+      return shown;
+    },
+    shownFolder: () => {
+      const v = parts.shownFolderView();
+      return v && !v.paths ? v.folder : null;
+    },
+    showFiles: (paths, key, how) => {
+      const shown = parts.showFiles(paths, key, how?.in);
+      if (shown && parts.drawer()) parts.setNavHidden(true);
+      return shown;
+    },
+    shownFiles: () => parts.shownFolderView()?.paths ?? null,
+  };
+  return app;
+}

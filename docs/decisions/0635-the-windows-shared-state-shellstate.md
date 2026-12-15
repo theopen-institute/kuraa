@@ -72,7 +72,6 @@ Made after it, to switch over:
 - `useFeatureHost`: `api`, `hubApi`, `hub`, `ready`, `workspace`, `files`, `fileByPath`, `path`, `settings`, `notify`,
   `person`; `refreshTree` as lambdas.
 - `usePageAlone`: `path`.
-- `usePaneAccess`: `api`, `hub`, `ready`, `workspace`, `layout`, `person`, `savingBattery`; the drafts.
 - `useWorkspaceActions`: `api`, `hubApi`, `hub`, `chosen`, `ready`, `workspace`, `settings`, `error`, `fail`,
   `notice`; `refreshTree`.
 - `useExternalOpen`: `api`, `hubApi`, `hub`, `chosen`, `workspace`, `files`, `fileByPath`, `path`, `notify`, `person`;
@@ -81,15 +80,11 @@ Made after it, to switch over:
 - `useYou`: `hubApi`, `hub`, `settings`, `person`. `useYoursOpener`: `hubApi`. `useThemeKeeper`: `api`.
 - `useAppKeys`: `ready`, `layout`, `notice`.
 - `useFolderViews`: `layout`; `select` (through `openTarget`).
-- `useMayMake`: `api`, `savingBattery`.
 - `usePeopleSignedIn`: `hubApi`.
 - `useWorkspaceSync`: `hubApi`, `api`, `hub` (as arranged), `chosen`, `ready`, `notice`, `savingBattery`; `refreshTree`.
 - `useRooms`: `api`, `settings`, `workspace`, `fileByPath`, `savingBattery`.
 - `useBlockDownloads`: `api`.
-- `useListedFiles`: `files`, `fileByPath`, `path`, `workspace`; the drafts.
 - `useShownFiles`: `api`, `fileByPath`, `person`.
-- `useDocumentNotices`: `notice`, `path`.
-- `useVersions`: `api`, `layout`, `path`, `notice`, `fail`.
 - `usePaneCommands`: `layout`, `files`, `fileByPath`, `notify` (it gives `select`, which App.vue gives the state now).
 - `useBrowserTrail`: `layout`, `hub`, `ready`.
 - `useAppCommands`: `layout`, `path`.

@@ -168,11 +168,16 @@ describe('a server, run from its folder (0099)', () => {
     // Kept a week first (0121: a removal undone, or made by mistake, finds its copy there); then, still out, deleted.
     await s.sweep();
     expect(existsSync(w.path)).toBe(true);
+    // When it found itself out, in its own record (0831 R6), kept across its restarts: not in the hub's list.
+    const removals = () => JSON.parse(readFileSync(join(data, 'workspaces', '.kuraa-server-removed.json'), 'utf8')) as Record<string, unknown>;
+    expect(Object.keys(removals())).toEqual([w.id]);
+    expect(readFileSync(join(data, 'workspaces', '.kuraa-workspaces.json'), 'utf8')).not.toContain('removedAt');
     await s.sweep(Date.now() + 6 * 24 * 3600_000);
     expect(existsSync(w.path)).toBe(true);
     await s.sweep(Date.now() + 8 * 24 * 3600_000);
     expect(await listServer(data)).toEqual([]);
     expect(existsSync(w.path)).toBe(false);
+    expect(removals()).toEqual({});
   });
 
   it('stays the owner’s to block once removed: its key then never let back, its copy gone when the week is out (0121)', async () => {

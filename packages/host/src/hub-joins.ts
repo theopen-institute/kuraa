@@ -10,7 +10,7 @@ import { writeAtomic } from './files.js';
 import { isPairCode } from './peers/words.js';
 import { decodeLink } from './peers/invite.js';
 import { redeemed } from './pairing-routes.js';
-import { joinWorkspace, copyFromDevice, type KeptHost } from './host-start.js';
+import { joinWorkspace, copyFromDevice } from './host-start.js';
 import { cleanName, readWorkspaceName } from './workspace.js';
 import { copyRepository, repositoryAddress, repositoryName } from './fromRepository.js';
 import { bringRepositoryIn } from './repositoryHome.js';
@@ -26,6 +26,8 @@ import type { PeerNode } from './peers/node.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import type { YouKeeper } from './youStore.js';
 import type { HubNodes } from './hub-nodes.js';
+import type { HubProfile } from './hub-profile.js';
+import type { WorkspaceTable } from './hub-workspaces.js';
 import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, HubWorkspace, JoinStatus } from './hub-types.js';
 
 /** What begins the name of the mark a server's join under way leaves beside its folder (0832): `.joining-<id>`. */
@@ -36,8 +38,8 @@ export const JOINING_MARK = '.joining-';
  * start removes a folder its list does not name only where this mark says it is a join cut short. Written before the
  * folder is made; where the mark could not be written, the join does not go on.
  */
-async function markJoining(o: { server?: unknown }, root: string, id: string): Promise<() => Promise<void>> {
-  if (!o.server) return async () => undefined;
+async function markJoining(isServer: boolean, root: string, id: string): Promise<() => Promise<void>> {
+  if (!isServer) return async () => undefined;
   const mark = join(root, `${JOINING_MARK}${id}`);
   await mkdir(root, { recursive: true });
   await writeAtomic(mark, `${new Date().toISOString()}\n`);
@@ -57,12 +59,14 @@ export class FoundedAgainHere extends HttpError {
 
 /** What joining and copying are given of the hub. */
 export interface HubJoinsPort {
-  readonly o: Pick<HubOptions, 'server' | 'create' | 'deviceKeyFor' | 'peers'>;
+  readonly o: Pick<HubOptions, 'deviceKeyFor' | 'peers'>;
+  /** What kind of hub (hub-profile.ts): a server's joins by links for a server, and makes nothing of its own. */
+  readonly profile: Pick<HubProfile, 'isServer' | 'mayCreate'>;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts): the device joining is theirs. */
   readonly personFile: string;
   readonly keys: PersonKeys;
-  /** The workspaces' hosts: one joined but not kept on the list closed, and taken off. */
-  readonly hosts: Map<string, KeptHost>;
+  /** The hub's workspaces (hub-workspaces.ts): one joined but not kept on the list dropped. */
+  readonly table: Pick<WorkspaceTable, 'entries' | 'get' | 'hostOf' | 'closeHost' | 'drop'>;
   /** What the workspaces here say of themselves (hub-nodes.ts): which holds a workspace already. */
   readonly nodes: Pick<HubNodes, 'heldWorkspace'>;
   /** Says stop to the joins and copies under way as the hub closes (0613 M7). */
@@ -71,9 +75,6 @@ export interface HubJoinsPort {
   readonly serial: SerialQueue;
   /** Where new workspaces go. */
   root(): string;
-  entries(): Entry[];
-  /** The list, as it is from now: a workspace joined but not kept taken off it. */
-  setEntries(entries: Entry[]): void;
   you(): YouKeeper | null;
   yours(): YourWorkspaces | null;
   mayAdd(): void;
@@ -86,7 +87,6 @@ export interface HubJoinsPort {
   add(e: Entry, joined?: PeerNode): Promise<HubWorkspace>;
   /** A workspace taken off the list, in the list's turn. */
   removeNow(id: string): Promise<unknown>;
-  save(): Promise<void>;
   peerOptions(): PeerOptions;
   joinName(): string | undefined;
   apartFor(): ((dir: string) => Promise<void>) | undefined;
@@ -166,26 +166,26 @@ export class HubJoins {
           throw new HttpError(400, (e as Error).message);
         }
         // A server joins by a link for a server, as no person (0099).
-        if (this.p.o.server && link.grant?.role !== 'server') throw new HttpError(400, 'A server joins by an invite link for a server: ask the workspace’s owner for one (Workspace settings › People › Add a server…)');
+        if (this.p.profile.isServer && link.grant?.role !== 'server') throw new HttpError(400, 'A server joins by an invite link for a server: ask the workspace’s owner for one (Workspace settings › People › Add a server…)');
         const workspace = link.workspace.id;
         if (this.joiningWorkspaces.has(workspace)) throw new HttpError(409, 'This workspace is being joined already: wait for that join to finish');
         // Joined again from its own People (0730): by a link for it, and nothing else.
         let old: Entry | null = null;
-        if (replaces !== undefined && !this.p.o.server) {
-          const e = this.p.entries().find((x) => x.id === replaces);
+        if (replaces !== undefined && !this.p.profile.isServer) {
+          const e = this.p.table.get(replaces);
           if (!e) throw new HttpError(404, `No workspace ${replaces}`);
           await this.p.opened();
           if ((await this.p.nodes.heldWorkspace(workspace))?.id !== e.id) throw new HttpError(400, `That invite link is for another workspace, not ${e.name}: ask for a link to ${e.name}`);
           // Out of it, this copy (removed): the new one takes its place on the list. In still, or waiting (0712), it stays.
-          const node = this.p.hosts.get(e.id)?.host.peers?.node;
+          const node = this.p.table.hostOf(e.id)?.host.peers?.node;
           if (node && (await node.identity.removed()).includes(node.myKey)) old = e;
         }
         // A copy of it here, and the link is for it founded again (0688): that copy goes on there, once asked. Not one
         // removed (0730): its device key is refused there as here, so it joins into a new folder, as any removed copy.
-        if (!this.p.o.server) {
+        if (!this.p.profile.isServer) {
           await this.p.opened();
           const here = await this.p.nodes.heldWorkspace(workspace);
-          const peers = here ? this.p.hosts.get(here.id)?.host.peers : undefined;
+          const peers = here ? this.p.table.hostOf(here.id)?.host.peers : undefined;
           const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
           if (here && peers && !out && (await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null })) === null) {
             if (!goOn) throw new FoundedAgainHere(here.name, words ? invitation : undefined, link.grant ? await peers.claimOf(link.grant).catch(() => null) : null);
@@ -195,18 +195,16 @@ export class HubJoins {
         }
         // A server holding the workspace already (0099): in it, that one; taken out since, the old copy let go of, and
         // joined again (as the same device: deviceKeyFor).
-        if (this.p.o.server) {
+        if (this.p.profile.isServer) {
           await this.p.opened();
           const held = await this.p.nodes.heldWorkspace(workspace);
           if (held) {
-            const peers = this.p.hosts.get(held.id)?.host.peers;
+            const peers = this.p.table.hostOf(held.id)?.host.peers;
             const { policy, me } = peers ? await peers.node.policy() : { policy: null, me: null };
             if (policy?.isServer(me)) return { held: this.p.list().find((w) => w.id === held.id)! };
             this.p.log(`[${held.id}] held, but no longer in: joined again`);
-            await this.p.hosts.get(held.id)?.close().catch(() => undefined);
-            this.p.hosts.delete(held.id);
-            this.p.setEntries(this.p.entries().filter((e) => e !== held));
-            await this.p.save();
+            await this.p.table.closeHost(held.id).catch(() => undefined);
+            await this.p.table.drop(held.id);
             await rm(held.dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
           }
         }
@@ -219,7 +217,7 @@ export class HubJoins {
       if ('goOn' in prep) {
         try {
           tell({ step: 'letting-in', slowNetwork: false });
-          await this.p.hosts.get(prep.goOn.id)!.host.goOnIn(invitation);
+          await this.p.table.hostOf(prep.goOn.id)!.host.goOnIn(invitation);
           return this.p.list().find((w) => w.id === prep.goOn.id)!;
         } finally {
           this.joiningWorkspaces.delete(prep.workspace);
@@ -228,7 +226,7 @@ export class HubJoins {
       const { id, dir, workspace, old } = prep;
       let unmark = async (): Promise<void> => undefined;
       try {
-        unmark = await markJoining(this.p.o, this.p.root(), id);
+        unmark = await markJoining(this.p.profile.isServer, this.p.root(), id);
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
@@ -249,16 +247,16 @@ export class HubJoins {
           try {
             const added = await this.p.add({ id, name, dir, added: new Date().toISOString() }, joined.node);
             // The copy it was joined again for, out of the workspace (0730): off the list, its folder as it is.
-            if (old && this.p.entries().includes(old)) {
+            if (old && this.p.table.entries().includes(old)) {
               await this.p.removeNow(old.id).catch((e: Error) => this.p.log(`[${old.id}] joined again as ${id}, but stays on the list: ${e.message}`));
             }
             return added;
           } catch (err) {
-            // Joined, but not kept on the list (a full disk, say): let go of, whole, rather than left syncing unlisted.
+            // Joined, but not kept on the list (a full disk, say): let go of, whole, rather than left syncing unlisted. The
+            // list saved without it where it can be; what is said is why it was not kept.
             await joined.node?.close().catch(() => undefined);
-            await this.p.hosts.get(id)?.close().catch(() => undefined);
-            this.p.hosts.delete(id);
-            this.p.setEntries(this.p.entries().filter((e) => e.id !== id));
+            await this.p.table.closeHost(id).catch(() => undefined);
+            await this.p.table.drop(id).catch(() => undefined);
             await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
             throw err;
           }
@@ -282,7 +280,7 @@ export class HubJoins {
    * added as a folder that keeps versions is, and syncing from the start, as a workspace made here does.
    */
   async fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }> {
-    if (this.p.o.server || this.p.o.create === false) throw new HttpError(403, 'A server holds the workspaces shared with it: add one from a repository in the Kuraa app on your own computer');
+    if (!this.p.profile.mayCreate) throw new HttpError(403, 'A server holds the workspaces shared with it: add one from a repository in the Kuraa app on your own computer');
     this.p.mayAdd();
     let url: string;
     try {
@@ -324,7 +322,7 @@ export class HubJoins {
         return this.p.add({ id, name: label, dir, added: new Date().toISOString() });
       });
       // Where your settings are kept (0376): syncing from the start, so that your other computers can copy it.
-      const h = this.p.yours() && this.p.hosts.get(added.id)?.host;
+      const h = this.p.yours() && this.p.table.hostOf(added.id)?.host;
       if (h) {
         if (progress) this.joins.set(progress, { step: 'syncing', slowNetwork: false });
         await h.peersForInvites().then(() => void this.p.yours()?.note(), (e: Error) => this.p.log(`[${id}] could not turn syncing on for your other computers: ${e.message}`));
@@ -408,7 +406,7 @@ export class HubJoins {
       if (c) c.status = p;
     };
     try {
-      unmark = await markJoining(this.p.o, this.p.root(), id);
+      unmark = await markJoining(this.p.profile.isServer, this.p.root(), id);
       let copied: Copied;
       try {
         copied = await copy(dir, id, tell);
@@ -422,10 +420,10 @@ export class HubJoins {
         try {
           return await this.p.add({ id, name: shownName, dir, added: new Date().toISOString() }, copied.node);
         } catch (err) {
+          // Not kept on the list: let go of whole, as a join is.
           await copied.node?.close().catch(() => undefined);
-          await this.p.hosts.get(id)?.close().catch(() => undefined);
-          this.p.hosts.delete(id);
-          this.p.setEntries(this.p.entries().filter((e) => e.id !== id));
+          await this.p.table.closeHost(id).catch(() => undefined);
+          await this.p.table.drop(id).catch(() => undefined);
           await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
           throw err;
         }

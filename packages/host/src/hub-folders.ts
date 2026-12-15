@@ -13,12 +13,13 @@ import { initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js'
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
 import { dropPointer, followMove, moveHistoryHome, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import { cloudService } from './cloud.js';
-import type { KeptHost } from './host-start.js';
 import type { PersonKeys } from './peers/person.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { SerialQueue } from './serial.js';
 import type { HubNodes } from './hub-nodes.js';
-import type { Entry, FolderListing, HubOptions, HubWorkspace } from './hub-types.js';
+import type { WorkspaceTable } from './hub-workspaces.js';
+import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';
+import type { HubProfile } from './hub-profile.js';
 
 /** The folders the hubs of this process have open, each by the hub that last opened it (0479: one hub to a folder). */
 const heldFolders = new Map<string, HubFolders>();
@@ -33,30 +34,24 @@ function folderKey(dir: string): string {
 
 /** What a hub's folders are given of it. */
 export interface HubFoldersPort {
-  readonly o: Pick<HubOptions, 'historyApart' | 'server' | 'create'>;
+  /** What kind of hub (hub-profile.ts): whether it keeps the histories of those it makes beside them, and uses bookmarks. */
+  readonly profile: Pick<HubProfile, 'keepsHistoryApart' | 'usesDeviceServices'>;
   /** Where the git folders of the workspaces this hub makes are kept, on the computer's own disk (0700). */
   readonly repositories: string;
   /** Whose keys (person.ts): whose a folder held by another hub is, and whether a copy is of a workspace you are in. */
   readonly keys: PersonKeys;
   /** What the device's app offers (0391): its bookmarks of folders (0700 step 3). */
   readonly platform: Platform;
-  /** The workspaces' hosts, while open: one at a folder that moved closed first. */
-  readonly hosts: Map<string, KeptHost>;
-  /** Why a listed workspace is not open, by id. */
-  readonly errors: Map<string, string>;
+  /** The hub's workspaces (hub-workspaces.ts): one at a folder that moved closed first, and followed there. */
+  readonly table: Pick<WorkspaceTable, 'entries' | 'get' | 'hostOf' | 'opening' | 'waitFor' | 'save' | 'closeHost' | 'relocate'>;
   /** What the workspaces here say of themselves (hub-nodes.ts): which holds a workspace already. */
   readonly nodes: Pick<HubNodes, 'heldWorkspace'>;
   /** The list's turn: adding and removing, one at a time. */
   readonly serial: SerialQueue;
-  entries(): Entry[];
-  /** Whether a workspace is opening, and its opening, to wait for. */
-  isOpening(id: string): boolean;
-  openingOf(id: string): Promise<void> | undefined;
   closing(): boolean;
   /** Where new workspaces go. */
   root(): string;
   list(): HubWorkspace[];
-  save(): Promise<void>;
   /** A listed workspace's host started (Hub.open). */
   open(e: Entry): Promise<void>;
   /** A workspace put on the list and opened (Hub.add), by an id free for it (Hub.freeId). */
@@ -77,7 +72,7 @@ export class HubFolders {
   holdsFolder(dir: string): boolean {
     if (this.p.closing()) return false;
     const key = folderKey(dir);
-    return this.p.entries().some((e) => folderKey(e.dir) === key && (this.p.hosts.has(e.id) || this.p.isOpening(e.id)));
+    return this.p.table.entries().some((e) => folderKey(e.dir) === key && (!!this.p.table.hostOf(e.id) || this.p.table.opening(e.id)));
   }
 
   /**
@@ -135,13 +130,13 @@ export class HubFolders {
     try {
       const state = await repositoryState(e.dir, this.p.repositories);
       const repository = state.kind === 'here' ? state.gitDir : undefined;
-      const bookmarks = this.p.o.server ? null : this.p.platform.get('bookmarks');
+      const bookmarks = this.p.profile.usesDeviceServices ? this.p.platform.get('bookmarks') : null;
       const bookmark = e.bookmark ?? (bookmarks ? await bookmarks.make(e.dir).catch(() => undefined) : undefined);
       if (e.repository === repository && e.bookmark === bookmark) return;
       if (repository) e.repository = repository;
       else delete e.repository;
       if (bookmark) e.bookmark = bookmark;
-      await this.p.save();
+      await this.p.table.save();
     } catch (err) {
       this.p.log(`[${e.id}] where its folder is could not be noted: ${(err as Error).message}`);
     }
@@ -167,13 +162,13 @@ export class HubFolders {
     const bookmarks = e.bookmark ? this.p.platform.get('bookmarks') : null;
     if (!bookmarks || !e.bookmark) return false;
     const found = await bookmarks.resolve(e.bookmark).catch(() => null);
-    if (!found || !existsSync(found.path) || this.p.entries().some((x) => x !== e && sameFolder(x.dir, found.path))) return false;
+    if (!found || !existsSync(found.path) || this.p.table.entries().some((x) => x !== e && sameFolder(x.dir, found.path))) return false;
     if (!(await this.isItsFolder(e, found.path))) return false;
     const from = e.dir;
     e.dir = found.path;
     // Made again once it is open (notePlace), for where it is now.
     delete e.bookmark;
-    await this.p.save();
+    await this.p.table.save();
     this.p.log(`[${e.id}] its folder was moved, from ${from} to ${found.path}: found by its bookmark, and followed`);
     return true;
   }
@@ -186,24 +181,20 @@ export class HubFolders {
     return this.p.serial(async () => {
       this.p.mayOwn();
       this.p.mayAdd();
-      const e = this.p.entries().find((x) => x.id === id);
+      const e = this.p.table.get(id);
       if (!e) throw new HttpError(404, `No workspace ${id}`);
-      await this.p.openingOf(id);
+      await this.p.table.waitFor(id);
       const dir = resolve(String(path ?? ''));
       if (!isAbsolute(String(path ?? '')) || !existsSync(dir)) throw new HttpError(400, `There is no folder at ${path}`);
       if (sameFolder(dir, e.dir)) return this.p.list().find((w) => w.id === id)!;
       if (existsSync(e.dir)) throw new HttpError(409, `${e.name}’s folder is where it was: ${e.dir}`);
-      const other = this.p.entries().find((x) => x !== e && sameFolder(x.dir, dir));
+      const other = this.p.table.entries().find((x) => x !== e && sameFolder(x.dir, dir));
       if (other) throw new HttpError(409, `That folder is ${other.name}, on the list already`);
       if (!(await this.isItsFolder(e, dir))) throw new HttpError(409, `That folder is not ${e.name}: its history is not ${e.name}’s`);
-      const h = this.p.hosts.get(id);
-      this.p.hosts.delete(id);
-      await h?.close().catch(() => undefined);
+      await this.p.table.closeHost(id).catch(() => undefined);
       const from = e.dir;
-      e.dir = dir;
       delete e.bookmark;
-      await this.p.save();
-      this.p.errors.delete(id);
+      await this.p.table.relocate(id, dir);
       this.p.log(`[${e.id}] its folder was moved, from ${from} to ${dir}: found, and followed`);
       await this.p.open(e);
       return this.p.list().find((w) => w.id === id)!;
@@ -225,7 +216,7 @@ export class HubFolders {
       const dir = info.repoRoot ?? info.dir;
       // Windows' folder names ignore case: C:\Users\Ann\notes is c:\users\ann\Notes.
       const same = (a: string) => (process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(dir).toLowerCase() : resolve(a) === resolve(dir));
-      const known = this.p.entries().find((e) => same(e.dir));
+      const known = this.p.table.entries().find((e) => same(e.dir));
       if (known) return this.p.list().find((w) => w.id === known.id)!;
       // Open in another person's hub on this device (0479): refused, saying whose, before it is listed here.
       await this.claimFolder(dir).catch((e: Error) => {
@@ -278,7 +269,7 @@ export class HubFolders {
    * nor a server device's (0170), whose workspaces are the server's to keep, and never copied by hand.
    */
   apartFor(): ((dir: string) => Promise<void>) | undefined {
-    if (this.p.o.historyApart === false || this.p.o.server || this.p.o.create === false) return undefined;
+    if (!this.p.profile.keepsHistoryApart) return undefined;
     return async (dir) => {
       const to = await moveRepositoryOut(dir, this.p.repositories);
       this.p.log(`${dir}: its git folder kept beside it, in ${to}`);
@@ -299,17 +290,13 @@ export class HubFolders {
     const state = await repositoryState(dir, this.p.repositories);
     if (state.kind === 'moved') {
       await followMove(dir);
-      const was = this.p.entries().find((e) => sameFolder(e.dir, state.from) || resolve(e.dir) === resolve(state.from));
+      const was = this.p.table.entries().find((e) => sameFolder(e.dir, state.from) || resolve(e.dir) === resolve(state.from));
       if (!was) return null;
       return this.p.serial(async () => {
         // A host still at the old place (moved while open) closed first: it is opened where the folder is now.
-        const h = this.p.hosts.get(was.id);
-        this.p.hosts.delete(was.id);
-        await h?.close().catch(() => undefined);
-        was.dir = dir;
-        await this.p.save();
+        await this.p.table.closeHost(was.id).catch(() => undefined);
+        await this.p.table.relocate(was.id, dir);
         this.p.log(`[${was.id}] its folder was moved, from ${state.from} to ${dir}: followed`);
-        this.p.errors.delete(was.id);
         await this.p.open(was);
         return this.p.list().find((w) => w.id === was.id)!;
       });
@@ -329,7 +316,7 @@ export class HubFolders {
    * for the app to ask how to open it; made this computer's as `as` says. One already on the list is opened as it is.
    */
   async copyMadeOurs(dir: string, as: CopiedAs | undefined): Promise<void> {
-    if (this.p.entries().some((e) => sameFolder(e.dir, dir))) return;
+    if (this.p.table.entries().some((e) => sameFolder(e.dir, dir))) return;
     const given = this.p.peerOptions();
     const person = given.person === null ? null : (given.person ?? (await this.p.keys.readPerson().catch(() => null)) ?? (await this.p.keys.vouchedHere().catch(() => null)));
     const signing = (given.signing ?? (await this.p.keys.signingKey())).publicKey.toString('hex');
@@ -384,9 +371,9 @@ export class HubFolders {
     return this.p.serial(async () => {
       this.p.mayOwn();
       this.p.mayAdd();
-      const e = this.p.entries().find((x) => x.id === id);
+      const e = this.p.table.get(id);
       if (!e) throw new HttpError(404, `No workspace ${id}`);
-      await this.p.openingOf(id);
+      await this.p.table.waitFor(id);
       const from = e.dir;
       const service = await cloudService(from);
       if (!service) throw new HttpError(400, `${e.name} is not in a folder a cloud storage service keeps: it stays where it is`);
@@ -395,19 +382,16 @@ export class HubFolders {
       if (intoService) throw new HttpError(409, `New workspaces go in ${into}, which ${intoService} keeps too. Choose another folder for them in Settings, then move ${e.name}.`);
       await mkdir(into, { recursive: true });
       const to = freeFolder(into, basename(from));
-      const h = this.p.hosts.get(id);
       const reopened = this.p.reopening([id]);
       try {
-        this.p.hosts.delete(id);
-        await h?.close();
+        await this.p.table.closeHost(id);
         try {
           await moveFolder(from, to);
         } catch (err) {
           await this.p.open(e); // where it was, as it was
           throw new HttpError(500, `Could not move ${e.name} to ${to}: ${(err as Error).message}`);
         }
-        e.dir = to;
-        await this.p.save();
+        await this.p.table.relocate(id, to);
         this.p.log(`moved workspace ${e.name} out of ${service}: from ${from} to ${to}`);
         await this.p.open(e);
       } finally {

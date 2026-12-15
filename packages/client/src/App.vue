@@ -42,12 +42,12 @@ import { usePanes } from './panes.js';
 import { useDocumentTabs } from './documentTabs.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
-import { makeShellState, provideShellState } from './shellState.js';
+import { byPath, makeShellState, provideShellState } from './shellState.js';
 import { useBrowserTrail } from './browserTrail.js';
 import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
 import { useSettingsWindow } from './settingsWindow.js';
-import { byPath, useListedFiles } from './listedFiles.js';
+import { useListedFiles } from './listedFiles.js';
 import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
@@ -737,17 +737,9 @@ async function openMatch(p: string, target: MatchTarget) {
 
 // Who may change each pane's file, its link outside the workspace, whether the workspace syncs with other devices:
 // whether a pane's document is shown or edited (paneAccess.ts).
-const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
-  api,
-  savingBattery,
-  ready,
-  layout,
-  paneOf,
-  noPane: NO_PANE,
+const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, accessOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
   pathOf,
   historyKey,
-  person,
-  isDraft: (p) => drafts.value.has(p),
   madeHere: (p) => madeHere.value.has(p),
   // Imports from other workspaces (0415, step 2): asked of the hub, which may hold the workspace one is from.
   imports: importsElsewhere,
@@ -1078,7 +1070,7 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   reveal: (p) => navEvents.reveal.tell(p),
 });
 /** Whether you may make a file where ＋ makes one, and in any folder (0508: someone who only reads may not). */
-const mayMake = useMayMake({ api, folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey, savingBattery });
+const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey });
 // Files and folders copied in the Finder and pasted outside text, a field or the file list (0481: pastedFiles.ts): added
 // where ＋ makes a new document (0378), as dropped files are.
 onBeforeUnmount(
@@ -1264,11 +1256,6 @@ watch(() => api.value.baseUrl, () => {
 // The files as the page lists them, the open documents' live titles and conflicts ahead of the host's; a file's name,
 // and the window's title (listedFiles.ts).
 const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName } = useListedFiles({
-  files,
-  fileByPath,
-  path,
-  drafts,
-  workspace,
   shown: shownPaths,
   askedDrafts,
   draftType: (p) => hostRegistry.value.resolve(p)?.id ?? null,
@@ -1291,7 +1278,7 @@ const type = computed(() => typeAt(path.value));
 /** The file Settings › Document is of: the open document, or a file shown as it is (0766: its fields, its permissions). */
 const settingsPath = computed(() => (path.value && !viewing.value && !drafts.value.has(path.value) && (type.value || shownAt(path.value)) ? path.value : null));
 // The open document's own note beside the app's, one shown at a time; the document's going with it (notices.ts).
-const { shownNotice, dismissNotice } = useDocumentNotices({ notice, status: () => status.value, path: () => path.value });
+const { shownNotice, dismissNotice } = useDocumentNotices({ status: () => status.value });
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
 const openSync = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
 /** The same, as panels are given it: read in them, as it changes at each keystroke (0831 R5). */
@@ -1345,18 +1332,13 @@ function reconnect() {
 // Versions of a pane's file: a past one, or an outside edit's copy, shown in its place and restored; one saved by name
 // (versions.ts).
 const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
-  api: () => api.value,
-  activeGroup: () => layout.value.active,
   paneOf,
   noPane: NO_PANE,
   pathOf,
-  path: () => path.value,
   type: () => type.value,
   document: () => activeDoc.value,
   savePaused: () => rooms.savePaused(layout.value.active),
   viewing: () => viewing.value,
-  notice,
-  fail,
   restoreKeeps: () => fh.restoreKeeps(),
 });
 
@@ -1514,6 +1496,7 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   docs,
   api,
   readOnlyIn,
+  accessOf,
   view,
   restoreVersion,
   fh,

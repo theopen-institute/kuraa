@@ -44,6 +44,7 @@ export interface PaneViewsOptions {
   docs: DocumentTabs;
   api: Readonly<Ref<HostApi>>;
   readOnlyIn: ReturnType<typeof usePaneAccess>['readOnlyIn'];
+  accessOf: ReturnType<typeof usePaneAccess>['accessOf'];
   view: Versions['view'];
   restoreVersion: Versions['restoreVersion'];
   fh: FeatureHost;
@@ -61,7 +62,7 @@ export interface PaneViewsOptions {
 
 /** The panes as the template draws them. */
 export function usePaneViews(o: PaneViewsOptions) {
-  const { layout, groupIds, tabOf, paneOf, placeKeyOf, typeAt, mismatchAt, shownAt, shownMountOf, docs, api, readOnlyIn, view, restoreVersion, fh, workspace, fileAt, nameOf, liveTitles, drafts, crumbsOf, stillThere, folderMountOf, pageMountOf } = o;
+  const { layout, groupIds, tabOf, paneOf, placeKeyOf, typeAt, mismatchAt, shownAt, shownMountOf, docs, api, readOnlyIn, accessOf, view, restoreVersion, fh, workspace, fileAt, nameOf, liveTitles, drafts, crumbsOf, stillThere, folderMountOf, pageMountOf } = o;
   /** What a pane's past version is drawn with (`shell.document-surface`'s DocumentVersionFrame): what was fetched, and what is done with it. */
   function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {
     const { commit } = seen;
@@ -154,7 +155,7 @@ export function usePaneViews(o: PaneViewsOptions) {
       forward: L.canGo(tab, 1, stillThere),
       folderMount: folderMountOf(tab),
       pageMount: pageMountOf(tab),
-      access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
+      access: accessOf(p) ?? null,
       // Its tabs drawn only while it has more than one (0192: a pane beside with one tab has none either), at every width
       // (0406; where one pane is seen at a time there is one, 0443).
       tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > 1,

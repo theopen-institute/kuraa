@@ -56,7 +56,7 @@ import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { oneLine } from './messages.js';
 import { holdFolder } from './processLock.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
-import type { Rooms } from './peers/rooms.js';
+import type { Rooms, RoomsHost } from './peers/rooms.js';
 import type { GateResult } from './peers/gate.js';
 import { Spaces } from './spaces.js';
 import type { MadeFrom } from './madefrom.js';
@@ -1426,7 +1426,7 @@ export class Host implements HostPorts, HostServed {
       const [{ Peers }, { Rooms }] = await Promise.all([import('./peers/peers.js'), import('./peers/rooms.js')]);
       let rooms: Rooms | null = null;
       const peers = new Peers(this, options, join(await this.git.gitDir(), 'kuraa'), {
-        rooms: (node) => (rooms = new Rooms(this, node)),
+        rooms: (node) => (rooms = new Rooms(this.roomsHost(), node)),
         data: (channel) => {
           const data = new DeviceData({ git: this.git, ...channel }, () => this.shelves.detach());
           this.shelves.attach(data);
@@ -1695,6 +1695,39 @@ export class Host implements HostPorts, HostServed {
     return this.relay;
   }
 
+  /** What live editing across devices is given of this host (peers/rooms.ts' RoomsHost): the desk's rooms as other devices see them, and what it reads beside them. */
+  private roomsHost(): RoomsHost {
+    const s = this.desk.sessions;
+    const relay = (): Relay => this.relay;
+    return {
+      get sessionRelay() {
+        return relay();
+      },
+      git: this.git,
+      features: this.features,
+      timings: this.timings,
+      log: (msg) => this.log(msg),
+      spaceOf: (path) => this.spaceOf(path),
+      textAt: (rev, path) => this.textAt(rev, path),
+      roomView: (name) => s.roomView(name),
+      liveRooms: () => s.liveRooms(),
+      liveRoom: (key) => s.liveRoom(key),
+      roomText: (name) => s.roomText(name),
+      roomContributors: (name) => s.roomContributors(name),
+      addContributors: (name, users) => s.addContributors(name, users),
+      roomHolds: (name, commit, at) => s.roomHolds(name, commit, at ?? null),
+      roomVector: (name) => s.roomVector(name),
+      committedSvOf: (name, commit) => s.committedSvOf(name, commit),
+      cannotSave: (name) => s.cannotSave(name),
+      setSession: (name, session) => s.setSession(name, session),
+      leadingChanged: (name, may) => s.leadingChanged(name, may),
+      committedOf: (name) => s.committedOf(name),
+      namedVersion: (name, message) => s.namedVersion(name, message),
+      settleRoom: (name) => s.settleRoom(name),
+      switchRoom: (name, session, state, base, ready) => s.switchRoom(name, session, state, base, ready),
+    };
+  }
+
   /** A room as other devices know it, by its name here (room-sessions.ts). */
   roomView(name: string): RoomView | undefined {
     return this.desk.sessions.roomView(name);
@@ -1705,79 +1738,14 @@ export class Host implements HostPorts, HostServed {
     return this.desk.sessions.liveRooms();
   }
 
-  /** The room in a session, open here, with this key among devices, if any. */
-  liveRoom(key: string): RoomView | undefined {
-    return this.desk.sessions.liveRoom(key);
-  }
-
   /** A room's text as it is now. */
   roomText(name: string): string | undefined {
     return this.desk.sessions.roomText(name);
   }
 
-  /** The commit a room's text was last based on (where it started, its last commit or a merge brought in). */
-  roomBase(name: string): string | null {
-    return this.desk.sessions.roomBase(name);
-  }
-
   /** Who has edited a room since its last commit. */
   roomContributors(name: string): PresenceUser[] {
     return this.desk.sessions.roomContributors(name);
-  }
-
-  /** Credit people who edited a room on another device, for the next commit. */
-  addContributors(name: string, users: PresenceUser[]): void {
-    this.desk.sessions.addContributors(name, users);
-  }
-
-  /** A commit the room holds, as the device that leads its session says (it left, or committed; `at`: its room's state vector then): the next to lead builds on it, once held here too (0246). */
-  roomHolds(name: string, commit: string, at: Uint8Array | null = null): void {
-    this.desk.sessions.roomHolds(name, commit, at);
-  }
-
-  /** A room's state vector now (null where it is not open), for what other devices are told it held a commit at (0246). */
-  roomVector(name: string): Uint8Array | null {
-    return this.desk.sessions.roomVector(name);
-  }
-
-  /** How far a room's edits went in a commit it made here (its last), for the others (0246); null if not known. */
-  committedSvOf(name: string, commit: string): Uint8Array | null {
-    return this.desk.sessions.committedSvOf(name, commit);
-  }
-
-  /** Whether this device, leading a room, cannot save it now (0246: it hands the lead on). */
-  cannotSave(name: string): Promise<boolean> {
-    return this.desk.sessions.cannotSave(name);
-  }
-
-  /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */
-  setSession(name: string, session: string): void {
-    this.desk.sessions.setSession(name, session);
-  }
-
-  /** Whether this device may lead a room's session now changed (peers/rooms.ts): the lead given up, or taken over. */
-  leadingChanged(name: string, may: boolean): void {
-    this.desk.sessions.leadingChanged(name, may);
-  }
-
-  /** The room as last committed, if nothing has been written since: the commit, and how far the room's edits went then. */
-  committedOf(name: string): Promise<{ commit: string; sv: Uint8Array } | null> {
-    return this.desk.sessions.committedOf(name);
-  }
-
-  /** A named version of a room this device leads, asked for by another device in its session. */
-  namedVersion(name: string, message: string): Promise<string | null> {
-    return this.desk.sessions.namedVersion(name, message);
-  }
-
-  /** Write and commit a room now, if this device leads it (one moving to another session: rooms.ts). */
-  settleRoom(name: string): Promise<void> {
-    return this.desk.sessions.settleRoom(name);
-  }
-
-  /** Move a room to another device's session of the file (0077), only while `ready`; else false. */
-  switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean): Promise<boolean> {
-    return this.desk.sessions.switchRoom(name, session, state, base, ready);
   }
 
   /**

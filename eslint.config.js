@@ -434,7 +434,7 @@ export default tseslint.config(
   {
     files: ['packages/host/src/peers/rooms.ts'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { paths: [{ name: '../host.js', allowTypeImports: true, message: 'The peer layer takes the host’s type alone (0601).' }] }],
+      '@typescript-eslint/no-restricted-imports': ['error', { paths: [{ name: '../host.js', message: 'Live editing across devices is given what it asks of the host as RoomsHost (0792 R2), and takes nothing of host.ts, not even its type.' }] }],
     },
   },
   {

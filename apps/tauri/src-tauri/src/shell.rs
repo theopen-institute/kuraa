@@ -21,11 +21,30 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 pub type Shared = Arc<Shell>;
 
+/// The host's handle: replaced where the host is started again after it stopped of itself (0827), so that what asks it
+/// afterwards asks the one running.
+#[derive(Default)]
+pub struct HostSlot(std::sync::RwLock<Option<Arc<Host>>>);
+
+impl HostSlot {
+    /// The host running now, if one has started.
+    pub fn get(&self) -> Option<Arc<Host>> {
+        self.0.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// The host just started, in place of any before it.
+    pub fn set(&self, host: Arc<Host>) {
+        *self.0.write().unwrap_or_else(|e| e.into_inner()) = Some(host);
+    }
+}
+
 pub struct Shell {
-    pub host: OnceLock<Arc<Host>>,
+    pub host: HostSlot,
     pub updates: Updates,
     /// The host stopped, as quitting asks: the app may go.
     pub stopped: AtomicBool,
+    /// When the host was started again after stopping of itself (0827): not again and again (desktop.rs, RESTARTS).
+    pub restarts: Mutex<Vec<std::time::Instant>>,
     /// Quitting (or restarting to update): the closing page shows while the host stops (0131).
     pub quitting: AtomicBool,
     /// Every workspace saved, as the app quits: Quit Now may cut what is left short.
@@ -186,9 +205,10 @@ pub fn log(app: &AppHandle, text: impl Into<String>) {
 impl Shell {
     pub fn new(hidden: bool) -> Shared {
         Arc::new(Shell {
-            host: OnceLock::new(),
+            host: HostSlot::default(),
             updates: Updates::default(),
             stopped: AtomicBool::new(false),
+            restarts: Mutex::new(Vec::new()),
             quitting: AtomicBool::new(false),
             saved: AtomicBool::new(false),
             cut: AtomicBool::new(false),
@@ -201,7 +221,7 @@ impl Shell {
     }
 
     pub fn host(&self) -> Result<Arc<Host>, String> {
-        self.host.get().cloned().ok_or_else(|| "Kuraa's host has not started.".into())
+        self.host.get().ok_or_else(|| "Kuraa's host has not started.".into())
     }
 
     pub fn set_log(&self, log: Option<PathBuf>, home: Option<String>) {
@@ -282,6 +302,19 @@ impl Shell {
     }
 
     /// Your workspaces: the hub, in the client, with `workspace` open if given. The name and email suggested are git's, for `folder` (a folder just opened) or in general.
+    /// The host started again (0827): its hub started again too, and the windows shown again only where its address
+    /// moved; where it did not, their pages reach it again by themselves, as they do after a moment offline.
+    pub async fn hub_again(&self, app: &AppHandle) -> Result<(), String> {
+        let hub = self.start_hub(app).await?;
+        let url = hub["url"].as_str().ok_or("The host gave no address.")?;
+        let origin = Url::parse(&format!("{url}/")).map_err(|e| e.to_string())?.origin();
+        let moved = self.state.lock().unwrap().own.as_ref() != Some(&origin);
+        if moved {
+            self.show_workspaces(app, None, None).await?;
+        }
+        Ok(())
+    }
+
     pub async fn show_workspaces(&self, app: &AppHandle, workspace: Option<String>, folder: Option<String>) -> Result<(), String> {
         let host = self.host()?;
         let hub = self.start_hub(app).await?;

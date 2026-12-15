@@ -21,7 +21,7 @@ fn level(data: usize, warn: usize, critical: usize) -> Option<&'static str> {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn tell(app: &AppHandle, level: &str) {
     use tauri::Manager;
-    if let Some(host) = app.try_state::<crate::shell::Shared>().and_then(|s| s.host.get().cloned()) {
+    if let Some(host) = app.try_state::<crate::shell::Shared>().and_then(|s| s.host.get()) {
         host.tell("memory", json!({ "level": level }));
     }
 }

@@ -51,7 +51,7 @@ fn update(app: &AppHandle, change: impl FnOnce(&mut Facts)) {
             // Every window's page (0479: each person's too).
             crate::people::emit_all(app, "platform", json!({ "service": "device", "event": "change", "value": facts() }));
             if let Some(host) = shell.host.get() {
-                tell_host(host);
+                tell_host(&host);
             }
         }
     }

@@ -21,8 +21,6 @@ import { backupOf } from './peers/backupKey.js';
 
 /** One of your account's routes, behind your identity's gate (`person`: personGate), checked before it runs. */
 const route = (method: Route['method'], path: string, handle: (c: Context<PersonHere>) => Promise<void>): Route<PersonHere, PersonGate> => ({ method, path, gate: 'person', handle });
-/** One asked of any host, as your account's passkeys are (it reads what this device keeps of your account). */
-const ungated = (method: Route['method'], path: string, handle: (c: Context<PersonHere>) => Promise<void>): Route<PersonHere, PersonGate> => ({ method, path, handle });
 
 const deviceName = (host: PersonHere) => host.person.deviceName();
 
@@ -144,21 +142,23 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
   // Your account's passkeys (0702): listed for this device, a link to add one (opened in your browser: a passkey added
   // only from a device of yours, or by mail where you chose it), one removed, and whether mail may add one: the last two
   // acts the server signs, approved by a passkey on its page, as every act for your identity there.
-  ungated('GET', '/api/person/account/passkeys', async ({ host, res }) => {
+  // Behind your identity's gate, as the rest of your account (0831): where the host does not manage its person (a server,
+  // a host open to the network) no one asks a link that adds a passkey to the account its keys sign for.
+  route('GET', '/api/person/account/passkeys', async ({ host, res }) => {
     const keys = await personKeys(host);
     send(res, 200, await accountPasskeys(host.keys.file, await keys.signingKey()));
   }),
-  ungated('POST', '/api/person/account/passkeys/link', async ({ host, res }) => {
+  route('POST', '/api/person/account/passkeys/link', async ({ host, res }) => {
     const keys = await personKeys(host);
     send(res, 200, await passkeyLink(host.keys.file, await keys.signingKey()));
   }),
-  ungated('POST', '/api/person/account/passkeys/remove', async ({ host, req, res }) => {
+  route('POST', '/api/person/account/passkeys/remove', async ({ host, req, res }) => {
     const { id, label } = await readChecked(req, body({ id: z.string().regex(/^[A-Za-z0-9_-]{1,512}$/), label: z.string().max(200) }));
     await accountAct(req.headers, host.keys.file, { kind: 'passkey-remove', id, label });
     const keys = await personKeys(host);
     send(res, 200, await accountPasskeys(host.keys.file, await keys.signingKey()));
   }),
-  ungated('POST', '/api/person/account/email-passkeys', async ({ host, req, res }) => {
+  route('POST', '/api/person/account/email-passkeys', async ({ host, req, res }) => {
     const { on } = await readChecked(req, body({ on: z.boolean() }));
     await accountAct(req.headers, host.keys.file, { kind: 'email-passkeys', on });
     const keys = await personKeys(host);

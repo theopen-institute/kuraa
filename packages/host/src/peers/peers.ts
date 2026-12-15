@@ -20,6 +20,7 @@ import { onlyHere } from './onlyHere.js';
 import { PROTOCOL, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, type NodeEvents } from './node.js';
 import { PEER_SPACES } from './transfer.js';
+import { SPACES } from '../base/spaceRefs.js';
 import { saidByPeer } from './said.js';
 import type { Settling } from './baseKeeper.js';
 import { kuraaVersion } from './versions.js';
@@ -313,6 +314,8 @@ export class Peers {
         this.refsSaid.set(link, said);
         this.syncFrom(link);
         this.statusChanged();
+        // A carrier keeping plain history its carried packs were not known to hold (0832): asked again, by what is said now.
+        if (this.toldUnheld) void this.dropSpaces();
       }
       this.syncData(link);
     },
@@ -717,6 +720,15 @@ export class Peers {
    */
   private async dropSpaces(): Promise<void> {
     try {
+      // Only once the sealed packs it carries hold what it would let go of (0832): it may hold the only copy of commits
+      // a device sent it before the workspace was sealed.
+      const unheld = await this.notHeldSealed();
+      if (unheld) {
+        if (this.toldUnheld !== unheld) this.host.log(`peers: the workspace is sealed, but this server keeps ${unheld} of its plain history until a member's sealed packs it carries hold them`);
+        this.toldUnheld = unheld;
+        return;
+      }
+      this.toldUnheld = 0;
       const n = await this.host.serial((turn) => this.host.dropSpaces(turn, [PEER_SPACES]));
       if (n) this.host.log(`peers: the workspace is sealed, so this server let go of the ${n === 1 ? 'space' : `${n} spaces`} it held: it carries their sealed packs now`);
       // And of the workspace's own history (0757), which it carries as the everyone-space's packs.
@@ -725,6 +737,38 @@ export class Peers {
     } catch (e) {
       this.host.log(`peers: could not let go of the spaces held here: ${(e as Error).message}`);
     }
+  }
+
+  /** How many refs of plain history this server last said it keeps, not yet held sealed (notHeldSealed): said once. */
+  private toldUnheld = 0;
+
+  /**
+   * How many of the refs a carrier would let go of (its spaces', its branches, what it fetched of devices') hold commits
+   * no member's sealed packs it carries are known to hold (0832): known by a device whose logs it carries having said a
+   * head, or a space's tip, that has the ref's commit in its history. A device says its branches' heads in the clear as
+   * it meets this one, and packs them in its logs as they move.
+   */
+  private async notHeldSealed(): Promise<number> {
+    const git = this.host.git;
+    const refs = [...(await git.refs(SPACES)), ...(await git.refs(PEER_SPACES)), ...(await git.refs('refs/heads/')), ...(await git.refs('refs/remotes/'))];
+    if (!refs.length) return 0;
+    const signers = await this.node.sealedPacks.carriedSigners();
+    const said = new Set<string>();
+    for (const link of this.workspaceLinks()) {
+      const signer = await this.node.identity.signingKeyOf(link.key).catch(() => null);
+      if (!signer || !signers.has(signer)) continue;
+      for (const oid of [...Object.values(link.heads ?? {}), ...Object.values(link.spaces ?? {})]) said.add(oid);
+    }
+    let unheld = 0;
+    for (const r of refs) {
+      let held = said.has(r.oid);
+      for (const tip of said) {
+        if (held) break;
+        held = await git.isAncestor(r.oid, tip).catch(() => false);
+      }
+      if (!held) unheld++;
+    }
+    return unheld;
   }
 
   /** Whether this device would seal the workspace now, as its owner's (0778, carries/workspace-sealed): from the records alone. */

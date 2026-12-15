@@ -182,6 +182,57 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     await expect(n.changes('f'.repeat(40), 'HEAD')).rejects.toThrow();
   });
 
+  it('says what changed between trees by libgit2’s diff as its own reading of them did, and as diff-tree does (0834)', async () => {
+    const dir = history();
+    const [p, n] = both(dir);
+    // Read here, tree by tree, as before 0834 (and where libgit2 has no diffTreeEntries).
+    const walked = async (a: string | null, b: string) => {
+      const out: Change[] = [];
+      await (n as unknown as { diff(a: string | null, b: string, prefix: string, out: Change[]): Promise<void> }).diff(a, b, '', out);
+      return out;
+    };
+    const tree = (rev: string) => git(dir, 'rev-parse', `${rev}^{tree}`);
+    // A file made a link, a script made plain, a folder made a file, a folder gone whole, a name in case alone.
+    writeFileSync(join(dir, 'link.md'), 'a file again\n');
+    rmSync(join(dir, 'notes.md'));
+    symlinkSync('link.md', join(dir, 'notes.md'));
+    chmodSync(join(dir, 'run.sh'), 0o644);
+    rmSync(join(dir, 'plot'), { recursive: true });
+    writeFileSync(join(dir, 'plot'), 'a folder, now a file again\n');
+    rmSync(join(dir, 'chapter one'), { recursive: true });
+    mkdirSync(join(dir, 'deep', 'er', 'est'), { recursive: true });
+    writeFileSync(join(dir, 'deep', 'er', 'est', 'Case.md'), 'deep\n');
+    writeFileSync(join(dir, 'deep', 'a-b.md'), 'beside a folder named before it\n');
+    git(dir, 'add', '-A');
+    git(dir, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'Kinds');
+    git(dir, 'mv', 'deep/er/est/Case.md', 'deep/er/est/case.md');
+    git(dir, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'Case');
+    const pairs: [string | null, string][] = [
+      ['HEAD~1', 'HEAD'], ['HEAD~2', 'HEAD~1'], ['HEAD~2', 'HEAD'], ['HEAD', 'HEAD~2'], [null, 'HEAD'],
+    ].map(([a, b]) => [a ? tree(a) : null, tree(b!)]);
+    pairs.push([tree('HEAD'), git(dir, 'hash-object', '-t', 'tree', '-w', '/dev/null')]);
+    for (const [a, b] of pairs) {
+      const changes = await n.changes(a, b);
+      expect(changes, `${a}..${b}`).toEqual(await p.changes(a, b));
+      expect(changes, `${a}..${b}`).toEqual(await walked(a, b));
+    }
+    // Modes as their trees store them: one git no longer writes (100600) as it is, as Kuraa's own reading had it
+    // (diff-tree says 100644: git's canon_mode); one written with a zero before it as the number it is, as diff-tree
+    // has it (Kuraa's reading kept the zero).
+    const blob = git(dir, 'rev-parse', 'HEAD:plot');
+    const raw = (mode: string) => {
+      const file = join(dir, `tree-${mode}`);
+      writeFileSync(file, Buffer.concat([Buffer.from(`${mode} odd.md\0`), Buffer.from(blob, 'hex')]));
+      return git(dir, 'hash-object', '-t', 'tree', '-w', '--literally', file);
+    };
+    const [odd, zero] = [raw('100600'), raw('0100644')];
+    expect(await n.changes(null, odd)).toEqual([{ path: 'odd.md', old: null, new: { mode: '100600', oid: blob } }]);
+    expect(await n.changes(null, odd)).toEqual(await walked(null, odd));
+    expect(await n.changes(null, zero)).toEqual([{ path: 'odd.md', old: null, new: { mode: '100644', oid: blob } }]);
+    expect(await n.changes(null, zero)).toEqual(await p.changes(null, zero));
+    expect(await walked(null, zero)).toEqual([{ path: 'odd.md', old: null, new: { mode: '0100644', oid: blob } }]);
+  });
+
   it('walks history as git does: logs, counts, walks, roots, merge bases and ancestry', async () => {
     const dir = history();
     const [p, n] = both(dir);
@@ -325,6 +376,13 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(git(dir, 'rev-parse', 'refs/heads/a')).toBe(head);
     // Its locks let go: changed again at once.
     expect(await n.setRefs([{ name: 'refs/heads/a', oid: parent, expect: head }])).toBe(true);
+    // Never to what is not in the history (0832): none of them moved.
+    const nowhere = 'f'.repeat(head.length);
+    expect(await n.setRefs([{ name: 'refs/heads/c', oid: head }, { name: 'refs/heads/a', oid: nowhere }], { mayFail: true })).toBe(false);
+    await expect(n.setRefs([{ name: 'refs/heads/a', oid: nowhere }])).rejects.toThrow(/not in this history/);
+    expect(await n.setRef('refs/heads/a', nowhere, { mayFail: true })).toBe(false);
+    expect(git(dir, 'rev-parse', 'refs/heads/a')).toBe(parent);
+    expect(git(dir, 'for-each-ref', 'refs/heads/c')).toBe('');
     expect(await n.deleteRef('refs/heads/a')).toBe(true);
     expect(await n.deleteRef('refs/heads/none')).toBe(true);
     expect(git(dir, 'for-each-ref', 'refs/heads/a')).toBe('');
@@ -869,6 +927,19 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     writeFileSync(note, JSON.stringify(begun));
     const after = await n.fetch('copy', spec);
     expect(after.ok).toBe(false);
+    expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe(was[1]);
+    expect(existsSync(note)).toBe(false);
+    // Its refs not to be put back (one held by another's lock): its note kept, and they are put back by the next (0832).
+    git(nd, 'fetch', '-q', nb, '+refs/heads/*:refs/remotes/copy/*');
+    writeFileSync(note, JSON.stringify(begun));
+    const lock = join(nd, '.git', 'refs', 'remotes', 'copy', 'odd.lock');
+    writeFileSync(lock, '');
+    const held = await n.fetch('copy', spec);
+    expect(held.ok).toBe(false);
+    expect(held.said).toMatch(/not yet put back/);
+    expect(existsSync(note)).toBe(true);
+    rmSync(lock);
+    expect((await n.fetch('copy', spec)).ok).toBe(false);
     expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe(was[1]);
     expect(existsSync(note)).toBe(false);
   });

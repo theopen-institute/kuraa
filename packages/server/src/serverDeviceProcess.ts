@@ -102,6 +102,7 @@ function program(): { file: string; execArgv: string[] } {
   const self = fileURLToPath(import.meta.url);
   if (self.endsWith('.ts')) return { file: join(dirname(self), 'serverDeviceMain.ts'), execArgv: ['--import', import.meta.resolve('tsx')] };
   const entry = join(dirname(self), 'kuraa-host.mjs');
+  // eslint-disable-next-line kuraa/read-not-absent -- the process started from the server itself
   return { file: existsSync(entry) ? entry : self, execArgv: [] };
 }
 

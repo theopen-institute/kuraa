@@ -15,7 +15,7 @@ import { serverKeyStart } from './labels.js';
 import { S } from './strings.js';
 import { askConfirm } from './ask.js';
 import { ApiError } from './hostApi.js';
-import type { ClaimShown } from './apiTypes.js';
+import type { ClaimShown } from '@kuraa-writer/core-routes';
 import { claimWords } from './claims.js';
 import { vFocus } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';

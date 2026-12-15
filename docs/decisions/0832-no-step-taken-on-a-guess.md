@@ -6,7 +6,7 @@ changes: [0099, 0783, 0809]
 # 0832 · No step taken on a guess
 
 **Status: asked for by the owner (2026-12-15), after an audit of the code itself for data integrity (not of the
-records). Built: steps 1 to 4.**
+records). Built: all six steps.**
 The audit found Kuraa careful where it was looked at before: files written whole, every branch moved only from where it
 was, what other devices send checked before a ref names it, housekeeping taking nothing away until a new pack holds it,
 merges that never drop a side, deletions put away. What it found left were places that take a step that loses or undoes
@@ -104,21 +104,44 @@ pointed at, then the old let go of**. Steps, the most harmful first, each merged
    the host. So until a release of libgit2 is published with it ("Dependency: libgit2", a new `release.tag`, then
    `release.mjs --pin`), a release of Kuraa refuses, as for a changed es-git.patch, and CI builds libgit2 itself.
    Housekeeping's `durable` is Node's already. `files.ts`'s word that no sync on macOS reaches the disk put right.
-5. **Merges that keep both of two names one disk takes for one**: two paths the same but for case or Unicode form, the
-   later moved beside (a new merge version); a checkout never writes over a file git ignores without keeping it.
-6. **The narrower ones.**
-   - A server seals a workspace's plain history only once its sealed packs hold it.
-   - A second copy that could not open is not let go of as one out.
-   - Deletions made outside the app counted over minutes, not one sweep.
-   - A deletion put away that cannot be moved aside is copied aside, never removed.
-   - A journal append that fails begins the journal again.
-   - Edits that come while the host closes are journaled.
-   - `setRefs` checks each object is there.
-   - The fetch check's note kept until its refs are put back.
-   - A host's lock told stale by the boot's id, not the clock.
-   - A pack without its index indexed again, not taken away.
-   - A history another folder points to never removed with one of them.
-   - iCloud's placeholders never taken for deletions.
+5. **Merges that keep both of two names one disk takes for one** (built). Two paths the same but for case or Unicode
+   form (`Chapter.md` and `chapter.md`, `café.md` composed and decomposed) are two files to git and one to a Mac's or
+   Windows' disk: checked out, one wrote over the other. A merge (version 10, `sameOnSomeDisk`) now finds the names it
+   adds that a disk would take for one already there or added beside them, keeps the one the first side had (else the
+   first by name) and moves each other beside, as `.conflict-<commit>` copies are, saying so. Version 10 merges the
+   repository's last 400 merges as 9 did. And a checkout never writes over a file git ignores: a file kept out of git
+   here, at a name another device's work adds, is put in the Trash first, as deletions from other devices are (0822),
+   in a folder saying it was *ignored here, in the way of a file of that name*; libgit2's checkouts are told not to
+   write over ignored files besides (`overwriteIgnored: false`), so one missed stops the checkout rather than goes.
+6. **The narrower ones** (built).
+   - A server of a sealed workspace lets go of its plain history (its spaces, branches and what it fetched of
+     devices') only once a member's device whose sealed logs it carries has said, in the clear as it meets it, a head
+     whose history holds each of those refs' commits; until then it keeps them, says so once, and asks again as heads
+     are said. It may hold the only copy of what a device sent it before the workspace was sealed.
+   - A server's second copy of a workspace (0783) that could not open is kept, said with why, for its owner to let go
+     of: what it holds was never read, so not known to be in the copy that is in.
+   - Deletions made outside the app are counted over ten minutes, not one sweep: taken away a few at a time, slower
+     than a sweep's wait, many are held all the same (0821).
+   - A delete whose files cannot be moved aside (another disk, a file held open) copies them aside, then removes them,
+     still to be undone; where even a copy cannot be made, the delete stops. A delete given back puts what it cannot
+     put back in the Trash, never removes it.
+   - A journal append that fails begins the journal again, whole, from the room as it is (which holds what the append
+     lost), never going on after a gap.
+   - Edits that come while the host closes are journaled: pages stay connected until the relay closes, and the journal
+     closes after it.
+   - `setRefs` refuses an object not in the history, as `setRef` (libgit2's reference creation) does; a transaction's
+     `setTarget` did not ask.
+   - The fetch check's note of where a fetch began is kept until its refs are put back, so the next fetch checks from
+     there.
+   - A host's lock is told stale by the kernel's name for the computer's start (macOS's boot session, Linux's and
+     Android's boot_id) where both have one, not by the clock: a clock set an hour on never makes a running holder's
+     lock look left from a start before. By the start's time, as before, elsewhere (Windows, a phone).
+   - A pack without its index is indexed again by libgit2's indexer, as a fetched pack is, never taken away; only the
+     packs housekeeping let go of itself (held open on Windows, now marked `.let-go`) are removed later.
+   - A history another folder points to (a workspace listed on the device, or a copy beside it, made in Finder) is
+     never removed with one of them; where a list cannot be read, none is.
+   - iCloud Drive's placeholders (`.name.icloud`, a file kept in the cloud alone) are never taken for deletions, nor
+     committed.
 
 ## Not decided
 
@@ -127,4 +150,10 @@ pointed at, then the old let go of**. Steps, the most harmful first, each merged
 ## Later
 
 - `existsSync`, which takes any failure to look for nothing there as the rest did, held by the rule too: about 120 uses
-  in the host and the server, each looked at as step 2's were.
+  in the host and the server, each looked at as step 2's were. *Done: `kuraa/read-not-absent` holds `existsSync` too;
+  of its uses in the host and the server, 45 places ask `isThereFollowing` (only "no such file" is none, any other failure
+  thrown) where a wrong "not there" wrote, removed or began afresh (settings read as the defaults and saved over them,
+  a device's X-Wing key made anew, a folder put away taken for gone and its links removed, a device that let past
+  versions go taken for a whole copy, a server's accounts key made afresh, a sealed copy taken for none or for plain, a
+  name taken for free, a copy held taken for none and a second made, the version to go back to pruned); the other 32 say
+  why nothing is lost (a log, a program or key looked for, a refusal, what is only shown).*

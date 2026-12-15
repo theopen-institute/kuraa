@@ -1,7 +1,7 @@
 // A room's journal (0809): begun from the room's state, appended as updates come, read back as far as its last whole
 // update (a stop may cut it short), and gone once the room's file holds it.
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, truncateSync, existsSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, truncateSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { APPEND_MS, recordsOf, RoomJournal, type JournalHead } from '../src/room-journal.js';
@@ -49,6 +49,28 @@ describe('a room\'s journal (0809)', () => {
     truncateSync(j.file(head.key), size - 2);
     // Read as the next host reads it: from the disk alone.
     expect(await new RoomJournal(() => join(j.file(head.key), '..')).read(head.key)).toEqual({ head, updates: [bytes(1)] });
+  });
+
+  it('begins again whole, from the room as it is, where an append fails, never going on after a gap (0832)', async () => {
+    const j = journal();
+    let room = bytes(1);
+    j.took(head, bytes(3), () => room, true);
+    await j.close();
+    // The journal not to be appended to now (as a disk's error would have it): the update lost to it is in the room.
+    chmodSync(j.file(head.key), 0o400);
+    room = bytes(1, 6);
+    j.took(head, bytes(6), () => room, true);
+    await j.close();
+    room = bytes(1, 6, 7);
+    j.took(head, bytes(7), () => room, true);
+    // Begun again from the room with the lost update in it; written with the mode it had (read only still), so the next
+    // append fails too, and it is begun again once more: the room whole, every update in it.
+    expect(await j.read(head.key)).toEqual({ head, updates: [bytes(1, 6, 7)] });
+    // Once it can be appended to again, appended to.
+    chmodSync(j.file(head.key), 0o600);
+    room = bytes(1, 6, 7, 8);
+    j.took(head, bytes(8), () => room, true);
+    expect(await j.read(head.key)).toEqual({ head, updates: [bytes(1, 6, 7), bytes(8)] });
   });
 
   it('goes once the file holds it, and begins again from the room as it is where more came meanwhile', async () => {

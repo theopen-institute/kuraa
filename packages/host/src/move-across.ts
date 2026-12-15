@@ -180,10 +180,10 @@ async function carry(from: AcrossHost, to: AcrossHost, planned: Planned, names: 
   await from.serial(async (turn) => {
     await from.requireWritable();
     // Saved first: what is typed in it is in the file before it is read.
-    if (isFolder) await from.dropRoomsUnder(rel);
-    else await from.dropRoom(rel);
-    for (const c of from.features.foldersOf(rel)) await from.dropRoomsUnder(c);
-    await from.dropRoomsUnder(own);
+    if (isFolder) await from.dropRoomsUnder(turn, rel);
+    else await from.dropRoom(turn, rel);
+    for (const c of from.features.foldersOf(rel)) await from.dropRoomsUnder(turn, c);
+    await from.dropRoomsUnder(turn, own);
     let size = 0;
     const files: { path: string; bytes: Uint8Array }[] = [];
     for (const p of carried) {
@@ -211,7 +211,7 @@ async function carry(from: AcrossHost, to: AcrossHost, planned: Planned, names: 
     for (const p of taken) await rm(from.resolvePath(p, { link: 'self' }), { force: true, maxRetries: 5 });
     if (isFolder) await removeEmptyFolders(abs);
     else for (const f of [...from.features.foldersOf(rel), own]) await removeEmptyFolders(from.resolvePath(f, { link: 'self' }));
-    await from.commitPaths(taken, `Move ${rel} to ${names.to}`);
+    await from.commitPaths(turn, taken, `Move ${rel} to ${names.to}`);
     result = { path: dest, left, stayed, landed: files.map((f) => f.path) };
   });
   await followOrders(from, (orders) => ordersAfterDelete(orders, rel), `Order after moving ${rel} to ${names.to}`);

@@ -1,13 +1,13 @@
 // Work brought in (0025, 0066, 0136): merges made as every device makes them, judged by the workspace's write rules;
 // a commit brought into the branch checked out through the working tree, or into another by its ref; a backup's
 // branches brought in, and Sync; what is in the way committed first, and what follows renamed documents moved.
-import { mkdir, rm, rmdir } from 'node:fs/promises';
+import { lstat, mkdir, rm, rmdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { TypeRegistry } from '@kuraa-writer/kernel';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { bringByRef, commitInTheWay } from './bring-in.js';
 import { needed } from './committer.js';
-import { exists, readText, renameOver, writeAtomic } from './base/files.js';
+import { absent, exists, readText, renameOver, writeAtomic } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
@@ -22,12 +22,12 @@ export interface IntegratorPort {
   /** Every type the host has, its features' companions' too, on or not: what merges read files by. */
   mergeTypes(): TypeRegistry;
   rooms(): RoomTable;
-  checkOutside(rec: RoomRecord): Promise<void>;
+  checkOutside(turn: Turn, rec: RoomRecord): Promise<void>;
   makeWayForOwn(turn: Turn, head: string | null, next: string): Promise<void>;
   /** A path the workspace's own branch gave up that a space holds: the space's now (space-moves.ts). */
   showWhatOwnGaveUp(head: string | null, next: string): Promise<void>;
   /** Files another device's work deletes, linked aside before they go, to be put away, never removed outright (0822). */
-  keepAside(paths: readonly string[]): Promise<KeptAside | null>;
+  keepAside(paths: readonly string[], o?: { why?: string }): Promise<KeptAside | null>;
   /** A room's edits not in its file kept for the next start (Saving.saveUnsaved). */
   saveUnsaved(rec: RoomRecord): Promise<void>;
 }
@@ -84,7 +84,7 @@ export class Integrator {
   async integrate(turn: Turn, ref: string): Promise<MergeOutcome> {
     // Not into the middle of someone's rebase or merge: it comes in once that is done.
     await this.host.requireWritable();
-    await this.host.commitAll();
+    await this.host.commitAll(turn);
     const theirs = needed(await this.host.git.commitAt(ref), ref);
     let head = await this.host.git.head();
     // Files changed or made here that are in no commit, and that what comes changes too: committed first, so they are
@@ -97,10 +97,10 @@ export class Integrator {
           const rec = this.port.rooms().at(branch, path);
           if (!rec) return;
           // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
-          await this.port.checkOutside(rec);
+          await this.port.checkOutside(turn, rec);
           if (leads(rec)) {
-            await this.host.flushNow(rec);
-            await this.host.commitNow(rec);
+            await this.host.flushNow(turn, rec);
+            await this.host.commitNow(turn, rec);
           }
         },
       });
@@ -133,7 +133,16 @@ export class Integrator {
       // they were where they could not be. A file moved is not deleted (renames).
       const deleting = head ? (await this.host.git.changes(head, outcome.commit, { renames: true }).catch(() => [])).filter((c) => c.old && !c.new).map((c) => c.path) : [];
       const aside = deleting.length ? await this.port.keepAside(deleting) : null;
+      // Files git ignores here, at a name what comes adds (0832): put away as what another device deletes is, never
+      // written over (git's checkout writes over them, and fastForward now refuses to). Put away whether or not the
+      // files are updated: taken out of the folder, they are kept so.
+      const ignored = head ? await this.ignoredInTheWay(head, outcome.commit) : [];
+      const ignoredAside = ignored.length ? await this.port.keepAside(ignored, { why: 'ignored here, in the way of a file of that name' }) : null;
+      for (const p of ignoredAside?.paths ?? []) await rm(this.host.resolvePath(p), { force: true });
+      const putIgnoredAway = () => ignoredAside?.done({ by: [], files: 0, from: head ?? '' }).catch((e) => this.host.log(`could not put away files ignored here: ${(e as Error).message}`));
       const r = await this.host.git.fastForward(outcome.commit);
+      await putIgnoredAway();
+      if (ignoredAside) this.host.log(`${ignoredAside.paths.join(', ')}, ignored here, had the name of a file that came: put away, the file that came in its place`);
       if (!r.ok) {
         await aside?.drop();
         throw new Error(`Could not update the files to ${outcome.commit.slice(0, 7)}: ${r.said}`);
@@ -151,7 +160,7 @@ export class Integrator {
       }
       for (const rec of kept) this.host.commitSoon(rec.room);
       this.host.log(`${outcome.kind === 'merge' ? 'merged' : 'moved to'} ${outcome.commit.slice(0, 7)}${outcome.conflicts.length ? ` (conflicts kept in ${outcome.conflicts.map((c) => c.path).join(', ')})` : ''}`);
-      await this.host.checkAll();
+      await this.host.checkAll(turn);
       // The rooms this device leads hold the commit now: the others in their sessions build on it.
       for (const rec of here) {
         if (members.includes(rec) || this.port.rooms().get(rec.key) !== rec) continue;
@@ -177,6 +186,18 @@ export class Integrator {
       this.host.filesChanged(diff?.length ? diff : null, { rooms: true });
     }
     return outcome;
+  }
+
+  /** Files here that git ignores at names `next` adds to `head` (each a plain file: what git's checkout would write over). */
+  private async ignoredInTheWay(head: string, next: string): Promise<string[]> {
+    const adding = (await this.host.git.changes(head, next).catch(() => [])).filter((c) => c.new && !c.old).map((c) => c.path);
+    const there: string[] = [];
+    for (const p of adding) {
+      // Not there only where there is no such file (0832): one that could not be looked at stops the change.
+      const st = await lstat(this.host.resolvePath(p, { link: 'self' })).catch((e) => absent(e, null));
+      if (st?.isFile()) there.push(p);
+    }
+    return this.host.git.ignoredOf(there);
   }
 
   /**
@@ -231,7 +252,7 @@ export class Integrator {
    * and how many conflicts their merges kept, for the app to say in words.
    */
   async syncNow(): Promise<{ ok: boolean; message: string; head?: string | null; brought?: number; conflicts?: number }> {
-    await this.host.serial(() => this.host.commitAll());
+    await this.host.serial((turn) => this.host.commitAll(turn));
     const before = await this.host.git.head();
     const said: string[] = [];
     let ok = true;
@@ -282,6 +303,6 @@ export class Integrator {
     // The folders they left, where now empty (git keeps no folders: nothing to commit).
     for (const dir of new Set(moves.map(([from]) => dirname(this.host.resolvePath(from))))) await rmdir(dir).catch(() => undefined);
     const { changed: rewritten } = await this.host.rewriteReferences(turn, moves);
-    await this.host.commitPaths([...moves.flat(), ...rewritten], moves.length === 1 ? `Move ${moves[0]![0]} with its document` : `Move ${moves.length} files with their documents`);
+    await this.host.commitPaths(turn, [...moves.flat(), ...rewritten], moves.length === 1 ? `Move ${moves[0]![0]} with its document` : `Move ${moves.length} files with their documents`);
   }
 }

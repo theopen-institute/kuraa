@@ -30,7 +30,7 @@ import { randomBytes } from './base/crypto.js';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { readIfThereSync, writeAtomic } from './base/files.js';
+import { readIfThereSync, writeAtomic, isThereFollowing } from './base/files.js';
 import { readPerson } from './peers/person.js';
 import { keepRevoked, revokedFile, type Revoked } from './peers/revoked.js';
 import { readEvent, type KeyEvent } from './peers/kel.js';
@@ -221,7 +221,7 @@ export class DevicePeople {
         const theirs = DevicePeople.dataOf(base, p.folder);
         await mkdir(theirs, { recursive: true });
         for (const name of DATA_MOVED) if (await moveIn(join(base, name), join(theirs, name))) moved.push([join(base, name), join(theirs, name)]);
-        for (const name of DATA_COPIED) if (existsSync(join(base, name)) && !existsSync(join(theirs, name))) await copyFile(join(base, name), join(theirs, name));
+        for (const name of DATA_COPIED) if (isThereFollowing(join(base, name)) && !isThereFollowing(join(theirs, name))) await copyFile(join(base, name), join(theirs, name));
       }
     } catch (e) {
       // Begun now: undone, the list as it was. Gone on with from a start before: left as it is, to go on at the next.
@@ -291,6 +291,7 @@ export class DevicePeople {
     const p = r.people.find((x) => x.folder === folder);
     if (!p) throw new Error('No one by that folder is kept on this device');
     if (folder === r.signedIn || r.also?.includes(folder)) throw new Error('They are signed in already');
+    // eslint-disable-next-line kuraa/read-not-absent -- refused: nothing changed
     if (p.away || !existsSync(this.personFileOf(folder))) throw new Error('Only someone whose keys are on this device signs in beside others: they sign in again first');
     r.also = [...(r.also ?? []), folder];
     await this.write(r);
@@ -357,7 +358,7 @@ export class DevicePeople {
 
   /** Whether a person's folder is someone's: an identity in it, or kept for someone whose keys were deleted. */
   private holds(folder: string, r = this.read()): boolean {
-    return existsSync(this.personFileOf(folder)) || !!r.people.find((p) => p.folder === folder)?.away;
+    return isThereFollowing(this.personFileOf(folder)) || !!r.people.find((p) => p.folder === folder)?.away;
   }
 
   /** Someone whose keys were deleted, as kept for them; none where their keys are here (or they are not kept). */
@@ -479,7 +480,7 @@ export class DevicePeople {
 
 /** `from` moved to `to` (the same disk: renamed), where it is and nothing is there yet; else left. Whether it was. */
 async function moveIn(from: string, to: string): Promise<boolean> {
-  if (!existsSync(from) || existsSync(to)) return false;
+  if (!isThereFollowing(from) || isThereFollowing(to)) return false;
   await rename(from, to);
   return true;
 }

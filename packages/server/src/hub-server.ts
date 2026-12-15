@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join, resolve } from 'node:path';
-import { JOINING_MARK, dispatch, gitInUse, readWorkspaceName, repositoryAt, send, sharedWorkspace, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole } from '@kuraa-writer/host';
+import { JOINING_MARK, dispatch, gitInUse, readWorkspaceName, repositoryAt, send, sharedWorkspace, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole, isThereFollowing } from '@kuraa-writer/host';
 import pLimit from 'p-limit';
 
 export interface ServerPartOptions {
@@ -131,6 +131,7 @@ export class ServerPart implements ServerRole {
         await this.setAside(dir, name, 'a copy of a workspace held here already, not on the list');
         continue;
       }
+      // eslint-disable-next-line kuraa/read-not-absent -- not taken up: set aside as any folder not on the list, nothing deleted
       if (workspace && existsSync(join(dir, '.git', 'kuraa', 'joined-link')) && /^[a-z0-9-]+$/.test(name) && (await sharedWorkspace(dir).catch(() => false))) {
         await this.hub.add({ id: name, name: (await readWorkspaceName(dir)) ?? 'Shared workspace', dir, added: new Date().toISOString() });
         this.hub.log(`[${name}] a workspace joined, not on the list: taken up`);
@@ -192,6 +193,7 @@ export class ServerPart implements ServerRole {
     const gitDir = join(dir, '.git');
     const gone: string[] = [];
     for (const f of ['index.lock', 'config.lock', 'HEAD.lock', 'ORIG_HEAD.lock', 'packed-refs.lock', 'shallow.lock']) {
+      // eslint-disable-next-line kuraa/read-not-absent -- fewer stale locks cleared
       if (existsSync(join(gitDir, f))) gone.push(join(gitDir, f));
     }
     const walk = async (d: string): Promise<void> => {
@@ -309,7 +311,7 @@ export class ServerPart implements ServerRole {
   private async workspaceOf(e: HubEntry): Promise<string | null> {
     const open = this.hub.peersOf(e.id)?.node.ws.id;
     if (open) return open;
-    return existsSync(e.dir) ? ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? null) : null;
+    return isThereFollowing(e.dir) ? ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? null) : null;
   }
 
   /**
@@ -443,7 +445,8 @@ export class ServerPart implements ServerRole {
   /**
    * A second copy of a workspace (0783): one not in it, and not opening, where another copy on the list is in it, let
    * go of, its folder deleted. The one in it holds all the other could; listed beside it, the two read as one workspace
-   * twice, the one not in it waiting on nothing.
+   * twice, the one not in it waiting on nothing. Never one that could not open (0832): what it holds was not read, so
+   * not known to be in the other; it stays, said with why, for its owner to let go of.
    */
   private async secondCopies(): Promise<void> {
     const listed = await this.listing();
@@ -451,7 +454,7 @@ export class ServerPart implements ServerRole {
     const inIt = new Set(listed.filter((w) => w.in).map((w) => ids.get(w.id)).filter((x): x is string => !!x));
     for (const w of listed) {
       const workspace = ids.get(w.id);
-      if (w.in || w.out || w.opening || !workspace || !inIt.has(workspace)) continue;
+      if (w.in || w.out || w.opening || w.error || !workspace || !inIt.has(workspace)) continue;
       await this.hub.remove(w.id);
       await rm(w.path, { recursive: true, force: true, maxRetries: 5 }).catch((err: Error) => this.hub.log(`[${w.id}] could not delete its folder: ${err.message}`));
       this.hub.log(`[${w.id}] a second copy of ${w.name}, not in it, beside the one that is: let go of, its folder deleted`);

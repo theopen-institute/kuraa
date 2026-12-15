@@ -18,7 +18,7 @@
 // What it hands to the git program, where the computer has it (`program`), and says it cannot do (NotHere)
 // where not: serving git itself by its protocol (`/git`, http-backend: servers' own, 0248).
 import { type Zippable, zipSync } from 'fflate';
-import { existsSync, lstatSync, statSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, openSync, readSync, statSync } from 'node:fs';
 import { chmod, mkdir, realpath, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
@@ -31,8 +31,8 @@ import {
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './base/crypto.js';
-import { absent, readIfThere, writeAtomic } from './base/files.js';
-import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
+import { absent, readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
+import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn, packsWithoutIndex } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
@@ -505,6 +505,10 @@ export class LibgitRepository implements Repository {
     const repo = await this.repo();
     const tx = repo.transaction();
     try {
+      // A ref never names what is not here (0832): setRef's createReference asks this of libgit2; a transaction's
+      // setTarget does not.
+      const gone = await this.missing(updates.flatMap((u) => (u.oid ? [u.oid] : [])));
+      if (gone.length) throw new Error(`${gone.join(', ')} not in this history`);
       const named = await Promise.all(updates.map(async (u) => ({ ...u, ref: await this.refName(u.name) })));
       for (const u of named) tx.lockRef(u.ref);
       // Each as expected, now that nothing else may change it.
@@ -1037,9 +1041,25 @@ export class LibgitRepository implements Repository {
     const a = from ? await this.treeAt(from) : null;
     const b = await this.treeAt(to);
     if ((from && !a) || !b) throw new Error(`git has no tree at ${!b ? to : from}`);
-    const out: Change[] = [];
-    await this.diff(a, b, '', out);
+    const out = await this.treeChanges(a, b);
     return o.renames ? this.withRenames(a, b, out) : out;
+  }
+
+  /**
+   * What differs between two trees, file by file, in the trees' order (as diff-tree -r says it): libgit2's diff of
+   * them, in its own code (0834: es-git's `diffTreeEntries`, Kuraa's addition), which reads only trees, makes no
+   * object of es-git's, and gives each side's mode as its tree stores it.
+   */
+  private async treeChanges(a: string | null, b: string): Promise<Change[]> {
+    const repo = await this.repo();
+    // TRANSITION(0834, until 0.34): a libgit2 pinned before 0834 has no diffTreeEntries: the trees read here, as before.
+    if (typeof repo.diffTreeEntries !== 'function') {
+      const out: Change[] = [];
+      await this.diff(a, b, '', out);
+      return out;
+    }
+    const side = (s: { mode: string; id: string } | null | undefined) => (s ? { mode: s.mode, oid: s.id } : null);
+    return repo.diffTreeEntries(a, b).map((e) => ({ path: e.path, old: side(e.old), new: side(e.new) }));
   }
 
   /**
@@ -1075,7 +1095,7 @@ export class LibgitRepository implements Repository {
     return out;
   }
 
-  /** What differs between two trees, file by file, in the trees' order (as diff-tree -r says it). */
+  /** What differs between two trees, file by file, in the trees' order (as diff-tree -r says it), each tree read here. */
   private async diff(a: string | null, b: string | null, prefix: string, out: Change[]): Promise<void> {
     if (a === b) return;
     const keyed = (entries: Raw[]) => new Map(entries.map((e) => [sortKey(e.name, e.mode).toString('latin1'), e]));
@@ -1213,6 +1233,12 @@ export class LibgitRepository implements Repository {
     const listed = statusList(repo, { ...UNTRACKED, ...limitedTo(o.paths), updateIndex: !o.quiet });
     const wanted = o.paths ? within(o.paths) : () => true;
     return listed.filter(({ path }) => wanted(path)).map(({ path, status }) => ({ code: porcelain(status), path }));
+  }
+
+  async ignoredOf(paths: string[]): Promise<string[]> {
+    if (!paths.length) return [];
+    const repo = await this.worktreeRepo();
+    return paths.filter((p) => repo.isPathIgnored(p));
   }
 
   async stage(paths: string[]): Promise<void> {
@@ -1388,9 +1414,10 @@ export class LibgitRepository implements Repository {
     const commit = await this.commitAt(start);
     if (!commit) throw new Error(`git has no commit at ${start}`);
     const { repo } = await this.index();
-    // As `git checkout -B`: the files first (refused where they would overwrite a change here), then the branch.
+    // As `git checkout -B`: the files first (refused where they would overwrite a change here, or a file git ignores:
+    // 0832), then the branch.
     await this.allToWrite(commit);
-    this.locked(() => repo.checkoutTree(repo.findObject(commit)!, { safe: true }));
+    this.locked(() => repo.checkoutTree(repo.findObject(commit)!, { safe: true, overwriteIgnored: false }));
     await this.setRef(`refs/heads/${branch}`, commit, { reason: `branch: Reset to ${start}` });
     repo.setHead(`refs/heads/${branch}`);
   }
@@ -1403,9 +1430,10 @@ export class LibgitRepository implements Repository {
     if (head && !(await this.isAncestor(head, target))) return { ok: false, said: 'fatal: Not possible to fast-forward, aborting.' };
     const { repo } = await this.index();
     try {
-      // The files as the commit has them, refused (nothing changed) where that would overwrite a change here.
+      // The files as the commit has them, refused (nothing changed) where that would overwrite a change here, or a file
+      // git ignores (0832: git's own checkout writes over one; its caller puts it away first, integrate).
       await this.allToWrite(target);
-      this.locked(() => repo.checkoutTree(repo.findObject(target)!, { safe: true }));
+      this.locked(() => repo.checkoutTree(repo.findObject(target)!, { safe: true, overwriteIgnored: false }));
     } catch (e) {
       return { ok: false, said: (e as Error).message };
     }
@@ -1552,7 +1580,9 @@ export class LibgitRepository implements Repository {
     // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256),
     // nor where this device let go of past versions (0756: git's repack stops at the first it lacks).
     await this.boundPacks();
-    if (this.program && !existsSync(letGoFile(await this.gitDir()))) {
+    // A pack whose index was lost, indexed again (0832): read from now on.
+    if (packsWithoutIndex(join(await this.gitDir(), 'objects'), (await this.packing()).index)) this.reopen();
+    if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) {
       // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).
       const gone = await this.program.tidy();
       if (gone) this.reopen();
@@ -1588,10 +1618,24 @@ export class LibgitRepository implements Repository {
    * Housekeeping's pack made of objects (0256), written with its index straight into the pack folder, as it is made:
    * never whole in memory (a folder of recordings packed was gigabytes in one buffer). Its name, by its writer.
    */
-  private async packing(): Promise<{ write(ids: string[]): string | null }> {
+  private async packing(): Promise<{ write(ids: string[]): string | null; index(packFile: string): boolean }> {
     const repo = await this.repo();
     const folder = join(await this.gitDir(), 'objects', 'pack');
     return {
+      // A pack whose index was lost (0832): read through libgit2's indexer, as a fetched one is, a piece at a time, so
+      // its index is written beside it (the same name: a pack is named by what it holds). Thrown where one is damaged.
+      index: (packFile) => {
+        const writer = this.odbOf(repo).packwriter();
+        const fd = openSync(packFile, 'r');
+        try {
+          const piece = Buffer.alloc(8 * 1024 * 1024);
+          for (let n; (n = readSync(fd, piece, 0, piece.length, null)) > 0;) writer.append(Buffer.from(piece.subarray(0, n)));
+        } finally {
+          closeSync(fd);
+        }
+        writer.commit();
+        return true;
+      },
       write: (ids) => {
         const builder = repo.packBuilder();
         for (const id of ids) {
@@ -1654,34 +1698,40 @@ export class LibgitRepository implements Repository {
     }
     const r = await this.fetchUnchecked(remote, refspecs, o);
     if (!into.length) return r;
-    const checked = await this.checkFetched(remote, into, before, r);
-    await rm(note, { force: true });
+    const { checked, putBack } = await this.checkFetched(remote, into, before, r);
+    // Kept where its refs could not be put back (0832): the next fetch checks from where this one began, not from refs
+    // that reach what was refused.
+    if (putBack) await rm(note, { force: true });
     return checked;
   }
 
-  /** What a fetch brought checked (fetch), from the refs it began with: put back where it is not sound. */
-  private async checkFetched(remote: string, into: string[], before: { name: string; oid: string }[], r: NetworkResult): Promise<NetworkResult> {
+  /**
+   * What a fetch brought checked (fetch), from the refs it began with: put back where it is not sound. Whether its refs
+   * are as they should be now (`putBack`: sound, or put back), so that what it began from need be noted no longer.
+   */
+  private async checkFetched(remote: string, into: string[], before: { name: string; oid: string }[], r: NetworkResult): Promise<{ checked: NetworkResult; putBack: boolean }> {
     const after = await this.refs(...into);
     const was = new Map(before.map((x) => [x.name, x.oid]));
     // A fetch that failed may have set some of its refs before it did: checked all the same.
     const tips = [...new Set(after.filter((x) => was.get(x.name) !== x.oid).map((x) => x.oid))];
-    if (!tips.length) return r;
+    if (!tips.length) return { checked: r, putBack: true };
     const problem = await checkReached(this, tips, before.map((x) => x.oid), { blobs: unaccountedFor(await this.gitDir()) })
       .catch((e: Error) => e.message);
-    if (!problem) return r;
+    if (!problem) return { checked: r, putBack: true };
     const now = new Map(after.map((x) => [x.name, x.oid]));
-    await this.setRefs([
+    const putBack = await this.setRefs([
       ...after.filter((x) => was.get(x.name) !== x.oid).map((x) => ({ name: x.name, oid: was.get(x.name) ?? null })),
       ...before.filter((x) => !now.has(x.name)).map((x) => ({ name: x.name, oid: x.oid })),
     ], { mayFail: true });
-    return { ok: false, out: r.out, said: `refused what ${remote} sent: ${problem}` };
+    const said = `refused what ${remote} sent: ${problem}${putBack ? '' : ' (its refs not yet put back: put back at the next fetch)'}`;
+    return { checked: { ok: false, out: r.out, said }, putBack };
   }
 
   private async fetchUnchecked(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean }): Promise<NetworkResult> {
     // Git's own where there is a git program: the person's credential helpers and SSH settings (0248). Its housekeeping
     // not started by the fetch where this device let go of past versions (0756): git's repack stops at the first it
     // lacks, and would fail at every fetch (Kuraa's own does it here: tidy).
-    if (this.program) return this.program.fetch(remote, refspecs, { ...o, autoGc: !existsSync(letGoFile(await this.gitDir())) });
+    if (this.program) return this.program.fetch(remote, refspecs, { ...o, autoGc: !isThereFollowing(letGoFile(await this.gitDir())) });
     const repo = await this.repo();
     const r = repo.getRemote(remote);
     const outOfBounds = await this.unconfined(remote, r.url(), o);
@@ -2010,7 +2060,9 @@ export function credentialFor(url: string, login?: Login, confined = false): Cre
   if (!ssh || /^[a-z]:[\\/]/i.test(url)) return undefined;
   const username = ssh[1] ?? 'git';
   if (process.env.SSH_AUTH_SOCK) return { type: 'SSHKeyFromAgent', username };
+  // eslint-disable-next-line kuraa/read-not-absent -- a key looked for: none offered
   const key = ['id_ed25519', 'id_ecdsa', 'id_rsa'].map((k) => join(homedir(), '.ssh', k)).find((k) => existsSync(k));
+  // eslint-disable-next-line kuraa/read-not-absent -- its public half looked for: none offered
   return key ? { type: 'SSHKeyFromPath', username, privateKeyPath: key, ...(existsSync(`${key}.pub`) ? { publicKeyPath: `${key}.pub` } : {}) } : undefined;
 }
 

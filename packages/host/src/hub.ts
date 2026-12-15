@@ -40,7 +40,7 @@ import { HttpError } from './base/errors.js';
 import { repositoryAt } from './repositoryAt.js';
 import { forgetDeviceKey } from './storedKeys.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
-import { keepToOwner, reservedName, writeAtomic } from './base/files.js';
+import { keepToOwner, reservedName, writeAtomic, isThereFollowing } from './base/files.js';
 import { serialQueue } from './base/serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
 import { redeemed } from './pairing-routes.js';
@@ -694,7 +694,7 @@ export class Hub implements HubServed, HubParts {
   async saveAll(): Promise<void> {
     await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
       try {
-        await h.host.serial(() => h.host.commitAll());
+        await h.host.serial((turn) => h.host.commitAll(turn));
       } catch (e) {
         this.log(`[${id}] could not save everything: ${(e as Error).message}`);
       }
@@ -869,7 +869,7 @@ export class Hub implements HubServed, HubParts {
       // No host started once the hub closes (0613 M7): close() closes those it has, and none after; a joined node let go of.
       if (this.closing) throw new Error(CLOSING);
       if (this.newerData) throw this.newerData;
-      if (!init && !existsSync(e.dir) && !(await this.places.foundByBookmark(e))) throw new Error(`${GONE}: ${e.dir}`);
+      if (!init && !isThereFollowing(e.dir) && !(await this.places.foundByBookmark(e))) throw new Error(`${GONE}: ${e.dir}`);
       steps.begin('finding its history');
       if (!init) await this.places.repositoryChecked(e);
       await this.places.claimFolder(e.dir);
@@ -1008,7 +1008,7 @@ export class Hub implements HubServed, HubParts {
   private async readOwnIds(): Promise<void> {
     await Promise.all(this.table.entries().map(async (e) => {
       const open = this.hosts.get(e.id)?.host.peers?.node.ws.id;
-      const id = open ?? (existsSync(e.dir) ? await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null);
+      const id = open ?? (isThereFollowing(e.dir) ? await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null);
       this.table.noteOwnId(e.id, id);
     }));
   }
@@ -1022,7 +1022,7 @@ export class Hub implements HubServed, HubParts {
   private freeId(name: string): string {
     const base = slugOf(name);
     let id = base;
-    for (let i = 2; this.table.get(id) || this.joining.reserved.has(id) || existsSync(join(this.root, id)); i++) id = `${base}-${i}`;
+    for (let i = 2; this.table.get(id) || this.joining.reserved.has(id) || isThereFollowing(join(this.root, id)); i++) id = `${base}-${i}`;
     return id;
   }
 
@@ -1289,7 +1289,7 @@ export class Hub implements HubServed, HubParts {
       void this.here.tell({ kind: 'removed', workspace: id });
       // Its folder gone (deleted, or moved where it was not found): its history beside it, the last of it here, put
       // away as a folder is (the Trash, else kept thirty days), never left in .kuraa/repositories for no one (0700).
-      if (!existsSync(e.dir) && e.repository && existsSync(e.repository)) {
+      if (!isThereFollowing(e.dir) && e.repository && isThereFollowing(e.repository)) {
         const went = await putAway(e.repository, { trash: this.platform.get('trash'), kept: keptFolderOf(this.registry), log: (m) => this.log(m) }).catch((err: Error) => {
           this.log(`[${e.id}] its history stays in ${e.repository}: ${err.message}`);
           return null;
@@ -1371,6 +1371,7 @@ export class Hub implements HubServed, HubParts {
   private async deletedElsewhere(workspace: string): Promise<void> {
     await this.opened();
     for (const e of [...this.table.entries()]) {
+      // eslint-disable-next-line kuraa/read-not-absent -- passed over: nothing put away for it
       if (!existsSync(e.dir) || (await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) !== workspace) continue;
       if (this.hosts.has(e.id)) {
         const why = await this.whyNotDelete(e.id).catch((err: Error) => err.message);

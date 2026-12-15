@@ -211,8 +211,11 @@ export function withStatus<T>(status: number, value: T): WithStatus<T> {
 type ShapeOf<D, K extends 'query' | 'body' | 'reply'> = D extends { readonly [P in K]?: infer S } ? S : never;
 /** What a core route's query, body or reply is, as its definition says (its wire type); never for bytes. */
 type WireOf<S> = S extends Bytes ? never : S extends StandardSchemaV1 ? StandardSchemaV1.InferInput<S> : never;
-/** A schema of the host's, for what a route is sent: it takes what the definition says is sent, or says what it does not. */
-type Taking<S extends z.ZodType, T> = [T] extends [never] ? { 'the route says it is sent none': never } : [T] extends [z.input<S>] ? unknown : { 'the route says it is sent what this does not take': T };
+/**
+ * A schema of the host's, for what a route is sent: it takes what the definition says is sent, or says what it does not.
+ * Each field as its type; whether one may be left out is the schema's to say (one it catches may be: input.ts).
+ */
+type Taking<S extends z.ZodType, T> = [T] extends [never] ? { 'the route says it is sent none': never } : [T] extends [Partial<z.input<S>>] ? unknown : { 'the route says it is sent what this does not take': T; 'it takes': z.input<S> };
 
 /** What a core route's handler gives back: its reply, sent (200), or with a status (withStatus); or SENT. */
 export type CoreAnswer<D> = WireOf<ShapeOf<D, 'reply'>> | WithStatus<WireOf<ShapeOf<D, 'reply'>>> | typeof SENT;
@@ -225,7 +228,8 @@ export type CoreAnswer<D> = WireOf<ShapeOf<D, 'reply'>> | WithStatus<WireOf<Shap
 export interface Served<H, D extends CoreRoute> extends Omit<Context<H>, 'params'> {
   params: ParamsOf<D['path']>;
   query<S extends z.ZodType>(schema: S & Taking<S, WireOf<ShapeOf<D, 'query'>>>): z.output<S>;
-  body<S extends z.ZodType>(schema: S & Taking<S, WireOf<ShapeOf<D, 'body'>>>): Promise<z.output<S>>;
+  /** None sent (a body the definition says may be left out) is read as {}. */
+  body<S extends z.ZodType>(schema: S & Taking<S, Exclude<WireOf<ShapeOf<D, 'body'>>, undefined>>): Promise<z.output<S>>;
 }
 
 /**
@@ -295,12 +299,18 @@ export interface DispatchOptions<C extends Asked = Asked, G = never> {
   none?: string;
   /** Whether a request a second or more in the answering is said, as the queue says what held it (serial.ts). */
   slow?: boolean;
+  /**
+   * What a route (or a gate) threw, answered in the table's own words (a server's sign-in page: its refusals each as it
+   * says, anything else as that page says something went wrong); none given, as its kind says (sendError).
+   */
+  error?(err: unknown, c: Omit<C, 'params'>): void;
 }
 
 /**
  * A request answered by a table of routes (0831 R4), the one way every table answers: its route found and run, and
  * what it threw answered as its kind says (sendError). Whether a route took it: false only where none did and the
- * table was given no words for that (`none`), for the caller to go on.
+ * table was given no words for that (`none`), for the caller to go on. A table with refusals of its own answers them
+ * itself (`error`).
  */
 export async function dispatch<C extends Asked, G = never>(routes: readonly RouteIn<C, G>[], c: Omit<C, 'params'>, o: DispatchOptions<NoInfer<C>, NoInfer<G>>): Promise<boolean> {
   const { req, res, url } = c;
@@ -322,7 +332,8 @@ export async function dispatch<C extends Asked, G = never>(routes: readonly Rout
     const took = Date.now() - started;
     if (o.slow && took >= SLOW_MS) o.log(`slow: ${req.method} ${url.pathname} took ${took} ms`);
   } catch (err) {
-    sendError(res, err, o.log);
+    if (o.error) o.error(err, c);
+    else sendError(res, err, o.log);
   }
   return true;
 }

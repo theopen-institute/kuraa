@@ -19,8 +19,8 @@ export interface FollowGitPort {
   rooms(): RoomTable;
   relay(): Relay;
   broadcast(rec: RoomRecord, message: RoomMessage): void;
-  checkOutside(rec: RoomRecord): Promise<void>;
-  ensureRecord(path: string): Promise<RoomRecord>;
+  checkOutside(turn: Turn, rec: RoomRecord): Promise<void>;
+  ensureRecord(turn: Turn, path: string): Promise<RoomRecord>;
   /** Commit files of a space as the folder has them onto a branch's history of it (Committer.commitSpaceOn). */
   commitSpaceOn(id: string, branch: string, paths: string[], message: string): Promise<string | null>;
 }
@@ -64,7 +64,7 @@ export class FollowGit {
    * workspace, and when saving starts again there or another branch is checked out; not while saving is paused, nor
    * where this host's person may not change the file. One commit of its own, the same bytes from any device.
    */
-  async ensureFormat(_turn: Turn): Promise<void> {
+  async ensureFormat(turn: Turn): Promise<void> {
     if (pausedBecause(this.gitState)) return;
     // Not in a copy whose history has not come yet (0757: a server device's of a sealed workspace, from the sealed
     // packs): a commit of its own would be a root apart from the workspace's, merged with it as it comes. The history
@@ -87,7 +87,7 @@ export class FollowGit {
     try {
       await mkdir(dirname(this.host.resolvePath(FORMAT_FILE)), { recursive: true });
       await writeAtomic(this.host.resolvePath(FORMAT_FILE), formatText([...has, ...want], was));
-      await this.host.commitPaths([FORMAT_FILE], `Say what a Kuraa must know to change this workspace: ${want.filter((n) => !has.includes(n)).join(', ')}`);
+      await this.host.commitPaths(turn, [FORMAT_FILE], `Say what a Kuraa must know to change this workspace: ${want.filter((n) => !has.includes(n)).join(', ')}`);
     } catch (e) {
       this.host.log(`could not write ${FORMAT_FILE}: ${(e as Error).message}`);
     }
@@ -167,8 +167,8 @@ export class FollowGit {
         if (rec.branch !== st.branch) continue;
         rec.basedOn(head);
         try {
-          await this.port.checkOutside(rec);
-          await this.host.flushNow(rec);
+          await this.port.checkOutside(turn, rec);
+          await this.host.flushNow(turn, rec);
           if (rec.uncommitted) this.host.commitSoon(rec.room);
         } catch (e) {
           this.host.log(`could not bring ${rec.path} up to date: ${e}`);
@@ -363,20 +363,20 @@ export class FollowGit {
    * holds the other branch), and whoever has a file open moves to the new
    * branch's room for it.
    */
-  private async branchMoved(_turn: Turn, from: string, to: string): Promise<void> {
+  private async branchMoved(turn: Turn, from: string, to: string): Promise<void> {
     this.host.log(`the branch checked out changed from ${from} to ${to}`);
     const at = new Date().toISOString();
     for (const rec of [...this.port.rooms().values()]) {
       if (rec.branch === to) {
         // Back on a branch whose rooms are still here: the files may have moved on meanwhile.
-        await this.port.checkOutside(rec).catch((e) => this.host.log(`could not bring ${rec.path} up to date: ${e}`));
+        await this.port.checkOutside(turn, rec).catch((e) => this.host.log(`could not bring ${rec.path} up to date: ${e}`));
         continue;
       }
-      if (rec.dirty || rec.uncommitted) await this.host.commitNow(rec).catch(() => undefined); // failures are retried, and said
+      if (rec.dirty || rec.uncommitted) await this.host.commitNow(turn, rec).catch(() => undefined); // failures are retried, and said
       if (!this.port.relay().isOpen(rec.room)) continue;
       let next: RoomRecord | null = null;
       try {
-        next = await this.port.ensureRecord(rec.path);
+        next = await this.port.ensureRecord(turn, rec.path);
       } catch {
         // Not on the new branch (or not openable there): the room stays, its edits on its own branch.
       }

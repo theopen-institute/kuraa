@@ -7,14 +7,37 @@
 // Not proper-lockfile: its lock is held by touching it every few seconds, and one not touched within its limit is
 // taken; a laptop asleep, or a phone's app put away, would lose it on waking. And it takes a stale one away and makes
 // its own in two steps, so two taking over at once can each take the other's away (the race takeLock closes).
+import { readFileSync } from 'node:fs';
 import { link, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { uptime } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from './base/crypto.js';
+import { runProgramSync } from './programs.js';
 
 /** When this computer started, in ms since 1970 (to a second or so: it is said by its uptime). */
 export function bootedAt(): number {
   return Math.round((Date.now() - uptime() * 1000) / 1000) * 1000;
+}
+
+let theBoot: string | null | undefined;
+
+/**
+ * This start of the computer, as its kernel names it, where it does (0832): Linux's and Android's boot_id, macOS's
+ * boot session. Unlike bootedAt, the same however the clock is set meanwhile. Null where there is none to read
+ * (Windows, a phone's app): there the start's time alone says.
+ */
+export function bootId(): string | null {
+  if (theBoot !== undefined) return theBoot;
+  theBoot = null;
+  try {
+    if (process.platform === 'linux' || process.platform === 'android') theBoot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim() || null;
+    else if (process.platform === 'darwin') theBoot = runProgramSync('sysctl', ['-n', 'kern.bootsessionuuid'], { timeout: 2000 }).trim() || null;
+    // eslint-disable-next-line kuraa/read-not-absent -- none read: the start's time alone says, as before
+  } catch {
+    // None to read: the start's time says, as it did.
+  }
+  if (theBoot && !/^[\w-]+$/.test(theBoot)) theBoot = null;
+  return theBoot;
 }
 
 /** Whether a process is running (one that has gone: no). */
@@ -33,19 +56,28 @@ const SAME_BOOT_MS = 120_000;
 /**
  * The process a lock's text names, where it holds it still: another process, running, since this computer last
  * started. Else 0: a lock with no start in it was written by a Kuraa long gone (before 0121, or your settings' store
- * before 0497).
+ * before 0497). The start told by the kernel's name for it where the lock and this computer both have one (0832): a
+ * clock set an hour on meanwhile (by hand, or set right at last) never makes a running holder's lock look left from a
+ * start before; by when it began, as before, where either has none.
  */
 export function lockHolder(text: string): number {
-  const [pidText, bootText] = text.trim().split(/\s+/);
+  const [pidText, bootText, bootName] = text.trim().split(/\s+/);
   const pid = Number(pidText);
   if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) return 0;
-  if (!bootText || Math.abs(Number(bootText) - bootedAt()) >= SAME_BOOT_MS) return 0;
+  const here = bootId();
+  if (bootName && here) {
+    if (bootName !== here) return 0;
+  } else if (!bootText || Math.abs(Number(bootText) - bootedAt()) >= SAME_BOOT_MS) return 0;
   return processAlive(pid) ? pid : 0;
 }
 
-/** What this process writes in a lock it holds: its number, and when the computer started. */
+/**
+ * What this process writes in a lock it holds: its number, when the computer started, and the kernel's name for that
+ * start where it has one (read by a Kuraa before 0832 as the first two alone).
+ */
 export function lockText(): string {
-  return `${process.pid} ${bootedAt()}\n`;
+  const id = bootId();
+  return `${process.pid} ${bootedAt()}${id ? ` ${id}` : ''}\n`;
 }
 
 /**

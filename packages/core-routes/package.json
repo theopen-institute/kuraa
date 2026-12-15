@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
-    "@kuraa-writer/kernel": "workspace:*"
+    "@kuraa-writer/kernel": "workspace:*",
+    "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/run-kit": "workspace:*"
   }
 }

@@ -335,17 +335,17 @@ export class Host implements HostPorts, HostServed {
   private readonly integrator: Integrator = new Integrator(this, {
     mergeTypes: () => this.mergeTypes,
     rooms: () => this.desk.records,
-    checkOutside: (rec) => this.outside.checkOutside(rec),
+    checkOutside: (turn, rec) => this.outside.checkOutside(turn, rec),
     makeWayForOwn: (turn, head, next) => this.spaceMoves.makeWayForOwn(turn, head, next),
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
-    keepAside: (paths) => this.deletedElsewhere.keep(paths),
+    keepAside: (paths, o) => this.deletedElsewhere.keep(paths, o),
     saveUnsaved: (rec) => this.desk.saving.saveUnsaved(rec),
   });
   private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {
     roomAt: (branch, path) => this.desk.records.at(branch, path),
     current: (rec) => this.desk.life.current(rec),
     closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
-    checkOutside: (rec) => this.outside.checkOutside(rec),
+    checkOutside: (turn, rec) => this.outside.checkOutside(turn, rec),
     unmarkWritten: (rec) => this.desk.roomCache.unmarkWritten(rec),
     policyTrailer: () => this.commits.policyTrailer(),
     signRaw: (raw) => this.commits.signRaw(raw),
@@ -360,11 +360,11 @@ export class Host implements HostPorts, HostServed {
     broadcast: (rec, message) => this.broadcast(rec, message),
     widened: (rec) => this.reads.widened(rec),
     saveBeside: (rec, content) => this.outside.saveBeside(rec, content),
-    applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
+    applyOutside: (turn, rec, text, quiet) => this.outside.applyOutside(turn, rec, text, quiet),
     commits: () => this.commits,
     gitState: () => this.following.gitState,
     onBranch: () => this.following.onBranch,
-    setAsideInSpace: (path, space, bytes, by) => this.spaceMoves.setAsideInSpace(path, space, bytes, by),
+    setAsideInSpace: (turn, path, space, bytes, by) => this.spaceMoves.setAsideInSpace(turn, path, space, bytes, by),
     addedBy: (rev, path) => this.spaceMoves.addedBy(rev, path),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
   });
@@ -416,8 +416,8 @@ export class Host implements HostPorts, HostServed {
     rooms: () => this.desk.records,
     relay: () => this.relay,
     broadcast: (rec, message) => this.broadcast(rec, message),
-    checkOutside: (rec) => this.outside.checkOutside(rec),
-    ensureRecord: (path) => this.desk.opener.ensureRecord(path),
+    checkOutside: (turn, rec) => this.outside.checkOutside(turn, rec),
+    ensureRecord: (turn, path) => this.desk.opener.ensureRecord(turn, path),
     commitSpaceOn: (id, branch, paths, message) => this.commits.commitSpaceOn(id, branch, paths, message),
   });
   /** Files changed outside the app that no room holds, committed (outside-files.ts, 0373). */
@@ -440,7 +440,7 @@ export class Host implements HostPorts, HostServed {
     current: (rec) => this.desk.life.current(rec),
     broadcast: (rec, message) => this.broadcast(rec, message),
     roomHere: (path) => this.desk.opener.roomHere(path),
-    folderGone: (rec) => this.desk.closing.folderGone(rec),
+    folderGone: (turn, rec) => this.desk.closing.folderGone(turn, rec),
     movedOutside: (rec) => this.desk.closing.movedOutside(rec),
     closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
@@ -451,7 +451,7 @@ export class Host implements HostPorts, HostServed {
     roomHere: (path) => this.desk.opener.roomHere(path),
     roomAt: (branch, path) => this.desk.records.at(branch, path),
     current: (rec) => this.desk.life.current(rec),
-    applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
+    applyOutside: (turn, rec, text, quiet) => this.outside.applyOutside(turn, rec, text, quiet),
     applyDoc: (rec, doc, text) => this.outside.applyDoc(rec, doc, text),
   });
   private readonly files: FileList = new FileList(this, {
@@ -755,7 +755,7 @@ export class Host implements HostPorts, HostServed {
       broadcast: (path, message) => this.broadcastPath(path, message),
       broadcastAll: (message) => this.broadcastAll(message),
       commit: async (paths, message, by) => {
-        await this.serial(() => this.commitPaths(paths, message, creditFor(by)));
+        await this.serial((turn) => this.commitPaths(turn, paths, message, creditFor(by)));
       },
       log: (m) => this.log(m),
       tools: this.device.tools,
@@ -871,9 +871,11 @@ export class Host implements HostPorts, HostServed {
     if (this.options.listens !== false) this.address = await this.relay.listen();
     // Each edit a room this device writes takes in, on the disk as it comes until the file holds it (0809): begun by an
     // edit (a person's, or another device's), never by the host's own seeding; then every update, the host's too.
+    // While the host closes too (0832): pages stay connected until the relay closes, and what they send then is on the
+    // disk before the journal closes, after it.
     this.relay.onUpdate((room, update, source) => {
       const rec = this.desk.records.named(room);
-      if (!rec || !leads(rec) || this.closed) return;
+      if (!rec || !leads(rec)) return;
       const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit, ...(rec.draft ? { draft: true } : {}) };
       this.desk.roomCache.journal.took(head, update, () => this.relay.diff(room, new Uint8Array()), source.from !== 'host');
     });
@@ -920,7 +922,7 @@ export class Host implements HostPorts, HostServed {
     // Or where a switch of them was cut short (0832), finished.
     if (laidOut !== undefined || (!pausedBecause(this.following.gitState) && (await this.following.switchCutShort()))) await this.serial((turn) => this.following.followSpacesLaidOutFor(turn, laidOut ?? this.following.onBranch));
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
-    await this.serial(() => this.desk.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
+    await this.serial((turn) => this.desk.saving.commitWrittenBefore(turn)).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
     // Edits kept for a file renamed or deleted while no host ran, or on a branch gone (0823): written where they can be
     // found, never left in the room cache for a room no one opens again.
     await this.serial((turn) => this.desk.closing.keepOrphaned(turn)).catch((e) => this.log(`could not keep the edits kept for files no longer there: ${(e as Error).message}`));
@@ -974,13 +976,13 @@ export class Host implements HostPorts, HostServed {
     this.outsideFiles.close();
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
-    await this.serial(async () => {
+    await this.serial(async (turn) => {
       for (const rec of this.desk.records.values()) {
         try {
-          await this.flushNow(rec);
-          await this.commitNow(rec);
+          await this.flushNow(turn, rec);
+          await this.commitNow(turn, rec);
           // This person's own, from a room another device leads (0082).
-          if (!leads(rec)) await this.desk.saving.writeOwn(rec);
+          if (!leads(rec)) await this.desk.saving.writeOwn(turn, rec);
         } catch (e) {
           this.log(`could not save ${rec.path} while stopping (kept for next time): ${(e as Error).message}`);
         }
@@ -1163,8 +1165,8 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Re-check every open room against its file, e.g. after a git operation: each of them, even if one fails. */
-  checkAll(): Promise<void> {
-    return this.outside.checkAll();
+  checkAll(turn: Turn): Promise<void> {
+    return this.outside.checkAll(turn);
   }
 
   /** The folder's watcher, while it watches (outside.ts). */
@@ -1277,7 +1279,7 @@ export class Host implements HostPorts, HostServed {
    * the commit. Anyone in the workspace may (every member has the same say, 0038).
    */
   rename(raw: unknown, by?: PresenceUser): Promise<string> {
-    return this.serial(async () => {
+    return this.serial(async (turn) => {
       let name: string;
       try {
         name = cleanName(raw);
@@ -1287,7 +1289,7 @@ export class Host implements HostPorts, HostServed {
       await this.requireWritable();
       if (name === this.sharedName) return name;
       await writeWorkspaceName(this.dir, name);
-      await this.commitPaths([NAME_FILE], `Rename the workspace to “${name}”`, creditFor(by));
+      await this.commitPaths(turn, [NAME_FILE], `Rename the workspace to “${name}”`, creditFor(by));
       await this.refreshName();
       // Whoever has the workspace open sees the new name (as they do a rename from another device).
       this.filesChanged([NAME_FILE], { rooms: true });
@@ -1301,12 +1303,12 @@ export class Host implements HostPorts, HostServed {
    * it, as whoever makes a workspace does now.
    */
   ensureName(): Promise<void> {
-    return this.serial(async () => {
+    return this.serial(async (turn) => {
       if ((await this.refreshName()) !== null) return;
       await this.requireWritable();
       const name = cleanName(this.options.label ?? this.workspace);
       await writeWorkspaceName(this.dir, name);
-      await this.commitPaths([NAME_FILE], `Name the workspace “${name}”`);
+      await this.commitPaths(turn, [NAME_FILE], `Name the workspace “${name}”`);
       await this.refreshName();
     });
   }
@@ -1627,13 +1629,13 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Stage and commit the given paths. Returns the commit, or null if nothing changed (committer.ts). */
-  commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState } = {}): Promise<string | null> {
-    return this.commits.commitPaths(paths, message, coAuthors, extra, o);
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState } = {}): Promise<string | null> {
+    return this.commits.commitPaths(turn, paths, message, coAuthors, extra, o);
   }
 
-  /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */
-  commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState } = {}): Promise<string | null> {
-    return this.commits.commitIntoSpace(id, paths, message, coAuthors, extra, o);
+  /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. */
+  commitIntoSpace(turn: Turn, id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState } = {}): Promise<string | null> {
+    return this.commits.commitIntoSpace(turn, id, paths, message, coAuthors, extra, o);
   }
 
   /** The branch checked out, or null where none is (its commit checked out alone): committer.ts. */
@@ -1819,8 +1821,8 @@ export class Host implements HostPorts, HostServed {
    * Serialize the room to its file if the text changed, by the device that leads its session (0077): only onto the
    * branch the room is for, and not while git is in the middle of an operation (saving.ts).
    */
-  flushNow(rec: RoomRecord, at?: GitState): Promise<void> {
-    return this.desk.saving.flushNow(rec, at);
+  flushNow(turn: Turn, rec: RoomRecord, at?: GitState): Promise<void> {
+    return this.desk.saving.flushNow(turn, rec, at);
   }
 
   /**
@@ -1829,10 +1831,10 @@ export class Host implements HostPorts, HostServed {
    * '' the whole workspace's (0768: its folder shown in the Finder).
    */
   async writeOpen(path: string): Promise<void> {
-    await this.serial(async () => {
+    await this.serial(async (turn) => {
       for (const rec of this.desk.records.values()) {
         if (path && rec.path !== path && !rec.path.startsWith(`${path}/`)) continue;
-        await this.flushNow(rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));
+        await this.flushNow(turn, rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));
       }
     });
   }
@@ -1843,8 +1845,8 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Commit the room's file, with each contributor since the last commit as co-author. */
-  commitNow(rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
-    return this.desk.saving.commitNow(rec, message, at);
+  commitNow(turn: Turn, rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
+    return this.desk.saving.commitNow(turn, rec, message, at);
   }
 
   /** A document's room, where it is open here, written and committed now: what another workspace imports is its last commit (0415). Not inside serial(). */
@@ -1854,8 +1856,8 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Flush and commit every open room: each of them, even if one fails (the first failure is thrown after). */
-  commitAll(message?: string): Promise<void> {
-    return this.desk.saving.commitAll(message);
+  commitAll(turn: Turn, message?: string): Promise<void> {
+    return this.desk.saving.commitAll(turn, message);
   }
 
   /** Commit a room after a wait (the usual one, or `ms`). */
@@ -1906,7 +1908,7 @@ export class Host implements HostPorts, HostServed {
    * put back; the notice seen.
    */
   putBackDeletedElsewhere(id: string): Promise<string[]> {
-    return this.serial(async () => {
+    return this.serial(async (turn) => {
       const told = this.deletedElsewhere.notices().find((t) => t.id === id);
       if (!told) throw new HttpError(404, 'That deletion is not told of here any more');
       const back: string[] = [];
@@ -1923,8 +1925,8 @@ export class Host implements HostPorts, HostServed {
       }
       if (back.length) {
         const message = `Put back ${back.length === 1 ? back[0] : `${back.length} files`}${told.by.length ? ` ${told.by.join(' and ')} deleted` : ' deleted on another device'}`;
-        if (told.space) await this.commitIntoSpace(told.space, back, message);
-        else await this.commitPaths(back, message, [], [], { told: true });
+        if (told.space) await this.commitIntoSpace(turn, told.space, back, message);
+        else await this.commitPaths(turn, back, message, [], [], { told: true });
         this.filesChanged(back, { rooms: true });
       }
       this.deletedElsewhere.dismiss(id);
@@ -1974,8 +1976,8 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Set fields of a document's header (0096), as its type writes them, open or not. Not committed here. */
-  setHeader(path: string, fields: Record<string, unknown>): Promise<boolean> {
-    return this.edits.setHeader(path, fields);
+  setHeader(turn: Turn, path: string, fields: Record<string, unknown>): Promise<boolean> {
+    return this.edits.setHeader(turn, path, fields);
   }
 
   /** Set fields of a document's header and commit them, credited to `by`, with those asked for meanwhile (0540): its commit. Not inside serial(). */
@@ -1984,8 +1986,8 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Change a file that is there, as setHeader changes a header (0177): its room's edits written first, the room told after. */
-  changeText(path: string, change: (text: string) => string): Promise<boolean> {
-    return this.edits.changeText(path, change);
+  changeText(turn: Turn, path: string, change: (text: string) => string): Promise<boolean> {
+    return this.edits.changeText(turn, path, change);
   }
 
   /** A workspace file changed as this host's person may change it (0196, step 10: WorkspaceContext.edit), and committed. */
@@ -2105,13 +2107,13 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Close a file's room and forget its cache (before a rename or delete): saved first, its people told where it went (room-closing.ts). */
-  dropRoom(path: string, to: string | null = null): Promise<void> {
-    return this.desk.closing.dropRoom(path, to);
+  dropRoom(turn: Turn, path: string, to: string | null = null): Promise<void> {
+    return this.desk.closing.dropRoom(turn, path, to);
   }
 
   /** Close the rooms of every open file under a folder (before the folder moves to `to`, or is deleted). */
-  dropRoomsUnder(folder: string, to: string | null = null): Promise<void> {
-    return this.desk.closing.dropRoomsUnder(folder, to);
+  dropRoomsUnder(turn: Turn, folder: string, to: string | null = null): Promise<void> {
+    return this.desk.closing.dropRoomsUnder(turn, folder, to);
   }
 
   /**
@@ -2142,9 +2144,9 @@ export class Host implements HostPorts, HostServed {
     const rec = await this.desk.opener.roomHere(path);
     // Written and committed (where this device leads the room), so the commit it is rendered from holds it (0081).
     if (rec) {
-      await this.serial(async () => {
-        await this.flushNow(rec);
-        await this.commitNow(rec);
+      await this.serial(async (turn) => {
+        await this.flushNow(turn, rec);
+        await this.commitNow(turn, rec);
       });
     }
   }
@@ -2273,7 +2275,7 @@ export class Host implements HostPorts, HostServed {
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
       replaceFolder: (folder, files, o) => this.replaceFolder(folder, files, o),
-      setHeader: (path, fields) => this.setHeader(path, fields),
+      setHeader: (turn, path, fields) => this.setHeader(turn, path, fields),
       renameFile: async (from, to, o) => (await renameFile(this, from, to, { ...(o.title !== undefined ? { title: o.title } : {}), ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,
       deleteFile: async (path, o) => (await deleteFile(this, path, { ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,
       edit: (path, change, o) => this.editFile(path, change, o),
@@ -2295,8 +2297,8 @@ export class Host implements HostPorts, HostServed {
         await mkdir(dirname(abs), { recursive: true });
         await writeAtomic(abs, text);
       },
-      commitPaths: (paths, message, by) => this.commitPaths(paths, message, by ?? []),
-      commitIntoSpace: (id, paths, message) => this.commitIntoSpace(id, paths, message),
+      commitPaths: (turn, paths, message, by) => this.commitPaths(turn, paths, message, by ?? []),
+      commitIntoSpace: (turn, id, paths, message) => this.commitIntoSpace(turn, id, paths, message),
       spaceOf: (p) => this.spaceOf(p),
       canWrite: async (p) => (this.peers ? (await this.peers.access(p)).canWrite : true),
       list: () => this.listFiles(),

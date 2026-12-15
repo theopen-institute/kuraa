@@ -19,6 +19,7 @@ export class WorkspaceFolder {
     if (!st?.isDirectory()) return false;
     if (this.dev === st.dev) return true;
     // First seen, or on another disk: the workspace where its history's pointer (or history) is in it.
+    // eslint-disable-next-line kuraa/read-not-absent -- not here: nothing committed from it, the safe way
     if (this.dev !== null && !existsSync(join(this.dir, '.git'))) return false;
     this.dev = st.dev;
     return true;

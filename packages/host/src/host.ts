@@ -24,6 +24,8 @@ import { TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
+import { KEPT_DAYS, putAway, sweepKept } from './putAway.js';
+import type { TrashService } from '@kuraa-writer/platform-kit';
 import { SLOW_MS, serialQueue, whereAsked } from './serial.js';
 import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
@@ -128,6 +130,8 @@ export type HostNoticeEvent = { kind: 'said'; notice: Notice } | Omit<Extract<No
 /** How a host is started. The options its split-off modules read are in PortOptions (host-ports.ts). */
 export interface HostOptions extends PortOptions {
   dir: string;
+  /** The system's Trash, where the device offers one (the hub's platform): what a delete held is put there once let go of (0809). */
+  trash?: () => TrashService | null;
   /** What the workspace is called to people where it names itself nowhere (default: its folder's name). Its own name wins (0061). */
   label?: string;
   /** The workspace's own name (0061) is now this: read at start, and again when a rename is made here or comes from another device. */
@@ -351,7 +355,13 @@ export class Host implements HostPorts, HostServed {
   changes: ChangeFeed | null = null;
   private cacheDir = '';
   /** What a delete took away, held a while so it can be undone (0397), beside the room cache. */
-  readonly deleted = new DeletedFiles(() => join(this.cacheDir, '..', 'deleted'), (p) => this.resolvePath(p, { link: 'self' }), (m) => this.log(m));
+  readonly deleted = new DeletedFiles(() => join(this.cacheDir, '..', 'deleted'), (p) => this.resolvePath(p, { link: 'self' }), (m) => this.log(m), async (folder) => {
+    // To the system's Trash where the device gives one, else kept here a while (0809), as a deleted workspace is.
+    const kept = join(this.cacheDir, '..', 'deleted-kept');
+    await sweepKept(kept, { log: (m) => this.log(m) });
+    const went = await putAway(folder, { trash: this.options.trash?.() ?? null, kept, log: (m) => this.log(m) });
+    if ('kept' in went) this.log(`what a delete took is kept ${KEPT_DAYS} days as ${went.kept}`);
+  });
   /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
   readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */

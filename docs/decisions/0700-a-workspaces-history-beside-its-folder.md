@@ -5,7 +5,7 @@ area: sync
 # 0700 · A workspace's history beside its folder, not in it
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0705](0705-every-person-in-a-folder-of-their-own.md) and [0716](0716-a-history-found-where-the-home-moved.md).
+> Changed by [0705](0705-every-person-in-a-folder-of-their-own.md), [0716](0716-a-history-found-where-the-home-moved.md) and [0810](0810-narrower-losses-closed.md).
 <!-- /made -->
 
 > Follows [0696](0696-a-copied-folder-is-not-that-device.md), whose step 2 (the device key in the key store) this sets

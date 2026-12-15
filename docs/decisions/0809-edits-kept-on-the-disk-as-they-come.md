@@ -5,6 +5,10 @@ changes: [0077, 0136]
 ---
 # 0809 · Edits kept on the disk as they come
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0810](0810-narrower-losses-closed.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-15), after a review of where Kuraa could lose or damage work. Built: steps 1–4 (step 4's first half).**
 The review found that an edit the app had taken could be lost when the host stopped before writing it (killed, crashed,
 the power cut). The page lets go of its own copy of an edit once the host has it (session's `acked.ts`), and the host
@@ -44,7 +48,8 @@ work first (this record's steps), then the narrower ones, then partial clone's.
 ## Later
 
 - Edits kept for a file that is not opened again (renamed or deleted outside the app while the host was stopped, its
-  branch gone): written beside where it was as the host starts, as `keepBeside` does for a room whose file went.
+  branch gone): written beside where it was as the host starts, as `keepBeside` does for a room whose file went. Left
+  by 0810: a kept draft has no file either, and the kept entry does not say which it is; it needs to first.
 
 ## Not decided
 

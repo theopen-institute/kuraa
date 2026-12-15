@@ -5,6 +5,10 @@ changes: [0071, 0136, 0263, 0283]
 ---
 # 0804 · Git, audited
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0810](0810-narrower-losses-closed.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-15), built.** The owner asked for an audit of Kuraa's git: its use of
 libgit2 and es-git, and Kuraa's own code around them (what is custom, whether it is needed, sound and clean, what is
 missing or redundant), and then *"fix them all"*. The findings, each with what was done:

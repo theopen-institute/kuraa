@@ -19,9 +19,9 @@
 // where not: serving git itself by its protocol (`/git`, http-backend: servers' own, 0248).
 import { type Zippable, zipSync } from 'fflate';
 import { existsSync, lstatSync, statSync } from 'node:fs';
-import { chmod, realpath, stat } from 'node:fs/promises';
+import { chmod, mkdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute, join, resolve as resolvePath } from 'node:path';
+import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, RemoteCallbacks, IndexStage, Libgit, Odb as EsOdb, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa-writer/git-native';
 import {
   NotHere, parseCommit,
@@ -30,6 +30,8 @@ import {
 } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
+import { hashing } from './crypto.js';
+import { writeAtomic } from './files.js';
 import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
@@ -1628,11 +1630,28 @@ export class LibgitRepository implements Repository {
     // What it brings checked as what a device's pack brings is (objectCheck.ts, 0804): the refs it set are those it was
     // asked for, each where it was where what they reach is not sound, and the fetch said to have failed.
     const into = refspecs.map((s) => s.slice(s.indexOf(':') + 1).replace(/\*$/, '')).filter(Boolean);
-    const before = into.length ? await this.refs(...into) : [];
+    // The refs it began from noted until the check is done (0809): a host stopped between the fetch setting them and
+    // the check leaves the note, and the next fetch from this copy checks from where that one began, not from refs
+    // nothing checked.
+    const note = join(await this.gitDir(), 'kuraa', `fetch-checking-${hashing('sha1').update(`${remote}\0${into.join('\0')}`).digest('hex').slice(0, 16)}.json`);
+    const noted = await readFile(note, 'utf8').then((t) => JSON.parse(t) as { name: string; oid: string }[], () => null);
+    const before = noted ?? (into.length ? await this.refs(...into) : []);
+    if (into.length && !noted) {
+      await mkdir(dirname(note), { recursive: true });
+      await writeAtomic(note, JSON.stringify(before));
+    }
     const r = await this.fetchUnchecked(remote, refspecs, o);
-    if (!r.ok || !into.length) return r;
+    if (!into.length) return r;
+    const checked = await this.checkFetched(remote, into, before, r);
+    await rm(note, { force: true });
+    return checked;
+  }
+
+  /** What a fetch brought checked (fetch), from the refs it began with: put back where it is not sound. */
+  private async checkFetched(remote: string, into: string[], before: { name: string; oid: string }[], r: NetworkResult): Promise<NetworkResult> {
     const after = await this.refs(...into);
     const was = new Map(before.map((x) => [x.name, x.oid]));
+    // A fetch that failed may have set some of its refs before it did: checked all the same.
     const tips = [...new Set(after.filter((x) => was.get(x.name) !== x.oid).map((x) => x.oid))];
     if (!tips.length) return r;
     const problem = await checkReached(this, tips, before.map((x) => x.oid), { blobs: unaccountedFor(await this.gitDir()) })

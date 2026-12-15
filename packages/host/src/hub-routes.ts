@@ -17,7 +17,7 @@ import { HttpError } from './base/errors.js';
 import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
-import { HUB_DEVICE, HUB_PEOPLE, HUB_SETTINGS, HUB_WORKSPACES, type CoreRoute } from '@kuraa-writer/core-routes';
+import { HUB_DEVICE, HUB_PEOPLE, HUB_SERVERS, HUB_SETTINGS, HUB_WORKSPACES, type CoreRoute } from '@kuraa-writer/core-routes';
 import { dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, sendError, SENT, serve, tokenOf, withStatus, type Asked, type CoreAnswer, type RouteIn, type ServedIn } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
@@ -539,159 +539,159 @@ const yoursRoutes: HubRoute[] = [
  * A server device's page (0539) is told what it may know of them, and does nothing with them.
  */
 const serverRoutes: HubRoute[] = [
-  route('GET', '/hub/api/servers', 'yours', async ({ hub, parts, res }) => {
-    if (hub.profile.isServerDevice) return send(res, 200, { servers: null, serverDevice: await parts.giving.deviceServers() });
+  served(HUB_SERVERS.list, 'yours', async ({ hub, parts, res }) => {
+    if (hub.profile.isServerDevice) return { servers: null, serverDevice: await parts.giving.deviceServers() };
     const servers = await parts.giving.yourServers();
-    return servers ? send(res, 200, { servers }) : send(res, 404, { error: NOT_KEPT });
+    return servers ? { servers } : refused(res, 404, NOT_KEPT);
   }),
-  route('POST', '/hub/api/servers/pair', 'owner', async (c) => {
+  served(HUB_SERVERS.pair, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (!servers) return;
-    const b = await readChecked(c.req, body({ code: z.string({ error: 'The words the server shows' }).max(200, { error: 'The words the server shows' }) }));
-    return send(c.res, 201, { server: await servers.pair(b.code) });
+    if (!servers) return SENT;
+    const b = await c.body(body({ code: z.string({ error: 'The words the server shows' }).max(200, { error: 'The words the server shows' }) }));
+    return withStatus(201, { server: await servers.pair(b.code) });
   }),
-  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/workspaces$/, 'owner', async (c) => {
-    if (!serversOr404(c)) return;
-    return send(c.res, 200, { workspaces: await c.parts.giving.workspacesForServer(c.params[0]!) });
+  served(HUB_SERVERS.workspaces, 'owner', async (c) => {
+    if (!serversOr404(c)) return SENT;
+    return { workspaces: await c.parts.giving.workspacesForServer(c.params.key) };
   }),
-  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/add\/([a-z0-9-]+)$/, 'owner', async (c) => {
-    if (!serversOr404(c)) return;
-    await c.parts.giving.giveToServer(c.params[0]!, c.params[1]!);
-    return send(c.res, 200, { ok: true });
+  served(HUB_SERVERS.give, 'owner', async (c) => {
+    if (!serversOr404(c)) return SENT;
+    await c.parts.giving.giveToServer(c.params.key, c.params.workspace);
+    return { ok: true as const };
   }),
-  route('PATCH', /^\/hub\/api\/servers\/([0-9a-f]{64})$/, 'owner', async (c) => {
+  served(HUB_SERVERS.set, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (!servers) return;
-    const b = await readChecked(c.req, body({ newWorkspaces: z.boolean().optional() }));
-    return send(c.res, 200, { server: await servers.set(c.params[0]!, b) });
+    if (!servers) return SENT;
+    const b = await c.body(body({ newWorkspaces: z.boolean().optional() }));
+    return { server: await servers.set(c.params.key, b) };
   }),
   // Your server device there opened by this device, for a while, without a browser (0073, step 4b; its Decided, 7).
-  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/open$/, 'owner', async (c) => {
+  served(HUB_SERVERS.open, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (servers) return send(c.res, 200, await servers.openDevice(c.params[0]!));
+    return servers ? servers.openDevice(c.params.key) : SENT;
   }),
-  route('DELETE', /^\/hub\/api\/servers\/([0-9a-f]{64})$/, 'owner', async (c) => {
+  served(HUB_SERVERS.remove, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (servers) return send(c.res, 200, await servers.remove(c.params[0]!));
+    return servers ? servers.remove(c.params.key) : SENT;
   }),
   // Its owner and admins (0451): listed; words for an admin; an admin taken off, or made the owner.
-  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/people$/, 'owner', async (c) => {
+  served(HUB_SERVERS.people, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (servers) return send(c.res, 200, await servers.people(c.params[0]!, { fresh: c.q.get('fresh') === '1' }));
+    return servers ? servers.people(c.params.key, { fresh: c.q.get('fresh') === '1' }) : SENT;
   }),
   // Whether it is reached (0520), as Settings › You shows it.
-  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/status$/, 'owner', async (c) => {
+  served(HUB_SERVERS.status, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (servers) return send(c.res, 200, await servers.status(c.params[0]!));
+    return servers ? servers.status(c.params.key) : SENT;
   }),
   // Made one of your devices (0702): its one-time link for a passkey there, for your browsers.
-  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/device$/, 'owner', async (c) => {
+  served(HUB_SERVERS.device, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (servers) return send(c.res, 201, await servers.makeDevice(c.params[0]!));
+    return servers ? withStatus(201, await servers.makeDevice(c.params.key)) : SENT;
   }),
-  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/admin-words$/, 'owner', async (c) => {
+  served(HUB_SERVERS.adminWords, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (servers) return send(c.res, 201, await servers.adminWords(c.params[0]!));
+    return servers ? withStatus(201, await servers.adminWords(c.params.key)) : SENT;
   }),
-  route('DELETE', /^\/hub\/api\/servers\/([0-9a-f]{64})\/people\/([0-9a-f]{64})$/, 'owner', async (c) => {
+  served(HUB_SERVERS.removeAdmin, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (!servers) return;
-    await servers.removeAdmin(c.params[0]!, c.params[1]!);
-    return send(c.res, 200, { ok: true });
+    if (!servers) return SENT;
+    await servers.removeAdmin(c.params.key, c.params.id);
+    return { ok: true as const };
   }),
-  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/people\/([0-9a-f]{64})\/owner$/, 'owner', async (c) => {
+  served(HUB_SERVERS.makeOwner, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (!servers) return;
-    await servers.makeOwner(c.params[0]!, c.params[1]!);
-    return send(c.res, 200, { ok: true });
+    if (!servers) return SENT;
+    await servers.makeOwner(c.params.key, c.params.id);
+    return { ok: true as const };
   }),
   // Its settings and how it stands (0638): seen by its owner and admins; changed, tried, restarted and left by its owner
   // (the server says which may, and checks the change: refused, 400, with why).
-  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/settings$/, 'owner', async (c) => {
+  served(HUB_SERVERS.settings, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (servers) return send(c.res, 200, { settings: await servers.settings(c.params[0]!) });
+    return servers ? { settings: await servers.settings(c.params.key) } : SENT;
   }),
-  route('PATCH', /^\/hub\/api\/servers\/([0-9a-f]{64})\/settings$/, 'owner', async (c) => {
+  served(HUB_SERVERS.setSettings, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (!servers) return;
-    const b = await readChecked(c.req, body({ change: z.record(z.string(), z.unknown()) }));
-    return send(c.res, 200, { settings: await servers.setSettings(c.params[0]!, b.change as ServerSettingsChange) });
+    if (!servers) return SENT;
+    const b = await c.body(body({ change: z.record(z.string(), z.unknown()) }));
+    return { settings: await servers.setSettings(c.params.key, b.change as ServerSettingsChange) };
   }),
-  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/test-mail$/, 'owner', async (c) => {
+  served(HUB_SERVERS.testMail, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (!servers) return;
-    const b = await readChecked(c.req, body({ to: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }) }));
-    await servers.testMail(c.params[0]!, b.to);
-    return send(c.res, 200, { ok: true });
+    if (!servers) return SENT;
+    const b = await c.body(body({ to: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }) }));
+    await servers.testMail(c.params.key, b.to);
+    return { ok: true as const };
   }),
-  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/restart$/, 'owner', async (c) => {
+  served(HUB_SERVERS.restart, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (!servers) return;
-    await servers.restart(c.params[0]!);
-    return send(c.res, 200, { ok: true });
+    if (!servers) return SENT;
+    await servers.restart(c.params.key);
+    return { ok: true as const };
   }),
-  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/about$/, 'owner', async (c) => {
+  served(HUB_SERVERS.about, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (servers) return send(c.res, 200, { about: await servers.about(c.params[0]!) });
+    return servers ? { about: await servers.about(c.params.key) } : SENT;
   }),
-  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/leave\/([a-z0-9][a-z0-9-]{0,99})$/, 'owner', async (c) => {
+  served(HUB_SERVERS.leave, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (!servers) return;
-    await servers.leave(c.params[0]!, c.params[1]!);
-    return send(c.res, 200, { ok: true });
+    if (!servers) return SENT;
+    await servers.leave(c.params.key, c.params.workspace);
+    return { ok: true as const };
   }),
   // Its accounts and invitations (0642): listed for its owner and admins; someone invited, again, or not, by its owner.
-  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/accounts$/, 'owner', async (c) => {
+  served(HUB_SERVERS.accounts, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (servers) return send(c.res, 200, { accounts: await servers.accounts(c.params[0]!) });
+    return servers ? { accounts: await servers.accounts(c.params.key) } : SENT;
   }),
-  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/invitations$/, 'owner', async (c) => {
+  served(HUB_SERVERS.invite, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (!servers) return;
-    const b = await readChecked(c.req, body({
+    if (!servers) return SENT;
+    const b = await c.body(body({
       email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }), name: z.string().max(200).optional(),
       workspaces: z.array(z.string().max(100)).max(50).optional(),
     }));
-    return send(c.res, 201, { invitation: await servers.invite(c.params[0]!, b.email, b.name ?? '', b.workspaces ?? []) });
+    return withStatus(201, { invitation: await servers.invite(c.params.key, b.email, b.name ?? '', b.workspaces ?? []) });
   }),
   // The workspaces it gives its accounts' people (0698): listed for its owner and admins; given, from a workspace here
   // whose admin you are; no longer given.
-  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/given$/, 'owner', async (c) => {
+  served(HUB_SERVERS.given, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (servers) return send(c.res, 200, { given: await servers.given(c.params[0]!) });
+    return servers ? { given: await servers.given(c.params.key) } : SENT;
   }),
   // What it sets for its people (0699): shown its owner and admins; changed by its owner.
-  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/for-people$/, 'owner', async (c) => {
+  served(HUB_SERVERS.forPeople, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (servers) return send(c.res, 200, { forPeople: await servers.forPeople(c.params[0]!) });
+    return servers ? { forPeople: await servers.forPeople(c.params.key) } : SENT;
   }),
-  route('PUT', /^\/hub\/api\/servers\/([0-9a-f]{64})\/for-people$/, 'owner', async (c) => {
+  served(HUB_SERVERS.setForPeople, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (!servers) return;
-    const b = await readChecked(c.req, body({
+    if (!servers) return SENT;
+    const b = await c.body(body({
       components: z.record(z.string().max(100), z.object({ on: z.boolean(), fixed: z.boolean() })).refine((v) => Object.keys(v).length <= 500, { error: 'At most 500 components' }),
       limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
     }));
-    return send(c.res, 200, { forPeople: await servers.setForPeople(c.params[0]!, b) });
+    return { forPeople: await servers.setForPeople(c.params.key, b) };
   }),
-  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/given$/, 'owner', async (c) => {
-    if (!serversOr404(c)) return;
+  served(HUB_SERVERS.giveWorkspace, 'owner', async (c) => {
+    if (!serversOr404(c)) return SENT;
     const list = (what: string) => z.array(z.string({ error: what }).max(254, { error: what })).max(100, { error: `At most 100 ${what}` });
-    const b = await readChecked(c.req, body({
+    const b = await c.body(body({
       workspace: z.string({ error: 'A workspace' }).max(100), domains: list('domains'), emails: list('addresses'), kept: z.boolean(),
     }));
-    return send(c.res, 201, { given: await c.parts.giving.giveWorkspace(c.params[0]!, b.workspace, b) });
+    return withStatus(201, { given: await c.parts.giving.giveWorkspace(c.params.key, b.workspace, b) });
   }),
-  route('DELETE', /^\/hub\/api\/servers\/([0-9a-f]{64})\/given\/([A-Za-z0-9_-]{1,100})$/, 'owner', async (c) => {
-    if (serversOr404(c)) return send(c.res, 200, { given: await c.parts.giving.ungiveWorkspace(c.params[0]!, c.params[1]!) });
+  served(HUB_SERVERS.ungive, 'owner', async (c) => {
+    return serversOr404(c) ? { given: await c.parts.giving.ungiveWorkspace(c.params.key, c.params.workspace) } : SENT;
   }),
-  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/invitations\/(resend|cancel)$/, 'owner', async (c) => {
+  served(HUB_SERVERS.invitation, 'owner', async (c) => {
     const servers = serversOr404(c);
-    if (!servers) return;
-    const b = await readChecked(c.req, body({ email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }) }));
-    if (c.params[1] === 'resend') return send(c.res, 200, { invitation: await servers.resendInvitation(c.params[0]!, b.email) });
-    await servers.cancelInvitation(c.params[0]!, b.email);
-    return send(c.res, 200, { ok: true });
+    if (!servers) return SENT;
+    const b = await c.body(body({ email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }) }));
+    if (c.params.act === 'resend') return { invitation: await servers.resendInvitation(c.params.key, b.email) };
+    await servers.cancelInvitation(c.params.key, b.email);
+    return { ok: true as const };
   }),
   route('*', /^\/hub\/api\/servers(\/.*)?$/, 'owner', (c) => void (serversOr404(c) && send(c.res, 404, { error: 'No such route' }))),
 ];

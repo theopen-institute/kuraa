@@ -35,7 +35,7 @@ component needs to name the new minors.
 1. The contract and the core: `onChange`'s `file`, the points' minors; the page's list (listedFiles.ts) telling a file
    edited apart from the list as listed, a file's name read without the list being made again. *Built.*
 2. The file tree: a row drawn again with its file as told, the tree built again only where the file's place in its
-   folder changes (its title now before or after another's, or it has a title now, or none).
+   folder changes (its title now before or after another's, or it has a title now, or none). *Built.*
 3. The other views take the file: those that show titles from the list (the corkboard, one text, a set) change that
    one; those that ask the host on a change (a graph, the Library, Khaani, a saved search, the codings and comments over
    a PDF, the inspector's notes) wait for the host's list.

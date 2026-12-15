@@ -18,7 +18,7 @@
 // What it hands to the git program, where the computer has it (`program`), and says it cannot do (NotHere)
 // where not: serving git itself by its protocol (`/git`, http-backend: servers' own, 0248).
 import { type Zippable, zipSync } from 'fflate';
-import { existsSync, lstatSync, statSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, openSync, readSync, statSync } from 'node:fs';
 import { chmod, mkdir, realpath, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
@@ -32,7 +32,7 @@ import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './base/crypto.js';
 import { absent, readIfThere, writeAtomic } from './base/files.js';
-import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
+import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn, packsWithoutIndex } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
@@ -1564,6 +1564,8 @@ export class LibgitRepository implements Repository {
     // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256),
     // nor where this device let go of past versions (0756: git's repack stops at the first it lacks).
     await this.boundPacks();
+    // A pack whose index was lost, indexed again (0832): read from now on.
+    if (packsWithoutIndex(join(await this.gitDir(), 'objects'), (await this.packing()).index)) this.reopen();
     if (this.program && !existsSync(letGoFile(await this.gitDir()))) {
       // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).
       const gone = await this.program.tidy();
@@ -1600,10 +1602,24 @@ export class LibgitRepository implements Repository {
    * Housekeeping's pack made of objects (0256), written with its index straight into the pack folder, as it is made:
    * never whole in memory (a folder of recordings packed was gigabytes in one buffer). Its name, by its writer.
    */
-  private async packing(): Promise<{ write(ids: string[]): string | null }> {
+  private async packing(): Promise<{ write(ids: string[]): string | null; index(packFile: string): boolean }> {
     const repo = await this.repo();
     const folder = join(await this.gitDir(), 'objects', 'pack');
     return {
+      // A pack whose index was lost (0832): read through libgit2's indexer, as a fetched one is, a piece at a time, so
+      // its index is written beside it (the same name: a pack is named by what it holds). Thrown where one is damaged.
+      index: (packFile) => {
+        const writer = this.odbOf(repo).packwriter();
+        const fd = openSync(packFile, 'r');
+        try {
+          const piece = Buffer.alloc(8 * 1024 * 1024);
+          for (let n; (n = readSync(fd, piece, 0, piece.length, null)) > 0;) writer.append(Buffer.from(piece.subarray(0, n)));
+        } finally {
+          closeSync(fd);
+        }
+        writer.commit();
+        return true;
+      },
       write: (ids) => {
         const builder = repo.packBuilder();
         for (const id of ids) {

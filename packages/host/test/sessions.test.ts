@@ -130,10 +130,10 @@ class Net {
   mend(a: Device, b: Device): void {
     this.cut_.delete(this.pair(a.key, b.key));
     for (const [x, y] of [[a, b], [b, a]] as const) {
-      const n = x.node as unknown as { unban(k: string): void; dial(k: string): void; dialling: Map<string, NodeJS.Timeout> };
+      const n = x.node as unknown as { unban(k: string): void; dial(k: string): void; transport: { dialling: Map<string, NodeJS.Timeout> } };
       n.unban(y.key);
-      clearTimeout(n.dialling.get(y.key));
-      n.dialling.delete(y.key);
+      clearTimeout(n.transport.dialling.get(y.key));
+      n.transport.dialling.delete(y.key);
       if (x.key < y.key) n.dial(y.key);
     }
   }
@@ -142,10 +142,10 @@ class Net {
     for (const a of this.devices) {
       for (const b of this.devices) {
         if (a === b || a.node.links.get(b.key)?.accepted) continue;
-        const n = a.node as unknown as { unban(k: string): void; dial(k: string): void; dialling: Map<string, NodeJS.Timeout> };
+        const n = a.node as unknown as { unban(k: string): void; dial(k: string): void; transport: { dialling: Map<string, NodeJS.Timeout> } };
         n.unban(b.key);
-        clearTimeout(n.dialling.get(b.key));
-        n.dialling.delete(b.key);
+        clearTimeout(n.transport.dialling.get(b.key));
+        n.transport.dialling.delete(b.key);
         if (a.key < b.key) n.dial(b.key);
       }
     }

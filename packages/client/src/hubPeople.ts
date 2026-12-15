@@ -7,7 +7,7 @@ import { ApiError, type HubAsk } from './hostApi.js';
 /** What your servers keep of yours, found with your recovery key (0806, step 3), beside the keys a recovery would keep. */
 export interface FoundShown extends RecoveryChoiceShown {
   servers: string[];
-  /** Whose devices answered at a workspace's meeting place (0819), by their names. */
+  /** Whose devices answered at a workspace's meeting place (0828), by their names. */
   members?: string[];
   workspaces: { id: string; name: string }[];
   settings: boolean;

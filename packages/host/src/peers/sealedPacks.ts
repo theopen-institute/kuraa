@@ -28,7 +28,7 @@
 // that device writes after, under an epoch it still holds, is not taken in.
 //
 // **Any device a carrier** (step 6): in a sealed workspace every device carries, in the same way, every log of the spaces
-// its person does not read, whole, whatever it keeps of its own past versions (0820), as it reads
+// its person does not read, whole, whatever it keeps of its own past versions (0829), as it reads
 // those they do: a whole copy of the workspace, in plain of what it reads, sealed of what it does not. So every device
 // there is told every log, and takes a log passed on by any device of the workspace, each judged by its signer.
 //
@@ -274,7 +274,7 @@ export interface SealedPacksContext {
   sealed(): boolean;
   /**
    * Whether this device, a person's, carries the logs of the spaces its person does not read (0073, step 6): in a
-   * sealed workspace, any; whole, past versions fetched when opened or not (the device's setting, 0756: 0820).
+   * sealed workspace, any; whole, past versions fetched when opened or not (the device's setting, 0756: 0829).
    */
   carriesForOthers(): boolean;
   /** The signing key a device signs with here: whether a log is its own. */
@@ -502,7 +502,7 @@ export class SealedPacks {
     return {
       reads,
       personOfKey: sealing.personOfKey,
-      // Whether a log's signer reads its space, as a reader takes it: its key a reader's now, or a reader's once (0821,
+      // Whether a log's signer reads its space, as a reader takes it: its key a reader's now, or a reader's once (0830,
       // as 0806 step 5 for key records), revoked or left behind in a recovery since, whose person reads it still. What it
       // wrote while theirs reaches this device from carriers and readers, never from its own device, which is out; the
       // commits in it are judged by its cut (cuts.ts) as they are brought in. So a recovery that let go of every device
@@ -1077,7 +1077,7 @@ export class SealedPacks {
     // Its device's person reads its space no more (taken out of it, or out of the workspace): nothing more of it read,
     // as nothing of it would be brought in (bringing.ts, spaceAccess), while a device taken out, sealing under an epoch
     // it still holds, could go on filling this one's repository with packs no one brings in. Read again once they read
-    // it again (said again, taken: retry). A key cut while its person still reads it is read (0821: signerReads), as
+    // it again (said again, taken: retry). A key cut while its person still reads it is read (0830: signerReads), as
     // far as carriers and readers hold it: its own device is out, and no link of this one's reaches it.
     const r = await this.readers();
     if (!r.signerReads(entry.binding.by, entry.binding.space)) return;
@@ -1447,7 +1447,7 @@ export class SealedPacks {
     return true;
   }
 
-  /** Whether this device carries others' logs (0073, steps 4 and 6): any device of a sealed workspace, a server's or a person's (0820). */
+  /** Whether this device carries others' logs (0073, steps 4 and 6): any device of a sealed workspace, a server's or a person's (0829). */
   carries(): boolean {
     return this.ctx.carrier() || this.ctx.carriesForOthers();
   }

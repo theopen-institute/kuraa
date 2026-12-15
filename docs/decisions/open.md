@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-282 not decided and 392 left for later, in 310 records.
-276 not decided and 394 left for later, in 307 records.
+278 not decided and 394 left for later, in 309 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,10 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 91
+- [Sync, history and backups](#sync-history-and-backups): 88
 - [Identity, keys and permissions](#identity-keys-and-permissions): 58
-- [Sync, history and backups](#sync-history-and-backups): 87
-- [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
@@ -1498,9 +1495,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A commit or tree damaged here, mended too: fetched from a device by a pack that leaves out nothing this device says it has (not how a fetch is asked now, which counts on what is here being whole).
 - A pack damaged where other objects are stored against the damaged one (deltas): taking it out reads them, and fails.
 
-### [0820](0820-carrying-apart-from-past-versions.md) Carrying apart from past versions
+### [0829](0829-carrying-apart-from-past-versions.md) Carrying apart from past versions
 
-*Not decided* ([Not decided](0820-carrying-apart-from-past-versions.md#not-decided)):
+*Not decided* ([Not decided](0829-carrying-apart-from-past-versions.md#not-decided)):
 
 - Whether a person may still choose that a device carry nothing for others (a phone short of room), as a setting of its own, named for what it does, and shown to the workspace's owner in Health as a device that carries…
 
@@ -1729,16 +1726,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and your workspaces as long as it holds them now.
 - Your settings' store from a server with every computer of yours lost: the meeting point says what the store is taken by, but a server device holds its copy in a process that runs only while it is opened (by a passkey…
 
-### [0819](0819-one-recovery-pushed-or-pulled.md) One recovery, pushed or pulled
+### [0828](0828-one-recovery-pushed-or-pulled.md) One recovery, pushed or pulled
 
-*Not decided* ([Not decided](0819-one-recovery-pushed-or-pulled.md#not-decided)):
+*Not decided* ([Not decided](0828-one-recovery-pushed-or-pulled.md#not-decided)):
 
 - Whether members' devices also wait at the meeting points of the people in their workspaces' (by their backup keys), so that even pulling needs no link: one topic more on each device for each person it works with.
 - Spaces only you read, recovered from a member's computer alone: in a sealed workspace a device of full history carries the sealed packs and X-Wing lockboxes of the spaces its person does not read (0073, step 6;…
 
-### [0821](0821-your-servers-carry-your-settings-sealed.md) Your servers carry your settings, sealed
+### [0830](0830-your-servers-carry-your-settings-sealed.md) Your servers carry your settings, sealed
 
-*Not decided* ([Not decided](0821-your-servers-carry-your-settings-sealed.md#not-decided)):
+*Not decided* ([Not decided](0830-your-servers-carry-your-settings-sealed.md#not-decided)):
 
 - Whether a server's list shows a settings' store as whose settings it is, rather than as a workspace of no name.
 - A server unpaired keeps carrying your settings, sealed, until you take it out of the store (no way in the app yet).

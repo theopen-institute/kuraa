@@ -81,7 +81,7 @@ export interface HubPersonPort {
 export interface FoundShown extends RecoveryChoice {
   /** Your servers that answered, by name. */
   servers: string[];
-  /** The devices of people you work with that answered at a workspace's meeting place (0819), by name. */
+  /** The devices of people you work with that answered at a workspace's meeting place (0828), by name. */
   members: string[];
   /** Your workspaces they hold, by id and name. */
   workspaces: { id: string; name: string }[];
@@ -487,7 +487,7 @@ export class HubPerson {
     const met: MetAt[] = [];
     try {
       if (given.startsWith('kuraa-invite:')) {
-        // A link someone you work with gave (0819): its workspace's meeting place asked, beside your own servers'.
+        // A link someone you work with gave (0828): its workspace's meeting place asked, beside your own servers'.
         let link: ReturnType<typeof decodeLink>;
         try {
           link = decodeLink(given);
@@ -560,7 +560,7 @@ export class HubPerson {
     // Your workspaces offered to copy from your servers; your settings' store taken where it was found.
     this.p.foundYours(found.workspaces);
     this.holdBackups(backupsOfLine(line), found.you.length > 0);
-    // What the keys it let go of signed in your settings, while yours, taken over here meanwhile (0821).
+    // What the keys it let go of signed in your settings, while yours, taken over here meanwhile (0830).
     this.leftBehind = { keys: new Set(recovered.dropped), until: Date.now() + HELD_MS };
     const you = found.you[0];
     if (you) void this.personScope.youJoin(you).catch((e: Error) => this.p.log(`your settings: ${e.message}`));
@@ -596,7 +596,7 @@ export class HubPerson {
     this.held = null;
   }
 
-  /** The keys a recovery from your recovery key alone let go of here, while its backup key is held (0821). */
+  /** The keys a recovery from your recovery key alone let go of here, while its backup key is held (0830). */
   private leftBehind: { keys: Set<string>; until: number } | null = null;
 
   /**

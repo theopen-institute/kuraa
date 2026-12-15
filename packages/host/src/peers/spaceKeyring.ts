@@ -56,7 +56,7 @@ export interface KeyringContext {
   box(): Promise<BoxPair>;
   /** This device's X-Wing key (boxKey.ts, 0755); null where it has none. */
   xwing(): Promise<BoxPair | null>;
-  /** Whether the workspace is sealed (0073), and whether this device carries in it (any device there: 0820). */
+  /** Whether the workspace is sealed (0073), and whether this device carries in it (any device there: 0829). */
   sealed(): boolean;
   carries(): boolean;
   /** Records came or were made here: what waited for a key may open now (sealedPacks.ts). */

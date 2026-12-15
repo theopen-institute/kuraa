@@ -7,7 +7,7 @@
 // - It listens on the DHT under a key pair made from its signing key (serverAdd.ts). Each request says whose it is (an
 //   identity, signed over its connection): `add` joins by the link, as `server join` would, for the owner or an admin
 //   (only a link for a server, the workspace's owner's, lets it in); `keep-settings` joins their settings' store so, to
-//   carry it sealed as theirs (0821); the rest are the roles' own.
+//   carry it sealed as theirs (0830); the rest are the roles' own.
 // - Its settings and how it stands (0638, settings.ts): shown to its owner and admins; changed, a test mail sent,
 //   restarted and a workspace let go of by its owner (changing them, and letting one go, as their identity).
 // - Its name as it is now, beside each answer (0645): what its line would carry, a new name taking effect as it starts.
@@ -60,7 +60,7 @@ export interface PairedOptions {
   /** Joins a workspace by an invite link for a server, as `server join` does. */
   join: (link: string) => Promise<unknown>;
   /**
-   * A person's settings' store, joined by a link for a server, carried from now on as theirs (0821: settingsKept.ts).
+   * A person's settings' store, joined by a link for a server, carried from now on as theirs (0830: settingsKept.ts).
    * Not given: it carries no one's settings, and refuses them.
    */
   keepSettings?: (person: { id: string; name: string }, workspace: string) => Promise<void>;
@@ -295,7 +295,7 @@ export class Paired {
     if (r.t === 'device-vault' || r.t === 'device-open') return this.openDevice(r, me);
     if (r.t !== 'add' && r.t !== 'keep-settings') return this.answerAs(r, me, role);
     if (!r.link.trim().startsWith('kuraa-invite:')) return role ? { t: 'refused', message: 'that is not an invite link' } : { t: 'refused', message: NO_ROLE };
-    // Your settings' store to carry, sealed (0821): by a link for a server to it, as a workspace is handed over, and kept
+    // Your settings' store to carry, sealed (0830): by a link for a server to it, as a workspace is handed over, and kept
     // as yours once joined.
     let settings: string | null = null;
     if (r.t === 'keep-settings') {

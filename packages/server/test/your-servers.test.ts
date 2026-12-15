@@ -50,7 +50,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms: number, what: s
 /** Your settings' workspace, as the hub keeps it (youStore.ts): its source, and joining another's. */
 interface Keeper { host: unknown; source(): Promise<unknown>; join(src: unknown): Promise<void> }
 
-/** A computer of Ada's: a hub of its own, keeping her settings, with its own signing key. Her settings unsealed, unless `sealed` (0821). */
+/** A computer of Ada's: a hub of its own, keeping her settings, with its own signing key. Her settings unsealed, unless `sealed` (0830). */
 async function computer(ada: Person, name: string, o: { sealed?: boolean; personFile?: string } = {}) {
   const home = tmp(name);
   const h: RunningHub = await startHub({
@@ -381,7 +381,7 @@ describe('your servers (0442)', () => {
     expect(links.find((l) => l.id !== theirs)?.state).toBe('revoked');
   }, 120_000);
 
-  it('carries Ada’s settings sealed once paired, reading none of them, and gives them back to her recovery key alone, every computer of hers lost (0821)', async () => {
+  it('carries Ada’s settings sealed once paired, reading none of them, and gives them back to her recovery key alone, every computer of hers lost (0830)', async () => {
     const keys = await personKeys();
     const file = join(tmp('person'), 'person.json');
     const ada = await keys.createPerson('Ada', file);
@@ -462,7 +462,7 @@ describe('your servers (0442)', () => {
         return false;
       }
     }, 60_000, 'Ada’s settings’ store copied from the server');
-    // What is in it opened here with her recovery key (0821, step 4), the laptop that wrote it cut by the recovery: taken
+    // What is in it opened here with her recovery key (0830, step 4), the laptop that wrote it cut by the recovery: taken
     // from the server as far as it carried it, what the laptop wrote while it was hers.
     await until(async () => (await call<{ settings?: { color?: string } }>('/hub/api/you')).body.settings?.color === '#a83279', 90_000, 'Ada’s settings back on the new computer');
   }, 240_000);

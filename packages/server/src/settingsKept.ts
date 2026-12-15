@@ -1,4 +1,4 @@
-// Your settings carried, sealed (0821): whose settings' store each workspace it holds for that reason is. It carries the
+// Your settings carried, sealed (0830): whose settings' store each workspace it holds for that reason is. It carries the
 // store as it carries any sealed workspace, reading none of it; kept apart here so that at the meeting point it is given
 // back to its person's recovery key as their settings, never listed among their workspaces. In settings-kept.json in
 // the server's folder: each person's id, the store's own id, and their name as they last handed it over.

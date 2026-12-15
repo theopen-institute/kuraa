@@ -650,7 +650,7 @@ export class PeerNode {
     // A copy (0376) goes on making no base until it holds what the device it came from holds (mayMakeBase).
     if (this.o.copying) this.membership.awaitRecordsOf([...this.links.values()].filter((l) => l.accepted && !l.closed).map((l) => l.key));
     // Copied, or joined, from a carrier of a sealed workspace alone: none of its history here yet, which comes from the
-    // sealed packs (0757); what this device passes on of its person's revocations waits for it (0821, awaitHistory).
+    // sealed packs (0757); what this device passes on of its person's revocations waits for it (0830, awaitHistory).
     if ((this.o.copying || this.o.joining) && (await this.identity.policy()).sealed && !(await branchTips(this.o.git)).length) {
       this.membership.awaitHistory(() => void this.historyCame().catch((e: Error) => this.logUnlessClosing(e)));
     }
@@ -677,7 +677,7 @@ export class PeerNode {
 
   /**
    * The wait for a copy's history over (awaitHistory): it holds the workspace now, and says what it held back, its
-   * revocations with the commits it has (0821).
+   * revocations with the commits it has (0830).
    */
   async historyCame(): Promise<void> {
     if (!this.membership.historyCame() || this.closing) return;

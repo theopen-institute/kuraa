@@ -99,7 +99,7 @@ export class NodeMembership {
   private recordsAwaited: { keys: Set<string>; timer: NodeJS.Timeout } | null = null;
   /**
    * A copy of a sealed workspace from a carrier alone, which starts with none of its history (0757, join.ts), waiting
-   * for it (0821): until what it brings in from the sealed packs has gone quiet a while, or long enough has passed, it
+   * for it (0830): until what it brings in from the sealed packs has gone quiet a while, or long enough has passed, it
    * holds the workspace no more than a copy still copying does (Self, holdsWorkspace), so that the keys it revokes (a
    * recovery's, left behind) are cut after what they wrote, as far as the carrier holds it, not before all of it.
    */

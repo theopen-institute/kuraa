@@ -253,7 +253,7 @@ export interface ServerGivenShown {
 /** A request, as a computer of yours sends it (`as` added as it is sent, signed over the connection). */
 export type AddRequest =
   | { t: 'add'; link: string; by: string; as?: AsIdentity }
-  // Your settings' store handed over to be carried, sealed (0821): by a link for a server to it, as `add`; kept apart
+  // Your settings' store handed over to be carried, sealed (0830): by a link for a server to it, as `add`; kept apart
   // there as yours, never listed among your workspaces, and given back to your recovery key at the meeting point.
   | { t: 'keep-settings'; link: string; by: string; as?: AsIdentity }
   | { t: 'claim'; claim: string; as?: AsIdentity }

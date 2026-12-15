@@ -196,7 +196,7 @@ export class PolicyMaking {
   /**
    * Write the policy down for a workspace just made (`fresh`): its genesis,
    * naming this person its owner, and its start (found), pinned. Sealed from its start (0778), unless `unsealed` (a
-   * test's, trying the unsealed way while it is still there; your settings' store is sealed too since 0821).
+   * test's, trying the unsealed way while it is still there; your settings' store is sealed too since 0830).
    */
   async ensureGenesis(person: string, key: KeyPair, fresh: boolean, o: { unsealed?: boolean } = {}): Promise<void> {
     if (!fresh || !(await this.ctx.workspace()) || (await this.ctx.pin())) return;

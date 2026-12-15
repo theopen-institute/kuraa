@@ -3,10 +3,10 @@ status: done
 area: people
 changes: [0806]
 ---
-# 0819 · One recovery, pushed or pulled
+# 0828 · One recovery, pushed or pulled
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0821](0821-your-servers-carry-your-settings-sealed.md).
+> Changed by [0830](0830-your-servers-carry-your-settings-sealed.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-15); built.** Asked how 0806's server-based recovery and the open idea of a

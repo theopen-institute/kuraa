@@ -608,7 +608,7 @@ export class Hub implements HubServed {
         redeem: (typed) => redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'server'),
         // Your settings' store, for a server made your device to take (0702, 0384): never what is sealed.
         youSource: async () => forServerDevice(await this.you?.source().catch(() => null)),
-        // Your settings' store, for your servers to carry sealed (0821): handed by a link for a server, as a workspace is.
+        // Your settings' store, for your servers to carry sealed (0830): handed by a link for a server, as a workspace is.
         // From its devices syncing already: no page reaches the store, so it needs no host's leave to make invitations.
         settingsFor: () => {
           const h = you.host?.host;
@@ -647,7 +647,7 @@ export class Hub implements HubServed {
             setTimeout(() => {
               void this.giving.accountServer.run();
               void this.giving.givenLinks.topUp();
-              // Your settings carried, sealed, by each server of yours (0821).
+              // Your settings carried, sealed, by each server of yours (0830).
               void this.servers?.keepSettings().catch((e: Error) => this.log(`your settings: ${e.message}`));
             }, 60_000).unref?.();
           }
@@ -1064,7 +1064,7 @@ export class Hub implements HubServed {
       void this.places.notePlace(e);
       // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
       this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
-      // Its meeting place (0819), where it syncs: waited at from now.
+      // Its meeting place (0828), where it syncs: waited at from now.
       if (h.host.peers) void this.meeting?.refresh().catch((err: Error) => this.log(`meeting places: ${err.message}`));
       // Listed for your other computers (0376), as it opens here; one made before then syncing first (0588).
       void this.syncMadeBefore(e, h.host).then(() => this.yours?.note());
@@ -1385,7 +1385,7 @@ export class Hub implements HubServed {
   private readonly nodes = new HubNodes({ entries: () => this.entries, hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
 
   /**
-   * Its devices at their workspaces' meeting places (0819: hub-meeting.ts), for someone in one with only their recovery
+   * Its devices at their workspaces' meeting places (0828: hub-meeting.ts), for someone in one with only their recovery
    * key and a link. Not a server's: it answers at its own meeting point (its meeting.ts), with meetingPlaces and meetingFor.
    */
   private readonly meeting: HubMeeting | null;
@@ -1405,12 +1405,12 @@ export class Hub implements HubServed {
     return this.nodes.backupXwingOf(person, backup);
   }
 
-  /** The meeting places of the workspaces it syncs, one for each person in each: a server waits at them too (0819; hub-nodes.ts). */
+  /** The meeting places of the workspaces it syncs, one for each person in each: a server waits at them too (0828; hub-nodes.ts). */
   meetingPlaces(): Promise<{ workspace: string; backup: string }[]> {
     return this.nodes.meetingPlaces();
   }
 
-  /** What to say at a workspace's meeting place to the holder of a backup key (0819; hub-nodes.ts); null: no one here has it. */
+  /** What to say at a workspace's meeting place to the holder of a backup key (0828; hub-nodes.ts); null: no one here has it. */
   meetingFor(backup: string): ReturnType<HubNodes['meetingFor']> {
     return this.nodes.meetingFor(backup);
   }

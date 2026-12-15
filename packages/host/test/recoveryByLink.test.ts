@@ -1,4 +1,4 @@
-// A recovery pulled by a link (0819): every device of Ada's lost, and no server of hers. A new device with her recovery
+// A recovery pulled by a link (0828): every device of Ada's lost, and no server of hers. A new device with her recovery
 // key and a link to a workspace she shares with Bo (the one she once made, used up long since) finds Bo's device at that
 // workspace's meeting place, recovers her identity from the log it keeps, and copies the workspace from it, as she is
 // still in it. The same process as her servers' (recoveryKeyDoor.test.ts), pulled rather than pushed. On a local DHT.
@@ -73,7 +73,7 @@ async function hubOf(name: string, personFile: string): Promise<{ hub: RunningHu
   return { hub, call };
 }
 
-describe('a recovery pulled by a link (0819)', () => {
+describe('a recovery pulled by a link (0828)', () => {
   it('finds Bo’s device at their workspace’s meeting place, recovers Ada there, and copies the workspace from it', async () => {
     // Ada and her workspace; Bo in it, on a hub of his.
     const adaFile = join(tmp('ada-person'), 'person.json');

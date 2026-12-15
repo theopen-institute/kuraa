@@ -636,7 +636,7 @@ export class Bringing {
     const mine = this.node.spaceAccess(this.node.myKey, space);
     let theirs = this.node.spaceAccess(device, space);
     let out = false;
-    // Its key cut since (revoked, or left behind in a recovery) while its person still reads the space (0821, as the
+    // Its key cut since (revoked, or left behind in a recovery) while its person still reads the space (0830, as the
     // packs were taken: SealedPacks.signerReads): what it wrote while theirs brought in, each commit judged by its cut
     // (cuts.ts), so that a recovery that let go of every device that wrote it finds their work.
     if (theirs === 'no') {
@@ -647,7 +647,7 @@ export class Bringing {
     if (mine === 'no' || theirs === 'no') return false;
     const link = [...this.node.links.values()].find((l) => l.key === device && l.accepted && !l.closed && l.hello?.workspace === this.node.ws.id) ?? null;
     const from: From = { key: device, name: `${link?.remote ?? `${device.slice(0, 8)}…`}’s sealed packs`, link };
-    // Its device out, it merges nothing more: never waited for to merge this one's work (0821).
+    // Its device out, it merges nothing more: never waited for to merge this one's work (0830).
     const forwardOnly = !out && this.takesMergesOf(device);
     let retry = false;
     const prefix = `${SEALED_SPACES}${by}/${space}/heads/`;
@@ -736,7 +736,7 @@ export class Bringing {
         return true;
       }
       this.waitingForPolicy.delete(`${from}/${branch}`);
-      // A copy waiting for its history (0821): some of it come.
+      // A copy waiting for its history (0830): some of it come.
       this.node.historyBrought();
       if (branch === current && outcome.kind !== 'same') {
         this.lastBrought = Date.now();

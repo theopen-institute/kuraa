@@ -224,7 +224,7 @@ export function cutKeysOf(list: MemberRecord[], ids: Map<string, IdentityState>,
     const had = out.get(key);
     out.set(key, { person: rs[0]!.person!, commits: together(had?.commits, ...rs.map((r) => r.heads)), ops: w.cut.get(key)?.ops ?? null, why: had?.why ?? 'revoked' });
   }
-  // Left behind when its identity was recovered, and not revoked yet (0821): its person's past word, all of it, until a
+  // Left behind when its identity was recovered, and not revoked yet (0830): its person's past word, all of it, until a
   // device of theirs says a cutoff (self.ts, droppedKeys). Not among them before, its commits were no one's meanwhile,
   // refused: a recovery on a computer with nothing of yours, whose history came from a carrier, lost what the devices it
   // let go of wrote. Its device is out meanwhile (devicesFrom): what it wrote comes only by

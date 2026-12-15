@@ -137,7 +137,7 @@ export class NodeHistory {
       box: () => boxKeys(o().keys.file),
       xwing: () => xwingKeys(o().keys.file),
       // Carriers keep epochs and lockboxes sealed against a quantum computer (0755), as they keep packs (step 4, 6): every
-      // device of a sealed workspace, whatever it keeps of past versions (0820).
+      // device of a sealed workspace, whatever it keeps of past versions (0829).
       sealed: () => !!access.policy?.sealed,
       carries: () => !!access.policy?.sealed,
       changed: () => {
@@ -165,7 +165,7 @@ export class NodeHistory {
       isCarrier: (device) => !!access.policy?.sealed && access.isServerDevice(device),
       sealed: () => !!access.policy?.sealed,
       // And any person's device, of the spaces its person does not read (step 6), whole, whatever it keeps of its own
-      // past versions (0820): what it carries it cannot open, so none of it is ever let go of as a past version.
+      // past versions (0829): what it carries it cannot open, so none of it is ever let go of as a past version.
       carriesForOthers: () => !!access.policy?.sealed && !access.isServerDevice(ctx.myKey()),
       signingKeyOf: (device) => ctx.identity.signingKeyOf(device),
       myKey: () => ctx.myKey(),
@@ -257,7 +257,7 @@ export class NodeHistory {
     }
   }
 
-  /** Whether this device keeps the full history (0756): its option, else the device's setting. Not whether it carries (0820). */
+  /** Whether this device keeps the full history (0756): its option, else the device's setting. Not whether it carries (0829). */
   fullHistory(): boolean {
     return !(this.ctx.options().currentContent ?? pastVersionsFetched());
   }

@@ -171,7 +171,7 @@ export interface YourServersOptions {
   /** Your settings' store as a server made your device takes it (0384, youStore.ts's forServerDevice); null where none is kept. */
   youSource?: () => Promise<unknown>;
   /**
-   * Your settings' store as your servers are handed it to carry, sealed (0821): whether a server (its key) is among its
+   * Your settings' store as your servers are handed it to carry, sealed (0830): whether a server (its key) is among its
    * servers, a link for a server to it, that link taken back; null where it is not open here.
    */
   settingsFor?: () => SettingsForServers | null;
@@ -182,7 +182,7 @@ export interface YourServersOptions {
   log: (m: string) => void;
 }
 
-/** Your settings' store as it is handed to your servers (0821; YourServersOptions.settingsFor). */
+/** Your settings' store as it is handed to your servers (0830; YourServersOptions.settingsFor). */
 export interface SettingsForServers {
   holds(serverKey: string): Promise<boolean>;
   link(): Promise<string>;
@@ -217,7 +217,7 @@ export class YourServers {
   /** When each server (by its DHT key) last answered any request, and what it refused then (0520). */
   private readonly heard = new Map<string, { at: number; why?: string }>();
   /** What each server (by its DHT key) last said of its owner and admins, and when (0528): shown again within the minute. */
-  /** Servers that refused to carry your settings (0821), not asked again while this computer runs. */
+  /** Servers that refused to carry your settings (0830), not asked again while this computer runs. */
   private readonly settingsRefused = new Set<string>();
   private readonly saidPeople = new Map<string, { at: number; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null }>();
   /** The release each server (by its DHT key) last said it runs, with its people: shown beside its name. */
@@ -427,7 +427,7 @@ export class YourServers {
       role: a.role,
     };
     await o.store.changeServers({ [s.key]: sealServer(sealingKey(o), s) });
-    // Your settings carried by it too, sealed (0821): asked again, as it may have refused before you had a role there.
+    // Your settings carried by it too, sealed (0830): asked again, as it may have refused before you had a role there.
     this.settingsRefused.delete(s.key);
     void this.keepSettings().catch((e: Error) => this.o.log(`your settings: ${e.message}`));
     return shown(s);
@@ -624,7 +624,7 @@ export class YourServers {
   }
 
   /**
-   * Your settings' store handed to each server of yours that does not carry it yet (0821): one where you have a role,
+   * Your settings' store handed to each server of yours that does not carry it yet (0830): one where you have a role,
    * or that keeps the workspaces you own (0697). It carries it sealed, as any sealed workspace, reading none of it, and
    * gives it back to your recovery key. One that refuses (an older server, or you have no role there now) is not asked
    * again until this computer starts again; one not reached is, next time.

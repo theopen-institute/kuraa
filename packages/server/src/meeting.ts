@@ -2,9 +2,9 @@
 // device with nothing but their recovery key finds them. Its people are its owner and admins (0451), and whoever has a
 // server device here (0170). For each, it announces the topic of the backup key their log names now. It answers the
 // holder of that key with their log, the workspaces of theirs it holds (from its own device in each), and their
-// settings' store: the one it carries for them, sealed (0821), else where their server device keeps a copy. All of it
+// settings' store: the one it carries for them, sealed (0830), else where their server device keeps a copy. All of it
 // is sealed to the backup key's X-Wing half where a workspace here has it named, else to the backup key. It waits at
-// its workspaces' meeting places too (0819), as every device in one does, and answers anyone in one of them there with
+// its workspaces' meeting places too (0828), as every device in one does, and answers anyone in one of them there with
 // their log, the workspaces here they are in, and their settings where it carries them.
 import { backupNamed, meetingPoint, resolveLog, type Hub, type KeyEvent, type Met, type MeetingAnswer, type MeetingPoint, type SecretPair, type YouSource } from '@kuraa-writer/host';
 
@@ -26,7 +26,7 @@ export interface ServerMeetingOptions {
   people: () => Awaited[];
   /** Where a person's settings' store is taken from, as their server device here keeps it; null where none. */
   youOf: (person: string) => Promise<YouSource | null>;
-  /** The own id of a person's settings' store it carries, sealed (0821: settingsKept.ts); null where none. */
+  /** The own id of a person's settings' store it carries, sealed (0830: settingsKept.ts); null where none. */
   settingsOf?: (person: string) => string | null;
   log?: (m: string) => void;
 }
@@ -84,7 +84,7 @@ export class ServerMeeting {
     return [...by.keys()];
   }
 
-  /** Someone in a workspace here, not one of its people, asking at its meeting place (0819): their log and workspaces here. */
+  /** Someone in a workspace here, not one of its people, asking at its meeting place (0828): their log and workspaces here. */
   private async answerMember(backup: string): Promise<MeetingAnswer | null> {
     const f = await this.o.hub.meetingFor(backup);
     if (!f) return null;
@@ -107,13 +107,13 @@ export class ServerMeeting {
     const settings = this.o.settingsOf?.(p.id) ?? null;
     const workspaces = [];
     for (const w of await hub.workspacesOf(p.id)) {
-      // Their settings' store, carried here (0821): given as their settings, below, not as a workspace.
+      // Their settings' store, carried here (0830): given as their settings, below, not as a workspace.
       if (w.workspace === settings) continue;
       const src = await hub.source(w.workspace).catch(() => null);
       // Its own device in it, found as any device is (the DHT): never the address it takes connections on here.
       if (src) workspaces.push({ workspace: src.workspace, from: { key: src.from.key, name: src.from.name }, name: src.name });
     }
-    // The store it carries for them, sealed (0821), from its own device in it; else where their server device here keeps one.
+    // The store it carries for them, sealed (0830), from its own device in it; else where their server device here keeps one.
     const carried = settings ? await this.carried(settings) : null;
     const you = carried ? null : await this.o.youOf(p.id).catch(() => null);
     return {
@@ -129,7 +129,7 @@ export class ServerMeeting {
     };
   }
 
-  /** A settings' store it carries (0821), as its own device in it gives it, for a device of its person's to copy; null where it holds it no more. */
+  /** A settings' store it carries (0830), as its own device in it gives it, for a device of its person's to copy; null where it holds it no more. */
   private async carried(workspace: string): Promise<Met['you']> {
     const src = await this.o.hub.source(workspace).catch(() => null);
     return src ? { workspace: src.workspace, from: { key: src.from.key, name: src.from.name } } : null;

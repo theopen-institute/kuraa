@@ -17,7 +17,7 @@
 // - What is found is checked by the device asking it: the log must be the identity the recovery key is for, whole and not in
 //   dispute, and it must name this backup key now. Nothing a server says is believed beyond that. Its workspaces are copied
 //   as any are, by their own devices' word.
-// - Each person in a workspace has a meeting place there too (0819): made from the workspace's ID, which an invite link
+// - Each person in a workspace has a meeting place there too (0828): made from the workspace's ID, which an invite link
 //   carries, and their backup key, and every device in the workspace waits at it, a member's as a server's. It answers
 //   the holder of that backup key in the same way, with their log and the workspaces of theirs it holds (`member` where
 //   it is no server). So a device given a link by someone you work with finds you where no server of yours answers: the
@@ -60,7 +60,7 @@ export function meetingTopic(backup: string): Buffer {
 
 /**
  * Where the devices of a workspace (its ID) wait for one of its people, by the backup key (hex) their log names now
- * (0819): their meeting place there on the DHT, found by the holder of that key given a link to the workspace. Made from
+ * (0828): their meeting place there on the DHT, found by the holder of that key given a link to the workspace. Made from
  * both, so that a link alone (forwarded, or kept by someone since taken out) shows no one which devices wait there.
  */
 export function meetingPlaceOf(workspace: string, backup: string): Buffer {
@@ -101,7 +101,7 @@ export interface Met {
   you: MetSource | null;
   /** The server: its signing key, as your servers name it, and its name; or the device that answered, where `member`. */
   server: { key: string; name: string };
-  /** Answered by a device of someone you work with, at a workspace's meeting place (0819), not by a server. */
+  /** Answered by a device of someone you work with, at a workspace's meeting place (0828), not by a server. */
   member?: true;
 }
 
@@ -135,7 +135,7 @@ export interface MeetingListenOptions {
   keyPair: KeyPair;
   /** The backup keys (hex) of the people it waits for: each one's topic announced. */
   backups: () => Promise<string[]>;
-  /** The workspaces (their IDs) whose meeting places it waits at too, each for a backup key of someone in it (0819). */
+  /** The workspaces (their IDs) whose meeting places it waits at too, each for a backup key of someone in it (0828). */
   places?: () => Promise<{ workspace: string; backup: string }[]>;
   /** What to say to the holder of a backup key, or null where the server has nothing for it. */
   answer: (backup: string) => Promise<MeetingAnswer | null>;
@@ -279,7 +279,7 @@ export interface MeetingAskOptions {
   /** How long to look and wait for answers, in all (default MEETING_LOOK_MS). */
   ms?: number;
   /**
-   * The workspace (its ID) whose meeting place is asked (0819: from a link someone gave), instead of the backup key's
+   * The workspace (its ID) whose meeting place is asked (0828: from a link someone gave), instead of the backup key's
    * topic, where your servers wait.
    */
   workspace?: string;
@@ -418,7 +418,7 @@ function askOne(dht: HyperDHT, at: Buffer, backup: string, secret: Buffer, ms: n
 }
 
 /**
- * What several servers (and members' devices, 0819) said, together: the longest log (each checked already, so each the same identity's), and each
+ * What several servers (and members' devices, 0828) said, together: the longest log (each checked already, so each the same identity's), and each
  * workspace once, from every server that holds it (the first one's as it is copied; the others beside it).
  */
 export function together(found: readonly MetAt[]): { person: string; name: string; events: KeyEvent[]; workspaces: { src: MetWorkspace; also: { key: string; name: string }[] }[]; you: NonNullable<Met['you']>[]; servers: Met['server'][]; members: Met['server'][] } | null {

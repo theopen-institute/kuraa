@@ -20,7 +20,7 @@
 //   here, and the one kept taken, until a key of yours writes the setting again.
 // - A setting signed by a key of yours since removed (cut or revoked) is no longer taken from the store; where this
 //   computer kept that same setting, taken while the key was yours, it signs it again as its own. So does the computer
-//   a recovery from your recovery key alone was made on (0821), for the keys that recovery let go of, while it holds the
+//   a recovery from your recovery key alone was made on (0830), for the keys that recovery let go of, while it holds the
 //   backup key after: it kept nothing, and every computer that wrote your settings was lost.
 //
 // The merge (you.ts) is the file's alone, the same on every device; what is taken is judged by each computer as it
@@ -42,7 +42,7 @@ export interface Judge extends Said {
   /** Held by a server, cut or revoked: surely no key of yours now. */
   gone: Set<string> | null;
   /**
-   * Keys a recovery on this computer let go of, a while after it (0821): what they signed while yours, as the store has
+   * Keys a recovery on this computer let go of, a while after it (0830): what they signed while yours, as the store has
    * it, taken over and signed again here.
    */
   leftBehind?: Set<string> | null;
@@ -151,7 +151,7 @@ export function take(text: string, keptHere: Record<string, Kept>, j: Judge): Ta
       out.back[name] = r;
       out.signs.add(name);
     }
-    // Signed by a key a recovery here let go of (0821), its signature its own: taken over, and signed again here, as it
+    // Signed by a key a recovery here let go of (0830), its signature its own: taken over, and signed again here, as it
     // is (a sealed one unopened: its signature is over what is sealed).
     const leftBy = s && j.leftBehind?.size ? (settingKind(name) === 'sealed' ? sealedEntryOf(name, s)?.by : s.by) : undefined;
     if (!r && s && leftBy && j.leftBehind!.has(leftBy) && verdictOf(name, s, { me: leftBy, mine: null, gone: null }) === 'yours') {

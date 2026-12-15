@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0073, 0756, 0803]
 ---
-# 0820 · Carrying apart from past versions
+# 0829 · Carrying apart from past versions
 
 **Status: decided by the owner (2026-12-15); built.** Told that a device keeping past versions *fetched when opened*
 (experimental, 0803) carried nothing for others in a sealed workspace, the owner asked: *"Wait, I thought "fetch when
@@ -17,7 +17,7 @@ plain of what it reads and sealed of what it does not; a device of current conte
 carrying nothing for others. 0756 then gave that mode as a setting about past versions of large files, and 0803 made its
 second choice experimental. So a setting that says, in words, which earlier versions of PDFs and pictures this device
 keeps also decided, unsaid, whether it held its colleagues' sealed spaces for them. A person who chose to save room
-took away, without knowing it, what a colleague's recovery (0819) or a reader's catch-up through that device needed.
+took away, without knowing it, what a colleague's recovery (0828) or a reader's catch-up through that device needed.
 
 The two cannot be one setting anyway. What a device carries it cannot open: a sealed block holds versions it cannot
 tell apart, so it could never let go of the past versions within it as it lets go of its own. A device of current

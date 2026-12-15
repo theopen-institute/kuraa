@@ -1,4 +1,4 @@
-// A hub's devices at their workspaces' meeting places (0819): in each workspace it syncs, a place for each person in it,
+// A hub's devices at their workspaces' meeting places (0828): in each workspace it syncs, a place for each person in it,
 // made from the workspace's ID and that person's backup key (meeting.ts, meetingPlaceOf), announced; and the holder of
 // that backup key answered with their log and the workspaces here they are in, sealed to that key, as a server answers
 // its people at their key's topic (0806, step 2). So someone with nothing but their recovery key and a link from you

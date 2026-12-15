@@ -45,7 +45,7 @@ opened, it lets go of earlier versions of files of 1 MB or more once a device th
 someone's computer) has shown it holds them, fetches one back when it is opened and keeps it for 30 days after it was
 last opened (each workspace says how many it keeps so, with *Let them go now*); the files as they are now, and the
 history itself, always stay. Either way, in a sealed workspace the device carries, sealed and whole, what others read
-there, which it cannot open ([0820](../decisions/0820-carrying-apart-from-past-versions.md)). Such a device takes others' history without those earlier
+there, which it cannot open ([0829](../decisions/0829-carrying-apart-from-past-versions.md)). Such a device takes others' history without those earlier
 versions, and passes its own on to another such device ([0769](../decisions/0769-packs-that-leave-past-versions-out.md)). Changed
 back to *kept*, it fetches them all back, as it does at once for a space it no longer reads. With no such device
 reached, it keeps its past versions. Keeping a whole copy is the workspace owner's to see to: the workspace's Health

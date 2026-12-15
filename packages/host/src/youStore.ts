@@ -35,7 +35,7 @@ import { signHex, type SigningKey } from './signer.js';
 import { carrySettings } from './carries/index.js';
 
 /**
- * A setting signed again by this computer (0673, 0821): a sealed one unopened, its sealed text signed with its name and
+ * A setting signed again by this computer (0673, 0830): a sealed one unopened, its sealed text signed with its name and
  * date as 0661 signs it; any other as signKept signs it.
  */
 function signedHere(name: string, k: Kept, s: { sign: SignEntry; signing: SigningKey }): Kept {
@@ -102,7 +102,7 @@ export interface YouKeeperOptions {
     person: string;
     /** Every setting taken only where a key of yours signed it (0673): the keys known here surely not yours now (held by a server, cut, revoked). */
     cut?: () => Promise<Set<string>>;
-    /** The keys a recovery on this computer let go of, a while after it (0821: settingsTaken.ts, Judge.leftBehind). */
+    /** The keys a recovery on this computer let go of, a while after it (0830: settingsTaken.ts, Judge.leftBehind). */
     leftBehind?: () => Promise<Set<string>>;
   };
 }
@@ -286,7 +286,7 @@ export class YouKeeper {
       dir: this.o.dir, init: true, label: 'Your settings', types: [...this.o.types, youType], keys: this.o.keys,
       // Nothing reaches it but this process: no access code given anyone, and no port (0497).
       token: randomBytes(24).toString('hex'), listens: false,
-      // Founded sealed, as every workspace is (0821): your servers carry it so, and read none of it.
+      // Founded sealed, as every workspace is (0830): your servers carry it so, and read none of it.
       peers: joined ? { ...peers, node: joined } : peers,
       ...(this.o.timings ? { timings: this.o.timings } : {}),
       log: (m) => this.o.log(`[${this.logAs}] ${m}`),

@@ -76,7 +76,7 @@ async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> 
 
 describe('the welcome’s "I have my recovery key" (0806, step 3)', () => {
   it('finds Ada’s server with her recovery key alone, recovers her identity from it, and copies her workspace from it', () => door(false), 120_000);
-  // Sealed (0821, step 4): the server carries her laptop's pack log and reads none of it; the recovery cuts the laptop's
+  // Sealed (0830, step 4): the server carries her laptop's pack log and reads none of it; the recovery cuts the laptop's
   // key, and what it wrote while hers is still taken from the server and brought in.
   it('in a sealed workspace, copies it from her server, which reads none of it, what her lost laptop wrote brought in', () => door(true), 180_000);
 });

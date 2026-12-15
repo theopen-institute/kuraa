@@ -56,7 +56,7 @@ export const settingsStrings = {
     signInAbout: 'On the device holding your identity key, open Settings › You › Add a device…, and type the four words shown here.',
     /**
      * "I have my recovery key" (0806, step 3): a device with nothing of yours but that key, your servers found by it,
-     * and asked, and an address asked for where none answers; or a link from someone in one of your workspaces (0819).
+     * and asked, and an address asked for where none answers; or a link from someone in one of your workspaces (0828).
      */
     haveRecoveryKey: 'I have my recovery key',
     haveRecoveryKeyAbout: 'Every other device of yours is lost: your servers, or the people you work with, give back the rest.',

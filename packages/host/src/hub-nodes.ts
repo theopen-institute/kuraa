@@ -98,7 +98,7 @@ export class HubNodes {
   }
 
   /**
-   * The meeting places this hub's devices wait at (0819): in each workspace it syncs, one for each person in it whose log
+   * The meeting places this hub's devices wait at (0828): in each workspace it syncs, one for each person in it whose log
    * names a backup key now, not in dispute, for that person with only their recovery key and a link to the workspace.
    * None for someone taken out or gone.
    */
@@ -121,7 +121,7 @@ export class HubNodes {
   }
 
   /**
-   * What a device here says at a workspace's meeting place (0819) to the holder of the backup key `backup`: whose it is,
+   * What a device here says at a workspace's meeting place (0828) to the holder of the backup key `backup`: whose it is,
    * as the workspaces here know them (someone in one, their log naming this backup key now and not in dispute), and each
    * workspace here they are in, as a device of theirs copies it from this one; and who answers, by this device's person's
    * name. Null where no one here has that key.

@@ -1,9 +1,9 @@
 ---
 status: done
 area: people
-changes: [0072, 0778, 0806, 0819]
+changes: [0072, 0778, 0806, 0828]
 ---
-# 0821 · Your servers carry your settings, sealed
+# 0830 · Your servers carry your settings, sealed
 
 **Status: decided by the owner (2026-12-15); built.** Told that after every computer is lost, settings come back only
 from a server device of yours (0806 step 3), which runs only while opened with your passkey, the owner asked: *"Also
@@ -36,7 +36,7 @@ like any workspace by every server you pair, and opened by your recovery key alo
 3. **The server keeps it apart as yours** (`settings-kept.json`: your identity, the store's ID, your name). At the
    meeting point it gives it back as your settings (`Met.you`), from its own device in it, and never among your
    workspaces; it waits at your backup key's topic for it, as it does for its owner and admins, and answers at a
-   workspace's meeting place with it too (0819). Its server device of yours, where there is one, is asked only where it
+   workspace's meeting place with it too (0828). Its server device of yours, where there is one, is asked only where it
    carries none.
 4. **A recovery copies it from the server** (`youJoin`), as any computer of yours copies it, and opens it with the
    backup key it holds for the half hour after (0806 step 3).

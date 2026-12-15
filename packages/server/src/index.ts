@@ -326,7 +326,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // The workspaces it gives its accounts' people (0698), with them; and what it sets for them (0699).
   let given: GivenWorkspaces | null = null;
   let forPeople: ForPeople | null = null;
-  // The settings' stores it carries, sealed, each as its person's (0821): given back to their recovery key at the meeting point.
+  // The settings' stores it carries, sealed, each as its person's (0830): given back to their recovery key at the meeting point.
   const settingsKept = new SettingsKept({ data, ...(o.log ? { log: o.log } : {}) });
   // The meeting point, made below once the server runs: told as a store is carried, to wait for its person too.
   let meeting: ServerMeeting | null = null;

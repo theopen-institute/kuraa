@@ -405,7 +405,7 @@ describe('a server in a workspace (0099)', () => {
     expect(read(dirS, 'b.md')).toBeNull();
   }, 180_000);
 
-  it('in a sealed workspace with no server, a member’s computer that reads no space carries its readers’ sealed packs between them, and a device of current content carries them too (0073, step 6; 0820)', async () => {
+  it('in a sealed workspace with no server, a member’s computer that reads no space carries its readers’ sealed packs between them, and a device of current content carries them too (0073, step 6; 0829)', async () => {
     const ada = await person('Ada');
     const adaKey = crypto.keyPair();
     const dirA = repo();
@@ -421,7 +421,7 @@ describe('a server in a workspace (0099)', () => {
     const dirD = await join_(await a.host.peers!.inviteLink({ hours: 24, once: true }), di, diKey, 'dee');
     const b = await start(dirB, bo, boKey);
     const c = await start(dirC, cy, cyKey);
-    // Di's device keeps current content only (past versions fetched when opened): it carries for others all the same (0820).
+    // Di's device keeps current content only (past versions fetched when opened): it carries for others all the same (0829).
     const d = await start(dirD, di, diKey, undefined, { currentContent: true });
     await until(async () => (await b.host.peers!.people()).people.length === 4, 20_000, 'all four in, on Bo’s device');
     // The owner seals the workspace, reading only what names her; Bo's plan, private, then for himself and Cy.

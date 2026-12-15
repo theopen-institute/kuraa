@@ -177,6 +177,12 @@ describe('a page part’s fake context', () => {
     expect(ctx.files.list().map((f) => f.path)).toEqual(['b.md', 'notes/Untitled.md']);
     expect(ctx.opened).toEqual([{ path: made }]);
     expect(told).toBe(2);
+    // One file edited alone (0834): told with it, the list having it so.
+    const edited: (string | null | undefined)[] = [];
+    ctx.files.onChange((file) => void edited.push(file?.title));
+    ctx.editFile({ path: 'b.md', type: 'pandoc-markdown', title: 'B typed' });
+    expect(edited).toEqual(['B typed']);
+    expect(ctx.files.list().find((f) => f.path === 'b.md')?.title).toBe('B typed');
   });
 
   it('starts a part, and undoes what it subscribed to as it stops', () => {
@@ -408,6 +414,13 @@ describe('the points’ fake contexts', () => {
     expect(navigation.calls.map((c) => c.member)).toEqual(['open', 'newFile', 'move']);
     expect(navigation.files().map((f) => f.path)).toEqual(['drafts/a.md', 'drafts/Untitled.md']);
     expect(navigation.selected()).toBe('a.md');
+    // One file edited alone (0834): the view told with it; anything else, without one.
+    const told: (string | undefined)[] = [];
+    navigation.onChange((file) => void told.push(file?.path));
+    navigation.editFile({ path: 'drafts/a.md', type: 'pandoc-markdown', title: 'A typed' });
+    navigation.select(null);
+    expect(told).toEqual(['drafts/a.md', undefined]);
+    expect(navigation.files()[0]?.title).toBe('A typed');
   });
 
   it('an open document for an editor plugin: its plugins in its view, its room’s state, what it is asked recorded', () => {

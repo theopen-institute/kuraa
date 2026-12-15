@@ -135,6 +135,8 @@ export interface FakeNavigation extends ViewNavigation {
   readonly calls: { member: string; args: unknown[] }[];
   /** The files changed, or the open file: the view told. */
   setFiles(files: NavigationFile[]): void;
+  /** One file edited alone (0834: its title typed in an open document): the list has it so, the view told with it. */
+  editFile(file: NavigationFile): void;
   select(path: string | null): void;
   /** A place to show (a file just made, a folder renamed from `from`): the view told. */
   reveal(path: string, from?: string): void;
@@ -149,7 +151,7 @@ export function fakeNavigation(o: FakeNavigationOptions = {}): FakeNavigation {
   let files = [...(o.files ?? [])];
   let selected = o.selected ?? null;
   const order = { ...o.order };
-  const changed = listeners<[]>();
+  const changed = listeners<[file?: NavigationFile]>();
   const revealed = listeners<[string, string | undefined]>();
   const calls: { member: string; args: unknown[] }[] = [];
   /** A member that does something: recorded, then done. */
@@ -202,6 +204,7 @@ export function fakeNavigation(o: FakeNavigationOptions = {}): FakeNavigation {
     shownFolder: () => null,
     icon: () => undefined,
     setFiles: (f) => void ((files = [...f]), changed.tell()),
+    editFile: (file) => void ((files = files.map((f) => (f.path === file.path ? file : f))), changed.tell(file)),
     select: (path) => void ((selected = path), changed.tell()),
     reveal: (path, from) => revealed.tell(path, from),
   };

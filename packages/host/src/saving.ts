@@ -298,7 +298,7 @@ export class Saving {
     rec.allCommitted();
     await this.port.roomCache().unmarkWritten(rec);
     // On the branch checked out, the file is now as committed (a commit, or nothing to commit).
-    if (st.branch === rec.branch) rec.committedHash = rec.lastHash;
+    if (st.branch === rec.branch) rec.knownCommitted();
     if (!committed) {
       // Written and found as committed, and nothing new since: nobody changed it, so nobody is credited with the next change.
       if (st.branch === rec.branch && !rec.dirty) rec.contributors.clear();
@@ -306,12 +306,9 @@ export class Saving {
       return null;
     }
     rec.contributors.clear();
-    rec.noteBase(committed);
-    rec.lastCommit = committed;
     // The text written last, as the room was then: what the commit holds (0246, said with it to the others).
-    rec.committedSv = st.branch === rec.branch ? rec.flushedSv : null;
-    rec.lastCommitAt = new Date().toISOString();
-    this.port.broadcast(rec, { type: 'committed', at: rec.lastCommitAt, commit: committed, message: text });
+    const committedAt = rec.commitMade(committed, st.branch === rec.branch);
+    this.port.broadcast(rec, { type: 'committed', at: committedAt, commit: committed, message: text });
     // The devices in the session (and any other with the file open) hear of it: the next to lead builds on it.
     if (rec.session) this.host.peerRooms?.committed(rec.room);
     return committed;

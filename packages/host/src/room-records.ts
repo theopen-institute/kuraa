@@ -49,22 +49,34 @@ export class RoomRecord {
    * it, and brings changes from git into it. Always so of a room in no session.
    */
   leading = true;
+  #baseCommit: string | null;
+  #bases: string[];
+  readonly #basesAt = new Map<string, Uint8Array>();
   /** The newest commit whose text the room holds (where it started, its last commit, or a merge brought in): commits are made on it. */
-  baseCommit: string | null;
+  get baseCommit(): string | null {
+    return this.#baseCommit;
+  }
   /** Commits the room has said it holds, newest last (baseCommit among them): a new leader builds on the newest it has. */
-  bases: string[];
+  get bases(): readonly string[] {
+    return this.#bases;
+  }
   /**
    * Of those another device said its room held (0246): its room's state vector then. The room here holds such a
    * commit only once its own state covers that (heldBase): until the edits that brought it in have come here too.
    */
-  basesAt = new Map<string, Uint8Array>();
+  get basesAt(): ReadonlyMap<string, Uint8Array> {
+    return this.#basesAt;
+  }
   #flushedSv: Uint8Array | null = null;
   /** The room's state vector when its text was last known to be the file's. */
   get flushedSv(): Uint8Array | null {
     return this.#flushedSv;
   }
+  #committedSv: Uint8Array | null = null;
   /** How far the room's edits went in its last commit (`lastCommit`, on the branch checked out): what it proves it wrote (0246). */
-  committedSv: Uint8Array | null = null;
+  get committedSv(): Uint8Array | null {
+    return this.#committedSv;
+  }
   #previous: ParsedDocument;
   #lastHash: string;
   /** The file text as last written or seen, parsed. */
@@ -90,11 +102,14 @@ export class RoomRecord {
   get uncommitted(): boolean {
     return this.#uncommitted;
   }
+  #committedHash: string | null = null;
   /**
    * The hash of the file's text (as `lastHash`) when it was known to be the
    * branch's committed version: committing then has nothing to do. Null: not known.
    */
-  committedHash: string | null = null;
+  get committedHash(): string | null {
+    return this.#committedHash;
+  }
   contributors = new Map<string, PresenceUser>();
   editingSince: number | null = null;
   #lastFlushAt: string | null = null;
@@ -102,8 +117,16 @@ export class RoomRecord {
   get lastFlushAt(): string | null {
     return this.#lastFlushAt;
   }
-  lastCommitAt: string | null = null;
-  lastCommit: string | null = null;
+  #lastCommitAt: string | null = null;
+  #lastCommit: string | null = null;
+  /** When its last commit was made here (commitMade). */
+  get lastCommitAt(): string | null {
+    return this.#lastCommitAt;
+  }
+  /** Its last commit made here (commitMade). */
+  get lastCommit(): string | null {
+    return this.#lastCommit;
+  }
   needsOutsideCheck = false;
   /** Writes or commits that failed in a row; retried with a growing wait. */
   failures = 0;
@@ -140,12 +163,12 @@ export class RoomRecord {
     this.path = init.path;
     this.branch = init.branch;
     this.type = init.type;
-    this.baseCommit = init.baseCommit;
+    this.#baseCommit = init.baseCommit;
     this.#previous = init.previous;
     this.#lastHash = init.lastHash;
     this.state = init.state;
     this.#dirty = init.dirty ?? false;
-    this.bases = init.baseCommit ? [init.baseCommit] : [];
+    this.#bases = init.baseCommit ? [init.baseCommit] : [];
     this.openedIn = openedIn;
     this.room = roomName(workspace, this);
   }
@@ -158,13 +181,39 @@ export class RoomRecord {
   noteBase(commit: string | null, at: Uint8Array | null = null): void {
     if (!commit) return;
     if (at && this.bases.includes(commit) && !this.basesAt.has(commit)) return;
-    if (at) this.basesAt.set(commit, at);
+    if (at) this.#basesAt.set(commit, at);
     else {
-      this.basesAt.delete(commit);
-      this.baseCommit = commit;
+      this.#basesAt.delete(commit);
+      this.#baseCommit = commit;
     }
-    if (this.bases.at(-1) !== commit) this.bases = [...this.bases.filter((b) => b !== commit), commit].slice(-8);
-    for (const b of this.basesAt.keys()) if (!this.bases.includes(b)) this.basesAt.delete(b);
+    if (this.bases.at(-1) !== commit) this.#bases = [...this.bases.filter((b) => b !== commit), commit].slice(-8);
+    for (const b of this.basesAt.keys()) if (!this.bases.includes(b)) this.#basesAt.delete(b);
+  }
+
+  /**
+   * Taken to be on this commit, as git has it now (a git operation resumed: what it changed in the file is brought in
+   * as an outside change). Not noted among the commits it said it holds: nothing was said.
+   */
+  basedOn(commit: string | null): void {
+    this.#baseCommit = commit;
+  }
+
+  /** A commit made of it (`onBranch`: on the branch checked out, so of the text it last wrote): built on now. When (lastCommitAt). */
+  commitMade(commit: string, onBranch: boolean): string {
+    this.noteBase(commit);
+    this.#lastCommit = commit;
+    this.#committedSv = onBranch ? this.flushedSv : null;
+    return (this.#lastCommitAt = new Date().toISOString());
+  }
+
+  /** Its file as last written or seen known to be the branch's committed version: committing it has nothing to do. */
+  knownCommitted(): void {
+    this.#committedHash = this.lastHash;
+  }
+
+  /** Whether its file is the branch's committed version no longer known (git moved under it, or this device took its lead). */
+  notKnownCommitted(): void {
+    this.#committedHash = null;
   }
 
   // A room's session, and whether this device leads it (0077), change only through these: a room in no session is always
@@ -219,8 +268,8 @@ export class RoomRecord {
     this.waitingSince = null;
     stopTimers(this, ['flush', 'commit', 'max', 'lead']);
     this.editingSince = null;
-    this.bases = [];
-    this.basesAt.clear();
+    this.#bases = [];
+    this.#basesAt.clear();
     this.noteBase(base);
   }
 

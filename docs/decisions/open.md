@@ -2045,7 +2045,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([What is left (as of this record)](0635-the-windows-shared-state-shellstate.md#what-is-left-as-of-this-record)):
 
 - `useFeatureHost`: its options made from the state by `makeFeatureApp` (featureApp.ts, 0831 R9), but `person` (the features' `Person` has its colour always); the runtime itself takes options, as its tests make it…
-- `usePageAlone`: `path`.
+- `usePageAlone`: whether a document is shown, open and of a type the page opens: the open document's `path` with its type, which the state does not hold, read as one.
 
 ### [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) A person's feature set otherwise on its page; Settings' explanations behind (?)
 

@@ -12,7 +12,7 @@ import { FEATURE_ID } from '@kuraa-writer/feature-kit';
 import { RENDER_TOOLS_PATH } from '@kuraa-writer/kernel/render-wire';
 import type { RendererPage } from '@kuraa-writer/run-kit';
 import { HttpError } from './errors.js';
-import { errorBody } from './error-kinds.js';
+import { errorBody, errorStatus } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
 import { readBody, readChecked, requestUrl, sameToken, send, tokenOf } from './http-core.js';
@@ -862,7 +862,8 @@ export async function hubRequest(hub: HubServed, own: HubOwn, req: IncomingMessa
     // Anything else, with the code: the page, as it answers a path that names none of its files (index.html).
     servePage(hub, own, req, res);
   } catch (err) {
-    const status = err instanceof HttpError ? err.status : 500;
+    const status = errorStatus(err);
+    if (status === 500) own.log(`error: ${(err as Error).stack ?? err}`);
     if (!res.headersSent) send(res, status, errorBody(err));
     else res.end();
   }

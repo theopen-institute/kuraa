@@ -100,7 +100,7 @@ import { backupXwingHere } from './peers/backupXwing.js';
 import { backupNamed } from './peers/backupKey.js';
 import { readEveryKept } from './credentialed.js';
 import { keyStorePrefix, useKeyStore } from './credentials.js';
-import { errorBody } from './error-kinds.js';
+import { errorBody, errorStatus } from './error-kinds.js';
 import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './newerData.js';
 import { heardNewerData } from './peers/versions.js';
 import { hubRequest, type HubOwn, type HubServed } from './hub-routes.js';
@@ -307,8 +307,9 @@ export class Hub implements HubServed {
     });
     this.notices = this.services.notices;
     this.budget.setChoices(this.saveChoices());
-    // Said in the log as it changes: what the host does on its own is paced by it.
-    this.budget.onBudget((b) => {
+    // Said in the log as it changes: what the host does on its own is paced by it. Let go of as the hub closes: under a
+    // device's app the budget is every person's hub's (deviceEntry.ts), and outlives this one (0831 B1).
+    this.stopBudgetWatch = this.budget.onBudget((b) => {
       const saving = [b.battery === 'save' ? 'battery' : null, b.data === 'save' ? 'data' : null].filter(Boolean).join(' and ');
       this.log(`this device saves ${saving || 'nothing'} now${b.online ? '' : ', and is offline'}`);
       // The questions kept open to your servers (0698): let go of while saving; asked again once it no longer does.
@@ -328,6 +329,8 @@ export class Hub implements HubServed {
   /** What the device says of its memory (0401), given to every workspace's host; and the hub's own look, stopped. */
   readonly memory: DeviceMemory;
   private stopMemoryWatch: (() => void) | null = null;
+  /** The hub's own listener to the budget (the constructor's), let go of as it closes. */
+  private readonly stopBudgetWatch: () => void;
 
   /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
   readonly platform: Platform;
@@ -655,7 +658,9 @@ export class Hub implements HubServed {
       }
     }
     this.server = createServer((req, res) => void this.handle(req, res).catch((err: Error) => {
-      if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
+      const status = errorStatus(err);
+      if (status === 500) this.log(`error: ${err.stack ?? err}`);
+      if (!res.headersSent) send(res, status, errorBody(err));
     }));
     this.server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));
     await new Promise<void>((resolveListen, reject) => {
@@ -1800,6 +1805,7 @@ export class Hub implements HubServed {
     this.services.close();
     this.across.close();
     this.stopMemoryWatch?.();
+    this.stopBudgetWatch();
     this.stopNamingXwings();
     this.renderPage?.close();
     this.components.close();

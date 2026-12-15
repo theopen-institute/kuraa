@@ -5,8 +5,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { accountRoutes } from './account-routes.js';
-import { errorBody } from './error-kinds.js';
-import { HttpError, NotAllowed } from './errors.js';
+import { errorBody, errorStatus } from './error-kinds.js';
+import { HttpError } from './errors.js';
 import { findRoute, readChecked, send, type Route } from './http-core.js';
 import { body, given, passOver } from './input.js';
 import { oneLine } from './messages.js';
@@ -362,7 +362,7 @@ export async function personRequest(host: PersonHere, req: IncomingMessage, res:
   try {
     await found.route.handle({ host, req, res, url, q: url.searchParams, params: found.params });
   } catch (err) {
-    const status = err instanceof HttpError ? err.status : err instanceof NotAllowed ? 403 : 500;
+    const status = errorStatus(err);
     if (status === 500) host.log(`error: ${(err as Error).stack ?? err}`);
     if (!res.headersSent) send(res, status, errorBody(err));
     else res.end();

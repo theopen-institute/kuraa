@@ -113,11 +113,16 @@ const NO_ROLE = 'you are not this server’s owner or one of its admins (or no l
 
 /** A small JSON body (at most 4 KB), or {} where there is none. */
 async function readSmallJson(req: IncomingMessage): Promise<Record<string, unknown>> {
-  let text = '';
+  // Its bytes gathered, then read as UTF-8 once: a character may fall across two chunks (0831 B3).
+  const chunks: Buffer[] = [];
+  let size = 0;
   for await (const chunk of req) {
-    text += String(chunk);
-    if (text.length > 4096) throw new Error('Too large a request');
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    size += bytes.length;
+    if (size > 4096) throw new Error('Too large a request');
+    chunks.push(bytes);
   }
+  const text = Buffer.concat(chunks).toString('utf8');
   if (!text.trim()) return {};
   const v = JSON.parse(text) as unknown;
   return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};

@@ -459,16 +459,17 @@ declare function chosenOf<T>(candidates: readonly T[], chosen: string | undefine
 
 /** A point's version, as people and manifests write it: '4.15'. */
 type PointVersion = `${number}.${number}`;
-/**
- * Whether an offer of a point serves one asked for (0403): the same major, a minor no older. One asked for that is not
- * a version (`major.minor`) is served by none.
- */
-declare function serves(offered: PointVersion, asked: string): boolean;
 /** A point's version as numbers: '4.15' → { major: 4, minor: 15 }. */
 declare function versionParts(version: PointVersion): {
     major: number;
     minor: number;
 };
+
+/**
+ * Whether an offer of a point serves one asked for (0403): the same major, a minor no older. One asked for that is not
+ * a version (`major.minor`) is served by none.
+ */
+declare function serves(offered: PointVersion, asked: string): boolean;
 
 /** The older majors a kit still serves of its points, each at its last minor (0434 §2): `{ 'shell.tabs': ['1.3'] }`. */
 type ServedPoints = {

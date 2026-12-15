@@ -52,7 +52,7 @@ async function act(fn: () => Promise<void>) {
 }
 
 onMounted(() => {
-  if (offersYours()) void props.hub!.yourServers().then((s) => (yours.value = s), () => (yours.value = null));
+  if (offersYours()) void props.hub!.servers.yourServers().then((s) => (yours.value = s), () => (yours.value = null));
   void act(async () => {
     link.value = (await props.api.createLink({ hours: 24 * 7, once: true, role: 'server' })).link;
   });
@@ -63,7 +63,7 @@ function add(s: YourServer) {
   const hub = props.hub;
   const id = props.hubWorkspace;
   if (hub && id) void act(async () => {
-    await hub.giveToYourServer(s.key, id);
+    await hub.servers.giveToYourServer(s.key, id);
     emit('handed', s);
   });
 }
@@ -74,11 +74,11 @@ function pair() {
   if (!code || !hub) return;
   said.value = '';
   void act(async () => {
-    const s = await hub.pairYourServer(code);
+    const s = await hub.servers.pairYourServer(code);
     words.value = '';
     pairing.value = false;
     said.value = S.yourServers.paired(s.name, s.role ?? 'admin');
-    yours.value = await hub.yourServers();
+    yours.value = await hub.servers.yourServers();
   });
 }
 

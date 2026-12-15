@@ -44,7 +44,7 @@ async function added(path: string) {
   error.value = '';
   try {
     const before = new Set(components.value.map((c) => c.id));
-    const v = await props.hub.addComponent(path);
+    const v = await props.hub.hostSettings.addComponent(path);
     view.value = v;
     const c = v.components.find((x) => x.id && !before.has(x.id));
     notice.value = S.elsewhere.added(c?.label ?? path);
@@ -60,7 +60,7 @@ async function added(path: string) {
 async function remove(id: string) {
   error.value = '';
   try {
-    view.value = await props.hub.removeComponent(id);
+    view.value = await props.hub.hostSettings.removeComponent(id);
   } catch (e) {
     error.value = (e as Error).message;
   }

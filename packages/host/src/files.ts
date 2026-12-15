@@ -2,7 +2,7 @@
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from './crypto.js';
 import { constants, lstatSync, readdirSync } from 'node:fs';
-import { chmod, link, lstat, mkdir, open, rename, rm, type FileHandle } from 'node:fs/promises';
+import { chmod, link, lstat, mkdir, open, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
 
@@ -118,6 +118,19 @@ export function utf8Text(bytes: Buffer, path: string): string {
 
 /** A temporary name of writeAtomic's (`.<name>.kuraa-tmp-<8 hex>`), a path's last part or the whole path. */
 export const TEMPORARY_NAME = /(^|\/)\.[^/]+\.kuraa-tmp-[0-9a-f]{8}$/;
+
+/**
+ * A file's text, or null where there is no such file. Any other failure to read it (a disk's error, too many files open,
+ * no permission) is thrown, never taken for no file: a store read as empty and written back would lose all it held (0809).
+ */
+export async function readIfThere(abs: string): Promise<string | null> {
+  try {
+    return await readFile(abs, 'utf8');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw e;
+  }
+}
 
 /**
  * Write a file whole or not at all: a new file beside it, on the disk for sure, then renamed over it. With the

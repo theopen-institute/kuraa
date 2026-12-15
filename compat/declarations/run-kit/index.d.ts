@@ -1,6 +1,6 @@
 import { ContributionPoint, AnyTranslation } from '../feature-kit/index.js';
 import { E as Engine, a as Environment, T as Tool, R as Renderer } from './shared-code.d.js';
-export { A as APT_UPDATE, C as ChunkOutput, b as ChunkRef, c as ComponentContext, d as ConvertRequest, e as ConvertResult, f as ConvertedComment, D as DEFAULT_POLICY, g as DocumentRenderer, h as EngineContext, i as EngineSession, j as EnvironmentStatus, I as ImageRecipe, J as JobFiles, M as MADE_FROM_NAMED, k as MadeFrom, l as Mount, P as PackageContext, m as PackageInfo, n as PackageManager, o as PackageResult, p as PathView, q as Policy, r as ProgramJob, s as ProgramRun, t as RUNS_SERVICE, u as RenderContext, v as RenderDrawing, w as RenderFormat, x as RenderFormatInfo, y as RenderLinks, z as RenderPageFile, B as RenderRequest, F as RenderResult, G as RenderTools, H as RendererContext, K as RendererPage, L as RunBasis, N as RunRecord, O as RunRequest, Q as RunResult, S as RunState, U as RunStep, V as RunsService, W as STANDARD_FORMATS, X as SandboxProcess, Y as SentComment, Z as SharedRuns, _ as StartRequest, $ as TOOL_REPLY_PREFIX, a0 as ToolCommand, a1 as ToolParts, a2 as ToolUse, a3 as WebAssemblyJobs, a4 as checkMadeFrom, a5 as commentMarks, a6 as renderDrawingText } from './shared-code.d.js';
+export { A as APT_UPDATE, C as ChunkOutput, b as ChunkRef, c as ComponentContext, d as ConvertRequest, e as ConvertResult, f as ConvertedComment, D as DEFAULT_POLICY, g as DocumentRenderer, h as EngineContext, i as EngineSession, j as EnvironmentStatus, I as ImageRecipe, J as JobFiles, M as MADE_FROM_NAMED, k as MadeFrom, l as Mount, P as PackageContext, m as PackageInfo, n as PackageManager, o as PackageResult, p as PathView, q as Policy, r as ProgramJob, s as ProgramRun, t as RUNS_SERVICE, u as RenderContext, v as RenderDrawing, w as RenderFormat, x as RenderFormatInfo, y as RenderLinks, z as RenderPageFile, B as RenderRequest, F as RenderResult, G as RenderTools, H as RendererContext, K as RendererPage, L as ResolvedLinks, N as RunBasis, O as RunRecord, Q as RunRequest, S as RunResult, U as RunState, V as RunStep, W as RunsService, X as STANDARD_FORMATS, Y as SandboxProcess, Z as SentComment, _ as SharedRuns, $ as StartRequest, a0 as TOOL_REPLY_PREFIX, a1 as ToolCommand, a2 as ToolParts, a3 as ToolUse, a4 as WebAssemblyJobs, a5 as checkMadeFrom, a6 as commentMarks, a7 as renderDrawingText } from './shared-code.d.js';
 import 'node:stream';
 import '@kuraa-writer/host-kit';
 
@@ -20,8 +20,14 @@ interface Acknowledgment {
     group: AcknowledgmentGroup;
 }
 
-/** A point's version, as people and manifests write it: '1.1'. */
+/** A point's version, as people and manifests write it: '4.15'. */
 type PointVersion = `${number}.${number}`;
+/** A point's version as numbers: '4.15' → { major: 4, minor: 15 }. */
+declare function versionParts(version: PointVersion): {
+    major: number;
+    minor: number;
+};
+
 /**
  * The points run-kit describes (0403), each at its version, `major.minor`: the one place a version of them is written.
  * What each minor adds is marked where it is added (`@since run.engines 1.1`, …). The four code points (0427 §6) share
@@ -42,11 +48,6 @@ declare const POINTS: Readonly<{
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
  */
 declare const SERVED: Readonly<{}>;
-/** A point's version as numbers: '1.1' → { major: 1, minor: 1 }. */
-declare function versionParts(version: PointVersion): {
-    major: number;
-    minor: number;
-};
 /** `kuraa.run.engines` 1.x, a contribution point: languages, how to run a chunk's code, and report what it produced. */
 declare const ENGINES: ContributionPoint<Engine>;
 /** `kuraa.run.environments` 1.x, a contribution point: places processes run, and what they may touch there. */

@@ -2,7 +2,8 @@
 // committed (compat/declarations/) and fit themselves; and, over a small kit of its own, each kind of break refused (a
 // point no longer served, an old consumer's view that no longer fits, an old provider's contribution that no longer
 // satisfies, a run-time export gone), what is no break let be, an unpublished kit's break told, and a break at a kit's
-// major let through where its point's old major is served.
+// major let through where its point's old major is served. Every contract shared and published is declared as the kits
+// are (0792 R7).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -77,6 +78,13 @@ describe('a break of a published kit (0434 §7)', () => {
     expect(compare(old(), more)).toEqual({ refused: [], told: [] });
   });
 
+  it('is none where a point’s minor went up: its table is compared as points, not by its type (0808)', () => {
+    const newer = snapshot('newer', (t) => t.replace("'kuraa.page': '5.1'", "'kuraa.page': '5.2'"), record({ points: { 'kuraa.page': '5.2', 'shell.tabs': '1.0' } }));
+    expect(compare(old(), newer)).toEqual({ refused: [], told: [] });
+    // Gone, it is a run-time export gone.
+    expect(compare(old(), snapshot('no-table', (t) => t.replace(/export declare const POINTS.*\n/, ''))).refused.map((b) => b.what)).toEqual(['page-kit/index: POINTS']);
+  });
+
   it('refuses a member gone from what the host gives: an old consumer’s view', () => {
     const { refused } = compare(old(), snapshot('given', (t) => t.replace('  /** @since page 5.1 */\n  budget(): number;\n', '')));
     // The context itself, and the function a page half's part is given it by.
@@ -130,11 +138,26 @@ describe('a break of a published kit (0434 §7)', () => {
 describe('the committed declarations', () => {
   it('say each kit’s points as its table has them', () => {
     const kits = JSON.parse(readFileSync(join(ROOT, DECLARATIONS, 'kits.json'), 'utf8')) as KitsRecord;
-    expect(Object.keys(kits)).toEqual(['feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit', 'format-kit', 'run-kit']);
+    expect(Object.keys(kits).slice(0, 9)).toEqual(['feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit', 'format-kit', 'run-kit']);
     expect(kits['page-kit']!.points['kuraa.page']).toMatch(/^6\.\d+$/);
     // kuraa.page 5, before `ctx.drag` left it for kuraa.drag (0434 §5), served still.
     expect(kits['page-kit']!.served['kuraa.page']).toEqual(['5.0']);
     expect(kits['page-kit']!.points['kuraa.drag']).toBe('1.0');
     expect(kits['feature-kit']!.points).toEqual({});
+  });
+
+  it('say every other contract shared and published, as the kits are (0792 R7): its declarations, and its points', () => {
+    const kits = JSON.parse(readFileSync(join(ROOT, DECLARATIONS, 'kits.json'), 'utf8')) as KitsRecord;
+    expect(Object.keys(kits)).toEqual(expect.arrayContaining(['text-type', 'editor', 'feature-ui', 'annotations', 'format-pandoc', 'shapes']));
+    // A component's, as its manifest provides them; the editor's, as its contract has them.
+    expect(kits['annotations']!.points).toEqual({ 'annotations.kinds': expect.stringMatching(/^1\.\d+$/) });
+    expect(kits['editor']!.points['editor.plugins']).toMatch(/^1\.\d+$/);
+    expect(kits['feature-ui']!.points).toEqual({});
+    // Each module of theirs, a Vue component's and a folder's index among them, reading the kits by relative imports.
+    const read = (f: string) => readFileSync(join(ROOT, DECLARATIONS, f), 'utf8');
+    expect(read('editor/contract.d.ts')).toContain("from '../page-kit/index.js'");
+    expect(read('feature-ui/header-form/index.d.ts')).toContain("from '../../format-kit/index.js'");
+    expect(read('feature-ui/FileIcon.vue.d.ts')).toContain('DefineComponent');
+    expect(read('format-pandoc/editor-contract.d.ts')).not.toMatch(/from '@kuraa-writer\//);
   });
 });

@@ -7,8 +7,9 @@ import type { Engine, Environment, Renderer, Tool } from './code.js';
 export type { SentComment } from '@kuraa-writer/kernel';
 export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel/acknowledgments';
 
-/** A point's version, as people and manifests write it: '1.1'. */
-export type PointVersion = `${number}.${number}`;
+// A point's version, and it as numbers: the kernel's, one for every kit (0792 R7).
+import { versionParts, type PointVersion } from '@kuraa-writer/kernel/points';
+export { versionParts, type PointVersion };
 
 /**
  * The points run-kit describes (0403), each at its version, `major.minor`: the one place a version of them is written.
@@ -31,13 +32,6 @@ export const POINTS = Object.freeze({
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
  */
 export const SERVED = Object.freeze({} as const satisfies { readonly [id: string]: readonly PointVersion[] });
-
-/** A point's version as numbers: '1.1' → { major: 1, minor: 1 }. */
-export function versionParts(version: PointVersion): { major: number; minor: number } {
-  const at = /^(\d+)\.(\d+)$/.exec(version);
-  if (!at) throw new Error(`"${version}" is not a point's version (major.minor)`);
-  return { major: Number(at[1]), minor: Number(at[2]) };
-}
 
 // ---------------------------------------------------------------------------
 // The code points (0427 §6). A feature contributes to them from its host half, `defineHost({ id, contributes:

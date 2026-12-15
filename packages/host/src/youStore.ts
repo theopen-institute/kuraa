@@ -16,7 +16,7 @@ import { createTextType } from '@kuraa-writer/text-type';
 import type { DocumentType, FormatType } from '@kuraa-writer/kernel';
 import { HttpError } from './errors.js';
 import { lockForProcess } from './processLock.js';
-import { writeAtomic } from './files.js';
+import { readIfThere, writeAtomic } from './files.js';
 import { repositoryAt } from './repositoryAt.js';
 import type { CloseOptions } from './host.js';
 import type { HostTimings } from './host-ports.js';
@@ -25,7 +25,7 @@ import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import { deviceFor, personOf, type PersonKeys } from './peers/person.js';
 import { readSealKey } from './sealing.js';
-import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, type Judge } from './settingsTaken.js';
@@ -161,8 +161,19 @@ export class YouKeeper {
 
   constructor(private readonly o: YouKeeperOptions) {}
 
+  /**
+   * The store's text, to change and write whole: none where there is no file; a file that cannot be read now, or read
+   * as your settings, refuses the change (0809), never taken for none and written over.
+   */
+  private async textToChange(file: string): Promise<string> {
+    const text = await readIfThere(file);
+    if (text === null) return '';
+    if (!youReadable(text)) throw new Error(`Your settings file (${YOU_FILE}) cannot be read as it is, so it is not written over: it is kept as it is, and in its history.`);
+    return text;
+  }
+
   private fileText(): Promise<string> {
-    return readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
+    return readIfThere(join(this.o.dir, YOU_FILE)).then((t) => t ?? '');
   }
 
   /** After the store's refs moved (a change here, or a merge of another computer's): said, if the file changed. */
@@ -397,7 +408,7 @@ export class YouKeeper {
     const signing = this.o.said && !this.o.serverDevice ? await this.o.said.signing() : null;
     return r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
-      const before = await readFile(file, 'utf8').catch(() => '');
+      const before = await this.textToChange(file);
       let after = fn(before);
       if (after === before) return false;
       if (byItself) this.byItself.count(byItself);
@@ -415,7 +426,7 @@ export class YouKeeper {
    */
   private async changeOnServerDevice(r: KeptHost, fn: (before: string) => string, message: string, fill = false): Promise<{ text: string; moved: boolean }> {
     const file = join(this.o.dir, YOU_FILE);
-    const before = await readFile(file, 'utf8').catch(() => '');
+    const before = await this.textToChange(file);
     const signs = !!readSettingsAllSigned(before);
     if (signs && fill) return { text: before, moved: false };
     const changed = changedSaid(before, fn(before));
@@ -425,7 +436,7 @@ export class YouKeeper {
     if (signs && !signing) this.o.log('your settings: changed here unsigned, as this server device has no key to sign with: your computers will not take it');
     const signed = signing ? Object.fromEntries(Object.entries(changed).map(([name, k]) => [name, signKept(name, k, signing)])) : changed;
     return r.host.serial(async () => {
-      const now = await readFile(file, 'utf8').catch(() => '');
+      const now = await this.textToChange(file);
       const e = readEntries(now);
       // Each where it is still the later: one changed meanwhile, later, stays.
       let moved = false;
@@ -457,7 +468,7 @@ export class YouKeeper {
    * kept of it (`text`). Where nothing is said here (a server device), the store as it is.
    */
   private async judged(): Promise<{ text: string }> {
-    const kept = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
+    const kept = await readIfThere(join(this.o.dir, YOU_FILE)).then((t) => t ?? '');
     const s = await this.saying();
     if (!s) return { text: kept };
     const owner = (await this.person())?.id;
@@ -520,7 +531,7 @@ export class YouKeeper {
     if (!owner) return;
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
-      const before = await readFile(file, 'utf8').catch(() => '');
+      const before = await this.textToChange(file);
       const now = Date.now();
       const sign = (m: Buffer) => signHex('device', s.signing, m);
       const [keptSince, keptAll] = [await readSignedSince(person), await readSignedSince(person, 'all')];
@@ -555,7 +566,7 @@ export class YouKeeper {
    */
   async seen(): Promise<{ credentials: string[]; servers: string[] } | null> {
     if (!this.running) return null;
-    const text = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
+    const text = await readIfThere(join(this.o.dir, YOU_FILE)).then((t) => t ?? '');
     return { credentials: Object.keys(readSealed(text).sealed), servers: Object.keys(readServers(text)) };
   }
 
@@ -571,7 +582,7 @@ export class YouKeeper {
     if (!named.length) return;
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
-      const before = await readFile(file, 'utf8').catch(() => '');
+      const before = await this.textToChange(file);
       const k = readKeys(before);
       const was = k.anew && !(k.current && k.current.at > k.anew.at) ? k.anew.except : [];
       const at = Math.max(Date.now(), (k.anew?.at ?? 0) + 1);
@@ -584,7 +595,7 @@ export class YouKeeper {
   /** The settings key's entries (0454): which is sealed with now, each computer's box key, the key sealed to each. */
   async keys(): Promise<StoredKeys | null> {
     if (!this.running || this.o.serverDevice) return null;
-    return readKeys(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+    return readKeys(await readIfThere(join(this.o.dir, YOU_FILE)).then((t) => t ?? ''));
   }
 
   /** The settings key's entries changed (0454), committed at once. */
@@ -593,7 +604,7 @@ export class YouKeeper {
     if (!r || this.o.serverDevice) throw this.notKept();
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
-      const before = await readFile(file, 'utf8').catch(() => '');
+      const before = await this.textToChange(file);
       const after = changeKeys(before, change, Date.now());
       if (after === before) return;
       await writeAtomic(file, after);
@@ -608,7 +619,7 @@ export class YouKeeper {
     const sign = (await this.saying())?.sign;
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
-      const before = await readFile(file, 'utf8').catch(() => '');
+      const before = await this.textToChange(file);
       const after = changeServers(before, change, Date.now(), sign);
       if (after === before) return;
       await writeAtomic(file, after);

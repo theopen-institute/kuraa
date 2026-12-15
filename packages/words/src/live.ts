@@ -2,7 +2,7 @@
 // (0094): counted a moment after each change (not at every keystroke in a long
 // document), and today's words asked of the host again soon after.
 import { onBeforeUnmount, ref } from 'vue';
-import type { DocumentHeader, PageContext } from '@kuraa-writer/page-kit';
+import type { OpenDocumentFields, PageContext } from '@kuraa-writer/page-kit';
 import { targetOf } from './count.js';
 import { soon as askAgainSoon } from './session.js';
 
@@ -12,7 +12,7 @@ import { soon as askAgainSoon } from './session.js';
  */
 export interface Counted {
   path(): string | null;
-  header(): DocumentHeader | null;
+  header(): OpenDocumentFields | null;
   words(): number | null;
   onDocument(fn: () => void): () => void;
 }

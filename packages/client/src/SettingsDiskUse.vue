@@ -17,7 +17,7 @@ watch(() => props.hub, (hub) => {
   use.value = null;
   failed.value = '';
   loading.value = true;
-  hub.diskUse().then((u) => {
+  hub.thisDevice.diskUse().then((u) => {
     if (hub === props.hub) use.value = u;
   }, (e: Error) => {
     if (hub === props.hub) failed.value = e.message;

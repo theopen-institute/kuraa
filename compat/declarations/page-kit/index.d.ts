@@ -1,14 +1,14 @@
-import { Theme } from '../theme-kit/index.js';
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { ServicePoint, Json, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, ContributionPoint, Contributed, Contribution, Offer, AnyTranslation, Anchor } from '../feature-kit/index.js';
+import { Json, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, ServicePoint, Budget, ContributionPoint, Contributed, Contribution, Offer, AnyTranslation, Anchor } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 export * from '../feature-kit/storage.js';
-import { PlatformServiceName, PlatformServices, PopupMenu } from '../platform-kit/index.js';
-export { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickService, PickedFile, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, ShareService, Shared, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SpeechService as SystemSpeech, SystemVoice } from '../platform-kit/index.js';
+import { Node, Mark, Schema } from 'prosemirror-model';
+import { EditorView, FormatEditor, ProseMirrorRoom } from '../prosemirror-kit/index.js';
 import { ImageToAdd, FormatPage, DocumentType as DocumentType$1, HighlightLanguage, WorkspaceFiles, OpenDocumentHeader } from '../format-kit/index.js';
 export { FilePlaces, FileSelection, ImageToAdd, PageLayer, PassageMark } from '../format-kit/index.js';
-import { EditorView, FormatEditor, ProseMirrorRoom } from '../prosemirror-kit/index.js';
-import { Node, Mark, Schema } from 'prosemirror-model';
+import { PlatformServiceName, PlatformServices, PopupMenu } from '../platform-kit/index.js';
+export { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickService, PickedFile, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, ShareService, Shared, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SpeechService as SystemSpeech, SystemVoice } from '../platform-kit/index.js';
+import { Theme } from '../theme-kit/index.js';
 
 /** Who made a version, to label it in a conflict. */
 interface MergeSide {
@@ -102,6 +102,18 @@ interface PackageResult {
     /** A fresh session is needed to use what changed (e.g. system libraries were added). */
     restart: boolean;
 }
+/** A package as a workspace has it (0014), as the run contract's package managers list it and the page shows it. */
+interface PackageInfo {
+    name: string;
+    version: string;
+    /** In the workspace's own library, or part of the environment (its image). */
+    source: 'workspace' | 'environment';
+}
+/**
+ * A format a document is rendered to, by its id: one of Kuraa's own ('html', 'docx', 'pdf', 'epub'), or one a renderer
+ * describes (0196, step 9), its id its publisher's (`acme.slides`).
+ */
+type RenderFormat = string;
 
 interface ParsedDocument {
     text: string;
@@ -455,22 +467,85 @@ interface HeaderField {
     initial?: unknown;
 }
 
-/** A service point of the core's that the page always gives. @since kuraa.page 6.0 */
-type CoreServicePoint<T extends object> = ServicePoint<T> & {
-    readonly always: true;
-};
-/** `kuraa.documents` 1.x, a service point of the core's, always given: documents, whether open or not (0096). @since kuraa.documents 1.0 */
-declare const KURAA_DOCUMENTS: CoreServicePoint<DocumentService>;
-/** `kuraa.renders` 1.x, a service point of the core's, always given: a document's renders (0089); 1.1 your name in them (0484). @since kuraa.renders 1.0 */
-declare const KURAA_RENDERS: CoreServicePoint<RenderService>;
-/** `kuraa.tools` 1.x, a service point of the core's, always given: the tools a render needs (0045). @since kuraa.tools 1.0 */
-declare const KURAA_TOOLS: CoreServicePoint<ToolService>;
-/** `kuraa.code` 1.x, a service point of the core's, always given: a document's code (0092). @since kuraa.code 1.0 */
-declare const KURAA_CODE: CoreServicePoint<CodeService>;
-/** `kuraa.publications` 1.x, a service point of the core's, always given: a document's pages published (0268, 0328). @since kuraa.publications 1.0 */
-declare const KURAA_PUBLICATIONS: CoreServicePoint<PublicationService>;
 /** `kuraa.backups` 1.x, a service point of the core's, always given: your personal backups of the open workspace (0422). @since kuraa.backups 1.0 */
 declare const KURAA_BACKUPS: CoreServicePoint<BackupService>;
+/**
+ * Your personal backups of the open workspace (0422, `kuraa.backups` 1.0): kept in your settings, so on each of your
+ * computers, and copied to by the core, which fetches, merges and pushes. A panel lists them, adds and removes them;
+ * the kinds offered are those contributed to the core's point (host-kit's `BACKUPS`, `kuraa.backup-kinds`) by the features on for you. Adding and
+ * removing are refused, saying why, where this host keeps no settings of yours (`canManage`).
+ */
+interface BackupService {
+    /** As last read; null before it is, or while the host does not answer. */
+    now(): Backups | null;
+    /** Told each time they change, and read again every few seconds while anyone listens. Returns how to stop. */
+    onChange(fn: (backups: Backups | null) => void): () => void;
+    /** One added, of a kind (`BackupKindView.key`), at an address: kept for this workspace in your settings. */
+    add(kind: string, address: string): Promise<Backups>;
+    /**
+     * One removed, by its name: from your settings, so from each of your computers; what is there stays. With
+     * `repository` (@since kuraa.backups 1.1, 0544), where it is one Kuraa made (`BackupView.made`), that repository is
+     * deleted on its site first: refused, saying why, and nothing removed, where it could not be.
+     */
+    remove(name: string, options?: {
+        repository?: boolean;
+    }): Promise<Backups>;
+    /**
+     * The core's row for the credential a backup signs in with (its kind's, for its address's site: a token), drawn in
+     * the element; nothing where it signs in with none. What is typed there goes to the core alone. Returns how to stop.
+     */
+    mountCredential(element: HTMLElement, name: string): () => void;
+}
+/** Your backups of the open workspace, and the kinds offered (`BackupService`). */
+interface Backups {
+    /** This host keeps your settings, and so your backups: they may be added and removed here. */
+    canManage: boolean;
+    kinds: BackupKindView[];
+    backups: BackupView[];
+}
+/** A kind of backup offered (a contribution to `BACKUPS`), as a panel shows it. */
+interface BackupKindView {
+    /** `<feature>.<id>`: `sync-git.git`. */
+    key: string;
+    label: string;
+    description: string;
+    placeholder: string;
+    help: string;
+    /** It signs in with a credential (`BackupKind.credential`). */
+    credential?: boolean;
+}
+/** One backup of the open workspace, and how it stands. */
+interface BackupView {
+    /** Its name among the workspace's backups. */
+    name: string;
+    /** Its kind's key, and what people call it. */
+    kind: string;
+    label: string;
+    /** Where, with no password in it. */
+    url: string;
+    /** When this device and it last had the same work (ISO), if they have. */
+    lastSync: string | null;
+    /** Why the last sync with it did not go through, if it did not. */
+    error: string | null;
+    /**
+     * What kind of error that is, as the host tells it (0325: `remote-auth`, `remote-unreachable`, `remote-missing` …),
+     * where it is one the page has words for: given with the error to `ctx.explain`, said in those words.
+     */
+    errorKind?: string;
+    /** Syncing with it now. */
+    busy: boolean;
+    /** Saves here it does not have yet, as far as this device knows; null if unknown. */
+    pending?: number | null;
+    /**
+     * Its repository was made by Kuraa, as the workspace was (0466), and may be deleted with it (0544): the site it is on
+     * (`github.com`). Absent for one whose address was given, one made before Kuraa kept which it made, and one whose kind
+     * cannot delete.
+     * @since kuraa.backups 1.1
+     */
+    made?: {
+        site: string;
+    };
+}
 
 /**
  * How a file stands with something outside the workspace, in a word (0417 §6): a document waiting on the tablet, out
@@ -698,71 +773,6 @@ interface FeatureWindow {
     }): void;
     /** A surface closed, by its id, where it is open (over every editor, in the over-editor layer). */
     close(surfaceId: string): void;
-}
-
-/** `kuraa.sync-state` 1.x, a service point of the core's, always given: the sync state's service, the core's. @since kuraa.sync-state 1.0 */
-declare const KURAA_SYNC_STATE: CoreServicePoint<SyncStateService>;
-/** How one stands, in a word. @since kuraa.sync-state 1.0 */
-type SyncLevel = 'up-to-date' | 'behind' | 'failing';
-/**
- * Why one is behind or failing. @since kuraa.sync-state 1.0
- *
- * - `sending`: an online copy lacks saves on their way (`pending`), or is syncing now;
- * - `error`: an online copy's last sync failed (`detail`, its error's first line): `behind` while a failure that may
- *   pass is tried again, since `since` (0782), `failing` once it lasts or where someone must act;
- * - `away`: a device not connected now;
- * - `lacks-yours`: a server, connected, that has not taken in this device's latest work (since `since`);
- * - `newer-kuraa`, `older-kuraa`: a device on a Kuraa that does not sync with this one until one is updated;
- * - `full`: a server whose disk is nearly full, taking in no work.
- */
-type SyncReason = 'sending' | 'error' | 'away' | 'lacks-yours' | 'newer-kuraa' | 'older-kuraa' | 'full';
-/** How one other device or online copy stands. @since kuraa.sync-state 1.0 */
-interface SyncStanding {
-    /** A device of the workspace's, or an online copy (a backup). */
-    kind: 'device' | 'online';
-    /** Its own: a device's key; an online copy's sync and name (`sync:name`). */
-    id: string;
-    /** Its name: a device's, an online copy's. */
-    name: string;
-    /** Whose device it is, by name; null for a server's or none known. */
-    person?: string | null;
-    level: SyncLevel;
-    /** Why, where it is not up to date. */
-    why?: {
-        reason: SyncReason;
-        detail?: string;
-    };
-    /** Since when it has been so (ms since 1970), where known: behind since, last connected. */
-    since?: number;
-    /** A device: whether it is a server's (always on), and whether it is connected now. */
-    server?: boolean;
-    connected?: boolean;
-    /** An online copy: the saves here it lacks, as far as this device knows. */
-    pending?: number;
-}
-/** How the open workspace syncs, as facts. @since kuraa.sync-state 1.0 */
-interface SyncState {
-    /** This device was removed from the workspace, and syncs no more. */
-    removed: boolean;
-    /** This computer is offline: nothing reaches the others until it is back. */
-    offline: boolean;
-    /** Since when no other device has been connected here (ms since 1970); null while one is, or there are none. */
-    noContactSince: number | null;
-    /**
-     * Since when some work shared with this device's person has waited here for its key (ms since 1970): sealed while this
-     * device was away, its key passed on only by another reader's device. Null or absent where none waits.
-     * @since kuraa.sync-state 1.1
-     */
-    keyAwaitedSince?: number | null;
-    /** Each other device and online copy. */
-    standings: SyncStanding[];
-}
-/** The service (`kuraa.sync-state` 1.0): how the open workspace syncs now, and being told as it changes. @since kuraa.sync-state 1.0 */
-interface SyncStateService {
-    /** As last read; null before it is, or while the host does not answer. */
-    now(): SyncState | null;
-    /** Told each time it changes (another workspace opened: null, then its own). Returns how to stop. */
-    onChange(fn: (state: SyncState | null) => void): () => void;
 }
 
 /** `kuraa.formats` 2.x, a service point of the core's, always given: the formats' service, the core's. @since kuraa.formats 2.0 */
@@ -1541,7 +1551,7 @@ interface DocumentMenuContext {
      */
     view(): EditorView | null;
     /** The open document's header, as panels have it. */
-    header(): DocumentHeader | null;
+    header(): OpenDocumentFields | null;
     /** The open document as its surface gives it (`OpenDocument`, 0423 §3): its common reads, any editor's; null while it opens. */
     opened(): OpenDocument | null;
 }
@@ -2250,884 +2260,8 @@ interface Room {
  */
 type RoomsService1 = RoomsService;
 
-/** page-kit's points, by id. */
-declare const POINTS: Readonly<{
-    readonly 'kuraa.page': "6.0";
-    readonly 'kuraa.page.files': "1.3";
-    readonly 'kuraa.page.window': "1.1";
-    readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.5";
-    readonly 'editor.footer': "1.0";
-    readonly 'shown.places': "1.0";
-    readonly 'shown.view': "1.3";
-    readonly 'kuraa.file-marks': "1.1";
-    readonly 'shell.menus': "2.2";
-    readonly 'shell.settings': "1.1";
-    readonly 'shell.tabs': "2.0";
-    readonly 'shell.document-surface': "1.0";
-    readonly 'shell.views': "1.1";
-    readonly 'shell.popup-menus': "1.0";
-    readonly 'shell.citing': "1.0";
-    readonly 'shell.search': "1.0";
-    readonly 'shell.open-link': "1.0";
-    readonly 'shell.folder-text': "1.0";
-    readonly 'shell.theme-editor': "1.3";
-    readonly 'kuraa.documents': "1.0";
-    readonly 'kuraa.renders': "1.1";
-    readonly 'kuraa.tools': "1.0";
-    readonly 'kuraa.code': "1.1";
-    readonly 'kuraa.publications': "1.0";
-    readonly 'kuraa.sync-state': "1.1";
-    readonly 'kuraa.rooms': "2.0";
-    readonly 'kuraa.formats': "2.0";
-    readonly 'kuraa.blocks': "1.2";
-    readonly 'kuraa.backups': "1.1";
-}>;
-/**
- * The older majors of page-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
- * through its translations (src/translate/). A point's new major keeps its old declarations beside the new
- * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
- *
- * `kuraa.page` 5.0: the context before `ctx.drag`, `ctx.files` and `ctx.window` left it (0434 §5), the shape v0.24.0
- * shipped; `kuraa.rooms` 1.0 and `kuraa.formats` 1.1, before their ProseMirror members left them (0434 §6).
- *
- * `shell.tabs` 1.0: a folder's view, a page and a document's surface through the one point, before the surface was
- * split out into `shell.document-surface` (0434 §5); a document tab contributed to it is read as a surface
- * (src/translate/shell-tabs-1.ts).
- *
- * `shell.surfaces` 1.2 and `shell.menus` 1.0: before the editor's views (a surface's frame's, the open document's beside
- * it, the ⋯ menu's) left them for `kuraa.prosemirror` (0434 §5); a contribution to either read as before, its manifest
- * taken to name `kuraa.prosemirror` 1.2 (src/translate/shell-surfaces-1.ts, shell-menus-1.ts).
- *
- * `shell.providers` 1.0 is retired (0434 §5): offered no more (not in POINTS), its six slots each a point of its own,
- * served for a component built against it, whose contribution is read as one to each point it gives to (its
- * retirement, src/translate/shell-providers-1.ts).
- */
-declare const SERVED: Readonly<{
-    readonly 'kuraa.page': readonly ["5.0"];
-    readonly 'kuraa.rooms': readonly ["1.0"];
-    readonly 'kuraa.formats': readonly ["1.1"];
-    readonly 'shell.providers': readonly ["1.0"];
-    readonly 'shell.tabs': readonly ["1.0"];
-    readonly 'shell.surfaces': readonly ["1.2"];
-    readonly 'shell.menus': readonly ["1.0"];
-}>;
-
-/**
- * Every step of page-kit's translations: `kuraa.page` 5 → 6 (0434 §5: `kuraa.drag`, `kuraa.page.files` and
- * `kuraa.page.window` split out), `kuraa.rooms` 1 → 2 and `kuraa.formats` 1 → 2 (0434 §6: their ProseMirror members
- * now `kuraa.prosemirror`'s), `shell.providers` 1 retired (0434 §5, a point per provider), `shell.tabs` 1 → 2
- * (0434 §5: a document's surface split out, `shell.document-surface`), and `shell.surfaces` 1 → 2 and `shell.menus`
- * 1 → 2 (0434 §5: their editor views now `kuraa.prosemirror`'s).
- */
-declare const TRANSLATIONS: readonly AnyTranslation[];
-
-/**
- * A region of the window (0417 §2): `navigation`, the column at the left (the sidebar), one surface at a time;
- * `side`, the right-hand column (the inspector's); `beside`, next to the open document (today's side panels); `foot`,
- * a low strip at the page's foot, for a count or a status (0120), each beside the others, shown while the page is alone
- * too. A surface in a region stays until it is closed. @since shell.surfaces 2.0
- */
-type SurfaceRegion = 'navigation' | 'side' | 'beside' | 'foot';
-/**
- * A place in the window's layer, for what comes and goes (0417 §2): `dialog`, over the whole page, modal (quick open);
- * `over`, over the open document's top left (the Outline's); `over-editor`, over an editor's top right, each editor
- * its own (find's bar). One surface at a time in each: one opened closes the one before. @since shell.surfaces 2.0
- */
-type SurfaceLayer = 'dialog' | 'over' | 'over-editor';
-/** Where the shell places a surface: in a region, or in the layer. @since shell.surfaces 2.0 */
-type SurfacePlace = {
-    region: SurfaceRegion;
-    layer?: never;
-} | {
-    layer: SurfaceLayer;
-    region?: never;
-};
-/**
- * A surface's form on a small screen (0294's widths), which the shell uses where the window is that narrow:
- *
- * - `drawer`: drawn out from the window's left edge over the page, at a phone's width (700px and less);
- * - `sheet`: a sheet over the page's lower part, as wide as the page, below 900px;
- * - `full`: the whole window, at a phone's width;
- * - `hidden`: not shown at a phone's width (navigation's own menu stands in for one in `navigation`).
- *
- * Where not said: a drawer in `navigation`, a sheet in `side` and `beside`, and in the layer as on a computer.
- * @since shell.surfaces 2.0
- */
-type SurfaceNarrow = 'drawer' | 'sheet' | 'full' | 'hidden';
-/** How a surface is opened by its keys: a command the shell makes for it. @since shell.surfaces 2.0 */
-interface SurfaceOpens {
-    /**
-     * The command's id among its feature's commands (a menu names it as `{ command }`): the surface's id after its
-     * feature's where not said (`open`, for `quickopen.open`; the feature's id, for a surface named by it alone). Not one
-     * of the feature's own `commands`.
-     */
-    command?: string;
-    /**
-     * Its keys, as key bindings write them ('Mod-p'): checked against the one keyboard map as the feature comes into
-     * use, and refused where something else has them already (the app, a format's editor, another feature), which
-     * Settings › Components says.
-     */
-    keys?: string;
-    /** What the shortcuts sheet says its keys do: its label where not said; false: not listed. */
-    help?: string | false;
-    /** Whether its keys close it while it is open (true where not said). False: opened again (`onShown`). */
-    toggle?: boolean;
-}
-/**
- * The frame the shell keeps around a surface, as the surface is given it. What a frame in a region or a layer has of
- * its own: the navigation region's, the core's navigation (`navigation`); the over-editor layer's, its editor
- * (`editor`). @since shell.surfaces 2.0
- */
-interface SurfaceFrame {
-    /** The surface's id. */
-    readonly id: string;
-    /** What it was last opened with (`ctx.window.open(id, arg)`); undefined, opened by its keys, or in a region. */
-    arg(): Json | undefined;
-    /**
-     * Be told when it is opened again while it is open (its keys where it does not toggle, `ctx.window.open`), with what
-     * it was opened with; in the navigation region, when navigation is shown again after being put away. Returns how to
-     * stop.
-     */
-    onShown(fn: (arg: Json | undefined) => void): () => void;
-    /** Closed now, by the surface itself (its ×, a choice made): focus given back. In `navigation`: put away. */
-    close(): void;
-    /** Whether its narrow form is in use now (the window is as narrow as its form is for). */
-    narrow(): boolean;
-    /**
-     * The editor it is over, in the over-editor layer; null elsewhere. ProseMirror's view, so `kuraa.prosemirror`'s (0434
-     * §5): a surface reading it names that point.
-     * @since kuraa.prosemirror 1.2
-     */
-    readonly editor: EditorView | null;
-    /**
-     * The open document, beside which it is drawn (in `beside`, `side`, `foot`, and the `over` and `dialog` layers);
-     * null in `navigation` and over an editor. Its members say "none" while no document is open.
-     */
-    readonly document: SurfaceDocument | null;
-    /**
-     * In the dialog layer: while held, Escape and a click outside do not close it (something it started is under way, as
-     * an import). Elsewhere it does nothing.
-     */
-    hold(on: boolean): void;
-    /**
-     * The core's navigation, in the navigation region (the workspace, its connection, the core's menus, the views,
-     * putting navigation away); null elsewhere.
-     */
-    readonly navigation: NavigationRegion | null;
-}
-/** The open document, as a surface beside it is given it (`SurfaceFrame.document`). @since shell.surfaces 2.0 */
-interface SurfaceDocument {
-    /** Its path, if one is open (it changes: `onChange` says when); the document's while a version is shown in its place. */
-    path(): string | null;
-    /**
-     * Its live view, while it is open and ready; null while a version is shown in its place. ProseMirror's view, so
-     * `kuraa.prosemirror`'s (0434 §5): a surface reading it names that point. As `opened()?.view()` gives it, where the
-     * open document's surface is ProseMirror's.
-     * @since kuraa.prosemirror 1.2
-     */
-    view(): EditorView | null;
-    /** Its state for the surface's feature, while it is open. */
-    state(): FeatureState | null;
-    /** Its header (front matter), where its format has one and it is open and ready; changing it is an edit as any other. */
-    header(): DocumentHeader | null;
-    /** When it was last written to its file, and how many edits made here have not reached the host yet. */
-    sync(): {
-        path: string;
-        writtenAt: string | null;
-        unsynced: number;
-    } | null;
-    /** Be told when it changes: another is opened, it is edited, its state changes, a version is shown. Returns how to stop. */
-    onChange(fn: () => void): () => void;
-    /** Show a version of it in its place (0317), read only; null, the document again. */
-    showVersion(version: DocumentVersion | null): void;
-    /** The version shown in its place (its id), if one is. */
-    shownVersion(): string | null;
-    /**
-     * The open document as its surface gives it (`OpenDocument`, 0423 §3): its common reads, any editor's, and the view
-     * beside them; null while none is open or ready, and while a version is shown in its place.
-     */
-    opened(): OpenDocument | null;
-}
-/**
- * What the core gives a surface in the navigation region (`SurfaceFrame.navigation`): the workspace, its connection, the
- * core's menus, the search, the views, and putting navigation away. Everything here is the core's: navigation only
- * places it. @since shell.surfaces 2.0
- */
-interface NavigationRegion {
-    /**
-     * The open workspace's name (with none open: what to call the list of
-     * workspaces), and whether there is a menu of workspaces (workspaceMenu) to
-     * offer: none on a host of one folder alone. `id`: the open workspace's ('' on
-     * a host of one folder alone; none while none is open): steady while its name
-     * settles as it opens, or is changed, so what navigation keeps for it (the view
-     * shown, 0176) is kept by this.
-     */
-    workspace(): {
-        name: string;
-        open: boolean;
-        menu: boolean;
-        id?: string;
-    };
-    connection(): ConnectionInfo;
-    /** Be told when the workspace, its connection, the views, the surfaces' buttons, navigationHidden(), navigationButton() or windowButtons() change. Returns how to stop. */
-    onChange(fn: () => void): () => void;
-    /**
-     * The core's menu of workspaces (switch, add, sync, Settings), under an element; `more`, navigation's own items,
-     * drawn below the workspaces and apart from them (0429: the person's views). One of `more` checked is the place
-     * navigation shows, and the open workspace is then not checked, so the menu has one ✓. With no menu of workspaces
-     * (`workspace().menu` false), `more` alone.
-     */
-    workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[], 
-    /**
-     * `chosen`: told of a workspace chosen from this menu, the open one too, before it is opened (0429: navigation
-     * then shows it, leaving a person's view).
-     * @since shell.surfaces 2.0
-     */
-    o?: {
-        chosen?(id: string): void;
-        /**
-         * The workspaces alone, to choose among: none to add, no Settings, not `more` (0429: *Into ▾* above a view of yours).
-         * @since shell.surfaces 2.0
-         */
-        workspacesOnly?: boolean;
-        /**
-         * `false`: no Settings at the menu's foot, navigation drawing its own button for it beside the menu's (0770).
-         * @since shell.surfaces 2.5 (a core before it keeps its Settings there)
-         */
-        settings?: boolean;
-    }): void;
-    /** Settings, opened at the open workspace (with none open, at yours): for navigation's own button for it (0186). */
-    settings(): void;
-    /**
-     * The sync's trouble (`connection().trouble`, 0377), pressed: the workspace synced again at once, and Settings opened
-     * where the trouble is seen to (its devices, or its online copy).
-     */
-    syncTrouble(): void;
-    /**
-     * The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes.
-     * `first`, items before the core's, apart from them (0568: navigation's views, at the shown one's name, its menu and
-     * ＋'s one). @since shell.surfaces 2.3 (`first`; a core before it shows its own items alone)
-     */
-    newMenu(at: HTMLElement, first?: WindowMenuItem[]): void;
-    /** Whether ＋'s menu is open (for its button's aria-expanded). */
-    newMenuOpen(): boolean;
-    /** A new document, at once (0097: ＋): opened with the cursor in its text, no file until something is written in it. */
-    newDocument(): void;
-    /** The keys for a new document (0156), as key bindings write them: 'Mod-n' in the desktop app (its File menu's), 'Mod-Alt-n' in a browser, which keeps ⌘N for a window. */
-    newDocumentKeys(): string;
-    /**
-     * Where `newDocument` makes it (0378): where the person is, the folder shown or the open file's folder, as a path
-     * with no `/` at the end; '' for the top level. For ＋'s tooltip, to say so.
-     */
-    newDocumentIn(): string;
-    /**
-     * Whether the person may make a file where `newDocument` makes it (0508): not someone who only reads the workspace,
-     * nor in a folder whose permission names others. Where not, navigation offers no ＋. Absent from a core before it:
-     * offered. @since shell.surfaces 2.1
-     */
-    mayMakeHere?(): boolean;
-    /** The workspace's surfaces beside the document with an icon (`Surface.icon`), to offer as buttons. */
-    panelButtons(): {
-        feature: string;
-        id: string;
-        label: string;
-        keys?: string;
-        icon: FileIcon;
-    }[];
-    /** One of `panelButtons` pressed: its surface opened, or asked again where it is open. */
-    askPanel(feature: string, id: string): void;
-    /**
-     * The workspace's search (0156), where a feature in use has one: what its
-     * field says while empty, what it finds (a tooltip), and the keys that put
-     * the cursor in it; whether it is drawn while nothing is typed too (`empty`,
-     * 0217). Null: no search to offer.
-     */
-    search(): {
-        placeholder: string;
-        hint?: string;
-        keys?: string;
-        empty?: boolean;
-    } | null;
-    /** What the search finds for what is in the field, drawn into an element (by the search's feature); returns how to take it down. */
-    mountSearch(element: HTMLElement, field: SearchField): () => void;
-    /** Be told when the search's keys are pressed (⇧⌘F): put the cursor in the field. Returns how to stop. */
-    onSearchAsked(fn: () => void): () => void;
-    /**
-     * The navigation views that are on, from every feature (their contributions to `shell.views`, 0424), each to draw
-     * where navigation chooses; `keys`: those that show it, where it has any it was given (0176); `scope`, whose it is
-     * (0429, `NavigationView.scope`; shell.surfaces 1.1), `'workspace'` where the view does not say.
-     */
-    views(): {
-        key: string;
-        label: string;
-        icon?: FileIcon;
-        keys?: string;
-        scope?: 'workspace' | 'person';
-        mount(element: HTMLElement): () => void;
-    }[];
-    /**
-     * Be told when a view is asked for by its keys (0176), by its key (`feature:view`): navigation shows it, with the
-     * focus in it. The core shows navigation first, if it was put away. Returns how to stop.
-     */
-    onViewAsked(fn: (key: string) => void): () => void;
-    /** Move a file or folder into a folder ('' for the top), as a drop on navigation. */
-    move(path: string, folder: string): void;
-    /** Hide navigation (0168): put away, until it is shown again by its keys, or by the core's quiet button where it was. */
-    hideNavigation(): void;
-    /** Show navigation again, put away. */
-    showNavigation(): void;
-    /** Whether navigation is put away (0168). */
-    navigationHidden(): boolean;
-    /** The keys that hide navigation and show it again ('Mod-\\'), as key bindings write them. */
-    navigationKeys(): string;
-    /**
-     * Whether the core draws the button that puts navigation away and shows it again, in the window's row above it
-     * (0514): navigation then draws none of its own. It changes with the window's width (`onChange` says so). Absent, a
-     * core that does not: navigation draws its own. A core since 0565 answers false: navigation draws its own.
-     * @since shell.surfaces 2.1
-     */
-    navigationButton?(): boolean;
-    /**
-     * Room, in px, that navigation leaves at its top line's left for the window's own buttons, where the window's title
-     * bar is drawn over the page (a Mac's, 0514) and navigation's column runs to the window's top (0565); 0 where there
-     * are none. Navigation lets the window be dragged by what in that line is not a control. `onChange` says when it
-     * changes (full screen, the window's width). Absent, a core that draws a row over navigation for them.
-     * @since shell.surfaces 2.2
-     */
-    windowButtons?(): number;
-}
-/**
- * What a surface draws, into the element of its frame, and how to stop: told how it closed (`escape`, `away`: the
- * shell closed it, its editor gone, another opened in the layer as `replaced`; `done`: its own `close`), once it is off
- * the page and focus is back where the shell gives it. A transient surface is drawn each time it opens; one in a
- * region, while it is in place. @since shell.surfaces 2.0
- */
-type SurfaceMount = (element: HTMLElement, surface: SurfaceFrame) => ((how: WindowClosing) => void) | void;
-/** A surface (0417 §2): a contribution to `shell.surfaces`. @since shell.surfaces 2.0 */
-interface Surface {
-    /**
-     * Its id, as `ctx.window.open` names it: its feature's id (`quickopen`, `sidebar`), or that, a dot, and a name of its
-     * own (`find.bar`). One id is one surface: a second by the same id is refused.
-     */
-    id: string;
-    /** What it is called: the frame's label for a screen reader, its command's name, the shortcuts sheet's line. */
-    label: string;
-    place: SurfacePlace;
-    /** Its keys, and the command that opens it. Without: opened by `ctx.window.open` alone (or in place, in a region). */
-    opens?: SurfaceOpens;
-    /** Its form on a small screen. */
-    narrow?: SurfaceNarrow;
-    /**
-     * About the open document (beside it, closed while none is open, and its command offered only then), or the
-     * workspace (the default). `shown`: open beside a file shown as it is too (a PDF); `versions`: open while a version of
-     * the document is shown in its place.
-     */
-    about?: 'document' | 'workspace';
-    shown?: boolean;
-    versions?: boolean;
-    /** Its icon, drawn as a file's is: a workspace's surface in `beside` with one is offered as a button where navigation is. */
-    icon?: FileIcon;
-    /**
-     * In the navigation region: whether it is the workspace's navigation, offering the workspaces and Settings (the
-     * default). False: a bar of its own there, and the core's menu stays at the upper left.
-     */
-    navigation?: boolean;
-    /**
-     * The frame's role where its place's is not what it is ('search', for find's bar). Its place's: `navigation` in the
-     * navigation region, `complementary` in `side` and `beside`, `dialog` in the dialog layer, `region` over the document
-     * or an editor.
-     */
-    role?: string;
-    /**
-     * The points it offers (0418 §5), declared in its feature's `/contract`, which other components contribute to: each
-     * provided by its feature's manifest.
-     */
-    offers?: readonly ContributionPoint[];
-    /** Drawn into its frame's element, given the frame: its feature's context is in `definePage`'s closure. */
-    mount: SurfaceMount;
-}
-/** `shell.surfaces` 2.x, a contribution point and provider contract, passed on by the navigation frame and `kuraa.page.window`: the shell's surfaces (0417 §2): a feature contributes one with `contribute(SHELL_SURFACES_2, …)`. @since shell.surfaces 2.0 */
-declare const SHELL_SURFACES_2: ContributionPoint<Surface>;
-/**
- * A surface in shell.surfaces 1: the same shape as 2's, its frame's editor view (`SurfaceFrame.editor`) and the open
- * document's (`SurfaceDocument.view()`) given whatever its manifest names, where 2 has them `kuraa.prosemirror`'s
- * (0434 §5). Served: a component naming `shell.surfaces` 1 is taken to name `kuraa.prosemirror` 1.2 too.
- * @since shell.surfaces 1.0
- */
-type Surface1 = Surface;
-/**
- * `shell.surfaces` 1.x, a contribution point and provider contract, passed on by the navigation frame and `kuraa.page.window`: the shell's surfaces (0417 §2): `contribute(SHELL_SURFACES, …)`. Served, through its translation (0434
- * §4); new code contributes to `SHELL_SURFACES_2`.
- * @since shell.surfaces 1.0
- */
-declare const SHELL_SURFACES: ContributionPoint<Surface>;
-/** Whether an id is one a feature may give a surface: its own, or its own, a dot, and a name. */
-declare const surfaceIdOf: (feature: string, id: string) => boolean;
-
-/**
- * Text with case set aside, each character where it was: a character whose lower case is longer (İ, a Turkish
- * capital, becomes i and a combining dot) is kept as it is, so a place found in the folded text is the same place in
- * the text itself. With toLowerCase alone, every match after such a character was a character late (0136).
- */
-declare function foldCase(text: string): string;
-/** Where `query` occurs in `text`, each occurrence's start, case set aside unless `caseSensitive` (foldCase). */
-declare function occurrences(text: string, query: string, caseSensitive: boolean): number[];
-/**
- * Where a search match is in a text (found in it, by line): on its line, or the nearest line that has the phrase,
- * the occurrence nearest where it was. Null where no line has it.
- */
-declare function matchInText(text: string, target: MatchTarget): {
-    line: number;
-    column: number;
-    inLine: number[];
-    offset: number;
-} | null;
-
-/**
- * A moment a person may want to feel (0369, step 4: haptics): a menu opened (`menu`), something set down in its place
- * by a drag (`dropped`), something asked for done (`done`), something refused or failed (`refused`).
- */
-type Moment = 'menu' | 'dropped' | 'done' | 'refused';
-
-/** How the open document (or, with none open, the host) is connected, in words, and who else is here. */
-interface ConnectionInfo {
-    state: 'connected' | 'connecting' | 'disconnected' | 'unauthorized';
-    /** In a word or two: "Connected". */
-    label: string;
-    /** All of it, in lines, for a tooltip: the connection and who else is here, then how the workspace syncs. */
-    title: string;
-    /** How the workspace syncs beyond this computer, a line each: then what keeps it from syncing as it should (`trouble`). */
-    syncing: string[];
-    /**
-     * What keeps the workspace from syncing as it should (0377), a line each: none where nothing does. Where there is
-     * some, navigation warns of it, and pressed, the warning is the navigation region's `syncTrouble()`.
-     */
-    trouble: string[];
-    /**
-     * How the workspace's syncing stands (0662), as navigation's light shows it: good (green), delayed or uneven (yellow,
-     * with `trouble` to say why), failing (red, the same), or this computer offline (grey). None while the host does not
-     * answer, or where the workspace has nothing to sync with: no light then.
-     * @since shell.surfaces 2.4
-     */
-    sync?: 'good' | 'delayed' | 'failing' | 'offline';
-    /** Who has the open document open, by name, you marked as you. */
-    peers: string[];
-}
-/**
- * An item of navigation's own in the menu of workspaces the core draws for it (0190: the sidebar's views other than
- * the files). Checked where it is what is shown.
- */
-interface WorkspaceMenuItem {
-    label: string;
-    run(): void;
-    checked?: boolean;
-    testid?: string;
-}
-/**
- * Where something opened goes (0192): in place of what the pane worked in shows (`here`, the way back kept, as a
- * browser's tab keeps it), in a tab of its own (`tab`), or in the pane beside (`beside`). Absent: `here`. Or over the
- * page, without leaving it (0490): in a peek at its right (`side-peek`) or in its middle (`center-peek`), closed by its
- * ×, Esc or a click outside it; or in a peek shown as the person last had one (`peek`, 0596: turned in its bar, kept in
- * the browser; at first at the side). A core from before 0490 opens those in place; one from before 0596, `peek`.
- */
-type OpenIn = 'here' | 'tab' | 'beside' | 'side-peek' | 'center-peek' | 'peek';
-/** How something is opened by a click (0192): with ⌘ (Ctrl elsewhere), a tab of its own; with ⌥ (Alt), beside; else here. */
-declare function openIn(e: {
-    metaKey: boolean;
-    ctrlKey: boolean;
-    altKey: boolean;
-}): 'here' | 'tab' | 'beside';
-/**
- * Something that can be done now, by name (0192: the commands Go to file lists after `>`): the core's own (Back, a pane
- * beside, Source, Save version…) and every component's command and panel that may be used where the person is.
- * @since kuraa.page.window 1.0
- */
-interface PaletteCommand {
-    id: string;
-    label: string;
-    /** Its keys, as key bindings write them, where it has some. */
-    keys?: string;
-    /** Whose it is, or what it is about: the shortcuts sheet's heading for it. */
-    group?: string;
-    run(): void;
-}
-/** A file as navigation sees it (the core's list: companions folded under their documents, app folders left out by views). */
-interface NavigationFile {
-    path: string;
-    /** Its type's id; null for a file the app does not open. */
-    type: string | null;
-    /** A document's title (null: it has none yet); absent for other files. */
-    title?: string | null;
-    /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name): absent where it has none. */
-    icon?: string;
-    /** Conflicts a merge kept in it, to choose between: absent if none. */
-    conflicts?: number;
-    /** Why the app does not open it, if it does not. */
-    cannotOpen?: string;
-    /** Who reads it, in words, if not everyone (0066); who may change it, if not anyone (0069). */
-    readers?: string;
-    writers?: string;
-    /** Why a file changed on this computer is not committed, so not synced (0373), in words; absent where it is. */
-    notSynced?: string;
-    /**
-     * A file kept beside a document (a companion's, 0082; one of its own files, 0109) whose document is not there: that
-     * document's path (0800). Absent for every other file.
-     * @since kuraa.page.files 1.3
-     */
-    besideGone?: string;
-}
-/**
- * Other workspaces this device holds, as a link may import a document of theirs (0415).
- * @since kuraa.page.files 1.0
- */
-interface Elsewhere {
-    /** Each other workspace open here, by the hub's id, with its name. */
-    workspaces: {
-        id: string;
-        name: string;
-    }[];
-    /** A workspace's files, as its file tree has them: documents with their titles. */
-    documents(workspace: string): Promise<NavigationFile[]>;
-    /**
-     * A document of a workspace imported into the open one (0415): a copy as it was at its last commit there, read only
-     * here, which a link names by its id (`doc:<id>`). One imported before is used again (`already`).
-     */
-    import(workspace: string, path: string): Promise<{
-        path: string;
-        id: string;
-        already: boolean;
-    }>;
-}
-/**
- * The kinds of component Settings › Components has a part for (0183): `blocks`, block renderers (0196, step 12). What
- * runs code is in its feature's row (0427 §6).
- */
-type ComponentKind = 'formats' | 'blocks' | 'features';
-/**
- * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of
- * it, whose own settings open (a sync's, a reference library's, a device's; a feature's for the workspace, else
- * yours), where it has any. A kind or a component the host does not have: Settings opens at the section.
- * @since kuraa.page.window 1.0
- */
-type SettingsPlace = {
-    section: 'you' | 'device' | 'document' | 'workspace' | 'host';
-} | {
-    section: 'components';
-    kind?: ComponentKind;
-    id?: string;
-};
-
-/** The open document's header fields (0094), as YAML has them. */
-interface DocumentHeader {
-    /** A field's value (a string, a number, a list, …), or undefined where it has none. */
-    get(key: string): unknown;
-    /** Set fields (undefined or null takes one away), as one edit; the rest of the header, its comments among it, as it is. */
-    set(fields: {
-        [key: string]: unknown;
-    }): void;
-}
-/** A match to open a file at (0089). */
-interface MatchTarget {
-    /** 1-based line of the file (or of the open document's text) the match was on. */
-    line: number;
-    /** Where the match starts in that line. */
-    at: number;
-    query: string;
-    caseSensitive: boolean;
-}
-/**
- * A format a document renders to (the host's renders, 0041), by its id: Kuraa's own ('html', 'docx', 'pdf', 'epub'),
- * or one a renderer on the host describes (0196, step 9: `acme.slides`). What each is, `RenderInfo.described` says.
- */
-type RenderFormat = string;
-/** A format as people see it and as its output is named (0196, step 9). */
-interface RenderFormatInfo {
-    id: RenderFormat;
-    /** What people call it: 'Word', 'Slides'. */
-    label: string;
-    /** Its output's file extension, with the dot: '.docx'. */
-    extension: string;
-    /** Its output's media type. */
-    mediaType: string;
-}
-/** A document's latest render in one format. */
-interface RenderState {
-    path: string;
-    format: RenderFormat;
-    state: 'rendering' | 'done' | 'failed';
-    message: string;
-    progress: string | null;
-    log: string;
-    by: string | null;
-    startedAt: string;
-    finishedAt: string | null;
-    /** The latest output, and what it was made from (0081): the files that differed from the commit, and how many more. */
-    output: {
-        at: string;
-        size: number;
-        madeFrom?: {
-            uncommitted: readonly unknown[];
-            more?: number;
-        };
-    } | null;
-    /** A tool the document needs that this computer lacks, and people may download. */
-    needs?: {
-        tool: string;
-        label: string;
-        downloadBytes: number;
-    } | null;
-}
-interface RenderInfo {
-    /** Formats the document can be rendered to here, Kuraa's own first; none if it cannot be. */
-    formats: RenderFormat[];
-    /** Each of them as people see it and as its output is named (0196, step 9). */
-    described: RenderFormatInfo[];
-    /** Why it cannot be rendered now, if it cannot. */
-    unavailable: string | null;
-    renders: RenderState[];
-}
-/** A tool (TeX, say) as far as a component follows it (0045). */
-interface ToolState {
-    id: string;
-    label: string;
-    state: 'absent' | 'downloading' | 'ready' | 'adding' | 'removing';
-    progress: string | null;
-    error: string | null;
-}
-/**
- * The host's own services offered to components (0089, 0091), each a group of
- * the core's calls: what a component may ask of the host besides its own
- * routes. A feature's manifest names which it uses (`kuraa.renders`, 0403);
- * one it does not name is not given it (using it throws, saying so). Each call
- * rejects as the client's own calls do.
- */
-interface CoreHost {
-    renders: RenderService;
-    tools: ToolService;
-    code: CodeService;
-    documents: DocumentService;
-    /** A document's pages published (0268, 0328). */
-    publications: PublicationService;
-    /** Your personal backups of the open workspace (0422). */
-    backups: BackupService;
-}
-/**
- * Your personal backups of the open workspace (0422, `kuraa.backups` 1.0): kept in your settings, so on each of your
- * computers, and copied to by the core, which fetches, merges and pushes. A panel lists them, adds and removes them;
- * the kinds offered are those contributed to the core's point (host-kit's `BACKUPS`, `kuraa.backup-kinds`) by the features on for you. Adding and
- * removing are refused, saying why, where this host keeps no settings of yours (`canManage`).
- */
-interface BackupService {
-    /** As last read; null before it is, or while the host does not answer. */
-    now(): Backups | null;
-    /** Told each time they change, and read again every few seconds while anyone listens. Returns how to stop. */
-    onChange(fn: (backups: Backups | null) => void): () => void;
-    /** One added, of a kind (`BackupKindView.key`), at an address: kept for this workspace in your settings. */
-    add(kind: string, address: string): Promise<Backups>;
-    /**
-     * One removed, by its name: from your settings, so from each of your computers; what is there stays. With
-     * `repository` (@since kuraa.backups 1.1, 0544), where it is one Kuraa made (`BackupView.made`), that repository is
-     * deleted on its site first: refused, saying why, and nothing removed, where it could not be.
-     */
-    remove(name: string, options?: {
-        repository?: boolean;
-    }): Promise<Backups>;
-    /**
-     * The core's row for the credential a backup signs in with (its kind's, for its address's site: a token), drawn in
-     * the element; nothing where it signs in with none. What is typed there goes to the core alone. Returns how to stop.
-     */
-    mountCredential(element: HTMLElement, name: string): () => void;
-}
-/** Your backups of the open workspace, and the kinds offered (`BackupService`). */
-interface Backups {
-    /** This host keeps your settings, and so your backups: they may be added and removed here. */
-    canManage: boolean;
-    kinds: BackupKindView[];
-    backups: BackupView[];
-}
-/** A kind of backup offered (a contribution to `BACKUPS`), as a panel shows it. */
-interface BackupKindView {
-    /** `<feature>.<id>`: `sync-git.git`. */
-    key: string;
-    label: string;
-    description: string;
-    placeholder: string;
-    help: string;
-    /** It signs in with a credential (`BackupKind.credential`). */
-    credential?: boolean;
-}
-/** One backup of the open workspace, and how it stands. */
-interface BackupView {
-    /** Its name among the workspace's backups. */
-    name: string;
-    /** Its kind's key, and what people call it. */
-    kind: string;
-    label: string;
-    /** Where, with no password in it. */
-    url: string;
-    /** When this device and it last had the same work (ISO), if they have. */
-    lastSync: string | null;
-    /** Why the last sync with it did not go through, if it did not. */
-    error: string | null;
-    /**
-     * What kind of error that is, as the host tells it (0325: `remote-auth`, `remote-unreachable`, `remote-missing` …),
-     * where it is one the page has words for: given with the error to `ctx.explain`, said in those words.
-     */
-    errorKind?: string;
-    /** Syncing with it now. */
-    busy: boolean;
-    /** Saves here it does not have yet, as far as this device knows; null if unknown. */
-    pending?: number | null;
-    /**
-     * Its repository was made by Kuraa, as the workspace was (0466), and may be deleted with it (0544): the site it is on
-     * (`github.com`). Absent for one whose address was given, one made before Kuraa kept which it made, and one whose kind
-     * cannot delete.
-     * @since kuraa.backups 1.1
-     */
-    made?: {
-        site: string;
-    };
-}
-/**
- * A document's pages published (0268), for anyone with a link, served by the workspace's servers with a web address
- * (0328: the Publish dialog a feature's, @kuraa-writer/publish). Who may publish, and the signed change to the workspace's
- * policy that publishing is, stay the core's: each call is refused, saying why, where this person may not.
- */
-interface PublicationService {
-    /** Whether pages can be published from this workspace: it is shared through a server (else the Publish dialog is not offered). */
-    offered(): boolean;
-    /** A document's pages published, and whether this person may publish it, or why not. */
-    list(path: string): Promise<Publications>;
-    /**
-     * Publish it: a page made from the commit that holds it as it is now (what is being typed committed first); with
-     * `update`, a page of it already published shown as it is now instead, at the same link.
-     */
-    publish(path: string, update?: string): Promise<Publications>;
-    /** Take a page away, for good: its link shows nothing from now on. */
-    unpublish(path: string, id: string): Promise<Publications>;
-}
-/** A document's pages published (PublicationService.list), as its Publish dialog shows them. */
-interface Publications {
-    path: string;
-    /** Whether this person may publish it (and update or unpublish its pages); else why not. */
-    may: boolean;
-    why: string | null;
-    /** It is in a space (0066): read by some people in the workspace, not all, while anyone with the link reads its page. */
-    inSpace: boolean;
-    /** The web sides of the workspace's servers, where its pages are (`https://<domain>`): none, nothing is served. */
-    servers: string[];
-    pages: PublishedPage[];
-}
-/** One page of a document published (0268). */
-interface PublishedPage {
-    id: string;
-    /** The commit it shows, and when that was made (ms since 1970). */
-    version: string;
-    at: number | null;
-    /** Who last published it (their name here, or 'you'), and whether that was this person. */
-    by: string;
-    mine: boolean;
-    /** Its link on each of the workspace's servers. */
-    links: string[];
-    /** Versions of the file saved since (counted to 100), and whether its text is other now. */
-    changes: number;
-    changed: boolean;
-}
-
-/** A service of the host's (CoreHost), by name. */
-type CoreService = keyof CoreHost;
-/** A service a feature's page part offers (0298, `PagePart.services`), by name: under its feature's id ('devices.pdf-links'). */
-type FeatureServiceName = `${string}.${string}`;
-/** Documents, whether open or not (0096). */
-interface DocumentService {
-    /**
-     * Set fields of a document's header (its front matter), as one change;
-     * undefined, null or '' takes one away; the rest of it, comments and all, as
-     * it is. Where it is open, everyone in it sees the change at once.
-     */
-    setHeader(path: string, fields: {
-        [key: string]: unknown;
-    }): Promise<void>;
-    /**
-     * A document's versions, newest first, renames followed (0210: when it was made
-     * and last changed, and by whom), as its history has them.
-     */
-    history(path: string): Promise<DocumentVersion[]>;
-    /**
-     * Keep the document as it is now as a version of its own, by name (its commit's message), as you: what is not yet
-     * written is written first.
-     */
-    saveVersion(path: string, name: string): Promise<void>;
-    /**
-     * Be told when the workspace's history may have a version more (a save, a version saved by name, a merge, a restore),
-     * to ask `history` again. Returns how to stop.
-     */
-    onHistory(fn: () => void): () => void;
-}
-/** A version of a document, in its history (DocumentService.history). */
-interface DocumentVersion {
-    /** Its commit. */
-    id: string;
-    /** When it was made, ISO 8601. */
-    date: string;
-    /** Who made it, and those it names as co-authors. */
-    author: {
-        name: string;
-        email: string;
-    };
-    coAuthors: {
-        name: string;
-        email: string;
-    }[];
-    /** The document's path then, where a rename since has moved it. */
-    path: string;
-    /** A save the host made on its own, a merge, any other commit (a named version), or changes not kept. */
-    kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
-    /**
-     * Its message's first line: a named version's name; a save's says what parts it changed and whose they were ("Edit
-     * Notes: Methods, Results (Ada)").
-     */
-    subject: string;
-}
-/** Rendering documents (0041), and what their outputs were made from (0081). */
-interface RenderService {
-    /** A document's renders, or a folder's (its path ending in `/`, the top level `/`: 0093): what it can be rendered to, and how its latest ones stand. */
-    info(path: string): Promise<RenderInfo>;
-    /**
-     * Render a document (as you, for the record); a render that cannot start says
-     * why, as a failed one. A folder (its path ending in `/`, the top level `/`)
-     * is joined into one document by the feature that compiles folders (0093,
-     * 0126: its COMPILE_FOLDER), as `compile` asks: what that holds
-     * is that feature's to say. A document's Word render may put in comments, as
-     * Word's own, each on the words it quotes (0216: `o.comments`).
-     */
-    render(path: string, format: RenderFormat, compile?: Json, o?: {
-        comments?: SentComment[];
-    }): Promise<RenderState>;
-    /** A document's latest output in a format. */
-    output(path: string, format: RenderFormat): Promise<Blob>;
-    /** The files a document's latest output was made from, as they were, in a zip (0081). */
-    madeFrom(path: string, format: RenderFormat): Promise<Blob>;
-    /**
-     * Your name as the author of the files you export (0458), which a panel that exports shows and changes (0484): the
-     * core puts it in each render it asks for while it is on.
-     * @since kuraa.renders 1.1
-     */
-    nameInFiles: NameInFiles;
-}
-/**
- * Whether your name is put in the files you export as their author, where the document names none (0458): one of your
- * settings, kept in step among your computers, on unless you turned it off. @since kuraa.renders 1.1
- */
-interface NameInFiles {
-    /** Whether it is put in now. */
-    on(): boolean;
-    /** Put it in, or not, from now on (on your other computers too). */
-    set(on: boolean): void;
-    /** Be told when it changes, here or from another of your computers. Returns how to stop. */
-    onChange(fn: () => void): () => void;
-}
+/** `kuraa.code` 1.x, a service point of the core's, always given: a document's code (0092). @since kuraa.code 1.0 */
+declare const KURAA_CODE: CoreServicePoint<CodeService>;
 /**
  * The open document's code session (0011, 0092), where its type runs code: the
  * session on the host that runs its chunks, as this client follows it. The
@@ -3388,14 +2522,207 @@ interface CodeSessionStatus {
         at: number;
     } | null;
 }
-/** A package as the workspace has it (0014). */
-interface PackageInfo {
-    name: string;
-    version: string;
-    /** In the workspace's own library, or the environment's. */
-    source: 'workspace' | 'environment';
+
+/** `kuraa.documents` 1.x, a service point of the core's, always given: documents, whether open or not (0096). @since kuraa.documents 1.0 */
+declare const KURAA_DOCUMENTS: CoreServicePoint<DocumentService>;
+/** Documents, whether open or not (0096). */
+interface DocumentService {
+    /**
+     * Set fields of a document's header (its front matter), as one change;
+     * undefined, null or '' takes one away; the rest of it, comments and all, as
+     * it is. Where it is open, everyone in it sees the change at once.
+     */
+    setHeader(path: string, fields: {
+        [key: string]: unknown;
+    }): Promise<void>;
+    /**
+     * A document's versions, newest first, renames followed (0210: when it was made
+     * and last changed, and by whom), as its history has them.
+     */
+    history(path: string): Promise<DocumentVersion[]>;
+    /**
+     * Keep the document as it is now as a version of its own, by name (its commit's message), as you: what is not yet
+     * written is written first.
+     */
+    saveVersion(path: string, name: string): Promise<void>;
+    /**
+     * Be told when the workspace's history may have a version more (a save, a version saved by name, a merge, a restore),
+     * to ask `history` again. Returns how to stop.
+     */
+    onHistory(fn: () => void): () => void;
+}
+/** A version of a document, in its history (DocumentService.history). */
+interface DocumentVersion {
+    /** Its commit. */
+    id: string;
+    /** When it was made, ISO 8601. */
+    date: string;
+    /** Who made it, and those it names as co-authors. */
+    author: {
+        name: string;
+        email: string;
+    };
+    coAuthors: {
+        name: string;
+        email: string;
+    }[];
+    /** The document's path then, where a rename since has moved it. */
+    path: string;
+    /** A save the host made on its own, a merge, any other commit (a named version), or changes not kept. */
+    kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
+    /**
+     * Its message's first line: a named version's name; a save's says what parts it changed and whose they were ("Edit
+     * Notes: Methods, Results (Ada)").
+     */
+    subject: string;
 }
 
+/** `kuraa.publications` 1.x, a service point of the core's, always given: a document's pages published (0268, 0328). @since kuraa.publications 1.0 */
+declare const KURAA_PUBLICATIONS: CoreServicePoint<PublicationService>;
+/**
+ * A document's pages published (0268), for anyone with a link, served by the workspace's servers with a web address
+ * (0328: the Publish dialog a feature's, @kuraa-writer/publish). Who may publish, and the signed change to the workspace's
+ * policy that publishing is, stay the core's: each call is refused, saying why, where this person may not.
+ */
+interface PublicationService {
+    /** Whether pages can be published from this workspace: it is shared through a server (else the Publish dialog is not offered). */
+    offered(): boolean;
+    /** A document's pages published, and whether this person may publish it, or why not. */
+    list(path: string): Promise<Publications>;
+    /**
+     * Publish it: a page made from the commit that holds it as it is now (what is being typed committed first); with
+     * `update`, a page of it already published shown as it is now instead, at the same link.
+     */
+    publish(path: string, update?: string): Promise<Publications>;
+    /** Take a page away, for good: its link shows nothing from now on. */
+    unpublish(path: string, id: string): Promise<Publications>;
+}
+/** A document's pages published (PublicationService.list), as its Publish dialog shows them. */
+interface Publications {
+    path: string;
+    /** Whether this person may publish it (and update or unpublish its pages); else why not. */
+    may: boolean;
+    why: string | null;
+    /** It is in a space (0066): read by some people in the workspace, not all, while anyone with the link reads its page. */
+    inSpace: boolean;
+    /** The web sides of the workspace's servers, where its pages are (`https://<domain>`): none, nothing is served. */
+    servers: string[];
+    pages: PublishedPage[];
+}
+/** One page of a document published (0268). */
+interface PublishedPage {
+    id: string;
+    /** The commit it shows, and when that was made (ms since 1970). */
+    version: string;
+    at: number | null;
+    /** Who last published it (their name here, or 'you'), and whether that was this person. */
+    by: string;
+    mine: boolean;
+    /** Its link on each of the workspace's servers. */
+    links: string[];
+    /** Versions of the file saved since (counted to 100), and whether its text is other now. */
+    changes: number;
+    changed: boolean;
+}
+
+/** `kuraa.renders` 1.x, a service point of the core's, always given: a document's renders (0089); 1.1 your name in them (0484). @since kuraa.renders 1.0 */
+declare const KURAA_RENDERS: CoreServicePoint<RenderService>;
+
+/** A format as people see it and as its output is named (0196, step 9). */
+interface RenderFormatInfo {
+    id: RenderFormat;
+    /** What people call it: 'Word', 'Slides'. */
+    label: string;
+    /** Its output's file extension, with the dot: '.docx'. */
+    extension: string;
+    /** Its output's media type. */
+    mediaType: string;
+}
+/** A document's latest render in one format. */
+interface RenderState {
+    path: string;
+    format: RenderFormat;
+    state: 'rendering' | 'done' | 'failed';
+    message: string;
+    progress: string | null;
+    log: string;
+    by: string | null;
+    startedAt: string;
+    finishedAt: string | null;
+    /** The latest output, and what it was made from (0081): the files that differed from the commit, and how many more. */
+    output: {
+        at: string;
+        size: number;
+        madeFrom?: {
+            uncommitted: readonly unknown[];
+            more?: number;
+        };
+    } | null;
+    /** A tool the document needs that this computer lacks, and people may download. */
+    needs?: {
+        tool: string;
+        label: string;
+        downloadBytes: number;
+    } | null;
+}
+interface RenderInfo {
+    /** Formats the document can be rendered to here, Kuraa's own first; none if it cannot be. */
+    formats: RenderFormat[];
+    /** Each of them as people see it and as its output is named (0196, step 9). */
+    described: RenderFormatInfo[];
+    /** Why it cannot be rendered now, if it cannot. */
+    unavailable: string | null;
+    renders: RenderState[];
+}
+/** Rendering documents (0041), and what their outputs were made from (0081). */
+interface RenderService {
+    /** A document's renders, or a folder's (its path ending in `/`, the top level `/`: 0093): what it can be rendered to, and how its latest ones stand. */
+    info(path: string): Promise<RenderInfo>;
+    /**
+     * Render a document (as you, for the record); a render that cannot start says
+     * why, as a failed one. A folder (its path ending in `/`, the top level `/`)
+     * is joined into one document by the feature that compiles folders (0093,
+     * 0126: its COMPILE_FOLDER), as `compile` asks: what that holds
+     * is that feature's to say. A document's Word render may put in comments, as
+     * Word's own, each on the words it quotes (0216: `o.comments`).
+     */
+    render(path: string, format: RenderFormat, compile?: Json, o?: {
+        comments?: SentComment[];
+    }): Promise<RenderState>;
+    /** A document's latest output in a format. */
+    output(path: string, format: RenderFormat): Promise<Blob>;
+    /** The files a document's latest output was made from, as they were, in a zip (0081). */
+    madeFrom(path: string, format: RenderFormat): Promise<Blob>;
+    /**
+     * Your name as the author of the files you export (0458), which a panel that exports shows and changes (0484): the
+     * core puts it in each render it asks for while it is on.
+     * @since kuraa.renders 1.1
+     */
+    nameInFiles: NameInFiles;
+}
+/**
+ * Whether your name is put in the files you export as their author, where the document names none (0458): one of your
+ * settings, kept in step among your computers, on unless you turned it off. @since kuraa.renders 1.1
+ */
+interface NameInFiles {
+    /** Whether it is put in now. */
+    on(): boolean;
+    /** Put it in, or not, from now on (on your other computers too). */
+    set(on: boolean): void;
+    /** Be told when it changes, here or from another of your computers. Returns how to stop. */
+    onChange(fn: () => void): () => void;
+}
+
+/** `kuraa.tools` 1.x, a service point of the core's, always given: the tools a render needs (0045). @since kuraa.tools 1.0 */
+declare const KURAA_TOOLS: CoreServicePoint<ToolService>;
+/** A tool (TeX, say) as far as a component follows it (0045). */
+interface ToolState {
+    id: string;
+    label: string;
+    state: 'absent' | 'downloading' | 'ready' | 'adding' | 'removing';
+    progress: string | null;
+    error: string | null;
+}
 /** The tools this computer has or may download (0045). */
 interface ToolService {
     list(): Promise<{
@@ -3406,6 +2733,301 @@ interface ToolService {
     /** Be told when the host says a tool changed (downloaded, removed). Returns how to stop. */
     onChanged(fn: () => void): () => void;
 }
+
+/** A service point of the core's that the page always gives. @since kuraa.page 6.0 */
+type CoreServicePoint<T extends object> = ServicePoint<T> & {
+    readonly always: true;
+};
+/**
+ * The host's own services offered to components (0089, 0091), each a group of
+ * the core's calls: what a component may ask of the host besides its own
+ * routes. A feature's manifest names which it uses (`kuraa.renders`, 0403);
+ * one it does not name is not given it (using it throws, saying so). Each call
+ * rejects as the client's own calls do.
+ */
+interface CoreHost {
+    renders: RenderService;
+    tools: ToolService;
+    code: CodeService;
+    documents: DocumentService;
+    /** A document's pages published (0268, 0328). */
+    publications: PublicationService;
+    /** Your personal backups of the open workspace (0422). */
+    backups: BackupService;
+}
+/** A service of the host's (CoreHost), by name. */
+type CoreService = keyof CoreHost;
+
+/** `kuraa.sync-state` 1.x, a service point of the core's, always given: the sync state's service, the core's. @since kuraa.sync-state 1.0 */
+declare const KURAA_SYNC_STATE: CoreServicePoint<SyncStateService>;
+/** How one stands, in a word. @since kuraa.sync-state 1.0 */
+type SyncLevel = 'up-to-date' | 'behind' | 'failing';
+/**
+ * Why one is behind or failing. @since kuraa.sync-state 1.0
+ *
+ * - `sending`: an online copy lacks saves on their way (`pending`), or is syncing now;
+ * - `error`: an online copy's last sync failed (`detail`, its error's first line): `behind` while a failure that may
+ *   pass is tried again, since `since` (0782), `failing` once it lasts or where someone must act;
+ * - `away`: a device not connected now;
+ * - `lacks-yours`: a server, connected, that has not taken in this device's latest work (since `since`);
+ * - `newer-kuraa`, `older-kuraa`: a device on a Kuraa that does not sync with this one until one is updated;
+ * - `full`: a server whose disk is nearly full, taking in no work.
+ */
+type SyncReason = 'sending' | 'error' | 'away' | 'lacks-yours' | 'newer-kuraa' | 'older-kuraa' | 'full';
+/** How one other device or online copy stands. @since kuraa.sync-state 1.0 */
+interface SyncStanding {
+    /** A device of the workspace's, or an online copy (a backup). */
+    kind: 'device' | 'online';
+    /** Its own: a device's key; an online copy's sync and name (`sync:name`). */
+    id: string;
+    /** Its name: a device's, an online copy's. */
+    name: string;
+    /** Whose device it is, by name; null for a server's or none known. */
+    person?: string | null;
+    level: SyncLevel;
+    /** Why, where it is not up to date. */
+    why?: {
+        reason: SyncReason;
+        detail?: string;
+    };
+    /** Since when it has been so (ms since 1970), where known: behind since, last connected. */
+    since?: number;
+    /** A device: whether it is a server's (always on), and whether it is connected now. */
+    server?: boolean;
+    connected?: boolean;
+    /** An online copy: the saves here it lacks, as far as this device knows. */
+    pending?: number;
+}
+/** How the open workspace syncs, as facts. @since kuraa.sync-state 1.0 */
+interface SyncState {
+    /** This device was removed from the workspace, and syncs no more. */
+    removed: boolean;
+    /** This computer is offline: nothing reaches the others until it is back. */
+    offline: boolean;
+    /** Since when no other device has been connected here (ms since 1970); null while one is, or there are none. */
+    noContactSince: number | null;
+    /**
+     * Since when some work shared with this device's person has waited here for its key (ms since 1970): sealed while this
+     * device was away, its key passed on only by another reader's device. Null or absent where none waits.
+     * @since kuraa.sync-state 1.1
+     */
+    keyAwaitedSince?: number | null;
+    /** Each other device and online copy. */
+    standings: SyncStanding[];
+}
+/** The service (`kuraa.sync-state` 1.0): how the open workspace syncs now, and being told as it changes. @since kuraa.sync-state 1.0 */
+interface SyncStateService {
+    /** As last read; null before it is, or while the host does not answer. */
+    now(): SyncState | null;
+    /** Told each time it changes (another workspace opened: null, then its own). Returns how to stop. */
+    onChange(fn: (state: SyncState | null) => void): () => void;
+}
+
+/** page-kit's points, by id. */
+declare const POINTS: Readonly<{
+    readonly 'kuraa.page': "6.0";
+    readonly 'kuraa.page.files': "1.3";
+    readonly 'kuraa.page.window': "1.1";
+    readonly 'kuraa.drag': "1.0";
+    readonly 'shell.surfaces': "2.5";
+    readonly 'editor.footer': "1.0";
+    readonly 'shown.places': "1.0";
+    readonly 'shown.view': "1.3";
+    readonly 'kuraa.file-marks': "1.1";
+    readonly 'shell.menus': "2.2";
+    readonly 'shell.settings': "1.1";
+    readonly 'shell.tabs': "2.0";
+    readonly 'shell.document-surface': "1.0";
+    readonly 'shell.views': "1.1";
+    readonly 'shell.popup-menus': "1.0";
+    readonly 'shell.citing': "1.0";
+    readonly 'shell.search': "1.0";
+    readonly 'shell.open-link': "1.0";
+    readonly 'shell.folder-text': "1.0";
+    readonly 'shell.theme-editor': "1.3";
+    readonly 'kuraa.documents': "1.0";
+    readonly 'kuraa.renders': "1.1";
+    readonly 'kuraa.tools': "1.0";
+    readonly 'kuraa.code': "1.1";
+    readonly 'kuraa.publications': "1.0";
+    readonly 'kuraa.sync-state': "1.1";
+    readonly 'kuraa.rooms': "2.0";
+    readonly 'kuraa.formats': "2.0";
+    readonly 'kuraa.blocks': "1.2";
+    readonly 'kuraa.backups': "1.1";
+}>;
+/**
+ * The older majors of page-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
+ * through its translations (src/translate/). A point's new major keeps its old declarations beside the new
+ * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
+ *
+ * `kuraa.page` 5.0: the context before `ctx.drag`, `ctx.files` and `ctx.window` left it (0434 §5), the shape v0.24.0
+ * shipped; `kuraa.rooms` 1.0 and `kuraa.formats` 1.1, before their ProseMirror members left them (0434 §6).
+ *
+ * `shell.tabs` 1.0: a folder's view, a page and a document's surface through the one point, before the surface was
+ * split out into `shell.document-surface` (0434 §5); a document tab contributed to it is read as a surface
+ * (src/translate/shell-tabs-1.ts).
+ *
+ * `shell.surfaces` 1.2 and `shell.menus` 1.0: before the editor's views (a surface's frame's, the open document's beside
+ * it, the ⋯ menu's) left them for `kuraa.prosemirror` (0434 §5); a contribution to either read as before, its manifest
+ * taken to name `kuraa.prosemirror` 1.2 (src/translate/shell-surfaces-1.ts, shell-menus-1.ts).
+ *
+ * `shell.providers` 1.0 is retired (0434 §5): offered no more (not in POINTS), its six slots each a point of its own,
+ * served for a component built against it, whose contribution is read as one to each point it gives to (its
+ * retirement, src/translate/shell-providers-1.ts).
+ */
+declare const SERVED: Readonly<{
+    readonly 'kuraa.page': readonly ["5.0"];
+    readonly 'kuraa.rooms': readonly ["1.0"];
+    readonly 'kuraa.formats': readonly ["1.1"];
+    readonly 'shell.providers': readonly ["1.0"];
+    readonly 'shell.tabs': readonly ["1.0"];
+    readonly 'shell.surfaces': readonly ["1.2"];
+    readonly 'shell.menus': readonly ["1.0"];
+}>;
+
+/**
+ * Every step of page-kit's translations: `kuraa.page` 5 → 6 (0434 §5: `kuraa.drag`, `kuraa.page.files` and
+ * `kuraa.page.window` split out), `kuraa.rooms` 1 → 2 and `kuraa.formats` 1 → 2 (0434 §6: their ProseMirror members
+ * now `kuraa.prosemirror`'s), `shell.providers` 1 retired (0434 §5, a point per provider), `shell.tabs` 1 → 2
+ * (0434 §5: a document's surface split out, `shell.document-surface`), and `shell.surfaces` 1 → 2 and `shell.menus`
+ * 1 → 2 (0434 §5: their editor views now `kuraa.prosemirror`'s).
+ */
+declare const TRANSLATIONS: readonly AnyTranslation[];
+
+/**
+ * A moment a person may want to feel (0369, step 4: haptics): a menu opened (`menu`), something set down in its place
+ * by a drag (`dropped`), something asked for done (`done`), something refused or failed (`refused`).
+ */
+type Moment = 'menu' | 'dropped' | 'done' | 'refused';
+/** How the open document (or, with none open, the host) is connected, in words, and who else is here. */
+interface ConnectionInfo {
+    state: 'connected' | 'connecting' | 'disconnected' | 'unauthorized';
+    /** In a word or two: "Connected". */
+    label: string;
+    /** All of it, in lines, for a tooltip: the connection and who else is here, then how the workspace syncs. */
+    title: string;
+    /** How the workspace syncs beyond this computer, a line each: then what keeps it from syncing as it should (`trouble`). */
+    syncing: string[];
+    /**
+     * What keeps the workspace from syncing as it should (0377), a line each: none where nothing does. Where there is
+     * some, navigation warns of it, and pressed, the warning is the navigation region's `syncTrouble()`.
+     */
+    trouble: string[];
+    /**
+     * How the workspace's syncing stands (0662), as navigation's light shows it: good (green), delayed or uneven (yellow,
+     * with `trouble` to say why), failing (red, the same), or this computer offline (grey). None while the host does not
+     * answer, or where the workspace has nothing to sync with: no light then.
+     * @since shell.surfaces 2.4
+     */
+    sync?: 'good' | 'delayed' | 'failing' | 'offline';
+    /** Who has the open document open, by name, you marked as you. */
+    peers: string[];
+}
+/**
+ * An item of navigation's own in the menu of workspaces the core draws for it (0190: the sidebar's views other than
+ * the files). Checked where it is what is shown.
+ */
+interface WorkspaceMenuItem {
+    label: string;
+    run(): void;
+    checked?: boolean;
+    testid?: string;
+}
+/**
+ * Where something opened goes (0192): in place of what the pane worked in shows (`here`, the way back kept, as a
+ * browser's tab keeps it), in a tab of its own (`tab`), or in the pane beside (`beside`). Absent: `here`. Or over the
+ * page, without leaving it (0490): in a peek at its right (`side-peek`) or in its middle (`center-peek`), closed by its
+ * ×, Esc or a click outside it; or in a peek shown as the person last had one (`peek`, 0596: turned in its bar, kept in
+ * the browser; at first at the side). A core from before 0490 opens those in place; one from before 0596, `peek`.
+ */
+type OpenIn = 'here' | 'tab' | 'beside' | 'side-peek' | 'center-peek' | 'peek';
+/** How something is opened by a click (0192): with ⌘ (Ctrl elsewhere), a tab of its own; with ⌥ (Alt), beside; else here. */
+declare function openIn(e: {
+    metaKey: boolean;
+    ctrlKey: boolean;
+    altKey: boolean;
+}): 'here' | 'tab' | 'beside';
+/**
+ * Something that can be done now, by name (0192: the commands Go to file lists after `>`): the core's own (Back, a pane
+ * beside, Source, Save version…) and every component's command and panel that may be used where the person is.
+ * @since kuraa.page.window 1.0
+ */
+interface PaletteCommand {
+    id: string;
+    label: string;
+    /** Its keys, as key bindings write them, where it has some. */
+    keys?: string;
+    /** Whose it is, or what it is about: the shortcuts sheet's heading for it. */
+    group?: string;
+    run(): void;
+}
+/** A file as navigation sees it (the core's list: companions folded under their documents, app folders left out by views). */
+interface NavigationFile {
+    path: string;
+    /** Its type's id; null for a file the app does not open. */
+    type: string | null;
+    /** A document's title (null: it has none yet); absent for other files. */
+    title?: string | null;
+    /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name): absent where it has none. */
+    icon?: string;
+    /** Conflicts a merge kept in it, to choose between: absent if none. */
+    conflicts?: number;
+    /** Why the app does not open it, if it does not. */
+    cannotOpen?: string;
+    /** Who reads it, in words, if not everyone (0066); who may change it, if not anyone (0069). */
+    readers?: string;
+    writers?: string;
+    /** Why a file changed on this computer is not committed, so not synced (0373), in words; absent where it is. */
+    notSynced?: string;
+    /**
+     * A file kept beside a document (a companion's, 0082; one of its own files, 0109) whose document is not there: that
+     * document's path (0800). Absent for every other file.
+     * @since kuraa.page.files 1.3
+     */
+    besideGone?: string;
+}
+/**
+ * The kinds of component Settings › Components has a part for (0183): `blocks`, block renderers (0196, step 12). What
+ * runs code is in its feature's row (0427 §6).
+ */
+type ComponentKind = 'formats' | 'blocks' | 'features';
+/**
+ * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of
+ * it, whose own settings open (a sync's, a reference library's, a device's; a feature's for the workspace, else
+ * yours), where it has any. A kind or a component the host does not have: Settings opens at the section.
+ * @since kuraa.page.window 1.0
+ */
+type SettingsPlace = {
+    section: 'you' | 'device' | 'document' | 'workspace' | 'host';
+} | {
+    section: 'components';
+    kind?: ComponentKind;
+    id?: string;
+};
+/**
+ * The open document's header fields (0094), as panels and menus are given them: format-kit's `OpenDocumentHeader`, its
+ * fields alone (its text is a header form's). Each field set as one edit, the rest of the header, its comments among
+ * it, as it is. Not the kernel's `DocumentHeader` (format-kit gives it), which is a type's header, the one object every
+ * reader of a header uses.
+ */
+type OpenDocumentFields = Pick<OpenDocumentHeader, 'get' | 'set'>;
+/**
+ * The open document's header fields, under the name a type's header has (the kernel's `DocumentHeader`, format-kit's).
+ * @deprecated Since 0792 R7: `OpenDocumentFields`. Kept until page-kit's next planned major (0434 §2).
+ */
+type DocumentHeader = OpenDocumentFields;
+/** A match to open a file at (0089). */
+interface MatchTarget {
+    /** 1-based line of the file (or of the open document's text) the match was on. */
+    line: number;
+    /** Where the match starts in that line. */
+    at: number;
+    query: string;
+    caseSensitive: boolean;
+}
+/** A service a feature's page part offers (0298, `PagePart.services`), by name: under its feature's id ('devices.pdf-links'). */
+type FeatureServiceName = `${string}.${string}`;
 /**
  * A live document's state for the feature (its room's), shared with everyone in
  * it: your own entries, which you change and your devices write to your file;
@@ -3509,6 +3131,76 @@ interface SearchField {
     /** Where the cursor is in what is typed (its end, where the field has no cursor). As `set`. */
     caret?(): number;
 }
+
+/**
+ * Other workspaces this device holds, as a link may import a document of theirs (0415).
+ * @since kuraa.page.files 1.0
+ */
+interface Elsewhere {
+    /** Each other workspace open here, by the hub's id, with its name. */
+    workspaces: {
+        id: string;
+        name: string;
+    }[];
+    /** A workspace's files, as its file tree has them: documents with their titles. */
+    documents(workspace: string): Promise<NavigationFile[]>;
+    /**
+     * A document of a workspace imported into the open one (0415): a copy as it was at its last commit there, read only
+     * here, which a link names by its id (`doc:<id>`). One imported before is used again (`already`).
+     */
+    import(workspace: string, path: string): Promise<{
+        path: string;
+        id: string;
+        already: boolean;
+    }>;
+}
+/**
+ * What a drag of a workspace file within the page carries (0161, 0178): `{ kind: FILE_DRAG, path }`, as Pragmatic
+ * drag and drop's data, kept in the page. A navigation view's rows carry it; the main area's panes take it (a file
+ * dropped on a pane opens there, or in a new pane beside it). A component that drags no rows of its own makes and takes
+ * one with `ctx.files.dragFile` and `ctx.files.dropTarget` (0424), as the sidebar's header does (to the top level); a
+ * row of its own carries one too with `ctx.drag.item`'s `file` (0426 H4).
+ * @since kuraa.page.files 1.0
+ */
+declare const FILE_DRAG = "kuraa-path";
+/**
+ * A dropped file, and its path in the folder dropped ('' for one dropped on its own).
+ * @since kuraa.page.files 1.0
+ */
+interface DroppedFile {
+    file: File;
+    path: string;
+}
+/**
+ * An item dropped, as it was while the drop went on: its file, and its entry (a folder's, to walk).
+ * @since kuraa.page.files 1.0
+ */
+interface DroppedItem {
+    file: File | null;
+    entry: FileSystemEntry | null;
+}
+/**
+ * The items dropped, taken while the drop is going on (in the drop's own handler, before any await).
+ * @since kuraa.page.files 1.0
+ */
+declare function droppedItems(items: Iterable<DataTransferItem>): DroppedItem[];
+/**
+ * The files dropped: those on their own as they came, and each folder's, walked (at most 10,000 of them).
+ * @since kuraa.page.files 1.0
+ */
+declare function droppedFiles(items: readonly DroppedItem[]): Promise<DroppedFile[]>;
+/**
+ * What was dropped, folders and all: the files, as `droppedFiles` gives them, and the dropped folders with nothing in
+ * them (nothing but hidden files), each by its path from the folder dropped (`Notes`, `Notes/2026`), so that a folder
+ * dropped empty, or an empty folder in one, is kept as a folder. A folder whose only contents are empty folders is
+ * not among them: its empty folders say it.
+ * @since kuraa.page.files 1.1
+ */
+declare function droppedTree(items: readonly DroppedItem[]): Promise<{
+    files: DroppedFile[];
+    emptyFolders: string[];
+}>;
+
 /** A theme editor (0212): drawn in Settings › You in the theme chooser's place, under a way back. */
 interface ThemeEditorPanel {
     /** What it is called where it is offered ("Theme editor"). */
@@ -3602,52 +3294,368 @@ interface ThemeEditorContext {
     /** Leave the editor: the page shown in the theme chosen, the chooser again. */
     done(): void;
 }
+
 /**
- * What a drag of a workspace file within the page carries (0161, 0178): `{ kind: FILE_DRAG, path }`, as Pragmatic
- * drag and drop's data, kept in the page. A navigation view's rows carry it; the main area's panes take it (a file
- * dropped on a pane opens there, or in a new pane beside it). A component that drags no rows of its own makes and takes
- * one with `ctx.files.dragFile` and `ctx.files.dropTarget` (0424), as the sidebar's header does (to the top level); a
- * row of its own carries one too with `ctx.drag.item`'s `file` (0426 H4).
- * @since kuraa.page.files 1.0
+ * A region of the window (0417 §2): `navigation`, the column at the left (the sidebar), one surface at a time;
+ * `side`, the right-hand column (the inspector's); `beside`, next to the open document (today's side panels); `foot`,
+ * a low strip at the page's foot, for a count or a status (0120), each beside the others, shown while the page is alone
+ * too. A surface in a region stays until it is closed. @since shell.surfaces 2.0
  */
-declare const FILE_DRAG = "kuraa-path";
+type SurfaceRegion = 'navigation' | 'side' | 'beside' | 'foot';
 /**
- * A dropped file, and its path in the folder dropped ('' for one dropped on its own).
- * @since kuraa.page.files 1.0
+ * A place in the window's layer, for what comes and goes (0417 §2): `dialog`, over the whole page, modal (quick open);
+ * `over`, over the open document's top left (the Outline's); `over-editor`, over an editor's top right, each editor
+ * its own (find's bar). One surface at a time in each: one opened closes the one before. @since shell.surfaces 2.0
  */
-interface DroppedFile {
-    file: File;
-    path: string;
+type SurfaceLayer = 'dialog' | 'over' | 'over-editor';
+/** Where the shell places a surface: in a region, or in the layer. @since shell.surfaces 2.0 */
+type SurfacePlace = {
+    region: SurfaceRegion;
+    layer?: never;
+} | {
+    layer: SurfaceLayer;
+    region?: never;
+};
+/**
+ * A surface's form on a small screen (0294's widths), which the shell uses where the window is that narrow:
+ *
+ * - `drawer`: drawn out from the window's left edge over the page, at a phone's width (700px and less);
+ * - `sheet`: a sheet over the page's lower part, as wide as the page, below 900px;
+ * - `full`: the whole window, at a phone's width;
+ * - `hidden`: not shown at a phone's width (navigation's own menu stands in for one in `navigation`).
+ *
+ * Where not said: a drawer in `navigation`, a sheet in `side` and `beside`, and in the layer as on a computer.
+ * @since shell.surfaces 2.0
+ */
+type SurfaceNarrow = 'drawer' | 'sheet' | 'full' | 'hidden';
+/** How a surface is opened by its keys: a command the shell makes for it. @since shell.surfaces 2.0 */
+interface SurfaceOpens {
+    /**
+     * The command's id among its feature's commands (a menu names it as `{ command }`): the surface's id after its
+     * feature's where not said (`open`, for `quickopen.open`; the feature's id, for a surface named by it alone). Not one
+     * of the feature's own `commands`.
+     */
+    command?: string;
+    /**
+     * Its keys, as key bindings write them ('Mod-p'): checked against the one keyboard map as the feature comes into
+     * use, and refused where something else has them already (the app, a format's editor, another feature), which
+     * Settings › Components says.
+     */
+    keys?: string;
+    /** What the shortcuts sheet says its keys do: its label where not said; false: not listed. */
+    help?: string | false;
+    /** Whether its keys close it while it is open (true where not said). False: opened again (`onShown`). */
+    toggle?: boolean;
 }
 /**
- * An item dropped, as it was while the drop went on: its file, and its entry (a folder's, to walk).
- * @since kuraa.page.files 1.0
+ * The frame the shell keeps around a surface, as the surface is given it. What a frame in a region or a layer has of
+ * its own: the navigation region's, the core's navigation (`navigation`); the over-editor layer's, its editor
+ * (`editor`). @since shell.surfaces 2.0
  */
-interface DroppedItem {
-    file: File | null;
-    entry: FileSystemEntry | null;
+interface SurfaceFrame {
+    /** The surface's id. */
+    readonly id: string;
+    /** What it was last opened with (`ctx.window.open(id, arg)`); undefined, opened by its keys, or in a region. */
+    arg(): Json | undefined;
+    /**
+     * Be told when it is opened again while it is open (its keys where it does not toggle, `ctx.window.open`), with what
+     * it was opened with; in the navigation region, when navigation is shown again after being put away. Returns how to
+     * stop.
+     */
+    onShown(fn: (arg: Json | undefined) => void): () => void;
+    /** Closed now, by the surface itself (its ×, a choice made): focus given back. In `navigation`: put away. */
+    close(): void;
+    /** Whether its narrow form is in use now (the window is as narrow as its form is for). */
+    narrow(): boolean;
+    /**
+     * The editor it is over, in the over-editor layer; null elsewhere. ProseMirror's view, so `kuraa.prosemirror`'s (0434
+     * §5): a surface reading it names that point.
+     * @since kuraa.prosemirror 1.2
+     */
+    readonly editor: EditorView | null;
+    /**
+     * The open document, beside which it is drawn (in `beside`, `side`, `foot`, and the `over` and `dialog` layers);
+     * null in `navigation` and over an editor. Its members say "none" while no document is open.
+     */
+    readonly document: SurfaceDocument | null;
+    /**
+     * In the dialog layer: while held, Escape and a click outside do not close it (something it started is under way, as
+     * an import). Elsewhere it does nothing.
+     */
+    hold(on: boolean): void;
+    /**
+     * The core's navigation, in the navigation region (the workspace, its connection, the core's menus, the views,
+     * putting navigation away); null elsewhere.
+     */
+    readonly navigation: NavigationRegion | null;
+}
+/** The open document, as a surface beside it is given it (`SurfaceFrame.document`). @since shell.surfaces 2.0 */
+interface SurfaceDocument {
+    /** Its path, if one is open (it changes: `onChange` says when); the document's while a version is shown in its place. */
+    path(): string | null;
+    /**
+     * Its live view, while it is open and ready; null while a version is shown in its place. ProseMirror's view, so
+     * `kuraa.prosemirror`'s (0434 §5): a surface reading it names that point. As `opened()?.view()` gives it, where the
+     * open document's surface is ProseMirror's.
+     * @since kuraa.prosemirror 1.2
+     */
+    view(): EditorView | null;
+    /** Its state for the surface's feature, while it is open. */
+    state(): FeatureState | null;
+    /** Its header (front matter), where its format has one and it is open and ready; changing it is an edit as any other. */
+    header(): OpenDocumentFields | null;
+    /** When it was last written to its file, and how many edits made here have not reached the host yet. */
+    sync(): {
+        path: string;
+        writtenAt: string | null;
+        unsynced: number;
+    } | null;
+    /** Be told when it changes: another is opened, it is edited, its state changes, a version is shown. Returns how to stop. */
+    onChange(fn: () => void): () => void;
+    /** Show a version of it in its place (0317), read only; null, the document again. */
+    showVersion(version: DocumentVersion | null): void;
+    /** The version shown in its place (its id), if one is. */
+    shownVersion(): string | null;
+    /**
+     * The open document as its surface gives it (`OpenDocument`, 0423 §3): its common reads, any editor's, and the view
+     * beside them; null while none is open or ready, and while a version is shown in its place.
+     */
+    opened(): OpenDocument | null;
 }
 /**
- * The items dropped, taken while the drop is going on (in the drop's own handler, before any await).
- * @since kuraa.page.files 1.0
+ * What the core gives a surface in the navigation region (`SurfaceFrame.navigation`): the workspace, its connection, the
+ * core's menus, the search, the views, and putting navigation away. Everything here is the core's: navigation only
+ * places it. @since shell.surfaces 2.0
  */
-declare function droppedItems(items: Iterable<DataTransferItem>): DroppedItem[];
+interface NavigationRegion {
+    /**
+     * The open workspace's name (with none open: what to call the list of
+     * workspaces), and whether there is a menu of workspaces (workspaceMenu) to
+     * offer: none on a host of one folder alone. `id`: the open workspace's ('' on
+     * a host of one folder alone; none while none is open): steady while its name
+     * settles as it opens, or is changed, so what navigation keeps for it (the view
+     * shown, 0176) is kept by this.
+     */
+    workspace(): {
+        name: string;
+        open: boolean;
+        menu: boolean;
+        id?: string;
+    };
+    connection(): ConnectionInfo;
+    /** Be told when the workspace, its connection, the views, the surfaces' buttons, navigationHidden(), navigationButton() or windowButtons() change. Returns how to stop. */
+    onChange(fn: () => void): () => void;
+    /**
+     * The core's menu of workspaces (switch, add, sync, Settings), under an element; `more`, navigation's own items,
+     * drawn below the workspaces and apart from them (0429: the person's views). One of `more` checked is the place
+     * navigation shows, and the open workspace is then not checked, so the menu has one ✓. With no menu of workspaces
+     * (`workspace().menu` false), `more` alone.
+     */
+    workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[], 
+    /**
+     * `chosen`: told of a workspace chosen from this menu, the open one too, before it is opened (0429: navigation
+     * then shows it, leaving a person's view).
+     * @since shell.surfaces 2.0
+     */
+    o?: {
+        chosen?(id: string): void;
+        /**
+         * The workspaces alone, to choose among: none to add, no Settings, not `more` (0429: *Into ▾* above a view of yours).
+         * @since shell.surfaces 2.0
+         */
+        workspacesOnly?: boolean;
+        /**
+         * `false`: no Settings at the menu's foot, navigation drawing its own button for it beside the menu's (0770).
+         * @since shell.surfaces 2.5 (a core before it keeps its Settings there)
+         */
+        settings?: boolean;
+    }): void;
+    /** Settings, opened at the open workspace (with none open, at yours): for navigation's own button for it (0186). */
+    settings(): void;
+    /**
+     * The sync's trouble (`connection().trouble`, 0377), pressed: the workspace synced again at once, and Settings opened
+     * where the trouble is seen to (its devices, or its online copy).
+     */
+    syncTrouble(): void;
+    /**
+     * The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes.
+     * `first`, items before the core's, apart from them (0568: navigation's views, at the shown one's name, its menu and
+     * ＋'s one). @since shell.surfaces 2.3 (`first`; a core before it shows its own items alone)
+     */
+    newMenu(at: HTMLElement, first?: WindowMenuItem[]): void;
+    /** Whether ＋'s menu is open (for its button's aria-expanded). */
+    newMenuOpen(): boolean;
+    /** A new document, at once (0097: ＋): opened with the cursor in its text, no file until something is written in it. */
+    newDocument(): void;
+    /** The keys for a new document (0156), as key bindings write them: 'Mod-n' in the desktop app (its File menu's), 'Mod-Alt-n' in a browser, which keeps ⌘N for a window. */
+    newDocumentKeys(): string;
+    /**
+     * Where `newDocument` makes it (0378): where the person is, the folder shown or the open file's folder, as a path
+     * with no `/` at the end; '' for the top level. For ＋'s tooltip, to say so.
+     */
+    newDocumentIn(): string;
+    /**
+     * Whether the person may make a file where `newDocument` makes it (0508): not someone who only reads the workspace,
+     * nor in a folder whose permission names others. Where not, navigation offers no ＋. Absent from a core before it:
+     * offered. @since shell.surfaces 2.1
+     */
+    mayMakeHere?(): boolean;
+    /** The workspace's surfaces beside the document with an icon (`Surface.icon`), to offer as buttons. */
+    panelButtons(): {
+        feature: string;
+        id: string;
+        label: string;
+        keys?: string;
+        icon: FileIcon;
+    }[];
+    /** One of `panelButtons` pressed: its surface opened, or asked again where it is open. */
+    askPanel(feature: string, id: string): void;
+    /**
+     * The workspace's search (0156), where a feature in use has one: what its
+     * field says while empty, what it finds (a tooltip), and the keys that put
+     * the cursor in it; whether it is drawn while nothing is typed too (`empty`,
+     * 0217). Null: no search to offer.
+     */
+    search(): {
+        placeholder: string;
+        hint?: string;
+        keys?: string;
+        empty?: boolean;
+    } | null;
+    /** What the search finds for what is in the field, drawn into an element (by the search's feature); returns how to take it down. */
+    mountSearch(element: HTMLElement, field: SearchField): () => void;
+    /** Be told when the search's keys are pressed (⇧⌘F): put the cursor in the field. Returns how to stop. */
+    onSearchAsked(fn: () => void): () => void;
+    /**
+     * The navigation views that are on, from every feature (their contributions to `shell.views`, 0424), each to draw
+     * where navigation chooses; `keys`: those that show it, where it has any it was given (0176); `scope`, whose it is
+     * (0429, `NavigationView.scope`; shell.surfaces 1.1), `'workspace'` where the view does not say.
+     */
+    views(): {
+        key: string;
+        label: string;
+        icon?: FileIcon;
+        keys?: string;
+        scope?: 'workspace' | 'person';
+        mount(element: HTMLElement): () => void;
+    }[];
+    /**
+     * Be told when a view is asked for by its keys (0176), by its key (`feature:view`): navigation shows it, with the
+     * focus in it. The core shows navigation first, if it was put away. Returns how to stop.
+     */
+    onViewAsked(fn: (key: string) => void): () => void;
+    /** Move a file or folder into a folder ('' for the top), as a drop on navigation. */
+    move(path: string, folder: string): void;
+    /** Hide navigation (0168): put away, until it is shown again by its keys, or by the core's quiet button where it was. */
+    hideNavigation(): void;
+    /** Show navigation again, put away. */
+    showNavigation(): void;
+    /** Whether navigation is put away (0168). */
+    navigationHidden(): boolean;
+    /** The keys that hide navigation and show it again ('Mod-\\'), as key bindings write them. */
+    navigationKeys(): string;
+    /**
+     * Whether the core draws the button that puts navigation away and shows it again, in the window's row above it
+     * (0514): navigation then draws none of its own. It changes with the window's width (`onChange` says so). Absent, a
+     * core that does not: navigation draws its own. A core since 0565 answers false: navigation draws its own.
+     * @since shell.surfaces 2.1
+     */
+    navigationButton?(): boolean;
+    /**
+     * Room, in px, that navigation leaves at its top line's left for the window's own buttons, where the window's title
+     * bar is drawn over the page (a Mac's, 0514) and navigation's column runs to the window's top (0565); 0 where there
+     * are none. Navigation lets the window be dragged by what in that line is not a control. `onChange` says when it
+     * changes (full screen, the window's width). Absent, a core that draws a row over navigation for them.
+     * @since shell.surfaces 2.2
+     */
+    windowButtons?(): number;
+}
 /**
- * The files dropped: those on their own as they came, and each folder's, walked (at most 10,000 of them).
- * @since kuraa.page.files 1.0
+ * What a surface draws, into the element of its frame, and how to stop: told how it closed (`escape`, `away`: the
+ * shell closed it, its editor gone, another opened in the layer as `replaced`; `done`: its own `close`), once it is off
+ * the page and focus is back where the shell gives it. A transient surface is drawn each time it opens; one in a
+ * region, while it is in place. @since shell.surfaces 2.0
  */
-declare function droppedFiles(items: readonly DroppedItem[]): Promise<DroppedFile[]>;
+type SurfaceMount = (element: HTMLElement, surface: SurfaceFrame) => ((how: WindowClosing) => void) | void;
+/** A surface (0417 §2): a contribution to `shell.surfaces`. @since shell.surfaces 2.0 */
+interface Surface {
+    /**
+     * Its id, as `ctx.window.open` names it: its feature's id (`quickopen`, `sidebar`), or that, a dot, and a name of its
+     * own (`find.bar`). One id is one surface: a second by the same id is refused.
+     */
+    id: string;
+    /** What it is called: the frame's label for a screen reader, its command's name, the shortcuts sheet's line. */
+    label: string;
+    place: SurfacePlace;
+    /** Its keys, and the command that opens it. Without: opened by `ctx.window.open` alone (or in place, in a region). */
+    opens?: SurfaceOpens;
+    /** Its form on a small screen. */
+    narrow?: SurfaceNarrow;
+    /**
+     * About the open document (beside it, closed while none is open, and its command offered only then), or the
+     * workspace (the default). `shown`: open beside a file shown as it is too (a PDF); `versions`: open while a version of
+     * the document is shown in its place.
+     */
+    about?: 'document' | 'workspace';
+    shown?: boolean;
+    versions?: boolean;
+    /** Its icon, drawn as a file's is: a workspace's surface in `beside` with one is offered as a button where navigation is. */
+    icon?: FileIcon;
+    /**
+     * In the navigation region: whether it is the workspace's navigation, offering the workspaces and Settings (the
+     * default). False: a bar of its own there, and the core's menu stays at the upper left.
+     */
+    navigation?: boolean;
+    /**
+     * The frame's role where its place's is not what it is ('search', for find's bar). Its place's: `navigation` in the
+     * navigation region, `complementary` in `side` and `beside`, `dialog` in the dialog layer, `region` over the document
+     * or an editor.
+     */
+    role?: string;
+    /**
+     * The points it offers (0418 §5), declared in its feature's `/contract`, which other components contribute to: each
+     * provided by its feature's manifest.
+     */
+    offers?: readonly ContributionPoint[];
+    /** Drawn into its frame's element, given the frame: its feature's context is in `definePage`'s closure. */
+    mount: SurfaceMount;
+}
+/** `shell.surfaces` 2.x, a contribution point and provider contract, passed on by the navigation frame and `kuraa.page.window`: the shell's surfaces (0417 §2): a feature contributes one with `contribute(SHELL_SURFACES_2, …)`. @since shell.surfaces 2.0 */
+declare const SHELL_SURFACES_2: ContributionPoint<Surface>;
 /**
- * What was dropped, folders and all: the files, as `droppedFiles` gives them, and the dropped folders with nothing in
- * them (nothing but hidden files), each by its path from the folder dropped (`Notes`, `Notes/2026`), so that a folder
- * dropped empty, or an empty folder in one, is kept as a folder. A folder whose only contents are empty folders is
- * not among them: its empty folders say it.
- * @since kuraa.page.files 1.1
+ * A surface in shell.surfaces 1: the same shape as 2's, its frame's editor view (`SurfaceFrame.editor`) and the open
+ * document's (`SurfaceDocument.view()`) given whatever its manifest names, where 2 has them `kuraa.prosemirror`'s
+ * (0434 §5). Served: a component naming `shell.surfaces` 1 is taken to name `kuraa.prosemirror` 1.2 too.
+ * @since shell.surfaces 1.0
  */
-declare function droppedTree(items: readonly DroppedItem[]): Promise<{
-    files: DroppedFile[];
-    emptyFolders: string[];
-}>;
+type Surface1 = Surface;
+/**
+ * `shell.surfaces` 1.x, a contribution point and provider contract, passed on by the navigation frame and `kuraa.page.window`: the shell's surfaces (0417 §2): `contribute(SHELL_SURFACES, …)`. Served, through its translation (0434
+ * §4); new code contributes to `SHELL_SURFACES_2`.
+ * @since shell.surfaces 1.0
+ */
+declare const SHELL_SURFACES: ContributionPoint<Surface>;
+/** Whether an id is one a feature may give a surface: its own, or its own, a dot, and a name. */
+declare const surfaceIdOf: (feature: string, id: string) => boolean;
+
+/**
+ * Text with case set aside, each character where it was: a character whose lower case is longer (İ, a Turkish
+ * capital, becomes i and a combining dot) is kept as it is, so a place found in the folded text is the same place in
+ * the text itself. With toLowerCase alone, every match after such a character was a character late (0136).
+ */
+declare function foldCase(text: string): string;
+/** Where `query` occurs in `text`, each occurrence's start, case set aside unless `caseSensitive` (foldCase). */
+declare function occurrences(text: string, query: string, caseSensitive: boolean): number[];
+/**
+ * Where a search match is in a text (found in it, by line): on its line, or the nearest line that has the phrase,
+ * the occurrence nearest where it was. Null where no line has it.
+ */
+declare function matchInText(text: string, target: MatchTarget): {
+    line: number;
+    column: number;
+    inLine: number[];
+    offset: number;
+} | null;
 
 export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

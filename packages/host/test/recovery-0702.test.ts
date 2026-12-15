@@ -16,6 +16,7 @@ import { KeyRecords, type KeyRecordsContext } from '../src/peers/keyRecords.js';
 import type { MemberRecord } from '../src/peers/records.js';
 import { PersonKeys } from '../src/peers/person.js';
 import { backupNamed } from '../src/peers/backupKey.js';
+import { backupXwingHere } from '../src/peers/backupXwing.js';
 import { recoverIdentity } from '../src/recovery.js';
 import type { BoxPair } from '../src/peers/spaceKeys.js';
 
@@ -65,6 +66,9 @@ describe('recovery as one procedure (0702, step 1)', () => {
   it('opens your sealed spaces again with the backup key your log names, made from the recovery key in hand (0806)', async () => {
     const made = await createPerson('Ada', a);
     const line = (await recoveryLine(a))!;
+    // Named as the identity was made (step 4), for the backup key its log names.
+    const named = await backupXwingHere(made.id, backupNamed(made.events), a);
+    expect(named).not.toBeNull();
     const keys = new PersonKeys(a);
     const given: BoxPair[] = [];
     const logs: string[] = [];
@@ -80,15 +84,17 @@ describe('recovery as one procedure (0702, step 1)', () => {
       settingsKeyAnew: async () => undefined,
       serversTold: async () => undefined,
       accountLeft: async () => undefined,
-      spacesReopened: async (backup) => {
-        given.push(backup);
+      spacesReopened: async (backups) => {
+        given.push(...backups);
         return 2;
       },
       log: (m) => logs.push(m),
     }, { line });
-    expect(given).toHaveLength(1);
+    // The backup key, and its X-Wing half as the statement names it (step 4).
+    expect(given).toHaveLength(2);
     expect(given[0]!.publicKey.toString('hex')).toBe(backupNamed(made.events));
     expect(given[0]!.secretKey).toBeDefined();
+    expect(given[1]!.publicKey.toString('hex')).toBe(named!.xwing);
     expect(logs).toContain('opened 2 sealed spaces of yours again with your backup key');
   });
 

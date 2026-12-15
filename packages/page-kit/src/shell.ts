@@ -13,7 +13,7 @@ import type { EditorView } from '@kuraa-writer/prosemirror-kit';
 import { contributionPoint } from '@kuraa-writer/feature-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { PopupMenu } from '@kuraa-writer/platform-kit';
-import type { ComponentKind, DocumentHeader, FeatureMenuEntry, FeatureState, MatchTarget, NavigationFile, OpenIn, SearchField, ThemeEditorPanel } from './index.js';
+import type { ComponentKind, OpenDocumentFields, FeatureMenuEntry, FeatureState, MatchTarget, NavigationFile, OpenIn, SearchField, ThemeEditorPanel } from './index.js';
 import type { FileMark } from './marks.js';
 import type { PageYou } from './page.js';
 
@@ -84,7 +84,7 @@ export interface DocumentMenuContext {
    */
   view(): EditorView | null;
   /** The open document's header, as panels have it. */
-  header(): DocumentHeader | null;
+  header(): OpenDocumentFields | null;
   /** The open document as its surface gives it (`OpenDocument`, 0423 §3): its common reads, any editor's; null while it opens. */
   opened(): OpenDocument | null;
 }

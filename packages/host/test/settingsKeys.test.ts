@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { RingDamaged, anewFile, boxKeys, ensureSealKey, keyId, newSealKey, openSealedTo, readSealKey, seal, sealKeyFile, sealKeys, sealTo, unsealAny } from '../src/sealing.js';
-import { SettingsKeys, boxMessage, boxesSaid, keyNowMessage, sealedForMessage, type KeyStore } from '../src/settingsKeys.js';
+import { SettingsKeys, boxMessage, boxesSaid, keyNowMessage, openWithBackup, sealedForMessage, type KeyStore } from '../src/settingsKeys.js';
+import { backupXwingOf } from '../src/peers/backupXwing.js';
 import { xwingKeys } from '../src/boxKey.js';
 import { changeKeys, readKeys } from '../src/you.js';
 
@@ -467,5 +468,42 @@ describe('the settings key among your computers', () => {
     as(b);
     await kb.sync();
     expect(readKeys(s.text()).current?.id).toBe(now.current?.id);
+  });
+
+  it('is sealed to your backup key’s X-Wing half too, as the key changes, and your recovery key alone opens it (0806)', async () => {
+    const s = store();
+    const sa = crypto.keyPair();
+    const yours = new Set([hex(sa)]);
+    const recovery = crypto.keyPair();
+    const backup = backupXwingOf(recovery);
+    let named: string | null = null;
+    as(temp());
+    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, stated: statedIn(s), backup: async () => named, changed: async () => undefined, log: () => undefined });
+    const first = await ensureSealKey();
+    await ka.sync();
+    expect(readKeys(s.text()).backup).toBeNull();
+    // Its X-Wing half named (by your backup key, made from the recovery key): sealed there at the next sync.
+    named = hex(backup);
+    await ka.sync();
+    const now = readKeys(s.text());
+    expect(now.backup?.box).toBe(named);
+    expect(now.backup?.by).toBe(hex(sa));
+    expect(openWithBackup(now, backup, yours)!.equals(first)).toBe(true);
+    // Once: synced again, nothing more written.
+    const text = s.text();
+    await ka.sync();
+    expect(s.text()).toBe(text);
+    // Only by a computer of yours, and only with your backup key.
+    expect(openWithBackup(now, backup, new Set())).toBeNull();
+    expect(openWithBackup(now, backupXwingOf(crypto.keyPair()), yours)).toBeNull();
+    // Made anew (a device removed, a recovery): sealed there with the new key.
+    await ka.anew();
+    const after = readKeys(s.text());
+    expect(after.current?.id).not.toBe(keyId(first));
+    expect(keyId(openWithBackup(after, backup, yours)!)).toBe(after.current?.id);
+    // Sealed there by a key not yours (anyone with the store may write it): not opened.
+    const other = crypto.keyPair();
+    const forged = { ...after.backup!, by: hex(other), sig: sign(sealedForMessage('backup', after.backup!.box, after.backup!.id, after.backup!.sealed), other) };
+    expect(openWithBackup({ ...after, backup: forged }, backup, yours)).toBeNull();
   });
 });

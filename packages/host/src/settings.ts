@@ -9,7 +9,7 @@
 // rights: --component, --allow-unsandboxed and --podman. Those stay flags.
 import type { ComponentInfo } from './component-packages.js';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, readdir } from 'node:fs/promises';
+import { mkdir, readdir, rename } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { parseSize } from '@kuraa-writer/run-kit';
 import { FEATURE_ID, SAVE_CHOICES, isDeviceSlot, slotChoicesOf, type FeatureCategory, type SaveChoice } from '@kuraa-writer/feature-kit';
@@ -238,11 +238,16 @@ export function settingsFrom(v: unknown, strict = false): Settings {
 
 /** Settings from a file: what is wrong in it, or a file that cannot be read, is the default. */
 export function readSettings(file: string): Settings {
-  if (!existsSync(file)) return { ...DEFAULT_SETTINGS };
+  return readSettingsSaying(file).settings;
+}
+
+/** Settings from a file, and whether a file there could not be read (0809: set aside before one is written there). */
+function readSettingsSaying(file: string): { settings: Settings; unreadable: boolean } {
+  if (!existsSync(file)) return { settings: { ...DEFAULT_SETTINGS }, unreadable: false };
   try {
-    return settingsFrom(JSON.parse(readFileSync(file, 'utf8')));
+    return { settings: settingsFrom(JSON.parse(readFileSync(file, 'utf8'))), unreadable: false };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { settings: { ...DEFAULT_SETTINGS }, unreadable: true };
   }
 }
 
@@ -290,6 +295,8 @@ export async function checkDataDir(dir: string, defaultDir: string): Promise<voi
  */
 export class SettingsStore {
   private stored: Settings;
+  /** The file was there and could not be read as settings when this store began: set aside before it is written (0809). */
+  private unreadable: boolean;
 
   constructor(
     /** The file they are kept in. */
@@ -299,7 +306,7 @@ export class SettingsStore {
     /** Where packages and tools are kept when no folder is chosen (accepted without the marker). */
     readonly defaultDataDir: string = hostDataDir(),
   ) {
-    this.stored = readSettings(file);
+    ({ settings: this.stored, unreadable: this.unreadable } = readSettingsSaying(file));
   }
 
   /** What is saved, without the flags. */
@@ -336,6 +343,9 @@ export class SettingsStore {
     const next = settingsFrom({ ...(v && typeof v === 'object' ? v : {}), ...kept }, true);
     if (next.dataDir && next.dataDir !== this.stored.dataDir) await checkDataDir(next.dataDir, this.defaultDataDir);
     const before = JSON.stringify(this.current);
+    // A file that could not be read is kept beside, never written over: what it held is not lost to the defaults.
+    if (this.unreadable && existsSync(this.file)) await rename(this.file, `${this.file}.unreadable-${Date.now()}`);
+    this.unreadable = false;
     await writeSettings(this.file, next);
     this.stored = next;
     return JSON.stringify(this.current) !== before;

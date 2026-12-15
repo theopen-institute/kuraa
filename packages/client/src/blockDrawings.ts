@@ -7,7 +7,7 @@ import { blockLanguage, drawingText, type BlockRenderer, type BlockRenderOptions
 import type { BlockNeed, BlocksService } from '@kuraa-writer/page-kit';
 import { checkDrawing } from '@kuraa-writer/drawing-check';
 import { keptTheme, onThemeShown, shownTheme } from './theme.js';
-import type { ToolInfo } from './apiTypes.js';
+import type { KeptDrawing, ToolInfo } from './apiTypes.js';
 import { S } from './strings.js';
 import { QueryObserver, type QueryClient } from '@tanstack/vue-query';
 import { pollUnlessFed } from './feedSays.js';
@@ -17,13 +17,7 @@ import { hostQueryKey } from './forApi.js';
 export type Drawn = { svg: string } | { error: string };
 
 /** What the page sends the host to keep. */
-export interface KeptDrawing {
-  language: string;
-  text: string;
-  renderer: string;
-  version: string;
-  svg: string;
-}
+export type { KeptDrawing };
 
 const renderers: BlockRenderer[] = [];
 const changed = new Set<() => void>();

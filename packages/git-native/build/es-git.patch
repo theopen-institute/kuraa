@@ -1610,7 +1610,7 @@ new file mode 100644
 index 0000000..e313b8e
 --- /dev/null
 +++ b/src/timeouts.rs
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,49 @@
 +use napi_derive::napi;
 +
 +#[napi]
@@ -1631,6 +1631,32 @@ index 0000000..e313b8e
 +  unsafe {
 +    git2::opts::set_server_connect_timeout_in_milliseconds(connect_ms)?;
 +    git2::opts::set_server_timeout_in_milliseconds(io_ms)?;
++  }
++  Ok(())
++}
++
++#[napi]
++/// Have libgit2 put each object, pack, index and ref it writes on the disk itself
++/// before it names it (for every repository of this process), as git does with
++/// `core.fsync`: a power cut then never leaves a ref naming an object cut short.
++///
++/// @category Utility
++/// @signature
++/// ```ts
++/// function enableFsync(): void;
++/// ```
++pub fn enable_fsync() -> crate::Result<()> {
++  // GIT_OPT_ENABLE_FSYNC_GITDIR (19 in libgit2's git_libgit2_opt_t), which git2's opts do not offer.
++  extern "C" {
++    fn git_libgit2_init() -> libc::c_int;
++    fn git_libgit2_opts(option: libc::c_int, ...) -> libc::c_int;
++  }
++  let said = unsafe {
++    git_libgit2_init();
++    git_libgit2_opts(19, 1 as libc::c_int)
++  };
++  if said < 0 {
++    return Err(git2::Error::from_str("libgit2 would not sync what it writes").into());
 +  }
 +  Ok(())
 +}

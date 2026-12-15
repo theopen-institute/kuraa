@@ -78,7 +78,7 @@ export function useExternalOpen(o: ExternalOpenOptions) {
   // window's person's (0479).
   const stopNoticeOpen = o.platform()?.get('notify')?.onOpen?.(({ workspace: id, path: p, person }) => {
     void (async () => {
-      const w = person ? await o.hubApi().whose({ person }).catch(() => 'mine' as const) : 'mine';
+      const w = person ? await o.hubApi().peopleHere.whose({ person }).catch(() => 'mine' as const) : 'mine';
       if (w === 'mine') return void (await openIn(id, p));
       if (w) o.notify(S.links.theirs(w.name), 'warn');
     })();
@@ -101,7 +101,7 @@ export function useExternalOpen(o: ExternalOpenOptions) {
       followLink(url, {
         workspaces: () => o.workspaces() ?? [],
         current: () => o.chosen(),
-        whose: (w) => o.hubApi().whose(w),
+        whose: (w) => o.hubApi().peopleHere.whose(w),
         openIn,
         exists: (p) => o.fileByPath().has(p),
         // By its id (0182), as a `doc:` link in a document is followed: the Links component's, where it is on.

@@ -54,7 +54,7 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   // On for the workspace (saved in it, for everyone): the document opens again with it; Mark in the text's right-click
   // menu with a selection (0791).
   await workspaceFeature(page, true);
-  await expect(page.locator('.editor-scroll[data-features="marks"]')).toBeVisible();
+  await expect(page.locator('.editor-scroll[data-features~="marks"]')).toBeVisible();
   await expect(page.getByTestId('status')).toContainText('Connected');
   await para.selectText();
   await para.click({ button: 'right', position: { x: 12, y: 8 } });

@@ -1,7 +1,7 @@
 // Your settings' workspace (0205): kept by a hub, on no list; and kept in step between two computers of one person,
 // the second taking it from the first as the holder hands it with its vouch (0454), with no invite link.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -11,6 +11,7 @@ import { createPerson, PersonKeys, personFile, readPerson, youOf, type Person } 
 import { bootedAt } from '../src/processLock.js';
 import { readSignedSince } from '../src/settingsSigned.js';
 import { YouKeeper } from '../src/youStore.js';
+import { YOU_FILE } from '../src/you.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import { Git } from '../src/git.js';
 
@@ -89,6 +90,27 @@ describe('your settings’ workspace (0205)', () => {
     const ws = await k.host!.host.peers!.node.identity.workspace();
     expect(ws?.secret).toBeTruthy();
     expect((await new Git(dir).run(['config', '--get', 'kuraa.youperson'])).stdout.trim()).toBe(ada.id);
+  });
+
+  it('never writes over a file of your settings it cannot read: the change refused, the file as it was (0809)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const k = computer(ada, 'one');
+    await k.start();
+    await k.change({ color: '#30A46C', name: 'Ada' });
+    const file = join(k.host!.host.dir, YOU_FILE);
+    // Not JSON (cut short, or edited by hand): read as nothing, and refused, not written from nothing.
+    writeFileSync(file, '{ "color": ');
+    await expect(k.change({ name: 'Ada Lovelace' })).rejects.toThrow(/cannot be read/);
+    expect(readFileSync(file, 'utf8')).toBe('{ "color": ');
+    // Not readable now (as a disk's error, or too many files open): refused too.
+    writeFileSync(file, '{}');
+    chmodSync(file, 0o000);
+    try {
+      await expect(k.change({ name: 'Ada Lovelace' })).rejects.toThrow();
+    } finally {
+      chmodSync(file, 0o644);
+    }
+    expect(readFileSync(file, 'utf8')).toBe('{}');
   });
 
   it('is held by one process on a computer: not opened while another live one holds the lock; taken from one gone', async () => {

@@ -9,7 +9,7 @@
 // Sealed (0426): it imports only the page's kit, the editor's contract and ProseMirror, and its own files; its look is
 // its own (`styles`, from styles.css, every class it draws starting "read-aloud-").
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type DocumentHeader } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type OpenDocumentFields } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import Player from './Player.vue';
@@ -31,7 +31,7 @@ function read(view: EditorView | null): boolean {
 
 export const readAloudClient = definePage('read-aloud', (ctx) => {
   /** The open document's header, while the player is shown: its language and its title. */
-  let header: (() => DocumentHeader | null) | null = null;
+  let header: (() => OpenDocumentFields | null) | null = null;
   /** The open document's path, while the player is shown: its name, where it has no title. */
   let path: (() => string | null) | null = null;
   /** Until it goes out of use: the player is opened and closed only while it is in use. */

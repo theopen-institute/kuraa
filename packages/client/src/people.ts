@@ -12,11 +12,11 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * with work no other device holds where removing them was asked and refused (nothing switched then).
  */
 export async function switchPerson(hub: HubApi, folder: string | null, o: { remove?: boolean; force?: boolean; deleteKeys?: boolean; succeed?: boolean } = {}, reload: () => void = () => location.reload()): Promise<{ onlyHere: OnlyHere[] } | null> {
-  const here = await hub.people();
+  const here = await hub.peopleHere.people();
   const before = here?.signedIn;
   // Beside the window's person, in a phone's one window: to theirs once this hub has answered.
-  const home = here?.alongside && here.switches ? await hub.personPage().catch(() => null) : null;
-  const refused = await hub.switchPerson(folder, o);
+  const home = here?.alongside && here.switches ? await hub.peopleHere.personPage().catch(() => null) : null;
+  const refused = await hub.peopleHere.switchPerson(folder, o);
   if (refused) return refused;
   if (home) {
     location.assign(personPageAddress(home));
@@ -26,7 +26,7 @@ export async function switchPerson(hub: HubApi, folder: string | null, o: { remo
   const until = Date.now() + 120_000;
   while (Date.now() < until) {
     await pause(400);
-    const now = await hub.people().catch(() => null);
+    const now = await hub.peopleHere.people().catch(() => null);
     if (now && (folder === null ? now.signedIn !== before : now.signedIn === folder)) break;
   }
   reload();

@@ -840,6 +840,14 @@ export class Host implements HostPorts {
     }, { host: this.options.host ?? '127.0.0.1', port: this.options.port ?? 0 });
     // A hub's workspace listens on no port: the hub hands it what is asked of it (answer, take; 0497).
     if (this.options.listens !== false) this.address = await this.relay.listen();
+    // Each edit a room this device writes takes in, on the disk as it comes until the file holds it (0809): begun by an
+    // edit (a person's, or another device's), never by the host's own seeding; then every update, the host's too.
+    this.relay.onUpdate((room, update, source) => {
+      const rec = this.desk.records.named(room);
+      if (!rec || !leads(rec) || this.closed) return;
+      const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit };
+      this.desk.roomCache.journal.took(head, update, () => this.relay.diff(room, new Uint8Array()), source.from !== 'host');
+    });
     // What this host's person does in rooms (0082): their own clients' changes, their devices' edits, and their seeding, never a sync's.
     this.relay.onFeatureChange((room, id, person, keys, source) => {
       const rec = this.desk.records.named(room);
@@ -975,6 +983,8 @@ export class Host implements HostPorts {
       }
     }).catch(() => undefined);
     await parts.time('its pages', this.relay.close());
+    // Every edit taken in, on the disk (0809).
+    await this.desk.roomCache.journal.close();
     for (const rec of this.desk.records.values()) clearTimers(rec);
     forgetLinkedDocuments(this.workspaceFiles);
     this.git.close();

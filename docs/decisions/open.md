@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-271 not decided and 390 left for later, in 303 records.
+272 not decided and 389 left for later, in 304 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 85
-- [Identity, keys and permissions](#identity-keys-and-permissions): 57
+- [Sync, history and backups](#sync-history-and-backups): 87
+- [Identity, keys and permissions](#identity-keys-and-permissions): 55
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -1469,6 +1469,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A device joining lets more links wait to be let in than `MAX_UNACCEPTED` (node.ts skips the count while joining), each now bounded: a bound on how many is the open question.
 
+### [0809](0809-edits-kept-on-the-disk-as-they-come.md) Edits kept on the disk as they come
+
+*Later* ([Later](0809-edits-kept-on-the-disk-as-they-come.md#later)):
+
+- Edits kept for a file that is not opened again (renamed or deleted outside the app while the host was stopped, its branch gone): written beside where it was as the host starts, as `keepBeside` does for a room whose…
+
+*Not decided* ([Not decided](0809-edits-kept-on-the-disk-as-they-come.md#not-decided)):
+
+- Whether the page should also keep its copy of an edit until the host says it is written (a `flushed` naming how far the room's edits go), as well as the host's journal: the page cannot tell a room its host writes…
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -1652,10 +1662,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0755](0755-sealed-to-devices-against-a-quantum-computer.md) Sealed to devices against a quantum computer, so carriers can keep lockboxes
 
-*Later* ([Later](0755-sealed-to-devices-against-a-quantum-computer.md#later)):
-
-- The backup key's X-Wing half: Its naming cannot go in the identity's log, where the backup key is named, without a change to its events that a Kuraa from before refuses; it needs a statement of its own, signed as the…
-
 *Not decided* ([Not decided](0755-sealed-to-devices-against-a-quantum-computer.md#not-decided)):
 
 - When X25519 seals go: Kept to open what was sealed so, and for devices that name no X-Wing key; refusing them is for when every device has had a release that names one.
@@ -1678,7 +1684,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0761-a-recovery-key-of-fixed-length.md#later)):
 
 - Devices keeping the log only from the last rotation on: What came before a rotation is settled; a device that has followed it could keep the identity's state there and the events after.
-- The backup key's X-Wing half (0755, Later): where the log names it, a hash of its 1,216-byte public key, not the key, so that each rotation stays short.
 
 ### [0778](0778-every-workspace-sealed-without-asking.md) Every workspace sealed without asking: new ones from their start, the others by their owner's device
 

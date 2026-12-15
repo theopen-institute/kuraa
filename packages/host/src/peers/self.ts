@@ -9,6 +9,8 @@ import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
 import { boxKeys, xwingFile, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord, type XwingStatement } from './xwingNamed.js';
+import { backupXwingHere, keepBackupXwing, type BackupXwing } from './backupXwing.js';
+import { backupNamed } from './backupKey.js';
 import type { Identity } from './identity.js';
 import { adoptLog, movedWithout, newerLog } from './holder.js';
 import { RecoveryKeyUsed } from './keyRecords.js';
@@ -59,6 +61,21 @@ export class Self {
   /** This device's box key (0454), its public half: named in its statement as a device (0702). Kept beside its person's file. */
   private async box(): Promise<string> {
     return (await boxKeys(this.file())).publicKey.toString('hex');
+  }
+
+  /**
+   * The backup key's X-Wing half as the backup key named it (0806, step 4), for the backup key the identity's log names
+   * now: the statement kept beside its person's file, or found in this workspace (made on another device of theirs: kept
+   * here then, for every workspace). Null where neither: it is named where the recovery key is next in hand.
+   */
+  private async backupXwing(person: Person): Promise<BackupXwing | null> {
+    const backup = backupNamed(person.events);
+    if (!backup) return null;
+    const kept = await backupXwingHere(person.id, backup, this.file());
+    if (kept) return kept;
+    const found = await this.ctx.identity.backupXwingSaid(person.id, backup);
+    if (found) await keepBackupXwing(found, this.file());
+    return found;
   }
 
   /**
@@ -249,8 +266,10 @@ export class Self {
     // device, 0781) says the statement it was made with.
     const unnamed = (e: Error) => (this.ctx.log(`peers: this device’s X-Wing key not named: ${e.message}`), null);
     const xwing = person ? await this.xwingNamed(person, key).catch(unnamed) : vouched ? await this.xwingVouched(vouched, key).catch(unnamed) : null;
+    // Its person's backup key's X-Wing half (0806), said where it changes.
+    const backupXwing = person ? await this.backupXwing(person).catch((e: Error) => (this.ctx.log(`peers: your backup key’s X-Wing half not read: ${e.message}`), null)) : null;
     // Its name too (0332): renamed, it is said again, so the others call it by the new one.
-    const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}:${kept?.proof ?? ''}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${xwing?.proof ?? ''}:${revokedStamp}`;
+    const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}:${kept?.proof ?? ''}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${xwing?.proof ?? ''}:${backupXwing?.proof ?? ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.ctx.identity.signsWith(key);
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
@@ -290,6 +309,7 @@ export class Self {
         this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');
       });
       if (xwing) await this.ctx.identity.xwingNamed(xwing);
+      if (backupXwing) await this.ctx.identity.backupXwingNamed(backupXwing);
       // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
       const heads = await this.ctx.branchTips();
       // Revocations kept before identities had logs were signed by the identity's first key.

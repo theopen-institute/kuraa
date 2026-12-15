@@ -261,6 +261,7 @@ export class ToolStore {
           parts: strings(reply.parts).filter((p) => !tool.parts || tool.parts.valid(p)),
           added: [], size: await sizeOf(files),
         };
+        // eslint-disable-next-line kuraa/write-whole -- made afresh in the tool's staging folder, which is renamed into place whole
         await writeFile(join(staging, 'tool.json'), `${JSON.stringify(record, null, 2)}\n`);
         const dest = this.folder(tool, arch);
         // Another host on this computer may have installed it meanwhile: keep theirs.
@@ -372,6 +373,7 @@ export class ToolStore {
     await mkdir(files, { recursive: true });
     for (const [name, content] of Object.entries(tool.installer.files)) {
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) throw new Error(`The tool ${tool.id} names a file "${name}" its installer cannot have.`);
+      // eslint-disable-next-line kuraa/write-whole -- the installer's own files, written again at each install
       await writeFile(join(files, name), content);
     }
     let log = '';

@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 170 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 16 records
-- [Sync, history and backups](#sync-history-and-backups): 108 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 109 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 124 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 51 records, 4 replaced
 - [Components and the core](#components-and-the-core): 62 records, 4 replaced
@@ -540,7 +540,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0327](0327-a-phone-syncs-in-the-background.md) | A phone syncs in the background, and how fast its host is | done; changed by [0360](0360-every-transport-let-go-in-the-background.md) |
 | [0340](0340-addresses-read-by-ipaddr.md) | Addresses read by ipaddr.js | done |
 | [0346](0346-libgit2-the-hosts-only-git.md) | libgit2 the host's only git; the program for what it does better | done |
-| [0373](0373-files-changed-outside-committed.md) | Files changed outside the app are committed, and so synced | done; changed by [0800](0800-a-move-made-in-the-file-browser.md) |
+| [0373](0373-files-changed-outside-committed.md) | Files changed outside the app are committed, and so synced | done; changed by [0800](0800-a-move-made-in-the-file-browser.md), [0818](0818-files-written-whole-everywhere.md) |
 | [0376](0376-your-workspaces-on-all-your-computers.md) | Your workspaces on all your computers | done; changed by [0387](0387-welcome-offers-your-workspaces.md), [0442](0442-your-servers-take-your-new-workspaces.md), [0454](0454-one-place-holds-your-identity.md), [0464](0464-offered-from-devices-still-about.md), [0496](0496-yours-offered-by-name.md), [0500](0500-people-out-of-the-workspace-picker.md), [0534](0534-adding-a-workspace-says-how-it-goes.md), [0789](0789-one-of-your-workspaces-from-its-server.md) |
 | [0377](0377-sync-with-nothing-to-press.md) | Sync with nothing to press, and a warning when it cannot | done; changed by [0666](0666-the-light-says-how-it-syncs.md) |
 | [0383](0383-a-phone-keeps-a-personal-backup.md) | A phone keeps a personal backup | done; changed by [0422](0422-the-personal-backup-a-persons-feature.md) |
@@ -594,9 +594,10 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0803](0803-past-versions-fetched-when-opened-experimental.md) | Past versions fetched when opened, experimental | done; changed by [0815](0815-partial-clones-list-kept-whole.md) |
 | [0804](0804-git-audited.md) | Git, audited | done; changed by [0814](0814-narrower-losses-closed.md) |
 | [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) | Edits in a room signed by their device; what a node's links hold, together and while joining | done |
-| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md) |
+| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md) |
 | [0814](0814-narrower-losses-closed.md) | Narrower losses closed | done |
 | [0815](0815-partial-clones-list-kept-whole.md) | Partial clone's list kept whole | done |
+| [0818](0818-files-written-whole-everywhere.md) | Files written whole everywhere, and a folder emptied deletes nothing | done |
 
 ## Identity, keys and permissions
 
@@ -852,7 +853,7 @@ and [0586](0586-shapes.md).
 | [0319](0319-device-data.md) | Device data: each device's own, shared, for any component | done |
 | [0325](0325-what-the-core-still-read-as-markdown-or-git.md) | What the core still read as Markdown, or as git's words | done |
 | [0333](0333-manifests-for-kuraas-own-components.md) | Manifests for Kuraa's own components | done |
-| [0338](0338-one-way-to-write-a-file-whole.md) | One way to write a file whole | done |
+| [0338](0338-one-way-to-write-a-file-whole.md) | One way to write a file whole | done; changed by [0818](0818-files-written-whole-everywhere.md) |
 | [0344](0344-published-json-schemas.md) | What a component's author writes, checked by zod and published as JSON Schema | done |
 | [0403](0403-one-manifest-versioned-points.md) | A component said by its manifest alone; everything it meets a point with a version | done; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md) |
 | [0417](0417-feature-5-shell-and-surfaces.md) | Feature 5.0: the feature contract on the shell and its surfaces | done; changed by [0424](0424-the-sidebar-a-component-its-point-the-shells.md), [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0548](0548-a-device-lists-what-it-can-run.md), [0592](0592-components-say-where-they-are-relevant.md) |
@@ -1044,6 +1045,6 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
 | [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md) |
 | [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md) |
-| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md) |
+| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md) |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |

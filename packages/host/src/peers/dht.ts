@@ -9,7 +9,8 @@
 // the public bootstrap servers are needed only the first time, or when none of
 // those answer. Not with bootstrap servers given (a private network, tests).
 import { lookup } from 'node:dns/promises';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { writeAtomic } from './base/files.js';
 import { isIPv4, isIPv6 } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -75,7 +76,7 @@ async function saveNodes(e: Entry): Promise<void> {
   const nodes = e.dht.toArray({ limit: 64 });
   if (!nodes.length) return;
   await mkdir(dirname(e.nodesFile), { recursive: true });
-  await writeFile(e.nodesFile, JSON.stringify(nodes));
+  await writeAtomic(e.nodesFile, JSON.stringify(nodes));
 }
 
 /**

@@ -5,9 +5,8 @@
 // a pattern whose groups the handler reads), and a handler given the request in
 // a context.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { randomBytes } from './crypto.js';
 import { constants, existsSync, lstatSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts } from './host-ports.js';
@@ -32,7 +31,7 @@ import { findRoute, readBody, readChecked, requestUrl, sameToken, send, send204,
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
 import { hasGitProgram } from './repositoryLibgit.js';
-import { renameOver } from './files.js';
+import { writeAtomic } from './files.js';
 import { checkPortable, commitRestored, deleteFile, lexists, renameFile } from './file-moves.js';
 import { nothingWritten } from './nothing-written.js';
 import { renderRoutes } from './render-routes.js';
@@ -1159,9 +1158,7 @@ exit 0
 async function pushHooks(host: ServedHost): Promise<string> {
   const dir = join(await host.git.gitDir(), 'kuraa', 'hooks');
   await mkdir(dir, { recursive: true });
-  const tmp = join(dir, `.pre-receive-${randomBytes(6).toString('hex')}`);
-  await writeFile(tmp, PRE_RECEIVE, { mode: 0o755 });
-  await renameOver(tmp, join(dir, 'pre-receive'));
+  await writeAtomic(join(dir, 'pre-receive'), PRE_RECEIVE, { mode: 0o755 });
   return dir;
 }
 

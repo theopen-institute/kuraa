@@ -8,11 +8,11 @@
 //   `kuraa.revokedlinks`. Identity makes these what the records say.
 // - The link this device joined by: .git/kuraa/joined-link.
 import { randomBytes } from './base/crypto.js';
-import { chmod, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, readFile, rm, stat } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import type { Repository } from '../repository.js';
-import { makeFolderIn, reservedName } from './base/files.js';
+import { makeFolderIn, reservedName, writeAtomic } from './base/files.js';
 import type { SecretPair } from './base/keys.js';
 import { deviceKeyPair } from '../storedKeys.js';
 import { personFile } from './person.js';
@@ -242,7 +242,7 @@ export class WorkspaceConfig {
 
   async setJoinedLink(link: string): Promise<void> {
     await makeFolderIn(this.stateDir);
-    await writeFile(join(this.stateDir, 'joined-link'), link, { mode: 0o600 });
+    await writeAtomic(join(this.stateDir, 'joined-link'), link, { mode: 0o600 });
   }
 
   /**
@@ -262,7 +262,8 @@ export class WorkspaceConfig {
     const file = join(this.stateDir, 'held-back.json');
     if (!keys.length) return void (await rm(file, { force: true }));
     await makeFolderIn(this.stateDir);
-    await writeFile(file, JSON.stringify(keys), { mode: 0o600 });
+    // Whole or not at all (0818): one cut short reads as none held back, and this device's own would be given them.
+    await writeAtomic(file, JSON.stringify(keys), { mode: 0o600 });
   }
 }
 

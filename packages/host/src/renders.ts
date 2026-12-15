@@ -511,6 +511,7 @@ export class Renders {
     if (converted === text) return input;
     const to = join(scratch, 'in', `${bookName(path)}.md`);
     await mkdir(dirname(to), { recursive: true });
+    // eslint-disable-next-line kuraa/write-whole -- the render's input, made afresh in its scratch folder, read once
     await writeFile(to, converted);
     return to;
   }
@@ -566,6 +567,7 @@ export class Renders {
       if (!joined) return resolve(this.o.root, path);
       const input = join(scratch, 'in', `${bookName(path)}.md`);
       await mkdir(dirname(input), { recursive: true });
+      // eslint-disable-next-line kuraa/write-whole -- the render's input, made afresh in its scratch folder, read once
       await writeFile(input, joined.text);
       // Beside it, by the names its header gives them: a Word template, a cover (0106).
       for (const f of joined.files ?? []) await copyFile(f.from, join(scratch, 'in', f.name));

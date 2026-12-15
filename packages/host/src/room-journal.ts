@@ -138,7 +138,7 @@ export class RoomJournal {
     const open = this.open.get(key);
     if (open?.timer) clearTimeout(open.timer);
     this.open.delete(key);
-    await this.turn(key)(() => rm(this.file(key), { force: true }));
+    await this.turn(key)(() => rm(this.file(key), { force: true, maxRetries: 5 }));
     if (again) this.begin(again.head, again.state);
   }
 

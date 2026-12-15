@@ -4,6 +4,10 @@ area: components
 ---
 # 0338 · One way to write a file whole
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0818](0818-files-written-whole-everywhere.md).
+<!-- /made -->
+
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 5 note on
 > write-file-atomic ("use that one helper everywhere, with a `mode` option … then `writePrivate` moves onto it too,
 > and write-file-atomic can go"), and [0249](0249-what-the-audit-leaves-open.md)'s `JsonStore`. Interprets [0037](0037-host-safety.md) (links are not followed) and

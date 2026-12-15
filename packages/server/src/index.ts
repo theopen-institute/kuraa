@@ -18,7 +18,7 @@
 import { randomBytes } from 'node:crypto';
 import { ServerPart } from './hub-server.js';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rename, rm, statfs } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { homedir, hostname } from 'node:os';
@@ -28,7 +28,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
-import { isLoopback, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, signHex, startHub, writePrivate, type PeerOptions, type RunningHub, type SecretPair } from '@kuraa-writer/host';
+import { isLoopback, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
 import { Paired } from './paired.js';
 import { ServerMeeting } from './meeting.js';
@@ -707,7 +707,7 @@ export async function retireServerKey(data = defaultServerData()): Promise<{ id:
   const { workspaces } = await ask<{ workspaces: { id: string; name: string; dropped: boolean; heardBy: number; error?: string }[] }>(a, '/hub/api/server/retire-key', { method: 'POST', body: {} });
   // What the second step goes by (0121): its key, and the workspaces where its drop did not count, or no member heard it.
   const note = { key: a.key, failed: workspaces.filter((w) => !w.dropped).map((w) => w.name), unheard: workspaces.filter((w) => w.dropped && !w.heardBy).map((w) => w.name) };
-  await writeFile(join(resolve(data), 'retired-key'), `${JSON.stringify(note)}\n`, { mode: 0o600 });
+  await writeAtomic(join(resolve(data), 'retired-key'), `${JSON.stringify(note)}\n`, { mode: 0o600 });
   return workspaces;
 }
 

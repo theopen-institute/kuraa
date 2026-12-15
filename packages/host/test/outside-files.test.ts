@@ -3,7 +3,7 @@
 // and a file larger than 50 MB left, the file list saying why.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, renameSync, rmSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startHost, type RunningHost } from './kuraa-host.js';
@@ -81,6 +81,32 @@ describe('files changed outside the app (0373)', () => {
     await until(() => !committed(dir).includes('gone.txt'), 15_000, 'the deletion committed');
     expect(lastMessage(dir)).toBe('Delete gone.txt');
     expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('commits no deletion where the folder was emptied by no one’s choice, and loses nothing when its files come back (0818)', async () => {
+    const dir = repo();
+    writeFileSync(join(dir, 'chapter.md'), '# One\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Chapter');
+    await start(dir);
+    await until(() => committed(dir).includes('.kuraa/format.json'), 15_000, 'the workspace’s format committed');
+    const head = git(dir, 'rev-parse', 'HEAD');
+    // Emptied as a disk taken away leaves a Linux mount point, or a sync program clears a folder a moment: every file
+    // gone, the history still there.
+    const aside = mkdtempSync(join(tmpdir(), 'kuraa-outside-aside-'));
+    dirs.push(aside);
+    const names = readdirSync(dir).filter((n) => n !== '.git');
+    for (const n of names) renameSync(join(dir, n), join(aside, n));
+    await new Promise((r) => setTimeout(r, 2000));
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    for (const n of names) renameSync(join(aside, n), join(dir, n));
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    expect(committed(dir)).toEqual(expect.arrayContaining(['notes.md', 'chapter.md', '.kuraa/format.json']));
+    // A file deleted by hand is committed as before.
+    unlinkSync(join(dir, 'chapter.md'));
+    await until(() => !committed(dir).includes('chapter.md'), 15_000, 'the deletion by hand committed');
+    expect(committed(dir)).toContain('notes.md');
   });
 
   it('commits what changed while the app was not running, as it starts', async () => {

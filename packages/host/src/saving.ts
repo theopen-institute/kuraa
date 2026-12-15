@@ -15,6 +15,7 @@ import { isFolder, readNoFollow, writeAtomic, writeAtomicOver } from './files.js
 import { blobId } from './git.js';
 import { pausedBecause, type GitState } from './git-state.js';
 import { assertInTurn } from './serial.js';
+import { FOLDER_AWAY } from './workspace-folder.js';
 import type { HostPorts } from './host-ports.js';
 import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';
 import { nothingWritten } from './nothing-written.js';
@@ -49,7 +50,7 @@ export interface SavingPort {
 
 /** Rooms saved. */
 export class Saving {
-  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'readGitState' | 'peers' | 'peerRooms' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit' | 'placeNew'>, private readonly port: SavingPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'readGitState' | 'folder' | 'peers' | 'peerRooms' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit' | 'placeNew'>, private readonly port: SavingPort) {}
 
   /**
    * Serialize the room to its file if the text changed. Only onto the branch the
@@ -70,6 +71,13 @@ export class Saving {
       if (!rec.session) await this.saveUnsaved(rec);
       if (st.branch !== this.port.gitState().branch || st.operation !== this.port.gitState().operation || st.format !== this.port.gitState().format) void this.host.checkGit();
       return;
+    }
+    // The workspace's folder not there (its disk taken away, 0821): nothing written into what is in its place, nor its
+    // room taken for one whose folder was deleted; kept (its journal, or the room cache), and tried again.
+    if (!(await this.host.folder.here())) {
+      const e = new HttpError(503, FOLDER_AWAY);
+      this.saveFailed(rec, e);
+      throw e;
     }
     // Opened for a space's readers, its file read by others now: what it holds is kept in that space, never written here.
     const space = this.port.widened(rec);

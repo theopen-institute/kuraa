@@ -6,7 +6,7 @@ changes: [0702]
 # 0723 · Devices confirmed one by one, never removed by default
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0727](0727-devices-of-before-removed-and-added-again.md).
+> Changed by [0727](0727-devices-of-before-removed-and-added-again.md) and [0821](0821-deletions-made-outside-asked.md).
 <!-- /made -->
 
 > Changes [0702](0702-one-holder-and-devices.md), whose *Devices confirmed* listed your devices of before statements

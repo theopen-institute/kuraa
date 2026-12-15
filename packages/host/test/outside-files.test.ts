@@ -3,7 +3,7 @@
 // and a file larger than 50 MB left, the file list saying why.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startHost, type RunningHost } from './kuraa-host.js';
@@ -83,29 +83,63 @@ describe('files changed outside the app (0373)', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
-  it('commits no deletion where the folder was emptied by no one’s choice, and loses nothing when its files come back (0818)', async () => {
+  it('holds many files deleted at once, until the person says: back, nothing changed; deleted for everyone; or put back (0821)', async () => {
     const dir = repo();
-    writeFileSync(join(dir, 'chapter.md'), '# One\n');
+    for (let i = 1; i <= 5; i++) writeFileSync(join(dir, `chapter-${i}.md`), `# ${i}\n`);
     git(dir, 'add', '-A');
-    git(dir, 'commit', '-q', '-m', 'Chapter');
-    await start(dir);
+    git(dir, 'commit', '-q', '-m', 'Chapters');
+    const h = await start(dir);
+    const ask = async (init?: RequestInit) => (await (await fetch(`${h.url}/api/outside/held`, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } })).json()) as { held?: string[]; done?: string[] };
+    const held = async () => (await ask()).held ?? [];
     await until(() => committed(dir).includes('.kuraa/format.json'), 15_000, 'the workspace’s format committed');
     const head = git(dir, 'rev-parse', 'HEAD');
-    // Emptied as a disk taken away leaves a Linux mount point, or a sync program clears a folder a moment: every file
-    // gone, the history still there.
+    // Emptied, as a sync program clears a folder a moment: every file gone, the history still there. Held, not committed.
     const aside = mkdtempSync(join(tmpdir(), 'kuraa-outside-aside-'));
     dirs.push(aside);
     const names = readdirSync(dir).filter((n) => n !== '.git');
     for (const n of names) renameSync(join(dir, n), join(aside, n));
-    await new Promise((r) => setTimeout(r, 2000));
+    await until(async () => (await held()).includes('chapter-3.md'), 15_000, 'the deletions held');
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    // Back: let go of, and nothing changed.
     for (const n of names) renameSync(join(aside, n), join(dir, n));
+    await until(async () => !(await held()).length, 15_000, 'the deletions let go of once the files are back');
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    // A few deleted by hand are committed as before.
+    unlinkSync(join(dir, 'chapter-1.md'));
+    await until(() => !committed(dir).includes('chapter-1.md'), 15_000, 'one deletion by hand committed');
+    // Most of the workspace deleted: held, then put back as last committed.
+    for (const i of [2, 3, 4]) unlinkSync(join(dir, `chapter-${i}.md`));
+    await until(async () => (await held()).length === 3, 15_000, 'three of five held');
+    expect((await ask({ method: 'POST', body: JSON.stringify({ answer: 'restore' }) })).done).toEqual(['chapter-2.md', 'chapter-3.md', 'chapter-4.md']);
+    expect(readFileSync(join(dir, 'chapter-3.md'), 'utf8')).toBe('# 3\n');
+    expect(await held()).toEqual([]);
+    expect(committed(dir)).toEqual(expect.arrayContaining(['chapter-2.md', 'chapter-3.md', 'chapter-4.md']));
+    // Again, and deleted for everyone.
+    for (const i of [2, 3, 4]) unlinkSync(join(dir, `chapter-${i}.md`));
+    await until(async () => (await held()).length === 3, 15_000, 'held again');
+    await ask({ method: 'POST', body: JSON.stringify({ answer: 'delete' }) });
+    await until(() => !committed(dir).some((p) => /^chapter-[234]/.test(p)), 15_000, 'the deletions committed once the person said so');
+    expect(committed(dir)).toEqual(expect.arrayContaining(['notes.md', 'chapter-5.md']));
+  });
+
+  it('commits nothing while the workspace folder is taken away, and goes on once it is back (0821; the other disk left in its place: workspace-folder.test.ts)', async () => {
+    const dir = repo();
+    await start(dir);
+    await until(() => committed(dir).includes('.kuraa/format.json'), 15_000, 'the workspace’s format committed');
+    const head = git(dir, 'rev-parse', 'HEAD');
+    // Its folder gone, as a disk taken away leaves it.
+    const away = `${dir}-away`;
+    dirs.push(away);
+    renameSync(dir, away);
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(git(away, 'rev-parse', 'HEAD')).toBe(head);
+    expect(existsSync(dir)).toBe(false);
+    // Back: everything as it was.
+    renameSync(away, dir);
     await new Promise((r) => setTimeout(r, 1000));
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
-    expect(committed(dir)).toEqual(expect.arrayContaining(['notes.md', 'chapter.md', '.kuraa/format.json']));
-    // A file deleted by hand is committed as before.
-    unlinkSync(join(dir, 'chapter.md'));
-    await until(() => !committed(dir).includes('chapter.md'), 15_000, 'the deletion by hand committed');
+    writeFileSync(join(dir, 'after.md'), '# After\n');
+    await until(() => committed(dir).includes('after.md'), 15_000, 'what changed after committed as before');
     expect(committed(dir)).toContain('notes.md');
   });
 

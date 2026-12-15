@@ -80,6 +80,9 @@ export interface HostServed {
   setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null>;
   notKept(path: string): Promise<{ commit: string; merge: string }[]>;
   syncNow(): Promise<{ ok: boolean; message: string; head?: string | null; brought?: number; conflicts?: number }>;
+  /** Files deleted outside the app, many at once, held for the person (0821), and their answer. */
+  heldDeletions(): string[];
+  answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]>;
   peersForInvites(): Promise<Peers>;
 }
 
@@ -227,6 +230,13 @@ const workspaceRoutes: Route[] = [
     }
     await host.serial(() => host.commitAll(message));
     send(res, 200, { commit: await host.git.head() });
+  }),
+
+  // Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821).
+  route('GET', '/api/outside/held', async ({ host, res }) => send(res, 200, { held: host.heldDeletions() })),
+  route('POST', '/api/outside/held', async ({ host, req, res }) => {
+    const { answer } = await readChecked(req, body({ answer: z.enum(['delete', 'restore']) }));
+    send(res, 200, { done: await host.answerHeldDeletions(answer) });
   }),
 
   route('POST', '/api/sync', async ({ host, res }) => {

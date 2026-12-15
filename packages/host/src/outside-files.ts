@@ -3,13 +3,14 @@
 // it settles, so it reaches the other devices; before, only a room's file was, and the rest stayed on this device until
 // someone edited it in the app (or work that came in changed it too: integrate.ts, commitInTheWay).
 import { isUtf8 } from 'node:buffer';
-import { lstat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { lstat, mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import type { Stats } from 'node:fs';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { pausedBecause, type GitState } from './git-state.js';
-import { MAX_FILE_BYTES, readNoFollow, TREE_READ_MOST, unportablePath } from './files.js';
+import { MAX_FILE_BYTES, readNoFollow, TREE_READ_MOST, unportablePath, writeAtomic } from './files.js';
 import { describeEdit } from './messages.js';
-import { FORMAT_FILE } from './workspaceFormat.js';
 import type { Peers } from './peers/peers.js';
 import type { OutsideMove } from './outside-moves.js';
 import type { Repository } from './repository.js';
@@ -25,8 +26,20 @@ export const SYSTEM_FILE = /(^|\/)(\.DS_Store|Thumbs\.db|ehthumbs\.db|desktop\.i
 /** How long, at most, a sweep waits for git to finish an operation run outside the app before it looks again. */
 const PAUSED_RETRY_MS = 5000;
 
-/** How long files gone from a folder emptied by no one's choice wait before they are looked at again (0818). */
-const HELD_GONE_MS = 30_000;
+/** How long a sweep waits, the workspace's folder not there (its disk taken away: 0821), before it looks again. */
+const AWAY_RETRY_MS = 30_000;
+
+/**
+ * Deletions made outside the app many enough to be asked of the person before they are everyone's (0821): more than
+ * this many files at once, or (three or more) half of the workspace's files.
+ */
+const MANY_GONE = 10;
+
+/**
+ * How long a file deleted outside the app is gone before its deletion is taken (0821): deletions made in a burst (a
+ * folder emptied, which the watcher tells a few at a time) are judged together, never a few committed before the rest.
+ */
+const GONE_SETTLE_MS = 2000;
 
 /** Why a new file is not committed where a space keeps one at its path on another branch (0613 H2). */
 const KEPT_ELSEWHERE = 'Not synced: fewer people read a file of this name on another branch. Rename it to sync it';
@@ -37,7 +50,9 @@ const KEPT_ELSEWHERE = 'Not synced: fewer people read a file of this name on ano
  */
 export interface OutsideFilesHost {
   log(msg: string): void;
-  readonly git: Pick<Repository, 'status' | 'list' | 'hashFiles'>;
+  readonly git: Pick<Repository, 'status' | 'list' | 'hashFiles' | 'fileAt'>;
+  /** Whether its folder is the workspace's now (0821: not where its disk was taken away). */
+  readonly folder: { here(): Promise<boolean> };
   readonly spaces: Pick<Spaces, 'spaceOf' | 'entries' | 'refOf' | 'ids' | 'readFor' | 'historyOf' | 'keptElsewhere'>;
   readonly peers: Pick<Peers, 'spaceForNew' | 'access'> | null;
   readonly serial: <T>(fn: () => Promise<T>) => Promise<T>;
@@ -60,6 +75,11 @@ export interface OutsideFilesHost {
  */
 export interface OutsideFilesPort {
   held(path: string): boolean;
+  /**
+   * Whether deletions made outside the app, many at once, are asked of the person before they are committed (0821);
+   * not where there is no one to ask (the notes app's host): committed as any.
+   */
+  asks?: boolean;
   moves?: {
     find(changed: readonly Found[]): Promise<OutsideMove[]>;
     commit(moves: readonly OutsideMove[]): Promise<() => Promise<void>>;
@@ -83,8 +103,14 @@ export class OutsideFiles {
   private closed = false;
   /** What a turn's moves left to follow once it is done (0800): permissions, folders' orders, components told. */
   private afterTurn: (() => Promise<void>)[] = [];
-  /** Whether files gone are held now (the folder emptied: 0818), said once for as long as they are. */
-  private heldGone = false;
+  /** Whether the workspace's folder was not there at the last sweep (0821), said once for as long as it is not. */
+  private away = false;
+  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821). */
+  private readonly heldGone = new Set<string>();
+  /** Those of them the person said go for everyone: committed as any, from now on. */
+  private readonly confirmed = new Set<string>();
+  /** When each file found gone was first found so (GONE_SETTLE_MS). */
+  private readonly goneSince = new Map<string, number>();
 
   constructor(private readonly host: OutsideFilesHost, private readonly port: OutsideFilesPort) {}
 
@@ -148,6 +174,15 @@ export class OutsideFiles {
       this.again(scope, PAUSED_RETRY_MS);
       return [];
     }
+    // Nor from a folder that is not the workspace's now (0821): its disk taken away leaves it gone, or an empty folder in
+    // its place, where every file would read as deleted.
+    if (!(await this.host.folder.here())) {
+      if (!this.away) this.host.log('the workspace’s folder is not there (its disk taken away, or the folder moved): nothing changed outside the app is committed until it is back');
+      this.away = true;
+      this.again(scope, AWAY_RETRY_MS);
+      return [];
+    }
+    this.away = false;
     const inScope = (p: string) => !scope || scope.some((s) => p === s || p.startsWith(`${s}/`));
     const found = await this.changed(scope, inScope);
     // A new file at a path a space keeps on another branch: one of its files left here, never everyone's (0613 H2).
@@ -158,6 +193,9 @@ export class OutsideFiles {
     const own: Found[] = [];
     const intoSpace = new Map<string, Found[]>();
     const unsettled: string[] = [];
+    const goneUnsettled: string[] = [];
+    const goneFound = new Set(found.filter((f) => f.kind === 'gone').map((f) => f.path));
+    for (const p of [...this.goneSince.keys()]) if (inScope(p) && !goneFound.has(p)) this.goneSince.delete(p);
     const settled: { f: Found; st: Stats | null }[] = [];
     for (const f of found) {
       if (SYSTEM_FILE.test(f.path) || this.port.held(f.path)) continue;
@@ -176,6 +214,15 @@ export class OutsideFiles {
       }
       if (st && !st.isFile()) continue;
       if (!st && f.kind === 'new') continue;
+      // Gone a moment only: judged with the rest of its burst (GONE_SETTLE_MS).
+      if (!st && f.kind === 'gone' && !this.confirmed.has(f.path)) {
+        const since = this.goneSince.get(f.path) ?? Date.now();
+        this.goneSince.set(f.path, since);
+        if (Date.now() - since < GONE_SETTLE_MS) {
+          goneUnsettled.push(f.path);
+          continue;
+        }
+      }
       // Still being written (a large copy): looked at again once it has settled.
       if (st && Date.now() - st.mtimeMs < settleMs) {
         unsettled.push(f.path);
@@ -183,24 +230,19 @@ export class OutsideFiles {
       }
       settled.push({ f, st });
     }
-    // A folder emptied by no one's choice (0818): its disk taken away (a Linux mount point left empty), a sync program
-    // clearing it a moment, the folder itself gone. Every file reads as deleted, and a commit of that would delete them
-    // on every device. Told by the file every workspace has (0208) gone with the rest: no deletion committed, looked at
-    // again until the files are back, or the folder is put away (0700).
-    const gone = settled.filter(({ f }) => f.kind === 'gone');
-    if (gone.length > 1 && (await this.emptied())) {
-      if (!this.heldGone) this.host.log(`${gone.length} files are gone from the workspace's folder, ${FORMAT_FILE} with them: not committed as deleted (a disk taken away, or a folder emptied by another program); looked at again`);
-      this.heldGone = true;
-      this.again(gone.map(({ f }) => f.path), HELD_GONE_MS);
-      settled.splice(0, settled.length, ...settled.filter(({ f }) => f.kind !== 'gone'));
-    } else this.heldGone = false;
+    // New files wait with deletions settling: a move made in the file browser is one of each (0800), found together.
+    if (goneUnsettled.length) {
+      for (const { f } of settled) if (f.kind === 'new') goneUnsettled.push(f.path);
+      settled.splice(0, settled.length, ...settled.filter(({ f }) => f.kind !== 'new'));
+    }
     // Moves made in the file browser (0800): done as the app does one, what is kept beside a document with it; the rest
     // as before. Only where something went and something came.
     const moves = this.port.moves && settled.some(({ f }) => f.kind === 'gone') && settled.some(({ f }) => f.kind === 'new') ? await this.port.moves.find(settled.map(({ f }) => f)) : [];
     const moved = new Set(moves.flatMap((m) => [m.from, m.to, ...m.files]));
     if (moves.length) this.afterTurn.push(await this.port.moves!.commit(moves));
+    await this.holdMany(settled.filter(({ f }) => f.kind === 'gone' && !moved.has(f.path)).map(({ f }) => f.path), inScope);
     for (const { f, st } of settled) {
-      if (moved.has(f.path)) continue;
+      if (moved.has(f.path) || this.heldGone.has(f.path)) continue;
       const why = await this.whyNot(f, st);
       if (why) {
         this.notSynced.set(f.path, why);
@@ -216,6 +258,7 @@ export class OutsideFiles {
       else own.push(f);
     }
     if (unsettled.length) this.again(unsettled, settleMs);
+    if (goneUnsettled.length) this.again(goneUnsettled, GONE_SETTLE_MS);
     const made: string[] = [];
     if (own.length) {
       const message = await this.message(own);
@@ -261,14 +304,59 @@ export class OutsideFiles {
     return out;
   }
 
-  /** Whether the workspace's folder has lost the file every workspace has (0208), which its last commit holds. */
-  private async emptied(): Promise<boolean> {
-    try {
-      await lstat(this.host.resolvePath(FORMAT_FILE));
-      return false;
-    } catch {
-      return (await this.host.textAt('HEAD', FORMAT_FILE).catch(() => null)) !== null;
+  /**
+   * Hold deletions made outside the app where they are many (0821): a folder emptied by no one's choice (a sync program
+   * clearing it a moment, a script, a folder deleted by mistake) would otherwise be deleted on every device. Held, not
+   * committed, until the person says (answerHeld); those gone while some are held join them. Those back are let go.
+   */
+  private async holdMany(gone: string[], inScope: (p: string) => boolean): Promise<void> {
+    const now = new Set(gone);
+    for (const p of [...this.heldGone]) if (inScope(p) && !now.has(p)) this.heldGone.delete(p);
+    for (const p of [...this.confirmed]) if (inScope(p) && !now.has(p)) this.confirmed.delete(p);
+    const asked = gone.filter((p) => !this.confirmed.has(p) && !this.heldGone.has(p));
+    if (this.port.asks && asked.length && (this.heldGone.size || (await this.many(asked.length)))) {
+      for (const p of asked) this.heldGone.add(p);
+      this.host.log(`${asked.length} files deleted outside the app: held, not deleted for anyone else, until you say whether they go (${this.heldGone.size} held)`);
     }
+  }
+
+  /** Whether this many files gone at once are many (MANY_GONE), of the workspace's files as last committed. */
+  private async many(n: number): Promise<boolean> {
+    if (n > MANY_GONE) return true;
+    if (n < 3) return false;
+    const files = (await this.host.git.list('HEAD', { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length;
+    return n * 2 >= files;
+  }
+
+  /** The files deleted outside the app held for the person's answer (0821), in order. */
+  held(): string[] {
+    return [...this.heldGone].sort();
+  }
+
+  /**
+   * The person's answer to the deletions held (0821): `delete`, they go for everyone, committed as any deletion made
+   * outside the app; `restore`, each put back as its last commit has it. Call inside serial(). What it did it to.
+   */
+  async answerHeld(answer: 'delete' | 'restore'): Promise<string[]> {
+    const paths = this.held();
+    this.heldGone.clear();
+    if (answer === 'delete') {
+      for (const p of paths) this.confirmed.add(p);
+      await this.commit(paths);
+    } else {
+      for (const p of paths) {
+        const abs = this.host.resolvePath(p);
+        if (existsSync(abs)) continue;
+        const ref = this.host.refFor(p);
+        const bytes = await this.host.git.fileAt(ref, p);
+        if (!bytes) continue;
+        const entry = (await this.host.git.list(ref, { paths: [p], mayFail: true }))[0];
+        await mkdir(dirname(abs), { recursive: true });
+        await writeAtomic(abs, bytes, { executable: entry?.mode === '100755' });
+      }
+      this.host.log(`put back ${paths.length} files deleted outside the app, as last committed`);
+    }
+    return paths;
   }
 
   /** Why a file is not committed, in words for the file list; null where it is. */

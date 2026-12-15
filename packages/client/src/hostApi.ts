@@ -282,6 +282,10 @@ export class HostApi {
    * whether this host keeps them: from `/api/backups`, in the shape each sync had before.
    */
   backups() { return this.json<BackupsInfo>('/api/backups'); }
+  /** Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). */
+  heldDeletions() { return this.json<{ held: string[] }>('/api/outside/held'); }
+  /** Your answer to them: they go for everyone, or are put back as last saved. */
+  answerHeldDeletions(answer: 'delete' | 'restore') { return this.json<{ done: string[] }>('/api/outside/held', { method: 'POST', body: JSON.stringify({ answer }) }); }
   /** A personal backup added, of a kind: kept in your settings for this workspace, on each of your computers. */
   addBackup(kind: string, target: string) { return this.json<BackupsInfo>('/api/backups', { method: 'POST', body: JSON.stringify({ kind, target }) }); }
   /** One removed; with `repository`, the repository Kuraa made for it deleted on its site first (0544). */

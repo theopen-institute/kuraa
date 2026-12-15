@@ -1285,6 +1285,16 @@ const openSync = computed(() => (path.value && type.value && !viewing.value ? { 
 
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
+/** Your answer to files deleted outside the app, many at once, held (0821): they go for everyone, or are put back. */
+async function answerHeld(answer: 'delete' | 'restore') {
+  try {
+    await api.value.answerHeldDeletions(answer);
+    await loadLink();
+    await refreshTree();
+  } catch (e) {
+    fail(e);
+  }
+}
 const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value });
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 // Every pane's (0178): a document not shown in the active pane has edits on their way too.
@@ -1634,6 +1644,12 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     <div v-if="status?.saving" class="banner warn" role="status" data-testid="saving-banner">
       <strong>{{ status.saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ status.saving.message }}
       <template v-if="status.saving.state === 'failing'"> {{ S.saving.retrying }}</template>
+    </div>
+    <!-- Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). -->
+    <div v-if="link?.heldDeletions?.length" class="banner warn" role="alert" data-testid="held-deletions-banner">
+      <strong :title="S.heldDeletions.which(link.heldDeletions)">{{ S.heldDeletions.title(link.heldDeletions.length) }}</strong> {{ S.heldDeletions.body }}
+      <button type="button" data-testid="held-deletions-delete" @click="answerHeld('delete')">{{ S.heldDeletions.delete }}</button>
+      <button type="button" data-testid="held-deletions-restore" @click="answerHeld('restore')">{{ S.heldDeletions.restore }}</button>
     </div>
     <ErrorBanner v-if="error && !(hubNewer && newerData(error))" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 

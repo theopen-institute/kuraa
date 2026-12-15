@@ -17,27 +17,28 @@ export interface RoomTimers {
   own?: NodeJS.Timeout;
 }
 
-export interface RoomRecord {
+/** A room as the host keeps it: made by newRecord, the one place a room is constructed. */
+export class RoomRecord {
   /** Its key on this host (recordKey): one room for a file on a branch. */
   readonly key: string;
   readonly path: string;
   readonly branch: string;
   readonly type: DocumentType;
   /** Its name in the relay: a new one for each session it is in (0077), so nothing of one is ever opened in another. */
-  room: string;
+  room = '';
   /** What makes the name new: random, for each session. */
-  generation: string;
+  generation = newId();
   /**
    * The session the room is in (0077): one Yjs document, started on one device
    * from its file and joined by others, never kept or used again once it ends.
    * Null: in none yet (asked for, and not opened).
    */
-  session: string | null;
+  session: string | null = null;
   /**
    * Whether this device leads the session: writes its text to the file, commits
    * it, and brings changes from git into it. Always so of a room in no session.
    */
-  leading: boolean;
+  leading = true;
   /** The newest commit whose text the room holds (where it started, its last commit, or a merge brought in): commits are made on it. */
   baseCommit: string | null;
   /** Commits the room has said it holds, newest last (baseCommit among them): a new leader builds on the newest it has. */
@@ -46,11 +47,11 @@ export interface RoomRecord {
    * Of those another device said its room held (0246): its room's state vector then. The room here holds such a
    * commit only once its own state covers that (heldBase): until the edits that brought it in have come here too.
    */
-  basesAt: Map<string, Uint8Array>;
+  basesAt = new Map<string, Uint8Array>();
   /** The room's state vector when its text was last known to be the file's. */
-  flushedSv: Uint8Array | null;
+  flushedSv: Uint8Array | null = null;
   /** How far the room's edits went in its last commit (`lastCommit`, on the branch checked out): what it proves it wrote (0246). */
-  committedSv: Uint8Array | null;
+  committedSv: Uint8Array | null = null;
   /** The file text as last written or seen, parsed. */
   previous: ParsedDocument;
   /** The git blob id of the file's text as last written or seen (blobId): a change on the disk is any other. */
@@ -61,32 +62,32 @@ export interface RoomRecord {
    */
   state: Uint8Array | null;
   /** Client edits not yet serialized to the file. */
-  dirty: boolean;
+  dirty = false;
   /** Flushed but not committed. */
-  uncommitted: boolean;
+  uncommitted = false;
   /**
    * The hash of the file's text (as `lastHash`) when it was known to be the
    * branch's committed version: committing then has nothing to do. Null: not known.
    */
-  committedHash: string | null;
-  contributors: Map<string, PresenceUser>;
-  editingSince: number | null;
-  lastFlushAt: string | null;
-  lastCommitAt: string | null;
-  lastCommit: string | null;
-  needsOutsideCheck: boolean;
+  committedHash: string | null = null;
+  contributors = new Map<string, PresenceUser>();
+  editingSince: number | null = null;
+  lastFlushAt: string | null = null;
+  lastCommitAt: string | null = null;
+  lastCommit: string | null = null;
+  needsOutsideCheck = false;
   /** Writes or commits that failed in a row; retried with a growing wait. */
-  failures: number;
+  failures = 0;
   /** When it was last asked for (Date.now()): the idle rooms used longest ago are closed first. */
-  usedAt: number;
+  usedAt = Date.now();
   /** Being let go of: no longer kept open by the relay with no one in it. */
-  releasing: boolean;
+  releasing = false;
   /** Since when this device waits to lead it (takeOver): for the commit the room holds to come. */
-  waitingSince: number | null;
+  waitingSince: number | null = null;
   /** Companions written or removed from the room's state since its last commit (0082): committed with it. */
-  companions: Set<string>;
+  companions = new Set<string>();
   /** Companions' text kept with edits not written when the host last stopped: the room's features start from these. */
-  keptCompanions: Record<string, string | null> | null;
+  keptCompanions: Record<string, string | null> | null = null;
   /** A new document with no file yet (0097): its file made when there is first something in it. */
   draft?: boolean;
   /** Its file just made, in a folder fewer read: committed into that space, not the workspace's own branch (0069). */
@@ -101,8 +102,23 @@ export interface RoomRecord {
   /** Noted in the room cache as written and not yet committed (markWritten), for a host that stops before its commit. */
   marked?: boolean;
   /** What this host's person did in the room's session (features.ts, Mine): their file is written with this alone. */
-  mine: Mine;
-  timers: RoomTimers;
+  mine: Mine = new Map();
+  timers: RoomTimers = {};
+
+  /** A new room, in no session yet (newRecord). */
+  constructor(init: Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'baseCommit' | 'previous' | 'lastHash' | 'state'>, workspace: string, openedIn: string | null) {
+    this.key = init.key;
+    this.path = init.path;
+    this.branch = init.branch;
+    this.type = init.type;
+    this.baseCommit = init.baseCommit;
+    this.previous = init.previous;
+    this.lastHash = init.lastHash;
+    this.state = init.state;
+    this.bases = init.baseCommit ? [init.baseCommit] : [];
+    this.openedIn = openedIn;
+    this.room = roomName(workspace, this);
+  }
 }
 
 /** What a new room starts from, read apart from the queue (Host.prepareRecord). */
@@ -128,37 +144,7 @@ export function roomKey(rec: RoomRecord): string {
 
 /** A new room, in no session yet: `openedIn`, the space whose readers it is opened for (null: the workspace's own). */
 export function newRecord(init: Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'baseCommit' | 'previous' | 'lastHash' | 'state'>, workspace: string, openedIn: string | null): RoomRecord {
-  const rec: RoomRecord = {
-    ...init,
-    room: '',
-    generation: newId(),
-    session: null,
-    leading: true,
-    bases: init.baseCommit ? [init.baseCommit] : [],
-    basesAt: new Map(),
-    flushedSv: null,
-    committedSv: null,
-    dirty: false,
-    uncommitted: false,
-    committedHash: null,
-    contributors: new Map(),
-    editingSince: null,
-    lastFlushAt: null,
-    lastCommitAt: null,
-    lastCommit: null,
-    needsOutsideCheck: false,
-    failures: 0,
-    usedAt: Date.now(),
-    releasing: false,
-    waitingSince: null,
-    companions: new Set(),
-    keptCompanions: null,
-    openedIn,
-    mine: new Map(),
-    timers: {},
-  };
-  rec.room = roomName(workspace, rec);
-  return rec;
+  return new RoomRecord(init, workspace, openedIn);
 }
 
 /** Whether this device writes and commits a room: it leads its session, or it is in none (0077). */

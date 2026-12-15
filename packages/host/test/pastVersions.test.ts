@@ -10,7 +10,7 @@ import { libgit } from '@kuraa-writer/git-native';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import type { Repository } from '../src/repository.js';
 import { askVersions, serveVersions, type VersionAsked, type VersionsKind } from '../src/peers/pastVersions.js';
-import { proofOf } from '../src/letGo.js';
+import { proofOf } from '../src/peers/letGo.js';
 import { whenLetGo } from '../src/heldFiles.js';
 
 const lg = libgit();

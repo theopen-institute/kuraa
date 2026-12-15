@@ -1,11 +1,11 @@
 // A file a feature keeps beside the person's keys (0196, step 10; a feature's own, 0427 §5): `<their folder>/<beside>/<name>.json`, or for one workspace `<beside>/<name>/<the workspace's
 // folder, hashed>.json`. Where the core kept these things before the features did, so that what was kept stays;
 // private to the person (writePrivate), never in a workspace.
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { writePrivate } from './keys.js';
-import { readIfThere } from './files.js';
+import { writePrivate } from './base/keys.js';
+import { readIfThere } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 
 /** What the person's kept files are found by (0792 R1: its port). */

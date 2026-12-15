@@ -3,7 +3,7 @@
 // none open), their identity named as their settings name them (0292), what their workspaces know of their keys and
 // computers (0433, 0454, 0464), and their keys let go of, counted, and signed in with again (0402, step 3).
 import { dirname, join } from 'node:path';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { WORDS_SHOWN_HERE } from './pairing-routes.js';
 import { recoveringHere } from './person-acts.js';
 import { recoverIdentity } from './recovery.js';

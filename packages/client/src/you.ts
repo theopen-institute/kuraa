@@ -23,10 +23,10 @@ import { differences, layered, routed, type Differences, type YouPlace } from '.
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { ApiError, type HubApi, type YouSettings } from './api.js';
 import type { SetBy } from './hubApi.js';
+import { useShellState } from './shellState.js';
 
 export interface YouOptions {
-  /** The hub the page uses, and whether its person is the page's (its owner, 0047). */
-  hub: () => HubApi | null;
+  /** Whether the hub's person is the page's (its owner, 0047). */
   owner: () => boolean;
   /** Your settings as this page has them now (kept in this browser). */
   local: () => YouSettings;
@@ -109,7 +109,9 @@ export function fillable(s: YouSettings): YouSettings {
 /** `s` without the settings named. */
 const without = (s: YouSettings, keys: string[]): YouSettings => Object.fromEntries(Object.entries(s).filter(([k]) => !keys.includes(k))) as YouSettings;
 
+/** Takes the window's shared state (0635): the hub the page uses. */
 export function useYou(o: YouOptions) {
+  const { hubApi } = useShellState();
   /** The hub keeps your settings: changes go to it. */
   const kept = ref(false);
   /** The hub only reads them (0582): changes stay in this browser (`readHere`). */
@@ -198,7 +200,7 @@ export function useYou(o: YouOptions) {
 
   /** Ask the hub for your settings; `fill`: first sending what this browser kept (not what is this device's alone). */
   async function load(fill = false): Promise<void> {
-    const hub = o.hub();
+    const hub = hubApi.value;
     if (!hub || !o.owner()) {
       kept.value = false;
       return;
@@ -237,7 +239,7 @@ export function useYou(o: YouOptions) {
       saveHere();
     }
     const send = without(c, mine);
-    const hub = o.hub();
+    const hub = hubApi.value;
     if (!kept.value || !hub || !Object.keys(send).length) return;
     if (readOnly.value) {
       // Only read there (0582): kept in this browser, over your settings as they are read.
@@ -386,7 +388,7 @@ export function useYou(o: YouOptions) {
     show();
   }
 
-  watch(() => [o.hub(), o.owner()] as const, () => void load(true), { immediate: true });
+  watch(() => [hubApi.value, o.owner()] as const, () => void load(true), { immediate: true });
   // Another workspace opened (0669): each component with settings set otherwise in either told, as they now differ.
   watch(openWorkspace, (now, was) => {
     const ids = new Set<string>();

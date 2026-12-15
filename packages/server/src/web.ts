@@ -21,7 +21,7 @@ import { createServer as createHttps } from 'node:https';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { HttpError, PUBLISHED_CSP, StaticFiles, forServerDevice, readJson as readJsonOf, send, serverInfoMessage, type Hub } from '@kuraa-writer/host';
+import { HttpError, PUBLISHED_CSP, StaticFiles, forServerDevice, readJson as readJsonOf, send, serverInfoMessage, type HubQueries } from '@kuraa-writer/host';
 import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
@@ -52,8 +52,8 @@ export interface WebOptions {
   /** The built web client: the app, and the sign-in page (auth.html). */
   staticDir: string;
   serverDevices: ServerDevices;
-  /** The server's hub, its key and what it is called. */
-  server: Hub;
+  /** What the server's hub's workspaces say (HubQueries), its key and what it is called. */
+  server: HubQueries;
   serverKey: string;
   /** Signs with the server's key (0709): its sign-in page's word for it, `/info`. */
   sign?: (message: Buffer) => string;

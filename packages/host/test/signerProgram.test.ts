@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'hypercore-crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { keyFromSecret } from '../src/keys.js';
+import { keyFromSecret } from '../src/base/keys.js';
 import { sign, signer, SignRefused, useSigner, type SignerBackend } from '../src/signer.js';
 import { startSigner } from '../src/signerProgram.js';
 import { signingPair } from '../src/storedKeys.js';

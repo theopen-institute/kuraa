@@ -26,9 +26,9 @@
 // it"). Two different events at the same place in one identity's log (only a
 // leaked recovery key could make that so) leave the identity in dispute, and
 // nothing its keys sign counts.
-import { hashing } from './base/crypto.js';
+import { hashing } from '../base/crypto.js';
 import * as z from 'zod';
-import type { KeyPair } from './base/keys.js';
+import type { KeyPair } from '../base/keys.js';
 import { hexKey, parsed, signature, sortedUnique } from './shapes.js';
 
 // The events, and the texts they sign and are hashed by: the kernel's, the same in the browser (0339).

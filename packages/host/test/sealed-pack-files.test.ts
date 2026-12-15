@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
 import { whenLetGo } from '../src/heldFiles.js';
-import { letGoListFor, type FetchVersions, type WholeCopies } from '../src/letGo.js';
+import { letGoListFor, type FetchVersions, type WholeCopies } from '../src/peers/letGo.js';
 import type { Repository } from '../src/repository.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { GitProgram } from '../src/gitProgram.js';

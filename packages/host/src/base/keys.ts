@@ -1,4 +1,4 @@
-// Key pairs kept in files: a device's connection key, a person's signing key. In the sync core's leaf (peers/base,
+// Key pairs kept in files: a device's connection key, a person's signing key. In the sync core's leaf (src/base,
 // 0792 R2).
 //
 // A key is made only when its file does not exist, and written whole or not at
@@ -9,7 +9,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { makeFolderIn, writeAtomic } from './files.js';
-import { isSignature } from '../shapes.js';
+import { isSignature } from '../peers/shapes.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
 
 /** A key pair whose secret the host holds: a workspace's link key (Noise), a key read before the signer holds it. */

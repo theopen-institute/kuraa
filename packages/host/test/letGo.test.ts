@@ -6,7 +6,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { audit, fetchBack, fetchingFirst, KEPT_OPENED_MS, letGoFile, LetGoList, letGoListFor, letGoRound, NotOnDevice, openedFile, openedListFor, pastVersionsHealth, PastVersionsKeeping, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/letGo.js';
+import { audit, fetchBack, fetchingFirst, KEPT_OPENED_MS, letGoFile, LetGoList, letGoListFor, letGoRound, NotOnDevice, openedFile, openedListFor, pastVersionsHealth, PastVersionsKeeping, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/peers/letGo.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import type { Repository } from '../src/repository.js';
 import { whenLetGo } from '../src/heldFiles.js';

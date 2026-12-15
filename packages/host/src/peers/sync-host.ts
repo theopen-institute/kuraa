@@ -9,7 +9,7 @@ import type { MergeOutcome } from '../merging.js';
 import type { Repository } from '../repository.js';
 import type { Runner } from '../runner.js';
 import type { Spaces } from '../spaces.js';
-import type { Turn } from './base/serial.js';
+import type { Turn } from '../base/serial.js';
 import type { GateResult } from './gate.js';
 import type { PersonKeys } from './person.js';
 import type { MemberRecord } from './records.js';

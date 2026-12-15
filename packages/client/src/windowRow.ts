@@ -4,15 +4,18 @@
 // window's top that it leaves to drag the window by. App.vue draws it; this says where and what.
 // Browser specs: navigation.spec.ts, panes.spec.ts, touch.spec.ts
 import { computed, nextTick, onBeforeUnmount, ref, watch, watchEffect, type Ref, type ShallowRef } from 'vue';
-import type { Notice, RoomStatus } from './types.js';
-import type { Settings } from './settings.js';
+import type { RoomStatus } from './types.js';
+import { useShellState } from './shellState.js';
 import type { Shell } from './shell.js';
 import type { UpdateWaiting } from './appKeys.js';
 import type { PaneGroupApp, PaneView } from './PaneGroup.vue';
 import type * as L from './layout.js';
 import { S } from './strings.js';
 
-/** What the row is placed by, and what it shows. */
+/**
+ * What the row is placed by, and what it shows; the window's shared state (0635) gives the panes, the note, your
+ * settings and whether they are being edited.
+ */
 export interface WindowRowOptions {
   shell: () => Shell;
   /** The page alone (0120): no row. */
@@ -29,25 +32,22 @@ export interface WindowRowOptions {
   /** The panes in the tree, as drawn, where they are placed, and the main area they are in. */
   treeViews: Readonly<Ref<readonly PaneView[]>>;
   placed: Readonly<Ref<L.Placed>>;
-  layout: Readonly<Ref<L.Layout>>;
   panesArea: Readonly<ShallowRef<HTMLElement | null>>;
   /** The open document's room's standing: who else is in it. */
   status: Readonly<Ref<RoomStatus | null>>;
-  editingSettings: Readonly<Ref<boolean>>;
   docMenu: Readonly<Ref<{ anchor: HTMLElement } | null>>;
   /** An update waiting (0514), its notice said again where it is pressed. */
   updateWaiting: Readonly<Ref<UpdateWaiting | null>>;
-  notice: Ref<Notice | null>;
   /** Several people signed in at once (0479), and you. */
   severalSignedIn: Readonly<Ref<boolean>>;
-  settings: Readonly<Ref<Settings>>;
   /** What a pane reads of the app, for the only pane's tabs drawn in the row. */
   paneApp: () => PaneGroupApp;
 }
 
 /** The window's row, and the window's lower right. */
 export function useWindowRow(o: WindowRowOptions) {
-  const { pageAlone, compact, oneAtATime, layoutMount, navAway, navHidden, navDrawn, treeViews, placed, layout, panesArea, status, editingSettings, docMenu, updateWaiting, notice, severalSignedIn, settings } = o;
+  const { pageAlone, compact, oneAtATime, layoutMount, navAway, navHidden, navDrawn, treeViews, placed, panesArea, status, docMenu, updateWaiting, severalSignedIn } = o;
+  const { layout, editingSettings, notice, settings } = useShellState();
   // The window's row (0514, WindowRow.vue): along its top, unless the page is alone (0120). At a phone's width (0294) only
   // where the window's title bar is over the page (a Mac's, `shell.frame`), for its buttons and to drag it by; navigation's
   // button is the drawer's there, and each pane keeps its own tabs where one is seen at a time (0343).

@@ -3,8 +3,8 @@
 import { onBeforeUnmount, onMounted, type Ref } from 'vue';
 import { dialogOpen, dialogsOpen } from './focus.js';
 import { APP_KEYS, backspaceGoesBack, keyMatches, onlyTypes, typesText } from './keys.js';
+import { useShellState } from './shellState.js';
 import { handedOn } from './shortcuts.js';
-import type * as L from './layout.js';
 import type { ReleaseNotes, Shell } from './shell.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
@@ -16,11 +16,12 @@ export interface UpdateWaiting {
   notice: Notice;
 }
 
+/**
+ * The window's shared state (0635) gives the rest: whether a workspace is open, the panes, the note, and the last file
+ * action undone or done again (0397: fileOps).
+ */
 export interface AppKeysContext {
   shell: () => Shell;
-  /** Whether a workspace is open. */
-  ready: Readonly<Ref<boolean>>;
-  layout: Readonly<Ref<L.Layout>>;
   helpOpen: Readonly<Ref<boolean>>;
   settingsOpen: Readonly<Ref<boolean>>;
   pageAlone: Readonly<Ref<boolean>>;
@@ -28,7 +29,6 @@ export interface AppKeysContext {
   navigationDrawn: () => boolean;
   navHidden: Readonly<Ref<boolean>>;
   setNavHidden: (hidden: boolean) => void;
-  notice: Ref<Notice | null>;
   /** The update waiting, kept after its notice goes, for the window's row to show (0514). */
   updateWaiting: Ref<UpdateWaiting | null>;
   /** Show an update's release notes in the app (0262), and those of the releases since the version running, newest first (0296). */
@@ -41,8 +41,6 @@ export interface AppKeysContext {
   goTab: (dir: -1 | 1, group?: string) => void;
   /** A workspace's key (0532): that workspace opened; true where it was one. Settings too, open alone (0552). */
   workspaceKey: (e: KeyboardEvent) => boolean;
-  /** The last file action undone, or done again (0397); whether there was one. */
-  fileUndo: (redo: boolean) => boolean;
   /** One of the app's commands without keys at first, by the keys you gave it (0526): whether it was one. */
   coreKey: (e: KeyboardEvent) => boolean;
   /** A feature's command or panel, by its keys. */
@@ -55,7 +53,9 @@ export interface AppKeysContext {
 const REDO_ELSEWHERE = 'Mod-y';
 
 export function useAppKeys(ctx: AppKeysContext) {
-  const { ready, layout, helpOpen, pageAlone } = ctx;
+  const state = useShellState();
+  const { ready, layout, notice } = state;
+  const { helpOpen, pageAlone } = ctx;
 
   // Backspace where no text is typed never takes the window back a page (the desktop app's WebKit would,
   // to its starting page): once everything on the page has had the key.
@@ -100,7 +100,7 @@ export function useAppKeys(ctx: AppKeysContext) {
       // Back and forward in the active pane's tab (0192).
       e.preventDefault();
       ctx.goTab(k(APP_KEYS.back) ? -1 : 1);
-    } else if ((k(APP_KEYS.undo) || k(APP_KEYS.redo) || k(REDO_ELSEWHERE)) && ready.value && !typesText(e.target) && ctx.fileUndo(!k(APP_KEYS.undo))) {
+    } else if ((k(APP_KEYS.undo) || k(APP_KEYS.redo) || k(REDO_ELSEWHERE)) && ready.value && !typesText(e.target) && state.fileOps().undo(!k(APP_KEYS.undo))) {
       // Where no text is typed (the file list, nothing focused), the last change to files undone or done again (0397).
       e.preventDefault();
     } else if (ctx.workspaceKey(e)) {
@@ -144,8 +144,8 @@ export function useAppKeys(ctx: AppKeysContext) {
       const releases = [...(text ? [{ version, url, text }] : []), ...earlier];
       if (releases.length) actions.unshift({ label: S.app.releaseNotes, run: () => ctx.showReleaseNotes(releases), testid: 'update-notes' });
       else if (url) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(url, '_blank', 'noopener'), testid: 'update-notes' });
-      ctx.notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
-      ctx.updateWaiting.value = { kind: 'ready', version, notice: ctx.notice.value };
+      notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
+      ctx.updateWaiting.value = { kind: 'ready', version, notice: notice.value };
     });
     // An update held, not downloaded, as it would no longer sync with servers that do not update themselves (0293): a
     // warning, with Update Anyway last, and its notes.
@@ -156,8 +156,8 @@ export function useAppKeys(ctx: AppKeysContext) {
       const releases = [...(text ? [{ version, url, text }] : []), ...earlier];
       if (releases.length) actions.unshift({ label: S.app.releaseNotes, run: () => ctx.showReleaseNotes(releases), testid: 'update-notes' });
       else if (url) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(url, '_blank', 'noopener'), testid: 'update-notes' });
-      ctx.notice.value = { kind: 'warn', text: S.app.updateHeld(version, servers), actions };
-      ctx.updateWaiting.value = { kind: 'held', version, notice: ctx.notice.value };
+      notice.value = { kind: 'warn', text: S.app.updateHeld(version, servers), actions };
+      ctx.updateWaiting.value = { kind: 'held', version, notice: notice.value };
     });
   });
   onBeforeUnmount(() => {

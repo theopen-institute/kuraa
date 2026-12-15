@@ -6,10 +6,10 @@
 // Any page with the workspace's access may send one, as any may render: what it sends is checked to be data, and it
 // could have written the block's text, or an image, as well. The latest sent for a text is kept. What renders have not
 // used for longest goes, past MAX_KEPT.
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { mkdir, readdir, readFile, rm, stat, utimes } from 'node:fs/promises';
-import { writeAtomic } from './files.js';
-import { serialQueue } from './serial.js';
+import { writeAtomic } from './base/files.js';
+import { serialQueue } from './base/serial.js';
 import { join } from 'node:path';
 import { checkDrawing } from '@kuraa-writer/drawing-check';
 import { BLOCK_LANGUAGE, drawingText } from '@kuraa-writer/format-kit';

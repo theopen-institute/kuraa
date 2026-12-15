@@ -8,14 +8,14 @@ import { cp, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promise
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import type { Platform } from '@kuraa-writer/platform-kit';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
 import { dropPointer, followMove, moveHistoryHome, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import { cloudService } from './cloud.js';
 import type { PersonKeys } from './peers/person.js';
 import type { PeerOptions } from './peers/peers.js';
-import type { SerialQueue } from './serial.js';
+import type { SerialQueue } from './base/serial.js';
 import type { HubNodes } from './hub-nodes.js';
 import type { WorkspaceTable } from './hub-workspaces.js';
 import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';
@@ -43,7 +43,7 @@ export interface HubFoldersPort {
   /** What the device's app offers (0391): its bookmarks of folders (0700 step 3). */
   readonly platform: Platform;
   /** The hub's workspaces (hub-workspaces.ts): one at a folder that moved closed first, and followed there. */
-  readonly table: Pick<WorkspaceTable, 'entries' | 'get' | 'hostOf' | 'opening' | 'waitFor' | 'save' | 'closeHost' | 'relocate'>;
+  readonly table: Pick<WorkspaceTable, 'entries' | 'get' | 'hostOf' | 'opening' | 'inTurnOnceOpen' | 'save' | 'closeHost' | 'relocate'>;
   /** What the workspaces here say of themselves (hub-nodes.ts): which holds a workspace already. */
   readonly nodes: Pick<HubNodes, 'heldWorkspace'>;
   /** The list's turn: adding and removing, one at a time. */
@@ -54,8 +54,10 @@ export interface HubFoldersPort {
   list(): HubWorkspace[];
   /** A listed workspace's host started (Hub.open). */
   open(e: Entry): Promise<void>;
-  /** A workspace put on the list and opened (Hub.add), by an id free for it (Hub.freeId). */
-  add(e: Entry): Promise<HubWorkspace>;
+  /** A workspace put on the list and its opening begun (Hub.add), in the list's turn, by an id free for it (Hub.freeId). */
+  add(e: Entry): Promise<void>;
+  /** A workspace's row once it has opened, outside the list's turn (Hub.whenOpen, 0831 R10d). */
+  whenOpen(id: string): Promise<HubWorkspace>;
   freeId(name: string): string;
   mayOwn(): void;
   mayAdd(): void;
@@ -177,16 +179,16 @@ export class HubFolders {
    * A listed workspace whose folder is gone, found again where the person says it went (0700 step 3: Find it…): the
    * folder chosen is its own (isItsFolder), and its entry follows; else refused, saying why.
    */
-  found(id: string, path: string): Promise<HubWorkspace> {
-    return this.p.serial(async () => {
+  async found(id: string, path: string): Promise<HubWorkspace> {
+    // In the list's turn once it is not opening, and opened again after it (0831 R10d): a slow one holds no other change.
+    await this.p.table.inTurnOnceOpen(this.p.serial, id, async () => {
       this.p.mayOwn();
       this.p.mayAdd();
       const e = this.p.table.get(id);
       if (!e) throw new HttpError(404, `No workspace ${id}`);
-      await this.p.table.waitFor(id);
       const dir = resolve(String(path ?? ''));
       if (!isAbsolute(String(path ?? '')) || !existsSync(dir)) throw new HttpError(400, `There is no folder at ${path}`);
-      if (sameFolder(dir, e.dir)) return this.p.list().find((w) => w.id === id)!;
+      if (sameFolder(dir, e.dir)) return;
       if (existsSync(e.dir)) throw new HttpError(409, `${e.name}’s folder is where it was: ${e.dir}`);
       const other = this.p.table.entries().find((x) => x !== e && sameFolder(x.dir, dir));
       if (other) throw new HttpError(409, `That folder is ${other.name}, on the list already`);
@@ -196,17 +198,18 @@ export class HubFolders {
       delete e.bookmark;
       await this.p.table.relocate(id, dir);
       this.p.log(`[${e.id}] its folder was moved, from ${from} to ${dir}: found, and followed`);
-      await this.p.open(e);
-      return this.p.list().find((w) => w.id === id)!;
+      void this.p.open(e);
     });
+    return this.p.whenOpen(id);
   }
 
   /**
    * A folder that is already there (Open a folder…, or `pnpm dev`'s Scratch): added as it is, made a git repository first if `init`, called
    * `name` (default: the folder's name).
    */
-  addFolder(folder: string, init = false, name?: string): Promise<HubWorkspace> {
-    return this.p.serial(async () => {
+  async addFolder(folder: string, init = false, name?: string): Promise<HubWorkspace> {
+    // Listed in the list's turn, opened after it (0831 R10d): the same folder added twice is one workspace, opened once.
+    return this.p.whenOpen(await this.p.serial(async () => {
       this.p.mayAdd();
       const info = await inspectFolder(folder);
       // Asked to make it a repository (`init`), a folder inside another repository is made one of its own:
@@ -217,7 +220,7 @@ export class HubFolders {
       // Windows' folder names ignore case: C:\Users\Ann\notes is c:\users\ann\Notes.
       const same = (a: string) => (process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(dir).toLowerCase() : resolve(a) === resolve(dir));
       const known = this.p.table.entries().find((e) => same(e.dir));
-      if (known) return this.p.list().find((w) => w.id === known.id)!;
+      if (known) return known.id;
       // Open in another person's hub on this device (0479): refused, saying whose, before it is listed here.
       await this.claimFolder(dir).catch((e: Error) => {
         throw new HttpError(409, e.message);
@@ -230,8 +233,10 @@ export class HubFolders {
         await this.repositoryBeside(dir);
       }
       const label = name?.trim() || basename(dir);
-      return this.p.add({ id: this.p.freeId(label), name: label, dir, added: new Date().toISOString() });
-    });
+      const id = this.p.freeId(label);
+      await this.p.add({ id, name: label, dir, added: new Date().toISOString() });
+      return id;
+    }));
   }
 
   /**
@@ -293,14 +298,17 @@ export class HubFolders {
       await followMove(dir);
       const was = this.p.table.entries().find((e) => sameFolder(e.dir, state.from) || resolve(e.dir) === resolve(state.from));
       if (!was) return null;
-      return this.p.serial(async () => {
+      // In the list's turn once it is not opening, and opened again after it (0831 R10d).
+      await this.p.table.inTurnOnceOpen(this.p.serial, was.id, async () => {
+        // Taken off the list meanwhile: nothing to follow (whenOpen says so).
+        if (this.p.table.get(was.id) !== was) return;
         // A host still at the old place (moved while open) closed first: it is opened where the folder is now.
         await this.p.table.closeHost(was.id).catch(() => undefined);
         await this.p.table.relocate(was.id, dir);
         this.p.log(`[${was.id}] its folder was moved, from ${state.from} to ${dir}: followed`);
-        await this.p.open(was);
-        return this.p.list().find((w) => w.id === was.id)!;
+        void this.p.open(was);
       });
+      return this.p.whenOpen(was.id);
     }
     if (state.kind !== 'duplicate') return null;
     const name = (await readWorkspaceName(dir)) ?? basename(dir);
@@ -371,13 +379,13 @@ export class HubFolders {
    * again where it now is. Its devices find it as before: what it is, and who,
    * is in its repository, which moves with it.
    */
-  move(id: string): Promise<HubWorkspace> {
-    return this.p.serial(async () => {
+  async move(id: string): Promise<HubWorkspace> {
+    // In the list's turn once it is not opening, and opened again after it (0831 R10d): a slow one holds no other change.
+    await this.p.table.inTurnOnceOpen(this.p.serial, id, async () => {
       this.p.mayOwn();
       this.p.mayAdd();
       const e = this.p.table.get(id);
       if (!e) throw new HttpError(404, `No workspace ${id}`);
-      await this.p.table.waitFor(id);
       const from = e.dir;
       const service = await cloudService(from);
       if (!service) throw new HttpError(400, `${e.name} is not in a folder a cloud storage service keeps: it stays where it is`);
@@ -392,17 +400,18 @@ export class HubFolders {
         try {
           await moveFolder(from, to);
         } catch (err) {
-          await this.p.open(e); // where it was, as it was
+          void this.p.open(e); // where it was, as it was
           throw new HttpError(500, `Could not move ${e.name} to ${to}: ${(err as Error).message}`);
         }
         await this.p.table.relocate(id, to);
         this.p.log(`moved workspace ${e.name} out of ${service}: from ${from} to ${to}`);
-        await this.p.open(e);
+        // Its opening takes its reopening's place, which reopened.all() then leaves as it is.
+        void this.p.open(e);
       } finally {
         reopened.all();
       }
-      return this.p.list().find((w) => w.id === id)!;
     });
+    return this.p.whenOpen(id);
   }
 
   /** Its folders no longer held by it (0613 L22): the module's list keeps no closed hub reachable. */

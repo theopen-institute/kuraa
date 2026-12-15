@@ -12,10 +12,10 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { link, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { hashing, randomBytes } from './base/crypto.js';
-import { writeAtomic } from './base/files.js';
+import { hashing, randomBytes } from '../base/crypto.js';
+import { writeAtomic } from '../base/files.js';
 import type { Repository, TreeEntry } from '../repository.js';
-import { spaceOfRef } from './base/spaceRefs.js';
+import { spaceOfRef } from '../base/spaceRefs.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 

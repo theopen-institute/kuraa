@@ -10,11 +10,11 @@
 // to have. What cannot be mended (a commit or tree damaged, or no whole copy to ask) is said: the log, and the page.
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { absent, readBytesIfThere, writeAtomic } from './files.js';
+import { absent, readBytesIfThere, writeAtomic } from './base/files.js';
 import { blobId } from './git.js';
 import { checkReached, unreadableOf } from './peers/objectCheck.js';
 import { unaccountedFor, type LetGoItem, type WholeCopies } from './peers/letGo.js';
-import { SPACES } from './peers/base/spaceRefs.js';
+import { SPACES } from './base/spaceRefs.js';
 import type { Repository } from './repository.js';
 
 /** How long between full checks, every file read: a week. */

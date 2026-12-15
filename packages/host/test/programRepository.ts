@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { randomBytes } from '../src/crypto.js';
+import { randomBytes } from '../src/base/crypto.js';
 import { pipeline } from 'node:stream/promises';
 import { killGroup } from '../src/git.js';
 import { LITERAL_PATHS, TestGit } from './testGit.js';

@@ -116,7 +116,7 @@ describe('a server device (0170)', () => {
     // Bo, who only uses a browser: his server device keeps his identity, and joins by Ada's link, as a new computer does.
     const bo = await (await personKeys()).createPerson('Bo', join(tmp('person'), 'person.json'));
     const boServerDevice = await serverDevice('bo', { person: bo, signing: crypto.keyPair(), revokedFile: join(tmp('bo-keys'), 'revoked.json') });
-    const boW = await boServerDevice.hub.join(await a.host.peers!.inviteLink({ hours: 24, once: true }));
+    const boW = await boServerDevice.hub.joining.join(await a.host.peers!.inviteLink({ hours: 24, once: true }));
     await until(async () => (await a.host.peers!.people()).people.some((p) => p.id === bo.id), 20_000, 'Bo in');
     expect(readFileSync(join(boW.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
     await new Promise((r) => setTimeout(r, 2000 * SLOW));
@@ -130,10 +130,10 @@ describe('a server device (0170)', () => {
     // Stated as a device, with its box key, as a server device is (0702): counted after the fresh start (0712).
     const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'), cy.name, { box: newBoxKeys().publicKey.toString('hex') });
     const cyServerDevice = await serverDevice('cy', { vouched, signing: cySigning });
-    expect(await s.hub.hub.workspacesOf(cy.id)).toMatchObject([{ id: w.id, name: w.name }]);
-    const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(cy.id))[0]!.workspace);
+    expect(await s.hub.hub.nodes.workspacesOf(cy.id)).toMatchObject([{ id: w.id, name: w.name }]);
+    const src = await s.hub.hub.nodes.source((await s.hub.hub.nodes.workspacesOf(cy.id))[0]!.workspace);
     expect(src).not.toBeNull();
-    const cyW = await cyServerDevice.hub.copyFrom(src!);
+    const cyW = await cyServerDevice.hub.joining.copyFrom(src!);
     expect(readFileSync(join(cyW.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
     await until(() => existsSync(join(cyW.path, 'plan.md')), 30_000, 'the plan on Cy’s server device');
     expect(readFileSync(join(cyW.path, 'plan.md'), 'utf8')).toContain('Friday');
@@ -171,9 +171,9 @@ describe('a server device (0170)', () => {
     const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'), cy.name, { box });
     const cyServerDevice = await serverDevice('cy', { vouched, signing: cySigning, branchesSealedOnly: true });
     expect(cyServerDevice.hub.personFile).toBe(personFile());
-    const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(cy.id))[0]!.workspace);
+    const src = await s.hub.hub.nodes.source((await s.hub.hub.nodes.workspacesOf(cy.id))[0]!.workspace);
     expect(src).not.toBeNull();
-    const cyW = await cyServerDevice.hub.copyFrom(src!);
+    const cyW = await cyServerDevice.hub.joining.copyFrom(src!);
     await until(() => existsSync(join(cyW.path, 'notes.md')), 60_000, 'the notes on Cy’s server device, from the sealed packs');
     expect(readFileSync(join(cyW.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
     // The workspace's one history, Ada's, with no root of the copy's own.
@@ -208,13 +208,13 @@ describe('a server device (0170)', () => {
     const signing = crypto.keyPair();
     const vouched = (await personKeys()).vouchFor(ada, signing.publicKey.toString('hex'), ada.name, { box: newBoxKeys().publicKey.toString('hex') });
     const adaServerDevice = await serverDevice('ada', { vouched, signing }, { deviceKey: crypto.keyPair() });
-    const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(ada.id))[0]!.workspace);
-    const first = await adaServerDevice.hub.copyFrom(src!);
+    const src = await s.hub.hub.nodes.source((await s.hub.hub.nodes.workspacesOf(ada.id))[0]!.workspace);
+    const first = await adaServerDevice.hub.joining.copyFrom(src!);
     expect(readFileSync(join(first.path, 'later.md'), 'utf8')).toBe('# Later\n');
     // Its copy gone (a copy that failed, say), and copied again: as the same device.
     await adaServerDevice.hub.remove(first.id);
     rmSync(first.path, { recursive: true, force: true });
-    const again = await adaServerDevice.hub.copyFrom(src!);
+    const again = await adaServerDevice.hub.joining.copyFrom(src!);
     expect(readFileSync(join(again.path, 'later.md'), 'utf8')).toBe('# Later\n');
   }, 120_000);
 });

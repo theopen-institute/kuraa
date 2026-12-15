@@ -59,10 +59,11 @@ import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
 import { dialogOpen } from './focus.js';
 import { S } from './strings.js';
 import type { AppProps } from './types.js';
-import { addBlockRenderer, blocksService, useBlockDownloads } from './blockDrawings.js';
+import { addBlockRenderer, blocksService, installBlockDownloads } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { explain, newerData } from './errors.js';
 import FileActions from './FileActions.vue';
+import { useFileOps } from './fileOps.js';
 import FallbackMenu from './FallbackMenu.vue';
 import FilesList from './FilesList.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
@@ -110,7 +111,7 @@ import { useWindowRow } from './windowRow.js';
 import { initialOf, inkOn } from './monogram.js';
 import * as L from './layout.js';
 import { useHostLooks } from './hostLooks.js';
-import { chosenTheme, onThemeChosen, refreshOwnThemes, takeChosenTheme, useThemeKeeper } from './theme.js';
+import { chosenTheme, onThemeChosen, refreshOwnThemes, takeChosenTheme, setThemeKeeper } from './theme.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, formats: () => [], features: () => ({}) });
 // What the device offers, for what the app draws (0369: `usePlatform()`).
@@ -395,7 +396,7 @@ const windowPrimitives = featureWindow({
   closeLabel: S.common.close,
 });
 // This device's features (0417 §10): kept by its hub where the page is its owner's, else in this browser.
-const deviceFeatures = useDeviceFeatures({ hub: () => hubApi.value, owner: () => canChangeSettings.value });
+const deviceFeatures = useDeviceFeatures({ owner: () => canChangeSettings.value });
 onBeforeUnmount(deviceFeatures.stop);
 const queries = useQueryClient();
 /** What the server keeping your identity sets for you (0699), as your settings come with it: taken from `you`, below. */
@@ -551,7 +552,6 @@ const navApp = makeNavApp(shellState, {
   workspaceMenu: (at, more, o) => openWorkspaceMenu(at, more, o),
   settings: () => openSettings(),
   syncTrouble: () => showTrouble(),
-  fileActions: () => fileActions.value,
   newDocument: () => newDocument(),
   newDocumentIn: () => newDocumentFolder.value,
   mayMakeHere: () => mayMake.here.value,
@@ -647,8 +647,33 @@ const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAcce
   imports: importsElsewhere,
 });
 
-/** What can be done to files (0087): the core's, whatever shows them. */
-const fileActions = useTemplateRef<InstanceType<typeof FileActions>>('fileActions');
+// What can be done to files (0087): the core's, whatever shows them; their dialogs drawn by FileActions.vue (fileOps.ts).
+const fileOps = useFileOps({
+  api: () => filesApi.value,
+  files: () => shownFiles.value,
+  shown: () => shownPaths.value,
+  registry: () => hostRegistry.value,
+  shared: () => sharedWithDevices.value,
+  youOwn: () => youOwn.value,
+  sealed: () => sealed.value,
+  featureItems: (p) => fh.fileMenu(p),
+  newItems: () => viewItems(),
+  orders: () => orders.value,
+  narrow: () => oneAtATime.value,
+  reveals: () => !!workspace.value?.opensFiles,
+  mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
+  workspaceName: () => workspace.value?.name ?? S.app.files,
+  elsewhere: () => moveElsewhere.value,
+  chosen: () => shownFolderView.value?.paths ?? null,
+  documentSettings: (p) => openDocumentSettings(p),
+  side: (p) => openToSide(p),
+  created: (p) => created(p),
+  removing: (p) => removedAtOnce(p),
+  draft: (p) => openDraftIn(p),
+  permissions: (p) => openPermissions(p),
+  addFiles: (folder) => pickFiles(folder),
+  reveal: (p, from) => navEvents.reveal.tell(p, from),
+});
 /** A file shown at its first conflict once open (its count in the file list was clicked). */
 function showConflicts(next: string) {
   select(next);
@@ -778,8 +803,6 @@ function openWorkspaceKey(): string | null {
 const workspaceKeys = useWorkspaceKeys({
   // A browser's tabs have ⌘1–⌘9: a page that guards its tab is in one (the desktop apps take no guard).
   inBrowser: !!props.shell.unsent,
-  workspaces: () => hub.value,
-  current: () => (ready.value ? chosen.value : null),
   open: (id) => void openWorkspace(id),
   orderChanged: (order) => you.change({ workspaceOrder: order }),
 });
@@ -805,7 +828,6 @@ provide(WORKSPACE_KEYS, workspaceKeys.state);
 // Your settings, kept by the hub in a workspace of your own where it keeps them (0205): what is set elsewhere applied
 // here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
 const you = useYou({
-  hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose server device it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
   local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
@@ -840,7 +862,7 @@ watch(() => you.setBy.value, (by) => (serverSets.value = by ? { name: by.server,
 onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));
 // Only read there (0582): your themes stay this browser's, as where your settings are not kept.
 watch([() => you.kept.value && !you.readOnly.value, hubApi], ([kept, api]) => {
-  void useThemeKeeper(kept && api ? { list: () => api.yourSettings.yourThemes(), save: (id, theme, fonts, draft, base) => api.yourSettings.saveYourTheme(id, theme, fonts, draft, base), remove: (id) => api.yourSettings.removeYourTheme(id), font: (id, file) => api.yourSettings.yourThemeFont(id, file) } : null);
+  void setThemeKeeper(kept && api ? { list: () => api.yourSettings.yourThemes(), save: (id, theme, fonts, draft, base) => api.yourSettings.saveYourTheme(id, theme, fonts, draft, base), remove: (id) => api.yourSettings.removeYourTheme(id), font: (id, file) => api.yourSettings.yourThemeFont(id, file) } : null);
 }, { immediate: true });
 /**
  * A feature for you switched on or off (0417 §10): kept with your settings, so it follows you where they do. Your default
@@ -889,15 +911,12 @@ function changeShortcuts() {
 // (appKeys.ts).
 const appKeys = useAppKeys({
   shell: () => props.shell,
-  ready,
-  layout,
   helpOpen,
   settingsOpen,
   pageAlone,
   navigationDrawn: () => !!layoutMount.value,
   navHidden,
   setNavHidden,
-  notice,
   updateWaiting,
   showReleaseNotes: (releases) => (releaseNotes.value = releases),
   openSettings: () => openSettings(),
@@ -906,7 +925,6 @@ const appKeys = useAppKeys({
   splitPane: (side) => splitPane(side),
   goTab: (dir, group) => goTab(dir, group),
   workspaceKey: (e) => workspaceKeys.onKey(e),
-  fileUndo: (redo) => fileActions.value?.undo(redo) ?? false,
   // One of the app's commands without keys at first, by the keys you gave it (0526), where it can be done now.
   coreKey: (e) => {
     const c = coreKeyed.value.find((x) => keyMatches(e, x.keys!));
@@ -925,7 +943,6 @@ onBeforeUnmount(() => offShortcuts());
 // What the main area shows in a document's place: a folder in a component's view (0096), files chosen together
 // (0150), a component's page (0179); the way back from a document in a set (0167) or in a document (0574) (folderViews.ts).
 const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf } = useFolderViews({
-  layout,
   tabOf,
   fh,
   openTarget: (target, o) => openTarget(target, o),
@@ -944,7 +961,6 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   shell: props.shell,
   mainView,
   mainPage,
-  fileActions: () => fileActions.value,
   shownFolder: () => shownFolderView.value?.folder,
   readOnly: () => readOnly.value,
   shownTypes: () => shownTypes.value,
@@ -957,7 +973,7 @@ const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !
 // where ＋ makes a new document (0378), as dropped files are.
 onBeforeUnmount(
   takePastedFiles(window, (items) => {
-    if (!ready.value || editingSettings.value || !fileActions.value) return false;
+    if (!ready.value || editingSettings.value || !fileOps.live.value) return false;
     const folder = newDocumentFolder.value;
     void droppedTree(items).then(({ files: found, emptyFolders }) => {
       if (found.length || emptyFolders.length) void addFiles(folder, found.map((f) => f.file), found.map((f) => f.path), emptyFolders);
@@ -1000,7 +1016,7 @@ const { refreshTree, treeSoon, shownDrawn, movedAtOnce, removedAtOnce } = useWor
 // (workspaceSync.ts).
 // Several people signed in at once (0479, step 5): the window's colour band. Who is signed in, and signing in someone
 // else, are in Settings › You and the app's People menu, not the header's.
-const { several: severalSignedIn } = usePeopleSignedIn(hubApi);
+const { several: severalSignedIn } = usePeopleSignedIn();
 const { link, loadLink, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   arranged,
   canAdd,
@@ -1021,12 +1037,9 @@ const { followGone, filesApi } = useRenames();
 // the host says in them handled here, what was typed carried across a replaced room or a rename (rooms.ts). Each
 // editor opens its room through the service, a pane's held by its group.
 const rooms = useRooms({
-  api: () => api.value,
-  settings: () => settings.value,
   // A file's type as the whole list says it, not only the files it shows: a document's own files (0109) and the app's
   // (`.kuraa-notes.md`) open in an editor inside a component's view (the inspector's notes, 0210), held by no pane.
   typeOf: (p) => typeAt(p) ?? registry.value.get(fileByPath.value.get(p)?.type ?? ''),
-  run: () => workspace.value?.run ?? null,
   me: (feature) => features.value.find((f) => f.feature.id === feature)?.status.me ?? null,
   committed: () => void historyKey.value++,
   filesChanged: () => treeSoon(),
@@ -1040,12 +1053,11 @@ const rooms = useRooms({
   // A room held by none (an editor inside a component's view) asks the host; until then, typed in where the workspace is
   // known not to be shared, which has no rules.
   writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
-  savingBattery,
 });
 roomsLate.value = rooms;
 /** The files shown in the panes now: each group's tab shown, where it is a file. */
 const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p): p is string => !!p);
-/** The same, followed: a new document is left once none shows it (FileActions). */
+/** The same, followed: a new document is left once none shows it (fileOps.ts). */
 const shownPaths = computed(openPaths);
 
 /**
@@ -1071,7 +1083,7 @@ function openLink(href: string, from: string | null = path.value) {
 // the open workspace's host.
 const blocks = blocksService((d) => api.value.keepDrawing(d));
 // What renderers need downloaded first (0475), from the open workspace's host, and where it serves their files.
-onBeforeUnmount(useBlockDownloads({
+onBeforeUnmount(installBlockDownloads({
   host: () => api.value,
   list: () => api.value.tools(),
   download: (id) => api.value.downloadTool(id),
@@ -1136,13 +1148,10 @@ const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, tre
 });
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
 const { shownAt, shownMountOf, revealMatch, shownView } = useShownFiles({
-  api: () => api.value,
   shownTypes,
   views: () => allViews.value,
   fileAt,
-  fileByPath: () => fileByPath.value,
   nameOf,
-  person,
   placeOf: (tab) => tabPlace(tab)?.shown,
   keepPlace: (tab, place) => keepPlace(tab, { shown: place }),
   startFeatures: (p, type, places, layer) => fh.shownFile(p, type, places, layer),
@@ -1276,20 +1285,14 @@ watch([oneAtATime, () => L.groupOrder(layout.value).length], ([narrow, panes]) =
 /** The main area, where the panes are: its size says what room each would have (0489). */
 const panesArea = useTemplateRef<HTMLElement>('panesArea');
 const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
-  layout,
   tabOf,
-  files,
-  fileByPath,
   pages: () => fh.pages.value,
   folderViews: () => fh.folderViews.value,
   letGoOfCarried: (p) => rooms.letGoOfCarried(p),
   coreMenu,
   narrow: () => oneAtATime.value,
   area: () => (panesArea.value ? { w: panesArea.value.clientWidth, h: panesArea.value.clientHeight } : null),
-  noRoom: () => notify(S.panes.noRoom),
 });
-// A file opened, for the composables made before this that open one (the file list, new files: shellState.ts).
-shellState.give({ select });
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
 useBrowserTrail({
@@ -1332,7 +1335,7 @@ const { coreCommands, commandList } = useAppCommands({
   changeShortcuts,
   coreKeys,
   editorKeys: (keys) => shortcuts.editorKeys(keys),
-  undo: (redo) => undoWhereFocused(redo, (r) => fileActions.value?.undo(r) ?? false),
+  undo: (redo) => undoWhereFocused(redo, (r) => fileOps.undo(r)),
   featureCommands: () => fh.featureCommandList(),
 });
 /** The core's own commands that can be done now, made as what they follow changes. */
@@ -1354,7 +1357,6 @@ watch([computed(() => commandsSaid(core.value)), computed(() => commandsSaid(fh.
 
 // Each pane as the template draws it, its tabs as its strip draws them, and a peek over them (0490) (paneViews.ts).
 const { shownTabs, treeViews, peekView } = usePaneViews({
-  layout,
   groupIds,
   tabOf,
   paneOf,
@@ -1364,17 +1366,14 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   shownAt,
   shownMountOf,
   docs,
-  api,
   readOnlyIn,
   accessOf,
   view,
   restoreVersion,
   fh,
-  workspace,
   fileAt,
   nameOf,
   liveTitles,
-  drafts,
   crumbsOf,
   stillThere,
   folderMountOf,
@@ -1393,15 +1392,11 @@ const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOth
   navDrawn,
   treeViews,
   placed,
-  layout,
   panesArea,
   status,
-  editingSettings,
   docMenu,
   updateWaiting,
-  notice,
   severalSignedIn,
-  settings,
   paneApp: () => paneApp,
 });
 /** The peek's own (0490), for what is within it. */
@@ -1478,7 +1473,7 @@ const paneApp = makePaneApp(shellState, {
   // ＋ in a pane's tabs (0352): a new document in a new tab there, as the sidebar's ＋ makes one; held, one chosen.
   newTab: (group) => {
     draftIn = group;
-    void fileActions.value?.create(newDocumentFolder.value).finally(() => (draftIn = null));
+    void fileOps.create(newDocumentFolder.value).finally(() => (draftIn = null));
   },
   pickTab: (group) => (newTabIn.value = group),
   bodyRef,
@@ -1498,7 +1493,7 @@ const paneApp = makePaneApp(shellState, {
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
 // one, and of the workspace (its name, its id: 0379).
-watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, navWindowButtons], () => navEvents.layout.tell());
+watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, fileOps.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, navWindowButtons], () => navEvents.layout.tell());
 watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
@@ -1588,7 +1583,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         v-if="(fallback || navAway) && (ready || hub)"
         :workspaces="hubItems"
         :open="ready"
-        @new-file="fileActions?.create()"
+        @new-file="fileOps.create()"
         @files="listingFiles = true"
         @settings="openSettings('you')"
       />
@@ -1760,41 +1755,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
 
     <NoticeToast :notice="shownNotice" @dismiss="dismissNotice" />
 
-    <FileActions
-      v-if="ready"
-      ref="fileActions"
-      :api="filesApi"
-      :files="shownFiles"
-      :selected="path"
-      :shown="shownPaths"
-      :registry="hostRegistry"
-      :shared="sharedWithDevices"
-      :you-own="youOwn"
-      :sealed="sealed"
-      :feature-items="fh.fileMenu"
-      :new-items="viewItems"
-      :orders="orders"
-      :narrow="oneAtATime"
-      :reveals="!!workspace?.opensFiles"
-      :elsewhere="moveElsewhere"
-      :chosen="shownFolderView?.paths ?? null"
-      :workspace-name="workspace?.name ?? S.app.files"
-      :may-make-in="mayMake.mayMakeIn"
-      @document-settings="openDocumentSettings"
-      @side="openToSide"
-      @tab="(p) => select(p, { in: 'tab' })"
-      @peek="(p, how) => select(p, { in: how })"
-      @created="created"
-      @removing="removedAtOnce"
-      @draft="(p: string) => openDraftIn(p)"
-      @permissions="openPermissions"
-      @add-files="pickFiles"
-      @changed="refreshTree"
-      @notice="(text) => (notice = { kind: 'warn', text })"
-      @say="(n) => (notice = n)"
-      @error="fail"
-      @reveal="(p, from) => navEvents.reveal.tell(p, from)"
-    />
+    <FileActions v-if="ready" />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="closeCoreMenu" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
     <FilesList
@@ -1822,7 +1783,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @toggle-format-bar="setFormatBar(!formatBar)"
       @help="toggleHelp"
       @settings="openSettings('document')"
-      @remove="void fileActions?.remove(path!)"
+      @remove="void fileOps.remove(path!)"
       @close="docMenu = null"
     />
     <HelpSheet

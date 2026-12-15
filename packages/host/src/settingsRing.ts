@@ -9,15 +9,15 @@
 //
 // Beside it, a small file of this computer's: a new key asked for after a lost device, until your store has the request
 // (`settings-key-anew.json`, 0660).
-import { hashing, randomBytes } from './crypto.js';
+import { hashing, randomBytes } from './base/crypto.js';
 import { readFile, rm } from 'node:fs/promises';
-import { readIfThere } from './files.js';
+import { readIfThere } from './base/files.js';
 import { dirname, join } from 'node:path';
-import { writePrivate } from './keys.js';
+import { writePrivate } from './base/keys.js';
 import { personFile } from './peers/person.js';
 import { digestOf, goesInStore, keepInStore, outOfStore, secretInStore, storeName } from './storedKeys.js';
 import { systemKeyStore } from './credentials.js';
-import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
+import { KEY_FORMAT, NewerData, writtenByNewer } from './base/newerData.js';
 
 // Each function takes the person whose keys these are, by their identity's file (`person`, person.ts's personFile): on a
 // device several people use, each hub's own (0479).

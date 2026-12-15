@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BODY_MAX, dispatch, localUrl, readBody, sameToken, send, type Route } from '../src/http-core.js';
-import { HttpError, NotAllowed } from '../src/errors.js';
+import { HttpError, NotAllowed } from '../src/base/errors.js';
 import { StaticFiles } from '../src/static-files.js';
 
 describe('sameToken', () => {

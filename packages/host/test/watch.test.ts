@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TEMPORARY_NAME } from '../src/files.js';
+import { TEMPORARY_NAME } from '../src/base/files.js';
 import { watchTree, type TreeWatcher } from '../src/watch.js';
 
 const ways = process.platform === 'linux' ? [{ name: 'folder by folder', folders: true }] : [{ name: 'the system’s', folders: false }, { name: 'folder by folder', folders: true }];

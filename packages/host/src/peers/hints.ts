@@ -3,7 +3,7 @@
 // and at closing; and what a member's hello says about reaching it. Part of a workspace's node (node.ts), which reads
 // and changes the hints themselves (data) and reaches its DHT through HintsContext.
 import { readFile } from 'node:fs/promises';
-import { writeAtomic } from './base/files.js';
+import { writeAtomic } from '../base/files.js';
 import { join } from 'node:path';
 import type { ControlMessage } from './link.js';
 import { dhtNodeAt } from './dht.js';

@@ -16,11 +16,11 @@
 //   (records.ts). The config above is what the records this device took say, applied.
 import type { XwingStatement } from './xwingNamed.js';
 import type { BackupXwing } from './backupXwing.js';
-import { hashing } from './base/crypto.js';
+import { hashing } from '../base/crypto.js';
 import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
-import { serialQueue } from './base/serial.js';
+import { serialQueue } from '../base/serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import { foundedState, startStateOf } from './start.js';
 import type { Cut } from './cuts.js';
@@ -29,7 +29,7 @@ import { WORKSPACE, type Policy } from './policy.js';
 import { boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
-import type { KeyPair, SecretPair } from './base/keys.js';
+import type { KeyPair, SecretPair } from '../base/keys.js';
 import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
 import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';

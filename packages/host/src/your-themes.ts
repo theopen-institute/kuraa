@@ -4,10 +4,10 @@
 // written and as they are read: a theme as theme-kit checks one, its fonts each a font, within a theme's limits.
 
 import { readdir, readFile } from 'node:fs/promises';
-import { absent } from './files.js';
+import { absent } from './base/files.js';
 import { join } from 'node:path';
 import { FONT_FILE_LIMITS, isFontFile, themeBaseProblem, themeDraftProblem, themeProblem, type NamedTheme, type Theme, type ThemeBase, type ThemeDraft } from '@kuraa-writer/theme-kit';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import type { HostPorts } from './host-ports.js';
 
 /** What your themes are kept in (0792 R1: its port). */

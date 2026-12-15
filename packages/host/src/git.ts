@@ -1,5 +1,5 @@
 // Git, called as a child process: the one on the PATH (no app brings one: 0288), or another named (useGit).
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { runProgramSync, startProgram, type Program } from './programs.js';
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';

@@ -128,13 +128,32 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   kept under the host, asked again as the feed says and every few seconds where it does not, not while the window is
   hidden, their timers and stale guards gone; ten composables switched to `ShellState`; the panes', navigation's and the
   features' adapters out (paneApp.ts, navApp.ts, featureApp.ts); App.vue 2,113 lines to 1,951. Left: the rest of 0635's
-  list, and `FileActions.vue`'s operations as a composable (`fileOps.ts`).*
+  list, and `FileActions.vue`'s operations as a composable (`fileOps.ts`).* *Done (worktree-window-shell-2): what is done to files out
+  of `FileActions.vue` into `fileOps.ts`, made by App.vue as a workspace opens and given through `ShellState`, where it
+  was reached by the component's template ref; eleven more composables switched, `useThemeKeeper` and
+  `useBlockDownloads` named for what they do (`setThemeKeeper`, `installBlockDownloads`); App.vue 1,951 lines to 1,912.
+  Left with options, said in 0635: `useFeatureHost`'s runtime and `usePageAlone`. `checkShared` stays as it is: as a
+  query its answer, kept by host, would be shown at once on reopening a workspace, where it is unknown until asked.*
 - **R10. Later, each when its turn comes.** The core's routes declared once (`RouteDef`) for host and client, ending
   `apiTypes.ts`'s copy and the client's three kinds of error; the hub's 54 one-line forwarders replaced by the parts
   the routes and the server need; `Runner` split into its environments, tools, packages, sessions and cache; host
   opens out of the hub's one queue; `peers/base/` moved to `src/base/` and its eight re-exporting modules gone.
   *R10b done (worktree-runner-split): `Runner` split into owned objects, each a module (run-environment.ts,
   run-tools.ts, run-packages.ts, run-sessions.ts, run-cache.ts), runner.ts (1,551 lines) now their face (297).*
+  *R10a done (worktree-base-folder): the leaf is `src/base/`, the host and the peer layer importing it directly, the
+  eight re-exporting modules gone; its lint boundaries said again (it takes `peers/shapes.ts` alone).*
+  *R10c done (worktree-hub-views): the routes given the hub's parts (`HubParts`: the device's settings, disk use,
+  folders, joining, your servers, your workspaces, settings, components, nodes and moves across), each as the view of it
+  they call, the parts public on the hub, which keeps none of the 51 forwarders (hub.ts 1,814 lines to 1,555); `HubServed`
+  its options, profile, list and what is added and taken off; the server given `HubQueries` (the hub's nodes, ten
+  questions), not the `Hub`; the routes' server-device checks the profile's. Left: `HubOwn`'s six forwards to `HubPerson`
+  (your identity's routes), and `Hub.notice` (the app's, to its device services).*
+  *R10d done (worktree-open-apart, [0833](0833-a-workspace-opens-after-the-lists-turn.md)): the hub's turn lists a
+  workspace (made, a folder added, joined, copied, from a repository; found or moved) and begins its opening, which runs
+  after it, the one who asked answered once it has opened; what is asked of a workspace opening (removed, deleted,
+  found, moved, followed) waits for it outside the turn (`WorkspaceTable.inTurnOnceOpen`, `settled`), a join for all
+  those opening before its turn. Left: settings that open every workspace again still wait in the turn for those
+  opening.*
 
 ## 3. Met while building
 

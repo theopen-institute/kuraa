@@ -14,7 +14,7 @@ import { createPerson, deleteKeys, identityAct, identityUnderApp, personHere, pe
 import { keepVouched, requestKey } from '../src/peers/holder.js';
 import { boxFile, boxKeys, ensureSealKey, newSealKey, readSealKey, sealKeyFile, sealKeys } from '../src/sealing.js';
 import { deviceKeyFile, deviceKeyPair, forgetDeviceKey, keptDeviceKey, KeyNotHere, KeyStoreUnavailable } from '../src/storedKeys.js';
-import { keyJson } from '../src/keys.js';
+import { keyJson } from '../src/base/keys.js';
 
 /** A stand-in for the system's key store: names to secrets; one that fails to answer (locked) while `locked`. */
 function fakeStore() {

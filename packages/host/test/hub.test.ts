@@ -9,7 +9,7 @@ import { basename, dirname, join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { pastVersionsFetched } from '../src/letGo.js';
+import { pastVersionsFetched } from '../src/peers/letGo.js';
 import { connectHeadless } from '@kuraa-writer/session-prosemirror/testing';
 import { DeviceBudget } from '../src/budget.js';
 import { EMPTY_TOKEN, Hub, OWNER_OFF, SettingsStore, slugOf, startHost, startHub, withFormats, type RunningHost, type RunningHub } from './kuraa-host.js';
@@ -218,7 +218,7 @@ describe('a hub', () => {
 
   it('has the formats its program gives it, none of its own: Kuraa’s, with what their manifests acknowledge (0634)', async () => {
     const root = temp('kuraa-hub-formats-');
-    const names = async (hub: Hub) => (await hub.acknowledgments()).map((a) => a.name);
+    const names = async (hub: Hub) => (await hub.components.acknowledgments()).map((a) => a.name);
     // Given none: no format's service, no format's manifest.
     expect(await names(new Hub({ root }))).toEqual([]);
     // Given Kuraa's, as its programs give them: office's service (LibreOffice) and format-pdf's manifest (PDF.js).
@@ -238,7 +238,7 @@ describe('a hub', () => {
     expect(open.owner).toBe(false);
     expect(open.listing()).toMatchObject({ canAdd: true, canInvite: true, canOpenFolder: false, canChangeSettings: false, ownerOff: OWNER_OFF });
     expect(OWNER_OFF).toContain('open to other computers on the network');
-    for (const refused of [open.settingsView(), open.saveSettings({}), open.folders(null), open.openFolder(root, true)]) {
+    for (const refused of [open.preferences.settingsView(), open.preferences.saveSettings({}), open.places.folders(null), open.places.openFolder(root, true)]) {
       await expect(refused).rejects.toMatchObject({ status: 403, message: OWNER_OFF });
     }
     const own = new Hub({ root, settings });

@@ -5,9 +5,9 @@
 // workspace. Many at once (as many as 0821 asks of deletions made outside the app) are told to the person, once.
 import { copyFile, link, lstat, mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { randomBytes } from './crypto.js';
+import { randomBytes } from './base/crypto.js';
 import { manyGone } from './outside-files.js';
-import { absent } from './files.js';
+import { absent } from './base/files.js';
 
 /** Many files deleted on other devices, put away here, told to the person once (0822). */
 export interface DeletedElsewhere {

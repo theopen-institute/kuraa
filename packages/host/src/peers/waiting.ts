@@ -5,7 +5,7 @@
 // for ever: a day, then it is dropped, saying so.
 import { readFile } from 'node:fs/promises';
 import type { RunRecord } from '@kuraa-writer/run-kit';
-import { writeAtomic } from './base/files.js';
+import { writeAtomic } from '../base/files.js';
 import type { WorkRun } from './work.js';
 
 /** How long a run waits for a device, at most. */

@@ -2,7 +2,7 @@
 // DHT key it listens on for links, and a claim, 0451: a token the server honours once, making whoever asks, as their
 // identity, one of its people). Apart from serverAdd.ts, which talks to the server, so that reading a line loads no
 // network.
-import { randomBytes } from './base/crypto.js';
+import { randomBytes } from '../base/crypto.js';
 import { isHexKey } from './shapes.js';
 import { lineOf, readLine } from './lines.js';
 

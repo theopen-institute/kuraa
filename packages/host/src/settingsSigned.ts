@@ -17,9 +17,9 @@
 import crypto from 'hypercore-crypto';
 import { dirname, join } from 'node:path';
 import { settingEntryText, settingsSignedText } from '@kuraa-writer/kernel/signed';
-import { readIfThere } from './files.js';
-import { writePrivate } from './keys.js';
-import { serialQueue, type SerialQueue } from './serial.js';
+import { readIfThere } from './base/files.js';
+import { writePrivate } from './base/keys.js';
+import { serialQueue, type SerialQueue } from './base/serial.js';
 import { personFile } from './peers/person.js';
 import { credentialSetting, readSealed, readSealedEntries, readServerEntries, readSettingsSigned, serverSetting, type SealedEntry, type SignEntry } from './you.js';
 import { signHex, type SigningKey } from './signer.js';

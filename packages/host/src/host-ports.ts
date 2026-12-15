@@ -12,7 +12,7 @@ import type { HostFeatures } from './features.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import type { Rooms, RoomView } from './peers/rooms.js';
-import type { SerialQueue, Turn } from './serial.js';
+import type { SerialQueue, Turn } from './base/serial.js';
 import type { GitState } from './git-state.js';
 import type { RoomRecord } from './room-records.js';
 import type { MergeGate, MergeOutcome } from './merging.js';

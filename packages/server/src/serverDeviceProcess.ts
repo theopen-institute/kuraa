@@ -441,10 +441,10 @@ class DeviceSide {
     }
     if (!hub) throw new Error('Not started');
     if (m.op === 'workUnderWay') return hub.workUnderWay();
-    if (m.op === 'publishedPage') return hub.publishedPage(m.args[0]);
+    if (m.op === 'publishedPage') return hub.nodes.publishedPage(m.args[0]);
     if (m.op === 'copyFrom') {
       const before = new Set(hub.list().map((x) => x.id));
-      const got = await hub.copyFrom(m.args[0]);
+      const got = await hub.joining.copyFrom(m.args[0]);
       return { id: got.id, added: !before.has(got.id) };
     }
     throw new Error('No such call');
@@ -564,7 +564,7 @@ class DeviceSide {
       if (this.hub && s && vault && seal) {
         try {
           devices = {};
-          for (const [box, key] of await this.hub.hub.sealsOf(s.person)) {
+          for (const [box, key] of await this.hub.hub.nodes.sealsOf(s.person)) {
             if (/^[0-9a-f]{64}$/.test(box) && /^([0-9a-f]{64}|[0-9a-f]{2432})$/.test(key)) devices[box] = sealToKey(key, vault, 'kuraa-server-device-vault');
           }
         } catch (e) {

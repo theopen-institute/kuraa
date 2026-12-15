@@ -7,7 +7,7 @@ import { documentOfFiles, inAppFolder } from '@kuraa-writer/kernel';
 import { KEPT_NAME, ORDER_FILE, companionFolder, documentOf, ownFile, ownerOf, type DataMessage, type DeviceDataShelf, type FeatureSettings, type Json, type PublishedData, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import type { HookBus, HookEvent } from './hook-bus.js';
 import { creditFor } from './committer.js';
-import { HttpError, NotAllowed } from './errors.js';
+import { HttpError, NotAllowed } from './base/errors.js';
 import { featureCacheDir } from './computer-cache.js';
 import { CORE_STORED, asStored, editablePath, featurePath, nameMatches, pathMatches } from './feature-paths.js';
 import { keptInWorkspace, present, readPlain, utf8OrNull } from './feature-disk.js';

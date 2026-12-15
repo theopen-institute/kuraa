@@ -8,9 +8,9 @@ import type { Peers } from './peers/peers.js';
 import { POLICY_TRAILER } from './peers/gate.js';
 import type { Repository } from './repository.js';
 import { signCommitObject } from './signing.js';
-import { isThereAsync } from './files.js';
+import { isThereAsync } from './base/files.js';
 import type { GitState } from './git-state.js';
-import { assertInTurn, type SerialQueue } from './serial.js';
+import { assertInTurn, type SerialQueue } from './base/serial.js';
 import type { Spaces } from './spaces.js';
 import { ownWords, oneLine } from './messages.js';
 

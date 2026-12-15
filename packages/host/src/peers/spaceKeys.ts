@@ -16,8 +16,8 @@
 //   on too (carriable), where X25519 ones go among readers' devices alone.
 import crypto from 'hypercore-crypto';
 import { signedList, spaceEpochText, spaceLockboxText } from '@kuraa-writer/kernel/signed';
-import { hashing } from './base/crypto.js';
-import type { KeyPair } from './base/keys.js';
+import { hashing } from '../base/crypto.js';
+import type { KeyPair } from '../base/keys.js';
 import { makeEpochKey, openBack as openSealedBack, openLockboxWith, sealBack, sealLockbox, signHex, XWING_SEAL, type EpochKey } from '../signer.js';
 
 /** How a lockbox is sealed here: libsodium's sealed box to an X25519 key. */

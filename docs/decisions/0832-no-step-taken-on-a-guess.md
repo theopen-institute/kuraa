@@ -92,7 +92,7 @@ pointed at, then the old let go of**. Steps, the most harmful first, each merged
      it beside its pointer (or alone) finishes it (`repositoryState`). A history separated (`separateRepository`)
      copied in the turn of the host that has the original open, its refs before its objects, under a name of its own,
      the original host's lock left out, put on the disk, and only then named and pointed to.
-4. **libgit2's writes on a Mac's disk itself** (built; its release of libgit2 the owner's to publish). Its `fsync` was
+4. **libgit2's writes on a Mac's disk itself** (built; released with the libgit2 builds `es-git-326e273-kuraa.8`, pinned). Its `fsync` was
    plain `fsync`, which on Apple's systems reaches only the drive's cache, written later and in any order: a power cut
    could leave a ref naming an object that never reached the disk. Node's is `F_FULLFSYNC` (libuv's). Kuraa's changes
    to libgit2 itself are a patch of their own now (`packages/git-native/build/libgit2.patch`, applied to libgit2-sys's

@@ -5,7 +5,7 @@
   },
   "host-kit": {
     "points": {
-      "kuraa.host": "6.3",
+      "kuraa.host": "6.4",
       "kuraa.host.person": "1.0",
       "kuraa.host.credentials": "1.1",
       "kuraa.host.downloads": "1.1",
@@ -18,6 +18,7 @@
       "kuraa.compile-folder": "1.0",
       "kuraa.new-document": "1.0",
       "kuraa.send-back": "1.0",
+      "kuraa.moved-in": "1.0",
       "kuraa.draft-text": "1.0",
       "kuraa.render-links": "1.0",
       "kuraa.outside-links": "1.0",
@@ -134,7 +135,7 @@
   },
   "format-kit": {
     "points": {
-      "kuraa.format": "4.10",
+      "kuraa.format": "4.11",
       "kuraa.block": "1.2"
     },
     "served": {}

@@ -63,7 +63,7 @@ describe('moving to another workspace (0393)', () => {
 
     const r = await call(h, '/hub/api/move', { from: one.id, path: 'Notes/a.md', to: two.id, folder: '' });
     expect(r.status, await r.clone().text()).toBe(200);
-    expect(await r.json()).toEqual({ path: 'a.md', left: ['b.md'], stayed: [] });
+    expect(await r.json()).toEqual({ path: 'a.md', left: ['b.md'], stayed: [], notes: [] });
 
     // There, committed, as it was.
     expect(readFileSync(join(two.path, 'a.md'), 'utf8')).toContain('The text of a.');
@@ -124,7 +124,7 @@ describe('moving to another workspace (0393)', () => {
     const r = await call(h, '/hub/api/move', { from: one.id, paths: ['Drafts/', 'Drafts/one.md', 'Notes/a.md', 'b.md'], to: two.id, folder: '' });
     expect(r.status, await r.clone().text()).toBe(200);
     // a.md linked to Drafts/one.md, but went too: only c.md is left linking to what went.
-    expect(await r.json()).toEqual({ paths: ['Drafts', 'a.md', 'b.md'], left: ['c.md'], stayed: [] });
+    expect(await r.json()).toEqual({ paths: ['Drafts', 'a.md', 'b.md'], left: ['c.md'], stayed: [], notes: [] });
     expect(tracked(two.path).sort()).toEqual(['Drafts/one.md', 'a.md', 'b.md']);
     expect(tracked(one.path)).toEqual(['c.md']);
   });

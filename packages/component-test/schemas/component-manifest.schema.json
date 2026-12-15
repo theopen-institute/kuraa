@@ -184,7 +184,7 @@
       },
       "examples": [
         {
-          "kuraa.host": "6.3"
+          "kuraa.host": "6.4"
         }
       ]
     },
@@ -225,6 +225,7 @@
           "workspace.delete",
           "workspace.live",
           "workspaces.styles",
+          "workspaces.own",
           "workspaces.read",
           "workspaces.edit",
           "you.styles",

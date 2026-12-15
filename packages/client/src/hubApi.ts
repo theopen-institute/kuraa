@@ -146,7 +146,7 @@ export interface YourServerStatus {
 }
 
 /** What a server's owner may set from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'deviceMemory' | 'keepRemovedDays' | 'autoUpdate';
 
 /** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
 export interface YourServerSettings {
@@ -164,6 +164,8 @@ export interface YourServerSettings {
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
   deviceBackups: boolean;
   deviceCredentials: boolean;
+  /** The memory each server device's process may take for its JavaScript, in MiB (0795). */
+  deviceMemory: number;
   keepRemovedDays: number;
   autoUpdate: boolean;
   /** Given on its command line, which wins: not changed from the app. */
@@ -192,6 +194,7 @@ export interface YourServerSettingsChange {
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
   deviceBackups?: boolean;
   deviceCredentials?: boolean;
+  deviceMemory?: number | null;
   keepRemovedDays?: number;
   autoUpdate?: boolean;
 }
@@ -1039,15 +1042,15 @@ export class HubApi extends HostApi {
 
   /**
    * Move a file or folder of one workspace into a folder ('' the top) of another (0393): where it went, the documents
-   * left linking to it, and others' own files beside it that stayed.
+   * left linking to it, others' own files beside it that stayed, and what the components there did as it arrived (0798).
    */
   moveAcross(from: string, path: string, to: string, folder: string) {
-    return this.json<{ path: string; left: string[]; stayed: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, path, to, folder }) });
+    return this.json<{ path: string; left: string[]; stayed: string[]; notes?: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, path, to, folder }) });
   }
 
   /** Several files and folders chosen together (0150) moved so, at once: each checked before any goes. */
   moveAllAcross(from: string, paths: string[], to: string, folder: string) {
-    return this.json<{ paths: string[]; left: string[]; stayed: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, paths, to, folder }) });
+    return this.json<{ paths: string[]; left: string[]; stayed: string[]; notes?: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, paths, to, folder }) });
   }
 
   /**

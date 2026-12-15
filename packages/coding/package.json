@@ -25,7 +25,7 @@
       ]
     },
     "requires": {
-      "kuraa.host": "6.0",
+      "kuraa.host": "6.4",
       "annotations.kinds": "1.0",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
@@ -36,7 +36,8 @@
       "shell.surfaces": "2.0"
     },
     "uses": {
-      "search.properties": "1.0"
+      "search.properties": "1.0",
+      "kuraa.moved-in": "1.0"
     },
     "provides": {
       "coding.codebook": "1.2",
@@ -47,6 +48,7 @@
       "workspace.edit",
       "workspace.move",
       "workspace.delete",
+      "workspaces.own",
       "notify"
     ]
   },

@@ -7,7 +7,7 @@ import { dirname } from 'node:path';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { writeAtomic } from './files.js';
 import { pausedBecause, type GitState } from './git-state.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import type { RoomRecord, RoomTable } from './room-records.js';
 import type { SpaceFile } from './spaces.js';
 import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
@@ -26,7 +26,7 @@ export interface FollowGitPort {
 
 /** Git followed as others move it. */
 export class FollowGit {
-  constructor(private readonly host: Pick<Host, 'serial' | 'log' | 'readGitState' | 'spaces' | 'features' | 'git' | 'flushNow' | 'commitSoon' | 'filesChanged' | 'commitNow' | 'resolvePath' | 'peers' | 'commitPaths' | 'refsChanged'>, private readonly port: FollowGitPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'serial' | 'log' | 'readGitState' | 'spaces' | 'features' | 'git' | 'flushNow' | 'commitSoon' | 'filesChanged' | 'commitNow' | 'resolvePath' | 'peers' | 'commitPaths' | 'refsChanged'>, private readonly port: FollowGitPort) {}
 
   /** The commit the branch checked out was at when last looked at, or told of (undefined: neither yet). */
   tip: string | null | undefined = undefined;

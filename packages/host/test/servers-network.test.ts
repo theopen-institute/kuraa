@@ -12,6 +12,8 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { createPerson, type Person } from '../src/peers/person.js';
+import { backupXwingHere } from '../src/peers/backupXwing.js';
+import { backupNamed } from '../src/peers/backupKey.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { MIN_PROTOCOL, PROTOCOL } from '../src/peers/link.js';
 import { decodeLink, withoutSecret } from '../src/peers/invite.js';
@@ -263,7 +265,8 @@ describe('a server in a workspace (0099)', () => {
 
   it('in a sealed workspace, reads no space: lets go of those it held, and carries their readers’ sealed packs between readers never online at once (0073, step 4)', async () => {
     const { a, dirS, s } = await withServer();
-    const bo = await person('Bo');
+    const boFile = join(tmp('person'), 'person.json');
+    const bo = await createPerson('Bo', boFile);
     const boKey = crypto.keyPair();
     const cy = await person('Cy');
     const cyKey = crypto.keyPair();
@@ -271,6 +274,9 @@ describe('a server in a workspace (0099)', () => {
     const dirC = await join_(await a.host.peers!.inviteLink({ hours: 24, once: true }), cy, cyKey, 'cee');
     const b = await start(dirB, bo, boKey);
     const c = await start(dirC, cy, cyKey);
+    // Bo's backup key's X-Wing half, named as his identity was made (0806, step 4), said by his device. (A test's hosts
+    // keep their keys apart from the identity's file it made, where the app keeps them beside it and says it itself.)
+    await b.host.peers!.node.identity.backupXwingNamed((await backupXwingHere(bo.id, backupNamed(bo.events), boFile))!);
     await until(async () => (await b.host.peers!.people()).people.length === 3, 20_000, 'all three in, on Bo’s device');
     // Bo's plan, for himself and Cy: before the workspace is sealed, the server holds it, as every space (0110).
     expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nOn Friday.\n' }) })).status).toBe(201);
@@ -310,8 +316,8 @@ describe('a server in a workspace (0099)', () => {
       const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
       return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(space, b, s));
     }, 30_000, 'Bo’s pack log carried whole by the server, and its keys');
-    // Bo's backup key named its X-Wing half as his identity was made (0806, step 4): what is sealed for his backup is
-    // sealed to it, and carried by the server, so a recovery with nothing else opens the space from there.
+    // What is sealed for Bo's backup is sealed to its X-Wing half (0806), and carried by the server, so a recovery with
+    // nothing else opens the space from there.
     await until(async () => {
       const x = (await b.host.peers!.node.identity.sealing()).people.get(bo.id)?.backupXwing;
       return !!x && (await s.host.peers!.node.spaceKeys.records(space)).some((r) => r.kind === 'lockbox' && r.for === lockboxFor(x));

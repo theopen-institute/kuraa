@@ -222,8 +222,8 @@ export interface HostGit {
   readonly gate: MergeGate;
   readonly backups: Backups | null;
   merge(x: string, y: string, space?: string | null): Promise<MergeOutcome>;
-  integrate(ref: string): Promise<MergeOutcome>;
-  bringBranch(branch: string, ref: string): Promise<MergeOutcome>;
+  integrate(turn: Turn, ref: string): Promise<MergeOutcome>;
+  bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome>;
   bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome>;
   carrySpaces(from: string, to: string, isFolder: boolean): Promise<void>;
   refreshName(): Promise<string | null>;

@@ -58,7 +58,7 @@ async function setUp(files: number) {
     git(clone, 'add', '-A');
     git(clone, 'commit', '-q', '-m', 'From Bo');
     git(dir, 'fetch', '-q', clone, '+HEAD:refs/remotes/bo/main');
-    await h.host.serial(() => h.host.bringBranch('main', 'refs/remotes/bo/main'));
+    await h.host.serial((turn) => h.host.bringBranch(turn, 'main', 'refs/remotes/bo/main'));
   };
   return { dir, h, trashed, fromBo };
 }

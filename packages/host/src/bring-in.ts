@@ -8,6 +8,7 @@ import { readNoFollow, TREE_READ_MOST } from './files.js';
 import type { MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import type { Repository } from './repository.js';
+import type { Turn } from './serial.js';
 
 /**
  * Bring a commit into a branch that is not checked out, by its ref alone: the branch made at it where this repository
@@ -46,9 +47,9 @@ export interface InTheWayHost {
  * brings change too (0136). The rest are left as they are: nothing that comes touches them. An edit made outside the app
  * is so never written over (0037): it is committed as it is, and what comes is merged with it. Each file is given to
  * `first` before it is committed (Kuraa's host: its room, where one is open, takes it in first). `told`: the pages need
- * not be told of the commits. Call inside serial().
+ * not be told of the commits.
  */
-export async function commitInTheWay(host: InTheWayHost, head: string, theirs: string, o: { first?: (path: string) => Promise<void>; told?: boolean } = {}): Promise<void> {
+export async function commitInTheWay(_turn: Turn, host: InTheWayHost, head: string, theirs: string, o: { first?: (path: string) => Promise<void>; told?: boolean } = {}): Promise<void> {
   // What comes changes, since the two last met; where they never did, wherever they differ.
   const met = await host.git.mergeBase(head, theirs);
   const touched = new Set((await host.git.changes(met ?? head, theirs).catch(() => [])).map((c) => c.path));

@@ -48,7 +48,7 @@ export interface SyncHost {
   notKept(path: string): Promise<{ commit: string; merge: string }[]>;
 
   /** Bring a device's branch into the working tree (0066: judged by `gate`). */
-  bringBranch(branch: string, ref: string): Promise<MergeOutcome>;
+  bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome>;
   /** Bring a device's work in a space into this one's. */
   bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome>;
   /** Let go of every space held, their files and refs (`also`: other prefixes of theirs): a carrier's (0073, step 4). */

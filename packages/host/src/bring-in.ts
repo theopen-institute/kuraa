@@ -37,7 +37,7 @@ export interface InTheWayHost {
   typeFor(path: string): DocumentType | undefined;
   textAt(rev: string, path: string): Promise<string | null>;
   refFor(path: string): string;
-  commitPaths(paths: string[], message: string, coAuthors: [], extra: string[], o: { told?: boolean }): Promise<string | null>;
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors: [], extra: string[], o: { told?: boolean }): Promise<string | null>;
   log(msg: string): void;
 }
 
@@ -49,7 +49,7 @@ export interface InTheWayHost {
  * `first` before it is committed (Kuraa's host: its room, where one is open, takes it in first). `told`: the pages need
  * not be told of the commits.
  */
-export async function commitInTheWay(_turn: Turn, host: InTheWayHost, head: string, theirs: string, o: { first?: (path: string) => Promise<void>; told?: boolean } = {}): Promise<void> {
+export async function commitInTheWay(turn: Turn, host: InTheWayHost, head: string, theirs: string, o: { first?: (path: string) => Promise<void>; told?: boolean } = {}): Promise<void> {
   // What comes changes, since the two last met; where they never did, wherever they differ.
   const met = await host.git.mergeBase(head, theirs);
   const touched = new Set((await host.git.changes(met ?? head, theirs).catch(() => [])).map((c) => c.path));
@@ -74,6 +74,6 @@ export async function commitInTheWay(_turn: Turn, host: InTheWayHost, head: stri
     const text = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
     const was = await host.textAt(host.refFor(path), path);
     const message = text !== null ? describeEdit(host.typeFor(path), path, was, text, []) : `${was === null ? 'Create' : 'Edit'} ${path.slice(path.lastIndexOf('/') + 1)}`;
-    if (await host.commitPaths([path], message, [], [], { told: o.told })) host.log(`${path} was changed here and in no commit: committed before the work that changes it too comes in`);
+    if (await host.commitPaths(turn, [path], message, [], [], { told: o.told })) host.log(`${path} was changed here and in no commit: committed before the work that changes it too comes in`);
   }
 }

@@ -94,7 +94,7 @@ export async function writeFileFields(host: FieldsHost, path: string, text: stri
   if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not change ${path}`);
 
   if (at.place === 'properties') {
-    return host.serial(async () => {
+    return host.serial(async (turn) => {
       await host.requireWritable();
       const before = new Uint8Array(await readFile(abs));
       let after: Uint8Array;
@@ -106,8 +106,8 @@ export async function writeFileFields(host: FieldsHost, path: string, text: stri
       if (Buffer.from(after).equals(Buffer.from(before))) return false;
       await writeAtomic(abs, Buffer.from(after));
       const space = host.spaceOf(path);
-      if (space) await host.commitIntoSpace(space, [path], message, creditFor(by));
-      else await host.commitPaths([path], message, creditFor(by));
+      if (space) await host.commitIntoSpace(turn, space, [path], message, creditFor(by));
+      else await host.commitPaths(turn, [path], message, creditFor(by));
       return true;
     });
   }

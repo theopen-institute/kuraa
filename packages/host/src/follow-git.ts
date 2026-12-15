@@ -64,7 +64,7 @@ export class FollowGit {
    * workspace, and when saving starts again there or another branch is checked out; not while saving is paused, nor
    * where this host's person may not change the file. One commit of its own, the same bytes from any device.
    */
-  async ensureFormat(_turn: Turn): Promise<void> {
+  async ensureFormat(turn: Turn): Promise<void> {
     if (pausedBecause(this.gitState)) return;
     // Not in a copy whose history has not come yet (0757: a server device's of a sealed workspace, from the sealed
     // packs): a commit of its own would be a root apart from the workspace's, merged with it as it comes. The history
@@ -87,7 +87,7 @@ export class FollowGit {
     try {
       await mkdir(dirname(this.host.resolvePath(FORMAT_FILE)), { recursive: true });
       await writeAtomic(this.host.resolvePath(FORMAT_FILE), formatText([...has, ...want], was));
-      await this.host.commitPaths([FORMAT_FILE], `Say what a Kuraa must know to change this workspace: ${want.filter((n) => !has.includes(n)).join(', ')}`);
+      await this.host.commitPaths(turn, [FORMAT_FILE], `Say what a Kuraa must know to change this workspace: ${want.filter((n) => !has.includes(n)).join(', ')}`);
     } catch (e) {
       this.host.log(`could not write ${FORMAT_FILE}: ${(e as Error).message}`);
     }

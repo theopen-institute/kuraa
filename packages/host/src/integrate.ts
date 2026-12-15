@@ -303,6 +303,6 @@ export class Integrator {
     // The folders they left, where now empty (git keeps no folders: nothing to commit).
     for (const dir of new Set(moves.map(([from]) => dirname(this.host.resolvePath(from))))) await rmdir(dir).catch(() => undefined);
     const { changed: rewritten } = await this.host.rewriteReferences(turn, moves);
-    await this.host.commitPaths([...moves.flat(), ...rewritten], moves.length === 1 ? `Move ${moves[0]![0]} with its document` : `Move ${moves.length} files with their documents`);
+    await this.host.commitPaths(turn, [...moves.flat(), ...rewritten], moves.length === 1 ? `Move ${moves[0]![0]} with its document` : `Move ${moves.length} files with their documents`);
   }
 }

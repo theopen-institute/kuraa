@@ -170,7 +170,7 @@ export class OutsideMoves {
     const refs = await this.host.rewriteReferences(turn, pairs, mayChange);
     for (const p of refs.left) this.host.log(`${p} still points to where a file moved outside the app was: it is not this person's to change`);
     const paths = [...new Set([...pairs.flat(), ...moves.flatMap((m) => m.files), ...refs.changed])];
-    const commit = await this.host.commitPaths(paths, message(moves), [], pairs.map(([a, b]) => movedTrailer(a, b)));
+    const commit = await this.host.commitPaths(turn, paths, message(moves), [], pairs.map(([a, b]) => movedTrailer(a, b)));
     if (commit) this.host.log(`committed a move made outside the app: ${message(moves)}`);
     return async () => {
       for (const m of moves) {

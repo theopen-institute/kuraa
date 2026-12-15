@@ -56,7 +56,7 @@ import { hashing, randomBytes } from './base/crypto.js';
 import { writePrivate, type KeyPair } from './base/keys.js';
 import type { Repository } from '../repository.js';
 import { serialQueue } from './base/serial.js';
-import { SPACES } from '../spaces.js';
+import { SPACES } from './base/spaceRefs.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { CHANNEL_NAME, dataRefs } from './data.js';

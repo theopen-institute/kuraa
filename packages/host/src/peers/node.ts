@@ -12,7 +12,7 @@
 import { join } from 'node:path';
 import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
-import { SPACES } from '../spaces.js';
+import { SPACES } from './base/spaceRefs.js';
 import { isHidden } from './packs.js';
 import type { DeviceFor, Person } from './person.js';
 import type { SecretPair } from './base/keys.js';

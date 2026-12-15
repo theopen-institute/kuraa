@@ -265,7 +265,8 @@ export class HubNodes {
    * 'revoked', no longer its person's in one (keyRevoked); else 'left out', its person's identity no longer keeping it in
    * one (0709: moved off a server or recovered, a rotation or move that does not list it, kel.ts: vouchCounts, before any
    * device of theirs revoked it; never while their identity is in dispute, droppedKeys); null, none of these. Each
-   * workspace asked once for them all (0831 R3), not once for each key, and what it says kept to its records' count.
+   * workspace asked once for them all (0831 R3), not once for each key, and what it says kept to its records' count. One
+   * that cannot be asked is said in the log and passed over: the rest are asked all the same.
    */
   async keysEnded(asked: readonly { person: string; key: string }[]): Promise<('dropped' | 'revoked' | 'left out' | null)[]> {
     const dropped = new Set<string>();
@@ -275,11 +276,15 @@ export class HubNodes {
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
       if (!node || !asked.length) continue;
-      const policy = await node.identity.policy();
-      for (const a of asked) if (policy.out.keys.has(a.key)) dropped.add(a.key);
-      const cut = await node.identity.cutKeys().catch(() => new Map());
-      for (const a of asked) if (cut.has(a.key)) revoked.add(a.key);
-      for (const person of persons) for (const key of await node.identity.droppedKeys(person).catch(() => [] as string[])) leftOut.add(`${person}\0${key}`);
+      try {
+        const policy = await node.identity.policy();
+        for (const a of asked) if (policy.out.keys.has(a.key)) dropped.add(a.key);
+        const cut = await node.identity.cutKeys().catch(() => new Map());
+        for (const a of asked) if (cut.has(a.key)) revoked.add(a.key);
+        for (const person of persons) for (const key of await node.identity.droppedKeys(person).catch(() => [] as string[])) leftOut.add(`${person}\0${key}`);
+      } catch (err) {
+        this.p.log(`[${e.id}] not asked whether server devices' keys still sign for their persons: ${(err as Error).message}`);
+      }
     }
     return asked.map((a) => (dropped.has(a.key) ? 'dropped' : revoked.has(a.key) ? 'revoked' : leftOut.has(`${a.person}\0${a.key}`) ? 'left out' : null));
   }

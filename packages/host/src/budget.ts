@@ -56,4 +56,4 @@ export class DeviceBudget {
 }
 
 /** The core's paces, and something done on a clock paced by them (paces.ts: what the sync core reads without the budget). */
-export { paced, SAVING_BATTERY, type Paced } from './paces.js';
+export { paced, SAVING_BATTERY, type Paced } from './base/paces.js';

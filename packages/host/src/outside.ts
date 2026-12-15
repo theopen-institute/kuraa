@@ -6,7 +6,7 @@ import { mergeLines, type DocumentType, type MergeSide } from '@kuraa-writer/ker
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { encodeDoc, roomContent } from '@kuraa-writer/session-prosemirror/server';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
-import { exists, isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './files.js';
+import { exists, isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './base/files.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
 import type { HostPorts } from './host-ports.js';

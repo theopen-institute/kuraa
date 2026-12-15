@@ -8,14 +8,14 @@ import { cp, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promise
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import type { Platform } from '@kuraa-writer/platform-kit';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
 import { dropPointer, followMove, moveHistoryHome, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import { cloudService } from './cloud.js';
 import type { PersonKeys } from './peers/person.js';
 import type { PeerOptions } from './peers/peers.js';
-import type { SerialQueue } from './serial.js';
+import type { SerialQueue } from './base/serial.js';
 import type { HubNodes } from './hub-nodes.js';
 import type { WorkspaceTable } from './hub-workspaces.js';
 import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';
@@ -306,7 +306,10 @@ export class HubFolders {
     const name = (await readWorkspaceName(dir)) ?? basename(dir);
     if (!as) throw Object.assign(new HttpError(409, `${dir} is a copy of ${state.of}, on the same history`), { copied: { kind: 'duplicate', name, of: state.of, path: dir } });
     if (as !== 'own') throw new HttpError(409, 'A duplicate of a folder on this computer opens as a workspace of your own');
-    const to = await separateRepository(dir, this.p.repositories);
+    // Copied in the turn of the host that has the original open, if one does (0832): nothing of it moved meanwhile.
+    const original = this.p.table.entries().find((e) => sameFolder(e.dir, state.of));
+    const host = original ? this.p.table.hostOf(original.id)?.host : undefined;
+    const to = await separateRepository(dir, this.p.repositories, host ? (copy) => host.serial(() => copy()) : undefined);
     await makeCopyOurs(dir, 'own');
     this.p.log(`${dir}: a duplicate of ${state.of}, given a history of its own (${to}) and opened as a workspace of your own`);
     return null;

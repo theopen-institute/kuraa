@@ -1,4 +1,4 @@
-// Files and names that work on every computer a workspace goes to, Windows too. In the sync core's leaf (peers/base,
+// Files and names that work on every computer a workspace goes to, Windows too. In the sync core's leaf (src/base,
 // 0792 R2).
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from './crypto.js';

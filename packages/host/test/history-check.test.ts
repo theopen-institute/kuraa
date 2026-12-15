@@ -3,7 +3,7 @@
 // bytes), a damaged one taken out first; and where no whole copy can be asked, what is wrong is said and kept.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
@@ -76,6 +76,31 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
     // A week from now, in full again.
     expect(await fullDue(h.git)).toBe(false);
     expect(await fullDue(h.git, Date.now() + 8 * 24 * 60 * 60_000)).toBe(true);
+  });
+
+  it('takes no damaged file out for bytes a whole copy sends that are not what its id says (0832)', async () => {
+    const w = workspace();
+    chmodSync(w.object, 0o644);
+    writeFileSync(w.object, Buffer.from('not a git object at all'));
+    const { h, logs } = host(w.dir, new Map([[w.blob, Buffer.from('# Chapter\n\nSomething else.\n')]]));
+    expect(await checkHistory(h, { full: true })).toMatchObject({ mended: 0 });
+    // Left as it was, to be mended from a copy that is the file.
+    expect(existsSync(w.object)).toBe(true);
+    expect(logs.some((l) => l.includes(`bytes that are not ${w.blob}`))).toBe(true);
+  });
+
+  it('writes a copy kept from a mending cut short, before anything is asked of a whole copy (0832)', async () => {
+    const w = workspace();
+    // Stopped after the damaged file was taken out, before its copy was written: the copy kept beside the history.
+    rmSync(w.object);
+    const mending = join(w.dir, '.git', 'kuraa', 'mending');
+    mkdirSync(mending, { recursive: true });
+    writeFileSync(join(mending, w.blob), w.bytes);
+    const { h, asked } = host(w.dir, null);
+    expect(await checkHistory(h, { full: true })).toMatchObject({ mended: 1, problem: null });
+    expect(asked).toEqual([]);
+    expect(git(w.dir, 'cat-file', '-p', w.blob)).toContain('The tide was out.');
+    expect(readdirSync(mending)).toEqual([]);
   });
 
   it('says what it could not mend, where no whole copy can be asked', async () => {

@@ -48,7 +48,7 @@
 // sync's changes are passed on as a sync's, judged as from the device passing
 // them on. Who edited is credited as the devices' records say, not as a message
 // says; and a device sets where people are (awareness) only for those it brought.
-import { hashing, randomBytes } from './base/crypto.js';
+import { hashing, randomBytes } from '../base/crypto.js';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { covers, type PresenceUser, type Relay } from '@kuraa-writer/session/server';

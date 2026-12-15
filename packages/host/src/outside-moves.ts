@@ -8,11 +8,11 @@ import { lstat, mkdir, rmdir } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { documentOfFiles, filesFolderOf } from '@kuraa-writer/kernel';
 import { lexists } from './file-moves.js';
-import { readNoFollow, renameOver, TREE_READ_MOST, unportablePath } from './files.js';
+import { readNoFollow, renameOver, TREE_READ_MOST, unportablePath } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { movedTrailer } from './merging.js';
 import { followOrders, ordersAfterRename } from './order.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 
 /** A file changed outside the app, as the sweep found it (outside-files.ts). */
 export interface Changed {

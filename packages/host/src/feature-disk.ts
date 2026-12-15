@@ -6,7 +6,7 @@ import { lstat, mkdir, open, rm } from 'node:fs/promises';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join } from 'node:path';
 import { KEPT_NAME, type Json, type Kept } from '@kuraa-writer/host-kit';
-import { readIfThere, writeAtomic } from './files.js';
+import { readIfThere, writeAtomic } from './base/files.js';
 
 /** A file's text, if it is a plain file (never through a link) holding UTF-8; else null. */
 export async function readPlain(abs: string, maxBytes = Infinity): Promise<string | null> {

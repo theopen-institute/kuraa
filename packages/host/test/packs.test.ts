@@ -17,7 +17,7 @@ import { checkReached, commitProblem, gitmodulesProblem, treeProblem } from '../
 import { fetchPack, frame, isHidden, Reader, refNameOk, servePack } from '../src/peers/packs.js';
 import { rm } from 'node:fs/promises';
 import { whenLetGo } from '../src/heldFiles.js';
-import { challengesFor, letGoFile, letGoListFor, proofOf, type WholeCopies } from '../src/letGo.js';
+import { challengesFor, letGoFile, letGoListFor, proofOf, type WholeCopies } from '../src/peers/letGo.js';
 
 const lg = libgit();
 const dirs: string[] = [];

@@ -10,7 +10,7 @@
 // (0729), so choosing later takes nothing from a link made before. What changes it is here too, for the app (Peers) and the command
 // line (`invite --read-only`) alike: each gives the policy as it stands and how
 // it makes an admin's operation.
-import { NotAllowed } from './base/errors.js';
+import { NotAllowed } from '../base/errors.js';
 import { WORKSPACE, type Policy } from './policy.js';
 import { isGroupName, type PolicyOp } from './policyOps.js';
 

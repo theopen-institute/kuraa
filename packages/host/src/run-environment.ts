@@ -8,7 +8,7 @@
 // .kuraa/run.json, for what its engines need (an image, packages) and for more
 // access (writing the workspace, the network); it gets more access only where
 // the operator allows it. If the environment is unavailable, nothing runs.
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { lstat, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -20,7 +20,7 @@ import {
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { RoomMessage } from '@kuraa-writer/session/server';
 import { runsMessage } from './run-messages.js';
-import { absent } from './files.js';
+import { absent } from './base/files.js';
 import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import type { RunProviders } from './run-providers.js';
 import type { OfferedFor } from './peers/offers.js';

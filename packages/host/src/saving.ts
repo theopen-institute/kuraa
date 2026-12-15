@@ -9,11 +9,11 @@ import { type FeatureView, type Relay, type RoomMessage } from '@kuraa-writer/se
 import type { ParsedDocument } from '@kuraa-writer/kernel';
 import type { Committer } from './committer.js';
 import { withTrailers } from './committer.js';
-import { HttpError } from './errors.js';
-import { exists, isFolder, readNoFollow, writeAtomic, writeAtomicOver } from './files.js';
+import { HttpError } from './base/errors.js';
+import { exists, isFolder, readNoFollow, writeAtomic, writeAtomicOver } from './base/files.js';
 import { blobId } from './git.js';
 import { pausedBecause, type GitState } from './git-state.js';
-import { assertInTurn } from './serial.js';
+import { assertInTurn } from './base/serial.js';
 import { FOLDER_AWAY } from './workspace-folder.js';
 import type { HostPorts } from './host-ports.js';
 import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';

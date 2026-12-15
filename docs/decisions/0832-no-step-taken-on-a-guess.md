@@ -6,7 +6,7 @@ changes: [0099, 0783, 0809]
 # 0832 · No step taken on a guess
 
 **Status: asked for by the owner (2026-12-15), after an audit of the code itself for data integrity (not of the
-records). Built: steps 1 and 2.**
+records). Built: steps 1, 2 and 3.**
 The audit found Kuraa careful where it was looked at before: files written whole, every branch moved only from where it
 was, what other devices send checked before a ref names it, housekeeping taking nothing away until a new pack holds it,
 merges that never drop a side, deletions put away. What it found left were places that take a step that loses or undoes
@@ -67,15 +67,31 @@ pointed at, then the old let go of**. Steps, the most harmful first, each merged
    said done with the keys left). A lint rule (`kuraa/read-not-absent`) refuses, in the host's and the server's code, a
    `readFile`, `readdir`, `stat` or `lstat` whose `catch` (or `then`'s second function) does not look at the error; where
    nothing is lost by it (a cache, what is only shown, a check that refuses), the line says why: 173 of them now.
-3. **The new on the disk before it is pointed at.**
-   - A space brought in (`bringSpace`) and spaces laid out after a fetch (`layOutSpaces`): its files written, then its
-     ref moved.
-   - History mended (`history-check.ts`): the copy's bytes checked against their id, and the damaged version read again
-     in the turn, before it is dropped.
-   - Integrating: edits written but not committed kept (journal or kept edits) before HEAD's text is put back.
-   - A file renamed or deleted whose room is not open: its kept edits read and written beside it, not discarded.
-   - A history brought back into its folder (`bringRepositoryIn`): the pointer let go of last; a history separated
-     (`separateRepository`) copied in the original's turn, refs before objects, and synced before it is pointed at.
+3. **The new on the disk before it is pointed at** (built).
+   - A space brought in (`bringSpace`): its files written (and those it deletes put away), then its ref moved. A stop
+     between leaves files its ref does not have yet, committed as edits made here and merged with what comes again (the
+     same, so nothing); before, its ref ahead of files with the old bytes, which the next sweep committed as edits made
+     here, undoing what came.
+   - The spaces' files laid out for a branch switched (`switchSpaces`): read for the new branch, a mark left
+     (`kuraa/spaces-laying-out.json`, the branches its files may be of), the files written and taken away, and only
+     then the spaces said laid out for it and the mark taken away (kept where a file could not be written or taken
+     away). A start that finds the mark finishes the switch for the branch checked out, where a file as any branch of
+     the mark has it is the switch's, never an edit made here committed onto the old branch; what a switch cut short
+     wrote that neither branch has is taken away only as it wrote it.
+   - History mended (`history-check.ts`): a whole copy's bytes taken only where they are what their id says; in the
+     turn, only what is still not to be read mended; a damaged one's copy written beside the history
+     (`kuraa/mending/<id>`) before it is taken out, and let go of once the history has it. A check finds a copy kept
+     from a mending cut short and writes it first.
+   - Integrating: a room's edits written and not committed, kept for the next start (as `saveUnsaved` keeps them)
+     before its file is put back as committed; where they cannot be kept, nothing comes in now.
+   - A file renamed or deleted whose room is not open: edits kept for it by a host before written beside it (where it
+     goes, or where it was: `name.unsaved.md`, in its space where it is in one), not let go of with it; those this
+     device no longer reads as kept left in the room cache (`dropRoom`).
+   - A history brought back into its folder (`bringRepositoryIn`): moved in whole under a name of its own
+     (`.git.kuraa-bringing-in`), then the pointer let go of and the history named `.git`; a look at the folder that finds
+     it beside its pointer (or alone) finishes it (`repositoryState`). A history separated (`separateRepository`)
+     copied in the turn of the host that has the original open, its refs before its objects, under a name of its own,
+     the original host's lock left out, put on the disk, and only then named and pointed to.
 4. **libgit2's writes on a Mac's disk itself.** Its `fsync` is plain `fsync`, which on macOS reaches only the drive's
    cache, in any order; Node's is `F_FULLFSYNC`. The libgit2 Kuraa builds calls `F_FULLFSYNC` on Apple's systems (the
    build changes libgit2-sys's source already), pinned anew; housekeeping's `durable` through Node. `files.ts`'s word that

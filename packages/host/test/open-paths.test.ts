@@ -89,6 +89,13 @@ describe('open paths', () => {
     for (const p of ['/.env', '/../secret.js', '/%2e%2e/secret.js', '/assets/..%2F..%2Fsecret.js', '/assets/%2E%2E/%2E%2E/secret.js', '/assets\\..\\..\\secret.js', '/assets/', '/some/place', '/hub/api/workspaces', '/api/tree', '/%E0', '/index.html%00']) {
       expect(pageFile(root, p), p).toBe(false);
     }
+    // Under the hub's or a host's API, none is the page's, nor looked for: even where the folder had one there.
+    for (const f of ['hub/api/workspaces', 'api/tree', 'w/abc/api/tree', 'git/info/refs']) {
+      mkdirSync(join(root, f, '..'), { recursive: true });
+      writeFileSync(join(root, f), 'not the page');
+      expect(pageFile(root, `/${f}`), f).toBe(false);
+    }
+    expect(pageFile(root, '/hub%2Fapi%2Fworkspaces')).toBe(false);
     // With no page here, the host's own words at `/` alone.
     expect(pageFile(undefined, '/')).toBe(true);
     expect(pageFile(undefined, '/index.html')).toBe(false);

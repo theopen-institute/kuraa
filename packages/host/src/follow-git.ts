@@ -3,13 +3,13 @@
 // workspace requires of a Kuraa written where this host may write more. And a commit made outside the app on the branch
 // checked out, told of (0613 M2), as one made in it is: to the other devices, the backups, the hub.
 import { mkdir, rm } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
-import { readIfThere, writeAtomic } from './files.js';
+import { readIfThere, setAsideUnreadable, writeAtomic } from './base/files.js';
 import { pausedBecause, type GitState } from './git-state.js';
 import type { HostPorts } from './host-ports.js';
 import type { RoomRecord, RoomTable } from './room-records.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 import type { SpaceFile } from './spaces.js';
 import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
 
@@ -23,6 +23,14 @@ export interface FollowGitPort {
   ensureRecord(path: string): Promise<RoomRecord>;
   /** Commit files of a space as the folder has them onto a branch's history of it (Committer.commitSpaceOn). */
   commitSpaceOn(id: string, branch: string, paths: string[], message: string): Promise<string | null>;
+}
+
+/**
+ * A switch of the spaces' files from one branch to another under way (`kuraa/spaces-laying-out.json`, 0832): the branches
+ * their files may be of, each switch cut short adding its own.
+ */
+interface LayingOut {
+  between: (string | null)[];
 }
 
 /** Git followed as others move it. */
@@ -192,8 +200,11 @@ export class FollowGit {
    * read for the branch checked out all the same, as before 0613.
    */
   async followSpacesLaidOutFor(turn: Turn, laidOut: string | null): Promise<void> {
-    if (laidOut === this.onBranch) return;
-    this.host.log(`the branch checked out changed from ${laidOut} to ${this.onBranch} while the app was not running: the files of spaces follow it`);
+    // Laid out for it, but where a switch was cut short (0832): finished first.
+    const cut = await this.layingOut();
+    if (laidOut === this.onBranch && !cut) return;
+    if (cut) this.host.log(`the files of spaces were being laid out when the app last stopped: finished, for ${this.onBranch}`);
+    else this.host.log(`the branch checked out changed from ${laidOut} to ${this.onBranch} while the app was not running: the files of spaces follow it`);
     try {
       await this.switchSpaces(turn, laidOut, this.onBranch);
     } catch (e) {
@@ -211,14 +222,24 @@ export class FollowGit {
    * the new one (0613 H2). A file of a space changed here and in no commit of it is first committed onto the branch it
    * was changed on, as that branch's rooms are (branchMoved), which commit their own files themselves. Returns what those
    * rooms keep beside them (0082), which they commit from the folder: laid out after (layOutSpaces).
+   *
+   * The files written before the spaces are said to be laid out for `to` (0832), a mark kept meanwhile
+   * (`kuraa/spaces-laying-out.json`): a switch cut short is finished at the next start, where a file as either of its
+   * branches has it is the switch's own, never an edit made here, committed onto a branch it was not changed on.
    */
   private async switchSpaces(turn: Turn, from: string | null, to: string | null): Promise<Set<string>> {
     const spaces = this.host.spaces;
+    const cut = await this.layingOut();
     if (!spaces.ids().length) {
       await spaces.refresh(to);
+      if (cut) await this.laidOut();
       return new Set();
     }
     const before = (await spaces.filesAt(from)).files;
+    // The files of the branches a switch cut short went between: each file as one of them has it (or not there, where
+    // one has it not) is that switch's, not changed here.
+    const halfway = await Promise.all((cut?.between ?? []).map(async (b) => (await spaces.filesAt(b)).files));
+    const theSwitchs = (p: string, hash: string | null) => halfway.some((files) => (files.get(p)?.oid ?? null) === hash);
     // What git put in the folder for the workspace's own now: its, never a space's to commit, write over or take away.
     const own = new Set((await this.host.git.list('HEAD', { recursive: true, mayFail: true })).map((e) => e.path));
     // The old branch's rooms commit their files from their text, and what they keep beside them from the folder.
@@ -234,7 +255,7 @@ export class FollowGit {
     const changed = new Map<string, string[]>();
     was.forEach((p, i) => {
       const f = before.get(p)!;
-      if (hashes[i] !== f.oid) changed.set(f.space, [...(changed.get(f.space) ?? []), p]);
+      if (hashes[i] !== f.oid && !theSwitchs(p, hashes[i] ?? null)) changed.set(f.space, [...(changed.get(f.space) ?? []), p]);
     });
     const carried = new Set<string>();
     for (const [id, paths] of changed) {
@@ -248,27 +269,79 @@ export class FollowGit {
         this.host.log(`could not commit ${paths.join(', ')} onto ${from} before following the switch to ${to}: ${(e as Error).message}`);
       }
     }
-    const after = await spaces.refresh(to);
-    await this.layOutSpaces(turn, after, new Set([...carried, ...keptByRooms]), null);
-    // Taken away: what the spaces have for the old branch and not for the new one, nor the workspace's own there.
-    for (const p of before.keys()) {
+    // What the spaces have for the new branch, read after what was changed here is committed onto the old (a space with
+    // no branch of that name is read from its `main`); marked as being laid out, then written, then said laid out.
+    const after = (await spaces.filesAt(to)).files;
+    await this.markLayingOut([from, to], cut);
+    let whole = await this.layOutSpaces(turn, after, new Set([...carried, ...keptByRooms]), null);
+    // Taken away: what the spaces have for the old branch and not for the new one, nor the workspace's own there; and of
+    // a switch cut short, what it wrote that neither has, as it wrote it.
+    const leftOver = halfway.flatMap((files) => [...files.keys()].filter((p) => !before.has(p)));
+    const leftHashes = new Map((await this.host.git.hashFiles(leftOver)).map((h, i) => [leftOver[i]!, h ?? null]));
+    for (const p of new Set([...before.keys(), ...leftOver])) {
       if (after.has(p) || own.has(p) || carried.has(p) || keptByRooms.has(p)) continue;
+      if (!before.has(p) && !theSwitchs(p, leftHashes.get(p) ?? null)) continue;
       try {
         await rm(this.host.resolvePath(p, { link: 'self' }), { force: true });
       } catch (e) {
+        whole = false;
         this.host.log(`could not take ${p} away, which its space has not on ${to}: ${(e as Error).message}`);
       }
     }
+    await spaces.refresh(to);
+    // Its mark kept where a file could not be written or taken away: the switch is finished at the next start.
+    if (whole) await this.laidOut();
     return keptByRooms;
+  }
+
+  /** Whether a switch of the spaces' files was cut short (or is under way), to be finished. */
+  async switchCutShort(): Promise<boolean> {
+    return (await this.layingOut()) !== null;
+  }
+
+  /** Where the spaces' files are said to be being laid out from one branch to another (0832). */
+  private async layingOutFile(): Promise<string> {
+    return join(await this.host.git.gitDir(), 'kuraa', 'spaces-laying-out.json');
+  }
+
+  /**
+   * A switch of the spaces' files under way, or cut short (null: none). One that cannot be read is thrown (0832); one
+   * that is not as written is set aside and taken for none (the switch is followed as before 0832).
+   */
+  private async layingOut(): Promise<LayingOut | null> {
+    const file = await this.layingOutFile();
+    const text = await readIfThere(file);
+    if (text === null) return null;
+    try {
+      const o = JSON.parse(text) as Partial<LayingOut>;
+      if (!o || !Array.isArray(o.between) || !o.between.every((v) => v === null || typeof v === 'string')) throw new Error('not as written');
+      return { between: o.between };
+    } catch (e) {
+      const aside = await setAsideUnreadable(file);
+      this.host.log(`the note of the spaces' files being laid out could not be read (${(e as Error).message}): set aside as ${aside}`);
+      return null;
+    }
+  }
+
+  /** Marked as being laid out between these branches; and, a switch cut short (`cut`), still between its own too. */
+  private async markLayingOut(branches: (string | null)[], cut: LayingOut | null): Promise<void> {
+    const file = await this.layingOutFile();
+    await mkdir(dirname(file), { recursive: true });
+    await writeAtomic(file, JSON.stringify({ between: [...new Set([...(cut?.between ?? []), ...branches])] } satisfies LayingOut));
+  }
+
+  private async laidOut(): Promise<void> {
+    await rm(await this.layingOutFile(), { force: true });
   }
 
   /**
    * The folder's files of spaces made those of `want` (the spaces' files for the branch checked out: Spaces.filesAt)
    * where its bytes differ, as bringSpace writes them: but those of `skip`; and those of `only` alone, where given.
    */
-  private async layOutSpaces(_turn: Turn, want: Map<string, SpaceFile>, skip: Set<string>, only: Set<string> | null): Promise<void> {
+  private async layOutSpaces(_turn: Turn, want: Map<string, SpaceFile>, skip: Set<string>, only: Set<string> | null): Promise<boolean> {
     const paths = [...want.keys()].filter((p) => !skip.has(p) && (!only || only.has(p)));
     const hashes = await this.host.git.hashFiles(paths);
+    let whole = true;
     for (const [i, p] of paths.entries()) {
       const f = want.get(p)!;
       if (hashes[i] === f.oid) continue;
@@ -277,9 +350,11 @@ export class FollowGit {
         await mkdir(dirname(abs), { recursive: true });
         await writeAtomic(abs, await this.host.git.read(f.oid), { executable: f.executable });
       } catch (e) {
+        whole = false;
         this.host.log(`could not write ${p} as its space has it on the branch checked out: ${(e as Error).message}`);
       }
     }
+    return whole;
   }
 
   /**

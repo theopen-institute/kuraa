@@ -4,8 +4,8 @@
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Relay } from '@kuraa-writer/session/server';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
-import { HttpError } from './errors.js';
-import { exists, spelledOnDisk } from './files.js';
+import { HttpError } from './base/errors.js';
+import { exists, spelledOnDisk } from './base/files.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
 import type { HostPorts } from './host-ports.js';

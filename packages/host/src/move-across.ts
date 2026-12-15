@@ -8,12 +8,12 @@
 // theirs, they stay here. Once there, the workspace it lands in is told what arrived and from where (0798,
 // `kuraa.moved-in`), so that what of a component's own it needs can follow it (coding: the codes its codings name).
 
-import { absent, isThere } from './files.js';
+import { absent, isThere } from './base/files.js';
 import { lstat, readdir, rm, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/feature-kit';
 import { filesFolderOf, isAppPath } from '@kuraa-writer/kernel';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { workspaceKey } from './imports.js';
 import type { HostPorts } from './host-ports.js';
 import { followOrders, ordersAfterDelete } from './order.js';

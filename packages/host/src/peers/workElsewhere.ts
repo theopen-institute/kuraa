@@ -11,7 +11,7 @@ import { Work, type RenderAnswer, type RenderAsk, type WorkRun } from './work.js
 import { WaitingRuns } from './waiting.js';
 import { join } from 'node:path';
 import type { RunRecord } from '@kuraa-writer/run-kit';
-import { paced, SAVING_BATTERY, type Paced } from './base/paces.js';
+import { paced, SAVING_BATTERY, type Paced } from '../base/paces.js';
 
 /** A device that offers some work (0368, Peers.offering): who it is, whether it is connected now, and what it offers. */
 export interface OfferingDevice {

@@ -7,14 +7,14 @@ import type { TypeRegistry } from '@kuraa-writer/kernel';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { bringByRef, commitInTheWay } from './bring-in.js';
 import { needed } from './committer.js';
-import { exists, readText, renameOver, writeAtomic } from './files.js';
+import { exists, readText, renameOver, writeAtomic } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
 import { leads, type RoomRecord, type RoomTable } from './room-records.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 import type { KeptAside } from './incoming-deletions.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 
 /** What bringing work in is given of the host's own: the types it merges by, its rooms, and what it does about them. */
@@ -28,6 +28,8 @@ export interface IntegratorPort {
   showWhatOwnGaveUp(head: string | null, next: string): Promise<void>;
   /** Files another device's work deletes, linked aside before they go, to be put away, never removed outright (0822). */
   keepAside(paths: readonly string[]): Promise<KeptAside | null>;
+  /** A room's edits not in its file kept for the next start (Saving.saveUnsaved). */
+  saveUnsaved(rec: RoomRecord): Promise<void>;
 }
 
 /** Work brought in, and merges made. */
@@ -119,10 +121,13 @@ export class Integrator {
         // written): kept as its state before the file is put back, so they are merged with what comes, not lost (0809).
         if (!rec.session && !rec.state) rec.stateKept(encodeDoc(rec.previous.doc));
         const before = await this.host.textAt('HEAD', rec.path);
+        // And on the disk, before the file that holds them is put back (0832): a stop before they are written again
+        // finds them kept for the room, merged with what came when it opens; never only in the memory of a host gone.
+        // Where they cannot be kept, nothing comes in now: tried again.
+        rec.fileRestored(before ?? '');
+        await this.port.saveUnsaved(rec);
         if (before !== null) await writeAtomic(this.host.resolvePath(rec.path), before);
         else await rm(this.host.resolvePath(rec.path), { force: true });
-        const text = before ?? '';
-        rec.fileRestored(text);
       }
       // What it deletes, linked aside first (0822): put away once the files are updated, never removed outright; as
       // they were where they could not be. A file moved is not deleted (renames).

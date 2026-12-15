@@ -1,7 +1,7 @@
 // Paths in a working tree as git takes them, for whichever git the host asks (the program's or libgit2's): read
 // from the file system alone.
 import { lstatSync, readdirSync } from 'node:fs';
-import { absent, isThere } from './files.js';
+import { absent, isThere } from './base/files.js';
 import { basename, dirname, resolve } from 'node:path';
 
 /**

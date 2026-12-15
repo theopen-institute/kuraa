@@ -5,7 +5,7 @@
 // a commit, its open room committed first, files made byte for byte in the core's own folder, each companion's
 // component asked to send a comment back), so they stay the core's.
 import type { PresenceUser } from '@kuraa-writer/session/server';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { importDocument, importsIn, importStanding, isSourceOf, readImport, sendComments, updateImport, type ImportedHere, type ImportStanding } from './imports.js';
 import { moveAcross, moveAllAcross, type MovedAcross, type MovedAllAcross } from './move-across.js';
 import type { OpenWorkspace, WorkspacesHere } from './workspaces-here.js';

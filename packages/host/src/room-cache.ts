@@ -1,11 +1,11 @@
 // The room cache (in git's folder: kuraa/rooms): what the host keeps of its rooms for when it next starts. Edits not yet
 // written to a file (Unsaved, and as they come: the rooms' journals, 0809), and notes that a room's file was written
 // and not yet committed (markWritten, 0136).
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import { readIfThere, setAsideUnreadable, writeAtomic } from './files.js';
+import { readIfThere, setAsideUnreadable, writeAtomic } from './base/files.js';
 import { blobId } from './git.js';
 import type { RoomRecord } from './room-records.js';
 import { recordsOf, RoomJournal, type JournalHead } from './room-journal.js';

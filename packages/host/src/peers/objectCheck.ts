@@ -154,7 +154,7 @@ export interface ReachedCheck {
  * The ids of these that `repo` lacks or cannot read (0826): read a few at a time, and one at a time where a few
  * together cannot be, so that one damaged file is told from its neighbours.
  */
-async function unreadableOf(repo: Repository, ids: string[]): Promise<string[]> {
+export async function unreadableOf(repo: Pick<Repository, 'readMany' | 'missing'>, ids: string[]): Promise<string[]> {
   const missing = new Set(await missingOf(repo, ids));
   const out = [...missing];
   const here = ids.filter((id) => !missing.has(id));
@@ -176,7 +176,7 @@ async function unreadableOf(repo: Repository, ids: string[]): Promise<string[]> 
 }
 
 /** The ids of these that `repo` lacks, asked a few thousand at a time. */
-async function missingOf(repo: Repository, ids: string[]): Promise<string[]> {
+async function missingOf(repo: Pick<Repository, 'missing'>, ids: string[]): Promise<string[]> {
   const out: string[] = [];
   for (let i = 0; i < ids.length; i += 5000) out.push(...(await repo.missing(ids.slice(i, i + 5000))));
   return out;

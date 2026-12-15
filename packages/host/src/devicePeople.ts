@@ -26,11 +26,11 @@
 // with their settings' store and workspaces: signing in again from another device or with their recovery key uses them
 // again. The revocation of the signing key this device had for them is kept with their name, and said in each workspace
 // once they are back (their identity's word, kept in their `revoked.json`). Forgetting them lets their folder go.
-import { randomBytes } from './crypto.js';
+import { randomBytes } from './base/crypto.js';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { readIfThereSync, writeAtomic } from './files.js';
+import { readIfThereSync, writeAtomic } from './base/files.js';
 import { readPerson } from './peers/person.js';
 import { keepRevoked, revokedFile, type Revoked } from './peers/revoked.js';
 import { readEvent, type KeyEvent } from './peers/kel.js';

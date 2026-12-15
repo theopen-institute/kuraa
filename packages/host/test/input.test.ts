@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { HttpError } from '../src/errors.js';
+import { HttpError } from '../src/base/errors.js';
 import { checked, given, passOver, personOf, query } from '../src/input.js';
 import { startHost, type RunningHost } from './kuraa-host.js';
 

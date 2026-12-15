@@ -1,7 +1,7 @@
-// The workspace's queue (peers/base/serial.ts): one step at a time, in order; and a step asked from inside a step of its
+// The workspace's queue (src/base/serial.ts): one step at a time, in order; and a step asked from inside a step of its
 // own queue said once it has waited behind it long (0831 R2), not refused: most are not waited for.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assertInTurn, serialQueue, STUCK_MS, type SlowStep } from '../src/serial.js';
+import { assertInTurn, serialQueue, STUCK_MS, type SlowStep } from '../src/base/serial.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 

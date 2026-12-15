@@ -31,9 +31,12 @@ export const COMPONENT_FILE = /^\/components\/[^/]+\/[^/]+\/.+$/;
 /** A download's file pages load (downloads.ts, serveDownloadFile). */
 export const DOWNLOAD_FILE = /^\/downloads\/[^/]+\/[^/]+$/;
 
+/** The first names of the paths a host or a hub answers itself (`/w/<id>/…`, `/api/…`, `/git/…`): never the page's files. */
+const API_PART: ReadonlySet<string> = new Set(['w', 'api', 'git']);
+
 /**
  * Whether a path is one of the page's own files: `/` (the page), or a file its folder has, by name; never a dotfile, a
- * name with `..`, `\` or a NUL in it, nor anything outside the folder. Any other path, even one the page's server would
+ * name with `..`, `\` or a NUL in it, nor anything outside the folder, nor under the hub's or a host's API (API_PART). Any other path, even one the page's server would
  * answer with index.html, asks the access code: a route added there is behind it.
  */
 export function pageFile(root: string | undefined, path: string): boolean {
@@ -47,6 +50,9 @@ export function pageFile(root: string | undefined, path: string): boolean {
   }
   const parts = decoded.split('/').slice(1);
   if (parts.some((p) => !p || p.startsWith('.') || p.includes('\\') || p.includes('\0'))) return false;
+  // The hub's API, a workspace's, its git: the page has no file there, so none is looked for on the disk (it was, for
+  // each of their requests: 0831 R8).
+  if (API_PART.has(parts[0]!) || (parts[0] === 'hub' && parts[1] === 'api')) return false;
   const base = resolve(root);
   const file = resolve(base, ...parts);
   return file.startsWith(base + sep) && statSync(file, { throwIfNoEntry: false })?.isFile() === true;

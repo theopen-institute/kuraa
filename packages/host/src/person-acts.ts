@@ -2,7 +2,7 @@
 // workspaces know of them, said through PersonScope (every workspace on a hub, else this one), and what recovering it
 // reaches. Your identity's routes (http.ts), your account's (account-routes.ts) and the hub's person (hub-person.ts)
 // use them.
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import type { PersonHere } from './person-scope.js';
 import type { Recovering } from './recovery.js';
 import { callAccount, forgetAccount, readAccount } from './serverAccount.js';

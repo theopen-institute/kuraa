@@ -6,10 +6,10 @@
 // document's own history, and, for a document in a space, the workspace's own files as they are now (everyone who
 // reads the space reads those): never another space. A publication whose file is no longer in the space it names, or
 // not a document this renders, is not served.
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { writeAtomic } from './files.js';
+import { writeAtomic } from './base/files.js';
 import { WORKSPACE_BIBLIOGRAPHY, isFormerLibraryChoice } from '@kuraa-writer/kernel';
 import type { HostPorts } from './host-ports.js';
 import { hashedPath, type Publication } from './peers/policy.js';

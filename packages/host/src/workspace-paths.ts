@@ -3,7 +3,7 @@
 import { closeSync, constants, fstatSync, lstatSync, openSync, readlinkSync, readSync, realpathSync } from 'node:fs';
 import { open, type FileHandle } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 
 /** The host never follows a symbolic link (docs/decisions/0037-host-safety.md). */
 const linkRefused = (path: string) => `${path} is a link to somewhere else: the app does not open or follow links`;

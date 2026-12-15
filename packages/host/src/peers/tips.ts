@@ -2,7 +2,7 @@
 // still counts of what was signed (its cutoff). The refs are listed by the repository (Repository.refs, one
 // for-each-ref, 0224); this reads them the one way every caller did.
 import type { Repository } from '../repository.js';
-import { SPACES } from './base/spaceRefs.js';
+import { SPACES } from '../base/spaceRefs.js';
 
 /** The commits the branches, and the spaces held, are at: a cutoff's heads (0066), each once, sorted. */
 export async function branchTips(git: Repository): Promise<string[]> {

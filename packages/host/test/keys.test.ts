@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createOnly, keptKey, keyJson } from '../src/keys.js';
+import { createOnly, keptKey, keyJson } from '../src/base/keys.js';
 import { readPair, SIGNING } from '../src/storedKeys.js';
-import { DATA_FORMAT_FILE, markDataFormat, unknownDataFormat } from '../src/newerData.js';
+import { DATA_FORMAT_FILE, markDataFormat, unknownDataFormat } from '../src/base/newerData.js';
 import crypto from 'hypercore-crypto';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'kuraa-keys-'));

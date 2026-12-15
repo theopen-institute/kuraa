@@ -1,5 +1,5 @@
 // Work done one step at a time, in the order asked for. A step that fails fails
-// only its own caller; the next step runs all the same. In the sync core's leaf (peers/base, 0792 R2).
+// only its own caller; the next step runs all the same. In the sync core's leaf (src/base, 0792 R2).
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 /**

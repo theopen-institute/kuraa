@@ -5,7 +5,7 @@
 // told to the devices let in. The history part of a workspace's node (node.ts: PeerNode in three, 0792 R6), which it
 // reaches through HistoryContext.
 import type { Duplex } from 'node:stream';
-import { SPACES } from './base/spaceRefs.js';
+import { SPACES } from '../base/spaceRefs.js';
 import { isHidden } from './packs.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { xwingPublicOf } from '../signerCore.js';

@@ -29,7 +29,7 @@
 // holds up only itself. The list says which are still opening, and a request to
 // one waits for it.
 import type { PublishedPage } from './publications.js';
-import { randomBytes } from './crypto.js';
+import { randomBytes } from './base/crypto.js';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -38,12 +38,12 @@ import type { AddressInfo } from 'node:net';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { CloseOptions, CloseStep, Host, HostOptions } from './host.js';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { repositoryAt } from './repositoryAt.js';
 import { forgetDeviceKey } from './storedKeys.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
-import { keepToOwner, reservedName, writeAtomic } from './files.js';
-import { serialQueue } from './serial.js';
+import { keepToOwner, reservedName, writeAtomic } from './base/files.js';
+import { serialQueue } from './base/serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
 import { redeemed } from './pairing-routes.js';
 import { localUrl, sameToken, send } from './http-core.js';
@@ -104,7 +104,7 @@ import { backupNamed } from './peers/backupKey.js';
 import { readEveryKept } from './credentialed.js';
 import { keyStorePrefix, useKeyStore } from './credentials.js';
 import { errorBody, errorStatus } from './error-kinds.js';
-import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './newerData.js';
+import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './base/newerData.js';
 import { heardNewerData } from './peers/versions.js';
 import { hubRequest, type HubOwn, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';

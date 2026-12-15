@@ -1,11 +1,11 @@
 // The latest output of each chunk, cached per document in .git/kuraa/outputs, never in the document (0024, 0136):
 // Runner's output cache (0831 R10b). Each document's file is changed one change at a time and written whole; another
 // device's publish reads them all (peers/outputs.ts), each read again only once changed.
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
-import { writeAtomic } from './files.js';
+import { writeAtomic } from './base/files.js';
 
 export class RunCache {
   constructor(private readonly o: {

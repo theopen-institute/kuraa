@@ -1,6 +1,6 @@
 export { startHost, joinWorkspace, copyFromDevice, type KeptHost, type RunningHost } from './host-start.js';
 export { Host, DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
-export { HttpError } from './errors.js';
+export { HttpError } from './base/errors.js';
 /** One way to answer a request (0831 R4): a table of routes, answered by dispatch; JSON sent, and read within a limit. */
 export { BODY_MAX, bodyLimit, dispatch, readJson, send, type Asked, type RouteIn } from './http-core.js';
 export { gitVersion, useGit } from './git.js';
@@ -20,7 +20,7 @@ export { loadHostHalf, setHostHalfLoader, type HostHalfLoader } from './host-hal
 export { compareVersions, isVersion } from './peers/versions.js';
 export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa-writer/server, 0099). */
-export { keptKey, writePrivate, type KeyPair, type SecretPair } from './keys.js';
+export { keptKey, writePrivate, type KeyPair, type SecretPair } from './base/keys.js';
 export { boxKeys, keepBoxKeys, keepXwingKeys, newBoxKeys, newXwingKeys, openSealedTo, sealTo, sealToKey, xwingKeys, type BoxKeys } from './boxKey.js';
 export { keepXwingNamed, nameXwing, readXwingStatement, xwingWord, xwingWordHolds, type XwingStatement } from './peers/xwingNamed.js';
 /** A folder's own key store (0709): a server device, its keys sealed by its person's passkeys. */
@@ -30,7 +30,7 @@ export { forgetHeld, signingPair, SIGNING, storedPair } from './storedKeys.js';
 export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './peers/words.js';
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */
 export { StaticFiles } from './static-files.js';
-export { absent, readIfThere, readIfThereSync, setAsideUnreadable, syncTree, writeAtomic } from './files.js';
+export { absent, readIfThere, readIfThereSync, setAsideUnreadable, syncTree, writeAtomic } from './base/files.js';
 export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
 export { JOINING_MARK } from './hub-joins.js';
@@ -83,7 +83,7 @@ export function pairingWords() {
   return import('./peers/pairing.js');
 }
 export type { OfferEnd, PairOffer } from './peers/pairing.js';
-export { sameSecret } from './crypto.js';
+export { sameSecret } from './base/crypto.js';
 
 /** A person's key on this computer: make, read, export, import (peers/person.ts; loaded only when called). */
 export async function personKeys() {

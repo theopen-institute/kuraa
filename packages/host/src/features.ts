@@ -16,7 +16,7 @@
 // - tells features what happened, after it happened (they cannot refuse it);
 // - routes /api/features/<id>/… to them, and lets them write only their own files.
 import { lstat, mkdir, readdir, rm, rmdir } from 'node:fs/promises';
-import { readIfThere, writeAtomic } from './files.js';
+import { readIfThere, writeAtomic } from './base/files.js';
 import { dirname } from 'node:path';
 import { sourceMapOf, type DocumentType, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
 import { HookBus, type HookEvent } from './hook-bus.js';
@@ -34,7 +34,7 @@ import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { creditFor } from './committer.js';
 import type { OtherWorkspacesHere } from './given-here.js';
-import { HttpError, NotAllowed } from './errors.js';
+import { HttpError, NotAllowed } from './base/errors.js';
 import { CORE_POINTS, manifestSchema, scopeProblem, serves } from './manifest-schema.js';
 import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
@@ -47,7 +47,7 @@ import { keptFormatFile, readPlain, utf8OrNull } from './feature-disk.js';
 import { contextFor } from './workspace-context.js';
 import { SLOT_WORDS, entriesOf, isObject, readRaw, readRecorded, type Entry } from './workspace-choices.js';
 import { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {

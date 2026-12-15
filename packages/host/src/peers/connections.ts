@@ -9,7 +9,7 @@ import { networkInterfaces } from 'node:os';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
 import PQueue from 'p-queue';
 import type { SwarmConnection } from 'hyperswarm';
-import type { SecretPair } from './base/keys.js';
+import type { SecretPair } from '../base/keys.js';
 import type { Identity } from './identity.js';
 import type { Hints } from './hints.js';
 import type { PeerLink } from './link.js';

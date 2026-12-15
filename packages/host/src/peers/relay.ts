@@ -16,16 +16,16 @@
 //
 // One relay for the process (0071), as there is one DHT node (dht.ts): every
 // workspace's node offers the same one, rather than each running its own.
-import { randomBytes } from './base/crypto.js';
+import { randomBytes } from '../base/crypto.js';
 import { useDht } from './dht.js';
 import { mkdir } from 'node:fs/promises';
-import { readIfThere, writeAtomic } from './base/files.js';
+import { readIfThere, writeAtomic } from '../base/files.js';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Server as BlindRelay } from 'blind-relay';
 import HyperDHT, { type DhtServer } from 'hyperdht';
 import { isHexKey } from './shapes.js';
-import type { SecretPair } from './base/keys.js';
+import type { SecretPair } from '../base/keys.js';
 
 /** A relay key as members tell it: 32 bytes, hex. */
 export const isRelayKey = (s: unknown): s is string => isHexKey(s);

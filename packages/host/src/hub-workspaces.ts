@@ -8,7 +8,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Host } from './host.js';
 import type { KeptHost } from './host-start.js';
-import { renameOver, writeAtomic } from './files.js';
+import { renameOver, writeAtomic } from './base/files.js';
 import { OpenHosts } from './workspaces-here.js';
 import type { Entry, HubWorkspace } from './hub-types.js';
 

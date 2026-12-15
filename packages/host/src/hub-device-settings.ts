@@ -4,16 +4,16 @@
 import { z } from 'zod';
 import { CODE_POINTS } from '@kuraa-writer/run-kit';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, isDeviceSlot, type FeatureStatus, type SaveChoices } from '@kuraa-writer/feature-kit';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { HostFeatures } from './features.js';
 import { knownFeatures } from './feature-shape.js';
 import { deviceLabel, unnamedDevice } from './peers/config.js';
 import type { DeviceBudget } from './budget.js';
-import type { SerialQueue } from './serial.js';
+import type { SerialQueue } from './base/serial.js';
 import type { HubOptions } from './hub-types.js';
 import type { KeptHost } from './host-start.js';
 import type { YouKeeper } from './youStore.js';
-import { letGoListFor, openedListFor, setPastVersionsFetched } from './letGo.js';
+import { letGoListFor, openedListFor, setPastVersionsFetched } from './peers/letGo.js';
 
 /** Past versions of large files on this device (0756), as Settings › Host shows them. */
 export interface PastVersions {

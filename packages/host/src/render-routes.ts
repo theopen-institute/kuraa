@@ -1,12 +1,13 @@
 // The HTTP routes for rendering documents (renders.ts), added to http.ts's
 // table. Searching is @kuraa-writer/search's (0124), on its own routes.
-import { statSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import type { Context, Route } from './http-core.js';
 import { z } from 'zod';
 import { PART_BODY, readChecked, send } from './http-core.js';
 import { body, checked, given, opaque, personOf } from './input.js';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
+import { absent } from './base/files.js';
 import { bookName, Comments, FORMAT_ID, type RenderFormat } from './renders.js';
 import { authorName } from './render-author.js';
 import { STANDARD_FORMATS } from '@kuraa-writer/run-kit';
@@ -24,12 +25,12 @@ function route(method: Route['method'], path: string, a: Pick<Route, 'body'> | (
 
 
 /** A document's path, or a folder's to compile it (0093): ending in `/`, the top level `/`. */
-const pathOf = (c: Context, asked: unknown) => {
+const pathOf = async (c: Context, asked: unknown): Promise<string> => {
   const v = checked(given('path'), asked);
   if (!v.endsWith('/')) return c.host.relPath(v);
   if (v === '/') return '/';
   const folder = c.host.relPath(v.replace(/\/+$/, ''));
-  if (!folder || !statSync(c.host.resolvePath(folder), { throwIfNoEntry: false })?.isDirectory()) throw new HttpError(404, 'No such folder');
+  if (!folder || !(await stat(c.host.resolvePath(folder)).catch((e) => absent(e, undefined)))?.isDirectory()) throw new HttpError(404, 'No such folder');
   return `${folder}/`;
 };
 
@@ -64,17 +65,17 @@ const RENDER_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsaf
 
 // Rendering documents to HTML, Word, PDF and EPUB, where code runs; outputs are kept in .git/kuraa/renders.
 export const renderRoutes: Route[] = [
-  route('GET', '/api/renders', async (c) => send(c.res, 200, await c.host.renders.info(pathOf(c, c.q.get('path'))))),
+  route('GET', '/api/renders', async (c) => send(c.res, 200, await c.host.renders.info(await pathOf(c, c.q.get('path'))))),
 
   route('POST', '/api/renders', { body: { max: RENDER_BODY } }, async (c) => {
     const b = await readChecked(c.req, RenderIn);
-    const path = pathOf(c, b.path);
+    const path = await pathOf(c, b.path);
     const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile), b.comments, undefined, authorName(b.author) || undefined);
     send(c.res, state.state === 'failed' ? 422 : 202, state);
   }),
 
   route('GET', '/api/renders/file', async (c) => {
-    const path = pathOf(c, c.q.get('path'));
+    const path = await pathOf(c, c.q.get('path'));
     const format = formatOf(c.q.get('format'));
     const bytes = await c.host.renders.output(path, format);
     if (!bytes) throw new HttpError(404, 'Not rendered yet');
@@ -99,7 +100,7 @@ export const renderRoutes: Route[] = [
 
   // The files the latest output was made from, put together as they were (0081), as a zip.
   route('GET', '/api/renders/made-from', async (c) => {
-    const path = pathOf(c, c.q.get('path'));
+    const path = await pathOf(c, c.q.get('path'));
     const format = formatOf(c.q.get('format'));
     const made = await c.host.renders.madeFrom(path, format);
     if (!made) throw new HttpError(404, 'This render does not say what it was made from: render it again.');

@@ -5,11 +5,11 @@ import { basename, dirname } from 'node:path';
 import { lstat, mkdir, rm } from 'node:fs/promises';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
-import { isFolder, present, readNoFollow, writeAtomic } from './files.js';
+import { isFolder, present, readNoFollow, writeAtomic } from './base/files.js';
 import { blobId } from './git.js';
 import type { HostPorts } from './host-ports.js';
 import { clearTimers, leads, recordKey, roomKey, type RoomRecord, type RoomTable } from './room-records.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 import type { KeptEntry, Unsaved } from './room-cache.js';
 
 /** How often a room whose file is being renamed or deleted is written and committed while more is typed, before its people are moved on (Host.dropRoom). */
@@ -61,8 +61,29 @@ export class RoomClosing {
         }
       }
       this.closeGone(rec, to, told);
-    }
+    } else if (!(await this.keepUnopened(key, path, to))) return;
     await this.port.discardUnsaved(key);
+  }
+
+  /**
+   * Edits kept for a file whose room is not open (a host before this one stopped with them, 0823), the file renamed or
+   * deleted now: written beside it (where it goes, or where it was), as folderGone keeps a room's, never let go of with
+   * the file (0832). Whether they may be let go of now: not where this device no longer reads them as kept (left in the
+   * room cache, as keepOrphaned leaves them). Call inside serial().
+   */
+  private async keepUnopened(key: string, path: string, to: string | null): Promise<boolean> {
+    const entry = (await this.port.keptEntries()).find((e) => e.key === key);
+    if (!entry) return true;
+    const type = this.host.typeFor(path);
+    if (!type || type.id !== entry.typeId) {
+      this.host.log(`edits kept for ${path} are of a kind of document this device no longer reads as it did (${entry.typeId}): left in the room cache`);
+      return false;
+    }
+    const kept = await this.port.readUnsaved(key, type);
+    if (!kept) return true;
+    const aside = await this.keepBeside(this.host.spaces?.spaceOf(path) ?? null, kept.pending, to ?? path, 'unsaved');
+    this.host.log(`edits kept for ${path}, ${to ? `renamed to ${to}` : 'deleted'} before its room was opened again: written as ${aside}`);
+    return true;
   }
 
   /** Close the rooms of every open file under a folder (before the folder moves to `to`, or is deleted). */

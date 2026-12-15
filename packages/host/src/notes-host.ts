@@ -8,7 +8,7 @@
 //
 // Kuraa's host (host.ts) is the other host of the same core; the two meet in a notes workspace as two devices, and Kuraa
 // opens one with the same types (workspaceFormat.ts: NOTES_TYPES), so that both make merges alike.
-import { existsSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { DocumentType } from '@kuraa-writer/kernel';
@@ -17,7 +17,7 @@ import { TypeRegistry } from '@kuraa-writer/kernel/registry';
 import type { Budget } from '@kuraa-writer/feature-kit';
 import { bringByRef, commitInTheWay } from './bring-in.js';
 import { Committer, needed, type CommitterHost } from './committer.js';
-import { writeAtomic } from './files.js';
+import { exists, writeAtomic } from './base/files.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { mergeJudged, mergeSignature, NotBrought, remakeMergeTree, type JudgedMerge, type MergeGate, type MergeOutcome } from './merging.js';
 import { notKeptAt } from './not-kept.js';
@@ -30,7 +30,7 @@ import type { SyncHost } from './peers/sync-host.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { holdFolder } from './processLock.js';
-import { serialQueue, type Turn } from './serial.js';
+import { serialQueue, type Turn } from './base/serial.js';
 import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { WorkspacePaths } from './workspace-paths.js';
@@ -271,7 +271,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   save(path: string, base: string | null, text: string): Promise<string> {
     return this.serial(async () => {
       const abs = this.resolvePath(path);
-      const there = existsSync(abs) ? await readFile(abs, 'utf8') : null;
+      const there = (await exists(abs)) ? await readFile(abs, 'utf8') : null;
       let out = text;
       if (there !== null && there !== base && there !== text) {
         const type = this.typeFor(path);

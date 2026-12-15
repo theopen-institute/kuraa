@@ -18,7 +18,7 @@ import { deleteKeys, personFile, readPerson, severalPeople } from './peers/perso
 import { writeSucceeds } from './succession.js';
 import { onlyHereAt } from './peers/onlyHere.js';
 import { removeWithHistory } from './repositoryHome.js';
-import { readIfThereSync } from './files.js';
+import { readIfThereSync } from './base/files.js';
 import type { CloseOptions } from './host.js';
 import type { DeviceMemory } from './memory.js';
 import type { Device } from './device.js';

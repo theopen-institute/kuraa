@@ -10,7 +10,7 @@
 import { link, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { uptime } from 'node:os';
 import { join } from 'node:path';
-import { randomBytes } from './crypto.js';
+import { randomBytes } from './base/crypto.js';
 
 /** When this computer started, in ms since 1970 (to a second or so: it is said by its uptime). */
 export function bootedAt(): number {

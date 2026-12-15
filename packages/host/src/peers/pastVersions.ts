@@ -20,7 +20,7 @@
 import type { Duplex } from 'node:stream';
 import { proofOf, WORD_BYTES } from '../letGo.js';
 import type { Repository } from '../repository.js';
-import { SPACES } from '../spaces.js';
+import { SPACES } from './base/spaceRefs.js';
 import { frame, isHidden, Reader } from './packs.js';
 
 export const VERSIONS_SERVICE = 'kuraa-past-versions';

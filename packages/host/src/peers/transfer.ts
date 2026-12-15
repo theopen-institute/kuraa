@@ -7,7 +7,7 @@ import { statfs } from 'node:fs/promises';
 import type { Duplex } from 'node:stream';
 import type { Repository } from '../repository.js';
 import { fetchPack, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
-import { SPACES } from '../spaces.js';
+import { SPACES } from './base/spaceRefs.js';
 import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { dataRefspec } from './data.js';

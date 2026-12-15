@@ -5,7 +5,7 @@
 // node (node.ts), which it reaches through GossipContext.
 import { hashing } from './base/crypto.js';
 import type { Ref, Repository } from '../repository.js';
-import { SPACES } from '../spaces.js';
+import { SPACES } from './base/spaceRefs.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { recordKey, shortKey, type MemberRecord } from './records.js';

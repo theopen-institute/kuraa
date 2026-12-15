@@ -1878,7 +1878,7 @@ export class Host implements HostPorts, HostServed {
   }
 
   answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]> {
-    return this.serial(() => this.outsideFiles.answerHeld(answer));
+    return this.serial((turn) => this.outsideFiles.answerHeld(turn, answer));
   }
 
   /**

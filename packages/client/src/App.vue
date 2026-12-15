@@ -911,15 +911,12 @@ function changeShortcuts() {
 // (appKeys.ts).
 const appKeys = useAppKeys({
   shell: () => props.shell,
-  ready,
-  layout,
   helpOpen,
   settingsOpen,
   pageAlone,
   navigationDrawn: () => !!layoutMount.value,
   navHidden,
   setNavHidden,
-  notice,
   updateWaiting,
   showReleaseNotes: (releases) => (releaseNotes.value = releases),
   openSettings: () => openSettings(),
@@ -928,7 +925,6 @@ const appKeys = useAppKeys({
   splitPane: (side) => splitPane(side),
   goTab: (dir, group) => goTab(dir, group),
   workspaceKey: (e) => workspaceKeys.onKey(e),
-  fileUndo: (redo) => fileOps.undo(redo),
   // One of the app's commands without keys at first, by the keys you gave it (0526), where it can be done now.
   coreKey: (e) => {
     const c = coreKeyed.value.find((x) => keyMatches(e, x.keys!));

@@ -560,10 +560,16 @@ export class Web {
       },
     },
     {
-      why: 'Pages published (0268), for anyone with the link: made from the server’s own copy, never passed to a server device; in a sealed workspace, which it holds nothing of, made by a reader’s server device while one runs (0757)',
+      why: 'Pages published (0268), for anyone with the link: made from the server’s own copy, never passed to a server device; in a sealed workspace, which it holds nothing of, made by a reader’s server device while one runs (0757); paced as the other open paths are (0831 R3)',
       anyOrigin: true,
       is: (path, method) => PUBLISHED.test(path) && (method === 'GET' || method === 'HEAD'),
-      answer: (req, res, url) => this.published(res, PUBLISHED.exec(url.pathname)![1]!, req.method ?? 'GET'),
+      answer: (req, res, url) => {
+        if (this.tooOften(req)) {
+          res.setHeader('retry-after', '60');
+          return notice(res, 429, 'Too many pages asked for', 'Too many pages were asked for from here this minute: wait a minute, and try again.', req.method ?? 'GET');
+        }
+        return this.published(res, PUBLISHED.exec(url.pathname)![1]!, req.method ?? 'GET');
+      },
     },
     {
       why: 'What search engines are told: to leave published pages out',

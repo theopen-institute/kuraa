@@ -13,7 +13,7 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-async function site(): Promise<{ web: Web; url: string; origin: string }> {
+async function site(server: object = { publishedPage: async () => null }): Promise<{ web: Web; url: string; origin: string }> {
   const staticDir = mkdtempSync(join(tmpdir(), 'kuraa-web-open-'));
   dirs.push(staticDir);
   mkdirSync(join(staticDir, 'assets'));
@@ -22,7 +22,7 @@ async function site(): Promise<{ web: Web; url: string; origin: string }> {
   writeFileSync(join(staticDir, 'assets', 'app-1.js'), 'console.log(1)');
   // No one signed in: every session asked for is none, and no server device is ever opened.
   const serverDevices = { onSessionsEnded: () => undefined, onDied: () => undefined, session: async () => null, sessionOf: async () => null, findPasskey: async () => null, open: async () => { throw new Error('opened a server device with no session'); } };
-  const web = new Web({ domain: 'localhost', origin: 'http://localhost', host: '127.0.0.1', port: 0, staticDir, serverDevices: serverDevices as never, server: { publishedPage: async () => null } as never, serverKey: 'ab'.repeat(32), name: 'Field server' });
+  const web = new Web({ domain: 'localhost', origin: 'http://localhost', host: '127.0.0.1', port: 0, staticDir, serverDevices: serverDevices as never, server: server as never, serverKey: 'ab'.repeat(32), name: 'Field server' });
   const { port } = await web.start();
   closing.push(web);
   return { web, url: `http://127.0.0.1:${port}`, origin: 'http://localhost' };
@@ -57,5 +57,19 @@ describe('a server’s web side with no session', () => {
     }
     // The sign-in API's open calls are these alone.
     expect([...AUTH_API_OPEN].sort()).toEqual(['GET /info', 'POST /device', 'POST /device/finish', 'POST /signin', 'POST /signin/finish']);
+  });
+});
+
+describe('a page published, asked for without a session (0831 R3)', () => {
+  it('is paced as the other open paths are: past their number a minute from one address, refused before it is looked for', async () => {
+    let asked = 0;
+    const { url } = await site({ publishedPage: async () => (asked++, null) });
+    const page = `${url}/p/${'0'.repeat(32)}`;
+    for (let i = 0; i < 60; i++) expect((await fetch(page)).status).toBe(404);
+    const refused = await fetch(page);
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('retry-after')).toBe('60');
+    expect(await refused.text()).toContain('Too many pages');
+    expect(asked).toBe(60);
   });
 });

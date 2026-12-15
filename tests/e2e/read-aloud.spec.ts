@@ -101,13 +101,17 @@ test('a document read aloud: each word marked as it is said, written in while it
   const editor = page.getByTestId('editor');
 
   // From the ⋯ menu, with the cursor in the first paragraph: from there, a sentence at a time.
-  await editor.locator('p', { hasText: 'The tide came in' }).click({ position: { x: 2, y: 4 } });
+  const first = editor.locator('p', { hasText: 'The tide came in' });
+  await first.click({ position: { x: 2, y: 4 } });
+  const unread = await first.innerHTML();
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('menu-read-aloud').click();
   const player = page.getByTestId('read-aloud-player');
   await expect(player).toBeVisible();
   await expect(player).toHaveAttribute('data-state', 'playing');
   await expect.poll(() => markNow(page, 'read-aloud-sentence')).toContain('The tide came in');
+  // The marks painted over the text, not put in it (0790): the paragraph as it was, its lines broken as they were.
+  expect(await first.innerHTML()).toBe(unread);
   await expect.poll(() => marked(page)).toContain('wall.');
   expect((await said(page))[0]).toBe('The tide came in over the wall.');
   // The next passage: the rest of the paragraph, its words marked in turn.

@@ -5,6 +5,10 @@ changes: [0077]
 ---
 # 0246 · The lead of a session: held by one device, known to all of it, taken from one that writes nothing
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0803](0803-edits-signed-by-their-device-and-what-links-hold.md).
+<!-- /made -->
+
 > Changes who leads a room's session and how the lead moves ([0077](0077-one-leader-per-room.md)): no longer the
 > lowest key among the devices each one is connected to, but one device that holds the lead until it hands it on,
 > known to every device of the session from what each says it sees; and taken from a holder that writes nothing.

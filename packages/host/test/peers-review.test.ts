@@ -8,9 +8,11 @@ import { execFileSync } from 'node:child_process';
 import { PassThrough, duplexPair, type Duplex } from 'node:stream';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
+import fc from 'fast-check';
 import Protomux from 'protomux';
 import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
@@ -24,13 +26,13 @@ import { evaluate, joinOp, startAfter } from './policyOf.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { PeerLink, ROOM_PROTOCOL, type RoomMessage } from '../src/peers/link.js';
-import { checkMessage } from '../src/peers/messages.js';
+import { checkMessage, STATE_VECTOR_MOST } from '../src/peers/messages.js';
 import { PeerNode } from '../src/peers/node.js';
 import { ROOMS_MOST, Rooms, readAwareness, writeAwareness } from '../src/peers/rooms.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { lanTag, saidBy } from '../src/peers/lan.js';
 import { repositoryAt } from '../src/repositoryAt.js';
-import { roomLeadText } from '@kuraa-writer/kernel/signed';
+import { roomEditText, roomLeadText } from '@kuraa-writer/kernel/signed';
 import { PersonKeys, personFile } from '../src/peers/person.js';
 
 const WS = 'ab'.repeat(16);
@@ -260,30 +262,55 @@ describe('what a device not known to be in sends', () => {
 
 describe('edits passed on in a room', () => {
   const KEY = 'main\0notes.md\0pandoc@1';
-  const device = (n: number) => String(n).repeat(64).slice(0, 64);
-  const [ME, ALLOWED, BARRED, FORWARDER, OTHER] = [device(1), device(2), device(3), device(4), device(5)];
+  const SESSION = 'the-session';
+  const [me, allowed, barred, forwarding, other] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+  const [ME, ALLOWED, BARRED, FORWARDER, OTHER] = [me, allowed, barred, forwarding, other].map(hex) as [string, string, string, string, string];
+  /** Each device's person, as the records say. */
+  const PERSON: Record<string, string> = { [ME]: 'p-me', [ALLOWED]: 'p-allowed', [BARRED]: 'p-barred', [FORWARDER]: 'p-forwarder', [OTHER]: 'p-other' };
+  const sha = (v: string | Uint8Array) => createHash('sha256').update(v).digest('hex');
 
-  function rooms() {
-    const applied: { peer: string; user: unknown }[] = [];
+  /** An edit signed as a device of this release signs its own (0803). `session`, `workspace`: where not this one's. */
+  function signed(by: Key, update: Uint8Array, o: { session?: string; workspace?: string } = {}) {
+    return { sig: crypto.sign(Buffer.from(roomEditText(o.workspace ?? WS, o.session ?? SESSION, sha(KEY), sha(update))), by.secretKey) };
+  }
+
+  /**
+   * This device (`self`) in a room's session, with the devices `inSession` linked to it there. `changes`: what each edit
+   * changes, where features keep state in rooms (0082; none: no feature does, and edits are taken as they always were).
+   */
+  function rooms(o: { self?: Key; inSession?: string[]; changes?: (update: Uint8Array) => { doc: boolean; people: Set<string>; other: boolean } } = {}) {
+    const self = o.self ?? me;
+    const applied: { peer: string; user: unknown; sync: boolean }[] = [];
     const awareness: Uint8Array[] = [];
+    const logs: string[] = [];
+    const sent = new Map<string, RoomMessage[]>();
+    const listeners: ((name: string, update: Uint8Array, source: unknown) => void)[] = [];
     // This device's own client in the room: id 1.
     const local = writeAwareness([{ id: 1, clock: 1, state: JSON.stringify({ user: { name: 'Ada' } }) }]);
-    const room = { name: 'r', key: KEY, seed: 's', path: 'notes.md', branch: 'main' };
+    const room = { name: 'r', key: KEY, path: 'notes.md', branch: 'main', session: SESSION, leading: false, base: null };
     const relay = {
-      onUpdate: () => () => undefined,
+      onUpdate: (fn: (typeof listeners)[number]) => {
+        listeners.push(fn);
+        return () => undefined;
+      },
       onAwareness: () => () => undefined,
       stateVector: () => new Uint8Array(),
       diff: () => null,
       awarenessState: () => local,
-      applyPeerUpdate: (_name: string, _update: Uint8Array, peer: string, user: unknown) => applied.push({ peer, user }),
+      whatChanged: (_name: string, update: Uint8Array) => o.changes?.(update) ?? null,
+      applyPeerUpdate: (_name: string, _update: Uint8Array, peer: string, user: unknown, s: { sync?: boolean } = {}) => applied.push({ peer, user, sync: !!s.sync }),
       applyPeerAwareness: (_name: string, update: Uint8Array) => awareness.push(update),
       removePeerAwareness: () => undefined,
     };
-    // No feature keeps state in rooms here (0082): edits are taken as they always were.
-    const host = { sessionRelay: relay, roomView: () => room, liveRoom: () => room, liveRooms: () => [room], spaceOf: () => null, roomContributors: () => [], addContributors: () => undefined, commitSoon: () => undefined, features: { keepsRoomState: () => false, person: () => null } };
+    const host = {
+      sessionRelay: relay, roomView: () => room, liveRoom: () => room, liveRooms: () => [room], spaceOf: () => null, roomHolds: () => undefined,
+      leadingChanged: () => undefined, timings: { rejoinMs: 60_000, idleCommitMs: 60_000, dropMs: 60_000 }, log: (m: string) => logs.push(m),
+      roomContributors: () => [], addContributors: () => undefined, commitSoon: () => undefined,
+      features: { keepsRoomState: () => !!o.changes, person: () => null },
+    };
     const links = new Map<string, PeerLink>();
     const link = (key: string) => {
-      const l = { key, accepted: true, remote: key.slice(0, 4), hello: { workspace: WS, rooms: ROOM_PROTOCOL }, sendRoom: () => true } as unknown as PeerLink;
+      const l = { key, accepted: true, closed: false, remote: key.slice(0, 4), hello: { workspace: WS, rooms: ROOM_PROTOCOL }, sendRoom: (m: RoomMessage) => void (m.op === 'update' && sent.set(key, [...(sent.get(key) ?? []), m])) } as unknown as PeerLink;
       links.set(key, l);
       return l;
     };
@@ -292,17 +319,29 @@ describe('edits passed on in a room', () => {
     const node = {
       links,
       ws: { id: WS },
-      myKey: ME,
+      myKey: hex(self),
+      key: self,
       mayWrite: (k: string) => k !== BARRED,
       mayReadSpace: () => true,
       isOut: (k: string) => out.has(k),
       heldBack: () => false,
-      identity: { personOf: async (k: string) => ({ key: k, name: `person of ${k.slice(0, 1)}` }) },
+      personOfDevice: (k: string) => PERSON[k] ?? null,
+      identity: { personOf: async (k: string) => ({ key: k, name: `person ${PERSON[k]}` }) },
     };
     const r = new Rooms(host as never, node as never);
-    const forwarder = link(FORWARDER);
-    said(r, forwarder, { type: 'room', op: 'open', key: KEY, seed: 's', sv: new Uint8Array() });
-    return { r, applied, awareness, forwarder, link, out };
+    const inSession = (key: string) => {
+      const l = link(key);
+      said(r, l, { type: 'room', op: 'open', key: KEY, session: SESSION, sv: new Uint8Array() });
+      sent.delete(key);
+      return l;
+    };
+    const forwarder = inSession(FORWARDER);
+    for (const k of o.inSession ?? []) inSession(k);
+    /** This device's room changed (its relay's update), as `source` says. */
+    const changed = (update: Uint8Array, source: unknown) => {
+      for (const fn of listeners) fn('r', update, source);
+    };
+    return { r, applied, awareness, forwarder, links, inSession, out, sent, logs, changed };
   }
 
   // The audit of 2026-12: someone taken out on this device kept the link they had to it, and their device went on
@@ -310,34 +349,145 @@ describe('edits passed on in a room', () => {
   it('takes nothing from a device out of the workspace', () => {
     const { r, applied, forwarder, out } = rooms();
     out.add(FORWARDER);
-    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([1]), origin: ALLOWED });
+    const update = new Uint8Array([1]);
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update, origin: ALLOWED, ...signed(allowed, update) });
     expect(applied).toEqual([]);
+    r.close();
   });
 
-  it('takes an edit passed on only if the device it was made on may change the document too; credits whom the records say', async () => {
-    const { r, applied, forwarder } = rooms();
-    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([1]), origin: BARRED });
+  it('takes an edit passed on only as signed by the device it was made on, which may change the document too; credits whom the records say', async () => {
+    const { r, applied, forwarder, logs } = rooms();
+    const [one, two] = [new Uint8Array([1]), new Uint8Array([2])];
+    // Said to be another's, and not signed by it (0803): not taken.
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: one, origin: ALLOWED });
     expect(applied).toEqual([]);
-    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([1]), origin: ALLOWED, by: { name: 'The Queen', email: 'queen@example.org', color: '#f00' } });
+    expect(logs.at(-1)).toMatch(/not signed by it.*not taken/);
+    // Signed by a device that may not change it (0066): not taken.
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: one, origin: BARRED, ...signed(barred, one) });
+    expect(applied).toEqual([]);
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: one, origin: ALLOWED, ...signed(allowed, one), by: { name: 'The Queen', email: 'queen@example.org', color: '#f00' } });
     expect(applied).toHaveLength(1);
     expect(applied[0]!.peer).toBe(`${FORWARDER}>${ALLOWED}`);
     expect(applied[0]!.user).not.toMatchObject({ name: 'The Queen' });
     expect(applied[0]!.user).not.toMatchObject({ email: 'queen@example.org' });
     // Once the records are read: the person whose device it was made on.
     await new Promise((res) => setTimeout(res, 10));
-    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([2]), origin: ALLOWED, by: { name: 'The Queen', email: 'queen@example.org', color: '#f00' } });
-    expect(applied[1]!.user).toMatchObject({ name: 'person of 2', email: '' });
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: two, origin: ALLOWED, ...signed(allowed, two), by: { name: 'The Queen', email: 'queen@example.org', color: '#f00' } });
+    expect(applied[1]!.user).toMatchObject({ name: 'person p-allowed', email: '' });
+    r.close();
+  });
+
+  // 0792 F8: the maker of a person's notes in a room (0082) was the device the one passing an edit on named, so a
+  // writer could put notes under another writer's name, and that writer's own devices wrote them into their file.
+  it('refuses a writer passing on its own edit as another writer’s (0803)', () => {
+    // The edit holds notes of Allowed's person, and nothing of the document.
+    const theirs = new Uint8Array([7]);
+    const { r, applied, forwarder } = rooms({ changes: () => ({ doc: false, people: new Set([PERSON[ALLOWED]!]), other: false }) });
+    // Unsigned, signed by itself, or said as its own: none taken.
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: theirs, origin: ALLOWED });
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: theirs, origin: ALLOWED, ...signed(forwarding, theirs) });
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: theirs, ...signed(forwarding, theirs) });
+    // Allowed's own, signed in another session or another workspace: not this one's.
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: theirs, origin: ALLOWED, ...signed(allowed, theirs, { session: 'another-session' }) });
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: theirs, origin: ALLOWED, ...signed(allowed, theirs, { workspace: 'cd'.repeat(16) }) });
+    expect(applied).toEqual([]);
+    // Allowed's own, signed by it, passed on by the writer: taken, as Allowed's.
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: theirs, origin: ALLOWED, ...signed(allowed, theirs) });
+    expect(applied).toEqual([{ peer: `${FORWARDER}>${ALLOWED}`, user: expect.anything(), sync: false }]);
+    r.close();
+  });
+
+  it('takes an edit passed on as its origin’s exactly where that device signed it, in this session, and may change the document (0803)', () => {
+    const devices = { [ALLOWED]: allowed, [BARRED]: barred, [FORWARDER]: forwarding, [OTHER]: other } as Record<string, Key>;
+    const key = fc.constantFrom(ALLOWED, BARRED, FORWARDER, OTHER);
+    // An edit, the device it is said to be made on (none: the one passing it on), who signed it, and in which session.
+    fc.assert(fc.property(fc.uint8Array({ minLength: 1, maxLength: 64 }), fc.option(key, { nil: undefined }), fc.option(key, { nil: undefined }), fc.boolean(), (update, origin, signer, sameSession) => {
+      const { r, applied, forwarder } = rooms({ inSession: [OTHER] });
+      const sig = signer ? signed(devices[signer]!, update, sameSession ? {} : { session: 'elsewhere' }).sig : undefined;
+      said(r, forwarder, { type: 'room', op: 'update', key: KEY, update, ...(origin ? { origin } : {}), ...(sig ? { sig } : {}) });
+      const maker = origin ?? FORWARDER;
+      const proven = maker === FORWARDER || (signer === maker && sameSession);
+      expect(applied.length, `made on ${maker.slice(0, 4)}, signed by ${signer?.slice(0, 4)}, same session ${sameSession}`).toBe(proven && maker !== BARRED ? 1 : 0);
+      r.close();
+    }), { numRuns: 200 });
+  });
+
+  it('passes an edit on once, as it came, signed, to the others of the session: not back, nor to the device it was made on', () => {
+    const { r, applied, forwarder, sent, links } = rooms({ inSession: [OTHER, ALLOWED] });
+    const update = new Uint8Array([3, 1, 4]);
+    const edit = { type: 'room', op: 'update', key: KEY, update, origin: ALLOWED, ...signed(allowed, update) };
+    said(r, forwarder, edit);
+    expect(applied).toHaveLength(1);
+    expect(sent.get(OTHER)).toEqual([{ ...edit, by: null }]);
+    expect(sent.get(FORWARDER)).toBeUndefined();
+    expect(sent.get(ALLOWED)).toBeUndefined();
+    // The same edit again, through another: neither taken nor passed on again.
+    said(r, links.get(OTHER)!, edit);
+    expect(applied).toHaveLength(1);
+    expect(sent.get(OTHER)).toHaveLength(1);
+    expect(sent.get(FORWARDER)).toBeUndefined();
+    r.close();
+  });
+
+  it('signs its own edits, so that a device it reaches through another takes them as its (0803)', () => {
+    const here = rooms({ inSession: [OTHER] });
+    const update = new Uint8Array([9, 9]);
+    here.changed(update, { from: 'client', user: { name: 'Ada', email: '', color: '#0a0' } });
+    const m = here.sent.get(OTHER)![0] as unknown as Record<string, unknown>;
+    expect(m).toMatchObject({ op: 'update', update, sig: expect.any(Uint8Array) });
+    expect(m.origin).toBeUndefined();
+    // Another device, which hears it through the forwarder: taken as this device's.
+    const there = rooms({ self: other });
+    said(there.r, there.forwarder, { ...m, origin: ME });
+    expect(there.applied).toEqual([{ peer: `${FORWARDER}>${ME}`, user: expect.anything(), sync: false }]);
+    // Changed in passing (or another edit under its signature): not taken.
+    said(there.r, there.forwarder, { ...m, origin: ME, update: new Uint8Array([9, 8]) });
+    expect(there.applied).toHaveLength(1);
+    here.r.close();
+    there.r.close();
+  });
+
+  it('passes a sync’s changes on as a sync’s, judged as from the device passing them on, never as anyone’s own (0803)', () => {
+    const notes = new Uint8Array([7]);
+    const { r, applied, forwarder, sent, changed, inSession } = rooms({ inSession: [OTHER], changes: (u) => (u[0] === 7 ? { doc: false, people: new Set([PERSON[ALLOWED]!]), other: false } : { doc: true, people: new Set(), other: false }) });
+    // Taken whole from a writer, as a sync is: shown, written into no one's file (applied as a sync), credited to no one.
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: notes, sync: true });
+    expect(applied).toEqual([{ peer: FORWARDER, user: null, sync: true }]);
+    // From a device that may not change the document, its changes to it: not taken.
+    said(r, inSession(BARRED), { type: 'room', op: 'update', key: KEY, update: new Uint8Array([1]), sync: true });
+    expect(applied).toHaveLength(1);
+    // A sync's changes here, passed on as a sync's: to the others, not to the device they came from.
+    changed(notes, { from: 'peer', peer: FORWARDER, user: null, sync: true });
+    expect(sent.get(OTHER)).toEqual([{ type: 'room', op: 'update', key: KEY, update: notes, sync: true }]);
+    expect(sent.get(FORWARDER)).toBeUndefined();
+    // An edit from another device: passed on as it came (above), not as the relay says it changed the room.
+    changed(notes, { from: 'peer', peer: `${FORWARDER}>${ALLOWED}`, user: null });
+    expect(sent.get(OTHER)).toHaveLength(1);
+    r.close();
   });
 
   it('lets a device set where people are only for clients it brought, not this device’s own or another’s', () => {
-    const { r, awareness, forwarder, link } = rooms();
+    const { r, awareness, forwarder, inSession } = rooms();
     const update = writeAwareness([{ id: 1, clock: 9, state: JSON.stringify({ user: { name: 'Not Ada' } }) }, { id: 7, clock: 1, state: JSON.stringify({ user: { name: 'Bo' } }) }]);
     said(r, forwarder, { type: 'room', op: 'awareness', key: KEY, update });
     expect(awareness.map((u) => readAwareness(u)!.map((e) => e.id))).toEqual([[7]]);
-    const other = link(OTHER);
-    said(r, other, { type: 'room', op: 'open', key: KEY, seed: 's', sv: new Uint8Array() });
-    said(r, other, { type: 'room', op: 'awareness', key: KEY, update: writeAwareness([{ id: 7, clock: 2, state: 'null' }]) });
+    said(r, inSession(OTHER), { type: 'room', op: 'awareness', key: KEY, update: writeAwareness([{ id: 7, clock: 2, state: 'null' }]) });
     expect(awareness).toHaveLength(1);
+    r.close();
+  });
+
+  // 0792 F9 (0136's open item): a `base` said a state vector of any size, kept from each writer and in each commit said.
+  it('takes a commit said with a state vector no larger than any session has, and none larger (0803)', () => {
+    const { r, forwarder } = rooms();
+    const holds: unknown[] = [];
+    (r as unknown as { host: { roomHolds: (...a: unknown[]) => void } }).host.roomHolds = (...a) => holds.push(a);
+    const commit = 'c0'.repeat(20);
+    said(r, forwarder, { type: 'room', op: 'base', key: KEY, session: SESSION, commit, sv: new Uint8Array(STATE_VECTOR_MOST + 1), id: 'b1' });
+    said(r, forwarder, { type: 'room', op: 'base', key: KEY, session: SESSION, commit, at: new Uint8Array(STATE_VECTOR_MOST + 1), id: 'b2' });
+    expect(holds).toEqual([]);
+    said(r, forwarder, { type: 'room', op: 'base', key: KEY, session: SESSION, commit, sv: new Uint8Array([1, 2]), id: 'b3' });
+    expect(holds).toHaveLength(1);
+    r.close();
   });
 });
 

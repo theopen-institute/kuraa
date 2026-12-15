@@ -6,7 +6,7 @@ changes: [0037, 0075]
 # 0136 · What a review of the whole application found, and what changed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) and [0793](0793-each-makers-share-of-records-of-who-people-are.md).
+> Changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md), [0793](0793-each-makers-share-of-records-of-who-people-are.md) and [0803](0803-edits-signed-by-their-device-and-what-links-hold.md).
 <!-- /made -->
 
 > Changes which requests the host takes and how it calls git ([0037](0037-host-safety.md),
@@ -435,4 +435,4 @@ Each of these is the owner's to decide before it is built.
   state vector of any size; where every secret on record is by devices now out, what counts
   depends on what arrived first; the workspace's id and the commit it was forked from go to
   whoever connects, and a device's key in clear on the local network; tables the reader does not
-  find keep no columns on a move.
+  find keep no columns on a move. *A `base`'s state vector: bounded in [0803](0803-edits-signed-by-their-device-and-what-links-hold.md).*

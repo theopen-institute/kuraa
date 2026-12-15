@@ -83,11 +83,11 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
     or `v-html` of what a workspace holds.
 - **A7. Rooms and links from other devices.**
   - **F8.** `peers/rooms.ts:316-327` `takes()`: the maker of a room's feature edits is the origin the relaying link
-    claims, so a writer can put annotations under another writer's name.
-  - **F9.** A room's `base` message's state vector has no size limit (0136).
+    claims, so a writer can put annotations under another writer's name. *Done (room-link-limits): each edit signed by its device, passed on as it came ([0803](0803-edits-signed-by-their-device-and-what-links-hold.md)).*
+  - **F9.** A room's `base` message's state vector has no size limit (0136). *Done (room-link-limits): at most 256 KiB, in every room message ([0803](0803-edits-signed-by-their-device-and-what-links-hold.md)).*
   - **F10.** `peers/link.ts:216, 252`: 256 MiB of backlog and 256 MiB waiting per link, across 64 links; and a joining
     device takes without limit before it lets the other end in (`node.ts:1625`, `beforeLetIn: Infinity`). A budget
-    across links, and a bound while joining.
+    across links, and a bound while joining. *Done (room-link-limits): a node's links' budget, and 96 MiB while joining ([0803](0803-edits-signed-by-their-device-and-what-links-hold.md)).*
 
 ## 2. Refactors
 

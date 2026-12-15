@@ -251,6 +251,11 @@ export const serverInfoText = (origin: string, key: string, at: string) => signe
 export const roomLeadText = (session: string, id: string, from: string, to: string, base: string, at: string) => signedText('kuraa-room-lead', session, id, from, to, base, at);
 /** What the device asking for a stalled holder's lead (0246's `pass`) signs: the session, the message's id, the holder passed over, itself. */
 export const roomPassText = (session: string, id: string, over: string, to: string) => signedText('kuraa-room-pass', session, id, over, to);
+/**
+ * What a device signs of each edit it makes in a room (0803), so that a device it reaches through others takes it as its,
+ * and as no other's: the workspace, the session, and the room's key and the edit, hashed (SHA-256, hex).
+ */
+export const roomEditText = (workspace: string, session: string, room: string, edit: string) => signedText('kuraa-room-edit', workspace, session, room, edit);
 
 /**
  * What an identity's backup key (0702, 0073) is derived by from its recovery key: HKDF-SHA256 over the recovery key's

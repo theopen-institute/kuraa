@@ -355,12 +355,14 @@ export async function peerCommand(argv: string[]): Promise<void> {
           settingsKeyAnew: async () => undefined,
           serversTold: async () => undefined,
           accountLeft: async () => undefined,
+          // Opened by the app as it recovers (0804, step 0): no host runs here to hold this workspace's keys open.
+          spacesReopened: async () => 0,
           log: (m) => console.error(`[kuraa] ${m}`),
         }, { line, ...(values.keep?.length ? { keep: values.keep } : {}), as: here ? { id: here.id, name: here.name } : null });
         say(`Recovered ${r.name}'s identity (${r.id}): what its old key signs from now on is no one's.`);
         say(r.kept.length ? `Still yours: ${r.kept.map((k) => k.slice(0, 8)).join(', ')}.` : 'None of your other computers\' keys is kept: add them again from this one.');
         if (r.dropped.length) say(`Not kept (name them with --keep to keep them): ${r.dropped.join(', ')}.`);
-        say('Your settings\' key and your servers are told only by the app: open Kuraa on this computer, or recover there instead.');
+        say('Your settings\' key, your servers and your sealed spaces are seen to only by the app: open Kuraa on this computer, or recover there instead.');
         return say('A new recovery key was made: kuraa person recovery prints it, to keep somewhere safe. Your other computers follow it as they hear of it.');
       }
       if (arg === 'use') {

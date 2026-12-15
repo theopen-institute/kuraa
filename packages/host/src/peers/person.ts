@@ -21,7 +21,7 @@ import crypto from 'hypercore-crypto';
 import { keyNameMessage, revokeKeyMessage, statementMessage, vouchMessage } from './records.js';
 import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import { edSigner } from './keyKinds.js';
-import { backupNamed, backupOf } from './backupKey.js';
+import { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './backupKey.js';
 import { readVouched } from './approvals.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
@@ -910,6 +910,14 @@ export async function recoverySaved(file = personFile()): Promise<void> {
 export function readRecoveryLine(line: string): { id: string; name: string } {
   const { id, name } = readRecoveryKey(line);
   return { id, name };
+}
+
+/**
+ * The backup key a recovery key's line makes again (0702, 0804): what is sealed to the identity's backup, opened with the
+ * recovery key alone.
+ */
+export function backupOfLine(line: string): BackupKeys {
+  return backupKeyOf(readRecoveryKey(line).key);
 }
 
 /** Said where nothing on this device knows the identity a recovery key is for (0761): its log is not in the key. */

@@ -155,8 +155,8 @@ const PACKAGES = readdirSync(new URL('./packages', import.meta.url)).flatMap((di
   try { return [{ dir, p: pkg(dir) }]; } catch { return []; }
 });
 // The core (0418): what may read the component kits without being a component. The editor's contract (0417 §1, 0418
-// §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are.
-const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'host-kit', 'page-kit', 'platform-kit', 'features', 'editor'];
+// §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are; so are the core's routes (0831 R10e).
+const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'host-kit', 'page-kit', 'platform-kit', 'features', 'editor', 'core-routes'];
 // Components (0426, every one sealed): every package with a component's manifest that has code (a host or a page half),
 // read from the packages themselves, so that a new one is kept to the rules below from its first commit and no list is
 // edited for it.
@@ -389,6 +389,12 @@ export default tseslint.config(
   {
     files: ['packages/host-kit/src/**'],
     rules: merge(restrict(['vue', ...HOST, '@kuraa-writer/client*', '@kuraa-writer/session*', '@kuraa-writer/run-kit', '@codemirror/*', 'prosemirror-state', 'prosemirror-view'], 'The kits are free of any framework, and of the core.'), restrictRegex('^@kuraa-writer/(?!(kernel|feature-kit)(/|$))', 'host-kit takes from feature-kit and the kernel alone, so that no change to the page, the shell or the platform reaches a host-only component (0434).'), noYjs),
+  },
+  {
+    // The core's routes (0831 R10e): what a workspace's host answers and its page asks, imported by both, so free of
+    // either; their shapes said by types (the host checks what it is sent by schemas of its own), the kits' types among them.
+    files: ['packages/core-routes/src/**'],
+    rules: merge(restrict(['vue', 'node:*', 'zod', ...HOST, '@kuraa-writer/client*', '@kuraa-writer/session*', '@codemirror/*', 'prosemirror-*'], 'The core’s routes are what the host and the page share: plain definitions, free of either.'), noYjs),
   },
   {
     files: ['packages/{theme,language}-kit/src/**'],

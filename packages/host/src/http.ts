@@ -27,7 +27,8 @@ import { MERGE_AUTHOR } from './merging.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
-import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, tokenOf, type Route as RouteOf } from './http-core.js';
+import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, serve, tokenOf, withStatus, type CoreAnswer, type Route as RouteOf, type Served } from './http-core.js';
+import { FILES, type CoreRoute } from '@kuraa-writer/core-routes';
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
 import { hasGitProgram } from './repositoryLibgit.js';
@@ -155,6 +156,13 @@ function route<H = ServedHost>(method: Route['method'], path: Route['path'], han
 function route<H = ServedHost>(method: Route['method'], path: Route['path'], o: Pick<Route, 'body'>, handle: Route<H>['handle']): Route<H>;
 function route<H>(method: Route['method'], path: Route['path'], a: Pick<Route, 'body'> | Route<H>['handle'], b?: Route<H>['handle']): Route<H> {
   return typeof a === 'function' ? { method, path, handle: a } : { method, path, ...a, handle: b! };
+}
+
+/** A core route served from its definition (0831 R10e), answering through ServedHost; `o`, the most its body may be. */
+function served<D extends CoreRoute>(def: D, handle: (c: Served<ServedHost, D>) => Promise<CoreAnswer<D>>): Route;
+function served<D extends CoreRoute>(def: D, o: Pick<Route, 'body'>, handle: (c: Served<ServedHost, D>) => Promise<CoreAnswer<D>>): Route;
+function served<D extends CoreRoute>(def: D, a: Pick<Route, 'body'> | ((c: Served<ServedHost, D>) => Promise<CoreAnswer<D>>), b?: (c: Served<ServedHost, D>) => Promise<CoreAnswer<D>>): Route {
+  return typeof a === 'function' ? serve<ServedHost, PersonGate, D>(def, {}, a) : serve<ServedHost, PersonGate, D>(def, a, b!);
 }
 
 /** Whether a workspace path is a file that is there (itself, not a link to one) and of a kind this host opens. */
@@ -348,7 +356,7 @@ const runRoutes: Route[] = [
 ];
 
 const fileRoutes: Route[] = [
-  route('GET', '/api/tree', async ({ host, res }) => {
+  served(FILES.tree, async ({ host }) => {
     const branch = (await host.branchName()) ?? 'HEAD';
     // With the files of the spaces this device holds (plain git is kept off them: spaces.ts).
     // Asked while it is still starting to sync (an early answer, its hub handing it on as it opens): only what is not
@@ -379,14 +387,14 @@ const fileRoutes: Route[] = [
     for (const f of files) if (left.has(f.path)) f.unlisted = true;
     // Folders in the order people arranged them (0093), by folder ('' for the top).
     const orders = Object.fromEntries(await readOrders(host.workspaceFiles, paths));
-    send(res, 200, { files, folders: marks.folders, orders });
+    return { files, folders: marks.folders, orders };
   }),
 
   // A document's header fields set (0096: a corkboard's synopsis, an outline's
   // status), open or not; committed, credited to whoever asked.
-  route('POST', '/api/documents/header', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
+  served(FILES.header, { body: { max: PART_BODY } }, async ({ host, body: read }) => {
     const fieldsAre = { error: 'fields: the header fields to set' };
-    const b = await readChecked(req, body({
+    const b = await read(body({
       path: given('path'),
       fields: z.record(z.string(), z.unknown(), fieldsAre).refine((f) => Object.keys(f).length > 0, fieldsAre),
       by: opaque,
@@ -397,27 +405,25 @@ const fileRoutes: Route[] = [
     if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not change ${path}`);
     // Committed with the header changes asked for while it waited its turn (0540): boxes ticked one after another.
     const commit = await host.setHeaderCommitted(path, fields, personOf(b.by));
-    send(res, 200, { path, commit });
+    return { path, commit };
   }),
 
   // A file's fields wherever it keeps them (0766): its header's, its own properties (an Office file's), or beside it
   // (`report.pdf.files/fields.yml`); as YAML, for Document settings to show and change.
-  route('GET', '/api/fields', async ({ host, res, q }) => {
-    send(res, 200, await readFileFields(host, host.relPath(query(PathIn, q).path)));
-  }),
+  served(FILES.fields, async ({ host, query }) => readFileFields(host, host.relPath(query(PathIn).path))),
   // A file's fields set, every one it had replaced (`text`: YAML, null for none), where it keeps them (not a header's);
   // committed, credited to whoever asked.
-  route('POST', '/api/fields', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ path: given('path'), text: z.string().nullable(), by: opaque }));
+  served(FILES.setFields, { body: { max: PART_BODY } }, async ({ host, body: read }) => {
+    const b = await read(body({ path: given('path'), text: z.string().nullable(), by: opaque }));
     const path = host.relPath(b.path);
-    send(res, 200, { path, changed: await writeFileFields(host, path, b.text, personOf(b.by)) });
+    return { path, changed: await writeFileFields(host, path, b.text, personOf(b.by)) };
   }),
 
   // A folder's order (0093): the names of its files and folders, in the order
   // people arranged them; none, the folder's own order file removed.
-  route('POST', '/api/order', async ({ host, req, res }) => {
+  served(FILES.order, async ({ host, body: read }) => {
     const namesAre = { error: 'names: the names of the folder’s files and folders' };
-    const b = await readChecked(req, body({
+    const b = await read(body({
       // The top level, unless a folder is named.
       folder: z.string().catch('').transform((f) => f.replace(/\/+$/, '')),
       names: z.array(z.string(namesAre).regex(/^[^/]+$/, namesAre), namesAre),
@@ -427,16 +433,17 @@ const fileRoutes: Route[] = [
     // Only what is there, each once.
     const names = [...new Set(b.names)].filter((n) => n !== ORDER_FILE && lexists(host.resolvePath(folder ? `${folder}/${n}` : n, { link: 'self' })));
     const commit = await writeOrders(host, new Map([[folder, names]]), `Order ${folder ? `${folder}/` : 'the top level'}`, { check: true });
-    send(res, 200, { folder, names, commit });
+    return { folder, names, commit };
   }),
 
-  route('GET', '/api/files', async ({ host, res, q }) => {
-    const path = host.relPath(query(PathIn, q).path);
+  served(FILES.text, async ({ host, res, q, query }) => {
+    const path = host.relPath(query(PathIn).path);
     // A read that may find nothing (a workspace's bibliography, not made yet): `if-any=1` has none answered as nothing
     // there (204), not as a failure, which a page's console shows as an error each time it reads.
-    const none = () => {
-      if (q.get('if-any') === '1') return void send204(res);
-      throw new HttpError(404, 'No such file');
+    const none = (): typeof SENT => {
+      if (q.get('if-any') !== '1') throw new HttpError(404, 'No such file');
+      send204(res);
+      return SENT;
     };
     // Opened refusing a link, then read from what was opened: a link put anywhere in its path since it was checked is
     // not followed (0037, 0792 F6).
@@ -456,10 +463,11 @@ const fileRoutes: Route[] = [
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
     // A read that fails half-way ends the answer, not the host.
     fh.createReadStream().on('error', () => res.destroy()).pipe(res);
+    return SENT;
   }),
 
-  route('POST', '/api/files', { body: { max: MAX_BODY } }, async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ path: given('path'), content: z.string().catch(''), private: z.boolean().optional().catch(undefined) }));
+  served(FILES.create, { body: { max: MAX_BODY } }, async ({ host, body: read }) => {
+    const b = await read(body({ path: given('path'), content: z.string().catch(''), private: z.boolean().optional().catch(undefined) }));
     const path = host.relPath(b.path);
     checkPortable(path);
     const abs = host.resolvePath(path);
@@ -477,13 +485,13 @@ const fileRoutes: Route[] = [
     });
     // At the top of an arranged folder, and kept there (0306).
     await host.placeNew([path]);
-    send(res, 201, { path, commit });
+    return withStatus(201, { path, commit });
   }),
 
   // A folder. git keeps no empty folders, so it gets a .gitkeep (which clients
   // hide) and is committed, so collaborators and other clones have it too.
-  route('POST', '/api/folders', async ({ host, req, res }) => {
-    const path = host.relPath((await readChecked(req, PathIn)).path).replace(/\/+$/, '');
+  served(FILES.folder, async ({ host, body: read }) => {
+    const path = host.relPath((await read(PathIn)).path).replace(/\/+$/, '');
     if (!path) throw new HttpError(400, 'Missing path');
     checkPortable(path);
     const abs = host.resolvePath(path);
@@ -497,13 +505,13 @@ const fileRoutes: Route[] = [
       return host.makeFiles(turn, [{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(space, [keep], `Create folder ${path}`) : host.commitPaths([keep], `Create folder ${path}`)));
     });
     await host.placeNew([path]);
-    send(res, 201, { path, commit });
+    return withStatus(201, { path, commit });
   }),
 
   // Rename or move a file or folder; for a document, optionally give it a new
   // title too (with `to` the same as `from`, only that).
-  route('PATCH', '/api/files', async ({ host, req, res }) => {
-    const b = await readChecked(req, body({
+  served(FILES.move, async ({ host, body: read }) => {
+    const b = await read(body({
       from: given('from'),
       to: given('to'),
       // On one line, its spaces one each.
@@ -513,46 +521,46 @@ const fileRoutes: Route[] = [
     const to = host.relPath(b.to);
     // As the file tree renames, so a feature's part (0465): file-moves.ts.
     const { commit, left } = await renameFile(host, from, to, b.title !== undefined ? { title: b.title } : {});
-    send(res, 200, { from, to, commit, ...(left.length ? { left } : {}) });
+    return { from, to, commit, ...(left.length ? { left } : {}) };
   }),
 
-  route('DELETE', '/api/files', async ({ host, res, q }) => {
-    const asked = query(PathIn.extend({ unwritten: z.literal('1').optional().catch(undefined) }), q);
+  served(FILES.delete, async ({ host, query }) => {
+    const asked = query(PathIn.extend({ unwritten: z.literal('1').optional().catch(undefined) }));
     const path = host.relPath(asked.path, { link: 'self' });
     // Only where nothing is written in it (0682: a document New file made, left empty): kept, said so, where something
     // is, or it cannot be told; nothing done where it was never made.
     if (asked.unwritten) {
       const abs = host.resolvePath(path, { link: 'self' });
       // Never made (a draft, its room open still): nothing to delete.
-      if (!lexists(abs)) return send(res, 200, { path, commit: null, undo: null, kept: false });
+      if (!lexists(abs)) return { path, commit: null, undo: null, kept: false };
       const type = host.typeFor(path);
       // eslint-disable-next-line kuraa/read-not-absent -- delete of an empty doc refused (kept)
       const text = (await host.liveTextOf(path).catch(() => undefined)) ?? (await readFile(abs, 'utf8').catch(() => null));
-      if (text === null) return send(res, 200, { path, commit: null, undo: null, kept: true });
-      if (!type || !nothingWritten(type, text, (await host.features.draftText(path)) ?? '')) return send(res, 200, { path, commit: null, undo: null, kept: true });
+      if (text === null) return { path, commit: null, undo: null, kept: true };
+      if (!type || !nothingWritten(type, text, (await host.features.draftText(path)) ?? '')) return { path, commit: null, undo: null, kept: true };
       const { commit, undo } = await deleteFile(host, path, { message: `Delete ${path} (nothing written in it)` });
-      return send(res, 200, { path, commit, undo });
+      return { path, commit, undo };
     }
     // As the file tree deletes, so a feature's part (0465): file-moves.ts.
     const { commit, undo } = await deleteFile(host, path);
-    send(res, 200, { path, commit, undo });
+    return { path, commit, undo };
   }),
 
   // A delete undone (0397): what it took away put back where it was, from where the host held it, and committed; in
   // its folder's order where it stood. Refused where it is no longer held (410), or something is there again (409).
   // Text added at a document's end (0391: a `kuraa://add` link, a capture from another app): a paragraph of its own,
   // through its room where it is open; made where it is not there yet. Committed as the person's.
-  route('POST', '/api/files/append', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ path: given('path'), text: z.string().min(1).max(1_000_000), by: opaque }));
+  served(FILES.append, { body: { max: PART_BODY } }, async ({ host, body: read }) => {
+    const b = await read(body({ path: given('path'), text: z.string().min(1).max(1_000_000), by: opaque }));
     const path = host.relPath(b.path);
     checkPortable(path);
     // Only to a document of a type this host reads as text: never into a PDF's or an image's bytes.
     if (!host.typeFor(path)) throw new HttpError(415, `${path} is not a document text can be added to`);
     const changed = await host.editFile(path, (text) => appended(text, b.text), { message: `Add to ${path}`, by: personOf(b.by) });
-    send(res, 200, { path, changed });
+    return { path, changed };
   }),
-  route('POST', '/api/files/restore', async ({ host, req, res }) => {
-    const { undo } = await readChecked(req, body({ undo: z.string().regex(HELD_ID) }));
+  served(FILES.restore, async ({ host, body: read }) => {
+    const { undo } = await read(body({ undo: z.string().regex(HELD_ID) }));
     const held = await host.deleted.held(undo);
     if (!held) throw new HttpError(410, 'That delete can no longer be undone');
     if (host.peers) {
@@ -567,7 +575,7 @@ const fileRoutes: Route[] = [
     });
     const place = held.place;
     if (place) await followOrders(host, (orders) => ordersAfterRestore(orders, place.folder, place.name, place.after), `Order after restoring ${held.path}`);
-    send(res, 200, { path: held.path, paths: held.paths, commit });
+    return { path: held.path, paths: held.paths, commit };
   }),
 ];
 

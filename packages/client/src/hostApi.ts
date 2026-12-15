@@ -2,12 +2,13 @@
 import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
-import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
+import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
+import { addressOf, FILES, type Asker, type CoreRoute } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, FileFieldsInfo, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
 import type { DeletedElsewhere } from './types.js';
 import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
@@ -82,6 +83,21 @@ export class HostApi {
     return (await (await this.req(path, init)).json()) as T;
   }
 
+  /**
+   * A core route asked as its definition says (0831 R10e): its params in its path, its query, its body as JSON; its
+   * reply as JSON, or the response itself where it is bytes. Fails as every request here does (req).
+   */
+  protected async call<D extends CoreRoute>(def: D, ...[input]: InputOptional<D> extends true ? [RouteInput<D>?] : [RouteInput<D>]): Promise<RouteReply<D>> {
+    const i = (input ?? {}) as { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal };
+    const res = await this.req(addressOf(def, i), {
+      ...(def.method === 'GET' ? {} : { method: def.method }),
+      ...(i.body !== undefined ? { body: JSON.stringify(i.body) } : {}),
+      ...(i.signal ? { signal: i.signal } : {}),
+    });
+    if (isBytes(def.reply)) return res as RouteReply<D>;
+    return (await res.json()) as RouteReply<D>;
+  }
+
   workspace() { return this.json<WorkspaceInfo>('/api/workspace'); }
   /** Rename the workspace for everyone (0061): committed, and synced to every device. */
   /** A copy of the workspace to send (0701): its files and settings, as a zip, what is open committed first. */
@@ -92,15 +108,15 @@ export class HostApi {
     return (await this.json<{ name: string }>('/api/workspace/name', { method: 'PATCH', body: JSON.stringify({ name, by }) })).name;
   }
   /** `shown`: the page's own workspace's, which its hub opens first the next time it starts. */
-  tree(shown = false) { return this.json<{ files: TreeFile[]; folders?: { path: string; readers?: string; writers?: string }[]; orders?: Record<string, string[]> }>(shown ? '/api/tree?shown=1' : '/api/tree'); }
+  tree(shown = false) { return this.call(FILES.tree, { query: shown ? { shown: '1' } : {} }); }
   /** A folder's order (0093): its files' and folders' names as arranged ('' the top level; none: by name). */
   /** A document's header fields set, open or not (0096). */
-  setHeader(path: string, fields: Record<string, unknown>, by: { name: string; email: string; color: string }) { return this.json<{ path: string; commit: string | null }>('/api/documents/header', { method: 'POST', body: JSON.stringify({ path, fields, by }) }); }
-  setOrder(folder: string, names: string[]) { return this.json<{ folder: string; names: string[] }>('/api/order', { method: 'POST', body: JSON.stringify({ folder, names }) }); }
+  setHeader(path: string, fields: Record<string, unknown>, by: Asker) { return this.call(FILES.header, { body: { path, fields, by } }); }
+  setOrder(folder: string, names: string[]) { return this.call(FILES.order, { body: { folder, names } }); }
   /** A file's fields wherever it keeps them (0766): its header's, its own properties, or beside it; as YAML. */
-  fields(path: string) { return this.json<FileFieldsInfo>(`/api/fields?path=${encodeURIComponent(path)}`); }
+  fields(path: string) { return this.call(FILES.fields, { query: { path } }); }
   /** A file's fields set (`text`: YAML, null for none), every one it had replaced, where it keeps them (not a header's). */
-  setFields(path: string, text: string | null, by: { name: string; email: string; color: string } | null) { return this.json<{ path: string; changed: boolean }>('/api/fields', { method: 'POST', body: JSON.stringify({ path, text, ...(by ? { by } : {}) }) }); }
+  setFields(path: string, text: string | null, by: Asker | null) { return this.call(FILES.setFields, { body: { path, text, ...(by ? { by } : {}) } }); }
   /** A file's or folder's permissions (0069). */
   permissions(path: string) { return this.json<PermissionsInfo>(`/api/permissions?path=${encodeURIComponent(path)}`); }
   /** Say a file's or folder's permissions: who may change it, who reads it (null: as its folder says; omitted: as it is). */
@@ -118,7 +134,7 @@ export class HostApi {
    * not made yet) is said as nothing there (204), not as a failure in the page's console; an older host's 404 is as before.
    */
   async fileText(path: string) {
-    const res = await this.req(`/api/files?path=${encodeURIComponent(path)}&if-any=1`);
+    const res = await this.call(FILES.text, { query: { path, 'if-any': '1' } });
     if (res.status === 204) throw new ApiError(404, 'No such file');
     return res.text();
   }
@@ -184,19 +200,19 @@ export class HostApi {
   storage() { return this.json<{ history: number }>('/api/storage'); }
   /** Who made a commit, and when (ISO). */
   commitInfo(hash: string) { return this.json<{ author: string; date: string }>(`/api/commits/${encodeURIComponent(hash)}`); }
-  createFolder(path: string) { return this.json('/api/folders', { method: 'POST', body: JSON.stringify({ path }) }); }
+  createFolder(path: string) { return this.call(FILES.folder, { body: { path } }); }
   /** Text added at a document's end, a paragraph of its own (0391: a `kuraa://add` link); made where it is not there. */
-  appendToFile(path: string, text: string, by: { name: string; email: string } | null) { return this.json<{ path: string; changed: boolean }>('/api/files/append', { method: 'POST', body: JSON.stringify({ path, text, by }) }); }
+  appendToFile(path: string, text: string, by: Asker | null) { return this.call(FILES.append, { body: { path, text, by } }); }
   /** A new file; `private` (0687): read by its maker alone (and the owner, who reads everything: 0110). */
-  createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.json('/api/files', { method: 'POST', body: JSON.stringify({ path, content, ...(o.private ? { private: true } : {}) }) }); }
+  createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.call(FILES.create, { body: { path, content, ...(o.private ? { private: true as const } : {}) } }); }
   /** Rename or move a file or folder; for a document, `title` also gives it a new title (`to` may then equal `from`). */
-  renameFile(from: string, to: string, title?: string) { return this.json('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to, title }) }); }
+  renameFile(from: string, to: string, title?: string) { return this.call(FILES.move, { body: { from, to, title } }); }
   /** Delete a file or folder; `undo`, what puts it back while the host holds it (0397), null where it could not. */
-  deleteFile(path: string) { return this.json<{ path: string; commit: string | null; undo?: string | null }>(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' }); }
+  deleteFile(path: string) { return this.call(FILES.delete, { query: { path } }); }
   /** A document deleted only if nothing is written in it (0682): `kept` where something is; neither where there is no file. */
-  deleteIfUnwritten(path: string) { return this.json<{ path: string; commit: string | null; kept?: boolean }>(`/api/files?path=${encodeURIComponent(path)}&unwritten=1`, { method: 'DELETE' }); }
+  deleteIfUnwritten(path: string) { return this.call(FILES.delete, { query: { path, unwritten: '1' } }); }
   /** A delete undone (0397): what it took away put back, by the `undo` it gave. */
-  restoreDeleted(undo: string) { return this.json<{ path: string; paths: string[]; commit: string | null }>('/api/files/restore', { method: 'POST', body: JSON.stringify({ undo }) }); }
+  restoreDeleted(undo: string) { return this.call(FILES.restore, { body: { undo } }); }
   version(path: string | null, message: string) { return this.json<{ commit: string | null }>('/api/versions', { method: 'POST', body: JSON.stringify({ path, message }) }); }
   history(path: string) { return this.json<{ commits: CommitInfo[] }>(`/api/history?path=${encodeURIComponent(path)}`).then((r) => r.commits); }
   async textAt(commit: string, path: string) { return (await this.req(`/api/history/${encodeURIComponent(commit)}?path=${encodeURIComponent(path)}`)).text(); }

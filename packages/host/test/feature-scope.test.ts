@@ -163,14 +163,14 @@ describe('a device’s features, switched on this device (0417 §10)', () => {
     // With no workspace open: the person's and the device's, as they stand.
     expect(((await call('/hub/api/features')).body.features as { id: string }[]).map((f) => f.id)).toEqual(['notifications', 'theme']);
     expect((await call('/hub/api/device-features')).body).toEqual({ features: {} });
-    expect(h.hub.deviceFeatureOn('notifications')).toBe(true);
+    expect(h.hub.device.deviceFeatureOn('notifications')).toBe(true);
     // Said with no workspace open (an update ready, said by the app): told to it.
     h.hub.notice({ kind: 'update', title: 'Kuraa 9 is ready' });
     await expect.poll(() => heard).toEqual([{ kind: 'said', workspace: null, notice: { kind: 'update', title: 'Kuraa 9 is ready' } }]);
     // Off here: kept, and the hub's notices told to it no more.
     expect((await call('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id: 'notifications', on: false }) })).body).toEqual({ features: { notifications: false } });
     expect((JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8')) as { deviceFeatures: unknown }).deviceFeatures).toEqual({ notifications: false });
-    expect(h.hub.deviceFeatureOn('notifications')).toBe(false);
+    expect(h.hub.device.deviceFeatureOn('notifications')).toBe(false);
     expect(h.hub.notices.listening).toBe(false);
     await h.hub.notices.tell({ kind: 'said', workspace: null, notice: { kind: 'update', title: 'Kuraa 10 is ready' } });
     expect(heard).toHaveLength(1);

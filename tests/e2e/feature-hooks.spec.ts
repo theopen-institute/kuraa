@@ -18,10 +18,13 @@ async function marksOn(page: Page, on: boolean) {
   await openComponents(page, 'workspace');
   const box = page.getByTestId('feature-marks');
   await expect(box).toBeVisible();
-  const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/marks') && r.request().method() === 'PATCH');
-  if (on) await box.check();
-  else await box.uncheck();
-  expect((await saved).status()).toBe(200);
+  // Switched only where it is not as asked: a test stopped while it was on (and its retry) leaves no PATCH to wait for.
+  if ((await box.isChecked()) !== on) {
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/marks') && r.request().method() === 'PATCH');
+    if (on) await box.check();
+    else await box.uncheck();
+    expect((await saved).status()).toBe(200);
+  }
   await page.getByTestId('settings-close').click();
 }
 
@@ -34,7 +37,7 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   await page.getByTestId(`file:${path}`).click();
   await expect(page.getByTestId('status')).toContainText('Connected');
   await marksOn(page, true);
-  await expect(page.locator('.editor-scroll[data-features="marks"]')).toBeVisible();
+  await expect(page.locator('.editor-scroll[data-features~="marks"]')).toBeVisible();
 
   // A command done in the document, by its keys (the core binds them in the editor).
   await page.getByTestId('editor').locator('p', { hasText: 'tide' }).selectText();
@@ -171,7 +174,7 @@ test('a feature turned on while someone is writing leaves them where they were (
   try {
     // Turned on by someone else in the workspace: the document is opened again with it, under the person writing.
     expect((await turn(true)).status).toBe(200);
-    await expect(page.locator('.editor-scroll[data-features="marks"]')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.editor-scroll[data-features~="marks"]')).toBeVisible({ timeout: 15_000 });
     await expect(editor).toBeFocused();
     expect(await page.locator('.editor-scroll').evaluate((el) => el.scrollTop)).toBe(scrolled);
     await page.keyboard.type(' again');
@@ -183,7 +186,7 @@ test('a feature turned on while someone is writing leaves them where they were (
     await page.keyboard.press(KEYS.lineStart);
     for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
     expect((await turn(false)).status).toBe(200);
-    await expect(page.locator('.editor-scroll[data-features="marks"]')).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator('.editor-scroll[data-features~="marks"]')).toHaveCount(0, { timeout: 15_000 });
     await expect(title).toBeFocused();
     await page.keyboard.type('abouts');
     await expect(title).toHaveText(`Whereabouts ${id}`);
@@ -232,7 +235,7 @@ test('what is typed while the document is opened again goes into it, in the text
     // Text typed, or a key pressed (Backspace).
     for (const k of keys) await (k === 'Backspace' ? page.keyboard.press(k) : page.keyboard.type(k));
     holding = false;
-    await expect(page.locator('.editor-scroll[data-features="marks"]')).toHaveCount(on ? 1 : 0, { timeout: 15_000 });
+    await expect(page.locator('.editor-scroll[data-features~="marks"]')).toHaveCount(on ? 1 : 0, { timeout: 15_000 });
   };
   try {
     // In the text.

@@ -3,26 +3,16 @@
 // kept beside a document; a file's name by it, and the window's title by the open one's.
 import { computed, shallowRef, watch, watchEffect, type Ref } from 'vue';
 import { isAppName } from '@kuraa-writer/kernel';
-import type { TreeFile, WorkspaceInfo } from './api.js';
+import type { TreeFile } from './api.js';
+import { byPath, useShellState } from './shellState.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
 
-/** Files by path, the first where two have one: a lookup, not a scan of the list (0613 2H). */
-export function byPath<F extends { path: string }>(list: readonly F[]): Map<string, F> {
-  const out = new Map<string, F>();
-  for (const f of list) if (!out.has(f.path)) out.set(f.path, f);
-  return out;
-}
-
+/**
+ * The window's shared state (0635) gives the rest: the host's list and the same by path (byPath), the open document,
+ * the new ones with no file yet (0097), and the open workspace (whose name the title has).
+ */
 export interface ListedFilesContext {
-  /** The host's list. */
-  files: Readonly<Ref<TreeFile[]>>;
-  /** The same, by path (byPath). */
-  fileByPath: Readonly<Ref<ReadonlyMap<string, TreeFile>>>;
-  /** The open document, the new ones with no file yet (0097), and the open workspace (whose name the title has). */
-  path: Readonly<Ref<string | null>>;
-  drafts: Readonly<Ref<Set<string>>>;
-  workspace: Readonly<Ref<WorkspaceInfo | null>>;
   /** The files the panes show now. */
   shown: Readonly<Ref<string[]>>;
   /** The new documents asked for (0378: ＋, not the blank page), and the type a new one's name gives it. */
@@ -31,7 +21,9 @@ export interface ListedFilesContext {
 }
 
 export function useListedFiles(ctx: ListedFilesContext) {
-  const { files, path, drafts, workspace, shown } = ctx;
+  const state = useShellState();
+  const { files, fileByPath, path, workspace } = state;
+  const { shown } = ctx;
 
   /** The open documents' titles as they are being edited, ahead of the host's list, by path (0178: every pane's). */
   const liveTitles = shallowRef(new Map<string, string | null>());
@@ -50,7 +42,7 @@ export function useListedFiles(ctx: ListedFilesContext) {
     const live = liveTitles.value;
     if (!live.size) return;
     const open = new Set(shown.value);
-    const listed = ctx.fileByPath.value;
+    const listed = fileByPath.value;
     let next: Map<string, string | null> | null = null;
     for (const [p, title] of live) {
       if (open.has(p)) {
@@ -79,7 +71,7 @@ export function useListedFiles(ctx: ListedFilesContext) {
     const live = liveIcons.value;
     if (!live.size) return;
     const open = new Set(shown.value);
-    const listed = ctx.fileByPath.value;
+    const listed = fileByPath.value;
     let next: Map<string, string | null> | null = null;
     for (const [p, icon] of live) {
       if (open.has(p)) {
@@ -127,7 +119,7 @@ export function useListedFiles(ctx: ListedFilesContext) {
     const asked = ctx.askedDrafts.value;
     if (!asked.size) return shownFiles.value;
     const open = new Set(shown.value);
-    const listed = ctx.fileByPath.value;
+    const listed = fileByPath.value;
     const rows = [...asked].filter((p) => open.has(p) && !listed.has(p));
     if (!rows.length) return shownFiles.value;
     return [...shownFiles.value, ...rows.map((p): TreeFile => ({ path: p, type: ctx.draftType(p), title: liveTitles.value.get(p) ?? null }))];
@@ -141,7 +133,7 @@ export function useListedFiles(ctx: ListedFilesContext) {
    */
   const fileAt = (p: string | null) => {
     if (!p) return null;
-    const unlisted = ctx.fileByPath.value.get(p);
+    const unlisted = fileByPath.value.get(p);
     return shownByPath.value.get(p) ?? (unlisted?.unlisted ? unlisted : null);
   };
   /** What a file is called: its title; else when it was made, where its name says so (0270); else its filename. */
@@ -151,7 +143,7 @@ export function useListedFiles(ctx: ListedFilesContext) {
 
   watchEffect(() => {
     // A draft (0097) has no name of its own yet: the workspace's alone.
-    const own = path.value && drafts.value.has(path.value) ? null : fileName.value;
+    const own = path.value && state.drafts().has(path.value) ? null : fileName.value;
     document.title = [own, workspace.value?.name, S.app.title].filter(Boolean).join(' · ');
   });
 

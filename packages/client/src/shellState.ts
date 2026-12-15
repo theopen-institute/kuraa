@@ -15,11 +15,17 @@
 import { computed, getCurrentInstance, hasInjectionContext, inject, provide, ref, shallowRef, type ComponentInternalInstance, type InjectionKey, type Ref, type ShallowRef } from 'vue';
 import type { OpenIn } from '@kuraa-writer/page-kit';
 import { HostApi, HubApi, type HubWorkspace, type TreeFile, type WorkspaceInfo } from './api.js';
-import { byPath } from './listedFiles.js';
 import * as L from './layout.js';
 import type { Renaming } from './renames.js';
 import { defaultSettings, type Settings } from './settings.js';
 import type { Notice } from './types.js';
+
+/** Files by path, the first where two have one: a lookup, not a scan of the list (0613 2H). */
+export function byPath<F extends { path: string }>(list: readonly F[]): Map<string, F> {
+  const out = new Map<string, F>();
+  for (const f of list) if (!out.has(f.path)) out.set(f.path, f);
+  return out;
+}
 
 /** What App.vue makes and shares as it is: refs and functions held from the start. */
 export interface ShellShared {

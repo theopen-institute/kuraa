@@ -500,6 +500,7 @@ export class Peers {
       ...(this.opts.unsealed ? { unsealed: true } : {}),
       ...(this.opts.currentContent !== undefined ? { currentContent: this.opts.currentContent } : {}),
       ...(this.host.device ? { pastVersionsFacts: this.host.device.pastVersions } : {}),
+      ...(this.host.pastVersions ? { pastVersions: this.host.pastVersions } : {}),
       ...deviceFor(this.opts, this.host.keys),
     };
   }

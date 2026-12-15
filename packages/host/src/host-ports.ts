@@ -33,6 +33,7 @@ import type { ComponentClient, HostLanguage, HostStyle, HostTheme } from './comp
 import type { Held } from './selfWrites.js';
 import type { MadeFrom } from './madefrom.js';
 import type { Device } from './device.js';
+import type { PastVersionsSetting } from './peers/letGo.js';
 
 export interface HostTimings {
   /** Serialize this long after the last update. */
@@ -280,6 +281,8 @@ export interface HostFiles {
 export interface HostServices {
   /** The device's own state (device.ts, 0831 R7): what every host on the device shares. */
   readonly device: Device;
+  /** The device's setting for past versions (0756): its hub's, which the workspace's node follows. */
+  readonly pastVersions: PastVersionsSetting;
   readonly runner: Runner;
   readonly renders: Renders;
   readonly drawings: Drawings;

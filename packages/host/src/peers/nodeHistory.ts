@@ -20,7 +20,7 @@ import { decodeLink } from './invite.js';
 import { GitTransfer } from './transfer.js';
 import { SpaceKeyring } from './spaceKeyring.js';
 import { SealedPacks } from './sealedPacks.js';
-import { letGoListFor, onPastVersionsChanged, pastVersionsFetched, PastVersionsKeeping, setVersionSource } from './letGo.js';
+import { letGoListFor, PastVersionsKeeping, processPastVersions, setVersionSource, type PastVersionsSetting } from './letGo.js';
 import type { NodeEvents, NodeOptions } from './nodeTypes.js';
 
 /** What the history part reaches of the node it is part of (node.ts builds it): each read when asked. */
@@ -71,8 +71,9 @@ export class NodeHistory {
   private readonly unsetVersionSource: () => void;
   /** Past versions kept as the device's setting says (0756). */
   private readonly pastVersions: PastVersionsKeeping;
-  /** The setting no longer followed (close): what this device offers said again as it changes (`keep`, 0756). */
-  private readonly unsetKeepSaid: () => void;
+  /** The device's setting followed (followSetting), and the function that stops following it (close). */
+  private followed: PastVersionsSetting | null = null;
+  private unfollow: (() => void) | null = null;
   /** Whether this device let past versions go (0771), as its list says; told as that changes (`hearLetGo`). */
   private letGoAny = false;
   private unsetLetGoSaid: (() => void) | null = null;
@@ -122,10 +123,10 @@ export class NodeHistory {
     const serial = o().serial;
     this.pastVersions = new PastVersionsKeeping({
       repo: () => o().git, copies: () => this.transfer.versionSource(), log: (s) => ctx.log(`peers: ${s}`),
-      facts: () => o().pastVersionsFacts, ...(serial ? { turn: serial } : {}),
+      setting: () => this.setting(), facts: () => o().pastVersionsFacts, ...(serial ? { turn: serial } : {}),
     });
     ctx.sayOffers(this.offersNow());
-    this.unsetKeepSaid = onPastVersionsChanged(() => ctx.sayOffers(this.offersNow()));
+    this.followSetting();
     void this.hearLetGo();
     this.spaceKeys = new SpaceKeyring({
       stateDir: () => o().stateDir,
@@ -262,7 +263,33 @@ export class NodeHistory {
 
   /** Whether this device keeps the full history (0756): its option, else the device's setting. Not whether it carries (0829). */
   fullHistory(): boolean {
-    return !(this.ctx.options().currentContent ?? pastVersionsFetched());
+    return !(this.ctx.options().currentContent ?? this.setting().fetched);
+  }
+
+  /** The device's setting for past versions (0756): the node's, as its options now say, else the process's. */
+  private setting(): PastVersionsSetting {
+    return this.ctx.options().pastVersions ?? processPastVersions;
+  }
+
+  /**
+   * The device's setting followed (0756): as it changes, what this device offers said again (`keep`) and its keeping
+   * told. Again where the node's options gave it another (a joining node going on as the workspace's: becomeMember),
+   * and where that one says otherwise, as though it had changed.
+   */
+  followSetting(): void {
+    const setting = this.setting();
+    if (setting === this.followed) return;
+    const again = this.followed !== null && this.followed.fetched !== setting.fetched;
+    this.unfollow?.();
+    this.followed = setting;
+    this.unfollow = setting.onChange(() => {
+      this.ctx.sayOffers(this.offersNow());
+      this.pastVersions.settingChanged();
+    });
+    if (again) {
+      this.ctx.sayOffers(this.offersNow());
+      this.pastVersions.settingChanged();
+    }
   }
 
   /** A round of keeping past versions now (0769: the versions opened lately let go of at once), done when it is. */
@@ -362,7 +389,8 @@ export class NodeHistory {
   stop(): void {
     this.unsetVersionSource();
     this.pastVersions.close();
-    this.unsetKeepSaid();
+    this.unfollow?.();
+    this.unfollow = null;
     this.unsetLetGoSaid?.();
     this.unsetLetGoSaid = null;
   }

@@ -72,7 +72,13 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   chains in the server), `send` written four times, JSON read with limits of 64 MiB, 256 KiB or none. One `dispatch` in
   `http-core.ts` maps errors once; a route says its body's limit (1 MiB unless it takes files) and its gate; the hub's
   `findHubRoute` goes, the server takes `send` and `readJson` from it. The host's person routes gated in their table,
-  not by reading the person (`hostPerson`) at the head of each.
+  not by reading the person (`hostPerson`) at the head of each. *Done in part (worktree-one-dispatch): one `dispatch` in `http-core.ts` (route found, gate checked, error mapped by
+  `errorStatus`, a 500 logged, a slow request said) answers the host's table, your identity's on the hub, the hub's
+  (`findHubRoute` gone) and a server's own and its pairings' (`ServerPart.api`, `paired.ts`); a route says its gate and its
+  body's limit (1 MiB unless it takes more; 413 past it); your identity's routes behind `person` in their table, 23
+  guard-only `hostPerson` calls gone; the server takes `send` and `readJson` from the host. Left: web.ts's `api()` and
+  `account()` (the sign-in page's, a session read midway, each call's refusals its own) still an `if` chain and a `switch`;
+  the features' typed routes (`serveTyped`) their own contract.*
 - **R5. The window not drawn again at each keystroke.** App.vue's template reads `docs.tick(layout.active)`, and inline
   arrow props make its panels draw again too; `appKeys` builds the whole command list for each key typed. The tick read
   where it is used; stable props; the keys matched against a map of those given keys.

@@ -257,7 +257,7 @@ describe('a hub closing', () => {
     const atCopy = new Promise<AbortSignal | undefined>((r) => (reached = r));
     copying.next = { reached, release: new Promise<void>((r) => (release = r)), closed: () => void closed++ };
     const src = { workspace: { id: 'ws-1', secret: 's'.repeat(64), forkedFrom: null, genesis: null, branch: 'main', records: [] }, from: { key: 'a'.repeat(64), name: 'Ada’s laptop' }, name: 'Thesis' };
-    const copy = h.hub.copyFrom(src);
+    const copy = h.hub.joining.copyFrom(src);
     copy.catch(() => undefined);
     const signal = await atCopy;
     expect(signal?.aborted).toBe(false);
@@ -276,6 +276,6 @@ describe('a hub closing', () => {
     expect(hub.table.entries()).toEqual([]);
     expect(closed).toBe(1);
     // Nothing added while it closes, either.
-    await expect(h.hub.copyFrom(src)).rejects.toThrow(/Kuraa is closing/);
+    await expect(h.hub.joining.copyFrom(src)).rejects.toThrow(/Kuraa is closing/);
   });
 });

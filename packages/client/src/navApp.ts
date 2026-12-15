@@ -4,7 +4,6 @@
 // that draw navigation, make files and show folders. Each member reads the app as it is when called.
 import type { ConnectionInfo, OpenIn } from '@kuraa-writer/page-kit';
 import type { FeatureHost } from './featureHost.js';
-import type FileActions from './FileActions.vue';
 import { APP_KEYS } from './keys.js';
 import { viewNavigation, type NavigationApp, type NavigationEvents, type Prefetcher } from './navigation.js';
 import type { ShellState } from './shellState.js';
@@ -21,8 +20,6 @@ export interface NavAppParts {
   /** Settings opened at You (0304, 0483); the sync light's warning pressed (0377). */
   settings: () => void;
   syncTrouble: () => void;
-  /** What is done to files (FileActions.vue), once it is drawn. */
-  fileActions: () => InstanceType<typeof FileActions> | null;
   /** ＋'s new document, the folder it is made in, and whether you may make one there (0508). */
   newDocument: () => void;
   newDocumentIn: () => string;
@@ -54,7 +51,9 @@ export interface NavAppParts {
 }
 
 export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp {
-  const { fh, events, fileActions } = parts;
+  const { fh, events } = parts;
+  /** What is done to files (fileOps.ts): those of the workspace open. */
+  const files = () => state.fileOps();
   const draft = (p: string) => state.drafts().has(p);
   const app: NavigationApp = {
     workspace: () => ({ name: parts.title(), open: state.ready.value, menu: !!state.hub.value, id: state.ready.value ? (state.chosen.value ?? undefined) : undefined }),
@@ -63,8 +62,8 @@ export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp
     // The sidebar's ⚙ (0304): at You, as everywhere a section isn't asked for (0483).
     settings: () => parts.settings(),
     syncTrouble: () => parts.syncTrouble(),
-    newMenu: (at, first) => fileActions()?.newMenu(at, first),
-    newMenuOpen: () => !!fileActions()?.newMenuOpen,
+    newMenu: (at, first) => files().newMenu(at, first),
+    newMenuOpen: () => files().newMenuOpen.value,
     newDocument: () => parts.newDocument(),
     newDocumentKeys: () => APP_KEYS.newDocument,
     newDocumentIn: () => parts.newDocumentIn(),
@@ -113,19 +112,19 @@ export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp
     // Nor a new document's row before it has a file (0378): it is open already.
     // Not while the device saves its battery or its data (0389): a room opened on a hover is a guess.
     prefetch: (p, now) => (p && (parts.shownAt(p) || draft(p)) ? undefined : state.savingBattery() || parts.savingData() ? undefined : parts.prefetcher.prefetch(state.api.value, p, state.path.value, now)),
-    newFile: async (folder) => (await fileActions()?.create(folder)) ?? null,
-    newFolder: (parent) => void fileActions()?.newFolder(parent),
+    newFile: (folder) => files().create(folder),
+    newFolder: (parent) => void files().newFolder(parent),
     addFiles: (folder, dropped, paths, emptyFolders) => parts.addFiles(folder, dropped, paths, emptyFolders),
     // A new document's row before it has a file (0378) is only to show where it will be: nothing is done to it there.
-    rename: (p) => (draft(p) ? undefined : fileActions()?.rename(p)),
-    renameInPlace: async (p, name) => (draft(p) ? null : ((await fileActions()?.renameInPlace(p, name)) ?? null)),
-    remove: (p) => void (draft(p) ? undefined : fileActions()?.remove(p)),
-    move: (p, folder) => void (draft(p) ? undefined : parts.movedAtOnce(p, folder, null, () => fileActions()?.move(p, folder))),
+    rename: (p) => (draft(p) ? undefined : files().rename(p)),
+    renameInPlace: async (p, name) => (draft(p) ? null : files().renameInPlace(p, name)),
+    remove: (p) => void (draft(p) ? undefined : files().remove(p)),
+    move: (p, folder) => void (draft(p) ? undefined : parts.movedAtOnce(p, folder, null, () => files().move(p, folder))),
     order: (folder) => parts.orders()[folder.replace(/\/+$/, '')] ?? null,
-    place: (p, folder, names) => (draft(p) ? Promise.resolve(false) : parts.movedAtOnce(p, folder, names, () => fileActions()?.place(p, folder, names))),
-    sortByName: (folder) => void fileActions()?.sortByName(folder),
+    place: (p, folder, names) => (draft(p) ? Promise.resolve(false) : parts.movedAtOnce(p, folder, names, () => files().place(p, folder, names))),
+    sortByName: (folder) => void files().sortByName(folder),
     marks: (p) => fh.fileMarks(p),
-    fileMenu: (p, at) => (draft(p) ? undefined : fileActions()?.fileMenu(p, at)),
+    fileMenu: (p, at) => (draft(p) ? undefined : files().fileMenu(p, at)),
     icon: (f) => parts.icon(f),
     // At a phone's width (0294) the drawer goes once a folder's view is shown, as for a file: the one already shown too,
     // where nothing else would close it (it closes as what is shown changes). Not where none is (the tree opens the

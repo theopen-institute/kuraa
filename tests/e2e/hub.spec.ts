@@ -567,7 +567,7 @@ test('a workspace in a folder a cloud service keeps is said to be, and moved out
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
   try {
-    const w = await hub.hub.openFolder(inCloud, false);
+    const w = await hub.hub.places.openFolder(inCloud, false);
     expect(w.cloud).toBe('Dropbox');
     await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
     await expect(page.getByTestId('workspace-name')).toHaveText('notes');

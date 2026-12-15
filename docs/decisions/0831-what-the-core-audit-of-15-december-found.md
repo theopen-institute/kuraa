@@ -137,6 +137,12 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   run-tools.ts, run-packages.ts, run-sessions.ts, run-cache.ts), runner.ts (1,551 lines) now their face (297).*
   *R10a done (worktree-base-folder): the leaf is `src/base/`, the host and the peer layer importing it directly, the
   eight re-exporting modules gone; its lint boundaries said again (it takes `peers/shapes.ts` alone).*
+  *R10c done (worktree-hub-views): the routes given the hub's parts (`HubParts`: the device's settings, disk use,
+  folders, joining, your servers, your workspaces, settings, components, nodes and moves across), each as the view of it
+  they call, the parts public on the hub, which keeps none of the 51 forwarders (hub.ts 1,814 lines to 1,555); `HubServed`
+  its options, profile, list and what is added and taken off; the server given `HubQueries` (the hub's nodes, ten
+  questions), not the `Hub`; the routes' server-device checks the profile's. Left: `HubOwn`'s six forwards to `HubPerson`
+  (your identity's routes), and `Hub.notice` (the app's, to its device services).*
 
 ## 3. Met while building
 

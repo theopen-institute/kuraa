@@ -6,7 +6,7 @@
 // is sealed to the backup key's X-Wing half where a workspace here has it named, else to the backup key. It waits at
 // its workspaces' meeting places too (0828), as every device in one does, and answers anyone in one of them there with
 // their log, the workspaces here they are in, and their settings where it carries them.
-import { backupNamed, meetingPoint, resolveLog, type Hub, type KeyEvent, type Met, type MeetingAnswer, type MeetingPoint, type SecretPair, type YouSource } from '@kuraa-writer/host';
+import { backupNamed, meetingPoint, resolveLog, type HubQueries, type KeyEvent, type Met, type MeetingAnswer, type MeetingPoint, type SecretPair, type YouSource } from '@kuraa-writer/host';
 
 /** Someone it waits for: their identity, their name, and their log as it last saw it (none: as its workspaces know it). */
 export interface Awaited {
@@ -21,7 +21,7 @@ export interface ServerMeetingOptions {
   name: () => string;
   bootstrap?: unknown[];
   dht?: { port?: number; ephemeral?: boolean };
-  hub: Hub;
+  hub: HubQueries;
   /** Its people now. */
   people: () => Awaited[];
   /** Where a person's settings' store is taken from, as their server device here keeps it; null where none. */

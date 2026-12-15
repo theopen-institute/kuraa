@@ -17,7 +17,7 @@ vi.stubGlobal('localStorage', {
 // The page's root, as a theme is shown on it: its properties and data; and an element made, as Vue makes one as it loads.
 vi.stubGlobal('document', { documentElement: { style: { setProperty: () => undefined, removeProperty: () => undefined }, dataset: {} }, createElement: () => ({}) });
 
-const { chooseTheme, chosenTheme, onThemeChosen, ownDraft, ownThemes, refreshOwnThemes, removeOwnTheme, saveOwnTheme, takeChosenTheme, useThemeKeeper } = await import('../src/theme.js');
+const { chooseTheme, chosenTheme, onThemeChosen, ownDraft, ownThemes, refreshOwnThemes, removeOwnTheme, saveOwnTheme, takeChosenTheme, setThemeKeeper } = await import('../src/theme.js');
 
 /** Your settings' store, as the hub keeps your themes. */
 function fakeKeeper(start: NamedTheme[] = []) {
@@ -43,7 +43,7 @@ function fakeKeeper(start: NamedTheme[] = []) {
 describe('your own themes with your settings (0471, step 5)', () => {
   beforeEach(async () => {
     store.clear();
-    await useThemeKeeper(null);
+    await setThemeKeeper(null);
   });
 
   it('sends those this browser kept to the store once, under an id of their own where it has another by theirs', async () => {
@@ -51,7 +51,7 @@ describe('your own themes with your settings (0471, step 5)', () => {
     store.set('kuraa:themes', JSON.stringify([{ id: 'own-1', theme: night }, { id: 'own-2', theme: { label: 'Day', dark: { bg: '#101010' } } }]));
     store.set('kuraa:theme', JSON.stringify({ from: 'own', id: 'own-1', theme: night }));
     const f = fakeKeeper([{ id: 'own-1', theme: { label: 'Elsewhere', dark: { bg: '#101010' } } }, { id: 'own-2', theme: { label: 'Day', dark: { bg: '#101010' } } }]);
-    await useThemeKeeper(f.keeper);
+    await setThemeKeeper(f.keeper);
     // own-1 is another theme there: sent as one of its own, and still the one chosen; own-2 is there as it is.
     expect(f.saved).toHaveLength(1);
     expect(f.saved[0]!.id).toMatch(/^own-[a-z0-9]+$/);
@@ -59,13 +59,13 @@ describe('your own themes with your settings (0471, step 5)', () => {
     expect(ownThemes().map((t) => t.theme.label)).toEqual(['Elsewhere', 'Day', 'Night']);
     expect(chosenTheme()).toEqual({ from: 'own', id: f.saved[0]!.id, theme: night });
     // Once: a page opened again sends nothing.
-    await useThemeKeeper(f.keeper);
+    await setThemeKeeper(f.keeper);
     expect(f.saved).toHaveLength(1);
   });
 
   it('takes the store’s themes as they change, the one chosen shown as it is there, the app’s own where it is gone', async () => {
     const f = fakeKeeper([{ id: 'own-a', theme: { label: 'A', dark: { bg: '#101010' } } }]);
-    await useThemeKeeper(f.keeper);
+    await setThemeKeeper(f.keeper);
     takeChosenTheme({ from: 'own', id: 'own-a', theme: { label: 'A', dark: { bg: '#101010' } } });
     f.set([{ id: 'own-a', theme: { label: 'A, changed', dark: { bg: '#101010' } } }]);
     await refreshOwnThemes();
@@ -78,7 +78,7 @@ describe('your own themes with your settings (0471, step 5)', () => {
 
   it('keeps a theme made or removed here in the store, and tells your settings of a theme chosen here alone', async () => {
     const f = fakeKeeper();
-    await useThemeKeeper(f.keeper);
+    await setThemeKeeper(f.keeper);
     const told: unknown[] = [];
     const stop = onThemeChosen((c) => told.push(c));
     const made = await saveOwnTheme({ label: 'Made', dark: { bg: '#101010' } }, null);
@@ -101,7 +101,7 @@ describe('your own themes with your settings (0471, step 5)', () => {
 
   it('keeps the theme editor’s colours that cannot be read as a draft, the theme in use without them; a file’s, refused (0559)', async () => {
     const f = fakeKeeper();
-    await useThemeKeeper(f.keeper);
+    await setThemeKeeper(f.keeper);
     const made = (await saveOwnTheme({ label: 'Night', dark: { bg: '#101010', muted: '#a0a0a0' } }, null, [], false, true)) as NamedTheme & { held?: string };
     expect(made.held).toBeUndefined();
     const unreadable = { label: 'Night', dark: { bg: '#101010', muted: '#202020' }, sizes: { 'doc-text': 20 } };

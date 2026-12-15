@@ -3,7 +3,9 @@
 // one of the code's few tries; an offer ends when taken, refused or expired.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { ATTEMPTS, PairError, WORDS, formatCode, localOpaque, makeCode, offerPairing, parseCode, redeemPairing, type OpaqueRunner } from '../src/peers/pairing.js';
+import HyperDHT from 'hyperdht';
+import crypto from 'hypercore-crypto';
+import { ATTEMPTS, PAIR_PROTOCOL, PairError, WORDS, dropAhead, formatCode, localOpaque, makeCode, offerAhead, offerPairing, parseCode, redeemPairing, type OpaqueRunner } from '../src/peers/pairing.js';
 
 let testnet: Testnet;
 beforeAll(async () => {
@@ -52,6 +54,24 @@ describe('pairing', () => {
     expect(await offer.done).toBe('paired');
   }, 40_000);
 
+  it('hands the line over from a swarm made ahead (0837), which nothing reaches before it is taken', async () => {
+    offerAhead({ bootstrap: bootstrap() });
+    offerAhead({ bootstrap: bootstrap() }); // one at most, made once
+    try {
+      const offer = offerPairing('invite', invite, { bootstrap: bootstrap() });
+      await offer.ready;
+      expect(await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'invite', line: invite });
+      expect(await offer.done).toBe('paired');
+      // Taken: the next offer makes its own, and is found as well.
+      const next = offerPairing('invite', invite, { bootstrap: bootstrap() });
+      await next.ready;
+      expect(await redeemPairing(next.code, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'invite', line: invite });
+      expect(await next.done).toBe('paired');
+    } finally {
+      await dropAhead();
+    }
+  }, 60_000);
+
   it('hands over a server’s line too, typed loosely', async () => {
     const offer = offerPairing('server', server, { bootstrap: bootstrap() });
     await offer.ready;
@@ -85,7 +105,32 @@ describe('pairing', () => {
   it('says when no one offers the code', async () => {
     const e = await redeemPairing(formatCode(makeCode()), { bootstrap: bootstrap(), ms: 2_000 }).catch((x: unknown) => x);
     expect((e as PairError).reason).toBe('nobody');
+    // Its sentence first; under it (0836), on lines of their own, what was seen: none found, and this computer.
+    const [lead, ...details] = (e as PairError).message.split('\n');
+    expect(lead).toMatch(/^No computer is offering this code/);
+    expect(details.join('\n')).toMatch(/No offer found under the first two words/);
+    expect(details.join('\n')).toMatch(/This computer/);
   }, 20_000);
+
+  it('says an offer found but not reached (0836): what to check, and under it each try with why it failed', async () => {
+    // An offer announced where nothing answers, as a code closed on its computer is still found for a while.
+    const code = makeCode();
+    const node = new HyperDHT({ bootstrap: bootstrap() });
+    const topic = crypto.hash(Buffer.from(`${PAIR_PROTOCOL}\0topic\0${code.nameplate}`));
+    const keyPair = HyperDHT.keyPair();
+    const announced = node.announce(topic, keyPair);
+    await announced.finished();
+    try {
+      const e = await redeemPairing(formatCode(code), { bootstrap: bootstrap(), ms: 8_000 }).catch((x: unknown) => x);
+      expect((e as PairError).reason).toBe('failed');
+      const [lead, ...details] = (e as PairError).message.split('\n');
+      expect(lead).toMatch(/^The computer offering this code was found, but could not be reached: .*VPN.*Local Network/);
+      expect(details.join('\n')).toContain(`The offer from ${keyPair.publicKey.toString('hex').slice(0, 8)}…: tried`);
+      expect(details.join('\n')).toMatch(/This computer: /);
+    } finally {
+      await node.destroy();
+    }
+  }, 30_000);
 
   it('refuses what is not a code, and an offer of a line not of its kind', async () => {
     expect(((await redeemPairing('guitar sunset').catch((x: unknown) => x)) as PairError).reason).toBe('code');

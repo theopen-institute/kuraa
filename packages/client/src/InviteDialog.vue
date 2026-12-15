@@ -103,6 +103,8 @@ async function loadLinks() {
 }
 onMounted(() => {
   void loadLinks();
+  // The words come with the link (0515): made ready for while the link is chosen (0837).
+  void props.api.pairAhead().catch(() => undefined);
   void props.api.peers().then((p) => {
     assignsAdmins.value = p.enabled ? p.people?.assignsAdmins ?? true : true;
     notSyncing.value = !p.enabled || !p.people?.founded;

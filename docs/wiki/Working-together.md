@@ -196,7 +196,7 @@ workspace's name typed to confirm. The owner's page under People says the same f
 identity?**), and People suggests it where a copy can take part no more. The owner's new identity claims it from the
 workspace's folder (**Add a workspace… › Existing folder** offers **Claim ownership…** or **Make a copy…**, a
 separate workspace of one's own with the files and history, never syncing). The others open an invite link from the
-claimant and choose **Join the claim** (*Join Ana's claim?*, with what the claim says): their copy goes on in it, their
+claimant and choose **Move my copy over** (with what the claim says, and *Move your copy over to Ana's new beginning of it?*): their copy goes on in it, their
 places given back ([0688](../decisions/0688-a-workspace-founded-again.md)): by the claimant's computer, or by any other
 admin there who may give each, as they accept it under People (**Accept…**), admins by the owner. The claimant's People
 says who is still in the workspace before, to send links to. Those who stay see each claim under People, by whom, in

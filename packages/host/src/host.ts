@@ -973,6 +973,8 @@ export class Host implements HostPorts, HostServed {
     this.stopBudget();
     this.stopMemory();
     this.budgetHeard.clear();
+    // Its own person's (a host on its own): a hub's are the hub's to let go of.
+    if (!this.options.person) void this.person.pairings.close();
     this.renders?.close();
     this.watcher?.close();
     // The pages let go of first: they come again to the host there next, and ask for the file list then.
@@ -1581,7 +1583,7 @@ export class Host implements HostPorts, HostServed {
    */
   async goOnIn(invitation: string): Promise<void> {
     const peers = this.peers;
-    if (!peers) throw new HttpError(409, 'Turn syncing on to join a claim of ownership');
+    if (!peers) throw new HttpError(409, 'Turn syncing on to move your copy over to a claim of ownership');
     const { decodeLink } = await import('./peers/invite.js');
     const link = decodeLink(invitation.trim());
     const genesis = link.grant?.genesis ?? null;

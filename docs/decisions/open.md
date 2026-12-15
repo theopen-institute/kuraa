@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-271 not decided and 390 left for later, in 303 records.
+272 not decided and 388 left for later, in 303 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 85
-- [Identity, keys and permissions](#identity-keys-and-permissions): 57
+- [Identity, keys and permissions](#identity-keys-and-permissions): 56
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -1652,10 +1652,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0755](0755-sealed-to-devices-against-a-quantum-computer.md) Sealed to devices against a quantum computer, so carriers can keep lockboxes
 
-*Later* ([Later](0755-sealed-to-devices-against-a-quantum-computer.md#later)):
-
-- The backup key's X-Wing half: Its naming cannot go in the identity's log, where the backup key is named, without a change to its events that a Kuraa from before refuses; it needs a statement of its own, signed as the…
-
 *Not decided* ([Not decided](0755-sealed-to-devices-against-a-quantum-computer.md#not-decided)):
 
 - When X25519 seals go: Kept to open what was sealed so, and for devices that name no X-Wing key; refusing them is for when every device has had a release that names one.
@@ -1678,7 +1674,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0761-a-recovery-key-of-fixed-length.md#later)):
 
 - Devices keeping the log only from the last rotation on: What came before a rotation is settled; a device that has followed it could keep the identity's state there and the events after.
-- The backup key's X-Wing half (0755, Later): where the log names it, a hash of its 1,216-byte public key, not the key, so that each rotation stays short.
 
 ### [0778](0778-every-workspace-sealed-without-asking.md) Every workspace sealed without asking: new ones from their start, the others by their owner's device
 
@@ -1702,6 +1697,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0806-the-recovery-key-opens-and-finds.md#not-decided)):
 
+- A carrier's records made by a key no longer yours: A device takes from a carrier only what a reader's key made (spaceKeyring.ts, `take`).
 - Whether members' devices wait at your meeting point too, for someone with no server: one topic more on each device for each member, against a link asked of a colleague.
 - How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and your workspaces as long as it holds them now.
 

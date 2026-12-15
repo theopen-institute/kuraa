@@ -81,6 +81,8 @@ export class HubPerson {
     const you = this.p.you();
     await Promise.all([...this.p.hosts.values(), ...(you?.host ? [you.host] : [])].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
     await this.p.you()?.personChanged().catch((e: Error) => this.p.log(`your settings: ${e.message}`));
+    // Your backup key's X-Wing half named since (0806): your settings key sealed to it.
+    void this.p.settingsKeys()?.sync();
     // Made in a lost identity's place (0752): what is yours carried over now that the identity is here, where the store is open.
     void this.carryOver();
     // A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known.
@@ -160,7 +162,7 @@ export class HubPerson {
     },
     comeBack: () => this.comeBack(),
     // In every workspace here (0806, step 0): your settings' store seals with your settings key, not by spaces.
-    spacesReopened: async (backup) => (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.spaceKeys.recover(backup).catch((e: Error) => {
+    spacesReopened: async (backups) => (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.spaceKeys.recover(backups).catch((e: Error) => {
       this.p.log(`your sealed spaces: ${e.message}`);
       return 0;
     })) ?? 0))).reduce((a, b) => a + b, 0),

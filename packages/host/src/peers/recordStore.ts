@@ -187,6 +187,8 @@ export class RecordStore {
     // An event of a person's identity, or a policy operation, once, whoever passed it on.
     if (r.kind === 'key-event' && held.events.has(eventHash(r.event!))) return false;
     if (r.kind === 'policy' && held.ops.has(r.subject)) return false;
+    // A backup key's word for its X-Wing half (0806), once, whichever device made the record (its proof is the same).
+    if (r.kind === 'backup-xwing' && list.some((x) => x.kind === 'backup-xwing' && x.subject === r.subject && x.proof === r.proof)) return false;
     // What a person says about a key, once, whoever passed it on (a vouch: the latest): once for
     // each of their identity's keys, so what a key no longer theirs signs never pushes out what theirs did.
     if (byPerson(r.kind)) {

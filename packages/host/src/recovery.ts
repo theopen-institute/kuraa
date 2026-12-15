@@ -8,7 +8,7 @@
 // what was taken back forgotten as revoked; each copy started again as this device signs now; then your settings' key
 // made anew sealed to none of the keys let go of, your servers told, and a server account that kept the identity, worth
 // nothing now, deleted.
-import { backupOfLine, identityAct, readRecoveryLine } from './peers/person.js';
+import { backupsOfLine, identityAct, readRecoveryLine } from './peers/person.js';
 import type { BoxPair } from './peers/spaceKeys.js';
 import { keysToKeep, recoveryChoice, type RecoveryChoiceFrom } from './recoveryChoice.js';
 import type { KeyEvent } from './peers/kel.js';
@@ -29,11 +29,11 @@ export interface Recovering {
   /** A server account that kept the identity (0611), worthless now, deleted. */
   accountLeft(): Promise<void>;
   /**
-   * Each workspace's sealed spaces this person reads opened with the identity's backup key (made again from the recovery
-   * key in hand) and sealed to this device from then on (0806, step 0): what was sealed to devices of yours now gone
-   * opens here. How many spaces.
+   * Each workspace's sealed spaces this person reads opened with the identity's backup key and its X-Wing half (made
+   * again from the recovery key in hand) and sealed to this device from then on (0806, steps 0 and 4): what was sealed to
+   * devices of yours now gone opens here. How many spaces.
    */
-  spacesReopened(backup: BoxPair): Promise<number>;
+  spacesReopened(backups: BoxPair[]): Promise<number>;
   log(m: string): void;
 }
 
@@ -85,7 +85,7 @@ export async function recoverIdentity(r: Recovering, ask: RecoveryAsk): Promise<
   await r.accountLeft().catch((e: Error) => r.log(`your account: ${e.message}`));
   // Your sealed spaces opened with your backup key: the lockboxes for devices let go of, or whose keys are gone, open
   // nothing here, and a device of yours that reads them may be none of those left (0806, step 0).
-  const spaces = await r.spacesReopened(backupOfLine(line)).catch((e: Error) => {
+  const spaces = await r.spacesReopened(backupsOfLine(line)).catch((e: Error) => {
     r.log(`your sealed spaces: ${e.message}`);
     return 0;
   });

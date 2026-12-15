@@ -165,7 +165,7 @@ describe('host', () => {
     expect(mode('notes.md')).toBe(0o755);
     expect(git(dir, 'ls-files', '-s', 'notes.md')).toMatch(/^100755 /);
     // Written by the app (a new title).
-    await running.host.serial(() => running.host.setTitle('secret.md', 'Hidden'));
+    await running.host.serial((turn) => running.host.setTitle(turn, 'secret.md', 'Hidden'));
     expect(readFileSync(join(dir, 'secret.md'), 'utf8')).toContain('Hidden');
     expect(mode('secret.md')).toBe(0o600);
   });

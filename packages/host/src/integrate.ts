@@ -254,7 +254,7 @@ export class Integrator {
    * documents' new names, as a commit of this device's. A companion whose
    * document was deleted is left, and shows in the file list on its own.
    */
-  private async followRenamedDocuments(_turn: Turn, changed: string[]): Promise<void> {
+  private async followRenamedDocuments(turn: Turn, changed: string[]): Promise<void> {
     const moves: [string, string][] = [];
     for (const p of changed) {
       if (this.host.features.documentOf(p) || existsSync(this.host.resolvePath(p, { link: 'self' }))) continue;
@@ -273,11 +273,11 @@ export class Integrator {
     for (const [from, to] of moves) {
       await mkdir(dirname(this.host.resolvePath(to)), { recursive: true });
       await renameOver(this.host.resolvePath(from), this.host.resolvePath(to));
-      await this.host.carrySpaces(from, to, false);
+      await this.host.carrySpaces(turn, from, to, false);
     }
     // The folders they left, where now empty (git keeps no folders: nothing to commit).
     for (const dir of new Set(moves.map(([from]) => dirname(this.host.resolvePath(from))))) await rmdir(dir).catch(() => undefined);
-    const { changed: rewritten } = await this.host.rewriteReferences(moves);
+    const { changed: rewritten } = await this.host.rewriteReferences(turn, moves);
     await this.host.commitPaths([...moves.flat(), ...rewritten], moves.length === 1 ? `Move ${moves[0]![0]} with its document` : `Move ${moves.length} files with their documents`);
   }
 }

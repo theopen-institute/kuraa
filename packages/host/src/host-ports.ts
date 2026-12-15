@@ -225,7 +225,7 @@ export interface HostGit {
   integrate(turn: Turn, ref: string): Promise<MergeOutcome>;
   bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome>;
   bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome>;
-  carrySpaces(from: string, to: string, isFolder: boolean): Promise<void>;
+  carrySpaces(turn: Turn, from: string, to: string, isFolder: boolean): Promise<void>;
   refreshName(): Promise<string | null>;
 }
 
@@ -259,12 +259,12 @@ export interface HostFiles {
   belongsTo(path: string): string | null;
   filesOfDocument(doc: string): Promise<string[]>;
   checkTitle(path: string, title: string, as?: string): Promise<void>;
-  setTitle(path: string, title: string): Promise<void>;
+  setTitle(turn: Turn, path: string, title: string): Promise<void>;
   setHeader(path: string, fields: Record<string, unknown>): Promise<boolean>;
   changeText(path: string, change: (text: string) => string): Promise<boolean>;
   editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean>;
-  rewriteReferences(moves: readonly (readonly [string, string])[], mayChange?: (path: string) => Promise<boolean>): Promise<{ changed: string[]; left: string[] }>;
-  replaceOwnFiles(doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]>;
+  rewriteReferences(turn: Turn, moves: readonly (readonly [string, string])[], mayChange?: (path: string) => Promise<boolean>): Promise<{ changed: string[]; left: string[] }>;
+  replaceOwnFiles(turn: Turn, doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]>;
   replaceFolder(folder: string, files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by: PresenceUser | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   placeNew(paths: readonly string[]): Promise<void>;

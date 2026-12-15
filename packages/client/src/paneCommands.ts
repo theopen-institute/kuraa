@@ -1,21 +1,21 @@
 // What is done to the panes and their tabs (0178, 0192, 0489, App.vue's): something opened in them, a tab shown, closed,
 // gone back or forward in, a pane split either way or along an edge of the whole area, moved, closed, a tab's menu and a
 // pane's, a split resized, and drops on the panes.
-import type { Ref, ShallowRef } from 'vue';
+import type { ShallowRef } from 'vue';
 import type { OpenIn } from '@kuraa-writer/page-kit';
-import type { TreeFile } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import * as L from './layout.js';
 import { loadPeekHow, savePeekHow } from './peekHow.js';
 import { usePaneDrops, type Dragged, type Where } from './paneDrops.js';
+import { useShellState } from './shellState.js';
 import { S } from './strings.js';
 
+/**
+ * The window's shared state (0635) gives the rest: the panes, the files and the same by path, and the note (where a split
+ * asked for by a key or by name has no room, 0489). Gives it `select`, a file opened.
+ */
 export interface PaneCommandsContext {
-  layout: ShallowRef<L.Layout>;
   tabOf: (group: string) => L.Tab | null;
-  files: Readonly<Ref<TreeFile[]>>;
-  /** The same, by path. */
-  fileByPath: Readonly<Ref<ReadonlyMap<string, TreeFile>>>;
   /** The components' pages and folder views in use (whose tabs are still there to go back to). */
   pages: () => { key: string }[];
   folderViews: () => { key: string }[];
@@ -27,12 +27,14 @@ export interface PaneCommandsContext {
   narrow: () => boolean;
   /** The main area's size now, in CSS pixels (0489: what room each pane would have); null before it is drawn. */
   area: () => { w: number; h: number } | null;
-  /** Said where a split asked for by a key or by name has no room (0489). */
-  noRoom: () => void;
 }
 
 export function usePaneCommands(ctx: PaneCommandsContext) {
-  const { layout, tabOf, files, coreMenu } = ctx;
+  const state = useShellState();
+  const { layout, files } = state;
+  const { tabOf, coreMenu } = ctx;
+  /** Said where a split asked for by a key or by name has no room (0489). */
+  const noRoom = () => state.notify(S.panes.noRoom);
 
   /**
    * Open something in the panes (0192): its tab shown where the pane has one; else in place of what the active pane's
@@ -105,7 +107,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   }
   /** Whether what a tab showed before is still there to go back to: its file, its folder view, its page (0192). */
   function stillThere(t: L.TabTarget): boolean {
-    if (t.kind === 'file') return ctx.fileByPath.value.has(t.path);
+    if (t.kind === 'file') return state.fileByPath.value.has(t.path);
     if (t.kind === 'page') return ctx.pages().some((p) => p.key === t.page);
     return ctx.folderViews().some((v) => v.key === t.view) && (!t.folder || files.value.some((f) => f.path.startsWith(`${t.folder}/`)));
   }
@@ -150,7 +152,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   function splitPane(side: 'right' | 'down', group = layout.value.active) {
     const next = splitLayout(side, group);
     if (!next) {
-      if (!ctx.narrow()) ctx.noRoom();
+      if (!ctx.narrow()) noRoom();
       return;
     }
     if (side === 'right' && L.groupOrder(layout.value).length === 1) lastClosed = null;
@@ -165,7 +167,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   function splitWindow(side: 'right' | 'down') {
     const next = splitWindowLayout(side);
     if (next) layout.value = next;
-    else if (!ctx.narrow()) ctx.noRoom();
+    else if (!ctx.narrow()) noRoom();
   }
   /** Open beside (a file's menu, ⌥-click): in the pane after the active one, else in a new one at the right (0192). */
   function openToSide(p: string) {
@@ -284,5 +286,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     layout.value = L.resize(layout.value, at, sizes);
   }
 
+  // A file opened, for the composables made before this that open one (the file list, new files).
+  state.give({ select });
   return { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek };
 }

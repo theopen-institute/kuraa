@@ -121,7 +121,7 @@ export async function bench(o: { dir: string; files: number; rounds: number; say
         }));
       }
       note('writes: 200 taken (ms)', performance.now() - w0);
-      await h.host.serial(() => h.host.commitAll());
+      await h.host.serial((turn) => h.host.commitAll(turn));
       note('writes: 200 committed (ms)', performance.now() - w0);
       mark('after writes');
       await h.close();

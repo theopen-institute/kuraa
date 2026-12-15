@@ -8,6 +8,7 @@ import { HttpError } from './base/errors.js';
 import { exists, spelledOnDisk } from './base/files.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
+import type { Turn } from './base/serial.js';
 import type { HostPorts } from './host-ports.js';
 import type { RoomCache } from './room-cache.js';
 import { newRecord, recordKey, stopTimers, type PreparedRecord, type RoomRecord, type RoomTable } from './room-records.js';
@@ -94,10 +95,10 @@ export class RoomOpening {
       }
     }
     // Errors (no such file, a link, no branch) are said from here, as they always were.
-    return this.host.serial(() => this.ensureRecord(path, draft));
+    return this.host.serial((turn) => this.ensureRecord(turn, path, draft));
   }
 
-  async ensureRecord(path: string, draft = false): Promise<RoomRecord> {
+  async ensureRecord(_turn: Turn, path: string, draft = false): Promise<RoomRecord> {
     const st = await this.host.readGitState();
     // No branch to save to (an earlier version is checked out, or a rebase is under way): nothing new opens.
     if (!st.branch) throw new HttpError(409, pausedBecause(st)!);

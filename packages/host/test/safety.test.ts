@@ -361,7 +361,7 @@ describe('host safety', () => {
     // Edits still made in main's room go to main, never into feature's file.
     a.write(insertAt(a.read(), 'The tide', 'Late on main: '));
     await sleep(300);
-    await running.host.serial(() => running.host.commitAll());
+    await running.host.serial((turn) => running.host.commitAll(turn));
     expect(file()).not.toContain('Late on main');
     expect(git(dir, 'show', 'main:notes.md')).toContain('Late on main: The tide');
   });
@@ -406,12 +406,12 @@ describe('host safety', () => {
     await until(() => a.messages.some((m) => m.type === 'save-status' && m.state === 'paused'), 15_000, 'the room told it is on feature');
     await gitAsync(dir, 'branch', '-D', 'feature');
     // A clean room on it: nothing to commit, and every sync goes on.
-    await running.host.serial(() => running.host.commitAll());
+    await running.host.serial((turn) => running.host.commitAll(turn));
     expect((await running.host.syncNow()).message).toMatch(/no personal backup/);
     // Typed in it since: kept on main beside where the file was, the room closed and its people sent there.
     a.write(insertAt(a.read(), 'Edited', 'Late: '));
     await until(() => !!feature()?.dirty, 15_000, 'the late edit at the host');
-    await running.host.serial(() => running.host.commitAll());
+    await running.host.serial((turn) => running.host.commitAll(turn));
     expect(file('draft.from-feature.md')).toContain('Late: Edited: On feature.');
     expect(feature()).toBeUndefined();
     await until(() => a.messages.some((m) => m.type === 'gone' && m.to === 'draft.from-feature.md'), 15_000, 'its people sent to it');
@@ -650,7 +650,7 @@ describe('host safety', () => {
     // notes.md becomes a link: it cannot be written; other.md still is.
     rmSync(join(dir, 'notes.md'));
     symlinkSync(join(outside, 'secret.md'), join(dir, 'notes.md'));
-    await expect(running.host.serial(() => running.host.commitAll())).rejects.toThrow(/link/);
+    await expect(running.host.serial((turn) => running.host.commitAll(turn))).rejects.toThrow(/link/);
     expect(git(dir, 'show', 'HEAD:other.md')).toContain('B: Other');
     expect(readFileSync(join(outside, 'secret.md'), 'utf8')).toBe('# Secret\n');
   });

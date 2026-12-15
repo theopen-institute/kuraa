@@ -60,7 +60,7 @@ export class RoomDesk {
       rooms: () => this.records,
       relay: () => port.relay(),
       roomCache: () => this.roomCache,
-      writeOwn: (rec, leaving) => this.saving.writeOwn(rec, leaving),
+      writeOwn: (turn, rec, leaving) => this.saving.writeOwn(turn, rec, leaving),
       saveUnsaved: (rec) => this.saving.saveUnsaved(rec),
       keepRecord: (rec) => this.opener.keepRecord(rec),
     });

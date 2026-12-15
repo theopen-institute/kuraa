@@ -13,7 +13,7 @@ import { HttpError } from './base/errors.js';
 import { exists, isFolder, readNoFollow, writeAtomic, writeAtomicOver } from './base/files.js';
 import { blobId } from './git.js';
 import { pausedBecause, type GitState } from './git-state.js';
-import { assertInTurn } from './base/serial.js';
+import { assertInTurn, type Turn } from './base/serial.js';
 import { FOLDER_AWAY } from './workspace-folder.js';
 import type { HostPorts } from './host-ports.js';
 import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';
@@ -317,7 +317,7 @@ export class Saving {
    * Flush and commit every open room: each of them, even if one fails (the first failure is thrown after). Not that
    * of a room for another branch: what is brought in or synced is not held up by it (said, and tried again: saveFailed).
    */
-  async commitAll(message?: string): Promise<void> {
+  async commitAll(_turn: Turn, message?: string): Promise<void> {
     const branch = (await this.host.readGitState()).branch;
     let failed: unknown = null;
     for (const rec of [...this.port.rooms().values()]) {
@@ -373,7 +373,7 @@ export class Saving {
    * (0082): the leader writes the document, and its own person's files; each
    * person's are their own device's to write, and to commit, as their own.
    */
-  async writeOwn(rec: RoomRecord, leaving = false): Promise<void> {
+  async writeOwn(_turn: Turn, rec: RoomRecord, leaving = false): Promise<void> {
     stopTimers(rec, ['own']);
     // (Leaving a session another device led: this device no longer in it, so it "leads" its room, but wrote nothing of it.)
     if ((leads(rec) && !leaving) || !this.host.features.keepsRoomState()) return;
@@ -417,9 +417,9 @@ export class Saving {
   /**
    * Commit the files a host before this one wrote from their rooms and did not commit (markWritten), as
    * its rooms' saves are committed. Only on the branch they were written on, and only what is there now
-   * as text; a file since deleted is left to whoever deleted it. Call inside serial().
+   * as text; a file since deleted is left to whoever deleted it.
    */
-  async commitWrittenBefore(): Promise<void> {
+  async commitWrittenBefore(_turn: Turn): Promise<void> {
     const marks = await this.port.roomCache().writtenMarks();
     if (!marks.length) return;
     const st = await this.host.readGitState();

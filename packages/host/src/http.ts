@@ -205,7 +205,7 @@ const workspaceRoutes: Route[] = [
   // first) and its settings (.kuraa/) with them, under a folder of its name, as a zip. Not its history, nor a space's
   // files (on refs of their own, never on a branch: spaces.ts), nor who is in it (.git/kuraa).
   served(WORKSPACE.copy, async ({ host, res }) => {
-    await host.serial(() => host.commitAll());
+    await host.serial((turn) => host.commitAll(turn));
     const head = await host.git.head();
     const tree = head ? await host.git.treeAt(head) : null;
     if (!tree) throw new HttpError(409, 'There is nothing in it to copy yet');
@@ -246,7 +246,7 @@ const workspaceRoutes: Route[] = [
       const rec = await host.room(path);
       return { commit: await host.commitRoom(rec, message) };
     }
-    await host.serial(() => host.commitAll(message));
+    await host.serial((turn) => host.commitAll(turn, message));
     return { commit: await host.git.head() };
   }),
 
@@ -1199,7 +1199,7 @@ async function gitBackend(host: ServedHost, req: IncomingMessage, res: ServerRes
   const pathInfo = '/.git' + url.pathname.replace(/^\/git/, '');
   if (url.pathname.endsWith('/git-receive-pack') || url.searchParams.get('service') === 'git-receive-pack') {
     // A push updates the working tree, which must be clean: commit open rooms first.
-    await host.serial(() => host.commitAll());
+    await host.serial((turn) => host.commitAll(turn));
   }
   // Pushes run kuraa's hooks, not the repository's: a push may not add a link (0037).
   const child = host.git.serveHttp({
@@ -1289,7 +1289,7 @@ async function gitBackend(host: ServedHost, req: IncomingMessage, res: ServerRes
   });
   if (url.pathname.endsWith('/git-receive-pack')) {
     // The working tree moved: bring open rooms up to date.
-    await host.serial(() => host.checkAll());
+    await host.serial((turn) => host.checkAll(turn));
     // Every page reads the list again (0204): a host that does not watch its files heard of it nowhere else.
     host.filesChanged(null);
     // And the branch: the other devices and the online copies hear of what was pushed now, not at the next save (0136).

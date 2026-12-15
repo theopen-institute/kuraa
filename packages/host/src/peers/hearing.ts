@@ -11,7 +11,7 @@ import type { Admission } from './admission.js';
 import type { Gossip } from './gossip.js';
 import type { Hints, HintsStore } from './hints.js';
 import type { Saying } from './saying.js';
-import type { NodeEvents } from './node.js';
+import type { NodeEvents } from './nodeTypes.js';
 import { MAX_PROOF } from './identity.js';
 import { belongs } from './topics.js';
 import { isVersion, heardNewerProtocol, heardRelease } from './versions.js';

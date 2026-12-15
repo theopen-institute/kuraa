@@ -6,7 +6,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { audit, fetchBack, fetchingFirst, KEPT_OPENED_MS, letGoFile, letGoListFor, letGoRound, NotOnDevice, openedFile, openedListFor, pastVersionsHealth, PastVersionsKeeping, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/letGo.js';
+import { audit, fetchBack, fetchingFirst, KEPT_OPENED_MS, letGoFile, LetGoList, letGoListFor, letGoRound, NotOnDevice, openedFile, openedListFor, pastVersionsHealth, PastVersionsKeeping, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/letGo.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import type { Repository } from '../src/repository.js';
 import { whenLetGo } from '../src/heldFiles.js';
@@ -232,6 +232,45 @@ describe('a round of letting go', () => {
     const list = letGoListFor(join(h.dir, '.git'));
     expect(await list.get(p1)).toBeUndefined();
     expect(await list.get(fig1)).toBeDefined();
+  });
+
+  it('never drops a version opened while a round waited for its turn: fetched back, it stays, unlisted (0815)', async () => {
+    const h = history();
+    const p1 = h.id(`${h.c1}:paper.pdf`);
+    expect((await letGoRound(h.inner, h.copies, { minBytes: 1000 })).versions).toBe(2);
+    expect(here(h.dir, p1)).toBe(false);
+    // A round that finds p1 let go of, and while it waits for the host's turn, the person opens p1: fetched back.
+    const repo = fetchingFirst(h.inner, () => h.copies.get);
+    let opened = false;
+    const turn = async <T>(fn: () => Promise<T>): Promise<T> => {
+      if (!opened) {
+        opened = true;
+        expect((await repo.fileAt(h.c1, 'paper.pdf'))!.subarray(0, 10).toString()).toBe('%PDF-1.7 1');
+      }
+      return fn();
+    };
+    await letGoRound(h.inner, h.copies, { minBytes: 1000, turn });
+    expect(opened).toBe(true);
+    expect(here(h.dir, p1)).toBe(true);
+    expect(await letGoListFor(join(h.dir, '.git')).get(p1)).toBeUndefined();
+  });
+
+  it('reads its list as it was before its last change where a stop left it unreadable; neither readable, set aside (0815)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-letgo-list-'));
+    dirs.push(dir);
+    const file = join(dir, 'let-go.json');
+    const item = (path: string): LetGoItem => ({ type: 'blob', size: 5000, space: '', commit: 'c'.repeat(40), path });
+    const list = new LetGoList(file);
+    await list.add(new Map([['a'.repeat(40), item('a.pdf')]]));
+    await list.add(new Map([['b'.repeat(40), item('b.pdf')]]));
+    writeFileSync(file, '{"version":1,"items":{"aaaa');
+    const again = new LetGoList(file);
+    expect((await again.entries()).map(([oid]) => oid)).toEqual(['a'.repeat(40)]);
+    writeFileSync(`${file}.last`, '');
+    const none = new LetGoList(file);
+    expect(await none.size()).toBe(0);
+    expect(existsSync(file)).toBe(false);
+    expect(readdirSync(dir).some((f) => f.startsWith('let-go.json.unreadable-'))).toBe(true);
   });
 
   it('lets go of past versions of large files a whole copy proves it holds, and keeps those any ref has now', async () => {

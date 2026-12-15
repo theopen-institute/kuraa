@@ -252,7 +252,7 @@ export class Saving {
         // what features keep beside it, new with it (0082). Known so until that commit is made: one tried again after a
         // failure (git's index locked, the disk full) goes there too, not where a file in no space goes.
         const space = rec.madeInSpace;
-        committed = space ? await this.host.commitIntoSpace(space, [rec.path, ...companions], withTrailers(text, people, extra), [], [], { at: st }) : await this.host.commitPaths([rec.path, ...companions], text, people, extra, { at: st });
+        committed = space ? await this.host.commitIntoSpace(turn, space, [rec.path, ...companions], withTrailers(text, people, extra), [], [], { at: st }) : await this.host.commitPaths(turn, [rec.path, ...companions], text, people, extra, { at: st });
         rec.madeCommitted();
         for (const c of companions) rec.companions.delete(c);
       } else {
@@ -387,7 +387,7 @@ export class Saving {
     const written = await this.host.features.writeRoom(turn, rec.path, rec.type, doc, parsed, view, rec.mine);
     if (!written.length) return;
     const beside = this.host.features.describe(await Promise.all(written.map(async (c) => ({ path: c, before: before.get(c) ?? null, after: (await exists(this.host.resolvePath(c))) ? await readFile(this.host.resolvePath(c), 'utf8') : null }))));
-    await this.host.commitPaths(written, describeEdit(rec.type, rec.path, parsed.text, parsed.text, [], beside.length ? beside : this.host.features.labelsOf(written)));
+    await this.host.commitPaths(turn, written, describeEdit(rec.type, rec.path, parsed.text, parsed.text, [], beside.length ? beside : this.host.features.labelsOf(written)));
   }
 
   /** Keep a room's edits not yet written, for the next time the host starts (only while they cannot be written). */
@@ -417,7 +417,7 @@ export class Saving {
    * its rooms' saves are committed. Only on the branch they were written on, and only what is there now
    * as text; a file since deleted is left to whoever deleted it.
    */
-  async commitWrittenBefore(_turn: Turn): Promise<void> {
+  async commitWrittenBefore(turn: Turn): Promise<void> {
     const marks = await this.port.roomCache().writtenMarks();
     if (!marks.length) return;
     const st = await this.host.readGitState();
@@ -442,7 +442,7 @@ export class Saving {
             const message = describeEdit(this.host.typeFor(path), path, was, text, []);
             // A file made and never committed, in a folder fewer read: into its space, as its room would have (0069).
             const space = was === null && this.host.peers ? await this.host.peers.spaceForNew(path) : null;
-            const commit = space ? await this.host.commitIntoSpace(space, [path], withTrailers(message, [], [AUTOSAVE_TRAILER])) : await this.host.commitPaths([path], message, [], [AUTOSAVE_TRAILER]);
+            const commit = space ? await this.host.commitIntoSpace(turn, space, [path], withTrailers(message, [], [AUTOSAVE_TRAILER])) : await this.host.commitPaths(turn, [path], message, [], [AUTOSAVE_TRAILER]);
             if (commit) this.host.log(`${path} was written and not committed when the host last stopped: committed now`);
           }
         }

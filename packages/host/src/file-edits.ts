@@ -94,12 +94,12 @@ export class FileEdits {
     let joined = this.headerCommit;
     if (!joined) {
       const made: NonNullable<FileEdits['headerCommit']> = { paths: new Set(), keys: new Set(), by: [], done: Promise.resolve(null) };
-      made.done = this.host.serial(() => {
+      made.done = this.host.serial((turn) => {
         // Started: those asked for from now on, in the next.
         if (this.headerCommit === made) this.headerCommit = null;
         const paths = [...made.paths];
         const message = `Change ${[...made.keys].join(', ')} of ${paths.length === 1 ? paths[0] : `${paths.length} documents`}`;
-        return this.host.commitPaths(paths, message, made.by);
+        return this.host.commitPaths(turn, paths, message, made.by);
       });
       this.headerCommit = joined = made;
     }
@@ -136,7 +136,7 @@ export class FileEdits {
         // Its own files first (a linked notebook's drawings), the text after, one commit for both.
         const files = o.files ? await this.host.replaceOwnFiles(turn, rel, o.files) : [];
         const changed = await this.host.changeText(turn, rel, (text) => change(text) ?? text);
-        if (changed || files.length) await this.host.commitPaths([rel, ...files], o.message, coAuthors);
+        if (changed || files.length) await this.host.commitPaths(turn, [rel, ...files], o.message, coAuthors);
         return changed || files.length > 0;
       });
     }
@@ -147,7 +147,7 @@ export class FileEdits {
     await this.host.serial(async (turn) => {
       await this.host.requireWritable();
       if (await exists(abs)) throw new HttpError(409, `${rel} was made meanwhile: try again`);
-      await this.host.makeFiles(turn, [{ path: rel, abs, data: text }], () => (space ? this.host.commitIntoSpace(space, [rel], o.message, coAuthors) : this.host.commitPaths([rel], o.message, coAuthors)));
+      await this.host.makeFiles(turn, [{ path: rel, abs, data: text }], () => (space ? this.host.commitIntoSpace(turn, space, [rel], o.message, coAuthors) : this.host.commitPaths(turn, [rel], o.message, coAuthors)));
     });
     // At the top of an arranged folder (0306).
     await this.host.placeNew([rel]);

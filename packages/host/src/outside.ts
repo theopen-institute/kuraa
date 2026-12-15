@@ -211,11 +211,11 @@ export class OutsideChanges {
   }
 
   /** An edit made outside the app to a file whose room another device leads: an ordinary commit here (0077). */
-  private async commitOutside(_turn: Turn, rec: RoomRecord, text: string): Promise<void> {
+  private async commitOutside(turn: Turn, rec: RoomRecord, text: string): Promise<void> {
     const was = await this.host.textAt(this.host.refFor(rec.path), rec.path);
     rec.fileSeen(text);
     if (was === text) return;
-    await this.host.commitPaths([rec.path], describeEdit(rec.type, rec.path, was, text, []));
+    await this.host.commitPaths(turn, [rec.path], describeEdit(rec.type, rec.path, was, text, []));
     this.host.log(`outside change to ${rec.path} committed, for the device that leads its room`);
   }
 

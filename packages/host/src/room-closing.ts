@@ -249,7 +249,7 @@ export class RoomClosing {
    * for more readers; else left for whoever keeps it to commit, as an outside version kept beside is (0037). Its
    * path.
    */
-  private async keepBeside(_turn: Turn, openedIn: string | null | undefined, text: string, near: string, tag: string): Promise<string> {
+  private async keepBeside(turn: Turn, openedIn: string | null | undefined, text: string, near: string, tag: string): Promise<string> {
     let folder = dirname(near);
     while (folder !== '.' && !isFolder(this.host.resolvePath(folder, { link: 'self' }))) folder = dirname(folder);
     const name = basename(near);
@@ -263,7 +263,7 @@ export class RoomClosing {
     await writeAtomic(abs, text);
     if (openedIn && this.host.spaces) {
       try {
-        await this.host.commitIntoSpace(openedIn, [aside], `Keep what was being written in ${name} as ${basename(aside)}`);
+        await this.host.commitIntoSpace(turn, openedIn, [aside], `Keep what was being written in ${name} as ${basename(aside)}`);
       } catch (e) {
         // Never left where plain git would commit it for everyone: kept in the room, and tried again.
         await rm(abs, { force: true });

@@ -144,7 +144,7 @@ export async function addImage(host: WritingHost, doc: string, name: string, giv
   const base = safeImageName(name, ext);
   const stem = base.slice(0, -(ext.length + 1));
   const hash = hashing('sha256').update(bytes).digest('hex');
-  return host.serial(async () => {
+  return host.serial(async (turn) => {
     // Not while git is busy outside the app (a rebase, a merge): 409 until it is done.
     await host.requireWritable();
     let path: string;
@@ -160,8 +160,8 @@ export async function addImage(host: WritingHost, doc: string, name: string, giv
         // In the document's space (a document of its own audience), else where a file made there goes (0069).
         const space = host.spaceOf(docPath) ?? (host.peers ? await host.peers.spaceForNew(path) : null);
         const coAuthors = creditFor(by);
-        if (space) await host.commitIntoSpace(space, [path], `Add image ${path}`, coAuthors);
-        else await host.commitPaths([path], `Add image ${path}`, coAuthors);
+        if (space) await host.commitIntoSpace(turn, space, [path], `Add image ${path}`, coAuthors);
+        else await host.commitPaths(turn, [path], `Add image ${path}`, coAuthors);
         break;
       }
       // The same image already there: use it.

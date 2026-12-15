@@ -67,8 +67,8 @@ export interface OutsideFilesHost {
   typeFor(path: string): DocumentType | undefined;
   textAt(rev: string, path: string): Promise<string | null>;
   refFor(path: string): string;
-  commitPaths(paths: string[], message: string, coAuthors: [], extra: string[], o: { told?: boolean }): Promise<string | null>;
-  commitIntoSpace(id: string, paths: string[], message: string): Promise<string | null>;
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors: [], extra: string[], o: { told?: boolean }): Promise<string | null>;
+  commitIntoSpace(turn: Turn, id: string, paths: string[], message: string): Promise<string | null>;
   filesChanged(paths: readonly string[] | null): void;
   placeNew(paths: readonly string[]): Promise<void>;
 }
@@ -264,13 +264,13 @@ export class OutsideFiles {
     if (own.length) {
       const message = await this.message(own);
       // The pages were told of them as the watcher saw them change (outside.ts).
-      if (await this.host.commitPaths(own.map((f) => f.path), message, [], [], { told: true })) this.host.log(`committed what changed outside the app: ${message}`);
+      if (await this.host.commitPaths(turn, own.map((f) => f.path), message, [], [], { told: true })) this.host.log(`committed what changed outside the app: ${message}`);
       for (const f of own) this.goneSince.delete(f.path);
       made.push(...own.filter((f) => f.kind === 'new').map((f) => f.path));
     }
     for (const [space, files] of intoSpace) {
       const message = await this.message(files);
-      if (await this.host.commitIntoSpace(space, files.map((f) => f.path), message)) this.host.log(`committed what was made outside the app, into its space: ${message}`);
+      if (await this.host.commitIntoSpace(turn, space, files.map((f) => f.path), message)) this.host.log(`committed what was made outside the app, into its space: ${message}`);
       made.push(...files.map((f) => f.path));
     }
     // The file list told of files whose reason changed (their commits told it of the rest).

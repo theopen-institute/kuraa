@@ -211,7 +211,7 @@ async function carry(from: AcrossHost, to: AcrossHost, planned: Planned, names: 
     for (const p of taken) await rm(from.resolvePath(p, { link: 'self' }), { force: true, maxRetries: 5 });
     if (isFolder) await removeEmptyFolders(abs);
     else for (const f of [...from.features.foldersOf(rel), own]) await removeEmptyFolders(from.resolvePath(f, { link: 'self' }));
-    await from.commitPaths(taken, `Move ${rel} to ${names.to}`);
+    await from.commitPaths(turn, taken, `Move ${rel} to ${names.to}`);
     result = { path: dest, left, stayed, landed: files.map((f) => f.path) };
   });
   await followOrders(from, (orders) => ordersAfterDelete(orders, rel), `Order after moving ${rel} to ${names.to}`);

@@ -470,7 +470,7 @@ const fileRoutes: Route[] = [
     const commit = await host.serial(async (turn) => {
       await host.requireWritable();
       // Written whole and committed, or not left there (0136).
-      return host.makeFiles(turn, [{ path, abs, data: content }], () => (space ? host.commitIntoSpace(space, [path], `Create ${path}`) : host.commitPaths([path], `Create ${path}`)));
+      return host.makeFiles(turn, [{ path, abs, data: content }], () => (space ? host.commitIntoSpace(turn, space, [path], `Create ${path}`) : host.commitPaths(turn, [path], `Create ${path}`)));
     });
     // At the top of an arranged folder, and kept there (0306).
     await host.placeNew([path]);
@@ -491,7 +491,7 @@ const fileRoutes: Route[] = [
       if (lexists(abs)) throw new HttpError(409, 'A file or folder with that name exists');
       const keep = `${path}/.gitkeep`;
       // Made and committed, or not left there (0136).
-      return host.makeFiles(turn, [{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(space, [keep], `Create folder ${path}`) : host.commitPaths([keep], `Create folder ${path}`)));
+      return host.makeFiles(turn, [{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(turn, space, [keep], `Create folder ${path}`) : host.commitPaths(turn, [keep], `Create folder ${path}`)));
     });
     await host.placeNew([path]);
     return withStatus(201, { path, commit });

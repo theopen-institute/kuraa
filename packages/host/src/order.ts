@@ -13,6 +13,7 @@ import { dirname } from 'node:path';
 import { ORDER_FILE, orderedFolder, orderFileOf, parseOrder } from '@kuraa-writer/feature-kit';
 import { NotAllowed } from './base/errors.js';
 import { exists, writeAtomic } from './base/files.js';
+import type { Turn } from './base/serial.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 
 // The file's name and how it is read are the contract's (0126), for components to read it as the core does.
@@ -123,10 +124,10 @@ export interface OrderHost {
   readonly workspaceFiles: Pick<WorkspaceFiles, 'list' | 'read'>;
   log(message: string): void;
   resolvePath(path: string): string;
-  serial<T>(fn: () => Promise<T>): Promise<T>;
+  serial<T>(fn: (turn: Turn) => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
-  commitPaths(paths: string[], message: string): Promise<string | null>;
-  commitIntoSpace(id: string, paths: string[], message: string): Promise<string | null>;
+  commitPaths(turn: Turn, paths: string[], message: string): Promise<string | null>;
+  commitIntoSpace(turn: Turn, id: string, paths: string[], message: string): Promise<string | null>;
   readonly peers: { spaceForNew(path: string): Promise<string | null>; access(path: string): Promise<{ canWrite: boolean }> } | null;
 }
 
@@ -156,7 +157,7 @@ export async function writeOrders(host: OrderHost, orders: ReadonlyMap<string, r
   // Made in a folder fewer read: into their space (0069), as a new file is.
   const spaces = new Map<string, string | null>();
   for (const f of files) spaces.set(f.path, (await exists(host.resolvePath(f.path))) || !host.peers ? null : await host.peers.spaceForNew(f.path));
-  return host.serial(async () => {
+  return host.serial(async (turn) => {
     await host.requireWritable();
     let commit: string | null = null;
     const rest: string[] = [];
@@ -169,10 +170,10 @@ export async function writeOrders(host: OrderHost, orders: ReadonlyMap<string, r
         await writeAtomic(abs, f.text);
       }
       const space = spaces.get(f.path);
-      if (space && f.text !== null) commit = (await host.commitIntoSpace(space, [f.path], message)) ?? commit;
+      if (space && f.text !== null) commit = (await host.commitIntoSpace(turn, space, [f.path], message)) ?? commit;
       else rest.push(f.path);
     }
-    if (rest.length) commit = (await host.commitPaths(rest, message)) ?? commit;
+    if (rest.length) commit = (await host.commitPaths(turn, rest, message)) ?? commit;
     return commit;
   });
 }

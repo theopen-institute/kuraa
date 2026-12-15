@@ -434,6 +434,7 @@ export class PeerNode {
       revokedFile: () => this.o.revokedFile,
       keys: () => this.o.keys,
       branchTips: () => this.branchTips(),
+      holdsWorkspace: () => !this.o.joining && !this.o.copying,
       unsealed: () => !!this.o.unsealed,
     });
     // Letting a device in, and what it reaches of this node.

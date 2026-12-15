@@ -125,7 +125,11 @@ export function membersOf(records: MemberRecord[], workspace: string): BaseMembe
  * The order a workspace from before moves into its base in (0504), and every device places what its base's order lacks
  * in, or all its records where it has no base's order (0616): who is who first, then the operations parents first, then
  * by ID (linearOrder), each revocation after the last operation its maker had seen (where it cut them off before: what
- * counted counts); one that said none, last (it cut nothing). Each record once.
+ * counted counts); one that said none, last (it cut nothing). An identity's change that leaves keys behind (a recovery,
+ * 0702), and its changes after it, as a revocation of those keys is (0806): after the last of its person's own, where
+ * each of those keys has one, else last; first, it would cut what those keys ever did, a recovered identity's founding and every server and person its
+ * old devices let in among it, on each device that judges without a base's order (one joining, or copying it). Each
+ * record once.
  */
 export function movingOrder(records: MemberRecord[], workspace: string): MemberRecord[] {
   const mine = records.filter((r) => r.workspace === workspace && BASE_KINDS.has(r.kind));
@@ -145,6 +149,18 @@ export function movingOrder(records: MemberRecord[], workspace: string): MemberR
   const cuts = mine.filter((r) => r.kind === 'revoke-key');
   const after = new Map<number, MemberRecord[]>();
   const last: MemberRecord[] = [];
+  const leaving = leavingBehind(mine);
+  for (const [person, { changes, keys }] of leaving) {
+    // Where each key it leaves behind has a revocation of their own that said what its maker had seen: after the last.
+    const own = cuts.filter((r) => r.person === person && keys.has(r.subject) && r.policyHeads !== undefined);
+    if (!own.length || [...keys].some((k) => !own.some((r) => r.subject === k))) {
+      last.push(...changes);
+      continue;
+    }
+    const at = Math.max(-1, ...own.flatMap((r) => r.policyHeads!.map((h) => place.get(h) ?? -1)));
+    after.set(at, [...(after.get(at) ?? []), ...changes]);
+  }
+  const moved = new Set([...leaving.values()].flatMap((l) => l.changes));
   for (const r of cuts) {
     if (r.policyHeads === undefined) {
       last.push(r);
@@ -153,9 +169,35 @@ export function movingOrder(records: MemberRecord[], workspace: string): MemberR
     const at = Math.max(-1, ...r.policyHeads.map((h) => place.get(h) ?? -1));
     after.set(at, [...(after.get(at) ?? []), r]);
   }
-  const out = [...mine.filter((r) => r.kind !== 'policy' && r.kind !== 'revoke-key'), ...(after.get(-1) ?? [])];
+  const out = [...mine.filter((r) => r.kind !== 'policy' && r.kind !== 'revoke-key' && !moved.has(r)), ...(after.get(-1) ?? [])];
   linear.forEach((r, i) => out.push(r, ...(after.get(i) ?? [])));
   return [...out, ...last];
+}
+
+/**
+ * Of each identity's changes on record, those from the first that leaves keys behind (its `keep` lacks a key a key of the
+ * identity's before it vouched for: a recovery, 0702; a move listing fewer), with the keys they leave behind (movingOrder).
+ */
+function leavingBehind(mine: MemberRecord[]): Map<string, { changes: MemberRecord[]; keys: Set<string> }> {
+  const events = new Map<string, MemberRecord[]>();
+  for (const r of mine) if (r.kind === 'key-event' && r.event) events.set(r.subject, [...(events.get(r.subject) ?? []), r]);
+  const out = new Map<string, { changes: MemberRecord[]; keys: Set<string> }>();
+  for (const [person, rs] of events) {
+    const seq = (r: MemberRecord) => (r.event!.t === 'icp' ? 0 : r.event!.seq);
+    const log = [...rs].sort((a, b) => seq(a) - seq(b));
+    const vouches = mine.filter((r) => r.kind === 'vouch' && r.person === person);
+    const keys = new Set<string>();
+    let from = -1;
+    for (let i = 0; i < log.length; i++) {
+      const e = log[i]!.event!;
+      if (e.t === 'icp') continue;
+      const earlier = new Set(log.slice(0, i).map((r) => r.event!.key));
+      for (const v of vouches) if (earlier.has(v.personKey!) && !e.keep.includes(v.subject)) keys.add(v.subject);
+      if (keys.size && from < 0) from = i;
+    }
+    if (from >= 0) out.set(person, { changes: log.slice(from), keys });
+  }
+  return out;
 }
 
 /**

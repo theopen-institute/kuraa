@@ -9,7 +9,10 @@ import { recoveringHere } from './person-acts.js';
 import { recoverIdentity } from './recovery.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
 import { isPairCode } from './peers/words.js';
-import { keysTogether, LINE_RETIRED, readRecoveryLine, type KeysKnown, type Person, type PersonKeys } from './peers/person.js';
+import { backupsOfLine, keysTogether, LINE_RETIRED, readRecoveryLine, recoveryKeyOf, type KeysKnown, type Person, type PersonKeys } from './peers/person.js';
+import { askMeetingAt, askMeetingPoint, meetKeyAt, together, type MetAt } from './peers/meeting.js';
+import type { BackupKeys } from './peers/backupKey.js';
+import type { FoundYours } from './hub-yours.js';
 import { nameXwing, xwingWordHolds, type XwingStatement } from './peers/xwingNamed.js';
 import { recoveryChoice, type RecoveryChoice } from './recoveryChoice.js';
 import { revokedFile, revokedKeys } from './peers/revoked.js';
@@ -68,8 +71,28 @@ export interface HubPersonPort {
   accountServer(): void;
   /** The server keeping your identity, by name, where it gives you a workspace to keep (0698). */
   keptBy(workspace: string): Promise<string | null>;
+  /** Your workspaces the meeting point found (0806, step 3), offered as on any computer of yours. */
+  foundYours(list: readonly FoundYours[]): void;
   log(m: string): void;
 }
+
+/** What the meeting point found for a recovery key (0806, step 3), as the welcome shows it before you recover. */
+export interface FoundShown extends RecoveryChoice {
+  /** Your servers that answered, by name. */
+  servers: string[];
+  /** Your workspaces they hold, by id and name. */
+  workspaces: { id: string; name: string }[];
+  /** Your settings' store is found too (taken from where a server device of yours took it). */
+  settings: boolean;
+}
+
+/** How long what the meeting point found is kept for the recovery to follow (0806, step 3). */
+const FOUND_MS = 30 * 60_000;
+/** How long your backup key's halves are held after a recovery on a device that had nothing, opening what arrives. */
+const HELD_MS = 30 * 60_000;
+/** How often, meanwhile, your sealed spaces are opened again with them, as your workspaces arrive. */
+const REOPEN_MS = 30_000;
+const NOT_FOUND = 'None of your servers answered for this recovery key. Give one’s address, or ask someone in one of your workspaces for a link to it';
 
 export class HubPerson {
   constructor(private readonly p: HubPersonPort) {}
@@ -433,6 +456,131 @@ export class HubPerson {
     const others = (await this.knownKeys(p.id)).filter((k) => k !== mine && !revoked.has(k)).length;
     const credentials = (await credentialsIn(dirname(this.p.personFile))).filter((c) => !c.fromStore).map((c) => ({ name: c.name, account: c.account }));
     return { identity: true, recovery: await this.p.keys.recoveryState(), others, credentials };
+  }
+
+  /** What the meeting point found for a recovery key (0806, step 3), until the recovery that follows, or a while. */
+  private found: { id: string; at: number; met: MetAt[] } | null = null;
+  /** Your backup key's halves after a recovery here (0806, step 3), and the timer opening your sealed spaces with them. */
+  private held: { pairs: BackupKeys[]; timer: ReturnType<typeof setInterval>; until: number } | null = null;
+
+  /**
+   * "I have my recovery key" (0806, step 3): your servers found at the meeting point made from it, and asked; or the one
+   * at `address`, where you give it. What they hold of yours, and the keys to keep, as every recovery shows them first.
+   */
+  async findByRecoveryKey(typed: string, address?: string): Promise<FoundShown> {
+    const line = typed.trim();
+    if (!line.startsWith('kuraa-recovery:')) throw new HttpError(400, isPairCode(line) ? WORDS_SHOWN_HERE : LINE_RETIRED);
+    let who: ReturnType<typeof recoveryKeyOf>;
+    try {
+      who = recoveryKeyOf(line);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    const here = await this.p.keys.readPerson();
+    if (here && here.id !== who.id) throw new HttpError(400, `This device keeps ${here.name}’s identity: recover ${who.name || 'another'}’s on a device of theirs, or sign out first`);
+    const bootstrap = this.p.peerOptions().bootstrap;
+    const o = bootstrap ? { bootstrap } : {};
+    const met: MetAt[] = [];
+    try {
+      if (address?.trim()) {
+        const at = await meetKeyAt(address);
+        if (!at) throw new HttpError(404, `${address.trim()} did not answer as a Kuraa server: see that the address is right, and that it is up to date`);
+        const one = await askMeetingAt(at, who.id, who.key, o);
+        if (!one) throw new HttpError(404, `${address.trim()} keeps nothing of yours: see that it is one of your servers, or that a server device of yours is there`);
+        met.push({ at, met: one });
+      } else {
+        met.push(...(await askMeetingPoint(who.id, who.key, o)));
+      }
+    } finally {
+      who.key.secretKey.fill(0);
+    }
+    const all = together(met);
+    if (!all) throw new HttpError(404, NOT_FOUND);
+    this.found = { id: who.id, at: Date.now(), met };
+    let choice: RecoveryChoice & { heard: KeyEvent[] };
+    try {
+      choice = await recoveryChoice({ scope: heardWith(this.personScope, all.events), readRecoveryLine, recoveryJudged: this.p.keys.recoveryJudged, readPerson: this.p.keys.readPerson }, line);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    const { heard: _heard, ...shown } = choice;
+    return {
+      ...shown,
+      servers: [...new Set(all.servers.map((s) => s.name))],
+      workspaces: all.workspaces.map((w) => ({ id: w.src.workspace.id, name: w.src.name })),
+      settings: all.you.length > 0,
+    };
+  }
+
+  /**
+   * Recovering with what the meeting point found for `typed` (0806, step 3): your identity recovered as at every door
+   * (0753), with the log your servers gave; then your workspaces offered (0376) to copy from them, your settings' store
+   * taken, and your backup key's halves held a while, to open your sealed spaces as they arrive and the settings key
+   * your store says now (so what was sealed with it opens here), then let go of.
+   */
+  async recoverFound(typed: string, o: { keep?: readonly string[]; undo?: readonly string[] } = {}): Promise<{ name: string }> {
+    const line = typed.trim();
+    if (!line.startsWith('kuraa-recovery:')) throw new HttpError(400, isPairCode(line) ? WORDS_SHOWN_HERE : LINE_RETIRED);
+    let who: { id: string; name: string };
+    try {
+      who = readRecoveryLine(line);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    const found = this.found && this.found.id === who.id && Date.now() - this.found.at < FOUND_MS ? together(this.found.met) : null;
+    if (!found) throw new HttpError(409, 'Find your servers with this recovery key first');
+    const before = await this.p.keys.readPerson();
+    const here = await recoveringHere(this.personHere());
+    try {
+      await recoverIdentity({ ...here, from: { ...here.from, scope: heardWith(here.from.scope, found.events) } }, {
+        line, ...(o.keep ? { keep: o.keep } : {}), undo: o.undo ?? [], as: before ? { id: before.id, name: before.name } : null,
+      });
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw new HttpError(400, (e as Error).message);
+    }
+    this.found = null;
+    // Your workspaces offered to copy from your servers; your settings' store taken where it was found.
+    this.p.foundYours(found.workspaces);
+    this.holdBackups(backupsOfLine(line), found.you.length > 0);
+    const you = found.you[0];
+    if (you) void this.personScope.youJoin(you).catch((e: Error) => this.p.log(`your settings: ${e.message}`));
+    const p = await this.p.keys.readPerson();
+    this.p.log(`${p?.name ?? who.name} recovered on this device from what ${found.servers.length === 1 ? 'a server' : `${found.servers.length} servers`} of theirs keep`);
+    return { name: p?.name ?? who.name };
+  }
+
+  /**
+   * Your backup key's halves held after a recovery here (0806, step 3), for HELD_MS: your sealed spaces opened with them
+   * again every REOPEN_MS, as your workspaces arrive (SpaceKeyring.recover seals nothing twice); and, where your store
+   * was found, its settings key taken with the X-Wing half (SettingsKeys.recoveredWith). Then let go of.
+   */
+  private holdBackups(pairs: BackupKeys[], store: boolean): void {
+    this.letGoOfBackups();
+    const until = Date.now() + HELD_MS;
+    if (store) this.p.settingsKeys()?.recoveredWith(pairs[1]!, HELD_MS);
+    const reopen = async () => {
+      if (!this.held) return;
+      if (Date.now() > this.held.until) return this.letGoOfBackups();
+      const n = await this.personScope.spacesReopened(this.held.pairs).catch(() => 0);
+      if (n) this.p.log(`your sealed spaces: ${n} open here with your backup key`);
+    };
+    const timer = setInterval(() => void reopen(), REOPEN_MS);
+    timer.unref?.();
+    this.held = { pairs, timer, until };
+  }
+
+  private letGoOfBackups(): void {
+    if (!this.held) return;
+    clearInterval(this.held.timer);
+    for (const p of this.held.pairs) p.secretKey.fill(0);
+    this.held = null;
+  }
+
+  /** The hub closing: what is held after a recovery let go of. */
+  close(): void {
+    this.letGoOfBackups();
+    this.found = null;
   }
 
   /** What signing in again with `line` would keep as yours (0753: the recovery's choice, shown first at every door). */

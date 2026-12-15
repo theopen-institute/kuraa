@@ -1,12 +1,12 @@
 ---
-status: in progress
+status: done
 area: people
-changes: [0702, 0753, 0755, 0761]
+changes: [0616, 0702, 0708, 0753, 0755, 0761]
 ---
 # 0806 · The recovery key: it rotates, it opens, and it finds
 
-**Status: decided by the owner (2026-12-15); steps 0, 4, 1, 5 and 2 built (step 4 before step 1, by the owner's word: step 1
-seals to the backup key's X-Wing half, as 0755 has everything carriers keep); step 3 open.** Asked to advise on recovering with the recovery key alone
+**Status: decided by the owner (2026-12-15); all six steps built (0, 4, 1, 5, 2, 3: step 4 before step 1, by the owner's word:
+step 1 seals to the backup key's X-Wing half, as 0755 has everything carriers keep).** Asked to advise on recovering with the recovery key alone
 (a lost computer, a new one, only the saved key), and then whether shortening the key (0761) had been a mistake: *"Do we
 need to reconceptualize the recovery key more broadly? … Having it be 3000 bytes long isn't ideal, but it's better that
 it work correctly."* The owner took both recommendations below: the key's three parts, and finding by a meeting point.
@@ -93,7 +93,35 @@ door asks for one by address, or for a link from someone in one of your workspac
 3. **"I have my recovery key" on the welcome** (0386's *What is left*): the key pasted; your log found and checked
    against its ID; the identity recovered by the one `recoverIdentity` (0753); this device vouched for; your store
    taken and opened; your workspaces offered as on any computer of yours (0376) and copied from a server (0789) or from
-   members.
+   members. *Built*, as follows.
+   - **The door**: the welcome's third way in, *I have my recovery key* (beside *Sign in from another device* and *Use a
+     server account*), on a device that runs its host. The key pasted, and, where none of your servers answers by itself,
+     one's address. *Next* asks the meeting point (or that server, by the key its `/info` says) and shows what was found
+     (your servers, your workspaces) with the keys to keep, as every recovery shows them first (0753: RecoveryPanel);
+     *Recover* recovers. Then as the other ways go on: your settings brought, your workspaces ticked to copy.
+   - **Recovered by the one `recoverIdentity`** (0753), the log your servers gave heard with the workspaces' (as signing in
+     again hears the log kept for you, 0761), so that a device that knew nothing of you knows your identity. What was found
+     is kept on the hub for half an hour, for *Recover* to follow *Next*; *Recover* before it is refused.
+   - **Your workspaces** the servers hold are offered beside those your settings list (`/hub/api/yours`), as on any
+     computer of yours, and copied from those servers (0789's way: sealed to them too, its history coming as your backup
+     key opens it), until your settings list them or they are here.
+   - **Your settings' store** taken from where a server device of yours took it (its source, `youJoin`), where one was
+     found; and its settings key with it: your backup key's X-Wing half is given to the settings key's keeper, which takes
+     the key your store says now with it (`openWithBackup`) before it makes one anew (a recovery does: 0454), so what was
+     sealed with it before still opens here. Taken only where a computer that is, or was, yours sealed it there (your keys
+     now, and those cut: 0806 step 5), which your workspaces say once they are here: meanwhile nothing is made anew.
+   - **Your backup key held a while**: both halves kept in memory for half an hour after such a recovery, and your sealed
+     spaces opened with them every half minute as your workspaces arrive (`SpaceKeyring.recover`, which seals nothing
+     twice); then let go of (zeroed), as also when the hub closes. Nothing of them is written.
+   - **What your lost devices did still counts** on a device copying a workspace (0708 kept). A device that judges with
+     no base's order yet (one joining or copying, 0616) put who is who first, a recovery among it: the keys it left
+     behind were cut before anything they ever signed, so a recovered identity's founding, and every server and person
+     its old devices let in, counted for nothing there, and the copy turned its own server away. Now an identity's
+     change that leaves keys behind (and its changes after it) is placed as a revocation of those keys is: after the
+     last operation its person's own revocations of them had seen, where each has one; else last, cutting nothing, as a
+     revocation that said nothing does (policyOrder.ts, `movingOrder`). And a device passes on its person's revocations
+     only once it holds the workspace, not while it joins or copies it (self.ts): from one that had seen none of it,
+     their cutoff would have cut all the key ever made or did.
 4. **The backup key's X-Wing half** (0755, *Later*), so that carriers keep its lockboxes and a sealed space you alone
    read comes back from a server. *Built*, as follows.
    - **Made from the recovery key**, as the backup key is: HKDF over its seed with its own label (`BACKUP_XWING_INFO`),
@@ -138,6 +166,10 @@ door asks for one by address, or for a link from someone in one of your workspac
   for each member, against a link asked of a colleague.
 - How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and
   your workspaces as long as it holds them now.
+- A link from someone in one of your workspaces, at the door, where no server of yours is: joining by it brings your
+  log in the workspace's records, but the welcome joins only as an identity. Whether the door takes such a link (the
+  workspace copied as no one, then your identity recovered from its records), or the person makes a new identity and
+  follows your lost one's place (0738).
 - Your settings' store from a server with every computer of yours lost: the meeting point says what the store is taken
   by, but a server device holds its copy in a process that runs only while it is opened (by a passkey of yours, 0709).
   Whether a server keeps a copy of the store apart, as it is (sealed by your settings key, which step 1 seals to your

@@ -1,0 +1,424 @@
+// Joining and copying, as a hub does them (hub.ts; 0792 R5): a workspace joined by an invite link or a pairing code's
+// words into a new folder (0061, 0171), its copy here going on there where the link is for it founded again (0688) or
+// taking the place of one out of it (0730); a workspace copied from a device of it (0170, 0376) or from a git repository
+// (0788); each listed as opening while it is under way, said how it is going (joinStatus), and stopped and waited for
+// as the hub closes (0613 M7).
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { HttpError } from './errors.js';
+import { isPairCode } from './peers/words.js';
+import { decodeLink } from './peers/invite.js';
+import { redeemed } from './pairing-routes.js';
+import { joinWorkspace, copyFromDevice, type KeptHost } from './host-start.js';
+import { cleanName, readWorkspaceName } from './workspace.js';
+import { copyRepository, repositoryAddress, repositoryName } from './fromRepository.js';
+import { bringRepositoryIn } from './repositoryHome.js';
+import { backupSignIn } from './shared-credentials.js';
+import { shownBackup, type YourWorkspaces } from './yourWorkspaces.js';
+import { NON_INTERACTIVE } from './git.js';
+import { deviceFor, type PersonKeys } from './peers/person.js';
+import type { SerialQueue } from './serial.js';
+import type { PeerOptions } from './peers/peers.js';
+import type { ClaimShown } from './peers/members.js';
+import type { ServersToCopyFrom } from './peers/join.js';
+import type { PeerNode } from './peers/node.js';
+import type { OpaqueRunner } from './peers/pairing.js';
+import type { YouKeeper } from './youStore.js';
+import type { HubNodes } from './hub-nodes.js';
+import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, HubWorkspace, JoinStatus } from './hub-types.js';
+
+/**
+ * A link for a workspace this hub holds a copy of, a claim of ownership of it (0688, 0753): the page asks whether that
+ * copy joins it (the join asked again, `goOn`), by the copy's name and, where its notice is here, the claim.
+ */
+export class FoundedAgainHere extends HttpError {
+  /** `link`: the invite link, where it was fetched by a code's words (spent once fetched): asked again with it, not them. */
+  constructor(readonly foundedAgain: string, readonly link?: string, readonly claim?: ClaimShown | null) {
+    super(409, `This link is for a claim of ownership of ${foundedAgain}: your copy here can join it`);
+  }
+}
+
+/** What joining and copying are given of the hub. */
+export interface HubJoinsPort {
+  readonly o: Pick<HubOptions, 'server' | 'create' | 'deviceKeyFor' | 'peers'>;
+  /** Whose hub this is (HubOptions.personFile), and their keys (person.ts): the device joining is theirs. */
+  readonly personFile: string;
+  readonly keys: PersonKeys;
+  /** The workspaces' hosts: one joined but not kept on the list closed, and taken off. */
+  readonly hosts: Map<string, KeptHost>;
+  /** What the workspaces here say of themselves (hub-nodes.ts): which holds a workspace already. */
+  readonly nodes: Pick<HubNodes, 'heldWorkspace'>;
+  /** Says stop to the joins and copies under way as the hub closes (0613 M7). */
+  readonly signal: AbortSignal;
+  /** The list's turn: adding and removing, one at a time. */
+  readonly serial: SerialQueue;
+  /** Where new workspaces go. */
+  root(): string;
+  entries(): Entry[];
+  /** The list, as it is from now: a workspace joined but not kept taken off it. */
+  setEntries(entries: Entry[]): void;
+  you(): YouKeeper | null;
+  yours(): YourWorkspaces | null;
+  mayAdd(): void;
+  notClosing(): void;
+  opened(): Promise<void>;
+  list(): HubWorkspace[];
+  /** An id and folder for a new workspace, free on the list and in the hub's folder. */
+  freeId(name: string): string;
+  /** A workspace put on the list and opened, its host going on with `joined`. */
+  add(e: Entry, joined?: PeerNode): Promise<HubWorkspace>;
+  /** A workspace taken off the list, in the list's turn. */
+  removeNow(id: string): Promise<unknown>;
+  save(): Promise<void>;
+  peerOptions(): PeerOptions;
+  joinName(): string | undefined;
+  apartFor(): ((dir: string) => Promise<void>) | undefined;
+  opaque(): OpaqueRunner | undefined;
+  /** One of your workspaces copied here (hub-yours.ts). */
+  openYours(workspace: string): Promise<CopiedHere>;
+  log(m: string): void;
+}
+
+export class HubJoins {
+  constructor(private readonly p: HubJoinsPort) {}
+
+  /** Joins under way, by the id the app gave to ask how each is going. */
+  readonly joins = new Map<string, JoinStatus>();
+  /** Folders chosen for joins under way (freeId passes them over), and the workspaces being joined (one join each). */
+  readonly reserved = new Set<string>();
+  readonly joiningWorkspaces = new Set<string>();
+  /**
+   * Copies under way (copyFrom), by id: listed as opening, and what is asked of one meanwhile (it chosen in the menu, or
+   * the app's list read again as another copy ends) waits until it is here (`done`), as a workspace opening at start does.
+   */
+  readonly copying = new Map<string, { id: string; name: string; dir: string; workspace: string; done: Promise<void>; status?: JoinStatus }>();
+  /** The copies here under way (copyHere), by workspace. */
+  private readonly copiesUnderWay = new Map<string, Promise<CopiedHere>>();
+  /** Joins and copies under way (join, copyHere): stopped and waited for as the hub closes, so none opens a host after (0613 M7). */
+  readonly underWay = new Set<Promise<unknown>>();
+  /** How many joins are under way (a server's update waits for them: 0099). */
+  joiningNow = 0;
+
+  /** A join or copy, kept among those under way until it is over (0613 M7). */
+  private keptUnderWay<T>(p: Promise<T>): Promise<T> {
+    this.underWay.add(p);
+    void p.then(() => this.underWay.delete(p), () => this.underWay.delete(p));
+    return p;
+  }
+
+  /**
+   * A workspace joined from an invite link, into a new folder in the hub's
+   * folder. Its host goes on with the connections the join made. `progress`: an
+   * id the app asks how it is going by (joinStatus) until it is done. It is
+   * called what it calls itself (0061), known once it is copied; a workspace
+   * that names itself nowhere (shared before 0061) is "Shared workspace" until
+   * someone renames it. `replaces` (0730): the listed workspace this join is to stand for, joined again from its own
+   * People: the link must be for it, and a copy of it out of the workspace (removed) is taken off the list once the new
+   * one is in, its folder left as it is.
+   */
+  join(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
+    return this.keptUnderWay(this.joinNow(invitation, progress, goOn, replaces));
+  }
+
+  private async joinNow(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
+    const tell = (s: JoinStatus) => {
+      if (progress) this.joins.set(progress, s);
+    };
+    // A pairing code's words (0171): the link fetched first from the computer showing them, then joined by.
+    const words = isPairCode(invitation);
+    if (words) {
+      tell({ step: 'pairing', slowNetwork: false });
+      try {
+        invitation = await redeemed({ bootstrap: this.p.peerOptions().bootstrap, opaque: this.p.opaque() }, invitation, 'invite');
+      } catch (e) {
+        if (progress) this.joins.delete(progress);
+        throw e;
+      }
+    }
+    tell({ step: 'waiting', slowNetwork: false });
+    this.joiningNow++;
+    try {
+      // The list's turn only for what is quick (0099): which folder, whether held already; the copy, which may be
+      // long, is made outside it, so it holds up no other join, nor taking a workspace off the list.
+      const prep = await this.p.serial(async (): Promise<{ held: HubWorkspace } | { goOn: Entry; workspace: string } | { id: string; dir: string; workspace: string; old: Entry | null }> => {
+        this.p.mayAdd();
+        let link: ReturnType<typeof decodeLink>;
+        try {
+          link = decodeLink(invitation);
+        } catch (e) {
+          throw new HttpError(400, (e as Error).message);
+        }
+        // A server joins by a link for a server, as no person (0099).
+        if (this.p.o.server && link.grant?.role !== 'server') throw new HttpError(400, 'A server joins by an invite link for a server: ask the workspace’s owner for one (Workspace settings › People › Add a server…)');
+        const workspace = link.workspace.id;
+        if (this.joiningWorkspaces.has(workspace)) throw new HttpError(409, 'This workspace is being joined already: wait for that join to finish');
+        // Joined again from its own People (0730): by a link for it, and nothing else.
+        let old: Entry | null = null;
+        if (replaces !== undefined && !this.p.o.server) {
+          const e = this.p.entries().find((x) => x.id === replaces);
+          if (!e) throw new HttpError(404, `No workspace ${replaces}`);
+          await this.p.opened();
+          if ((await this.p.nodes.heldWorkspace(workspace))?.id !== e.id) throw new HttpError(400, `That invite link is for another workspace, not ${e.name}: ask for a link to ${e.name}`);
+          // Out of it, this copy (removed): the new one takes its place on the list. In still, or waiting (0712), it stays.
+          const node = this.p.hosts.get(e.id)?.host.peers?.node;
+          if (node && (await node.identity.removed()).includes(node.myKey)) old = e;
+        }
+        // A copy of it here, and the link is for it founded again (0688): that copy goes on there, once asked. Not one
+        // removed (0730): its device key is refused there as here, so it joins into a new folder, as any removed copy.
+        if (!this.p.o.server) {
+          await this.p.opened();
+          const here = await this.p.nodes.heldWorkspace(workspace);
+          const peers = here ? this.p.hosts.get(here.id)?.host.peers : undefined;
+          const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
+          if (here && peers && !out && (await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null })) === null) {
+            if (!goOn) throw new FoundedAgainHere(here.name, words ? invitation : undefined, link.grant ? await peers.claimOf(link.grant).catch(() => null) : null);
+            this.joiningWorkspaces.add(workspace);
+            return { goOn: here, workspace };
+          }
+        }
+        // A server holding the workspace already (0099): in it, that one; taken out since, the old copy let go of, and
+        // joined again (as the same device: deviceKeyFor).
+        if (this.p.o.server) {
+          await this.p.opened();
+          const held = await this.p.nodes.heldWorkspace(workspace);
+          if (held) {
+            const peers = this.p.hosts.get(held.id)?.host.peers;
+            const { policy, me } = peers ? await peers.node.policy() : { policy: null, me: null };
+            if (policy?.isServer(me)) return { held: this.p.list().find((w) => w.id === held.id)! };
+            this.p.log(`[${held.id}] held, but no longer in: joined again`);
+            await this.p.hosts.get(held.id)?.close().catch(() => undefined);
+            this.p.hosts.delete(held.id);
+            this.p.setEntries(this.p.entries().filter((e) => e !== held));
+            await this.p.save();
+            await rm(held.dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+          }
+        }
+        const id = this.p.freeId('Shared workspace');
+        this.reserved.add(id);
+        this.joiningWorkspaces.add(workspace);
+        return { id, dir: join(this.p.root(), id), workspace, old };
+      });
+      if ('held' in prep) return prep.held;
+      if ('goOn' in prep) {
+        try {
+          tell({ step: 'letting-in', slowNetwork: false });
+          await this.p.hosts.get(prep.goOn.id)!.host.goOnIn(invitation);
+          return this.p.list().find((w) => w.id === prep.goOn.id)!;
+        } finally {
+          this.joiningWorkspaces.delete(prep.workspace);
+        }
+      }
+      const { id, dir, workspace, old } = prep;
+      try {
+        let joined;
+        try {
+          // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
+          const given = this.p.peerOptions();
+          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, lan } = given;
+          const deviceKey = this.p.o.deviceKeyFor ? await this.p.o.deviceKeyFor(workspace) : undefined;
+          // Whom it is for (a server device's, 0170: its own person, or their word for its key, never this computer's; and which computer it is).
+          joined = await joinWorkspace({ signal: this.p.signal, dir, invitation, ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor() });
+        } catch (err) {
+          // Leave nothing half-made behind.
+          // (On Windows a process that has just ended may hold a file in it for a moment.)
+          await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch((e: Error) => this.p.log(`[${id}] could not remove ${dir}: ${e.message}`));
+          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message);
+        }
+        tell({ step: 'opening', slowNetwork: false, from: joined.inviter });
+        const name = (await readWorkspaceName(dir)) ?? 'Shared workspace';
+        return await this.p.serial(async () => {
+          try {
+            const added = await this.p.add({ id, name, dir, added: new Date().toISOString() }, joined.node);
+            // The copy it was joined again for, out of the workspace (0730): off the list, its folder as it is.
+            if (old && this.p.entries().includes(old)) {
+              await this.p.removeNow(old.id).catch((e: Error) => this.p.log(`[${old.id}] joined again as ${id}, but stays on the list: ${e.message}`));
+            }
+            return added;
+          } catch (err) {
+            // Joined, but not kept on the list (a full disk, say): let go of, whole, rather than left syncing unlisted.
+            await joined.node?.close().catch(() => undefined);
+            await this.p.hosts.get(id)?.close().catch(() => undefined);
+            this.p.hosts.delete(id);
+            this.p.setEntries(this.p.entries().filter((e) => e.id !== id));
+            await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+            throw err;
+          }
+        });
+      } finally {
+        this.reserved.delete(id);
+        this.joiningWorkspaces.delete(workspace);
+      }
+    } finally {
+      this.joiningNow--;
+      if (progress) this.joins.delete(progress);
+    }
+  }
+
+  /**
+   * A workspace from a git repository, by its address (0788). One of your workspaces' personal backups: that workspace
+   * copied here (0445: from your computers that hold it, else the backup), the same workspace, `yours`. Any other: its
+   * files and history copied into a new folder in the hub's folder, with the token kept for its site (a private one),
+   * added as a folder that keeps versions is, and syncing from the start, as a workspace made here does.
+   */
+  async fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }> {
+    if (this.p.o.server || this.p.o.create === false) throw new HttpError(403, 'A server holds the workspaces shared with it: add one from a repository in the Kuraa app on your own computer');
+    this.p.mayAdd();
+    let url: string;
+    try {
+      url = repositoryAddress(raw);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    await this.p.opened();
+    const theirs = await this.p.yours()?.byBackup(url);
+    if (theirs?.here) {
+      const held = this.p.list().find((w) => w.workspace === theirs.id);
+      throw new HttpError(409, `That repository is a backup of ${held?.name ?? 'a workspace'}, which is here already`);
+    }
+    if (theirs) return { added: (await this.p.openYours(theirs.id)).added, yours: true };
+    let label: string;
+    try {
+      label = cleanName(repositoryName(url));
+    } catch {
+      label = 'Repository';
+    }
+    const id = this.p.freeId(label);
+    const dir = join(this.p.root(), id);
+    this.reserved.add(id);
+    try {
+      if (progress) this.joins.set(progress, { step: 'copying', slowNetwork: false, from: shownBackup(url) });
+      try {
+        await copyRepository({
+          dir, url, env: NON_INTERACTIVE, signal: this.p.signal, log: (m) => this.p.log(`[${id}] ${m}`),
+          login: (u) => backupSignIn(this.p.personFile, this.p.you() ?? null, u), apart: this.p.apartFor(),
+        });
+      } catch (e) {
+        // Its history beside it (0700) taken back in first, so that nothing of the copy is left anywhere.
+        await bringRepositoryIn(dir).catch(() => undefined);
+        await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+        throw new HttpError(this.p.signal.aborted ? 503 : 400, (e as Error).message);
+      }
+      const added = await this.p.serial(async () => {
+        this.p.mayAdd();
+        return this.p.add({ id, name: label, dir, added: new Date().toISOString() });
+      });
+      // Where your settings are kept (0376): syncing from the start, so that your other computers can copy it.
+      const h = this.p.yours() && this.p.hosts.get(added.id)?.host;
+      if (h) {
+        if (progress) this.joins.set(progress, { step: 'syncing', slowNetwork: false });
+        await h.peersForInvites().then(() => void this.p.yours()?.note(), (e: Error) => this.p.log(`[${id}] could not turn syncing on for your other computers: ${e.message}`));
+      }
+      return { added: this.p.list().find((w) => w.id === added.id) ?? added, yours: false };
+    } finally {
+      this.reserved.delete(id);
+      if (progress) this.joins.delete(progress);
+    }
+  }
+
+  /**
+   * A workspace copied from a device of it (0170: a server device, from its server's copy on
+   * this computer; 0376: from another computer of yours, or any of `also`), into a
+   * new folder here, as this hub's person's device; its host goes on with the
+   * connection the copy made. Held already: that one.
+   */
+  async copyFrom(src: DeviceSource, also: { key: string; name: string }[] = []): Promise<HubWorkspace> {
+    return (await this.copyHere(src.workspace, src.name, async (dir, id, tell) => ({ node: (await this.copyFromDevices(dir, id, src, also, undefined, tell)).node }))).added;
+  }
+
+  /**
+   * A copy from a device of it (copyFromDevice), its node kept for the host; `reachMs`: how long to wait for one to answer.
+   * `servers`: from the workspace's servers instead (0789), and whether it waits for its sealed history (`sealedWait`).
+   */
+  async copyFromDevices(
+    dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void, servers?: ServersToCopyFrom,
+  ): Promise<{ node: PeerNode | undefined; sealedWait: boolean }> {
+    const given = this.p.peerOptions();
+    const { bootstrap, relays, lan } = given;
+    const deviceKey = this.p.o.deviceKeyFor ? await this.p.o.deviceKeyFor(src.workspace.id) : undefined;
+    const copied = await copyFromDevice({
+      signal: this.p.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.p.log(`[${id}] ${m}`), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), ...(tell ? { progress: tell } : {}),
+      ...deviceFor(given, this.p.keys), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
+      ...(given.branchesSealedOnly ? { branchesSealedOnly: true } : {}), ...(servers ? { servers } : {}),
+      apart: this.p.apartFor(),
+    });
+    return { node: copied.node, sealedWait: !!copied.sealedWait };
+  }
+
+  /**
+   * A workspace copied into a new folder here by `copy`, and opened, its host going on with the node the copy kept, if
+   * any. Held already: that one. Not copied: the folder taken away, and why said. Asked again while it is being copied
+   * (Copy here… pressed twice, or from two windows): the copy under way, not an error (0780).
+   */
+  copyHere(
+    workspace: DeviceSource['workspace'],
+    name: string,
+    copy: (dir: string, id: string, tell: (p: JoinStatus) => void) => Promise<Copied>,
+  ): Promise<CopiedHere> {
+    const under = this.copiesUnderWay.get(workspace.id);
+    if (under) return under;
+    const copied = this.keptUnderWay(this.copyHereNow(workspace, name, copy)).finally(() => this.copiesUnderWay.delete(workspace.id));
+    this.copiesUnderWay.set(workspace.id, copied);
+    return copied;
+  }
+
+  private async copyHereNow(
+    workspace: DeviceSource['workspace'],
+    name: string,
+    copy: (dir: string, id: string, tell: (p: JoinStatus) => void) => Promise<Copied>,
+  ): Promise<CopiedHere> {
+    let arrived!: () => void;
+    const done = new Promise<void>((r) => (arrived = r));
+    const prep = await this.p.serial(async (): Promise<{ held: HubWorkspace } | { id: string; dir: string }> => {
+      this.p.notClosing();
+      const held = await this.p.nodes.heldWorkspace(workspace.id);
+      if (held) return { held: this.p.list().find((w) => w.id === held.id)! };
+      if (this.joiningWorkspaces.has(workspace.id)) throw new HttpError(409, 'This workspace is being opened here already');
+      const id = this.p.freeId(name);
+      this.reserved.add(id);
+      this.joiningWorkspaces.add(workspace.id);
+      this.copying.set(id, { id, name, dir: join(this.p.root(), id), workspace: workspace.id, done });
+      return { id, dir: join(this.p.root(), id) };
+    });
+    if ('held' in prep) return { added: prep.held, backup: null };
+    const { id, dir } = prep;
+    const tell = (p: JoinStatus) => {
+      const c = this.copying.get(id);
+      if (c) c.status = p;
+    };
+    try {
+      let copied: Copied;
+      try {
+        copied = await copy(dir, id, tell);
+      } catch (err) {
+        await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+        throw new HttpError(400, (err as Error).message);
+      }
+      const shownName = (await readWorkspaceName(dir)) ?? name;
+      tell({ step: 'opening', slowNetwork: false });
+      const added = await this.p.serial(async () => {
+        try {
+          return await this.p.add({ id, name: shownName, dir, added: new Date().toISOString() }, copied.node);
+        } catch (err) {
+          await copied.node?.close().catch(() => undefined);
+          await this.p.hosts.get(id)?.close().catch(() => undefined);
+          this.p.hosts.delete(id);
+          this.p.setEntries(this.p.entries().filter((e) => e.id !== id));
+          await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+          throw err;
+        }
+      });
+      return { added, backup: copied.backup ?? null, ...(copied.waiting ? { waiting: true as const } : {}) };
+    } finally {
+      this.reserved.delete(id);
+      this.copying.delete(id);
+      this.joiningWorkspaces.delete(workspace.id);
+      // Here, or not copied: what waited for it is answered (by its host, or as a workspace not here).
+      arrived();
+    }
+  }
+
+  /** How a join from the app is going, by the id it gave; null once it is over, or if there is none. */
+  joinStatus(progress: string): JoinStatus | null {
+    return this.joins.get(progress) ?? null;
+  }
+}

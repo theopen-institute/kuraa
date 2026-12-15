@@ -18,15 +18,15 @@
 // as had only commits those reach: what is hidden is neither sent nor answered about. The asking device takes a pack
 // no larger than it said it has room for, checks what it reaches as git would (objectCheck.ts), and only then sets
 // its refs: those named, and none left that the other no longer has (as a fetch with --prune).
-import { randomBytes } from '../crypto.js';
+import { randomBytes } from './base/crypto.js';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { PackLeaving, Ref, RefUpdate, Repository } from '../repository.js';
-import { challengesFor, letGoListFor, unaccountedFor, type LetGoItem, type WholeCopies } from '../letGo.js';
-import { spaceOfRef } from '../spaces.js';
+import { challengesFor, letGoListFor, unaccountedFor, type LetGoItem, type WholeCopies } from './letGo.js';
+import { spaceOfRef } from './base/spaceRefs.js';
 import { checkReached } from './objectCheck.js';
 
 export const PACK_SERVICE = 'kuraa-pack';

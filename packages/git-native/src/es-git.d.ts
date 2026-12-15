@@ -8317,6 +8317,19 @@ export type Direction =  'Fetch'|
  */
 export declare function discoverRepository(path: string, signal?: AbortSignal | undefined | null): Promise<Repository>
 
+/**
+ * Have libgit2 put each object, pack, index and ref it writes on the disk itself
+ * before it names it (for every repository of this process), as git does with
+ * `core.fsync`: a power cut then never leaves a ref naming an object cut short.
+ *
+ * @category Utility
+ * @signature
+ * ```ts
+ * function enableFsync(): void;
+ * ```
+ */
+export declare function enableFsync(): void
+
 export interface ExtractedSignature {
   /** GPG signature of the commit, or null if the commit is not signed. */
   signature: string

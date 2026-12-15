@@ -4,9 +4,9 @@
 // records' to say (who.ts, devicesFrom); git config is them applied (config.ts). Part of Identity (identity.ts), which
 // it reaches through RemotesContext.
 import type { Repository } from '../repository.js';
-import type { SerialQueue } from '../serial.js';
+import type { SerialQueue } from './base/serial.js';
 import { KURAA_SCHEME, hex, remoteName, type Member, type WorkspaceConfig, type WorkspaceIdentity } from './config.js';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair } from './base/keys.js';
 import type { DevicesInOut } from './who.js';
 
 /** What the remotes reach of the Identity they are part of (identity.ts builds it): each read when asked. */

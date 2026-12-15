@@ -173,6 +173,11 @@ declare module 'hyperdht' {
     createRawStream(opts?: unknown): unknown;
     /** A Noise connection to whoever listens under `publicKey`. */
     connect(publicKey: Buffer, opts?: { keyPair?: KeyPair }): NoiseSocket;
+    /** Those announcing under a topic (32 bytes), as the DHT's nodes answer: a stream of replies, until it is done or destroyed. */
+    lookup(topic: Buffer, opts?: unknown): AsyncIterable<{ peers?: { publicKey: Buffer }[] }> & { destroy(): void; finished(): Promise<void> };
+    /** This key pair announced under a topic (signed), until the DHT forgets it (some twenty minutes). */
+    announce(topic: Buffer, keyPair: KeyPair, relayAddresses?: unknown[], opts?: unknown): { destroy(): void; finished(): Promise<void> };
+    unannounce(topic: Buffer, keyPair: KeyPair, opts?: unknown): Promise<void>;
     destroy(opts?: { force?: boolean }): Promise<void>;
   }
 }

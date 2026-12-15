@@ -48,11 +48,11 @@
 // sync's changes are passed on as a sync's, judged as from the device passing
 // them on. Who edited is credited as the devices' records say, not as a message
 // says; and a device sets where people are (awareness) only for those it brought.
-import { hashing, randomBytes } from '../crypto.js';
+import { hashing, randomBytes } from './base/crypto.js';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
-import { covers, type PresenceUser } from '@kuraa-writer/session/server';
-import type { Host, RoomView } from '../host.js';
+import { covers, type PresenceUser, type Relay } from '@kuraa-writer/session/server';
+import type { Repository } from '../repository.js';
 import { first, holderAmong, readView, together, VIEW_MOST, type View } from './leadership.js';
 import { commitSigner } from '../signing.js';
 import { roomEditText, roomLeadText, roomPassText } from '@kuraa-writer/kernel/signed';
@@ -61,6 +61,74 @@ import { verifyBy, verifyHex } from './keyKinds.js';
 import { ROOM_PROTOCOL, type PeerLink } from './link.js';
 import { isHexKey } from './shapes.js';
 import type { PeerNode } from './node.js';
+
+/** A room as other devices know it. */
+export interface RoomView {
+  /** Its name here (for the relay). */
+  name: string;
+  /** Branch, path and type version: the same on every device. */
+  key: string;
+  /** The session it is in (0077); null: none. */
+  session: string | null;
+  path: string;
+  branch: string;
+  /** Whether this device leads its session (or it is in none). */
+  leading: boolean;
+  /** The newest commit whose text it holds. */
+  base: string | null;
+}
+
+/**
+ * What live editing across devices asks of the host (0601 §5 step 2, 0792 R2): its rooms as other devices see them
+ * (Kuraa's host gives its desk's, room-sessions.ts), its relay, and what it reads beside them. Given as PeerRooms is
+ * made (Peers' `given`), never the host itself.
+ */
+export interface RoomsHost {
+  /** The relay the host's rooms live in. */
+  readonly sessionRelay: Relay;
+  /** The workspace's repository: commits held, and who signed them. */
+  readonly git: Repository;
+  readonly features: { keepsRoomState(): boolean };
+  readonly timings: { readonly rejoinMs: number; readonly idleCommitMs: number; readonly maxCommitMs: number; readonly flushMs: number; readonly stallMs?: number };
+  log(msg: string): void;
+  /** The space a path is in, or null (the workspace's own). */
+  spaceOf(path: string): string | null;
+  /** A file's text at a commit; null if it has none. */
+  textAt(rev: string, path: string): Promise<string | null>;
+
+  /** A room as other devices know it, by its name here. */
+  roomView(name: string): RoomView | undefined;
+  /** Rooms in a session, open here. */
+  liveRooms(): RoomView[];
+  /** The room in a session, open here, with this key among devices, if any. */
+  liveRoom(key: string): RoomView | undefined;
+  /** A room's text as it is now. */
+  roomText(name: string): string | undefined;
+  /** Who has edited a room since its last commit. */
+  roomContributors(name: string): PresenceUser[];
+  /** Credit people who edited a room on another device, for the next commit. */
+  addContributors(name: string, users: PresenceUser[]): void;
+  /** A commit the room holds, as the device that leads its session says (`at`: its room's state vector then; 0246). */
+  roomHolds(name: string, commit: string, at?: Uint8Array | null): void;
+  /** A room's state vector now (null where it is not open). */
+  roomVector(name: string): Uint8Array | null;
+  /** How far a room's edits went in a commit it made here (its last), for the others (0246); null if not known. */
+  committedSvOf(name: string, commit: string): Uint8Array | null;
+  /** Whether this device, leading a room, cannot save it now (0246: it hands the lead on). */
+  cannotSave(name: string): Promise<boolean>;
+  /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */
+  setSession(name: string, session: string): void;
+  /** Whether this device may lead a room's session now changed: the lead given up, or taken over. */
+  leadingChanged(name: string, may: boolean): void;
+  /** The room as last committed, if nothing has been written since: the commit, and how far the room's edits went then. */
+  committedOf(name: string): Promise<{ commit: string; sv: Uint8Array } | null>;
+  /** A named version of a room this device leads, asked for by another device in its session. */
+  namedVersion(name: string, message: string): Promise<string | null>;
+  /** Write and commit a room now, if this device leads it (one moving to another session). */
+  settleRoom(name: string): Promise<void>;
+  /** Move a room to another device's session of the file (0077), only while `ready`; else false. */
+  switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean): Promise<boolean>;
+}
 
 /** Bytes: as they are on the rooms channel, base64 from a device that has only the control channel (link.ts). */
 type Bytes = Uint8Array | string;
@@ -287,7 +355,7 @@ export class Rooms {
   private unsigned = false;
   private closed = false;
 
-  constructor(private readonly host: Host, private readonly node: PeerNode) {
+  constructor(private readonly host: RoomsHost, private readonly node: PeerNode) {
     const relay = host.sessionRelay;
     this.stops.push(relay.onUpdate((name, update, source) => {
       const room = host.roomView(name);

@@ -13,7 +13,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { basename } from 'node:path';
-import { DevicePeople, FIRST, type Away, type PersonHere } from './devicePeople.js';
+import { DevicePeople, FIRST } from './devicePeople.js';
 import { deleteKeys, personFile, readPerson, severalPeople } from './peers/person.js';
 import { writeSucceeds } from './succession.js';
 import { onlyHereAt } from './peers/onlyHere.js';
@@ -22,82 +22,9 @@ import type { CloseOptions } from './host.js';
 import type { DeviceMemory } from './memory.js';
 import { personTag } from './person-word.js';
 import type { RunningHub } from './hub.js';
+import type { Left, PeopleOnHub, SwitchOptions } from './hub-types.js';
 
-/** What a hub is told of the people on its device (HubOptions.people). */
-export interface PeopleOnHub {
-  /** Whose hub it is: their folder. */
-  folder: string;
-  /**
-   * The device's first person (0705): known as FIRST where their folder's name is not (their page's storage, 0173; what
-   * the system's search is given, 0629), as before they had a folder of their own.
-   */
-  first?: boolean;
-  /** Everyone kept on the device. */
-  list(): Promise<PersonHere[]>;
-  /** Whether a signed-out person's workspaces are kept out of sight (a phone's, out of the Files app's); else anyone using the device may open them. */
-  outOfSight?: boolean;
-  /** Someone whose keys were deleted, where this hub is theirs: only their identity signs in here (step 3). */
-  away?: Away | null;
-  /** Their identity is here again: what they left is said, and they are no longer away (DevicePeople.arrived). */
-  arrived?(): Promise<boolean>;
-  /**
-   * Switch to someone kept here, or sign out (null): this hub is closed, and theirs started in its place. `remove`: the
-   * person leaving takes their workspaces off the device as they go (their folders deleted once the hub has closed).
-   * `deleteKeys`: their keys too (Hub.leave), their name kept for them to sign in again.
-   */
-  switchTo(folder: string | null, o?: SwitchOptions): Promise<void>;
-  /**
-   * Sign someone kept here in beside the others (0479): their hub started on an address of its own, which is said. Only
-   * someone whose keys are here.
-   */
-  signInAlso?(folder: string): Promise<{ url: string; token: string }>;
-  /** Someone new signed in beside the others (0479, step 5): a folder of their own, their hub's welcome to make them in. */
-  signInNew?(): Promise<{ folder: string; url: string; token: string }>;
-  /** Show the window of someone signed in here (0479, step 5), the app's to do; absent where the app has no such windows. */
-  show?(folder: string): void;
-  /** This hub's person was made or named: who is signed in is told again, by name (step 5). */
-  named?(): void;
-  /**
-   * The page of someone signed in here (0479, step 6), for an app showing everyone's in its one window (a phone's): their
-   * hub's address and access code; the window's person's where no folder is given. Null where theirs is not running.
-   */
-  pageOf?(folder?: string): Promise<{ url: string; token: string } | null>;
-  /** This hub is one beside the window's person's (0479): signing out closes it alone, and nothing takes its place. */
-  alongside?: boolean;
-  /**
-   * Whose a link, a search result or a notification is (0479), by whose it says it is (`person`, as the system was told:
-   * `personTag`), else by a workspace (its id or name) the hub of someone else signed in here lists: `mine` where it is
-   * this hub's person's; someone else signed in, by folder and name; null where no one signed in here is.
-   */
-  whose?(o: { workspace?: string; person?: string }): Promise<'mine' | { folder: string; name: string | null } | null>;
-  /**
-   * Forget someone whose keys were deleted, with the workspaces kept for them: refused, naming them, where one has work
-   * no other device is known to hold, unless `force`.
-   */
-  forget(folder: string, o?: { force?: boolean }): Promise<{ onlyHere: { id: string; name: string }[] } | null>;
-}
-
-/** How someone leaves: their workspaces removed, their keys deleted. */
-export interface SwitchOptions {
-  remove?: boolean;
-  deleteKeys?: boolean;
-  /**
-   * With `deleteKeys`: this device's key revoked by the identity as the person asked (0578: their presence asked then,
-   * where the key store keeps the identity), for Hub.leave to say, not signed in the background.
-   */
-  revocation?: import('./peers/revoked.js').Revoked;
-  /**
-   * Signed out to make a new identity in this one's place (0752: succession.ts), its folder kept: the new folder told
-   * whose place it takes, for what is theirs to be carried over once it is made. Not with `remove` or `deleteKeys`.
-   */
-  succeed?: boolean;
-}
-
-/** What the person leaving left (Hub.leave): folders to delete once the hub has closed, and, keys deleted, who they were. */
-export interface Left {
-  dirs: string[];
-  away?: Away;
-}
+export type { Left, PeopleOnHub, SwitchOptions };
 
 /** Whose hub to start, for the app that starts it. */
 export interface PersonStart {

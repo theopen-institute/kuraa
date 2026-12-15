@@ -3,8 +3,8 @@
 // and its index are in KURAA_PROBE_DIR (pack.pack, pack.idx), made by git; `wrong` asks for one by an id it is not.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hashing } from '../../host/src/crypto.js';
-import { fileFromEntry, largeEntries } from '../../host/src/peers/packEntries.js';
+import { hashing } from '@kuraa-writer/host/sync/crypto';
+import { fileFromEntry, largeEntries } from '@kuraa-writer/host/sync/pack-entries';
 
 const DIR = process.env.KURAA_PROBE_DIR!;
 

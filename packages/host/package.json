@@ -10,6 +10,9 @@
     "./early": "./src/libgitEarly.ts",
     "./notes": "./src/notes-host.ts",
     "./json-lines": "./src/jsonLines.ts",
+    "./sync/crypto": "./src/peers/base/crypto.ts",
+    "./sync/pack-entries": "./src/peers/packEntries.ts",
+    "./sync/policy-base": "./src/peers/policyBase.ts",
     "./shared-modules.json": "./shared-modules.json"
   },
   "dependencies": {

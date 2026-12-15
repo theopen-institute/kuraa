@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ASKED_BY, BYTES, defineRoute, failureOf, pathWith, queryString, routeError } from '@kuraa-writer/feature-kit';
 import { callRoute, route, type PartRoute } from '@kuraa-writer/host-kit';
 import { findRoute, overlapping, serveTyped } from '../src/feature-routes.js';
-import { sendFeatureFile } from '../src/http.js';
+import { sendFeatureFile } from '../src/http-core.js';
 
 const SHAPE = defineRoute({ method: 'GET', path: 'shapes/:name', query: z.object({ size: z.coerce.number().int().positive() }), reply: z.object({ name: z.string(), size: z.number() }) });
 const SAVE = defineRoute({ method: 'POST', path: 'save', body: z.object({ text: z.string() }), reply: z.object({ by: z.string().nullable(), length: z.number() }) });

@@ -13,19 +13,35 @@ import { RENDER_TOOLS_PATH } from '@kuraa-writer/kernel/render-wire';
 import type { RendererPage } from '@kuraa-writer/run-kit';
 import { HttpError } from './errors.js';
 import { errorBody } from './error-kinds.js';
-import { personRequest, readBody, readChecked, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
+import { personRequest } from './person-routes.js';
+import type { StaticFiles } from './static-files.js';
+import { readBody, readChecked, requestUrl, sameToken, send, tokenOf } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
 import { serveRenderTool } from './render-page.js';
 import { serveComponentFile } from './component-packages.js';
 import { COMPONENT_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
 import { identityAct, type PersonKeys } from './peers/person.js';
+import { kuraaVersion } from './peers/versions.js';
 import { decodeLink, type InviteLink } from './peers/invite.js';
 import type { YouKeeper } from './youStore.js';
 import type { YourServers } from './yourServers.js';
 import type { ServerSettingsChange } from './peers/serverAdd.js';
 import type { PersonHere } from './person-scope.js';
-import type { Entry, Hub, HubOptions, HubWorkspace, ShownWorkspace } from './hub.js';
+import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
+import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
+import type { Across } from './across.js';
+import type { RenderPage } from './render-page.js';
+import type { PutAway } from './putAway.js';
+import type { SettingsView } from './settings.js';
+import type { PastVersions } from './hub-device-settings.js';
+import type { DiskUse } from './diskUse.js';
+import type { NewerData } from './newerData.js';
+import type { YoursNow } from './yourWorkspaces.js';
+import type { ServerShown } from './yourServers.js';
+import type { ServerGivenShown } from './peers/serverAdd.js';
+import type { BackupMade, BackupOffer } from './backupMaking.js';
+import type { CopiedHere, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
 /** What a server answers to anything but its own few routes (0099). */
 export const HEADLESS = 'This is a Kuraa server: it serves no app, and shows nothing of the workspaces it holds (its `server list` command says which)';
@@ -53,6 +69,60 @@ export type Gate = 'token' | 'owner' | 'yours' | 'serverDevice' | 'add';
 /** A route's gates: one, several, or those for the request (as its query asks more of it). */
 export type Gates = Gate | readonly Gate[] | ((url: URL) => Gate | readonly Gate[]);
 
+/**
+ * What the hub's routes reach of it (hub.ts's Hub implements it; 0792 R5): its options they read, and its public face, as
+ * a port, so this module need not import the hub, which imports it. What they are given beyond it is HubOwn.
+ */
+export interface HubServed {
+  readonly o: Pick<HubOptions, 'people' | 'you' | 'server' | 'staticDir' | 'hosts'>;
+  readonly token: string;
+  readonly owner: boolean;
+  readonly renderPage: RenderPage | null;
+  readonly across: Pick<Across, 'moveAcross' | 'moveAllAcross' | 'importAcross' | 'importStandingOf' | 'updateImportOf'>;
+  newerDataHere(): NewerData | null;
+  listing(): HubList;
+  create(name: string, servers?: readonly string[], backups?: readonly string[], progress?: string): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }>;
+  backupOffers(): Promise<BackupOffer[]>;
+  join(invitation: string, progress?: string, goOn?: boolean, replaces?: string): Promise<HubWorkspace>;
+  joinStatus(progress: string): JoinStatus | null;
+  fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }>;
+  openFolder(path: unknown, init: boolean, as?: unknown): Promise<HubWorkspace>;
+  folders(path: string | null, hidden?: boolean): Promise<FolderListing>;
+  found(id: string, path: string): Promise<HubWorkspace>;
+  move(id: string): Promise<HubWorkspace>;
+  remove(id: string, o?: { putAway?: boolean }): Promise<PutAway | null>;
+  mayDelete(id: string): Promise<string | null>;
+  deleteWorkspace(id: string): Promise<PutAway | null>;
+  onlyHereOf(id: string): Promise<boolean>;
+  onlyHere(): Promise<{ id: string; name: string }[]>;
+  yoursNow(): Promise<YoursNow | null>;
+  serverDeviceAskYours(): Promise<YoursNow | null>;
+  openYours(workspace: string): Promise<CopiedHere>;
+  yourServers(): Promise<ServerShown[] | null>;
+  giveToServer(serverKey: string, workspace: string): Promise<void>;
+  workspacesForServer(serverKey: string): Promise<ServerWorkspace[]>;
+  giveWorkspace(serverKey: string, workspace: string, whom: { domains: string[]; emails: string[]; kept: boolean }): Promise<ServerGivenShown[]>;
+  ungiveWorkspace(serverKey: string, workspace: string): Promise<ServerGivenShown[]>;
+  deviceName(): Promise<{ name: string; chosen: boolean }>;
+  setDeviceName(given: string): Promise<{ name: string; chosen: boolean }>;
+  saveChoices(): SaveChoices;
+  setSaveChoices(given: unknown): Promise<SaveChoices>;
+  pastVersions(): Promise<PastVersions>;
+  setPastVersions(given: unknown): Promise<PastVersions>;
+  letGoOpened(given: unknown): Promise<PastVersions>;
+  diskUse(): Promise<DiskUse>;
+  scopedFeatures(): FeatureStatus[];
+  deviceFeatures(): Record<string, boolean> | null;
+  setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>>;
+  deviceSlots(): Record<string, string> | null;
+  setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>>;
+  settingsView(): Promise<SettingsView>;
+  saveSettings(v: unknown): Promise<SettingsView>;
+  acknowledgments(): Promise<Acknowledgment[]>;
+  addComponent(from: unknown): Promise<SettingsView>;
+  removeComponent(id: string): Promise<SettingsView>;
+}
+
 /** What the routes are given of the hub's own, beyond its public face (Hub.forRoutes). */
 export interface HubOwn {
   mayOwn(): void;
@@ -77,10 +147,12 @@ export interface HubOwn {
   pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void;
   personHere(): PersonHere;
   renderPages(): readonly RendererPage[];
+  /** The app's page's files (its staticDir), served by the hub. */
+  pageFiles(): StaticFiles;
 }
 
 export interface HubContext {
-  hub: Hub;
+  hub: HubServed;
   own: HubOwn;
   req: IncomingMessage;
   res: ServerResponse;
@@ -280,7 +352,8 @@ const peopleRoutes: HubRoute[] = [
 /** This device's own (0332, 0417): its name, what it saves, its features and slots. Changed by the owner alone. */
 const deviceRoutes: HubRoute[] = [
   // This device's name (0332): what it is called in every workspace, the owner's to give.
-  route('GET', '/hub/api/device', 'token', async ({ hub, res }) => send(res, 200, await hub.deviceName())),
+  // Its name, and the release it runs (null from the repository): shown quietly at the foot of Settings' list.
+  route('GET', '/hub/api/device', 'token', async ({ hub, res }) => send(res, 200, { ...(await hub.deviceName()), release: kuraaVersion() })),
   route('PUT', '/hub/api/device', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name))),
   route('GET', '/hub/api/saving', 'token', ({ hub, res }) => send(res, 200, hub.saveChoices())),
   // What the workspaces here take on the disk (0742): the owner's, as their folders are (0047).
@@ -703,16 +776,16 @@ async function answer(c: Omit<HubContext, 'params'>, routes: readonly HubRoute[]
 }
 
 /** The app's page, its index.html told whose it is where several people use the device. */
-function servePage(hub: Hub, req: IncomingMessage, res: ServerResponse): void {
+function servePage(hub: HubServed, own: HubOwn, req: IncomingMessage, res: ServerResponse): void {
   // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a server device's
   // page does by the server device (0173). The first person's says nothing, and keeps it as before (0705: their folder too).
   const folder = hub.o.people?.first ? undefined : hub.o.people?.folder;
-  serveStaticFrom(hub.o.staticDir, req, res, folder ? `<meta name="kuraa-person" content="${folder}" />` : undefined);
+  own.pageFiles().serve(req, res, folder ? `<meta name="kuraa-person" content="${folder}" />` : undefined);
 }
 
 /** What an open path of the hub's is given. */
 export interface HubAsked extends OpenAsked {
-  hub: Hub;
+  hub: HubServed;
   own: HubOwn;
 }
 
@@ -725,7 +798,7 @@ export const HUB_OPEN: readonly OpenPath<HubAsked>[] = [
   {
     why: 'The page’s own files (the app’s code, the same for everyone, nothing of anyone’s): the page is loaded before it has the code, which its address gives it',
     is: (method, path, { hub }) => READS.has(method) && pageFile(hub.o.staticDir, path),
-    serve: ({ hub, req, res }) => servePage(hub, req, res),
+    serve: ({ hub, own, req, res }) => servePage(hub, own, req, res),
   },
   {
     why: 'Components’ client halves (0196, step 6): their code as published, the same for every workspace, loaded by the page as modules, which send no code',
@@ -740,7 +813,7 @@ export const HUB_OPEN: readonly OpenPath<HubAsked>[] = [
 ];
 
 /** Every request to the hub: its API, a workspace's (passed to its host), your identity's, and the app's own files. */
-export async function hubRequest(hub: Hub, own: HubOwn, req: IncomingMessage, res: ServerResponse): Promise<void> {
+export async function hubRequest(hub: HubServed, own: HubOwn, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = requestUrl(req);
   if (!url) return send(res, 400, { error: 'Bad request' });
   const w = /^\/w\/([a-z0-9-]+)(\/.*)?$/.exec(url.pathname);
@@ -772,7 +845,7 @@ export async function hubRequest(hub: Hub, own: HubOwn, req: IncomingMessage, re
     // A client that asks a hub for one workspace's API is told this is a hub.
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });
     // Anything else, with the code: the page, as it answers a path that names none of its files (index.html).
-    servePage(hub, req, res);
+    servePage(hub, own, req, res);
   } catch (err) {
     const status = err instanceof HttpError ? err.status : 500;
     if (!res.headersSent) send(res, status, errorBody(err));

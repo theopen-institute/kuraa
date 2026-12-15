@@ -41,11 +41,12 @@ export class HubDevice {
 
   /**
    * This device's name (0332): as its person gave it (chosen), else what its workspaces call it; null where the hub
-   * keeps no settings or the page is not its owner's.
+   * keeps no settings or the page is not its owner's. `release`: the release the hub runs, null from the repository
+   * (pnpm dev); left out by an older hub.
    */
-  async device(): Promise<{ name: string; chosen: boolean } | null> {
+  async device(): Promise<{ name: string; chosen: boolean; release?: string | null } | null> {
     try {
-      return await this.hub.json<{ name: string; chosen: boolean }>('/hub/api/device');
+      return await this.hub.json<{ name: string; chosen: boolean; release?: string | null }>('/hub/api/device');
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;

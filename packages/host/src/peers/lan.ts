@@ -20,7 +20,7 @@
 // every network the computer is on, and said on each (not only the one the
 // system routes by: with a VPN taking every route, or Ethernet and Wi-Fi both
 // up, that one is not the local network).
-import { keyedHashing } from '../crypto.js';
+import { keyedHashing } from './base/crypto.js';
 import dgram from 'node:dgram';
 import { networkInterfaces } from 'node:os';
 import { isHexKey } from './shapes.js';

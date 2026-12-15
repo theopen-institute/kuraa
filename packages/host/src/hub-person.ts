@@ -4,7 +4,8 @@
 // computers (0433, 0454, 0464), and their keys let go of, counted, and signed in with again (0402, step 3).
 import { dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
-import { recoveringHere, WORDS_SHOWN_HERE } from './http.js';
+import { WORDS_SHOWN_HERE } from './pairing-routes.js';
+import { recoveringHere } from './person-acts.js';
 import { recoverIdentity } from './recovery.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
 import { isPairCode } from './peers/words.js';
@@ -14,13 +15,13 @@ import { recoveryChoice, type RecoveryChoice } from './recoveryChoice.js';
 import { revokedFile, revokedKeys } from './peers/revoked.js';
 import { eventHash } from './peers/kel.js';
 import type { KeyNaming } from './peers/keyRecords.js';
-import type { Left } from './deviceHub.js';
 import type { Host } from './host.js';
-import type { HubOptions } from './hub.js';
-import type { KeptHost } from './index.js';
+import type { HubOptions, Left } from './hub-types.js';
+import type { KeptHost } from './host-start.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import type { PersonHere, PersonScope } from './person-scope.js';
+import { Pairings } from './pairings.js';
 import type { SettingsKeys } from './settingsKeys.js';
 import type { ComputersKnown } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
@@ -45,7 +46,7 @@ function heardWith(scope: RecoveryChoiceFrom['scope'], events: readonly KeyEvent
 
 /** What the hub's person is given of the hub. */
 export interface HubPersonPort {
-  readonly o: HubOptions;
+  readonly o: Pick<HubOptions, 'people'>;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts). */
   readonly personFile: string;
   readonly keys: PersonKeys;
@@ -147,6 +148,7 @@ export class HubPerson {
    * settings' store. Given each workspace's host (HostOptions.person), and your identity's routes on the hub itself.
    */
   readonly personScope: PersonScope = {
+    pairings: new Pairings(),
     personChanged: () => this.personChanged(),
     knownKeys: (id) => this.knownKeys(id),
     keysSeen: (id) => this.keysSeen(id),

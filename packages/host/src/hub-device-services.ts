@@ -8,8 +8,8 @@ import { FIRST } from './devicePeople.js';
 import { Notices } from './notices.js';
 import { personTag } from './person-word.js';
 import { troubleOf } from './syncNotices.js';
-import type { HubOptions, HubWorkspace } from './hub.js';
-import type { KeptHost } from './index.js';
+import type { HubOptions, HubWorkspace } from './hub-types.js';
+import type { KeptHost } from './host-start.js';
 import type { YouKeeper } from './youStore.js';
 
 /** How long after the network is back the sync is looked at again (0651): its devices reached by then. */
@@ -17,7 +17,7 @@ const BACK_ONLINE_LOOK_MS = 60_000;
 
 /** What the device's services are given of the hub they serve. */
 export interface DeviceServicesPort {
-  readonly o: HubOptions;
+  readonly o: Pick<HubOptions, 'hosts' | 'people' | 'server' | 'systemSearch'>;
   /** What the device's app offers the host of the platform (0391). */
   readonly platform: Platform;
   /** What the device saves (0389): the sync clock paced by it. */

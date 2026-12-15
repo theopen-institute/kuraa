@@ -4,7 +4,7 @@
 // what it says as it says it), and its spaces as fetched from it (`PEER_SPACES`).
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
-import { SPACES } from '../spaces.js';
+import { SPACES } from './base/spaceRefs.js';
 import { PEER_SPACES } from './transfer.js';
 
 /** Each of `heads` (this device's branches, by name) and of its spaces not held by another device: by branch, or `space <id>/<branch>`. */

@@ -212,3 +212,13 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   by them. Left: the hub's (`hubApi` and its areas, under `/hub/api/`, which `coreRoute` does not take yet), the
   formats' (a pass-through to a format's own routes, its path's rest and answer the format's, as a feature's own
   routes are: not a core route as `coreRoute` says one), and then the one error shape.*
+  *Done in part (worktree-hub-routes-def): the hub's routes declared too, under `/hub/api/` (`HUB_WORKSPACES`,
+  `HUB_PEOPLE`, `HUB_DEVICE`, `HUB_SETTINGS`, `HUB_SERVERS`, `HUB_YOURS`; a core route may be asked by PUT, as the hub's
+  settings are given whole), the hub serving each from its definition (a server's few among them), hubApi.ts and its
+  areas asking by `call` alone, their types out of the client (`apiTypes.ts`'s `YouSettings` with them); four where the
+  definitions and what the hub sends differed now said as it sends them (`fromFlags`, a component's `brings`,
+  `YoursNow`'s `no-key`, your themes null). Then the one error shape: what the client's calls throw is one class,
+  `ApiError`, a feature-kit `RouteError` (its code and status), a feature's route's and a core route's alike. The
+  formats' pass-through (`/api/formats/<type>/…`) stays the formats' own, as a feature's own routes are (owner,
+  2026-12-15). Left: the server part's own routes (`/hub/api/server/…`: @kuraa-writer/server's hub-server.ts and
+  paired.ts), asked by `kuraa server`'s commands rather than a page, still written out on both sides.*

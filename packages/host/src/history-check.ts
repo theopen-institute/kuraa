@@ -8,10 +8,11 @@
 // A file not here or damaged, and not let go of on purpose (0756), is fetched again from a device that keeps a whole
 // copy (the way past versions let go of are), a damaged one taken out first: libgit2 writes no object it takes itself
 // to have. What cannot be mended (a commit or tree damaged, or no whole copy to ask) is said: the log, and the page.
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { writeAtomic } from './files.js';
-import { checkReached } from './peers/objectCheck.js';
+import { absent, readBytesIfThere, writeAtomic } from './files.js';
+import { blobId } from './git.js';
+import { checkReached, unreadableOf } from './peers/objectCheck.js';
 import { unaccountedFor, type LetGoItem, type WholeCopies } from './peers/letGo.js';
 import { SPACES } from './peers/base/spaceRefs.js';
 import type { Repository } from './repository.js';
@@ -77,6 +78,7 @@ export async function checkHistory(h: HistoryCheckHost, o: { full: boolean }): P
   let mended = 0;
   let problem: string | null = null;
   try {
+    mended += await finishMending(h);
     for (const [space, tips] of await histories(h.git)) {
       const which = space ? `a space's history (${space})` : "the workspace's history";
       const types = await h.git.typesOf(tips);
@@ -114,25 +116,78 @@ export async function checkHistory(h: HistoryCheckHost, o: { full: boolean }): P
 }
 
 /**
- * Files not here or damaged, fetched again from a whole copy, each where it was found (its commit and path): those
- * mended. A damaged one is taken out first (libgit2 takes itself to have it, and writes no copy over it).
+ * Where the copies of damaged files are kept while they are mended (0832): on the disk before the damaged one is taken
+ * out, so that a stop between the two leaves the copy here, never only on another device.
+ */
+const mendingFolder = async (git: HistoryCheckHost['git']) => join(await git.gitDir(), 'kuraa', 'mending');
+
+/** A copy kept while it was mended, as its id says (null: none, or not the bytes of that id). */
+async function keptCopy(git: HistoryCheckHost['git'], id: string): Promise<Buffer | null> {
+  const bytes = await readBytesIfThere(join(await mendingFolder(git), id));
+  return bytes && blobId(bytes) === id ? bytes : null;
+}
+
+/**
+ * Files not here or damaged, fetched again from a whole copy (or kept here from a mending cut short), each where it was
+ * found (its commit and path): those mended. Only bytes that are what their id says (0832), and in the turn, those
+ * still not to be read: a damaged one is kept as its copy on the disk, then taken out (libgit2 takes itself to have it,
+ * and writes no copy over it), then the copy written.
  */
 async function mend(h: HistoryCheckHost, space: string, ids: string[], where: (oid: string) => { commit: string; path: string } | undefined): Promise<Set<string>> {
+  const got = new Map<string, Buffer>();
+  for (const id of ids) {
+    const kept = await keptCopy(h.git, id);
+    if (kept) got.set(id, kept);
+  }
   const copies = h.wholeCopies();
-  if (!copies) return new Set();
-  const wanted = ids.flatMap((oid) => {
+  const wanted = ids.filter((id) => !got.has(id)).flatMap((oid) => {
     const at = where(oid);
     return at ? [{ oid, item: { type: 'blob', size: 0, space, commit: at.commit, path: at.path } satisfies LetGoItem }] : [];
   });
-  if (!wanted.length) return new Set();
-  const got = await copies.get(wanted).catch(() => new Map<string, Buffer>());
+  if (copies && wanted.length) {
+    const fetched = await copies.get(wanted).catch(() => new Map<string, Buffer>());
+    for (const [id, bytes] of fetched) {
+      if (blobId(bytes) === id) got.set(id, bytes);
+      else h.log(`history checked: a whole copy sent bytes that are not ${id}: not mended from them`);
+    }
+  }
   if (!got.size) return new Set();
+  const folder = await mendingFolder(h.git);
   return h.turn(async () => {
-    const absent = new Set(await h.git.missing([...got.keys()]));
-    const damaged = [...got.keys()].filter((id) => !absent.has(id));
-    if (damaged.length) await h.git.dropVersions(damaged);
+    // Read again in the turn: mended meanwhile (brought in, or by another check) is left as it is.
+    const still = new Set(await unreadableOf(h.git, [...got.keys()]));
+    const missing = new Set(await h.git.missing([...still]));
+    const damaged = [...still].filter((id) => !missing.has(id));
+    if (damaged.length) {
+      await mkdir(folder, { recursive: true });
+      for (const id of damaged) await writeAtomic(join(folder, id), got.get(id)!);
+      await h.git.dropVersions(damaged);
+    }
     const fixed = new Set<string>();
-    for (const [id, bytes] of got) if ((await h.git.writeBlob(bytes)) === id) fixed.add(id);
+    for (const id of still) if ((await h.git.writeBlob(got.get(id)!)) === id) fixed.add(id);
+    for (const id of got.keys()) if (fixed.has(id) || !still.has(id)) await rm(join(folder, id), { force: true });
     return fixed;
+  });
+}
+
+/**
+ * Copies kept from a mending cut short (a stop between taking the damaged file out and writing its copy): written now,
+ * where still missing; let go of once the history has them. How many were written.
+ */
+async function finishMending(h: HistoryCheckHost): Promise<number> {
+  const folder = await mendingFolder(h.git);
+  const names = (await readdir(folder).catch((e) => absent(e, [] as string[]))).filter((n) => /^[0-9a-f]{40,64}$/.test(n));
+  if (!names.length) return 0;
+  return h.turn(async () => {
+    let written = 0;
+    const missing = new Set(await h.git.missing(names));
+    for (const id of names) {
+      const bytes = await keptCopy(h.git, id);
+      if (bytes && missing.has(id) && (await h.git.writeBlob(bytes)) === id) written++;
+      // Kept while the history lacks it still; one not what its name says is no copy of it.
+      if (bytes && (await h.git.missing([id])).length) continue;
+      await rm(join(folder, id), { force: true });
+    }
+    return written;
   });
 }

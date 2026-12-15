@@ -54,7 +54,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what =
 }
 
 /** Ada's workspace, on her one device: plans/ read by her and Bo alone (a space of its own). */
-async function workspace(features: HostFeature[] = [], timings: NonNullable<Parameters<typeof startHost>[0]['timings']> = FAST): Promise<{ h: RunningHost; dir: string; ada: Person; bo: Person; again: (meanwhile: () => void) => Promise<RunningHost> }> {
+async function workspace(features: HostFeature[] = [], timings: NonNullable<Parameters<typeof startHost>[0]['timings']> = FAST): Promise<{ h: RunningHost; dir: string; ada: Person; bo: Person; again: (meanwhile: () => void) => Promise<RunningHost>; start: () => Promise<RunningHost> }> {
   const people = temp('people');
   const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
   const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
@@ -79,7 +79,7 @@ async function workspace(features: HostFeature[] = [], timings: NonNullable<Para
     meanwhile();
     return start();
   };
-  return { h, dir, ada, bo, again };
+  return { h, dir, ada, bo, again, start };
 }
 
 const api = (h: RunningHost, path: string, init: RequestInit = {}) =>
@@ -391,6 +391,43 @@ describe('a space’s files', () => {
     await new Promise((r) => setTimeout(r, 3000));
     expect(git(dir, 'show', `${ref}:plans/party.md`)).toBe('# Party\n\nOn Friday.');
     expect(git(dir, 'log', '--format=%H', 'main', 'draft', '--', 'plans/')).toBe('');
+  });
+
+  it('finish a switch of their files cut short at the next start: what it wrote is never taken for an edit made here (0832)', async () => {
+    const { h, dir, again, start } = await workspace();
+    await make(h, 'plans/party.md', '# Party\n\nOn Friday.\n');
+    const ref = spaceRef(dir);
+    spaceDraft(dir, ref, { 'plans/party.md': '# Party\n\nOn Saturday.\n', 'plans/guests.md': '# Guests\n\nBo, Cy.\n' });
+    // Switched to draft, and stopped half-way through laying out its spaces' files: the party written, the guests not
+    // yet, the spaces still said laid out for main, the switch's mark left.
+    const cut = () => {
+      git(dir, 'checkout', '-q', 'draft');
+      writeFileSync(join(dir, 'plans/party.md'), '# Party\n\nOn Saturday.\n');
+      writeFileSync(join(dir, '.git', 'kuraa', 'spaces-laying-out.json'), JSON.stringify({ between: ['main', 'draft'] }));
+    };
+    let next = await again(cut);
+    expect(readFileSync(join(dir, 'plans/guests.md'), 'utf8')).toBe('# Guests\n\nBo, Cy.\n');
+    expect(readFileSync(join(dir, 'plans/party.md'), 'utf8')).toBe('# Party\n\nOn Saturday.\n');
+    expect(next.host.spaces.readFor()).toBe('draft');
+    expect(existsSync(join(dir, '.git', 'kuraa', 'spaces-laying-out.json'))).toBe(false);
+    // Draft's party never committed onto main's space as changed there.
+    expect(git(dir, 'show', `${ref}:plans/party.md`)).toBe('# Party\n\nOn Friday.');
+    expect(git(dir, 'log', '--format=%s', ref)).not.toMatch(/as changed here/);
+
+    // Cut short again, and switched back to main before the next start: main's files, draft's guests taken away.
+    await next.close();
+    hosts.splice(hosts.indexOf(next), 1);
+    git(dir, 'checkout', '-q', 'main');
+    writeFileSync(join(dir, 'plans/party.md'), '# Party\n\nOn Friday.\n');
+    writeFileSync(join(dir, '.git', 'kuraa', 'spaces-laying-out.json'), JSON.stringify({ between: ['draft', 'main'] }));
+    // Now laid out for draft, as the exclude says, with the guest list still there.
+    next = await start();
+    expect(readFileSync(join(dir, 'plans/party.md'), 'utf8')).toBe('# Party\n\nOn Friday.\n');
+    expect(existsSync(join(dir, 'plans/guests.md'))).toBe(false);
+    expect(next.host.spaces.readFor()).toBe('main');
+    expect(git(dir, 'show', `${ref.replace(/\/main$/, '/draft')}:plans/guests.md`)).toBe('# Guests\n\nBo, Cy.');
+    expect(git(dir, 'show', `${ref.replace(/\/main$/, '/draft')}:plans/party.md`)).toBe('# Party\n\nOn Saturday.');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
   it('left in the folder from another branch are not taken for new files of everyone’s (0613 H2)', async () => {

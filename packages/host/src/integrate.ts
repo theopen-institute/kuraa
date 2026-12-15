@@ -29,6 +29,8 @@ export interface IntegratorPort {
   showWhatOwnGaveUp(head: string | null, next: string): Promise<void>;
   /** Files another device's work deletes, linked aside before they go, to be put away, never removed outright (0822). */
   keepAside(paths: readonly string[]): Promise<KeptAside | null>;
+  /** A room's edits not in its file kept for the next start (Saving.saveUnsaved). */
+  saveUnsaved(rec: RoomRecord): Promise<void>;
 }
 
 /** Work brought in, and merges made. */
@@ -120,10 +122,13 @@ export class Integrator {
         // written): kept as its state before the file is put back, so they are merged with what comes, not lost (0809).
         if (!rec.session && !rec.state) rec.stateKept(encodeDoc(rec.previous.doc));
         const before = await this.host.textAt('HEAD', rec.path);
+        // And on the disk, before the file that holds them is put back (0832): a stop before they are written again
+        // finds them kept for the room, merged with what came when it opens; never only in the memory of a host gone.
+        // Where they cannot be kept, nothing comes in now: tried again.
+        rec.fileRestored(before ?? '');
+        await this.port.saveUnsaved(rec);
         if (before !== null) await writeAtomic(this.host.resolvePath(rec.path), before);
         else await rm(this.host.resolvePath(rec.path), { force: true });
-        const text = before ?? '';
-        rec.fileRestored(text);
       }
       // What it deletes, linked aside first (0822): put away once the files are updated, never removed outright; as
       // they were where they could not be. A file moved is not deleted (renames).

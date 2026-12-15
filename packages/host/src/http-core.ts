@@ -123,12 +123,8 @@ export function sameToken(given: string | null | undefined, token: string): bool
   return sameSecret(digest(given), digest(token));
 }
 
-/**
- * What a route is given; `H`, what it answers through: a workspace's host by its ports (0792 R1), those the route modules
- * use, or http.ts's own routes' ServedHost; for your identity's routes, PersonHere.
- */
-export interface Context<H = HostPorts> {
-  host: H;
+/** What every table's route is given: the request, what it asks for, and the groups of its path. */
+export interface Asked {
   req: IncomingMessage;
   res: ServerResponse;
   url: URL;
@@ -137,16 +133,33 @@ export interface Context<H = HostPorts> {
   params: string[];
 }
 
-export interface Route<H = HostPorts> {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
-  path: string | RegExp;
-  handle(c: Context<H>): Promise<void> | void;
+/**
+ * What a route is given; `H`, what it answers through: a workspace's host by its ports (0792 R1), those the route modules
+ * use, or http.ts's own routes' ServedHost; for your identity's routes, PersonHere.
+ */
+export interface Context<H = HostPorts> extends Asked {
+  host: H;
 }
 
+/**
+ * A route of any table (0831 R4): a method (`*`: any, the rest of a group, refused in its words), a path (exact, or a
+ * pattern whose groups the handler reads), the gate it is behind (`G`, checked by its table's dispatch before the route
+ * reads anything sent), and its handler, given `C`.
+ */
+export interface RouteIn<C extends Asked, G = never> {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | '*';
+  path: string | RegExp;
+  gate?: G;
+  handle(c: C): Promise<void> | void;
+}
+
+/** A route of a host's table, answering through `H`. */
+export type Route<H = HostPorts, G = never> = RouteIn<Context<H>, G>;
+
 /** The route for a request, and the groups of its path. */
-export function findRoute<H>(method: string, path: string, routes: readonly Route<H>[]): { route: Route<H>; params: string[] } | null {
+export function findRoute<R extends Pick<RouteIn<never, unknown>, 'method' | 'path'>>(method: string, path: string, routes: readonly R[]): { route: R; params: string[] } | null {
   for (const r of routes) {
-    if (r.method !== method) continue;
+    if (r.method !== '*' && r.method !== method) continue;
     if (typeof r.path === 'string') {
       if (r.path === path) return { route: r, params: [] };
       continue;
@@ -169,9 +182,11 @@ export function sendError(res: ServerResponse, err: unknown, log: (m: string) =>
 }
 
 /** How a table answers (dispatch). */
-export interface DispatchOptions {
+export interface DispatchOptions<C extends Asked = Asked, G = never> {
   /** Where its errors (500) and slow requests are said. */
   log(m: string): void;
+  /** A route's gate checked, before it is run: throws to refuse. */
+  check?(gate: G, c: C): void | Promise<void>;
   /** What a request no route takes is answered (404, in these words); none given, it is left to the caller. */
   none?: string;
   /** Whether a request a second or more in the answering is said, as the queue says what held it (serial.ts). */
@@ -183,7 +198,7 @@ export interface DispatchOptions {
  * what it threw answered as its kind says (sendError). Whether a route took it: false only where none did and the
  * table was given no words for that (`none`), for the caller to go on.
  */
-export async function dispatch<H>(routes: readonly Route<H>[], c: Omit<Context<H>, 'params'>, o: DispatchOptions): Promise<boolean> {
+export async function dispatch<C extends Asked, G = never>(routes: readonly RouteIn<C, G>[], c: Omit<C, 'params'>, o: DispatchOptions<C, G>): Promise<boolean> {
   const { req, res, url } = c;
   try {
     const found = findRoute(req.method ?? 'GET', url.pathname, routes);
@@ -191,8 +206,14 @@ export async function dispatch<H>(routes: readonly Route<H>[], c: Omit<Context<H
       if (o.none === undefined) return false;
       throw new HttpError(404, o.none);
     }
+    const asked = { ...c, params: found.params } as C;
+    if (found.route.gate !== undefined) {
+      // A gate no one checks is a route open to all: refused, never answered.
+      if (!o.check) throw new Error(`${req.method} ${url.pathname}: a route behind a gate in a table that checks none`);
+      await o.check(found.route.gate, asked);
+    }
     const started = Date.now();
-    await found.route.handle({ ...c, params: found.params });
+    await found.route.handle(asked);
     const took = Date.now() - started;
     if (o.slow && took >= SLOW_MS) o.log(`slow: ${req.method} ${url.pathname} took ${took} ms`);
   } catch (err) {

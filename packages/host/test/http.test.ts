@@ -106,7 +106,7 @@ describe('dispatch', () => {
   // One table, answered as every table is (0831 R4): its route found and run, what it threw answered by its kind.
   let server: Server | null = null;
   afterEach(() => server?.close());
-  async function table(routes: Route<string>[], o: { none?: string } = {}): Promise<{ url: string; logged: string[]; passed: string[] }> {
+  async function table(routes: Route<string, 'closed' | 'open'>[], o: { none?: string; check?: (gate: 'closed' | 'open') => void } = {}): Promise<{ url: string; logged: string[]; passed: string[] }> {
     const logged: string[] = [];
     const passed: string[] = [];
     server = createServer((req, res) => void (async () => {
@@ -155,5 +155,44 @@ describe('dispatch', () => {
     const left = await table(routes);
     expect((await fetch(`${left.url}/api/elsewhere`)).status).toBe(418);
     expect(left.passed).toEqual(['/api/elsewhere']);
+  });
+});
+
+describe('dispatch, gated', () => {
+  let server: Server | null = null;
+  afterEach(() => server?.close());
+  const ran: string[] = [];
+  const routes: Route<null, 'closed' | 'open'>[] = [
+    { method: 'POST', path: '/api/gated', gate: 'closed', handle: ({ res }) => void (ran.push('gated'), res.writeHead(200).end()) },
+    { method: 'GET', path: '/api/open', gate: 'open', handle: ({ res }) => void (ran.push('open'), res.writeHead(200).end()) },
+    { method: '*', path: /^\/api\/rest(\/.*)?$/, handle: ({ req, res }) => void res.writeHead(404).end(`no ${req.method}`) },
+  ];
+  async function serve(check?: (gate: 'closed' | 'open') => void): Promise<string> {
+    server = createServer((req, res) => {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      void dispatch(routes, { host: null, req, res, url, q: url.searchParams }, { log: () => undefined, none: 'none', ...(check ? { check } : {}) });
+    });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+    return localUrl(server.address() as AddressInfo);
+  }
+
+  it('checks a route’s gate before it runs, and refuses one no table checks', async () => {
+    ran.length = 0;
+    const url = await serve((gate) => {
+      if (gate === 'closed') throw new HttpError(403, 'Closed');
+    });
+    const r = await fetch(`${url}/api/gated`, { method: 'POST' });
+    expect([r.status, await r.json()]).toEqual([403, { error: 'Closed' }]);
+    expect((await fetch(`${url}/api/open`)).status).toBe(200);
+    expect(ran).toEqual(['open']);
+    server!.close();
+    const unchecked = await serve();
+    expect((await fetch(`${unchecked}/api/open`)).status).toBe(500);
+    expect(ran).toEqual(['open']);
+  });
+
+  it('takes any method where a route says `*`', async () => {
+    const url = await serve(() => undefined);
+    for (const method of ['GET', 'PUT', 'DELETE']) expect(await (await fetch(`${url}/api/rest/x`, { method })).text()).toBe(`no ${method}`);
   });
 });

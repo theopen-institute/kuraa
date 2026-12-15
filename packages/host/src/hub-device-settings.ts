@@ -10,7 +10,7 @@ import { knownFeatures } from './feature-shape.js';
 import { deviceLabel, unnamedDevice } from './peers/config.js';
 import type { DeviceBudget } from './budget.js';
 import type { SerialQueue } from './serial.js';
-import type { HubOptions } from './hub.js';
+import type { HubOptions } from './hub-types.js';
 import type { KeptHost } from './host-start.js';
 import type { YouKeeper } from './youStore.js';
 import { letGoListFor, openedListFor, setPastVersionsFetched } from './letGo.js';
@@ -28,7 +28,7 @@ export interface PastVersions {
 
 /** What a device's settings are given of the hub that keeps them. */
 export interface DeviceSettingsPort {
-  readonly o: HubOptions;
+  readonly o: Pick<HubOptions, 'hosts' | 'settings'>;
   /** The hub's turn: adding, removing and saving its settings, one at a time. */
   readonly serial: SerialQueue;
   /** The workspaces' hosts open now, by id: each told the device's new name. */

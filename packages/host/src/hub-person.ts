@@ -15,9 +15,8 @@ import { recoveryChoice, type RecoveryChoice } from './recoveryChoice.js';
 import { revokedFile, revokedKeys } from './peers/revoked.js';
 import { eventHash } from './peers/kel.js';
 import type { KeyNaming } from './peers/keyRecords.js';
-import type { Left } from './deviceHub.js';
 import type { Host } from './host.js';
-import type { HubOptions } from './hub.js';
+import type { HubOptions, Left } from './hub-types.js';
 import type { KeptHost } from './host-start.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { OpaqueRunner } from './peers/pairing.js';
@@ -47,7 +46,7 @@ function heardWith(scope: RecoveryChoiceFrom['scope'], events: readonly KeyEvent
 
 /** What the hub's person is given of the hub. */
 export interface HubPersonPort {
-  readonly o: HubOptions;
+  readonly o: Pick<HubOptions, 'people'>;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts). */
   readonly personFile: string;
   readonly keys: PersonKeys;

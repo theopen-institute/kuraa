@@ -28,7 +28,7 @@ import { HttpError, NotAllowed } from './base/errors.js';
 import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type Route as RouteOf } from './http-core.js';
-import { ACCESS, BACKUPS, FILES, HISTORY, PEERS, RUNS, WORKSPACE, type CommitInfo, type ComponentsInfo, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
+import { ACCESS, BACKUPS, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type CommitInfo, type ComponentsInfo, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
 import type { Backups } from '@kuraa-writer/page-kit';
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
@@ -962,32 +962,34 @@ const featureRoutes: Route[] = [
     send(res, 200, { slots: await host.features.setSlot(b.slot, b.feature, personOf(b.by)) });
   }),
   // The themes the host's owner added (0196, step 4), for everyone using it to choose from: data only, checked.
-  route('GET', '/api/themes', async ({ host, res }) => send(res, 200, { themes: (host.options.themes ?? []).map(({ id, theme }) => ({ id, theme })) })),
+  served(THEMES.list, async ({ host }) => ({ themes: (host.options.themes ?? []).map(({ id, theme }) => ({ id, theme })) })),
   // The styles the host's owner added (0212, step 4): CSS, full access, shown only to those who choose one.
-  route('GET', '/api/styles', async ({ host, res }) => send(res, 200, { styles: (host.options.styles ?? []).map(({ id, label, description }) => ({ id, label, ...(description ? { description } : {}) })) })),
-  route('GET', /^\/api\/styles\/([a-z0-9.-]{1,90})$/, async ({ host, res, params }) => {
-    const style = host.options.styles?.find((s) => s.id === params[0]);
+  served(STYLES.list, async ({ host }) => ({ styles: (host.options.styles ?? []).map(({ id, label, description }) => ({ id, label, ...(description ? { description } : {}) })) })),
+  served(STYLES.css, async ({ host, res, params }) => {
+    const style = host.options.styles?.find((s) => s.id === params.id);
     if (!style) throw new HttpError(404, 'No such style');
     res.writeHead(200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'no-cache' });
     res.end(style.css);
+    return SENT;
   }),
   // A font one of them brings (0212, step 3), by its place in the theme's fontFiles: read and checked as the host started.
-  route('GET', /^\/api\/themes\/([a-z0-9.-]{1,90})\/fonts\/(\d{1,2})$/, async ({ host, res, params }) => {
-    const theme = host.options.themes?.find((t) => t.id === params[0]);
-    const bytes = theme?.fontBytes?.[Number(params[1])];
+  served(THEMES.font, async ({ host, res, params }) => {
+    const theme = host.options.themes?.find((t) => t.id === params.id);
+    const bytes = theme?.fontBytes?.[Number(params.n)];
     if (!bytes) throw new HttpError(404, 'No such font');
-    res.writeHead(200, { 'content-type': fontType(theme!.theme.fontFiles?.[Number(params[1])]?.file ?? ''), 'content-length': bytes.byteLength, 'cache-control': 'no-cache' });
+    res.writeHead(200, { 'content-type': fontType(theme!.theme.fontFiles?.[Number(params.n)]?.file ?? ''), 'content-length': bytes.byteLength, 'cache-control': 'no-cache' });
     res.end(bytes);
+    return SENT;
   }),
   // The language packs (0269): Kuraa's own English and those the host's owner added, for each person to choose among.
   // Listed by language; each pack had by itself, as only the chosen language's are needed.
-  route('GET', '/api/languages', async ({ host, res }) => send(res, 200, {
+  served(LANGUAGES.list, async ({ host }) => ({
     languages: (host.options.languages ?? []).map(({ id, pack }) => ({ id, locale: pack.locale, label: pack.label, ...(pack.description ? { description: pack.description } : {}) })),
   })),
-  route('GET', /^\/api\/languages\/([a-z0-9.-]{1,90})\/([A-Za-z0-9-]{1,35})$/, async ({ host, res, params }) => {
-    const found = host.options.languages?.find((l) => l.id === params[0] && l.pack.locale === params[1]);
+  served(LANGUAGES.pack, async ({ host, params }) => {
+    const found = host.options.languages?.find((l) => l.id === params.id && l.pack.locale === params.locale);
     if (!found) throw new HttpError(404, 'No such language pack');
-    send(res, 200, found.pack);
+    return found.pack;
   }),
   // Components' client halves (0196, step 6): where the page loads each from (this origin, under /components/).
   route('GET', '/api/component-clients', async ({ host, res }) => send(res, 200, { clients: (host.options.clients ?? []).map((c) => ({ id: c.id, url: clientUrl(c), requires: c.requires ?? {}, ...(c.uses ? { uses: c.uses } : {}) })) })),

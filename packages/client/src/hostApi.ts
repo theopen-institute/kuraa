@@ -3,10 +3,7 @@ import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { ACCESS, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FILES, HISTORY, OPENING, OUTSIDE_LINKS, PEERS, RENDERS, RUNS, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
-import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
-import type { LanguagePack } from '@kuraa-writer/language-kit';
-import type { OfferedLanguage } from './language.js';
+import { ACCESS, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PEERS, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type Asker, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
 
 import type { SucceedsInfo, SignedLogInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState } from './apiTypes.js';
@@ -419,17 +416,17 @@ export class HostApi {
   }
   /** Search the workspace's text files, and open documents as they are now. */
   /** The themes the host's owner added (0196, step 4), for each person to choose from. */
-  themes() { return this.json<{ themes: NamedTheme[] }>('/api/themes').then((r) => r.themes); }
+  themes() { return this.call(THEMES.list).then((r) => r.themes); }
   /** The styles the host's owner added (0212, step 4): CSS, full access, for each person to choose to show. */
-  styles() { return this.json<{ styles: NamedStyle[] }>('/api/styles').then((r) => r.styles); }
+  styles() { return this.call(STYLES.list).then((r) => r.styles); }
   /** A style's CSS. */
-  async styleCss(id: string): Promise<string> { return (await this.req(`/api/styles/${encodeURIComponent(id)}`)).text(); }
+  async styleCss(id: string): Promise<string> { return (await this.call(STYLES.css, { params: { id } })).text(); }
   /** The language packs the host offers (0269), by language: Kuraa's own English, and those its owner added. */
-  languages() { return this.json<{ languages: OfferedLanguage[] }>('/api/languages').then((r) => r.languages); }
+  languages() { return this.call(LANGUAGES.list).then((r) => r.languages); }
   /** One of them, whole: its messages, checked again by the page as it uses them. */
-  languagePack(id: string, locale: string) { return this.json<LanguagePack>(`/api/languages/${encodeURIComponent(id)}/${encodeURIComponent(locale)}`); }
+  languagePack(id: string, locale: string) { return this.call(LANGUAGES.pack, { params: { id, locale } }); }
   /** A font file one of them brings (0212, step 3), by its place in its `fontFiles`: its bytes, checked by the host. */
-  async themeFont(id: string, n: number): Promise<ArrayBuffer> { return (await this.req(`/api/themes/${encodeURIComponent(id)}/fonts/${n}`)).arrayBuffer(); }
+  async themeFont(id: string, n: number): Promise<ArrayBuffer> { return (await this.call(THEMES.font, { params: { id, n: String(n) } })).arrayBuffer(); }
   /** Components' client halves the host serves (0196, step 6): each component's id, and where its module is. */
   componentClients() { return this.json<{ clients: { id: string; url: string; requires?: { [point: string]: string }; uses?: { [point: string]: string } }[] }>('/api/component-clients').then((r) => r.clients); }
   /** A block's drawing for renders (0196, step 12), drawn here and kept by the host, which checks it again. */

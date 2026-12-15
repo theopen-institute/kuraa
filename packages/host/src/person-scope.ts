@@ -3,7 +3,7 @@
 // handed on. A hub's acts in every workspace it holds and your settings' store (Hub's PersonScope, given each host it
 // opens as HostOptions.person); a host on its own acts in its own workspace alone (hostScope). Your identity's routes
 // are given one, on a workspace's host or on the hub with none open (PersonHere), never a host made up for them.
-import type { HostOptions } from './host.js';
+import type { PortOptions } from './host-ports.js';
 import type { HostFeatures } from './features.js';
 import type { KeysKnown, PersonKeys } from './peers/person.js';
 import type { MemberRecord } from './peers/records.js';
@@ -131,7 +131,7 @@ export function hostScope(host: OneHost): PersonScope {
  * components here (for the credentials they declare), and the log.
  */
 export interface PersonHere {
-  readonly options: Pick<HostOptions, 'managePerson' | 'peers' | 'invites' | 'opaque' | 'deviceBackups' | 'deviceCredentials'>;
+  readonly options: Pick<PortOptions, 'managePerson' | 'peers' | 'invites' | 'opaque' | 'deviceBackups' | 'deviceCredentials'>;
   /** Whose identity it is: their keys (PersonKeys, 0719). */
   readonly keys: PersonKeys;
   readonly person: PersonScope;

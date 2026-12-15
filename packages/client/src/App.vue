@@ -943,7 +943,6 @@ onBeforeUnmount(() => offShortcuts());
 // What the main area shows in a document's place: a folder in a component's view (0096), files chosen together
 // (0150), a component's page (0179); the way back from a document in a set (0167) or in a document (0574) (folderViews.ts).
 const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf } = useFolderViews({
-  layout,
   tabOf,
   fh,
   openTarget: (target, o) => openTarget(target, o),

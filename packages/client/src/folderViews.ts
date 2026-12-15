@@ -1,7 +1,7 @@
 // What the main area shows in a document's place (App.vue's): a folder in one of the folder views components give
 // (0096: a corkboard, an outline), files chosen together (0150), or a component's own page (0179); each pane's drawn
 // once for each, and the way back from a document in a folder shown in a view of its own (0167).
-import { computed, type ShallowRef } from 'vue';
+import { computed } from 'vue';
 import { browserStorage, type OpenIn } from '@kuraa-writer/page-kit';
 import { FEATURE_CATEGORIES, type FeatureCategory, type Json } from '@kuraa-writer/feature-kit';
 import type { TreeFile } from './api.js';
@@ -9,9 +9,10 @@ import type { FeatureHost } from './featureHost.js';
 import * as L from './layout.js';
 import { cachedMount, keepMount } from './mountCache.js';
 import { folderTab, pageTab, type NavigationApp, type NavigationEvents } from './navigation.js';
+import { useShellState } from './shellState.js';
 
+/** The window's shared state (0635) gives the panes. */
 export interface FolderViewsContext {
-  layout: ShallowRef<L.Layout>;
   tabOf: (group: string) => L.Tab | null;
   /** The components' pages and folder views in use (the features' runtime). */
   fh: Pick<FeatureHost, 'pages' | 'folderViews'>;
@@ -43,7 +44,8 @@ const LAST_FOLDER_VIEW = 'kuraa:folder-view';
 const LAST_SELECTION_VIEW = 'kuraa:selection-view';
 
 export function useFolderViews(ctx: FolderViewsContext) {
-  const { layout, tabOf, fh, openTarget, openFolderTab, navApp, navEvents, files, nameOf, folderText, openFile } = ctx;
+  const { layout } = useShellState();
+  const { tabOf, fh, openTarget, openFolderTab, navApp, navEvents, files, nameOf, folderText, openFile } = ctx;
 
   /**
    * What the main area shows instead of a document (0096): a folder, in one of

@@ -271,13 +271,23 @@ function rotatedBelow(move: Move, hashes: string[], which: string, after: (prior
 /**
  * Whether what `signer` (one of the identity's keys) vouched for, `subject` (a
  * signing key), counts: the signer is the identity's key now, or an earlier one
- * whose every later rotation or move lists the subject; in dispute, and one of
- * the changes either side made lists it too (0712).
+ * whose every later rotation or move lists the subject, a rotation's word
+ * standing over the moves before it (0800); in dispute, and one of the changes
+ * either side made lists it too (0712).
  */
 export function vouchCounts(state: IdentityState, signer: string, subject: string): boolean {
   const at = state.events.findIndex((e) => e.key === signer);
   if (at < 0) return false;
-  if (!state.events.slice(at + 1).every((e) => e.t !== 'icp' && e.keep.includes(subject))) return false;
+  // From the last rotation after it, if any: the recovery key's word on which keys are still the person's (0800). A move
+  // before it, made by whoever held the identity's key (a thief), cannot take from the person a key the recovery kept.
+  let from = at + 1;
+  for (let i = state.events.length - 1; i > at; i--) {
+    if (state.events[i]!.t === 'rot') {
+      from = i;
+      break;
+    }
+  }
+  if (!state.events.slice(from).every((e) => e.t !== 'icp' && e.keep.includes(subject))) return false;
   // In dispute (0712, 3.3): only a device either side's change keeps, as its person's before the fork; no vouch since,
   // by a key either side holds, adds one.
   return !state.disputed || !!state.contested?.some((e) => e.keep.includes(subject));

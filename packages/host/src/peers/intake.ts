@@ -15,8 +15,12 @@ import { BASE_KINDS } from './policyOrder.js';
 import { SECRET_KINDS } from './workspaceSecret.js';
 import { PEOPLE_KINDS, PEOPLE_MOST, overOutsiders, overShares, type PeopleMost } from './peopleQuota.js';
 
-/** The records the policy is worked out from: its operations, and who people are (0099: its memo is keyed on these). */
-export const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key']);
+/**
+ * The records the policy is worked out from: its operations, and who people are (0099: its memo is keyed on these). The
+ * key each device signs with too: whose device passed a revocation on says whether its heads are its person's word
+ * (who.ts, ownWrapped; 0708), so a revocation that came before its maker's `signs` counts otherwise once that comes.
+ */
+export const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs']);
 
 /**
  * The most records of who people are not in the workspace a device keeps, together (0473 M2; since 0793 each maker's
@@ -48,7 +52,7 @@ export interface IntakeContext {
   devices(): Promise<DevicesInOut>;
   members(): Promise<Member[]>;
   /** Who may remove a device (Identity.managers, 0068). */
-  managers(): Promise<Pick<Standing, 'managers' | 'persons'>>;
+  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'once'>>;
   /** This device's clock (Identity.clock). */
   clock(): number;
   /** The base, as the host keeping it lends it (Identity.baseWriter, 0504). */

@@ -11,8 +11,9 @@
 // - a signing key: the devices that say they sign with it (signs) and what it said of where the workspace went on
 //   (continues, founded, joined): KEY_MOST, only it can sign (no identity is needed to make one).
 //
-// Past a share, those ranked last are not kept. Within an identity, its rotations and its inception first, then its
-// moves (a thief holding the identity's key can make moves, never a rotation: 0454), each by its place in the log; what
+// Past a share, those ranked last are not kept. Within an identity, its rotations and the events each goes on from first,
+// then those that go on from a rotation (since 0800), then its inception, its other rotations and its other moves (a thief
+// holding the identity's key can make moves, never a rotation: 0454), each by its place in the log; what
 // its keys said, those of the key its latest rotation revealed first, then the inception's, then those of keys a move
 // gave it in the order of the log: so what a thief floods under the key they hold never outranks a recovery's word.
 // Revocations (revoke-key) are not counted at all: every one is taken (judge says by whom).
@@ -21,7 +22,7 @@
 // one of them (an identity made by anyone, a signing key no one in vouched for) is one of as many as anyone can make. Those
 // together, past OUTSIDERS_MOST, are kept only as far as they rank first: a flood of made-up makers can hold up someone
 // joining (whose vouch comes before the policy has them in), never anyone in the workspace.
-import { eventHash, type KeyEvent } from './kel.js';
+import { eventHash, resolveAll, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { saidKey } from './recordIndex.js';
 
@@ -52,10 +53,45 @@ export function makerOf(r: MemberRecord): string | null {
 
 const pad = (n: number) => String(Math.max(0, Math.min(n, 1e12))).padStart(13, '0');
 
-/** Where an event ranks in its identity's share: its inception, then its rotations, then its moves, each by place. */
-function eventRank(e: KeyEvent): string {
+/**
+ * Where an event ranks in its identity's share: with `lines` (linesOf), on a rotation's line first, the events it goes on
+ * from before those that go on from it; then by kind; each by place. With no `lines` (overOutsiders), by kind and place.
+ */
+function eventRank(e: KeyEvent, lines?: ReadonlyMap<string, string>): string {
+  const seq = e.t === 'icp' ? 0 : e.seq;
+  const hash = eventHash(e);
   const cls = e.t === 'icp' ? 0 : e.t === 'rot' ? 1 : 2;
-  return `${cls}${pad(e.t === 'icp' ? 0 : e.seq)}${eventHash(e)}`;
+  return `${lines?.get(hash) ?? (lines ? '2' : '')}${cls}${pad(seq)}${hash}`;
+}
+
+/**
+ * Which of one identity's events are on the line of a rotation (0800): `0` each rotation and every event it goes on from,
+ * `1` those that go on from a rotation; by hash. What the share keeps first, and only ever more of them as more events
+ * are held, so every device holding the same keeps the same whatever it let go of before (0793). Ranked by kind alone, a
+ * thief holding the identity's key made moves beside the log's first ones, at its first places, which ranked before the
+ * moves a recovery's rotation went on from: once those were let go of, the rotation was followed no more, and the
+ * identity was in dispute again; and the moves the person made after recovering ranked after the flood.
+ */
+function linesOf(events: KeyEvent[]): Map<string, string> {
+  const byHash = new Map<string, KeyEvent>();
+  const after = new Map<string, string[]>();
+  for (const e of events) {
+    const hash = eventHash(e);
+    byHash.set(hash, e);
+    if (e.t !== 'icp') after.set(e.prior, [...(after.get(e.prior) ?? []), hash]);
+  }
+  const lines = new Map<string, string>();
+  const rotations = [...byHash].filter(([, e]) => e.t === 'rot').map(([h]) => h);
+  for (const r of rotations) {
+    for (let h: string | undefined = r; h && byHash.has(h) && lines.get(h) !== '0'; h = (byHash.get(h) as { prior?: string }).prior) lines.set(h, '0');
+  }
+  for (const todo = rotations.flatMap((r) => after.get(r) ?? []); todo.length;) {
+    const h = todo.pop()!;
+    if (lines.has(h)) continue;
+    lines.set(h, '1');
+    todo.push(...(after.get(h) ?? []));
+  }
+  return lines;
 }
 
 /** Where what each of an identity's keys said ranks (its kept events): the latest rotation's first, a move's after every rotation's. */
@@ -97,16 +133,25 @@ export function overShares(list: readonly MemberRecord[], most: PeopleMost = PEO
     else lists.set(maker, [r]);
   }
   // Each identity's events first: what its keys said ranks by the events kept.
-  const ranksOf = new Map<string, Map<string, string>>();
+  const ranksOf = new Map<string, { ranks: Map<string, string>; state: IdentityState | undefined }>();
   for (const [maker, l] of events) {
-    past(l.map((r) => [eventRank(r.event!), r]), most.keyEvents, over);
-    if ((said.get(maker)?.length ?? 0) > most.person) ranksOf.set(maker, keyRanks(l.filter((r) => !over.has(r)).map((r) => r.event!)));
+    if (l.length > most.keyEvents) {
+      const lines = linesOf(l.map((r) => r.event!));
+      past(l.map((r) => [eventRank(r.event!, lines), r]), most.keyEvents, over);
+    }
+    if ((said.get(maker)?.length ?? 0) > most.person) {
+      const kept = l.filter((r) => !over.has(r)).map((r) => r.event!);
+      ranksOf.set(maker, { ranks: keyRanks(kept), state: [...resolveAll(kept).values()][0] });
+    }
   }
   for (const [maker, l] of said) {
     if (l.length <= most.person) continue;
-    const ranks = ranksOf.get(maker) ?? new Map<string, string>();
+    const { ranks, state } = ranksOf.get(maker) ?? { ranks: new Map<string, string>(), state: undefined };
+    // What counts as the identity's word first (0800): by the key it is said with, a thief's flood under a key a recovery
+    // replaced ranked with the person's own vouches under it, by the key spoken of, and so pushed out what the recovery kept.
     // A key no event of the identity's kept names, last.
-    past(l.map((r) => [`${ranks.get(r.personKey!) ?? '2'}\0${saidKey(r)}`, r]), most.person, over);
+    const counts = (r: MemberRecord) => (state && vouchCounts(state, r.personKey!, r.subject) ? '0' : '1');
+    past(l.map((r) => [`${counts(r)}${ranks.get(r.personKey!) ?? '2'}\0${saidKey(r)}`, r]), most.person, over);
   }
   // A signing key's: the devices that sign with it (one each: the latest is kept, recordStore.ts), then what it said.
   for (const l of byKey.values()) past(l.map((r) => [r.kind === 'signs' ? `0${r.by}` : `1${r.kind}\0${r.sig}`, r]), most.key, over);

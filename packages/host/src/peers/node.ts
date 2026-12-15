@@ -10,8 +10,6 @@
 // the link's maker, or by a device the records it is sent show to be in, under
 // the genesis the link names. See docs/decisions/0028-peers.md and 0072.
 import type { Capability } from './policy.js';
-import { SPACES } from './base/spaceRefs.js';
-import { isHidden } from './packs.js';
 import type { Person } from './person.js';
 import type { SecretPair } from './base/keys.js';
 import type { Duplex } from 'node:stream';
@@ -21,7 +19,6 @@ import { Identity } from './identity.js';
 import type { WorkspaceIdentity } from './config.js';
 import { addressGroup } from './tcp.js';
 import { branchTips } from './tips.js';
-import { GitTransfer } from './transfer.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
 import type { Settling } from './baseKeeper.js';
@@ -36,16 +33,13 @@ import { Saying } from './saying.js';
 import { Welcomes } from './welcomes.js';
 import { Hearing } from './hearing.js';
 import { Inbox } from './inbox.js';
-import { SpaceKeyring } from './spaceKeyring.js';
-import { SealedPacks } from './sealedPacks.js';
-import { boxKeys, xwingKeys } from '../boxKey.js';
-import { xwingPublicOf } from '../signerCore.js';
-import { decodeLink } from './invite.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
-import { letGoListFor, onPastVersionsChanged, pastVersionsFetched, PastVersionsKeeping, setVersionSource } from './letGo.js';
 import type { SigningKey } from '../signer.js';
 import { NodeTransport } from './nodeTransport.js';
 import { NodeMembership } from './nodeMembership.js';
+import { NodeHistory } from './nodeHistory.js';
+import type { SpaceKeyring } from './spaceKeyring.js';
+import type { SealedPacks } from './sealedPacks.js';
 import type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
 export type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
 
@@ -79,18 +73,8 @@ export class PeerNode {
   private readonly hellos: Hellos;
   /** Who is in, passed on between devices (gossip.ts). */
   private readonly gossiping: Gossip;
-  /** Git between this device and the others: serving, fetching, and the room on the disk (transfer.ts). */
-  private readonly transfer: GitTransfer;
-  private readonly unsetVersionSource: () => void;
-  /** Past versions kept as the device's setting says (0756). */
-  private readonly pastVersions: PastVersionsKeeping;
-  /** The setting no longer followed (close): what this device offers said again as it changes (`keep`, 0756). */
-  private readonly unsetKeepSaid: () => void;
-  /** Whether this device let past versions go (0771), as its list says; told as that changes (`hearLetGo`). */
-  private letGoAny = false;
-  private unsetLetGoSaid: (() => void) | null = null;
-  /** The work this device's host offers (0368, sayOffers), to which `keep` is added where it keeps the full history. */
-  private workOffers: Offer[] = [];
+  /** The history between devices: git served and fetched, space keys and sealed pack logs, past versions (nodeHistory.ts). */
+  private readonly history: NodeHistory;
   /** The app going to the background and coming back, and a round in the background (away.ts). */
   private readonly away: Away;
   /** What the workspace's servers say of themselves: health, web sides, and which a release would leave behind (serverWord.ts). */
@@ -105,9 +89,13 @@ export class PeerNode {
   /** Each message another device says, handed to what takes it (inbox.ts). */
   private readonly inbox: Inbox;
   /** Space keys (0073, step 2): made before sealing, passed among readers' devices (spaceKeyring.ts). */
-  readonly spaceKeys: SpaceKeyring;
+  get spaceKeys(): SpaceKeyring {
+    return this.history.spaceKeys;
+  }
   /** Sealed pack logs between readers (0073, step 3a): sealedPacks.ts. */
-  readonly sealedPacks: SealedPacks;
+  get sealedPacks(): SealedPacks {
+    return this.history.sealedPacks;
+  }
   /** Devices met that speak another protocol (PROTOCOL), and which: they do not sync until updated (hearing.ts). */
   get versions(): Map<string, number> {
     return this.hearing.versions;
@@ -127,36 +115,16 @@ export class PeerNode {
 
   /** What this device offers changed (0368): said again to every device it is paired with, if it differs (saying.ts, sayOffers). */
   sayOffers(offers: Offer[]): void {
-    this.workOffers = offers;
-    this.saying.sayOffers(this.offersNow());
-  }
-
-  /**
-   * What this device offers: the work its host does for others, keeping the whole history where it does (0756), and
-   * that it let past versions go where it did (0771).
-   */
-  private offersNow(): Offer[] {
-    return [...this.workOffers, ...(this.fullHistory() ? [{ work: 'keep' } as const] : []), ...(this.letGoAny ? [{ work: 'letGo' } as const] : [])];
+    this.history.sayOffers(offers);
   }
 
   /**
    * The whole copies of the workspace this device knows of (0756, *Whole copies* 9), for its owner's Health: this one
    * where it keeps the full history; its servers, by their kind; and each other device in it that last said it does
-   * (`keep`), with when. `devices`: how many devices the workspace has, this one too.
+   * (`keep`), with when. `devices`: how many devices the workspace has, this one too (nodeHistory.ts, wholeCopies).
    */
-  async wholeCopies(): Promise<{ devices: number; relying: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] }> {
-    const members = (await this.identity.members()).filter((m) => !this.isOut(m.key));
-    const known: { name: string; here: boolean; server: boolean; said: number | null }[] = [];
-    if (this.fullHistory()) known.push({ name: this.name, here: true, server: this.isServerDevice(this.myKey), said: null });
-    let relying = this.letGoAny ? 1 : 0;
-    for (const m of members) {
-      const server = this.isServerDevice(m.key);
-      const heard = this.saying.offersOf(m.key);
-      const keeps = !!heard?.offers.some((o) => o.work === 'keep');
-      if (server || keeps) known.push({ name: m.name, here: false, server, said: keeps ? heard!.at : null });
-      if (heard?.offers.some((o) => o.work === 'letGo')) relying++;
-    }
-    return { devices: members.length + 1, relying, known };
+  wholeCopies(): Promise<{ devices: number; relying: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] }> {
+    return this.history.wholeCopies();
   }
 
   /** What another device of the workspace offers to do (0368), live or as it last said (saying.ts, offersOf). */
@@ -213,12 +181,9 @@ export class PeerNode {
       weeklyKeys: () => this.transport.weeklyKeys(),
       turnAwayOlder: (links) => this.hearing.turnAwayOlder(links),
       changed: (before, taken) => this.gossiping.changed(before, taken),
-      sayHealth: () => this.transfer.sayHealth(),
-      refsMissed: (link) => {
-        this.refsUnsaid.add(link);
-        void this.refsMissed(link).catch((e: Error) => this.logUnlessClosing(e));
-      },
-      sayKeys: (link) => this.sayKeys(link),
+      sayHealth: () => this.history.transfer.sayHealth(),
+      refsMissed: (link) => this.history.refsAgain(link),
+      sayKeys: (link) => this.history.sayKeys(link),
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
@@ -268,18 +233,7 @@ export class PeerNode {
       letGo: (link) => this.membership.letGo(link),
       secretChanged: () => this.secretChanged(),
       lost: (r) => this.events.lost?.(r),
-      readersChanged: () => {
-        this.spaceKeys.sayAll();
-        void this.spaceKeys.sealToNamed().catch((e: Error) => this.logUnlessClosing(e));
-        this.sealedPacks.sayAll();
-        // A reader new to a space given its lockbox now, to start at the log's latest snapshot (0073, step 3c).
-        void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.logUnlessClosing(e));
-        // What this device let go of in a space its person reads no more, fetched back while it can be (0756).
-        if (this.membership.access.policy) {
-          const hidden = this.membership.access.hiddenRefs(this.myKey);
-          void this.pastVersions.unread((space) => !isHidden(`${SPACES}${space}/heads/main`, hidden)).catch((e: Error) => this.logUnlessClosing(e));
-        }
-      },
+      readersChanged: () => this.history.readersChanged(),
       keyEvents: async () => {
         if (await this.membership.self.followLog()) void this.membersChanged().catch(() => undefined);
       },
@@ -290,40 +244,31 @@ export class PeerNode {
       members: () => this.events.members?.(),
       sameRecords: (link) => this.membership.confirmHeld(link),
     });
-    // What git serving and fetching reach of this node, read as it is when they ask (becomeMember replaces options).
-    this.transfer = new GitTransfer({
-      git: () => this.o.git,
-      dir: () => this.o.dir,
-      log: (m) => this.o.log(m),
+    // The history between devices, and what it reaches of this node.
+    this.history = new NodeHistory({
+      identity: this.identity,
+      access: this.membership.access,
+      options: () => this.o,
+      myKey: () => this.myKey,
+      name: () => this.name,
+      ws: () => this.ws,
       closing: () => this.closing,
       links: () => this.links,
-      myKey: () => this.myKey,
-      // Nor to a device held back (0670): it fetches nothing of this one's until another shows it in still.
-      isOut: (device) => this.isOut(device) || this.heldBack(device),
+      events: () => this.events,
+      isOut: (device) => this.isOut(device),
+      removed: () => this.membership.removedKeys,
+      heldBack: (device) => this.heldBack(device),
       can: (device, cap) => this.can(device, cap),
-      hintsFrom: (device) => this.membership.access.hintsFrom(device),
-      hiddenRefs: (device) => this.membership.access.hiddenRefs(device),
-      webOrigin: () => this.o.webOrigin ?? null,
-      linkTo: async (remote) => {
-        const member = (await this.identity.remotes()).find((m) => m.name === remote);
-        return member ? this.links.get(member.key) : undefined;
-      },
-      spacesSealedOnly: () => !!this.o.spacesSealedOnly,
-      sealed: () => this.sealedPacks,
-      fullHistory: () => this.fullHistory(),
-      // A server is a whole copy where it reads (the policy's `wholeCopy`); a person's device may be, by its mode, which
-      // it alone knows: asked, it answers or refuses.
-      mayBeWholeCopy: (device) => this.can(device, 'wholeCopy') || !this.membership.access.isServerDevice(device),
-      branchesWithheld: () => !!this.o.branchesSealedOnly || this.membership.access.withholdsBranches(this.myKey),
       readsNoSpace: () => this.membership.readsNoSpace(),
-      letGoOfSpaces: () => this.events.carrying?.(),
-    }, o.maxFetchBytes);
-    // Past versions this device let go of fetched from the whole copies it is linked to (0756).
-    this.unsetVersionSource = setVersionSource(this.o.dir, () => this.transfer.versionSource());
-    this.pastVersions = new PastVersionsKeeping({ repo: () => this.o.git, copies: () => this.transfer.versionSource(), log: (s) => this.o.log(`peers: ${s}`), ...(o.serial ? { turn: o.serial } : {}) });
-    this.saying.sayOffers(this.offersNow());
-    this.unsetKeepSaid = onPastVersionsChanged(() => this.saying.sayOffers(this.offersNow()));
-    void this.hearLetGo();
+      signingKeyNow: () => this.signingKeyNow(),
+      heads: () => this.heads(),
+      dataRefs: () => this.dataRefs(),
+      sayOffers: (offers) => this.saying.sayOffers(offers),
+      offersOf: (key) => this.saying.offersOf(key),
+      wakePhones: (heads, here) => this.saying.wakes.changed(heads, here),
+      log: (m) => this.o.log(m),
+      logUnlessClosing: (e) => this.logUnlessClosing(e),
+    });
     // Going away and coming back, and a round in the background, and what they reach of this node.
     this.away = new Away({
       closing: () => this.closing,
@@ -336,7 +281,7 @@ export class PeerNode {
       dial: (key) => this.dial(key),
       dialKnown: () => this.transport.connections.dialKnown(),
       lookAgain: () => this.lookAgain(),
-      busy: () => this.transfer.busy(),
+      busy: () => this.history.transfer.busy(),
       log: (m) => this.o.log(m),
     });
     // What the workspace's servers say of themselves, and what it reaches of this node.
@@ -403,66 +348,18 @@ export class PeerNode {
       signingKeyNow: () => this.signingKeyNow(),
       settle: (conn) => this.transport.connections.settle(conn),
       carry: (link) => this.membership.keeping.carry(link),
-      sayHealth: (link) => this.transfer.sayHealth(link),
+      sayHealth: (link) => this.history.transfer.sayHealth(link),
       tellPresence: () => this.transport.reaching.tellPresence(),
       sayAlso: (link) => this.sayAlso(link),
-      refsMissed: (link) => void this.refsMissed(link).catch((e: Error) => this.logUnlessClosing(e)),
-      sayKeys: (link) => this.sayKeys(link),
+      refsMissed: (link) => void this.history.refsMissed(link).catch((e: Error) => this.logUnlessClosing(e)),
+      sayKeys: (link) => this.history.sayKeys(link),
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
-    this.spaceKeys = new SpaceKeyring({
-      stateDir: () => this.o.stateDir,
-      workspace: () => this.ws.id,
-      identity: this.identity,
-      personOfDevice: (device) => this.membership.access.personOfDevice(device),
-      // Not a device held back (0670), as the pack logs: no lockbox of this device's made or passed on to it until
-      // another shows it in (sayKeys says them then).
-      links: () => [...this.links.values()].filter((l) => !this.heldBack(l.key)),
-      heldBack: (device) => this.heldBack(device),
-      signingKeyNow: () => this.signingKeyNow(),
-      box: () => boxKeys(this.o.keys.file),
-      xwing: () => xwingKeys(this.o.keys.file),
-      // Carriers keep epochs and lockboxes sealed against a quantum computer (0755), as they keep packs (step 4, 6).
-      sealed: () => !!this.membership.access.policy?.sealed,
-      carries: () => !!this.membership.access.policy?.sealed && (this.membership.access.isServerDevice(this.myKey) || this.fullHistory()),
-      changed: () => {
-        this.sealedPacks.retry();
-        void this.historyFromLink();
-      },
-      log: (m) => this.o.log(m),
-    });
-    this.sealedPacks = new SealedPacks({
-      stateDir: () => this.o.stateDir,
-      workspace: () => this.ws.id,
-      git: () => this.o.git,
-      identity: this.identity,
-      keyring: this.spaceKeys,
-      personOfDevice: (device) => this.membership.access.personOfDevice(device),
-      // Not a device held back (0670): nothing of this device's own, sealed or not, until another shows it in.
-      links: () => [...this.links.values()].filter((l) => l.accepted && !l.closed && !this.heldBack(l.key)),
-      heldBack: (device) => this.heldBack(device),
-      signingKeyNow: () => this.signingKeyNow(),
-      closing: () => this.closing,
-      log: (m) => this.o.log(m),
-      taken: (by, space) => this.events.sealed?.(by, space),
-      // A server of a sealed workspace carries its readers' logs (0073, step 4).
-      carrier: () => !!this.membership.access.policy?.sealed && this.membership.access.isServerDevice(this.myKey),
-      isCarrier: (device) => !!this.membership.access.policy?.sealed && this.membership.access.isServerDevice(device),
-      sealed: () => !!this.membership.access.policy?.sealed,
-      // And any person's device that keeps the full history, of the spaces its person does not read (step 6).
-      carriesForOthers: () => !!this.membership.access.policy?.sealed && !this.membership.access.isServerDevice(this.myKey) && this.fullHistory(),
-      signingKeyOf: (device) => this.identity.signingKeyOf(device),
-      myKey: () => this.myKey,
-      // Versions a snapshot left out listed (0769): fetched back now by a device of full history, as its round does.
-      versionsListed: () => void this.pastVersions.round(),
-      // A file a sealed pack's snapshots hold, missing here, fetched from a whole copy before the pack is refused (0804).
-      wholeCopies: () => this.transfer.versionSource(),
-    });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({
-      spaceKeys: this.spaceKeys,
-      sealedPacks: this.sealedPacks,
+      spaceKeys: this.history.spaceKeys,
+      sealedPacks: this.history.sealedPacks,
       identity: this.identity,
       hearing: this.hearing,
       welcomes: this.welcomes,
@@ -761,38 +658,6 @@ export class PeerNode {
     return this.membership.access.isServerDevice(device);
   }
 
-  /** Whether the link this device joined by has opened the workspace's own history here (0757), or holds no key to it. */
-  private historyLinkDone = false;
-
-  /**
-   * The workspace's own history opened by the key in the link this device joined by (0757): its lockbox, which carriers
-   * keep, opened with it and sealed for this device, so that a newcomer reads it whoever is online. Tried as space keys
-   * come and as the members change, until it opens.
-   */
-  private async historyFromLink(): Promise<void> {
-    if (this.historyLinkDone || this.closing || !this.membership.access.policy?.sealed) return;
-    const code = await this.identity.joinedLink().catch(() => null);
-    let seed: string | undefined;
-    try {
-      seed = code ? decodeLink(code).historyKey : undefined;
-    } catch {
-      seed = undefined;
-    }
-    if (!seed) {
-      this.historyLinkDone = true;
-      return;
-    }
-    const secretKey = Buffer.from(seed, 'hex');
-    const opened = await this.spaceKeys.fromLink(this.membership.access.policy.everyone, { publicKey: xwingPublicOf(secretKey), secretKey }).catch((e: Error) => {
-      this.o.log(`peers: the key in the link this device joined by not used: ${e.message}`);
-      return false;
-    });
-    if (!opened) return;
-    this.historyLinkDone = true;
-    this.o.log('peers: the workspace’s history opened by the key in the link this device joined by');
-    this.sealedPacks.retry();
-  }
-
   /** Whether the workspace is sealed (0073, *Decided* 15), as the policy was when the members last changed. */
   get sealed(): boolean {
     return !!this.membership.access.policy?.sealed;
@@ -808,31 +673,9 @@ export class PeerNode {
     return this.serverWord.serversLeftBehind(release);
   }
 
-  /** Whether it let past versions go (0771), said again to the others whenever that changes. */
-  private async hearLetGo(): Promise<void> {
-    try {
-      const list = letGoListFor(await this.o.git.gitDir());
-      if (this.closing) return;
-      const said = (holds: boolean) => {
-        if (holds === this.letGoAny) return;
-        this.letGoAny = holds;
-        this.saying.sayOffers(this.offersNow());
-      };
-      this.unsetLetGoSaid = list.onHolds(said);
-      said(await list.holds());
-    } catch (e) {
-      this.logUnlessClosing(e as Error);
-    }
-  }
-
-  /** Whether this device keeps the full history (0073 step 6, 0756): its option, else the device's setting. */
-  private fullHistory(): boolean {
-    return !(this.o.currentContent ?? pastVersionsFetched());
-  }
-
   /** A round of keeping past versions now (0769: the versions opened lately let go of at once), done when it is. */
   pastVersionsRound(): Promise<void> {
-    return this.pastVersions.round();
+    return this.history.pastVersionsRound();
   }
 
   /** What a device does by its kind (0121: Policy.can), as the records said when the members last changed. */
@@ -873,16 +716,6 @@ export class PeerNode {
    */
   heldBack(device: string): boolean {
     return this.membership.heldBack(device);
-  }
-
-  /**
-   * Say a device's space keys and pack logs (0073): none to a device held back (0670), whose work could carry this
-   * device's to it unseen by plain git's hold (transfer.ts); said once another device shows it in (confirmHeld).
-   */
-  private sayKeys(link: PeerLink): void {
-    if (this.heldBack(link.key)) return;
-    void this.spaceKeys.say(link).catch((e: Error) => this.logUnlessClosing(e));
-    void this.sealedPacks.say(link).catch((e: Error) => this.logUnlessClosing(e));
   }
 
   /** Read the removed devices again (after a change), and tell git which keys sign for which devices (nodeMembership.ts, refresh). */
@@ -1002,34 +835,28 @@ export class PeerNode {
    */
   membersChanged(except?: PeerLink): Promise<void> {
     this.keepBase();
-    void this.historyFromLink();
-    // Who reads a space may have changed: what this device holds of each said again to those who read it now.
-    this.spaceKeys.sayAll();
-    // A device's X-Wing key named since: the epochs sealed to its box key sealed to it too, for carriers to keep (0777).
-    void this.spaceKeys.sealToNamed().catch((e: Error) => this.logUnlessClosing(e));
-    this.sealedPacks.sayAll();
-    void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.logUnlessClosing(e));
+    this.history.membersChanged();
     return this.gossiping.membersChanged(except);
   }
 
   /** Let a paired device fetch (transfer.ts, serveGit): on its link, and as the tests ask for it. */
   private serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
-    this.transfer.serveGit(link, service, protocol, stream);
+    this.history.serveGit(link, service, protocol, stream);
   }
 
   /** The most one fetch brings from now on (0121: a server's node, its first copy made, back to the usual). */
   setMaxFetchBytes(bytes: number): void {
-    this.transfer.setMaxFetchBytes(bytes);
+    this.history.transfer.setMaxFetchBytes(bytes);
   }
 
   /** Fetch a paired device's branches, and the spaces it lets this one fetch (transfer.ts, fetch). Returns whether it worked. */
   fetch(remote: string, o: { progress?: (said: string) => void } = {}): Promise<boolean> {
-    return this.transfer.fetch(remote, o);
+    return this.history.transfer.fetch(remote, o);
   }
 
   /** Fetch the device data a paired device has (transfer.ts, fetchData). */
   fetchData(remote: string): Promise<boolean> {
-    return this.transfer.fetchData(remote);
+    return this.history.transfer.fetchData(remote);
   }
 
   /** Something that went wrong in the background, logged; not once this device is closing (what it worked on may be gone). */
@@ -1047,48 +874,9 @@ export class PeerNode {
     return this.o.data === false ? Promise.resolve({}) : dataRefs(this.o.git);
   }
 
-  /**
-   * Links not let in yet when this device's branches moved (broadcastRefs): their hello may have gone before the move,
-   * saying where the branches were, and nothing said it since. Told as each is let in (refsMissed).
-   */
-  private readonly refsUnsaid = new WeakSet<PeerLink>();
-
-  /** Tell every connected device where this one's branches and device data are, and the spaces each may read (0066). */
-  async broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void> {
-    // The spaces read once, and each device told those its person may read (0071: not once for each device).
-    const listed = await this.o.git.refs(SPACES);
-    // Each space's moves sealed in this device's pack log of it, where its person reads it (0073, step 3a).
-    void this.sealedPacks.spacesMoved().catch((e: Error) => this.logUnlessClosing(e));
-    for (const link of this.links.values()) {
-      if (this.isOut(link.key)) continue;
-      // Held back (0670): told once another device shows it in still (confirmHeld).
-      if (this.heldBack(link.key)) {
-        this.refsUnsaid.add(link);
-        continue;
-      }
-      // No branches nor shelves to a server of a sealed workspace, which carries them sealed (0757).
-      const withheld = this.membership.access.withholdsBranches(link.key);
-      if (link.accepted) link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.membership.access.spaceHeads(link.key, listed) });
-      else if (!link.closed) this.refsUnsaid.add(link);
-    }
-    // Phones away that lack them, woken (0400): not one connected now (told just now), nor one out of the workspace.
-    const here = new Set([...this.links.values()].filter((l) => l.accepted && !l.closed).map((l) => l.key));
-    for (const k of this.membership.removedKeys) here.add(k);
-    this.saying.wakes.changed(heads, here);
-  }
-
-  /**
-   * A device let in on a link this device's branches moved while it was not (refsUnsaid): told where they are now. Its
-   * hello there said where they were before, and the device, thinking itself up to date, would fetch nothing until
-   * they moved again (your workspaces, 0376: an entry written once, never read on your other computer).
-   */
-  private async refsMissed(link: PeerLink): Promise<void> {
-    if (!this.refsUnsaid.delete(link)) return;
-    await link.said;
-    const [heads, data] = await Promise.all([this.heads(), this.dataRefs()]);
-    if (link.closed || this.isOut(link.key)) return;
-    const withheld = this.membership.access.withholdsBranches(link.key);
-    link.send({ type: 'refs', heads: withheld ? {} : heads, data: withheld ? {} : data, spaces: await this.membership.access.spaceHeads(link.key) });
+  /** Tell every connected device where this one's branches and device data are, and the spaces each may read (nodeHistory.ts, broadcastRefs). */
+  broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void> {
+    return this.history.broadcastRefs(heads, data);
   }
 
   /** Tell every connected device something. */
@@ -1140,17 +928,13 @@ export class PeerNode {
       o.took?.(step, Date.now() - since);
     };
     this.membership.close();
-    this.unsetVersionSource();
-    this.pastVersions.close();
-    this.unsetKeepSaid();
-    this.unsetLetGoSaid?.();
-    this.unsetLetGoSaid = null;
+    this.history.stop();
     this.transport.reaching.close();
     this.transport.announcing.close();
-    this.transfer.close();
+    this.history.transfer.close();
     this.transport.connections.close();
     await timed("the workspace's base", this.membership.keeping.close().catch((e: Error) => this.o.log(`peers: the workspace's base: ${e.message}`)));
-    await timed('pack logs', this.sealedPacks.close().catch((e: Error) => this.o.log(`peers: pack logs: ${e.message}`)));
+    await timed('pack logs', this.history.sealedPacks.close().catch((e: Error) => this.o.log(`peers: pack logs: ${e.message}`)));
     if (this.key) this.transport.tunnels.unregister();
     await timed('the local network', this.transport.local?.close() ?? Promise.resolve());
     await this.transport.hintsStore.flush();
@@ -1158,7 +942,7 @@ export class PeerNode {
     for (const link of this.links.values()) link.close();
     // Fetches under way end with their links: waited for, so none goes on writing (a pack taken in, its quarantine
     // taken away) once this device is closed.
-    await timed('transfers ending', this.transfer.settled());
+    await timed('transfers ending', this.history.transfer.settled());
     await timed('the relay', this.transport.net.release());
     await timed(this.quitting ? 'the DHT' : 'the DHT, its notices taken back', this.transport.closeSwarm());
   }

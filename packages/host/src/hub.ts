@@ -308,7 +308,8 @@ export class Hub implements HubServed, HubParts {
       list: () => this.list(), runsHere: (id) => this.device.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
     });
     this.notices = this.services.notices;
-    this.budget.setChoices(this.device.saveChoices());
+    // This person's choices, kept apart from other people's hubs' on the device's one budget (0831).
+    this.budget.setChoices(this.device.saveChoices(), this.device);
     // Said in the log as it changes: what the host does on its own is paced by it. Let go of as the hub closes: under a
     // device's app the budget is every person's hub's (deviceEntry.ts), and outlives this one (0831 B1).
     this.stopBudgetWatch = this.budget.onBudget((b) => {
@@ -1491,6 +1492,7 @@ export class Hub implements HubServed, HubParts {
     this.across.close();
     this.stopMemoryWatch?.();
     this.stopBudgetWatch();
+    this.budget.dropChoices(this.device);
     this.stopNamingXwings();
     this.renderPage?.close();
     this.components.close();

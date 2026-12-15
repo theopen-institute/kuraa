@@ -138,7 +138,7 @@ export class DeviceSettings {
     if (!parsed.success) throw new HttpError(400, 'Save battery and Save data are each system, always or never.');
     const store = this.p.o.settings;
     await this.p.serial(() => store.save({ ...store.saved, ...parsed.data }));
-    this.p.budget.setChoices(this.saveChoices());
+    this.p.budget.setChoices(this.saveChoices(), this);
     return this.saveChoices();
   }
 

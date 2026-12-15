@@ -15,8 +15,28 @@ import { checked } from './input.js';
 import type { HostPorts } from './host-ports.js';
 import { SLOW_MS } from './serial.js';
 
-/** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
+/**
+ * The most a request's body may be where its route says nothing (0831 R4): words, settings, lists. A route that takes
+ * more says so (`body.max`).
+ */
+export const BODY_MAX = 1024 * 1024;
+
+/**
+ * The most any route takes (a file made with its content, a feature's bytes, a theme's fonts), and so the most a hub
+ * holds of a request for a host not open yet (hub-pass.ts).
+ */
 export const MAX_BODY = 64 * 1024 * 1024;
+
+/** The most a part of a document or of settings may be (a header's fields, code to run, text appended, a drawing, your settings). */
+export const PART_BODY = 8 * 1024 * 1024;
+
+/** The limit each request's route says, set by dispatch before the route runs, for what reads its body (bodyLimit). */
+const limits = new WeakMap<IncomingMessage, number>();
+
+/** The most this request's body may be: as its route says (dispatch), else BODY_MAX. */
+export function bodyLimit(req: IncomingMessage): number {
+  return limits.get(req) ?? BODY_MAX;
+}
 
 /** Nothing there (204): asked where there may be none, and there is none. */
 export function send204(res: ServerResponse): void {
@@ -63,21 +83,23 @@ export async function sendFeatureFile(res: ServerResponse, status: number, file:
 }
 
 /**
- * A request's body, as JSON. Only one that says it is JSON (0136): a page anywhere can send a body as
+ * A request's body, as JSON, of at most `max` bytes (the route's: bodyLimit). Only one that says it is JSON (0136): a page anywhere can send a body as
  * a form's or as plain text without the browser asking this host first, and one that is JSON only
  * when it says so is never such a request. A request with no body need not say what it is.
  */
-export async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+export async function readBody(req: IncomingMessage, max = bodyLimit(req)): Promise<Record<string, unknown>> {
   if ((req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') {
     const none = req.headers['transfer-encoding'] === undefined && (req.headers['content-length'] === undefined || Number(req.headers['content-length']) === 0);
     if (none) return {};
     throw new HttpError(415, 'A request with a body says it is JSON (content-type: application/json)');
   }
+  // More than its route takes (0831 R4): refused as said, before any is read, else as it comes.
+  if (Number(req.headers['content-length'] ?? 0) > max) throw new HttpError(413, 'Request too large');
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
     size += (c as Buffer).length;
-    if (size > MAX_BODY) throw new HttpError(413, 'Request too large');
+    if (size > max) throw new HttpError(413, 'Request too large');
     chunks.push(c as Buffer);
   }
   const text = Buffer.concat(chunks).toString('utf8');
@@ -144,12 +166,14 @@ export interface Context<H = HostPorts> extends Asked {
 /**
  * A route of any table (0831 R4): a method (`*`: any, the rest of a group, refused in its words), a path (exact, or a
  * pattern whose groups the handler reads), the gate it is behind (`G`, checked by its table's dispatch before the route
- * reads anything sent), and its handler, given `C`.
+ * reads anything sent), the most its body may be, and its handler, given `C`.
  */
 export interface RouteIn<C extends Asked, G = never> {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | '*';
   path: string | RegExp;
   gate?: G;
+  /** The most its body may be, in bytes; none said, BODY_MAX. More is refused (413) as it is read (bodyLimit). */
+  body?: { max: number };
   handle(c: C): Promise<void> | void;
 }
 
@@ -212,6 +236,7 @@ export async function dispatch<C extends Asked, G = never>(routes: readonly Rout
       if (!o.check) throw new Error(`${req.method} ${url.pathname}: a route behind a gate in a table that checks none`);
       await o.check(found.route.gate, asked);
     }
+    limits.set(req, found.route.body?.max ?? BODY_MAX);
     const started = Date.now();
     await found.route.handle(asked);
     const took = Date.now() - started;

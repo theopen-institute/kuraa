@@ -27,7 +27,7 @@ import { MERGE_AUTHOR } from './merging.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { secretsAnew, settingsKeyAnew } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
-import { dispatch, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, tokenOf, type Route as RouteOf } from './http-core.js';
+import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, tokenOf, type Route as RouteOf } from './http-core.js';
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
 import { hasGitProgram } from './repositoryLibgit.js';
@@ -150,7 +150,12 @@ const whom = (message: string) => z.array(z.string({ error: message }), { error:
 // ---------------------------------------------------------------------------
 // Routes
 
-const route = <H = ServedHost>(method: Route['method'], path: Route['path'], handle: Route<H>['handle']): Route<H> => ({ method, path, handle });
+/** A route: its method, its path, what it takes where more than BODY_MAX (`body`), and its handler. */
+function route<H = ServedHost>(method: Route['method'], path: Route['path'], handle: Route<H>['handle']): Route<H>;
+function route<H = ServedHost>(method: Route['method'], path: Route['path'], o: Pick<Route, 'body'>, handle: Route<H>['handle']): Route<H>;
+function route<H>(method: Route['method'], path: Route['path'], a: Pick<Route, 'body'> | Route<H>['handle'], b?: Route<H>['handle']): Route<H> {
+  return typeof a === 'function' ? { method, path, handle: a } : { method, path, ...a, handle: b! };
+}
 
 /** Whether a workspace path is a file that is there (itself, not a link to one) and of a kind this host opens. */
 function isDocument(host: ServedHost, path: string): boolean {
@@ -292,7 +297,7 @@ const runRoutes: Route[] = [
     send(res, 200, { runs: await host.runsOf(path), pending: await host.pendingOf(path), session: host.runner.session(path), asked: host.askedOf(path) });
   }),
 
-  route('POST', '/api/runs', async ({ host, req, res }) => {
+  route('POST', '/api/runs', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
     const b = await readChecked(req, body({ path: given('path'), engine: opaque, chunk: opaque, code: z.string().catch(''), header: z.string().catch('r'), by: opaque }));
     const path = host.relPath(b.path);
     // Only for a document that is there (0136): every path code is run for gets a session of its own,
@@ -378,7 +383,7 @@ const fileRoutes: Route[] = [
 
   // A document's header fields set (0096: a corkboard's synopsis, an outline's
   // status), open or not; committed, credited to whoever asked.
-  route('POST', '/api/documents/header', async ({ host, req, res }) => {
+  route('POST', '/api/documents/header', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
     const fieldsAre = { error: 'fields: the header fields to set' };
     const b = await readChecked(req, body({
       path: given('path'),
@@ -401,7 +406,7 @@ const fileRoutes: Route[] = [
   }),
   // A file's fields set, every one it had replaced (`text`: YAML, null for none), where it keeps them (not a header's);
   // committed, credited to whoever asked.
-  route('POST', '/api/fields', async ({ host, req, res }) => {
+  route('POST', '/api/fields', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
     const b = await readChecked(req, body({ path: given('path'), text: z.string().nullable(), by: opaque }));
     const path = host.relPath(b.path);
     send(res, 200, { path, changed: await writeFileFields(host, path, b.text, personOf(b.by)) });
@@ -452,7 +457,7 @@ const fileRoutes: Route[] = [
     fh.createReadStream().on('error', () => res.destroy()).pipe(res);
   }),
 
-  route('POST', '/api/files', async ({ host, req, res }) => {
+  route('POST', '/api/files', { body: { max: MAX_BODY } }, async ({ host, req, res }) => {
     const b = await readChecked(req, body({ path: given('path'), content: z.string().catch(''), private: z.boolean().optional().catch(undefined) }));
     const path = host.relPath(b.path);
     checkPortable(path);
@@ -535,7 +540,7 @@ const fileRoutes: Route[] = [
   // its folder's order where it stood. Refused where it is no longer held (410), or something is there again (409).
   // Text added at a document's end (0391: a `kuraa://add` link, a capture from another app): a paragraph of its own,
   // through its room where it is open; made where it is not there yet. Committed as the person's.
-  route('POST', '/api/files/append', async ({ host, req, res }) => {
+  route('POST', '/api/files/append', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
     const b = await readChecked(req, body({ path: given('path'), text: z.string().min(1).max(1_000_000), by: opaque }));
     const path = host.relPath(b.path);
     checkPortable(path);
@@ -1018,7 +1023,7 @@ const featureRoutes: Route[] = [
     }
     send(res, 200, { companions: out });
   }),
-  route('PATCH', new RegExp(`^/api/features/${FEATURE_IN_PATH}$`), async ({ host, req, res, params }) => {
+  route('PATCH', new RegExp(`^/api/features/${FEATURE_IN_PATH}$`), { body: { max: PART_BODY } }, async ({ host, req, res, params }) => {
     const b = await readChecked(req, body({
       on: z.boolean({ error: '“on” is true or false' }).optional(),
       settings: z.record(z.string(), z.unknown(), { error: 'Settings are an object' }).optional(),
@@ -1029,17 +1034,17 @@ const featureRoutes: Route[] = [
     await host.seedOpenRooms();
     send(res, 200, status);
   }),
-  ...(['GET', 'POST', 'PATCH', 'DELETE'] as const).map((method) => route(method, FEATURE_ROUTE, async ({ host, req, res, q, params }) => {
+  ...(['GET', 'POST', 'PATCH', 'DELETE'] as const).map((method) => route(method, FEATURE_ROUTE, { body: { max: MAX_BODY } }, async ({ host, req, res, q, params }) => {
     // A person part's first (0298): the person's, whether or not the workspace has the feature on.
     const found = personRoute(host, params[0]!, method, params[1]!) ?? (await host.features.findRoute(params[0]!, method, params[1]!));
     // Served as its definition says (0417 §8), failing in the one shape.
-    return serveTyped({ route: found.route, params: found.params, req, res, query: q, sendFile: sendFeatureFile, log: (m) => host.log(`${params[0]}: ${m}`) });
+    return serveTyped({ route: found.route, params: found.params, req, res, query: q, sendFile: sendFeatureFile, log: (m) => host.log(`${params[0]}: ${m}`), maxBody: bodyLimit(req) });
   })),
 ];
 
 // Shown types' services (0219: office documents, edited by LibreOffice here): their own routes, JSON or bytes.
 const FORMAT_ROUTE = new RegExp(`^/api/formats/${FEATURE_IN_PATH}/(.+)$`);
-const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(method, FORMAT_ROUTE, async ({ host, req, res, q, params }) => {
+const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(method, FORMAT_ROUTE, { body: { max: PART_BODY } }, async ({ host, req, res, q, params }) => {
   const b = method === 'GET' ? undefined : await readChecked(req, body({ body: opaque, by: opaque }));
   // A long poll stops waiting when the page goes away.
   const gone = new AbortController();

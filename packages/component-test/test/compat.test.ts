@@ -78,6 +78,13 @@ describe('a break of a published kit (0434 §7)', () => {
     expect(compare(old(), more)).toEqual({ refused: [], told: [] });
   });
 
+  it('is none where a point’s minor went up: its table is compared as points, not by its type (0808)', () => {
+    const newer = snapshot('newer', (t) => t.replace("'kuraa.page': '5.1'", "'kuraa.page': '5.2'"), record({ points: { 'kuraa.page': '5.2', 'shell.tabs': '1.0' } }));
+    expect(compare(old(), newer)).toEqual({ refused: [], told: [] });
+    // Gone, it is a run-time export gone.
+    expect(compare(old(), snapshot('no-table', (t) => t.replace(/export declare const POINTS.*\n/, ''))).refused.map((b) => b.what)).toEqual(['page-kit/index: POINTS']);
+  });
+
   it('refuses a member gone from what the host gives: an old consumer’s view', () => {
     const { refused } = compare(old(), snapshot('given', (t) => t.replace('  /** @since page 5.1 */\n  budget(): number;\n', '')));
     // The context itself, and the function a page half's part is given it by.

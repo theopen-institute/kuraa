@@ -199,6 +199,11 @@ export const signsProofMessage = (r: Pick<MemberRecord, 'by' | 'writer' | 'name'
 // Held by a server (0174): another message, so the mark is in what the identity signs, and cannot be taken off. With
 // the device's box key (0702), its statement as a device, which alone counts from rules 17 on.
 export const vouchMessage = (key: string, person: string, name: string, held = false, box?: string) => Buffer.from(vouchText(key, person, name, held, box));
+/**
+ * A statement's number (0713): the time as the identity signs it, past `after` (the highest it signed for that key that
+ * the signer knows of), so a later statement is never numbered below an earlier one by a clock set back.
+ */
+export const statementNumber = (after = 0) => Math.max(Date.now(), Math.floor(after) + 1);
 /** A device's statement (0713): what a person's identity signs, numbered, to say a key is one of its person's devices, with its box key, key name and server device. */
 export const statementMessage = (key: string, person: string, name: string, box: string, keyName: string | undefined, server: string | undefined, n: number) =>
   Buffer.from(statementText(key, person, name, box, keyName, server, n));

@@ -654,7 +654,7 @@ describe('a stream between devices', () => {
     }
     expect(again.destroyed).toBe(false);
     // A device out of the workspace (0072), its link being let go of: nothing served it.
-    (node as unknown as { removedKeys: Set<string> }).removedKeys = new Set(['d'.repeat(64)]);
+    (node as unknown as { membership: { removedKeys: Set<string> } }).membership.removedKeys = new Set(['d'.repeat(64)]);
     expect(serve('d'.repeat(64)).destroyed).toBe(true);
     for (const s of [...streams, cy, again]) s.destroy();
   });

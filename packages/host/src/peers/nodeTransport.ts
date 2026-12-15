@@ -516,6 +516,20 @@ export class NodeTransport {
     });
   }
 
+  /** What is remembered of these devices (removed ones: nodeMembership.ts, refresh) let go of. */
+  forget(keys: Iterable<string>): void {
+    let pruned = false;
+    const hints = this.hints;
+    for (const k of keys) {
+      if (k in hints.seen || k in hints.synced || k in hints.tcp || k in hints.servers) pruned = true;
+      delete hints.seen[k];
+      delete hints.synced[k];
+      delete hints.tcp[k];
+      delete hints.servers[k];
+    }
+    if (pruned) this.hintsStore.save();
+  }
+
   /** The keys a device may be under on the DHT: a member's of the week (weekly), else its own. */
   dhtKeysOf(device: string): string[] {
     return this.weekly.keys.get(device) ?? [device];

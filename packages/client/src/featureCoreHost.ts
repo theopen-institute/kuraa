@@ -1,0 +1,127 @@
+// The host's own services offered to the page parts in use (0089, 0091, 0092, 0196, 0268, 0317, 0422; CoreHost), out of
+// featureHost.ts (0792 R8): renders, documents' headers and history, code sessions, pages published, tools, your
+// personal backups, always the open workspace's; and those told when tools, the code session or the history change.
+import { watch, type Ref } from 'vue';
+import type { CodeSession, CoreHost, DocumentRunner, NameInFiles, Person, Room } from '@kuraa-writer/page-kit';
+import type { QueryClient } from '@tanstack/vue-query';
+import type { HostApi } from './api.js';
+import { addChunkDrawer } from './code.js';
+import { pageBackups } from './backupService.js';
+import { makeQueryClient } from './forApi.js';
+
+/** Kuraa's own render formats' names, for a host of an earlier release that does not say them (0196, step 9). */
+const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
+
+/** Each told, one failing not keeping the others from it. */
+export const tell = (set: Set<() => void>, what: string) => {
+  for (const fn of [...set]) {
+    try {
+      fn();
+    } catch (e) {
+      console.error(`[kuraa] a component failed on ${what}`, e);
+    }
+  }
+};
+
+/** What the core's services are given by the page (featureHost.ts's options). */
+export interface CoreHostShell {
+  /** The page's cache of answers (0363): what the services read of the host is kept in. Absent: one of their own. */
+  queries?: QueryClient;
+  /** The open workspace's host. */
+  api: Ref<HostApi>;
+  person(): Person;
+  /** The name a render's file gives as its author where the document names none (0458). */
+  author?(): string | null;
+  /** Whether that name is put in (0458); none: never, unchanged. */
+  nameInFiles?: NameInFiles;
+  /** A version was saved by a feature: the history has one more. */
+  committed?(): void;
+  /** The open document's code session (0092), if it runs code. */
+  codeSession?(): CodeSession | null;
+  /** A room's runner (0423 §4: `kuraa.code` 1.1), the core's, made with the room. */
+  runnerOf?(room: Room): DocumentRunner | null;
+  /** The workspace is shared through a server, where pages can be published from it (0268, 0328). */
+  shared?(): boolean;
+}
+
+export function useCoreHost(o: CoreHostShell) {
+  const { api } = o;
+  /** Told when the host says a tool changed (downloaded, removed): components that follow tools (0089). */
+  const toolListeners = new Set<() => void>();
+  /** Told when the open document's code session is another (0092). */
+  const codeListeners = new Set<() => void>();
+  /** Told when the history may have a version more (DocumentService.onHistory, 0317). */
+  const historyListeners = new Set<() => void>();
+  function historyChanged() {
+    for (const fn of [...historyListeners]) {
+      try {
+        fn();
+      } catch (e) {
+        console.warn('[kuraa] a component did not take the history changing', e);
+      }
+    }
+  }
+  const toolsChanged = () => tell(toolListeners, 'a tool changing');
+  const codeChanged = () => tell(codeListeners, 'the code session changing');
+  /** Your personal backups of the open workspace (0422), for the panel a feature draws. */
+  const backups = pageBackups(() => api.value, o.queries ?? makeQueryClient());
+  watch(api, () => backups.workspaceChanged());
+  /** The host's own services, offered to components (0089, 0091): always the open workspace's. */
+  const coreHost: CoreHost = {
+    backups: backups.service,
+    renders: {
+      // Each format described (0196, step 9): as the host says, or, from a host of an earlier release, Kuraa's own as named here.
+      info: async (p) => {
+        const info = await api.value.renders(p);
+        return { ...info, described: info.described ?? info.formats.map((id) => ({ id, label: STANDARD_LABELS[id] ?? id, extension: `.${id}`, mediaType: '' })) };
+      },
+      render: (p, format, compile, opts) => api.value.render(p, format, o.person(), compile, opts?.comments, o.author?.() ?? null),
+      output: (p, format) => api.value.renderOutput(p, format),
+      madeFrom: (p, format) => api.value.renderMadeFrom(p, format),
+      nameInFiles: o.nameInFiles ?? { on: () => false, set: () => undefined, onChange: () => () => undefined },
+    },
+    documents: {
+      setHeader: async (p, fields) => {
+        await api.value.setHeader(p, fields, o.person());
+      },
+      history: async (p) => (await api.value.history(p)).map((c) => ({
+        id: c.hash, date: c.date, author: { name: c.author, email: c.email }, coAuthors: c.coAuthors, path: c.path, kind: c.kind, subject: c.subject,
+      })),
+      saveVersion: async (p, name) => {
+        await api.value.version(p, name);
+        o.committed?.();
+      },
+      onHistory: (fn) => {
+        historyListeners.add(fn);
+        return () => historyListeners.delete(fn);
+      },
+    },
+    code: {
+      session: () => o.codeSession?.() ?? null,
+      onSession: (fn) => {
+        codeListeners.add(fn);
+        return () => codeListeners.delete(fn);
+      },
+      drawChunks: (fn) => addChunkDrawer(fn),
+      runner: (room) => o.runnerOf?.(room) ?? null,
+    },
+    // Pages published (0268): the Publish dialog a feature's (0328), who may publish the host's.
+    publications: {
+      offered: () => o.shared?.() ?? false,
+      list: (p) => api.value.publications(p),
+      publish: (p, update) => api.value.publish(p, update),
+      unpublish: (p, id) => api.value.unpublish(p, id),
+    },
+    tools: {
+      list: () => api.value.tools(),
+      download: async (id) => {
+        await api.value.downloadTool(id);
+      },
+      onChanged: (fn) => {
+        toolListeners.add(fn);
+        return () => toolListeners.delete(fn);
+      },
+    },
+  };
+  return { coreHost, toolsChanged, codeChanged, historyChanged };
+}

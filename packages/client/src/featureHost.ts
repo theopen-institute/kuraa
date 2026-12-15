@@ -9,7 +9,7 @@ import type { Format } from '@kuraa-writer/format-kit';
 import { computed, ref, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { KURAA_FILE_MARKS, SHELL_VIEWS, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type FormatsService, type Room } from '@kuraa-writer/page-kit';
+import { KURAA_FILE_MARKS, SHELL_VIEWS, type Page, type CodeSession, type FileMark, type NavigationFile, type Elsewhere, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type FormatsService, type Room } from '@kuraa-writer/page-kit';
 import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import type { KeyOwner } from './commands.js';
@@ -23,9 +23,6 @@ import type { HubApi } from './hubApi.js';
 import { readSurfaces, type Refusal } from './surfaces.js';
 import { editorLayer } from './editorLayer.js';
 import { explain } from './errors.js';
-import { addChunkDrawer } from './code.js';
-import { pageBackups } from './backupService.js';
-import { makeQueryClient } from './forApi.js';
 import { showHost } from '@kuraa-writer/feature-ui/queries';
 import type { QueryClient } from '@tanstack/vue-query';
 import { keyLabel } from './keys.js';
@@ -33,14 +30,12 @@ import { S } from './strings.js';
 import type { PopupMenu } from '@kuraa-writer/platform-kit';
 import { SPEND, type Budget, type Moment } from '@kuraa-writer/page-kit';
 import { useComponentClients } from './componentClients.js';
+import { tell, useCoreHost } from './featureCoreHost.js';
 import { useFeatureCommands } from './featureCommands.js';
 import { useFeatureStatus } from './featureStatus.js';
 import { SURFACE, usePanels } from './panels.js';
 import { useShownFrame } from './shownFrame.js';
 
-
-/** Kuraa's own render formats' names, for a host of an earlier release that does not say them (0196, step 9). */
-const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
 
 export interface FeatureHostOptions {
   /** The page parts the shell passed (definePage), by their features' ids. */
@@ -189,92 +184,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const { clients, stop: stopClients } = useComponentClients(o);
   const { status, known, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setPersonChoices, setPersonExceptions, setPersonHere, stop: stopStatus } = useFeatureStatus(o);
 
-  /** Told when the host says a tool changed (downloaded, removed): components that follow tools (0089). */
-  const toolListeners = new Set<() => void>();
-  /** Told when the open document's code session is another (0092). */
-  const codeListeners = new Set<() => void>();
-  /** Told when the history may have a version more (DocumentService.onHistory, 0317). */
-  const historyListeners = new Set<() => void>();
-  function historyChanged() {
-    for (const fn of [...historyListeners]) {
-      try {
-        fn();
-      } catch (e) {
-        console.warn('[kuraa] a component did not take the history changing', e);
-      }
-    }
-  }
-  const tell = (set: Set<() => void>, what: string) => {
-    for (const fn of [...set]) {
-      try {
-        fn();
-      } catch (e) {
-        console.error(`[kuraa] a component failed on ${what}`, e);
-      }
-    }
-  };
-  const toolsChanged = () => tell(toolListeners, 'a tool changing');
-  const codeChanged = () => tell(codeListeners, 'the code session changing');
-  /** Your personal backups of the open workspace (0422), for the panel a feature draws. */
-  const backups = pageBackups(() => api.value, o.queries ?? makeQueryClient());
-  watch(api, () => backups.workspaceChanged());
-  /** The host's own services, offered to components (0089, 0091): always the open workspace's. */
-  const coreHost: CoreHost = {
-    backups: backups.service,
-    renders: {
-      // Each format described (0196, step 9): as the host says, or, from a host of an earlier release, Kuraa's own as named here.
-      info: async (p) => {
-        const info = await api.value.renders(p);
-        return { ...info, described: info.described ?? info.formats.map((id) => ({ id, label: STANDARD_LABELS[id] ?? id, extension: `.${id}`, mediaType: '' })) };
-      },
-      render: (p, format, compile, opts) => api.value.render(p, format, o.person(), compile, opts?.comments, o.author?.() ?? null),
-      output: (p, format) => api.value.renderOutput(p, format),
-      madeFrom: (p, format) => api.value.renderMadeFrom(p, format),
-      nameInFiles: o.nameInFiles ?? { on: () => false, set: () => undefined, onChange: () => () => undefined },
-    },
-    documents: {
-      setHeader: async (p, fields) => {
-        await api.value.setHeader(p, fields, o.person());
-      },
-      history: async (p) => (await api.value.history(p)).map((c) => ({
-        id: c.hash, date: c.date, author: { name: c.author, email: c.email }, coAuthors: c.coAuthors, path: c.path, kind: c.kind, subject: c.subject,
-      })),
-      saveVersion: async (p, name) => {
-        await api.value.version(p, name);
-        o.committed?.();
-      },
-      onHistory: (fn) => {
-        historyListeners.add(fn);
-        return () => historyListeners.delete(fn);
-      },
-    },
-    code: {
-      session: () => o.codeSession?.() ?? null,
-      onSession: (fn) => {
-        codeListeners.add(fn);
-        return () => codeListeners.delete(fn);
-      },
-      drawChunks: (fn) => addChunkDrawer(fn),
-      runner: (room) => o.runnerOf?.(room) ?? null,
-    },
-    // Pages published (0268): the Publish dialog a feature's (0328), who may publish the host's.
-    publications: {
-      offered: () => o.shared?.() ?? false,
-      list: (p) => api.value.publications(p),
-      publish: (p, update) => api.value.publish(p, update),
-      unpublish: (p, id) => api.value.unpublish(p, id),
-    },
-    tools: {
-      list: () => api.value.tools(),
-      download: async (id) => {
-        await api.value.downloadTool(id);
-      },
-      onChanged: (fn) => {
-        toolListeners.add(fn);
-        return () => toolListeners.delete(fn);
-      },
-    },
-  };
+  const { coreHost, toolsChanged, codeChanged, historyChanged } = useCoreHost(o);
   const app: FeatureApp = {
     api: () => api.value,
     person: () => o.person(),

@@ -220,18 +220,18 @@ describe('host safety', () => {
     const ran: string[] = [];
     const program = programOf(running.host.git)?.git as unknown as {
       run: (args: string[], o?: object) => Promise<unknown>;
-      start: (args: string[]) => unknown;
+      spawn: (args: string[], env: Record<string, string>) => unknown;
     } | undefined;
     if (program) {
       const run = program.run.bind(program);
-      const keepRunning = program.start.bind(program);
+      const keepRunning = program.spawn.bind(program);
       program.run = (args, o) => {
         ran.push(args[0]!);
         return run(args, o);
       };
-      program.start = (args) => {
+      program.spawn = (args, env) => {
         ran.push(args[0]!);
-        return keepRunning(args);
+        return keepRunning(args, env);
       };
     }
     const a = await connect('notes.md');

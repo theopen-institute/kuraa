@@ -1,6 +1,6 @@
 // The core's paces while saving battery (0389), and something done on a clock paced by the budget: read where each
 // thing is paced, the sync core among them, which reads them without the budget (budget.ts, which brings the feature
-// kit's budgets and the platform kit's device facts: 0601 §5 step 6). In the sync core's leaf (peers/base, 0792 R2).
+// kit's budgets and the platform kit's device facts: 0601 §5 step 6). In the sync core's leaf (src/base, 0792 R2).
 
 /** The core's paces while saving battery (0389), beside what they are otherwise. */
 export const SAVING_BATTERY = {

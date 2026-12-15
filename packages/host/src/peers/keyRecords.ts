@@ -9,7 +9,7 @@ import { sign, bindingMessage, statementMessage, vouchMessage, type MemberRecord
 import type { Policy } from './policy.js';
 import { eventHash, type KeyEvent } from './kel.js';
 import { identityKeyOf, statementNumber, type Person, type Vouched } from './person.js';
-import type { KeyPair } from './base/keys.js';
+import type { KeyPair } from '../base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import { ownWrapped, person0, type Who } from './who.js';
 import type { SigningKey } from '../signer.js';

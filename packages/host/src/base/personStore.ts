@@ -4,7 +4,7 @@
 // device's), and the secret halves held in memory where there is nowhere to keep them. Its state is the device's, not a
 // hub's: one key store, and a credential's place found among all of the device's people by its path. So one per process
 // (a server device is a process of its own, 0795), made with it and reached by `personStore()`; person.ts, credentials.ts,
-// storedKeys.ts and folderStores.ts read it, each hub sets it as it starts. In the sync core's leaf (peers/base), so that
+// storedKeys.ts and folderStores.ts read it, each hub sets it as it starts. In the sync core's leaf (src/base), so that
 // the identity's module and the key stores' take it without taking each other.
 import { existsSync } from 'node:fs';
 import { readIfThereSync } from './files.js';

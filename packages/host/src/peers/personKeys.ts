@@ -4,7 +4,7 @@
 // each other.
 import { dirname } from 'node:path';
 import type { KeyEvent } from './kel.js';
-import type { SecretPair } from './base/keys.js';
+import type { SecretPair } from '../base/keys.js';
 import type { SigningKey } from '../signer.js';
 import {
   createPerson, deleteKeys, identityHome, keepOwnVouch, nameBackupXwingWith, ownRevocation, personInfo, readPerson, recoverPerson, recoveryJudged, recoveryLine, recoverySaved, recoveryState,

@@ -23,9 +23,9 @@
 // - **Keys opened, never written:** an epoch's key is the signer's (0743); this keyring keeps only the names of those
 //   opened here, in memory.
 import { join } from 'node:path';
-import { readIfThere, setAsideUnreadable } from './base/files.js';
-import { writePrivate } from './base/keys.js';
-import { serialQueue } from './base/serial.js';
+import { readIfThere, setAsideUnreadable } from '../base/files.js';
+import { writePrivate } from '../base/keys.js';
+import { serialQueue } from '../base/serial.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import type { Policy } from './policy.js';

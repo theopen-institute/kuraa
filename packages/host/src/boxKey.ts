@@ -7,7 +7,7 @@
 import sodium from 'sodium-universal';
 import { dirname, join } from 'node:path';
 import { keyJson, writePrivate, type SecretPair } from './keys.js';
-import { personStore } from './peers/base/personStore.js';
+import { personStore } from './base/personStore.js';
 import { heldPair, type StoredPair } from './storedKeys.js';
 import { openSealed, type HeldKey, type OpenedFor, type SigningKey } from './signer.js';
 import { xwingMake, xwingPublicOf, xwingSeal } from './signerCore.js';

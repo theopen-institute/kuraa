@@ -6,14 +6,14 @@
 // vouchedHere) and the mark of a move this device never made (movedWithout); PersonKeys (personKeys.ts) binds these to a
 // person's file. Split out of person.ts (0613).
 import { copyFile, rm } from 'node:fs/promises';
-import { readIfThere } from './base/files.js';
+import { readIfThere } from '../base/files.js';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { eventHash, move, moveBody, moveText, nextDigest, readEvent, resolve, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
 import { edSigner } from './keyKinds.js';
 import { isIdentityKey, logGoesOn, readVouched } from './approvals.js';
-import { writePrivate, type SecretPair } from './base/keys.js';
-import { personStore } from './base/personStore.js';
+import { writePrivate, type SecretPair } from '../base/keys.js';
+import { personStore } from '../base/personStore.js';
 import { SIGNING, writePair } from '../storedKeys.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, readXwingStatement, xwingWord, xwingWordHolds } from './xwingNamed.js';

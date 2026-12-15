@@ -28,7 +28,8 @@ import { HttpError, NotAllowed } from './base/errors.js';
 import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type Route as RouteOf } from './http-core.js';
-import { FILES } from '@kuraa-writer/core-routes';
+import { BACKUPS, FILES, HISTORY, type CommitInfo } from '@kuraa-writer/core-routes';
+import type { Backups } from '@kuraa-writer/page-kit';
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
 import { hasGitProgram } from './repositoryLibgit.js';
@@ -234,18 +235,18 @@ const workspaceRoutes: Route[] = [
     send(res, 200, host.describe(rec));
   }),
 
-  route('POST', '/api/versions', async ({ host, req, res }) => {
-    // A message, if one is said; a document's own version, if a path is.
-    const { message, path } = await readChecked(req, body({
+  served(HISTORY.version, async ({ host, body: read }) => {
+    // A message, if one is said; a document's own version, if a path is (null, as the page says none).
+    const { message, path } = await read(body({
       message: z.string().trim().min(1).optional().catch(undefined),
-      path: z.string().min(1).optional().catch(undefined),
+      path: z.string().min(1).nullish().catch(undefined),
     }));
     if (path) {
       const rec = await host.room(path);
-      return send(res, 200, { commit: await host.commitRoom(rec, message) });
+      return { commit: await host.commitRoom(rec, message) };
     }
     await host.serial(() => host.commitAll(message));
-    send(res, 200, { commit: await host.git.head() });
+    return { commit: await host.git.head() };
   }),
 
   // Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821).
@@ -583,20 +584,20 @@ export function appended(text: string | null, added: string): string {
 }
 
 const historyRoutes: Route[] = [
-  route('GET', '/api/history', async ({ host, res, q }) => {
-    const path = host.relPath(query(PathIn, q).path);
+  served(HISTORY.commits, async ({ host, query }) => {
+    const path = host.relPath(query(PathIn).path);
     // --follow crosses renames, so each entry also gives the path the file had in that commit
     // (from --name-only, which git prints after the formatted header).
     // A space's file, from its space's history (0066).
     const ref = host.refFor(path);
     // The file of this name alone (0136): `a*.md` is not every file beginning with a.
     const log = await host.git.fileLog(ref, path, { max: 200 });
-    const commits = log.map((c) => {
+    const commits = log.map((c): CommitInfo => {
       const { subject, body } = subjectAndBody(c.message);
-      const coAuthors = [...body.matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1], email: m[2] }));
+      const coAuthors = [...body.matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1]!, email: m[2]! }));
       // Saves the host made on its own, merges it made, or commits made otherwise (named versions, outside).
       const kind = c.author.email === MERGE_AUTHOR.email ? 'merge' : /^Kuraa-Kind:\s*autosave\s*$/im.test(body) ? 'autosave' : 'commit';
-      return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path: c.path, kind } as { hash: string; author: string; email: string; date: string; subject: string; coAuthors: { name: string | undefined; email: string | undefined }[]; path: string; kind: string };
+      return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path: c.path, kind };
     });
     // Changes not kept (0072): made by someone who may not change the file; in its history, to read and take up.
     const refused = await host.notKept(path);
@@ -610,15 +611,16 @@ const historyRoutes: Route[] = [
         commits.splice(at < 0 ? commits.length : at, 0, { hash: commit, author, email, date, subject, coAuthors: [], path, kind: 'not-kept' });
       }
     }
-    send(res, 200, { commits });
+    return { commits };
   }),
 
-  route('GET', /^\/api\/history\/([0-9a-f]{4,40})$/, async ({ host, res, q, params }) => {
-    const path = host.relPath(query(PathIn, q).path);
-    const text = await host.textAt(params[0]!, path);
+  served(HISTORY.textAt, async ({ host, res, query, params }) => {
+    const path = host.relPath(query(PathIn).path);
+    const text = await host.textAt(params.commit, path);
     if (text === null) throw new HttpError(404, 'Not found at that commit');
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     res.end(text);
+    return SENT;
   }),
 ];
 
@@ -626,7 +628,7 @@ const backupsOf = (host: ServedHost) => {
   if (!host.backups) throw new HttpError(403, 'Personal backups are kept by the computer of yours running this host, while it is not open to the network, or by your device on a server');
   return host.backups;
 };
-const backupsInfo = async (host: ServedHost) => {
+const backupsInfo = async (host: ServedHost): Promise<Backups> => {
   const b = host.backups;
   if (!b) return { canManage: false, kinds: [], backups: [] };
   const kinds = (await b.kinds()).map(({ key, kind }) => ({ key, label: kind.label, description: kind.description ?? '', placeholder: kind.placeholder ?? '', help: kind.help ?? '', ...(kind.credential ? { credential: true } : {}) }));
@@ -634,10 +636,10 @@ const backupsInfo = async (host: ServedHost) => {
   return { canManage: b.kept(), kinds, backups: await b.list() };
 };
 const backupRoutes: Route[] = [
-  route('GET', '/api/backups', async ({ host, res }) => send(res, 200, await backupsInfo(host))),
-  route('POST', '/api/backups', async ({ host, req, res }) => {
+  served(BACKUPS.list, async ({ host }) => backupsInfo(host)),
+  served(BACKUPS.add, async ({ host, body: read }) => {
     const backups = backupsOf(host);
-    const { kind, target } = await readChecked(req, body({ target: given('target'), kind: z.string().optional() }));
+    const { kind, target } = await read(body({ target: given('target'), kind: z.string().optional() }));
     const k = kind ?? (await backups.kinds())[0]?.key;
     if (!k) throw new HttpError(409, 'No kind of personal backup is on for you here (Settings › Components › Personal backup)');
     try {
@@ -645,17 +647,17 @@ const backupRoutes: Route[] = [
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
-    send(res, 201, await backupsInfo(host));
+    return withStatus(201, await backupsInfo(host));
   }),
   // `?repository=1`: the repository Kuraa made for it deleted on its site first (0544); where it could not be, 409 and why.
-  route('DELETE', /^\/api\/backups\/([A-Za-z0-9._-]+)$/, async ({ host, res, params, q }) => {
+  served(BACKUPS.remove, async ({ host, params, q }) => {
     const backups = backupsOf(host);
     try {
-      await backups.remove(params[0]!, { repository: q.get('repository') === '1' });
+      await backups.remove(params.name, { repository: q.get('repository') === '1' });
     } catch (e) {
       throw new HttpError(e instanceof RepositoryNotDeleted ? 409 : 404, (e as Error).message);
     }
-    send(res, 200, await backupsInfo(host));
+    return backupsInfo(host);
   }),
 ];
 

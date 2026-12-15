@@ -3,12 +3,12 @@ import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { addressOf, FILES, OPENING, WRITING, type Asker, type CoreRoute } from '@kuraa-writer/core-routes';
+import { addressOf, BACKUPS, FILES, HISTORY, OPENING, WRITING, type Asker, type CoreRoute } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, RenderFormat, RenderState, RenderInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
 import type { DeletedElsewhere } from './types.js';
 import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
@@ -197,9 +197,9 @@ export class HostApi {
   /** A file, a folder or the whole workspace ('') shown in this computer's file manager, chosen there (0768); its open texts written first. */
   async reveal(path: string) { await this.call(OPENING.reveal, { query: { path } }); }
   /** How much the workspace's history takes on the host's computer, in bytes (0108). */
-  storage() { return this.json<{ history: number }>('/api/storage'); }
+  storage() { return this.call(HISTORY.storage); }
   /** Who made a commit, and when (ISO). */
-  commitInfo(hash: string) { return this.json<{ author: string; date: string }>(`/api/commits/${encodeURIComponent(hash)}`); }
+  commitInfo(hash: string) { return this.call(HISTORY.commit, { params: { hash } }); }
   createFolder(path: string) { return this.call(FILES.folder, { body: { path } }); }
   /** Text added at a document's end, a paragraph of its own (0391: a `kuraa://add` link); made where it is not there. */
   appendToFile(path: string, text: string, by: Asker | null) { return this.call(FILES.append, { body: { path, text, by } }); }
@@ -213,9 +213,9 @@ export class HostApi {
   deleteIfUnwritten(path: string) { return this.call(FILES.delete, { query: { path, unwritten: '1' } }); }
   /** A delete undone (0397): what it took away put back, by the `undo` it gave. */
   restoreDeleted(undo: string) { return this.call(FILES.restore, { body: { undo } }); }
-  version(path: string | null, message: string) { return this.json<{ commit: string | null }>('/api/versions', { method: 'POST', body: JSON.stringify({ path, message }) }); }
-  history(path: string) { return this.json<{ commits: CommitInfo[] }>(`/api/history?path=${encodeURIComponent(path)}`).then((r) => r.commits); }
-  async textAt(commit: string, path: string) { return (await this.req(`/api/history/${encodeURIComponent(commit)}?path=${encodeURIComponent(path)}`)).text(); }
+  version(path: string | null, message: string) { return this.call(HISTORY.version, { body: { path, message } }); }
+  history(path: string) { return this.call(HISTORY.commits, { query: { path } }).then((r) => r.commits); }
+  async textAt(commit: string, path: string) { return (await this.call(HISTORY.textAt, { params: { commit }, query: { path } })).text(); }
   components() { return this.json<ComponentsInfo>('/api/components'); }
   /** Tools, and how each stands on the host's computer. */
   tools() { return this.json<ToolsInfo>('/api/tools'); }
@@ -298,7 +298,7 @@ export class HostApi {
    * Your personal backups of this workspace (0422), by their kind (the kinds the features on for you describe), and
    * whether this host keeps them: from `/api/backups`, in the shape each sync had before.
    */
-  backups() { return this.json<BackupsInfo>('/api/backups'); }
+  backups() { return this.call(BACKUPS.list); }
   /** Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). */
   heldDeletions() { return this.json<{ held: string[] }>('/api/outside/held'); }
   /** Many files deleted on other devices, put away here (0822), not yet seen; and one seen. */
@@ -311,9 +311,9 @@ export class HostApi {
   /** Your answer to them: they go for everyone, or are put back as last saved. */
   answerHeldDeletions(answer: 'delete' | 'restore') { return this.json<{ done: string[] }>('/api/outside/held', { method: 'POST', body: JSON.stringify({ answer }) }); }
   /** A personal backup added, of a kind: kept in your settings for this workspace, on each of your computers. */
-  addBackup(kind: string, target: string) { return this.json<BackupsInfo>('/api/backups', { method: 'POST', body: JSON.stringify({ kind, target }) }); }
+  addBackup(kind: string, target: string) { return this.call(BACKUPS.add, { body: { kind, target } }); }
   /** One removed; with `repository`, the repository Kuraa made for it deleted on its site first (0544). */
-  removeBackup(name: string, repository = false) { return this.json<BackupsInfo>(`/api/backups/${encodeURIComponent(name)}${repository ? '?repository=1' : ''}`, { method: 'DELETE' }); }
+  removeBackup(name: string, repository = false) { return this.call(BACKUPS.remove, { params: { name }, query: repository ? { repository: '1' } : {} }); }
   /**
    * The person's credentials (0298): every one a component here asks for, whose account each reaches (never the
    * credential), and how it stands for sharing; with an address, the one by site for its site too (an online copy's).

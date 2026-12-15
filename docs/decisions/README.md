@@ -50,10 +50,10 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Sync, history and backups](#sync-history-and-backups): 119 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 126 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 52 records, 4 replaced
-- [Components and the core](#components-and-the-core): 62 records, 4 replaced
+- [Components and the core](#components-and-the-core): 63 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 47 records
 - [How Kuraa is made](#how-kuraa-is-made): 51 records
-- [Open](#open): 44 records proposed, decided or in progress
+- [Open](#open): 45 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -870,10 +870,10 @@ and [0586](0586-shapes.md).
 | [0338](0338-one-way-to-write-a-file-whole.md) | One way to write a file whole | done; changed by [0818](0818-files-written-whole-everywhere.md) |
 | [0344](0344-published-json-schemas.md) | What a component's author writes, checked by zod and published as JSON Schema | done |
 | [0403](0403-one-manifest-versioned-points.md) | A component said by its manifest alone; everything it meets a point with a version | done; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md) |
-| [0417](0417-feature-5-shell-and-surfaces.md) | Feature 5.0: the feature contract on the shell and its surfaces | done; changed by [0424](0424-the-sidebar-a-component-its-point-the-shells.md), [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0548](0548-a-device-lists-what-it-can-run.md), [0592](0592-components-say-where-they-are-relevant.md) |
+| [0417](0417-feature-5-shell-and-surfaces.md) | Feature 5.0: the feature contract on the shell and its surfaces | done; changed by [0424](0424-the-sidebar-a-component-its-point-the-shells.md), [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0548](0548-a-device-lists-what-it-can-run.md), [0592](0592-components-say-where-they-are-relevant.md), [0835](0835-a-title-typed-told-of-its-file-alone.md) |
 | [0418](0418-the-core-the-shell-and-surfaces.md) | How Kuraa is built: the core's fundamentals, its hooks, the shell and its surfaces | done |
 | [0423](0423-the-editor-a-component-its-contract-apart.md) | The editor a component of its own, its contract apart | done; changed by [0627](0627-the-session-engine-neutral.md) |
-| [0424](0424-the-sidebar-a-component-its-point-the-shells.md) | The sidebar a component like any other, its point the shell's | done |
+| [0424](0424-the-sidebar-a-component-its-point-the-shells.md) | The sidebar a component like any other, its point the shell's | done; changed by [0835](0835-a-title-typed-told-of-its-file-alone.md) |
 | [0426](0426-every-component-sealed.md) | Every component sealed, reaching the app only through hooks | done; changed by [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0523](0523-katex-scoped-as-the-page-is-built.md) |
 | [0427](0427-run-kits-kinds-become-brokers-points.md) | Run-kit's kinds become their brokers' points | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [0585](0585-components-listed-by-what-they-are.md), [0811](0811-cloud-voices-on-an-iphone.md) |
 | [0434](0434-feature-kit-split-by-part-old-majors-served.md) | feature-kit split by part; a point's majors side by side, and old majors served | done; changed by [0808](0808-every-published-contract-held-to-the-last-release.md) |
@@ -900,6 +900,7 @@ and [0586](0586-shapes.md).
 | [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) | A person's feature set otherwise on its page; Settings' explanations behind (?) | done; changed by [0772](0772-your-identity-says-where-it-is-kept.md) |
 | [0669](0669-your-component-settings-set-otherwise.md) | A component's settings for you set otherwise in a workspace or on this device | done |
 | [0808](0808-every-published-contract-held-to-the-last-release.md) | Every published contract held to the last release | done |
+| [0835](0835-a-title-typed-told-of-its-file-alone.md) | A title typed told of its file alone | in progress |
 
 ## The desktop and phone apps
 
@@ -1065,3 +1066,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
+| [0835](0835-a-title-typed-told-of-its-file-alone.md) | A title typed told of its file alone | in progress |

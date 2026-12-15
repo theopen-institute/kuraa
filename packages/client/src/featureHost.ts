@@ -94,9 +94,9 @@ export interface FeatureHostOptions {
   /** What the device may spend now (0389), and being told when it changes; everything, where not given (a test's). */
   budget?(): Budget;
   onBudget?(fn: (budget: Budget) => void): () => void;
-  /** The workspace's files, as the file tree has them (0157), and being told when they change. */
+  /** The workspace's files, as the file tree has them (0157), and being told when they change: of one file edited alone, with it (0835). */
   files?(): NavigationFile[];
-  onFilesChange?(fn: () => void): () => void;
+  onFilesChange?(fn: (file?: NavigationFile) => void): () => void;
   /** The device's other workspaces, open, as a link may import a document of theirs (0415); null where there are none. */
   elsewhere?(): Elsewhere | null;
   moveFile(from: string, to: string): Promise<void>;

@@ -182,7 +182,7 @@ export class SpaceMoves {
         // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
         await this.port.checkOutside(turn, rec);
         if (leads(rec)) {
-          await this.host.flushNow(rec);
+          await this.host.flushNow(turn, rec);
           await this.host.commitNow(turn, rec);
         }
       }

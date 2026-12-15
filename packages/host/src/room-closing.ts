@@ -50,7 +50,7 @@ export class RoomClosing {
       // theirs is then written, and what it has not their page carries to the file's new room.
       let told = false;
       for (let tries = 1; ; tries++) {
-        await this.host.flushNow(rec);
+        await this.host.flushNow(turn, rec);
         await this.host.commitNow(turn, rec);
         // Nothing is waited for between this look and the room's closing.
         if (told || !this.holdsUnwritten(rec)) break;

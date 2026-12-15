@@ -108,7 +108,7 @@ export class RoomLife {
     if (t.flush) clearTimeout(t.flush);
     // A draft's file is made as soon as something is written in it (0097), not after the usual wait from the last edit:
     // the file list has it while the writing goes on.
-    t.flush = setTimeout(() => void this.host.serial(() => this.host.flushNow(rec)).catch((e) => this.host.log(`flush failed: ${e}`)), rec.draft ? 0 : this.host.timings.flushMs);
+    t.flush = setTimeout(() => void this.host.serial((turn) => this.host.flushNow(turn, rec)).catch((e) => this.host.log(`flush failed: ${e}`)), rec.draft ? 0 : this.host.timings.flushMs);
     if (t.commit) clearTimeout(t.commit);
     t.commit = setTimeout(() => void this.host.commitRoom(rec).catch((e) => this.host.log(`commit failed: ${e}`)), this.host.timings.idleCommitMs);
     if (rec.editingSince === null) {
@@ -123,7 +123,7 @@ export class RoomLife {
     // Leaving a file saves it, by the device that leads its session; the room stays open, in its session, a while.
     if (leads(rec)) {
       void this.host.serial(async (turn) => {
-        await this.host.flushNow(rec);
+        await this.host.flushNow(turn, rec);
         await this.host.commitNow(turn, rec);
       }).catch((e) => this.host.log(`saving on leaving failed: ${e}`));
     }
@@ -152,7 +152,7 @@ export class RoomLife {
     void this.host.serial(async (turn) => {
       if (leading) {
         try {
-          await this.host.flushNow(rec);
+          await this.host.flushNow(turn, rec);
           await this.host.commitNow(turn, rec);
         } catch (e) {
           this.host.log(`could not save ${rec.path} on leaving it: ${(e as Error).message}`);
@@ -217,7 +217,7 @@ export class RoomLife {
       // the room looked at again after a while (0136: it was kept for good, never counted among the rooms kept warm).
       if (rec.dirty || rec.uncommitted) {
         try {
-          await this.host.flushNow(rec);
+          await this.host.flushNow(turn, rec);
           await this.host.commitNow(turn, rec);
         } catch {
           // Said, and tried again (saveFailed).

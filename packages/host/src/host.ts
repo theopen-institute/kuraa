@@ -360,7 +360,7 @@ export class Host implements HostPorts, HostServed {
     broadcast: (rec, message) => this.broadcast(rec, message),
     widened: (rec) => this.reads.widened(rec),
     saveBeside: (rec, content) => this.outside.saveBeside(rec, content),
-    applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
+    applyOutside: (turn, rec, text, quiet) => this.outside.applyOutside(turn, rec, text, quiet),
     commits: () => this.commits,
     gitState: () => this.following.gitState,
     onBranch: () => this.following.onBranch,
@@ -451,7 +451,7 @@ export class Host implements HostPorts, HostServed {
     roomHere: (path) => this.desk.opener.roomHere(path),
     roomAt: (branch, path) => this.desk.records.at(branch, path),
     current: (rec) => this.desk.life.current(rec),
-    applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
+    applyOutside: (turn, rec, text, quiet) => this.outside.applyOutside(turn, rec, text, quiet),
     applyDoc: (rec, doc, text) => this.outside.applyDoc(rec, doc, text),
   });
   private readonly files: FileList = new FileList(this, {
@@ -979,7 +979,7 @@ export class Host implements HostPorts, HostServed {
     await this.serial(async (turn) => {
       for (const rec of this.desk.records.values()) {
         try {
-          await this.flushNow(rec);
+          await this.flushNow(turn, rec);
           await this.commitNow(turn, rec);
           // This person's own, from a room another device leads (0082).
           if (!leads(rec)) await this.desk.saving.writeOwn(turn, rec);
@@ -1821,8 +1821,8 @@ export class Host implements HostPorts, HostServed {
    * Serialize the room to its file if the text changed, by the device that leads its session (0077): only onto the
    * branch the room is for, and not while git is in the middle of an operation (saving.ts).
    */
-  flushNow(rec: RoomRecord, at?: GitState): Promise<void> {
-    return this.desk.saving.flushNow(rec, at);
+  flushNow(turn: Turn, rec: RoomRecord, at?: GitState): Promise<void> {
+    return this.desk.saving.flushNow(turn, rec, at);
   }
 
   /**
@@ -1831,10 +1831,10 @@ export class Host implements HostPorts, HostServed {
    * '' the whole workspace's (0768: its folder shown in the Finder).
    */
   async writeOpen(path: string): Promise<void> {
-    await this.serial(async () => {
+    await this.serial(async (turn) => {
       for (const rec of this.desk.records.values()) {
         if (path && rec.path !== path && !rec.path.startsWith(`${path}/`)) continue;
-        await this.flushNow(rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));
+        await this.flushNow(turn, rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));
       }
     });
   }
@@ -2145,7 +2145,7 @@ export class Host implements HostPorts, HostServed {
     // Written and committed (where this device leads the room), so the commit it is rendered from holds it (0081).
     if (rec) {
       await this.serial(async (turn) => {
-        await this.flushNow(rec);
+        await this.flushNow(turn, rec);
         await this.commitNow(turn, rec);
       });
     }

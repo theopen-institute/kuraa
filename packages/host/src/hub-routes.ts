@@ -17,7 +17,7 @@ import { HttpError } from './base/errors.js';
 import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
-import { HUB_WORKSPACES, type CoreRoute } from '@kuraa-writer/core-routes';
+import { HUB_PEOPLE, HUB_WORKSPACES, type CoreRoute } from '@kuraa-writer/core-routes';
 import { dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, sendError, SENT, serve, tokenOf, withStatus, type Asked, type CoreAnswer, type RouteIn, type ServedIn } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
@@ -201,13 +201,13 @@ function check(gate: Gate, own: HubOwn): void {
 const NOT_KEPT = 'Your settings are not kept by this host';
 
 /** The people on this device (0402), or null, said so: a host of one person's. */
-function peopleOr404({ hub, res }: HubContext): NonNullable<HubOptions['people']> | null {
+function peopleOr404({ hub, res }: Pick<HubContext, 'hub' | 'res'>): NonNullable<HubOptions['people']> | null {
   if (!hub.o.people) send(res, 404, { error: 'This host is one person’s' });
   return hub.o.people ?? null;
 }
 
 /** Your settings' keeper, with your settings in it, or null, said so. */
-async function youOr404({ own, res }: HubContext): Promise<YouKeeper | null> {
+async function youOr404({ own, res }: Pick<HubContext, 'own' | 'res'>): Promise<YouKeeper | null> {
   const you = own.you();
   if (!you || !(await you.read())) {
     send(res, 404, { error: NOT_KEPT });
@@ -217,7 +217,7 @@ async function youOr404({ own, res }: HubContext): Promise<YouKeeper | null> {
 }
 
 /** Your servers, or null, said so. */
-function serversOr404({ own, res }: HubContext): YourServers | null {
+function serversOr404({ own, res }: Pick<HubContext, 'own' | 'res'>): YourServers | null {
   const servers = own.servers();
   if (!servers) send(res, 404, { error: NOT_KEPT });
   return servers;
@@ -227,124 +227,130 @@ function serversOr404({ own, res }: HubContext): YourServers | null {
 const peopleRoutes: HubRoute[] = [
   // The list asked where there is none to give (a page not the owner's, a server's; a host of one person's): no one
   // (null), not a refusal, as every page asks it as it opens and a refusal is an error in its console each time.
-  route('GET', '/hub/api/people', 'token', async ({ hub, res }) => {
+  served(HUB_PEOPLE.list, 'token', async ({ hub }) => {
     const people = hub.owner ? hub.o.people : undefined;
-    if (!people) return send(res, 200, null);
-    return send(res, 200, { signedIn: people.folder, people: await people.list(), outOfSight: people.outOfSight === true, ...(people.alongside ? { alongside: true } : {}), ...(people.show ? { windows: true } : {}), ...(people.pageOf ? { switches: true } : {}) });
+    if (!people) return null;
+    return { signedIn: people.folder, people: await people.list(), outOfSight: people.outOfSight === true, ...(people.alongside ? { alongside: true } : {}), ...(people.show ? { windows: true } : {}), ...(people.pageOf ? { switches: true } : {}) };
   }),
   // The page of someone signed in (0479, step 6), for a phone's one window to show: the window's person's, no folder given.
-  route('GET', '/hub/api/people/page', 'owner', async (c) => {
+  served(HUB_PEOPLE.page, 'owner', async (c) => {
     const people = peopleOr404(c);
-    if (!people) return;
+    if (!people) return SENT;
     const folder = c.q.get('folder') ?? undefined;
     const page = people.pageOf ? await people.pageOf(folder) : null;
-    return page ? send(c.res, 200, page) : send(c.res, 404, { error: 'No one by that folder is signed in on this device' });
+    return page ?? refused(c.res, 404, 'No one by that folder is signed in on this device');
   }),
   // Someone new signed in beside the others (0479, step 5): their hub's welcome makes them, in a window of theirs.
-  route('POST', '/hub/api/people/new', 'owner', async (c) => {
+  served(HUB_PEOPLE.signInNew, 'owner', async (c) => {
     const people = peopleOr404(c);
-    if (!people) return;
-    if (!people.signInNew) return send(c.res, 404, { error: 'Not found' });
+    if (!people) return SENT;
+    if (!people.signInNew) return refused(c.res, 404, 'Not found');
     const started = await people.signInNew().catch((e: Error) => {
       throw new HttpError(400, e.message);
     });
-    return send(c.res, 201, started);
+    return withStatus(201, started);
   }),
   // The window of someone signed in here brought forward (0479, step 5), where the app has a window for each.
-  route('POST', '/hub/api/people/show', 'owner', async (c) => {
+  served(HUB_PEOPLE.show, 'owner', async (c) => {
     const people = peopleOr404(c);
-    if (!people) return;
-    const { folder } = await readChecked(c.req, z.object({ folder: z.string() }, { error: 'Whose window to show (folder)' }));
-    if (!people.show) return send(c.res, 404, { error: 'This app has one window' });
-    if (!(await people.list()).some((p) => p.folder === folder && p.signedIn)) return send(c.res, 404, { error: 'No one by that folder is signed in on this device' });
+    if (!people) return SENT;
+    const { folder } = await c.body(z.object({ folder: z.string() }, { error: 'Whose window to show (folder)' }));
+    if (!people.show) return refused(c.res, 404, 'This app has one window');
+    if (!(await people.list()).some((p) => p.folder === folder && p.signedIn)) return refused(c.res, 404, 'No one by that folder is signed in on this device');
     people.show(folder);
-    return send(c.res, 200, { ok: true });
+    return { ok: true as const };
   }),
   // Someone kept here signed in beside the others (0479): their hub's address and access code, for a window of theirs.
-  route('POST', '/hub/api/people/also', 'owner', async (c) => {
+  served(HUB_PEOPLE.signInAlso, 'owner', async (c) => {
     const people = peopleOr404(c);
-    if (!people) return;
-    const { folder } = await readChecked(c.req, z.object({ folder: z.string() }, { error: 'Whose folder to sign in beside the others (folder)' }));
-    if (!people.signInAlso) return send(c.res, 404, { error: 'Not found' });
+    if (!people) return SENT;
+    const { folder } = await c.body(z.object({ folder: z.string() }, { error: 'Whose folder to sign in beside the others (folder)' }));
+    if (!people.signInAlso) return refused(c.res, 404, 'Not found');
     const started = await people.signInAlso(folder).catch((e: Error) => {
       throw new HttpError(400, e.message);
     });
-    return send(c.res, 201, started);
+    return withStatus(201, started);
   }),
   // Whose a link, a search result or a notification is (0479): this window's person's, or someone else's signed in.
-  route('GET', '/hub/api/people/whose', 'owner', async (c) => {
+  served(HUB_PEOPLE.whose, 'owner', async (c) => {
     const people = peopleOr404(c);
-    if (!people) return;
+    if (!people) return SENT;
     const workspace = c.q.get('workspace') || undefined;
     const person = c.q.get('person') || undefined;
     const whose = people.whose ? await people.whose({ ...(workspace ? { workspace } : {}), ...(person ? { person } : {}) }) : 'mine';
-    return whose === null ? send(c.res, 404, { error: 'No one signed in on this device has it' }) : send(c.res, 200, whose === 'mine' ? { mine: true } : whose);
+    return whose === null ? refused(c.res, 404, 'No one signed in on this device has it') : whose === 'mine' ? { mine: true as const } : whose;
   }),
   // What deleting your keys as you sign out would cost (step 3): for the warning to say it.
-  route('GET', '/hub/api/people/keys', 'owner', async (c) => {
-    if (!peopleOr404(c)) return;
-    return send(c.res, 200, await c.parts.person.keysHere());
+  served(HUB_PEOPLE.keys, 'owner', async (c) => {
+    if (!peopleOr404(c)) return SENT;
+    return c.parts.person.keysHere();
   }),
   // Your recovery key, to save before your keys go with it (0066's, here with no workspace open).
-  route('GET', '/hub/api/people/recovery', 'owner', async (c) => {
-    if (!peopleOr404(c)) return;
+  served(HUB_PEOPLE.recovery, 'owner', async (c) => {
+    if (!peopleOr404(c)) return SENT;
     const line = await c.own.keys().recoveryLine();
-    return line ? send(c.res, 200, { line }) : send(c.res, 404, { error: 'Your recovery key is not on this device' });
+    return line ? { line } : refused(c.res, 404, 'Your recovery key is not on this device');
   }),
-  route('POST', '/hub/api/people/recovery/saved', 'owner', async (c) => {
-    if (!peopleOr404(c)) return;
+  served(HUB_PEOPLE.recoverySaved, 'owner', async (c) => {
+    if (!peopleOr404(c)) return SENT;
     await c.own.keys().recoverySaved().catch((e: Error) => {
       throw new HttpError(400, e.message);
     });
-    return send(c.res, 200, await c.parts.person.keysHere());
+    return c.parts.person.keysHere();
   }),
   // Signing in again with a recovery key where your keys were deleted (0402, 0753): the keys to keep shown first, as at
   // every door that recovers (preview), then kept as chosen (`keep`, `undo`), else those suggested.
-  route('POST', '/hub/api/people/sign-in/preview', 'owner', async (c) => {
-    if (!peopleOr404(c)) return;
-    const { line } = await readChecked(c.req, z.object({ line: z.string().trim().min(1) }, { error: 'Your recovery key (line)' }));
-    return send(c.res, 200, await c.parts.person.signInPreview(line));
+  served(HUB_PEOPLE.signInPreview, 'owner', async (c) => {
+    if (!peopleOr404(c)) return SENT;
+    const { line } = await c.body(z.object({ line: z.string().trim().min(1) }, { error: 'Your recovery key (line)' }));
+    return c.parts.person.signInPreview(line);
   }),
-  route('POST', '/hub/api/people/sign-in', 'owner', async (c) => {
-    if (!peopleOr404(c)) return;
+  served(HUB_PEOPLE.signIn, 'owner', async (c) => {
+    if (!peopleOr404(c)) return SENT;
     const key = z.string().regex(/^[0-9a-f]{64}$/);
-    const { line, keep, undo } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), keep: z.array(key).optional(), undo: z.array(key).optional() }, { error: 'Your recovery key (line), and the keys to keep as yours (keep, undo)' }));
-    return send(c.res, 200, await c.parts.person.signInAgain(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }));
+    const { line, keep, undo } = await c.body(z.object({ line: z.string().trim().min(1), keep: z.array(key).optional(), undo: z.array(key).optional() }, { error: 'Your recovery key (line), and the keys to keep as yours (keep, undo)' }));
+    return c.parts.person.signInAgain(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) });
   }),
   // "I have my recovery key" on the welcome (0806, step 3): your servers found at the meeting point, or the one at the
   // address given, and what they hold of yours, with the keys to keep as every recovery shows them; then recovered with
   // what they gave, your workspaces offered to copy from them.
-  route('POST', '/hub/api/recover/find', 'owner', async (c) => {
-    const { line, address } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), address: z.string().trim().max(8000).optional() }, { error: 'Your recovery key (line), and where to look, if you know: one of your servers’ address, or a link to one of your workspaces (address)' }));
-    return send(c.res, 200, await c.parts.person.findByRecoveryKey(line, address || undefined));
+  served(HUB_PEOPLE.find, 'owner', async (c) => {
+    const { line, address } = await c.body(z.object({ line: z.string().trim().min(1), address: z.string().trim().max(8000).optional() }, { error: 'Your recovery key (line), and where to look, if you know: one of your servers’ address, or a link to one of your workspaces (address)' }));
+    return c.parts.person.findByRecoveryKey(line, address || undefined);
   }),
-  route('POST', '/hub/api/recover', 'owner', async (c) => {
+  served(HUB_PEOPLE.recover, 'owner', async (c) => {
     const key = z.string().regex(/^[0-9a-f]{64}$/);
-    const { line, keep, undo } = await readChecked(c.req, z.object({ line: z.string().trim().min(1), keep: z.array(key).optional(), undo: z.array(key).optional() }, { error: 'Your recovery key (line), and the keys to keep as yours (keep, undo)' }));
-    return send(c.res, 200, await c.parts.person.recoverFound(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) }));
+    const { line, keep, undo } = await c.body(z.object({ line: z.string().trim().min(1), keep: z.array(key).optional(), undo: z.array(key).optional() }, { error: 'Your recovery key (line), and the keys to keep as yours (keep, undo)' }));
+    return c.parts.person.recoverFound(line, { ...(keep ? { keep } : {}), ...(undo ? { undo } : {}) });
   }),
-  route('POST', '/hub/api/people/forget', 'owner', async (c) => {
+  served(HUB_PEOPLE.forget, 'owner', async (c) => {
     const people = peopleOr404(c);
-    if (!people) return;
-    const f = await readChecked(c.req, z.object({ folder: z.string(), force: z.boolean().optional() }, { error: 'Whose folder to forget (folder)' }));
+    if (!people) return SENT;
+    const f = await c.body(z.object({ folder: z.string(), force: z.boolean().optional() }, { error: 'Whose folder to forget (folder)' }));
     const only = await people.forget(f.folder, { force: f.force === true }).catch((e: Error) => {
       throw new HttpError(400, e.message);
     });
-    if (only) return send(c.res, 409, { error: 'Some of their workspaces have work no other device has yet', ...only });
-    return send(c.res, 200, { people: await people.list() });
+    if (only) {
+      send(c.res, 409, { error: 'Some of their workspaces have work no other device has yet', ...only });
+      return SENT;
+    }
+    return { people: await people.list() };
   }),
-  route('POST', '/hub/api/people/switch', 'owner', async (c) => {
-    const { parts, own, req, res } = c;
+  served(HUB_PEOPLE.switch, 'owner', async (c) => {
+    const { parts, own, res } = c;
     const people = peopleOr404(c);
-    if (!people) return;
-    const b = await readChecked(req, z.object({ folder: z.string().nullable(), remove: z.boolean().optional(), force: z.boolean().optional(), deleteKeys: z.boolean().optional(), succeed: z.boolean().optional() }, { error: 'Whose folder to switch to (folder), or null to sign out; whether to remove your workspaces (remove) and your keys (deleteKeys) from this device; or (succeed) to make a new identity in your place, all kept' }));
-    if (b.succeed && (b.folder !== null || b.remove || b.deleteKeys)) return send(res, 400, { error: 'A new identity in your place is made as you sign out, keeping everything of yours here' });
+    if (!people) return SENT;
+    const b = await c.body(z.object({ folder: z.string().nullable(), remove: z.boolean().optional(), force: z.boolean().optional(), deleteKeys: z.boolean().optional(), succeed: z.boolean().optional() }, { error: 'Whose folder to switch to (folder), or null to sign out; whether to remove your workspaces (remove) and your keys (deleteKeys) from this device; or (succeed) to make a new identity in your place, all kept' }));
+    if (b.succeed && (b.folder !== null || b.remove || b.deleteKeys)) return refused(res, 400, 'A new identity in your place is made as you sign out, keeping everything of yours here');
     const folder = b.folder;
-    if (folder !== null && !(await people.list()).some((p) => p.folder === folder)) return send(res, 404, { error: 'No one by that folder is kept on this device' });
+    if (folder !== null && !(await people.list()).some((p) => p.folder === folder)) return refused(res, 404, 'No one by that folder is kept on this device');
     // Your workspaces removed as you go only once their work is held elsewhere, unless you say so again (force).
     if (b.remove && !b.force) {
       const only = await parts.nodes.onlyHere();
-      if (only.length) return send(res, 409, { error: 'Some of your workspaces have work no other device has yet', onlyHere: only });
+      if (only.length) {
+        send(res, 409, { error: 'Some of your workspaces have work no other device has yet', onlyHere: only });
+        return SENT;
+      }
     }
     // Your keys deleted: this device's key revoked by your identity first, as you ask, your presence asked where the key
     // store keeps it (0578); declined, nothing is done.
@@ -353,7 +359,7 @@ const peopleRoutes: HubRoute[] = [
     const revocation = holder?.inStore && ownKey ? await identityAct('sign out and delete your keys from this device', () => own.keys().ownRevocation(), { t: 'remove', name: 'this device', key: ownKey }) : null;
     // Answered first: the switch closes this hub, and the page waits for the next and loads again.
     res.once('finish', () => void people.switchTo(folder, { remove: b.remove === true, deleteKeys: b.deleteKeys === true, ...(revocation ? { revocation } : {}), ...(b.succeed ? { succeed: true } : {}) }).catch((e: Error) => own.log(`could not switch: ${e.message}`)));
-    return send(res, 202, { ok: true });
+    return withStatus(202, { ok: true as const });
   }),
   // Anything else of theirs: the owner's still, and no route (said once it is known there are people here).
   route('GET', /^\/hub\/api\/people/, 'owner', (c) => void (peopleOr404(c) && send(c.res, 404, { error: 'Not found' }))),

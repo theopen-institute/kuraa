@@ -9,6 +9,7 @@ import { body } from './input.js';
 import { hostPerson, keysDo, personChanged, personKeys } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
 import { keepSealKey } from './sealing.js';
+import type { Offered } from './pairings.js';
 
 const route = (method: Route['method'], path: Route['path'], handle: Route<PersonHere>['handle']): Route<PersonHere> => ({ method, path, handle });
 
@@ -18,13 +19,6 @@ const route = (method: Route['method'], path: Route['path'], handle: Route<Perso
 const pairing = () => import('./peers/pairing.js');
 /** The DHT bootstrap servers this host's devices use (none: the public network), for the process's one DHT node. */
 export const bootstrapOf = (host: Pick<PersonHere, 'options'>) => (typeof host.options.peers === 'object' ? host.options.peers.bootstrap : undefined) ?? host.options.invites?.peers?.bootstrap;
-
-/**
- * A device's request, opened by the words typed here, waiting for its person to say it is theirs (0473 W4), by id: what
- * it is called is said to them first, and nothing is signed for it before. Its answer, and what follows it.
- */
-interface Asking { answer: (yes: boolean) => void; result: Promise<Record<string, unknown>> }
-export const askings = new Map<string, Asking>();
 
 /**
  * Redeem `typed`, a request of `kind`, as far as its person's answer (0473 W4): what asks is sent now (202: `asking`,
@@ -57,7 +51,7 @@ export async function askByWords<R extends { signing: string; name: string }>(ho
       late.unref?.();
       const how = await answered;
       clearTimeout(late);
-      askings.delete(id);
+      host.person.pairings.askings.delete(id);
       if (how === 'late') throw new HttpError(408, 'Not answered in time: show the words again on the other device, and type them here');
       if (how === 'no') throw new HttpError(409, 'Not added: nothing was signed for it');
       return o.reply(r);
@@ -72,15 +66,13 @@ export async function askByWords<R extends { signing: string; name: string }>(ho
   result.catch(() => undefined);
   const r = await Promise.race([asked, result.then(() => null)]);
   if (!r) throw new HttpError(400, wrongPlace(kind === 'device' ? 'move' : 'device', kind));
-  askings.set(id, { answer: (yes) => answer(yes ? 'yes' : 'no'), result });
+  host.person.pairings.askings.set(id, { answer: (yes) => answer(yes ? 'yes' : 'no'), result });
   // Kept no longer than the other device waits for it.
-  setTimeout(() => askings.delete(id), ASK_MS + 10_000).unref?.();
+  setTimeout(() => host.person.pairings.askings.delete(id), ASK_MS + 10_000).unref?.();
   send(res, 202, { asking: id, name: r.name, key: r.signing });
 }
 
-interface Offered { offer: import('./peers/pairing.js').PairOffer; state: 'waiting' | import('./peers/pairing.js').OfferEnd; at: number }
-/** Offers standing or just ended, by id: ended ones kept a while for the app to hear how. */
-const offers = new Map<string, Offered>();
+/** How long an offer that ended is kept for the app to hear how (Pairings.offers). */
 const OFFER_KEPT_MS = 15 * 60_000;
 /** How long making an offer may take before it is given up (0748): announced on the network, from scratch on a computer new to it. */
 const OFFER_READY_MS = 60_000;
@@ -162,6 +154,7 @@ export const pairingRoutes: Route<PersonHere>[] = [
       if (!line?.startsWith('kuraa-invite:')) throw new HttpError(400, 'The invite link to show as a code (kuraa-invite:…)');
       shown = line;
     }
+    const offers = host.person.pairings.offers;
     const now = Date.now();
     for (const [id, o] of offers) if (o.state !== 'waiting' && now - o.at > OFFER_KEPT_MS) offers.delete(id);
     const { OFFER_MS, offerPairing } = await pairing();
@@ -185,13 +178,13 @@ export const pairingRoutes: Route<PersonHere>[] = [
     void offer.done.then((end) => Object.assign(entry, { state: end, at: Date.now() }));
     send(res, 201, { id, code: offer.code, expires: now + OFFER_MS });
   }),
-  route('GET', /^\/api\/pair\/([A-Za-z0-9_-]{22})$/, async ({ res, params }) => {
-    const o = offers.get(params[0]!);
+  route('GET', /^\/api\/pair\/([A-Za-z0-9_-]{22})$/, async ({ host, res, params }) => {
+    const o = host.person.pairings.offers.get(params[0]!);
     if (!o) throw new HttpError(404, 'No such code here');
     send(res, 200, { state: o.state });
   }),
-  route('DELETE', /^\/api\/pair\/([A-Za-z0-9_-]{22})$/, async ({ res, params }) => {
-    await offers.get(params[0]!)?.offer.cancel();
+  route('DELETE', /^\/api\/pair\/([A-Za-z0-9_-]{22})$/, async ({ host, res, params }) => {
+    await host.person.pairings.offers.get(params[0]!)?.offer.cancel();
     send(res, 200, { ok: true });
   }),
 ];

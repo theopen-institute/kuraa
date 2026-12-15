@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-271 not decided and 390 left for later, in 303 records.
+272 not decided and 391 left for later, in 304 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 85
+- [Sync, history and backups](#sync-history-and-backups): 87
 - [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1468,6 +1468,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0807-edits-signed-by-their-device-and-what-links-hold.md#not-decided)):
 
 - A device joining lets more links wait to be let in than `MAX_UNACCEPTED` (node.ts skips the count while joining), each now bounded: a bound on how many is the open question.
+
+### [0809](0809-edits-kept-on-the-disk-as-they-come.md) Edits kept on the disk as they come
+
+*Later* ([Later](0809-edits-kept-on-the-disk-as-they-come.md#later)):
+
+- Edits kept for a file that is not opened again (renamed or deleted outside the app while the host was stopped, its branch gone): written beside where it was as the host starts, as `keepBeside` does for a room whose…
+
+*Not decided* ([Not decided](0809-edits-kept-on-the-disk-as-they-come.md#not-decided)):
+
+- Whether the page should also keep its copy of an edit until the host says it is written (a `flushed` naming how far the room's edits go), as well as the host's journal: the page cannot tell a room its host writes…
 
 ## Identity, keys and permissions
 

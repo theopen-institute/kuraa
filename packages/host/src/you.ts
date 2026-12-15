@@ -268,6 +268,19 @@ function kept(v: unknown): Kept | undefined {
   return out;
 }
 
+/**
+ * Whether the file's text can be read as your settings: none, or a JSON object. One that cannot is never written over
+ * (0809): what it held is in git's history, and a write from nothing would take every setting from every computer.
+ */
+export function youReadable(textOf: string): boolean {
+  if (!textOf.trim()) return true;
+  try {
+    return isObject(JSON.parse(textOf));
+  } catch {
+    return false;
+  }
+}
+
 /** The file's text as its entries; what is not JSON, or not an object, is none. */
 function entries(textOf: string): Record<string, Kept> {
   let v: unknown;

@@ -185,7 +185,7 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
 
 - R2: `flushNow`, `commitPaths`, `commitIntoSpace` and what hangs below them given a `Turn` (about 80 callers), so that
   `assertInTurn` can go.
-- R4: web.ts's `api()` and `account()` as route tables, like the rest (`dispatch`).
+- R4: web.ts's `api()` and `account()` as route tables, like the rest (`dispatch`). *Done (worktree-web-tables).*
 - R5: a title typed telling only the navigation view it changes, not the whole file list (a change to the page kit's
   contract).
 - R6: `HubOptions` split by kind (the app's, the server's, a server device's).

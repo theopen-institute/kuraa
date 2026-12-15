@@ -157,7 +157,7 @@ export async function start(dir: string, extra: { types?: FormatType[]; person?:
 }
 
 /** A host's device's swarm: none while it looks for no one (out of its workspace, 0138). */
-export const swarmOf = (h: RunningHost) => (h.host.peers!.node as unknown as { swarm: unknown }).swarm;
+export const swarmOf = (h: RunningHost) => (h.host.peers!.node as unknown as { transport: { swarm: unknown } }).transport.swarm;
 
 /** An invite link for one person, made on a host's device. */
 export const inviteFrom = (h: RunningHost) => h.host.peers!.inviteLink({ hours: 24, once: true });

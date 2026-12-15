@@ -43,7 +43,7 @@ describe('finding each other, and what it costs (0050)', () => {
     const b = await start(dirB, { bootstrap: nowhere });
     const online = async (h: RunningHost) => (await h.host.peers!.status()).devices.some((d) => d.online);
     await until(async () => (await online(a)) && (await online(b)), 15_000, 'both online');
-    const local = () => (b.host.peers!.node as unknown as { local: { tcp: unknown; lan: unknown } }).local;
+    const local = () => (b.host.peers!.node as unknown as { transport: { local: { tcp: unknown; lan: unknown } } }).transport.local;
     expect(local().tcp).not.toBeNull();
     expect(local().lan).not.toBeNull();
 
@@ -70,7 +70,7 @@ describe('finding each other, and what it costs (0050)', () => {
     const secret = git(dirA, 'config', 'kuraa.secret');
     expect(l.workspace).not.toHaveProperty('secret');
     expect(Buffer.from(link.slice('kuraa-invite:'.length), 'base64url').toString()).not.toContain(secret);
-    const on = () => [...(a.host.peers!.node as unknown as { discoveries: Map<string, unknown> }).discoveries.keys()];
+    const on = () => [...(a.host.peers!.node as unknown as { transport: { discoveries: Map<string, unknown> } }).transport.discoveries.keys()];
     expect(on()).toContain(l.topic);
     // The device joining gets the secret from the device that lets it in.
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
@@ -105,7 +105,7 @@ describe('finding each other, and what it costs (0050)', () => {
     expect(git(dirC, 'config', 'kuraa.secret')).toBe(old);
     expect(readFileSync(join(dirC, '.git', 'kuraa', 'records.json'), 'utf8')).not.toContain(now);
     // And Bo's device finds Ada's by the new secret's topics.
-    const topics = (h: RunningHost) => [...(h.host.peers!.node as unknown as { discoveries: Map<string, { client: boolean }> }).discoveries].filter(([, t]) => t.client).map(([k]) => k).sort();
+    const topics = (h: RunningHost) => [...(h.host.peers!.node as unknown as { transport: { discoveries: Map<string, { client: boolean }> } }).transport.discoveries].filter(([, t]) => t.client).map(([k]) => k).sort();
     await until(() => topics(b).join() === topics(a).join(), 5000, 'Bo’s device on the new topics');
     expect(topics(a)).toEqual(topicsFor(now).map((t) => t.toString('hex')).sort());
   });

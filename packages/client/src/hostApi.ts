@@ -18,6 +18,12 @@ export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly body?: unknown) { super(message); }
 }
 
+/** What an area of a hub's API (hubServers.ts and the others HubApi is made of) asks the hub by: HubApi's own requests. */
+export interface HubAsk {
+  json<T>(path: string, init?: RequestInit): Promise<T>;
+  req(path: string, init?: RequestInit): Promise<Response>;
+}
+
 export class HostApi {
   /** `onGone`: told as the hub answers that this workspace is not one of its (any longer), so its list is read again. */
   constructor(readonly baseUrl: string, protected readonly token: string, private readonly onGone?: () => void) {}

@@ -38,7 +38,7 @@ function why(w: ServerWorkspace): string {
 
 async function load(): Promise<void> {
   try {
-    list.value = await props.hub.workspacesForServer(props.server.key);
+    list.value = await props.hub.servers.workspacesForServer(props.server.key);
   } catch (e) {
     error.value = e;
   }
@@ -62,7 +62,7 @@ async function add(): Promise<void> {
   for (const w of these) {
     now.value = w.name;
     try {
-      await props.hub.giveToYourServer(props.server.key, w.id);
+      await props.hub.servers.giveToYourServer(props.server.key, w.id);
       added.value = new Set([...added.value, w.id]);
       n++;
     } catch (e) {

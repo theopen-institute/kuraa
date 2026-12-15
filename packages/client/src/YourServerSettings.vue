@@ -92,7 +92,7 @@ function saveForPeople() {
   const c = forPeopleChange.value;
   if (typeof c === 'string') return;
   void act(async () => {
-    fillForPeople(await props.hub.setYourServerForPeople(props.server.key, c));
+    fillForPeople(await props.hub.servers.setYourServerForPeople(props.server.key, c));
     return T.forPeopleSaved;
   }, 'forPeople');
 }
@@ -154,14 +154,14 @@ function fill(s: YourServerSettings) {
 onMounted(async () => {
   busy.value = true;
   try {
-    const [s, a] = await Promise.all([props.hub.yourServerSettings(props.server.key), props.hub.yourServerAbout(props.server.key)]);
+    const [s, a] = await Promise.all([props.hub.servers.yourServerSettings(props.server.key), props.hub.servers.yourServerAbout(props.server.key)]);
     fill(s);
     about.value = a;
     // Asked after: the request limit is per address.
-    accounts.value = s.web ? await props.hub.yourServerAccounts(props.server.key) : null;
-    given.value = accounts.value?.on ? await props.hub.yourServerGiven(props.server.key) : null;
+    accounts.value = s.web ? await props.hub.servers.yourServerAccounts(props.server.key) : null;
+    given.value = accounts.value?.on ? await props.hub.servers.yourServerGiven(props.server.key) : null;
     // What it sets for them (0699), with the components for you this app has.
-    const f = accounts.value?.on ? await props.hub.yourServerForPeople(props.server.key) : null;
+    const f = accounts.value?.on ? await props.hub.servers.yourServerForPeople(props.server.key) : null;
     if (f) {
       personComponents.value = ((await props.hub.scopedFeatures().catch(() => null)) ?? []).filter((x) => x.scope === 'person' && !x.listedWith).sort((a, b) => a.label.localeCompare(b.label));
       fillForPeople(f);
@@ -232,7 +232,7 @@ async function act(fn: () => Promise<string | void>, part: Part = 'settings') {
 function save() {
   if (!dirty.value) return;
   void act(async () => {
-    fill(await props.hub.setYourServerSettings(props.server.key, change.value));
+    fill(await props.hub.servers.setYourServerSettings(props.server.key, change.value));
     return T.saved;
   });
 }
@@ -247,7 +247,7 @@ function testMail() {
   const to = testTo.value.trim();
   if (!to) return;
   void act(async () => {
-    await props.hub.yourServerTestMail(props.server.key, to);
+    await props.hub.servers.yourServerTestMail(props.server.key, to);
     return T.testSent(to);
   });
 }
@@ -279,19 +279,19 @@ async function restart() {
   busy.value = true;
   restarting.value = true;
   try {
-    await props.hub.restartYourServer(props.server.key);
+    await props.hub.servers.restartYourServer(props.server.key);
     emit('restarted', name);
     // Back once it says it started since: it answers for a moment before it stops, as it was.
     const until = Date.now() + BACK_WITHIN_MS;
     while (Date.now() < until) {
       await new Promise((r) => setTimeout(r, ASK_EVERY_MS));
       if (gone) return;
-      const a = await props.hub.yourServerAbout(props.server.key).catch(() => null);
+      const a = await props.hub.servers.yourServerAbout(props.server.key).catch(() => null);
       if (!a || a.started === startedBefore) continue;
       about.value = a;
-      const s = await props.hub.yourServerSettings(props.server.key).catch(() => null);
+      const s = await props.hub.servers.yourServerSettings(props.server.key).catch(() => null);
       if (s) fill(s);
-      if (s?.web) accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
+      if (s?.web) accounts.value = await props.hub.servers.yourServerAccounts(props.server.key).catch(() => accounts.value);
       restartSaid.value = T.restarted(props.server.name);
       return;
     }
@@ -307,8 +307,8 @@ async function restart() {
 async function leave(w: YourServerAbout['workspaces'][number]) {
   if (!(await askConfirm(T.leaveAsk(w.name, props.server.name), T.leave.replace(/…$/, ''), true))) return;
   void act(async () => {
-    await props.hub.yourServerLeave(props.server.key, w.id);
-    about.value = await props.hub.yourServerAbout(props.server.key).catch(() => about.value);
+    await props.hub.servers.yourServerLeave(props.server.key, w.id);
+    about.value = await props.hub.servers.yourServerAbout(props.server.key).catch(() => about.value);
     return T.left(w.name);
   }, 'standing');
 }
@@ -318,9 +318,9 @@ function invite() {
   const email = newEmail.value.trim();
   if (!email) return;
   void act(async () => {
-    const i = await props.hub.inviteToYourServer(props.server.key, email, newName.value.trim(), newBrings.value);
-    accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
-    if (newBrings.value.length) given.value = await props.hub.yourServerGiven(props.server.key).catch(() => given.value);
+    const i = await props.hub.servers.inviteToYourServer(props.server.key, email, newName.value.trim(), newBrings.value);
+    accounts.value = await props.hub.servers.yourServerAccounts(props.server.key).catch(() => accounts.value);
+    if (newBrings.value.length) given.value = await props.hub.servers.yourServerGiven(props.server.key).catch(() => given.value);
     newEmail.value = '';
     newName.value = '';
     newBrings.value = [];
@@ -331,8 +331,8 @@ function invite() {
 
 function invitation(i: YourServerInvitation, act_: 'resend' | 'cancel') {
   void act(async () => {
-    await props.hub.yourServerInvitation(props.server.key, i.email, act_);
-    accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
+    await props.hub.servers.yourServerInvitation(props.server.key, i.email, act_);
+    accounts.value = await props.hub.servers.yourServerAccounts(props.server.key).catch(() => accounts.value);
     return act_ === 'resend' ? T.invited(i.email) : T.inviteCancelled(i.email);
   }, 'people');
 }
@@ -358,7 +358,7 @@ function give() {
   const domains = listOf(giveDomains.value);
   const emails = listOf(giveEmails.value);
   void act(async () => {
-    given.value = await props.hub.giveFromYourServer(props.server.key, w.id, { domains, emails, kept: giveKept.value });
+    given.value = await props.hub.servers.giveFromYourServer(props.server.key, w.id, { domains, emails, kept: giveKept.value });
     giving.value = false;
     return T.givenSaid(w.name);
   }, 'given');
@@ -367,7 +367,7 @@ function give() {
 async function ungive(g: YourServerGiven) {
   if (!(await askConfirm(T.ungiveAsk(g.name, props.server.name), T.ungive.replace(/…$/, ''), true))) return;
   void act(async () => {
-    given.value = await props.hub.ungiveFromYourServer(props.server.key, g.workspace);
+    given.value = await props.hub.servers.ungiveFromYourServer(props.server.key, g.workspace);
     return T.ungivenSaid(g.name);
   }, 'given');
 }

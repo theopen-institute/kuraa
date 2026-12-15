@@ -132,7 +132,7 @@ export interface GossipContext {
   helloFor(link: PeerLink, same: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string }): Promise<ControlMessage>;
   /** The members changed (NodeEvents.members). */
   members(): void;
-  /** A device said it holds the records this one holds (0670: node.ts, confirmHeld). */
+  /** A device said it holds the records this one holds (0670: nodeMembership.ts, confirmHeld). */
   sameRecords(link: PeerLink): Promise<void>;
 }
 

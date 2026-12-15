@@ -130,7 +130,7 @@ describe('a device that let this one in, held back (0670)', () => {
     const setHeldBack = vi.fn(async () => undefined);
     // Its rooms told of the device let go of, so they send it what they hold (0670: peers.ts, rooms.connected).
     const heldIn = vi.fn();
-    // And said its space keys and pack logs, held from it meanwhile (0778: node.ts, sayKeys).
+    // And said its space keys and pack logs, held from it meanwhile (0778: nodeHistory.ts, sayKeys).
     const sayKeys = vi.fn();
     const welcomer = { key: WELCOMER, accepted: true, closed: false };
     const links = new Map([[WELCOMER, welcomer]]);

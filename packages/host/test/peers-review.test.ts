@@ -829,7 +829,7 @@ describe('a device its own person removed comes back (0433)', () => {
     expect([...(await id.mayComeBack())]).toEqual([hex(phone.device)]);
 
     // The tablet and the laptop showing a new key: still out, and nothing they sign counts (a node turns them away
-    // before their proof, too: node.ts, refuse). Their records of who people are may be kept, as a stranger's are
+    // before their proof, too: nodeMembership.ts, refuse). Their records of who people are may be kept, as a stranger's are
     // (0801: refused from a removed device alone, devices came to different people); what keeps them out is that
     // the new key's vouch is made by a device out, not that it is refused.
     for (const [d, who, name] of [[tablet, ada, 'Tablet'], [laptop, bo, 'Laptop']] as const) {

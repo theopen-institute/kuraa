@@ -17,16 +17,29 @@ export interface RoomTimers {
   own?: NodeJS.Timeout;
 }
 
-/** What a new room is made from (newRecord): its file as read, and whether it holds edits kept from before (dirty). */
-export type RecordInit = Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'baseCommit' | 'previous' | 'lastHash' | 'state'> & { dirty?: boolean };
+/**
+ * What a new room is made from (newRecord): its file as read, and what it keeps from before the host last stopped (its
+ * edits, dirty; whether its file changed meanwhile; its companions), or that it is a draft.
+ */
+export type RecordInit = Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'baseCommit' | 'previous' | 'lastHash' | 'state'> & {
+  dirty?: boolean;
+  needsOutsideCheck?: boolean;
+  keptCompanions?: Record<string, string | null> | null;
+  draft?: boolean;
+};
 
 /**
  * A room as the host keeps it: made by newRecord, the one place a room is constructed. What its fields say of the room
- * changes only through its methods (the transitions below), each saying what it means for the room:
+ * changes only through its methods (the transitions below), each saying what it means for the room (0831 R1):
  * - dirty: the room holds what its file does not (edited), until that is taken to be written (editsTaken);
- * - uncommitted: its file holds what no commit does (toCommit), until committed (allCommitted);
+ * - uncommitted: its file holds what no commit does (toCommit, written), until committed (allCommitted);
  * - previous and lastHash: its file as last written or seen (fileSeen, written), against which a change on the disk is
- *   told; flushedSv: how far the room's edits went when its text was last known to be the file's (fileHolds).
+ *   told; flushedSv: how far the room's edits went when its text was last known to be the file's (fileHolds);
+ * - committedHash: lastHash, where that is known to be the branch's committed version (knownCommitted); lastCommit,
+ *   committedSv, and the commits it holds (baseCommit, bases: commitMade, noteBase);
+ * - state: a session's to open, or in no session its edits not yet written (stateOpened, stateLeft, stateWritten, stateKept);
+ * - session and leading (0077): startSession, joinSession, takeLead, handOver, leaveSession, moveToSession, forked.
+ * Its waits (timers), who touched it (contributors), its companions and what this person did (mine) are its modules' own.
  */
 export class RoomRecord {
   /** Its key on this host (recordKey): one room for a file on a branch. */
@@ -126,7 +139,11 @@ export class RoomRecord {
     return this.#committedHash;
   }
   contributors = new Map<string, PresenceUser>();
-  editingSince: number | null = null;
+  #editingSince: number | null = null;
+  /** Since when it has been edited with no commit taken up (editingStarted): it is committed at most maxCommitMs after. */
+  get editingSince(): number | null {
+    return this.#editingSince;
+  }
   #lastFlushAt: string | null = null;
   /** When it was last written to its file (written). */
   get lastFlushAt(): string | null {
@@ -142,13 +159,26 @@ export class RoomRecord {
   get lastCommit(): string | null {
     return this.#lastCommit;
   }
-  needsOutsideCheck = false;
+  #needsOutsideCheck: boolean;
+  #failures = 0;
+  #usedAt = Date.now();
+  #releasing = false;
+  /** Its file changed while the host was away, against edits kept from before: looked at as an outside change (outsideChecked). */
+  get needsOutsideCheck(): boolean {
+    return this.#needsOutsideCheck;
+  }
   /** Writes or commits that failed in a row; retried with a growing wait. */
-  failures = 0;
+  get failures(): number {
+    return this.#failures;
+  }
   /** When it was last asked for (Date.now()): the idle rooms used longest ago are closed first. */
-  usedAt = Date.now();
+  get usedAt(): number {
+    return this.#usedAt;
+  }
   /** Being let go of: no longer kept open by the relay with no one in it. */
-  releasing = false;
+  get releasing(): boolean {
+    return this.#releasing;
+  }
   #waitingSince: number | null = null;
   /** Since when this device waits to lead it (takeOver): for the commit the room holds to come. */
   get waitingSince(): number | null {
@@ -156,21 +186,39 @@ export class RoomRecord {
   }
   /** Companions written or removed from the room's state since its last commit (0082): committed with it. */
   companions = new Set<string>();
+  #keptCompanions: Record<string, string | null> | null;
+  #draft: boolean | undefined;
+  #madeInSpace: string | null | undefined;
+  #openedIn: string | null;
+  #gone: boolean | undefined;
+  #marked: boolean | undefined;
   /** Companions' text kept with edits not written when the host last stopped: the room's features start from these. */
-  keptCompanions: Record<string, string | null> | null = null;
+  get keptCompanions(): Record<string, string | null> | null {
+    return this.#keptCompanions;
+  }
   /** A new document with no file yet (0097): its file made when there is first something in it. */
-  draft?: boolean;
+  get draft(): boolean | undefined {
+    return this.#draft;
+  }
   /** Its file just made, in a folder fewer read: committed into that space, not the workspace's own branch (0069). */
-  madeInSpace?: string | null;
+  get madeInSpace(): string | null | undefined {
+    return this.#madeInSpace;
+  }
   /**
    * The space whose readers the room was opened for (null: the workspace's own): it never writes or commits what it
    * holds for more, or other, readers (0066: keepAside).
    */
-  openedIn: string | null;
+  get openedIn(): string | null {
+    return this.#openedIn;
+  }
   /** Closed for good, its file renamed or deleted (closeGone): never written or committed again. */
-  gone?: boolean;
+  get gone(): boolean | undefined {
+    return this.#gone;
+  }
   /** Noted in the room cache as written and not yet committed (markWritten), for a host that stops before its commit. */
-  marked?: boolean;
+  get marked(): boolean | undefined {
+    return this.#marked;
+  }
   /** What this host's person did in the room's session (features.ts, Mine): their file is written with this alone. */
   mine: Mine = new Map();
   timers: RoomTimers = {};
@@ -186,8 +234,11 @@ export class RoomRecord {
     this.#lastHash = init.lastHash;
     this.#state = init.state;
     this.#dirty = init.dirty ?? false;
+    this.#needsOutsideCheck = init.needsOutsideCheck ?? false;
+    this.#keptCompanions = init.keptCompanions ?? null;
+    this.#draft = init.draft;
     this.#bases = init.baseCommit ? [init.baseCommit] : [];
-    this.openedIn = openedIn;
+    this.#openedIn = openedIn;
     this.#room = roomName(workspace, this);
   }
 
@@ -261,7 +312,7 @@ export class RoomRecord {
   handOver(): void {
     this.#leading = false;
     stopTimers(this, ['flush', 'commit', 'max', 'retry']);
-    this.editingSince = null;
+    this.#editingSince = null;
   }
 
   /** The room's session left here (the relay let it go): in none, this device leads the room, its text no longer known to be the file's. */
@@ -285,7 +336,7 @@ export class RoomRecord {
     this.#flushedSv = null;
     this.#waitingSince = null;
     stopTimers(this, ['flush', 'commit', 'max', 'lead']);
-    this.editingSince = null;
+    this.#editingSince = null;
     this.#bases = [];
     this.#basesAt.clear();
     this.noteBase(base);
@@ -400,10 +451,93 @@ export class RoomRecord {
     this.#dirty = false;
     this.#uncommitted = false;
   }
+
+  /** Closed for good, its file renamed or deleted (closeGone): whatever was set going for it finds it so, and writes nothing. */
+  closedForGood(): void {
+    this.#gone = true;
+  }
+
+  // Its file made, and for whose readers (0066, 0069, 0097).
+
+  /** A draft's file made now (0097), in this space (null: the workspace's own): the room is for that space's readers, and its first commit goes there. */
+  madeIn(space: string | null): void {
+    this.#madeInSpace = this.#openedIn = space;
+  }
+
+  /** A draft's file written: a draft no more. */
+  fileMade(): void {
+    this.#draft = false;
+  }
+
+  /** Its file's first commit made (into its space, where it was made in one): new there no more. */
+  madeCommitted(): void {
+    this.#madeInSpace = null;
+  }
+
+  /** Its file moved to another space's readers (null: the workspace's own), by this person: the room is for them now. */
+  openedFor(space: string | null): void {
+    this.#openedIn = space;
+  }
+
+  // Edits kept from before the host last stopped (0082, 0136).
+
+  /** The file as it is now looked at against edits kept from before (applyOutside): not again. */
+  outsideChecked(): void {
+    this.#needsOutsideCheck = false;
+  }
+
+  /** The companions kept from before seeded into its session, or written: not kept apart any more. */
+  keptCompanionsUsed(): void {
+    this.#keptCompanions = null;
+  }
+
+  /** Noted in the room cache (markWritten) as written and not yet committed, or that note taken away (false). */
+  noteMarked(marked: boolean): void {
+    this.#marked = marked;
+  }
+
+  // How long it has been edited, used, and whether its saves fail.
+
+  /** Its first edit since a commit was taken up: committed at most maxCommitMs from now. */
+  editingStarted(): void {
+    this.#editingSince = Date.now();
+  }
+
+  /** A commit taken up (commitNow): the next edit starts the wait for the most a commit waits again. */
+  editingTaken(): void {
+    this.#editingSince = null;
+  }
+
+  /** Asked for again (keepRecord): not let go of, and used now. */
+  keptOpen(): void {
+    this.#releasing = false;
+    this.#usedAt = Date.now();
+  }
+
+  /** Used now (its last client gone, or kept for its edits a while): the idle rooms used longest ago close first. */
+  used(): void {
+    this.#usedAt = Date.now();
+  }
+
+  /** Let go of: the relay asked to release its session, with no one in it; closed once that is done. */
+  letGo(): void {
+    this.#releasing = true;
+  }
+
+  /** A write or commit failed again: how many in a row now. */
+  saveFailed(): number {
+    return ++this.#failures;
+  }
+
+  /** A write or commit went through after some failed: none in a row now. */
+  saveRecovered(): void {
+    this.#failures = 0;
+  }
 }
 
 /** What a new room starts from, read apart from the queue (Host.prepareRecord). */
-export interface PreparedRecord extends Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'previous' | 'state' | 'baseCommit' | 'lastHash' | 'dirty' | 'needsOutsideCheck' | 'keptCompanions' | 'draft'> {
+export interface PreparedRecord extends Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'previous' | 'state' | 'baseCommit' | 'lastHash' | 'dirty' | 'needsOutsideCheck' | 'keptCompanions'> {
+  draft?: boolean;
   /** The file's text as read. */
   text: string;
 }

@@ -240,7 +240,7 @@ export class OutsideChanges {
    * an outside change.
    */
   async applyOutside(rec: RoomRecord, text: string, quiet = false): Promise<void> {
-    rec.needsOutsideCheck = false;
+    rec.outsideChecked();
     const at = new Date().toISOString();
     const theirs = rec.type.parse(text);
     // Told by the room's text, not by `dirty` alone: edits a moment before they are said to the host, and, in a room

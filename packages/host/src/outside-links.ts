@@ -14,8 +14,9 @@
 // documents linked found by the core's `linked-documents` service
 // (linked-documents.ts). This is the one list of every link, for the banner
 // above a linked document: the core's kinds and every feature's in use.
-import type { Context, Route } from './http-core.js';
-import { readChecked, send } from './http-core.js';
+import type { Route } from './http-core.js';
+import { servedBy } from './http-core.js';
+import { OUTSIDE_LINKS } from '@kuraa-writer/core-routes';
 import { body, given, opaque, personOf } from './input.js';
 import { HttpError } from './base/errors.js';
 import type { HostPorts } from './host-ports.js';
@@ -38,42 +39,46 @@ async function allStatuses(host: LinksHost): Promise<ShownOutsideLink[]> {
   return out;
 }
 
-const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
+/** A core route served from its definition (0831 R10e), answering through the host's ports. */
+const served = servedBy<HostPorts>();
 
 // ---------------------------------------------------------------------------
-// Routes
+// Routes, served from their definitions (core-routes' OUTSIDE_LINKS: 0831 R10e)
 //
 //   GET  /api/outside-links[?path=]   the workspace's linked documents (or the one at path, else null), how each stands
 //   POST /api/outside-links/sync      every link this computer keeps, kept in step now: how each stands after
 //   POST /api/outside-links/unlink    { path, by }: the link taken out of its header; the document stays, its own now
 //   POST /api/outside-links/take-over { path, by }: a link kept in step from another computer, kept in step here instead
 
+/** A link's document, and who asks. */
+const LinkedIn = body({ path: given('path'), by: opaque });
+
 export const outsideLinkRoutes: Route[] = [
-  route('GET', '/api/outside-links', async ({ host, res, q }) => {
+  served(OUTSIDE_LINKS.status, async ({ host, q }) => {
     const all = await allStatuses(host);
     const path = q.get('path');
-    if (path === null) return send(res, 200, { links: all });
+    if (path === null) return { links: all };
     const p = host.relPath(path);
-    send(res, 200, { link: all.find((l) => l.path === p) ?? null });
+    return { link: all.find((l) => l.path === p) ?? null };
   }),
 
-  route('POST', '/api/outside-links/sync', async ({ host, res }) => {
+  served(OUTSIDE_LINKS.sync, async ({ host }) => {
     if (personFolderOf(host) === null) throw new HttpError(404, 'Links are kept in step by a Kuraa that has a person of its own.');
     for (const l of host.features.outsideLinks()) await l.sync();
-    send(res, 200, { links: await allStatuses(host) });
+    return { links: await allStatuses(host) };
   }),
 
-  route('POST', '/api/outside-links/unlink', async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ path: given('path'), by: opaque }));
+  served(OUTSIDE_LINKS.unlink, async ({ host, body: read }) => {
+    const b = await read(LinkedIn);
     const path = host.relPath(b.path);
     const by = personOf(b.by);
-    for (const l of host.features.outsideLinks()) if (await l.unlink(path, by)) return send(res, 200, { ok: true });
+    for (const l of host.features.outsideLinks()) if (await l.unlink(path, by)) return { ok: true as const };
     throw new HttpError(404, `${path} is not linked to anything outside the workspace.`);
   }),
 
-  route('POST', '/api/outside-links/take-over', async ({ host, req, res }) => {
+  served(OUTSIDE_LINKS.takeOver, async ({ host, body: read }) => {
     if (personFolderOf(host) === null) throw new HttpError(404, 'Links are kept in step by a Kuraa that has a person of its own.');
-    const b = await readChecked(req, body({ path: given('path'), by: opaque }));
+    const b = await read(LinkedIn);
     const path = host.relPath(b.path);
     const by = personOf(b.by);
     for (const l of host.features.outsideLinks()) {
@@ -85,7 +90,7 @@ export const outsideLinkRoutes: Route[] = [
         // Why it cannot be, in the feature's words, for the banner to show.
         throw new HttpError(409, (e as Error).message);
       }
-      if (taken) return send(res, 200, { ok: true });
+      if (taken) return { ok: true as const };
     }
     throw new HttpError(404, `${path} is not linked to anything kept in step here.`);
   }),

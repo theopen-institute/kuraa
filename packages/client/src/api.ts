@@ -1,7 +1,7 @@
 // The host's HTTP API. Client and host meet only over HTTP and WebSocket. In parts: what it answers and is sent
 // (apiTypes.ts), a workspace's host (hostApi.ts), and a hub of many (hubApi.ts); all of it imported from here.
-export type { YouSettings, ImportStanding, OutsideLinkView, CredentialSharing, CredentialView, CredentialsInfo, SyncTargetInfo } from './apiTypes.js';
-export type { TreeFile, FileFieldsInfo, CommitInfo, PackageInfo, PackageResult, RunRequest, RunSessionInfo, RunSessionState, WorkspaceInfo, RunInfo, ComponentsInfo, HostAllows, RoomInfo, FileAccess, PermissionsInfo, RulesInfo, WorkspaceHealthInfo, PeersInfo, PeopleInfo, InviteLinkInfo, ToolInfo, ToolsInfo, RenderFormat, RenderState, RenderInfo } from '@kuraa-writer/core-routes';
+export type { YouSettings, CredentialSharing, CredentialView, CredentialsInfo, SyncTargetInfo } from './apiTypes.js';
+export type { TreeFile, FileFieldsInfo, CommitInfo, PackageInfo, PackageResult, RunRequest, RunSessionInfo, RunSessionState, WorkspaceInfo, RunInfo, ComponentsInfo, HostAllows, RoomInfo, FileAccess, PermissionsInfo, RulesInfo, WorkspaceHealthInfo, PeersInfo, PeopleInfo, InviteLinkInfo, ToolInfo, ToolsInfo, RenderFormat, RenderState, RenderInfo, ImportStanding, OutsideLinkView } from '@kuraa-writer/core-routes';
 /** Your personal backups of this workspace (0422, `/api/backups`): the kinds offered, and how each backup stands. */
 export type { Backups as BackupsInfo, BackupView } from '@kuraa-writer/page-kit';
 /** A file's pages published (0268), for its Publish dialog: the feature contract's (0328). */

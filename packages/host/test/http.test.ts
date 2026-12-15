@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dispatch, localUrl, sameToken, type Route } from '../src/http-core.js';
+import { BODY_MAX, dispatch, localUrl, readBody, sameToken, send, type Route } from '../src/http-core.js';
 import { HttpError, NotAllowed } from '../src/errors.js';
 import { StaticFiles } from '../src/static-files.js';
 
@@ -194,5 +194,41 @@ describe('dispatch, gated', () => {
   it('takes any method where a route says `*`', async () => {
     const url = await serve(() => undefined);
     for (const method of ['GET', 'PUT', 'DELETE']) expect(await (await fetch(`${url}/api/rest/x`, { method })).text()).toBe(`no ${method}`);
+  });
+});
+
+describe('dispatch, a body’s limit', () => {
+  // Each route takes at most what it says (0831 R4), BODY_MAX unless it says more: more is refused (413).
+  let server: Server | null = null;
+  afterEach(() => server?.close());
+  const routes: Route<null>[] = [
+    { method: 'POST', path: '/api/small', body: { max: 64 }, handle: async ({ req, res }) => send(res, 200, await readBody(req)) },
+    { method: 'POST', path: '/api/plain', handle: async ({ req, res }) => send(res, 200, await readBody(req)) },
+  ];
+  async function serve(): Promise<string> {
+    server = createServer((req, res) => {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      void dispatch(routes, { host: null, req, res, url, q: url.searchParams }, { log: () => undefined, none: 'none' });
+    });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+    return localUrl(server.address() as AddressInfo);
+  }
+  const json = { 'content-type': 'application/json' };
+  const sized = (n: number) => JSON.stringify({ t: 'x'.repeat(n - 8) });
+
+  it('takes a body up to its route’s limit, and refuses more, said or streamed', async () => {
+    const url = await serve();
+    expect((await fetch(`${url}/api/small`, { method: 'POST', headers: json, body: sized(64) })).status).toBe(200);
+    const over = await fetch(`${url}/api/small`, { method: 'POST', headers: json, body: sized(65) });
+    expect([over.status, await over.json()]).toEqual([413, { error: 'Request too large' }]);
+    // Sent with no length said: refused as it comes.
+    const streamed = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(sized(65))); c.close(); } });
+    expect((await fetch(`${url}/api/small`, { method: 'POST', headers: json, body: streamed, duplex: 'half' } as RequestInit)).status).toBe(413);
+  });
+
+  it('takes BODY_MAX where a route says nothing', async () => {
+    const url = await serve();
+    expect((await fetch(`${url}/api/plain`, { method: 'POST', headers: json, body: sized(BODY_MAX) })).status).toBe(200);
+    expect((await fetch(`${url}/api/plain`, { method: 'POST', headers: json, body: sized(BODY_MAX + 1) })).status).toBe(413);
   });
 });

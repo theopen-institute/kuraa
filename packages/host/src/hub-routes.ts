@@ -15,7 +15,7 @@ import { HttpError } from './errors.js';
 import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
-import { dispatch, readBody, readChecked, requestUrl, sameToken, send, sendError, tokenOf, type Asked, type RouteIn } from './http-core.js';
+import { dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, sendError, tokenOf, type Asked, type RouteIn } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
 import { serveRenderTool } from './render-page.js';
@@ -164,7 +164,12 @@ export interface HubRoute extends RouteIn<HubContext, Gates> {
   gate: Gates;
 }
 
-const route = (method: HubRoute['method'], path: HubRoute['path'], gate: Gates, handle: HubRoute['handle']): HubRoute => ({ method, path, gate, handle });
+/** A route: its method, its path, its gates, what it takes where more than BODY_MAX (`body`), and its handler. */
+function route(method: HubRoute['method'], path: HubRoute['path'], gate: Gates, handle: HubRoute['handle']): HubRoute;
+function route(method: HubRoute['method'], path: HubRoute['path'], gate: Gates, o: Pick<HubRoute, 'body'>, handle: HubRoute['handle']): HubRoute;
+function route(method: HubRoute['method'], path: HubRoute['path'], gate: Gates, a: Pick<HubRoute, 'body'> | HubRoute['handle'], b?: HubRoute['handle']): HubRoute {
+  return typeof a === 'function' ? { method, path, gate, handle: a } : { method, path, gate, ...a, handle: b! };
+}
 
 /** A route's gates for a request, in the order they are checked. */
 export function gatesOf(r: Pick<HubRoute, 'gate'>, url: URL): Gate[] {
@@ -400,7 +405,7 @@ const ownerRoutes: HubRoute[] = [
   route('GET', '/hub/api/folders', 'owner', async ({ hub, q, res }) => send(res, 200, await hub.folders(q.get('path'), q.get('hidden') === '1'))),
   route('GET', '/hub/api/settings', 'owner', async ({ hub, res }) => send(res, 200, await hub.settingsView())),
   route('GET', '/hub/api/acknowledgments', 'token', async ({ hub, res }) => send(res, 200, { acknowledgments: await hub.acknowledgments() })),
-  route('PUT', '/hub/api/settings', 'owner', async ({ hub, req, res }) => send(res, 200, await hub.saveSettings(await readBody(req)))),
+  route('PUT', '/hub/api/settings', 'owner', { body: { max: PART_BODY } }, async ({ hub, req, res }) => send(res, 200, await hub.saveSettings(await readBody(req)))),
   // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them.
   // What an invite link says before anyone joins by it (0073, step 5): who made it, and how its workspace is read
   // (`open`: not sealed, the owner and its servers reading everything). Null where it is no link.
@@ -445,7 +450,7 @@ const yoursRoutes: HubRoute[] = [
     // Only read here (0582): the page keeps its changes on this device.
     return settings ? send(res, 200, { settings, ...(you?.readOnly ? { readOnly: true } : {}), ...(setBy ? { setBy } : {}) }) : send(res, 404, { error: NOT_KEPT });
   }),
-  route('PATCH', '/hub/api/you', 'yours', async ({ hub, own, req, res }) => {
+  route('PATCH', '/hub/api/you', 'yours', { body: { max: PART_BODY } }, async ({ hub, own, req, res }) => {
     const b = await readChecked(req, z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
     const you = own.you();
     // A server device of someone who only uses a browser: founded as their page first asks, once they confirm (0384).
@@ -469,7 +474,7 @@ const yoursRoutes: HubRoute[] = [
     c.res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-length': bytes.length });
     c.res.end(bytes);
   }),
-  route('PUT', /^\/hub\/api\/you\/themes\/([a-z0-9][a-z0-9-]{0,63})$/, 'yours', async (c) => {
+  route('PUT', /^\/hub\/api\/you\/themes\/([a-z0-9][a-z0-9-]{0,63})$/, 'yours', { body: { max: MAX_BODY } }, async (c) => {
     const you = await youOr404(c);
     if (!you) return;
     const b = await readChecked(c.req, z.object({ theme: z.unknown(), fonts: z.array(z.string().max(3_000_000)).max(12).optional(), draft: z.unknown().optional(), base: z.unknown().optional() }, { error: 'The theme (theme), the fonts it brings as base64 in its fontFiles’ order (fonts; none: those it has), the colours it waits on (draft, 0559; none: none), and the theme it was based on (base, 0566; none: Kuraa’s own)' }));

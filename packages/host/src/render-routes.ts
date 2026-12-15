@@ -4,7 +4,7 @@ import { statSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { Context, Route } from './http-core.js';
 import { z } from 'zod';
-import { readChecked, send } from './http-core.js';
+import { PART_BODY, readChecked, send } from './http-core.js';
 import { body, checked, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import { bookName, Comments, FORMAT_ID, type RenderFormat } from './renders.js';
@@ -14,7 +14,12 @@ import { MAX_DRAWING } from '@kuraa-writer/drawing-check';
 import type { Json } from '@kuraa-writer/feature-kit';
 import { create as contentDisposition } from 'content-disposition';
 
-const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
+/** A route: its method, its path, what it takes where more than BODY_MAX (`body`), and its handler. */
+function route(method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route;
+function route(method: Route['method'], path: string, o: Pick<Route, 'body'>, handle: (c: Context) => Promise<void>): Route;
+function route(method: Route['method'], path: string, a: Pick<Route, 'body'> | ((c: Context) => Promise<void>), b?: (c: Context) => Promise<void>): Route {
+  return typeof a === 'function' ? { method, path, handle: a } : { method, path, ...a, handle: b! };
+}
 
 
 
@@ -51,6 +56,9 @@ const DrawingIn = body({
   svg: z.string({ error: 'A drawing is SVG' }).max(MAX_DRAWING, { error: 'The drawing is too large to keep' }),
 });
 
+/** The most a render's request may be (0831 R4): a document's comments come with it, for its Word render (0216). */
+const RENDER_BODY = 16 * 1024 * 1024;
+
 /** What a rendered page may do if opened on its own: show itself, nothing more (no scripts, no requests). */
 const RENDER_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:";
 
@@ -58,7 +66,7 @@ const RENDER_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsaf
 export const renderRoutes: Route[] = [
   route('GET', '/api/renders', async (c) => send(c.res, 200, await c.host.renders.info(pathOf(c, c.q.get('path'))))),
 
-  route('POST', '/api/renders', async (c) => {
+  route('POST', '/api/renders', { body: { max: RENDER_BODY } }, async (c) => {
     const b = await readChecked(c.req, RenderIn);
     const path = pathOf(c, b.path);
     const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile), b.comments, undefined, authorName(b.author) || undefined);
@@ -82,7 +90,7 @@ export const renderRoutes: Route[] = [
   }),
 
   // A block's drawing, drawn in a page, kept for renders (0196, step 12): checked again here, refused saying why.
-  route('POST', '/api/drawings', async (c) => {
+  route('POST', '/api/drawings', { body: { max: PART_BODY } }, async (c) => {
     const b = await readChecked(c.req, DrawingIn);
     const r = await c.host.drawings.keep(b);
     if ('problem' in r) throw new HttpError(422, r.problem);

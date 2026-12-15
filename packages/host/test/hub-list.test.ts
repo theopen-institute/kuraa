@@ -12,8 +12,8 @@ import { startHub, type RunningHub } from './kuraa-host.js';
 import type { WorkspaceTable } from '../src/hub-workspaces.js';
 
 const held = vi.hoisted(() => ({ next: null as null | { reached: () => void; release: Promise<void> } }));
-vi.mock('../src/files.js', async (importOriginal) => {
-  const files = await importOriginal<typeof import('../src/files.js')>();
+vi.mock('../src/base/files.js', async (importOriginal) => {
+  const files = await importOriginal<typeof import('../src/base/files.js')>();
   return {
     ...files,
     writeAtomic: async (to: string, text: string | Buffer, o?: { executable?: boolean; mode?: number }) => {

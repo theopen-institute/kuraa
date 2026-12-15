@@ -2,8 +2,8 @@
 // http.ts): offers made and watched here, words typed and redeemed, and a device's request waiting for its person.
 import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
-import { randomBytes } from './crypto.js';
-import { HttpError } from './errors.js';
+import { randomBytes } from './base/crypto.js';
+import { HttpError } from './base/errors.js';
 import { readChecked, send, type Route } from './http-core.js';
 import { body } from './input.js';
 import { hostPerson, keysDo, personChanged, personKeys } from './person-acts.js';

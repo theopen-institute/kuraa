@@ -7,14 +7,14 @@ import type { TypeRegistry } from '@kuraa-writer/kernel';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { bringByRef, commitInTheWay } from './bring-in.js';
 import { needed } from './committer.js';
-import { exists, readText, renameOver, writeAtomic } from './files.js';
+import { exists, readText, renameOver, writeAtomic } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
 import { leads, type RoomRecord, type RoomTable } from './room-records.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 import type { KeptAside } from './incoming-deletions.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 
 /** What bringing work in is given of the host's own: the types it merges by, its rooms, and what it does about them. */

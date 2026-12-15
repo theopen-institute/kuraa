@@ -8,8 +8,8 @@ import type { FormatDownload, FormatResponse, FormatRoute, FormatService, Format
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import type { HostPorts } from './host-ports.js';
 import { creditFor } from './committer.js';
-import { HttpError } from './errors.js';
-import { writeAtomic } from './files.js';
+import { HttpError } from './base/errors.js';
+import { writeAtomic } from './base/files.js';
 import { workspaceFile } from './writing.js';
 
 /** What the formats' services need of the host (0792 R1: its port). */

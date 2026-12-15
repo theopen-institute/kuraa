@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { serverInfoMessage } from '../src/peers/records.js';
 import { AccountServer, atOf, keepsAt, type GivenToYou, type WorkspaceHeld } from '../src/hub-accountServer.js';
-import { HttpError } from '../src/errors.js';
+import { HttpError } from '../src/base/errors.js';
 import type { YourServer, YourServers } from '../src/yourServers.js';
 import type { ServerLine } from '../src/peers/serverLine.js';
 

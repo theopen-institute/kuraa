@@ -13,14 +13,14 @@
 //
 // A store that fails to answer (a phone's, locked until it is first unlocked; a prompt declined) is never taken to have
 // no key: that would make a new signing or box key in place of the device's own. It is said, and asked again next time.
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { keyStoreHoldsXwing, systemKeyStore } from './credentials.js';
-import { createOnly, damagedKey, keyFromSecret, keyJson, writePrivate, type SecretPair } from './keys.js';
-import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
+import { createOnly, damagedKey, keyFromSecret, keyJson, writePrivate, type SecretPair } from './base/keys.js';
+import { KEY_FORMAT, NewerData, writtenByNewer } from './base/newerData.js';
 import { IdentityNotConfirmed } from './base/errors.js';
 import { personStore } from './base/personStore.js';
 import { hold, signer, type HeldKey, type KeyKind, type SignerBackend } from './signer.js';

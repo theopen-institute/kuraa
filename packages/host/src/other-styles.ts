@@ -5,9 +5,9 @@
 // styles (step 5) are read the same way from your settings' store, whose `styles/` holds them.
 
 import type { OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles } from '@kuraa-writer/host-kit';
-import { exists } from './files.js';
+import { exists } from './base/files.js';
 import { join } from 'node:path';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { readPlain } from './feature-disk.js';
 import type { HostPorts } from './host-ports.js';
 import { workspaceKey, workspaceKeys } from './imports.js';

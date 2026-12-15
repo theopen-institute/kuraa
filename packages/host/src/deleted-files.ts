@@ -11,8 +11,8 @@
 import { lstatSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { randomBytes } from './crypto.js';
-import { absent, isThere, renameOver, writeAtomic } from './files.js';
+import { randomBytes } from './base/crypto.js';
+import { absent, isThere, renameOver, writeAtomic } from './base/files.js';
 
 /** How many deletes are held at once: the oldest let go of beyond. */
 export const HOLD_MOST = 20;

@@ -5,10 +5,10 @@ import { movedBy, rewriteReferences } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { lstat } from 'node:fs/promises';
 import { creditFor } from './committer.js';
-import { HttpError, NotAllowed } from './errors.js';
-import { absent, exists, unportablePath, writeAtomic, writeAtomicOver } from './files.js';
+import { HttpError, NotAllowed } from './base/errors.js';
+import { absent, exists, unportablePath, writeAtomic, writeAtomicOver } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 import { leads, type RoomRecord } from './room-records.js';
 
 /** What changing files is given of the host's own: its rooms, their documents, and how a room takes a change. */

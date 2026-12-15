@@ -1,7 +1,7 @@
 // Starting a host on a git working tree, and joining or copying a workspace into a folder: what index.ts offers and the
 // hub (hub.ts) and your settings' keeper (youStore.ts) use themselves, in a module apart (0792 R5), so neither imports
 // index.ts, which exports them, and with them the hub.
-import { randomBytes } from './crypto.js';
+import { randomBytes } from './base/crypto.js';
 import { Host, type CloseOptions, type HostOptions } from './host.js';
 import { withComponents } from './component-packages.js';
 import { localUrl } from './http-core.js';

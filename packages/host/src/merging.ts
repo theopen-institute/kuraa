@@ -13,7 +13,7 @@
 // dates, and a message made from them. So two devices merging the same commits
 // make the same commit, whichever git they run, and nothing more needs merging.
 import { isUtf8 } from 'node:buffer';
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { mergeLines, countMarkers, type MergeResult, type MergeSide } from '@kuraa-writer/kernel/merge';
 import type { Entry, Repository } from './repository.js';

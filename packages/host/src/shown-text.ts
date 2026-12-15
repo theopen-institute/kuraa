@@ -7,10 +7,10 @@
 // a rename, or a branch switched back; which content a path holds is remembered by its size and time, so a file
 // unchanged is not even hashed again. A file that could not be read is remembered as such (in memory alone where
 // it took too long: tried again another time).
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { mkdir, readdir, readFile, rm, stat, type FileHandle } from 'node:fs/promises';
-import { writeAtomic } from './files.js';
-import { serialQueue } from './serial.js';
+import { writeAtomic } from './base/files.js';
+import { serialQueue } from './base/serial.js';
 import { join } from 'node:path';
 import type { ShownText, ShownType } from '@kuraa-writer/kernel';
 

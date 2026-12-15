@@ -3,7 +3,7 @@
 import { libgit, libgitError, libgitPath } from '@kuraa-writer/git-native';
 import { gitVersion } from './git.js';
 import { GitProgram } from './gitProgram.js';
-import { fetchingFirst, versionSourceFor } from './letGo.js';
+import { fetchingFirst, versionSourceFor } from './peers/letGo.js';
 import type { Repository } from './repository.js';
 import { libgitLongOnly, libgitThreads, longOnThread, ThreadedRepository } from './repositoryThreaded.js';
 import { LibgitRepository } from './repositoryLibgit.js';

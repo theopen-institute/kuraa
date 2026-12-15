@@ -19,13 +19,13 @@
 // under way joins it. A tool is removed once no render is using it. Parts
 // (LaTeX packages) are added in place: tlmgr adds files and rewrites its own
 // list, so a render running meanwhile at worst misses what is being added.
-import { randomBytes } from './crypto.js';
+import { randomBytes } from './base/crypto.js';
 import { existsSync, type Dirent } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { TOOL_REPLY_PREFIX, type Environment, type PathView, type Policy, type Tool, type ToolCommand } from '@kuraa-writer/run-kit';
 import { emptiedDir } from '@kuraa-writer/run-kit/node';
-import { writeAtomic } from './files.js';
+import { writeAtomic } from './base/files.js';
 
 /** What tool.json records. */
 export interface ToolRecord {

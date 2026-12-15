@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { RecordIntake, type IntakeContext } from '../src/peers/intake.js';
 import { RecordStore } from '../src/peers/recordStore.js';
-import { serialQueue } from '../src/serial.js';
+import { serialQueue } from '../src/base/serial.js';
 import { identityId, incept, move, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';

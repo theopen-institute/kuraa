@@ -5,11 +5,11 @@ import { basename, dirname } from 'node:path';
 import { lstat, mkdir, rm } from 'node:fs/promises';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
-import { isFolder, present, readNoFollow, writeAtomic } from './files.js';
+import { isFolder, present, readNoFollow, writeAtomic } from './base/files.js';
 import { blobId } from './git.js';
 import type { HostPorts } from './host-ports.js';
 import { clearTimers, leads, recordKey, roomKey, type RoomRecord, type RoomTable } from './room-records.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 import type { KeptEntry, Unsaved } from './room-cache.js';
 
 /** How often a room whose file is being renamed or deleted is written and committed while more is typed, before its people are moved on (Host.dropRoom). */

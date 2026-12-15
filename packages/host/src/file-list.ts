@@ -6,7 +6,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { documentOfFiles, filesFolderOf, shownTypeFor, type DocumentType } from '@kuraa-writer/kernel';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel/icons';
-import { exists, isThereAsync, TEMPORARY_NAME, TREE_READ_MOST } from './files.js';
+import { exists, isThereAsync, TEMPORARY_NAME, TREE_READ_MOST } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { conflictsIn } from './merging.js';
 import type { RoomRecord } from './room-records.js';

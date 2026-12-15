@@ -30,10 +30,10 @@ import {
 } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
-import { hashing } from './crypto.js';
-import { absent, readIfThere, writeAtomic } from './files.js';
+import { hashing } from './base/crypto.js';
+import { absent, readIfThere, writeAtomic } from './base/files.js';
 import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
-import { letGoFile, unaccountedFor } from './letGo.js';
+import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
 import { existsExactly, type Folder, nestedRepos } from './worktree-paths.js';

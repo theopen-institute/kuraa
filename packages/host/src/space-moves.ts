@@ -4,15 +4,15 @@ import { isUtf8 } from 'node:buffer';
 import { lstat, mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { needed, withTrailers } from './committer.js';
-import { HttpError } from './errors.js';
-import { absent, present, readNoFollow, TREE_READ_MOST, writeAtomic } from './files.js';
+import { HttpError } from './base/errors.js';
+import { absent, present, readNoFollow, TREE_READ_MOST, writeAtomic } from './base/files.js';
 import { blobId } from './git.js';
 import type { HostPorts } from './host-ports.js';
 import { DATA } from './peers/data.js';
 import { besideName, movedTrailer, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import { leads, type RoomRecord } from './room-records.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 import { SPACES, spaceRef } from './spaces.js';
 import type { KeptAside } from './incoming-deletions.js';
 

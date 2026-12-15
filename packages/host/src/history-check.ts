@@ -10,7 +10,7 @@
 // to have. What cannot be mended (a commit or tree damaged, or no whole copy to ask) is said: the log, and the page.
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { writeAtomic } from './files.js';
+import { writeAtomic } from './base/files.js';
 import { checkReached } from './peers/objectCheck.js';
 import { unaccountedFor, type LetGoItem, type WholeCopies } from './peers/letGo.js';
 import { SPACES } from './base/spaceRefs.js';

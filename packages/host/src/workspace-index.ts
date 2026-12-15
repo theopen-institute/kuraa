@@ -4,7 +4,7 @@
 // room, its text there did; it is parsed by its own type, so any format with headings and links is indexed. What the
 // Links feature's Linked from asked of every document, and what blocks that read the workspace (§8) will build on.
 // Kept in this process's memory, never in the workspace.
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import type { Node as PMNode } from 'prosemirror-model';
 import { documentIdIn, documentIdOf, workspacePath, type DocumentType } from '@kuraa-writer/kernel';
 import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa-writer/host-kit';

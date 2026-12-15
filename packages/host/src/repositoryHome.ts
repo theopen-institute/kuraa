@@ -4,7 +4,7 @@
 // on the computer's own disk, `<disk>/.kuraa/<account>/people/<folder>/repositories` on another), the folder holding only a pointer to it (`.git`, a file: `gitdir:
 // <path>`, git's own way), and the git folder recording the folder it belongs to (`kuraa.folder`), so that an open tells
 // a folder moved by hand from a duplicate, and a copy from elsewhere (its pointer leading nowhere) from both.
-import { randomBytes } from './crypto.js';
+import { randomBytes } from './base/crypto.js';
 import { cp, lstat, mkdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';

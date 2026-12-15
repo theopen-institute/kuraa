@@ -135,6 +135,8 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   opens out of the hub's one queue; `peers/base/` moved to `src/base/` and its eight re-exporting modules gone.
   *R10b done (worktree-runner-split): `Runner` split into owned objects, each a module (run-environment.ts,
   run-tools.ts, run-packages.ts, run-sessions.ts, run-cache.ts), runner.ts (1,551 lines) now their face (297).*
+  *R10a done (worktree-base-folder): the leaf is `src/base/`, the host and the peer layer importing it directly, the
+  eight re-exporting modules gone; its lint boundaries said again (it takes `peers/shapes.ts` alone).*
 
 ## 3. Met while building
 

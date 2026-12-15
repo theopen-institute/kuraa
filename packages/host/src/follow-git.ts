@@ -5,11 +5,11 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
-import { readIfThere, writeAtomic } from './files.js';
+import { readIfThere, writeAtomic } from './base/files.js';
 import { pausedBecause, type GitState } from './git-state.js';
 import type { HostPorts } from './host-ports.js';
 import type { RoomRecord, RoomTable } from './room-records.js';
-import type { Turn } from './serial.js';
+import type { Turn } from './base/serial.js';
 import type { SpaceFile } from './spaces.js';
 import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
 

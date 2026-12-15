@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { accountRoutes } from './account-routes.js';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { dispatch, readChecked, send, type Route } from './http-core.js';
 import { body, given, passOver } from './input.js';
 import { oneLine } from './messages.js';

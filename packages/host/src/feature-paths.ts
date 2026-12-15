@@ -4,7 +4,7 @@
 import { posix } from 'node:path';
 import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/kernel';
 import { COMPANIONS_FILE, FEATURES_FILE, ORDER_FILE } from '@kuraa-writer/host-kit';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 
 /**

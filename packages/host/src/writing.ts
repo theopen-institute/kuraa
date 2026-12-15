@@ -11,7 +11,7 @@
 // Files are read and written only inside the workspace, never through a
 // symbolic link, and never in .git (host.resolvePath).
 import type { IncomingMessage } from 'node:http';
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { createReadStream, lstatSync } from 'node:fs';
 import { access, lstat, mkdir, readFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
@@ -20,9 +20,9 @@ import { isoTime } from './repository.js';
 import { bodyLimit, type Context, type Route } from './http-core.js';
 import { z } from 'zod';
 import { creditFor } from './committer.js';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { given, personOf, query } from './input.js';
-import { absent, MAX_FILE_BYTES, unportablePath, writeAtomic } from './files.js';
+import { absent, MAX_FILE_BYTES, unportablePath, writeAtomic } from './base/files.js';
 import { filesFolderOf, relativeTarget, shownTypeFor, type ShownType } from '@kuraa-writer/kernel';
 import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage as sniff, type CleanedImage, type ImageDetail } from '@kuraa-writer/kernel/images';
 

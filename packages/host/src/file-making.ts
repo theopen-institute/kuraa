@@ -1,7 +1,7 @@
 // Files made by the app (0097, 0109, 0116, 0136, 0182): new files, all or none, each in the space of who reads its
 // folder, with the header fields features give a new document; a document's own files made as they are now; and a
 // file converted into Markdown to import it.
-import { randomBytes } from './crypto.js';
+import { randomBytes } from './base/crypto.js';
 import { mkdir, readdir, readFile, rm, rmdir, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { filesFolderOf, isOwnFileName } from '@kuraa-writer/kernel';
@@ -9,9 +9,9 @@ import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { ConvertedFile } from '@kuraa-writer/host-kit';
 import { creditFor } from './committer.js';
 import { copiedTrailer } from './history.js';
-import { HttpError } from './errors.js';
-import { SLOW_MS, type Turn } from './serial.js';
-import { absent, exists, present, readBytesIfThere, unportablePath, writeAtomic } from './files.js';
+import { HttpError } from './base/errors.js';
+import { SLOW_MS, type Turn } from './base/serial.js';
+import { absent, exists, present, readBytesIfThere, unportablePath, writeAtomic } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { readOutput } from './renders.js';
 import { cleanBy } from './writing.js';

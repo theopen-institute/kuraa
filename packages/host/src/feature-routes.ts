@@ -18,7 +18,7 @@ import {
   type RouteFailure,
 } from '@kuraa-writer/feature-kit';
 import type { HostRoute, PartRoute } from '@kuraa-writer/host-kit';
-import { HttpError, NotAllowed } from './errors.js';
+import { HttpError, NotAllowed } from './base/errors.js';
 import { personOf } from './input.js';
 
 /** A route found for a request: the route, and its path's params. */

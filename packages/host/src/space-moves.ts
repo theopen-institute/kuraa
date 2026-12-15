@@ -1,7 +1,6 @@
 // A space's files moved and brought (0066, 0069): a file moved to a space or out of one, a rename carried into the spaces,
 // another device's history of a space brought in, and a space's file set aside where the workspace's own takes its path.
 import { isUtf8 } from 'node:buffer';
-import { lstatSync } from 'node:fs';
 import { lstat, mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { needed, withTrailers } from './committer.js';
@@ -165,7 +164,7 @@ export class SpaceMoves {
       try {
         abs = this.host.resolvePath(path);
         // A file as it is here: one deleted here is not in the way, and a link is never read (0037).
-        if (!lstatSync(abs).isFile()) continue;
+        if (!(await lstat(abs)).isFile()) continue;
       } catch {
         continue;
       }

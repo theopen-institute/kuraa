@@ -6,9 +6,9 @@
 // it: the commit of each history, and the files it could read that differed
 // from them. From that the files can be put together again, as they were,
 // into one tree (never kept on a ref: it holds every space it was made from).
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { MADE_FROM_NAMED as NAMED, type MadeFrom } from '@kuraa-writer/run-kit';
+import { exists } from './files.js';
 import type { Entry, Repository } from './repository.js';
 
 export type { MadeFrom };
@@ -35,7 +35,8 @@ export async function madeFrom(git: Repository, dir: string, spaces: ReadableSpa
     out.push({ id: space.id, commit: tip });
     if (!space.files.length) continue;
     const blobs = new Map((await git.list(tip, { recursive: true, mayFail: true })).map((e) => [e.path, e.oid]));
-    const there = space.files.filter((f) => existsSync(join(dir, f)));
+    const held = await Promise.all(space.files.map((f) => exists(join(dir, f))));
+    const there = space.files.filter((_, i) => held[i]);
     for (const f of space.files) if (!there.includes(f)) changed.push(f);
     if (!there.length) continue;
     const hashes = await git.hashFiles(there);

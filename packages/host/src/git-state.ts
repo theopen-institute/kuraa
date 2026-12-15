@@ -1,8 +1,8 @@
 // Where git is in a workspace's working tree, read from git's own files (cheap enough before every write): the branch
 // checked out, an operation under way outside the app, and what the workspace requires of a Kuraa (0208).
-import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { exists } from './files.js';
 import { formatPause, readFormat } from './workspaceFormat.js';
 
 /**
@@ -46,7 +46,8 @@ export async function readGitState(gitDir: string, resolvePath: (path: string) =
     // No HEAD to read: as if detached, so nothing is written.
   }
   const m = /^ref: refs\/heads\/(.+)$/.exec(head);
-  const operation = OPERATIONS.find((f) => existsSync(join(gitDir, f))) ?? null;
+  const under = await Promise.all(OPERATIONS.map((f) => exists(join(gitDir, f))));
+  const operation = OPERATIONS.find((_, i) => under[i]) ?? null;
   // What a Kuraa must know to change it (0208), as the checkout has it.
   const format = formatPause(await readFormat(resolvePath), knowsFormat);
   const lock = await stat(join(gitDir, 'index.lock')).catch(() => null);

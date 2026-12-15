@@ -6,7 +6,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import { Readable } from 'node:stream';
 import { RENDER_PAGE_PATH } from '@kuraa-writer/kernel/render-wire';
-import { MAX_BODY, requestUrl, sameToken, send, tokenOf } from './http.js';
+import { HOST_OPEN, MAX_BODY, requestUrl, sameToken, send, tokenOf } from './http.js';
+import { openPathOf } from './open-paths.js';
 import { corsHeaders, upgradeAllowed, type RequestGate } from './origins.js';
 import type { RenderPage } from './render-page.js';
 import type { Entry, HubOptions } from './hub.js';
@@ -67,10 +68,10 @@ export class HubPass {
     const opening = this.p.openingWait(id);
     if (!h && opening) {
       // Held only for whoever may ask (0613 L3): the token checked first, as the workspace's host checks it (its token
-      // is the hub's), where it asks one, its API and git; and no more held than a request may send (MAX_BODY).
+      // is the hub's), of all but what it answers without (HOST_OPEN, 0792 A5); and no more held than a request may send (MAX_BODY).
       const at = asked?.pathname ?? path;
       const git = at === '/git' || at.startsWith('/git/');
-      if (req.method !== 'OPTIONS' && (git || at.startsWith('/api/')) && !sameToken(tokenOf(req, { git }), this.p.token)) {
+      if (!openPathOf(HOST_OPEN, req.method ?? 'GET', at, { req, res, clients: this.p.o.hosts?.clients }) && !sameToken(tokenOf(req, { git }), this.p.token)) {
         corsHeaders(req, res, this.p.gate);
         if (git) res.setHeader('www-authenticate', 'Basic realm="kuraa"');
         return send(res, 401, { error: 'Unauthorized' });

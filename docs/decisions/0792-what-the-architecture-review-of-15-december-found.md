@@ -57,10 +57,19 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
 - **A5. The hub's HTTP surface** (`hub-routes.ts:704` `hubRequest`): the token is checked once per path prefix in an
   if-chain, and what falls past the chain is served without one (component files, render tools, the page's own files);
   a prefix added in the wrong place is open. Turned round: a short list of what needs no token, the token checked for
-  all else, on the hub and on each host's routes alike.
-  - **F5.** `peers/wake.ts:121` compares wake tokens with `===`: compared in constant time.
+  all else, on the hub and on each host's routes alike. *Done (default-deny).*
+  - **F5.** `peers/wake.ts:121` compares wake tokens with `===`: compared in constant time. *Not a bug: both sides are
+    this device's own (whether the phone's kept address is still the one just posted to), no token anyone sends is
+    compared there; the relay finds a wake token by a Map's key (server/src/push.ts), which tells nothing by its time.*
   - **F6.** `workspace-paths.ts:44-70` checks with `lstat` and opens later: opened so that a link put there meanwhile
-    is refused (no-follow, or checked on the handle opened).
+    is refused (no-follow, or checked on the handle opened). *Done in part (default-deny): reads of a workspace's files
+    whose content goes on (the page's `/api/files`, a room's text, features' reads, another workspace's, imports, a move
+    across, shown text, the type's sniff) open by `WorkspacePaths.open`: O_NOFOLLOW, then the handle's file checked to
+    be the one the path names through no link (device and inode, the path checked again; on Linux its /proc/self/fd
+    path); Windows by the handle's check alone. Left: writes, renames and removals (`writeAtomic`, `renameOver`, `rm`)
+    and reads only compared (hashes), as Node has no openat/renameat: a folder made a link between the check and the
+    write is followed. Closing it needs a native helper (openat2 with RESOLVE_NO_SYMLINKS on Linux, O_NOFOLLOW_ANY on
+    macOS, a handle-relative open on Windows), or writing by the workspace's real path with O_NOFOLLOW_ANY on macOS.*
 - **A6. The page as an attack surface:** one bearer token unlocks everything, code runs included.
   - **F7.** The desktop app sets `"csp": null` (`apps/tauri/src-tauri/tauri.conf.json:16`): a CSP of its own, at least
     the page's.

@@ -268,7 +268,7 @@ by the first such passkey that signs in or is added (its other sessions are sign
 mail: someone who has lost every passkey makes the server one of their devices again, from a device of theirs.
 
 Each server device runs in **a process of its own**
-([decision 0793](../decisions/0793-each-server-device-in-a-process-of-its-own.md)): started as its person signs in,
+([decision 0795](../decisions/0795-each-server-device-in-a-process-of-its-own.md)): started as its person signs in,
 stopped as above, its keys opened in that process alone (handed to it by the server, never on its command line), with
 its own LibreOffice, and at most the memory the server's setting **Memory for each person's server device** allows
 (`--device-memory <MB>`; by default a quarter of the computer's, between 512 and 2048). One that runs out of memory, or

@@ -1,4 +1,4 @@
-// Each server device's hub in a process of its own (docs/decisions/0793-each-server-device-in-a-process-of-its-own.md):
+// Each server device's hub in a process of its own (docs/decisions/0795-each-server-device-in-a-process-of-its-own.md):
 // started by the server as its person signs in, stopped as it was (serverDevices.ts), reached by the same proxy (web.ts)
 // at the address it listens on, with its access code. Its own heap, its own LibreOffice (format-office's is one to a
 // process), its own signer where the release carries one (release.ts), and its own memory limit; one that dies takes no

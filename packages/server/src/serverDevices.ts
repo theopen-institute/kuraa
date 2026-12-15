@@ -5,7 +5,7 @@
 // copies of its own, synced from the server's over the peer protocol, so it holds what any computer
 // of theirs would: the workspace's own files and the spaces they read (Policy.mayRead), never more.
 //
-// A server device is a hub of its own, in a process of its own (0793: serverDeviceProcess.ts), run while its person uses
+// A server device is a hub of its own, in a process of its own (0795: serverDeviceProcess.ts), run while its person uses
 // it: started when they sign in, stopped a while after the last request; its own folder, person and key, never the
 // server's or this computer's (KURAA_PERSON is its own person's file there). What the browser sees is that hub, through
 // the web side (web.ts), which keeps its access code. Its vault key, which opens its keys, is handed to that process
@@ -24,7 +24,7 @@
 //   server-devices/<id>/vault.json         what tells its vault key, and an account's wrap of it (0709, serverDeviceVault.ts)
 //   server-devices/<id>/keys.json          its secret keys and credentials, each sealed by that key: the files above keep only
 //                                         their public halves, and the hub runs only once its person opens the vault key
-//   server-devices/<id>/process.lock       held by its process while it runs (0793)
+//   server-devices/<id>/process.lock       held by its process while it runs (0795)
 import { createHash, randomBytes } from 'node:crypto';
 import crypto from 'hypercore-crypto';
 import { existsSync } from 'node:fs';
@@ -146,7 +146,7 @@ export interface ServerDevicesOptions {
    */
   runCode?: RunCode;
   /**
-   * How much memory each server device's process may take for its JavaScript, in MiB (0793: `--device-memory`; default
+   * How much memory each server device's process may take for its JavaScript, in MiB (0795: `--device-memory`; default
    * defaultDeviceMemory): one person's work never takes all the server's.
    */
   deviceMemory?: number;
@@ -177,7 +177,7 @@ export class ServerDevices {
   private readonly stopping = new Map<string, Promise<void>>();
   /** Told when a server device's sessions end (signing out, everywhere else too; a passkey removed; a recovery; the server device removed). */
   private readonly ended: ((id: string) => Promise<void>)[] = [];
-  /** Told when a server device's process ended unasked (0793: it ran out of memory, say): the web side closes its WebSockets. */
+  /** Told when a server device's process ended unasked (0795: it ran out of memory, say): the web side closes its WebSockets. */
   private readonly died: ((id: string) => void)[] = [];
   private sweep: NodeJS.Timeout | null = null;
   private readonly root: string;
@@ -218,7 +218,7 @@ export class ServerDevices {
       }
       this.entries = [];
     }
-    // Processes of server devices a server before this one left running (a crash): stopped, before any is started again (0793).
+    // Processes of server devices a server before this one left running (a crash): stopped, before any is started again (0795).
     await Promise.all(this.entries.map((e) => stopStale(this.dir(e.id), e.id, (m) => this.log(m)).catch(() => false)));
     this.sweep = setInterval(() => void this.sweepNow().catch((e: Error) => this.log(`could not look over the server devices: ${e.message}`)), 60_000);
     this.sweep.unref();
@@ -311,7 +311,7 @@ export class ServerDevices {
   /**
    * The server device's secrets still in their files moved into its sealed store: as it is made, or as a server device from
    * before 0709 is sealed (stopped first: its process keeps none of this one's store). Its keys made here, or read, let go
-   * of again at once: this process never runs its hub (0793).
+   * of again at once: this process never runs its hub (0795).
    */
   private async sealKeys(id: string, vault: Buffer): Promise<void> {
     const dir = this.dir(id);
@@ -352,7 +352,7 @@ export class ServerDevices {
   /** A server device from before 0709 sealed now (`unlock`), by a vault key of its own. */
   private async sealNow(id: string, keep?: string): Promise<Buffer> {
     const token = keep ? COOKIE.exec(keep)?.[2] : undefined;
-    // Its process, running with its keys in their files, stopped first: started again with the vault key (0793).
+    // Its process, running with its keys in their files, stopped first: started again with the vault key (0795).
     await this.stop(id);
     const { vault, ended } = await this.inTurn(id, async () => {
       const dir = this.dir(id);
@@ -700,7 +700,7 @@ export class ServerDevices {
     this.ended.push(fn);
   }
 
-  /** Call `fn` whenever a server device's process ends unasked (0793): what it had open closed, to be opened again. */
+  /** Call `fn` whenever a server device's process ends unasked (0795): what it had open closed, to be opened again. */
   onDied(fn: (id: string) => void): void {
     this.died.push(fn);
   }
@@ -934,7 +934,7 @@ export class ServerDevices {
   }
 
   /**
-   * Its vault key as its process sealed it, as it stopped (0793), for each box key its person's identity names for a device
+   * Its vault key as its process sealed it, as it stopped (0795), for each box key its person's identity names for a device
    * of theirs in its workspaces (0073, step 4b), in place of those it was sealed to before: a device removed since is left
    * out. Sealed to the X-Wing key their identity named for that device where it named one (0755), safe from a quantum
    * computer; else to the box key. Kept by the box key either way, which the device asks by. What does not look like
@@ -985,7 +985,7 @@ export class ServerDevices {
   }
 
   /**
-   * A server device's process started (0793), its hub in it: given its vault key, where its keys are sealed (0709), once
+   * A server device's process started (0795), its hub in it: given its vault key, where its keys are sealed (0709), once
    * that key is shown to be its own; this process keeps nothing of it once handed over.
    */
   private async startProcess(id: string, vault: Buffer | null): Promise<ServerDeviceProcess> {
@@ -1082,7 +1082,7 @@ export class ServerDevices {
    * (`open`) waits for it, then starts it again, so that a caller may answer before it is done, and the next request
    * finds the server device as it is now (a key it was given, taken), never the hub closing nor a second on its folder.
    * Its process seals its vault key for its person's devices and its copy as it stops (0073, step 4b), but where `seal`
-   * is false (a server device being removed, whose folder goes), then ends (0793).
+   * is false (a server device being removed, whose folder goes), then ends (0795).
    */
   stop(id: string, o: { seal?: boolean } = {}): Promise<void> {
     const before = this.stopping.get(id);

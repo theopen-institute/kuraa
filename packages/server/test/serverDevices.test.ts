@@ -151,7 +151,7 @@ describe('work its person started', () => {
     const running = (s as unknown as { running: Map<string, unknown> }).running;
     let working = true;
     let closed = 0;
-    // Its process as the server reaches it (0793): only what the sweep asks of it.
+    // Its process as the server reaches it (0795): only what the sweep asks of it.
     const start = () => running.set(ID, { proc: { workUnderWay: async () => working, stop: async () => void closed++ }, seen: Date.now(), sockets: 0, looked: Date.now() });
     start();
 

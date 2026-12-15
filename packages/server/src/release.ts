@@ -49,7 +49,7 @@ const [command] = process.argv.slice(2);
   }
 }
 
-// A person's server device, in a process of its own (0793): started by the server alone, with its own signer (above),
+// A person's server device, in a process of its own (0795): started by the server alone, with its own signer (above),
 // told what to start over the IPC channel it was started with.
 if (command === SERVER_DEVICE_COMMAND) {
   await setKuraaVersion(build.version);

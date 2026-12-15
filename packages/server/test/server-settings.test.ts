@@ -102,7 +102,7 @@ describe('server settings (0638)', () => {
     expect(kept.settings).toEqual({ deviceBackups: false, deviceCredentials: true });
   });
 
-  it('the memory of each server device’s process (0793): shown as in use, its default till set; refused out of bounds; put back by null', async () => {
+  it('the memory of each server device’s process (0795): shown as in use, its default till set; refused out of bounds; put back by null', async () => {
     const data = tmp('memory');
     const s = new ServerSettingsFile({ data, fixed: [], applied: {}, web: true, released: true });
     expect(s.shown().deviceMemory).toBe(defaultDeviceMemory());

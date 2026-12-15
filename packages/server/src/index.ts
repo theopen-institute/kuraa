@@ -155,7 +155,7 @@ export interface WebSideOptions {
    * person's server device may keep their devices' pairings, and each feature's credential that says `serverDevice: true`).
    */
   deviceCredentials?: boolean;
-  /** The memory each server device's process may take for its JavaScript, in MiB (`--device-memory`; 0793: default defaultDeviceMemory). */
+  /** The memory each server device's process may take for its JavaScript, in MiB (`--device-memory`; 0795: default defaultDeviceMemory). */
   deviceMemory?: number;
   /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
   push?: PushOptions;

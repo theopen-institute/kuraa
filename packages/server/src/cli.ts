@@ -27,7 +27,7 @@
 //     [--no-device-credentials]        server devices keep none of their people's credentials (0385, 0427: by default
 //                                      each person may pair their reMarkable in their server device, and enter what a
 //                                      feature lets a server device keep, kept in its folder)
-//     [--device-memory <MiB>]          the memory each server device's process may take for its JavaScript (0793: each
+//     [--device-memory <MiB>]          the memory each server device's process may take for its JavaScript (0795: each
 //                                      person's in a process of its own; default a quarter of the computer's, 512 to 2048)
 //     [--push-key <file.p8> --push-key-id <id> --push-team <team> [--push-topic org.kuraa.ios]]
 //                                      the wake relay (0400), for whoever holds the app's push key: phones

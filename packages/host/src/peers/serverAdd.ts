@@ -141,7 +141,7 @@ export interface ServerSettingsShown {
   smtp: ServerSmtpShown | null;
   deviceBackups: boolean;
   deviceCredentials: boolean;
-  /** The memory each server device's process may take for its JavaScript, in MiB (0793). */
+  /** The memory each server device's process may take for its JavaScript, in MiB (0795). */
   deviceMemory: number;
   keepRemovedDays: number;
   autoUpdate: boolean;

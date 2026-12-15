@@ -153,7 +153,7 @@ export class Web {
 
   constructor(private readonly o: WebOptions) {
     o.serverDevices.onSessionsEnded((serverDevice) => this.endSockets(serverDevice));
-    // A server device's process gone unasked (0793): its rooms' WebSockets closed, so its pages open them again, which starts it again.
+    // A server device's process gone unasked (0795): its rooms' WebSockets closed, so its pages open them again, which starts it again.
     o.serverDevices.onDied((serverDevice) => {
       for (const [socket, k] of this.sockets) if (k.serverDevice === serverDevice) socket.destroy();
     });

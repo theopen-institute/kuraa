@@ -164,7 +164,7 @@ export interface YourServerSettings {
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
   deviceBackups: boolean;
   deviceCredentials: boolean;
-  /** The memory each server device's process may take for its JavaScript, in MiB (0793). */
+  /** The memory each server device's process may take for its JavaScript, in MiB (0795). */
   deviceMemory: number;
   keepRemovedDays: number;
   autoUpdate: boolean;

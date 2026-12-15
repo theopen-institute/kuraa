@@ -1,4 +1,4 @@
-// Each server device's hub in a process of its own (0793): two people's in two processes, one's death leaving the other
+// Each server device's hub in a process of its own (0795): two people's in two processes, one's death leaving the other
 // serving, and started again at its next request; nothing secret on a process's command line or in its environment, its
 // vault key handed over its IPC channel alone; one left running by a server that is gone stopped as the next starts, and
 // one whose server's channel closes stopping itself.
@@ -82,7 +82,7 @@ async function made(s: ServerDevices, name: string): Promise<{ id: string; vault
 
 const answers = async (p: { url: string; token: string }) => (await fetch(`${p.url}/hub/api/workspaces`, { headers: { authorization: `Bearer ${p.token}` } }).catch(() => null))?.status === 200;
 
-describe('server devices in processes of their own (0793)', () => {
+describe('server devices in processes of their own (0795)', () => {
   it('runs two people’s in two processes, one’s death leaving the other serving, and starts it again at its next request', async () => {
     const s = await serverDevices();
     const eve = await made(s, 'Eve');

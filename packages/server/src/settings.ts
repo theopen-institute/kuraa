@@ -35,7 +35,7 @@ export interface ServerSettings {
   /** What server devices may keep (0382, 0385): their people's personal backups, their credentials. */
   deviceBackups?: boolean;
   deviceCredentials?: boolean;
-  /** The memory each server device's process may take for its JavaScript, in MiB (0793): one person's never all the server's. */
+  /** The memory each server device's process may take for its JavaScript, in MiB (0795): one person's never all the server's. */
   deviceMemory?: number;
   /** How long a workspace's copy is kept once its owner takes the server out (0112). */
   keepRemovedDays?: number;
@@ -61,7 +61,7 @@ export const DEVICE_MEMORY_MOST = 65_536;
 
 /**
  * The memory a server device's process may take for its JavaScript (V8's old space, `--max-old-space-size`), in MiB,
- * unless its owner says (0793: `--device-memory`, or from the app): a quarter of the computer's, between 512 MiB and 2 GiB.
+ * unless its owner says (0795: `--device-memory`, or from the app): a quarter of the computer's, between 512 MiB and 2 GiB.
  */
 export function defaultDeviceMemory(): number {
   return Math.max(512, Math.min(2048, Math.floor(totalmem() / 1024 ** 2 / 4)));

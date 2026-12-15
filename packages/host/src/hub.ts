@@ -256,7 +256,7 @@ export interface HubOptions {
   /**
    * A server device's (0539): the server it is on, as its pairing words name it (its name, its key) and as it counts the server device's
    * person (its owner, an admin, or neither), for Settings › You › Your servers in their browser. Asked of the server
-   * process by a server device's own (0793), so it may take a moment.
+   * process by a server device's own (0795), so it may take a moment.
    */
   deviceServer?: () => DeviceServer | null | Promise<DeviceServer | null>;
   /**

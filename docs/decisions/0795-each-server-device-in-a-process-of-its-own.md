@@ -3,7 +3,7 @@ status: done
 area: servers
 changes: [0170, 0709, 0702, 0638]
 ---
-# 0793 · Each server device in a process of its own
+# 0795 · Each server device in a process of its own
 
 > Does [0792](0792-what-the-architecture-review-of-15-december-found.md)'s A1. Changes
 > [0170](0170-signing-in-to-a-server-from-a-browser.md), whose server devices were hubs in the server's process;

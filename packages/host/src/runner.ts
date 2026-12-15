@@ -294,18 +294,25 @@ export class Runner {
      */
     changedSince?: (since: number, except: string) => boolean;
   }) {
-    for (const id of o.options?.engines ?? []) if (!o.providers.engines.has(id)) throw new Error(`Unknown engine "${id}". Known: ${[...o.providers.engines.keys()].join(', ') || 'none'}.`);
-    this.on = [...(o.options?.engines ?? [])];
+    // What runs code never keeps a workspace from opening: an engine or environment missing, or several to choose
+    // from, leaves running code off here, said in the log (and by Settings), and the workspace opens without it.
+    const known = (id: string) => {
+      if (o.providers.engines.has(id)) return true;
+      o.log(`running code: no engine "${id}" is loaded (known: ${[...o.providers.engines.keys()].join(', ') || 'none'}); passed over`);
+      return false;
+    };
+    this.on = (o.options?.engines ?? []).filter(known);
     // One engine for each kind of chunk: two on for one would leave which runs it to the order they were loaded in.
     const handledBy = new Map<string, string>();
+    let clash: string | null = null;
     for (const id of this.on) {
       for (const h of o.providers.engines.get(id)!.handles.map((x) => x.toLowerCase())) {
         const other = handledBy.get(h);
-        if (other && other !== id) throw new Error(`The engines "${other}" and "${id}" both run ${h} chunks: turn on one of them.`);
+        if (other && other !== id) clash ??= `the engines "${other}" and "${id}" both run ${h} chunks: turn on one of them`;
         handledBy.set(h, id);
       }
     }
-    this.env = this.chooseEnvironment();
+    this.env = clash ? this.off(clash) : this.chooseEnvironment();
     if (o.options?.disk !== undefined && parseSize(o.options.disk) === null) throw new Error(`--disk takes a size such as 2g, not "${o.options.disk}".`);
     const most = o.options?.maxSessions;
     if (most !== undefined && (!Number.isInteger(most) || most < 1)) throw new Error(`--max-sessions takes a whole number of at least 1, not "${most}".`);
@@ -327,23 +334,29 @@ export class Runner {
   /** Where code runs: the one the operator named, else the only one loaded. */
   private readonly env: Environment | null;
 
+  /** Running code left off, and why, in the log: never an error that keeps the workspace from opening. */
+  private off(why: string): null {
+    this.o.log(`running code is off: ${why}`);
+    return null;
+  }
+
   private chooseEnvironment(): Environment | null {
     const { providers, options } = this.o;
     const all = [...providers.environments.values()];
     if (options?.environment) {
       const env = providers.environments.get(options.environment);
-      if (!env) throw new Error(`Unknown environment "${options.environment}". Known: ${all.map((e) => e.id).join(', ') || 'none'}.`);
+      if (!env) return this.off(`no environment "${options.environment}" is loaded (known: ${all.map((e) => e.id).join(', ') || 'none'})`);
       return this.checkSandbox(env);
     }
     if (!this.on.length) return all.length === 1 ? all[0]! : null;
-    if (all.length === 0) throw new Error('Engines are on, but no environment to run code in is loaded. Load a feature that gives one with --component.');
-    if (all.length > 1) throw new Error(`Several environments are loaded (${all.map((e) => e.id).join(', ')}); choose one with --env.`);
+    if (all.length === 0) return this.off('engines are on, but no environment to run code in is loaded (Podman, say, switched off)');
+    if (all.length > 1) return this.off(`several environments are loaded (${all.map((e) => e.id).join(', ')}); choose one in Settings or with --env`);
     return this.checkSandbox(all[0]!);
   }
 
-  private checkSandbox(env: Environment): Environment {
+  private checkSandbox(env: Environment): Environment | null {
     if (!env.sandboxed && this.on.length && !this.o.options?.allowUnsandboxed) {
-      throw new Error(`The environment "${env.id}" is not sandboxed: code would run ${env.label} with whatever rights it has there. Use it only with --allow-unsandboxed.`);
+      return this.off(`the environment "${env.id}" is not sandboxed: code would run ${env.label} with whatever rights it has there. Use it only with --allow-unsandboxed`);
     }
     return env;
   }
@@ -507,9 +520,10 @@ export class Runner {
 
   /** The environment, if it can run processes now; else why not. */
   private async available(): Promise<Environment> {
-    const status = await this.status(this.env!);
+    if (!this.env) throw new Error('Running code is off on this device: no environment to run it in.');
+    const status = await this.status(this.env);
     if (!status.available) throw new Error(status.message);
-    return this.env!;
+    return this.env;
   }
 
   /** The engine that renders a file, by its extension (renders.ts), if one that is on does. */

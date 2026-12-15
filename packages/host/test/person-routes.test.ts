@@ -8,14 +8,10 @@ import { accountRoutes } from '../src/account-routes.js';
 import { personRequest, personRoutes } from '../src/person-routes.js';
 import type { PersonHere } from '../src/person-scope.js';
 
-/** Asked of any host: whether there is a person here to show (none: null), and your account's passkeys. */
-const UNGATED = new Set([
-  'GET /api/person',
-  'GET /api/person/account/passkeys',
-  'POST /api/person/account/passkeys/link',
-  'POST /api/person/account/passkeys/remove',
-  'POST /api/person/account/email-passkeys',
-]);
+/** Asked of any host: whether there is a person here to show (none: null). */
+const UNGATED = new Set(['GET /api/person']);
+/** Your account's passkeys, behind the gate as the rest of your account (0831): a link that adds one asked of no other host. */
+const PASSKEYS = ['GET /api/person/account/passkeys', 'POST /api/person/account/passkeys/link', 'POST /api/person/account/passkeys/remove', 'POST /api/person/account/email-passkeys'];
 
 let server: Server | null = null;
 afterEach(() => server?.close());
@@ -47,6 +43,7 @@ describe('your identity’s routes', () => {
     const url = localUrl(server.address() as AddressInfo);
     const gated = [...personRoutes, ...accountRoutes].filter((r) => r.gate === 'person');
     expect(gated.length).toBeGreaterThan(20);
+    for (const p of PASSKEYS) expect(gated.map((r) => `${r.method} ${String(r.path)}`)).toContain(p);
     for (const r of gated) {
       const asked = await fetch(`${url}${String(r.path)}`, { method: r.method, headers: { 'content-type': 'application/json' }, body: r.method === 'GET' ? undefined : '{}' });
       expect(asked.status, `${r.method} ${String(r.path)}`).toBe(404);

@@ -9,9 +9,12 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { HttpError } from './errors.js';
 import { readPlain } from './feature-disk.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { workspaceKey, workspaceKeys } from './imports.js';
 import type { WorkspacesHere } from './workspaces-here.js';
+
+/** What another workspace's styles are read from, and yours kept in (0792 R1: its port). */
+type StylesHost = Pick<HostPorts, 'dir' | 'features' | 'git' | 'refFor' | 'replaceFolder' | 'resolvePath'>;
 
 const STYLES = '.kuraa/styles';
 /** Where your own styles are in your settings' store (0471, step 5). */
@@ -21,13 +24,13 @@ const STYLE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const MOST = { files: 64, bytes: 32 * 1024 * 1024 };
 
 /** A workspace's last commit, on its own branch. */
-const lastCommit = (host: Host, folder: string) => host.git.resolve(host.refFor(`${folder}.yml`)).catch(() => null);
+const lastCommit = (host: StylesHost, folder: string) => host.git.resolve(host.refFor(`${folder}.yml`)).catch(() => null);
 
 /**
  * A workspace's styles as it last committed them: each its id, its version, and its style.yml's text. `yours`: your
  * settings' store, whose `styles/` are your own styles.
  */
-export async function stylesOf(host: Host, name: string, o: { yours?: boolean } = {}): Promise<OtherWorkspaceStyle[]> {
+export async function stylesOf(host: StylesHost, name: string, o: { yours?: boolean } = {}): Promise<OtherWorkspaceStyle[]> {
   const folder = o.yours ? YOUR_STYLES : STYLES;
   const key = await workspaceKey(host);
   const commit = await lastCommit(host, folder);
@@ -42,7 +45,7 @@ export async function stylesOf(host: Host, name: string, o: { yours?: boolean } 
 }
 
 /** A style's files in a workspace as it last committed them, and its version; null where it has no such style, or one larger than a style may be. */
-export async function styleFilesOf(host: Host, id: string, o: { yours?: boolean } = {}): Promise<OtherWorkspaceStyleFiles | null> {
+export async function styleFilesOf(host: StylesHost, id: string, o: { yours?: boolean } = {}): Promise<OtherWorkspaceStyleFiles | null> {
   if (!STYLE_ID.test(id)) return null;
   const within = o.yours ? YOUR_STYLES : STYLES;
   const commit = await lastCommit(host, within);
@@ -65,7 +68,7 @@ export async function styleFilesOf(host: Host, id: string, o: { yours?: boolean 
  * those it had where `replacing`, else under its id where you have none by it, else under one with a number after it.
  * Its key, id there, and version now.
  */
-export async function keepYourStyle(host: Host, s: { id: string; files: { name: string; bytes: Uint8Array }[]; replacing: boolean }): Promise<{ workspace: string; id: string; version: string }> {
+export async function keepYourStyle(host: StylesHost, s: { id: string; files: { name: string; bytes: Uint8Array }[]; replacing: boolean }): Promise<{ workspace: string; id: string; version: string }> {
   if (!STYLE_ID.test(s.id)) throw new HttpError(400, `${s.id} is not a style's id`);
   if (!s.files.some((f) => f.name === 'style.yml')) throw new HttpError(400, 'A style has its style.yml');
   if (s.files.length > MOST.files || s.files.reduce((n, f) => n + f.bytes.length, 0) > MOST.bytes) throw new HttpError(413, 'It is larger than a style may be (64 files, 32 MB)');
@@ -81,7 +84,7 @@ export async function keepYourStyle(host: Host, s: { id: string; files: { name: 
 }
 
 /** One of your own styles taken away from your settings' store, in one commit; whether it was there. */
-export async function removeYourStyle(host: Host, id: string): Promise<boolean> {
+export async function removeYourStyle(host: StylesHost, id: string): Promise<boolean> {
   if (!STYLE_ID.test(id) || !existsSync(join(host.dir, YOUR_STYLES, id))) return false;
   await host.replaceFolder(`${YOUR_STYLES}/${id}`, [], { message: `Remove the style ${id} from yours`, by: null });
   return true;
@@ -119,7 +122,7 @@ export async function ownFilesOf(here: WorkspacesHere, id: string, feature: stri
  * person's workspaces here (0629): their export styles, as each last committed them, and your own (step 5) in your
  * settings' store, where `yours` gives the host keeping it (told, `kept`, once one is kept or taken away).
  */
-export function otherStylesOver(here: WorkspacesHere, id: string, yours: { host(): Host | null; kept(): void }): OtherWorkspacesHere {
+export function otherStylesOver(here: WorkspacesHere, id: string, yours: { host(): StylesHost | null; kept(): void }): OtherWorkspacesHere {
   const keeping = () => {
     const h = yours.host();
     if (!h) throw new HttpError(404, 'Your settings are not kept by this host: your own styles are kept with them');

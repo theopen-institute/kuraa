@@ -100,11 +100,37 @@ So, for B: **`model_q8f16.onnx` (82 MB fetched, not 163), one thread, the arena 
 the app is in front, and paced under 60% of one core, counted as iOS counts, while it is not** — still twice as fast
 as it is said. The renderer (step 3) does the pacing; memory (step 6) lets the session go between readings.
 
+The owner, the same day: q8f16, fp16 and int8 sound the same to them; *"keep going with whatever is necessary to make
+kokoro viable on ios"*. And the spike found the desktop's Kokoro silent for some passages (ONNX Runtime 1.31.1's fp16
+on six threads or more gave NaN): fixed on its own, four threads and a one-thread retry, merged.
+
+## Pronouncing and running it on the phone: two routes
+
+**Pronouncing stays misaki-js, in the phone's host.** Under V8 without its JIT, as Bare runs on iOS (`node
+--jitless`, `pronounce-timing.ts`): its dictionaries and network loaded in 1.0 s, 201 MB of heap; 8.5 ms a word of
+prose (2–3% of the time it takes to say), 136 ms a word no dictionary has (its network). The phone says each word as
+the computer does; misaki-rs, the Rust port, spells out a word it lacks letter by letter.
+
+So the host pronounces, and the model runs either:
+
+- **B, in the app's Rust** (as measured above): a renderer the host calls over the channel it has to its app (0391's
+  `{ call, service, method, args }`), a new platform service (`onnx`, the host's side) that host-kit hands a component
+  as it hands `notify`; ONNX Runtime 1.31.1 linked into the app (23.5 MB). New: the service in platform-kit and
+  host-kit, Swift's dispatch, the Rust, the pacing there.
+- **A′, in the host, by [@qvac/onnx](https://github.com/tetherto/qvac/tree/main/packages/onnx)**: ONNX Runtime 1.24.2
+  as a Bare addon (Apache-2.0, Tether's QVAC, its npm maintainers Bare's maker and Tether's CEO; published by GitHub
+  Actions with SLSA provenance; prebuilt for iOS, 20 MB), which the iOS build would make a framework as it does every
+  addon (bare-link). Kokoro's component would run on the phone almost as on a computer, the model in a Bare worker
+  (its `run` is synchronous) paced there. New: a dependency of another's native code; not yet run here (its binary
+  awaits the owner's word), nor its ONNX Runtime's speed and memory against 1.31.1's.
+
 ## Not decided
 
 - **Whether to go on after the spike**: the owner's, on its figures above. Left: a 4 GB phone (iPhone 12, 13), and
   the battery over an hour's reading locked.
-- **q8f16 or fp16**: q8f16 is what reads on locked; fp16 only in front, if q8f16's voice falls short to the ear.
+- **B or A′** (above): A′ is far less to build and keeps one Kokoro for every device; B carries no one else's native
+  code. Asked of the owner, 15 December 2026.
+- ~~**q8f16 or fp16**~~: q8f16; the owner hears no difference (15 December 2026).
 - **Other languages on an iPhone**: a pronouncer that is not GPL, or the system's voices for them as now.
 - **The same renderer on a Mac**: Kokoro read in the background with no page, which the Mac does not need today.
 

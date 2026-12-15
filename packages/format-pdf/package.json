@@ -41,6 +41,7 @@
     "postcss-selector-parser": "^7.2.1"
   },
   "dependencies": {
+    "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/format-kit": "workspace:*",
     "@pdf-lib/standard-fonts": "1.0.0",
     "@use-gesture/vanilla": "10.3.1",

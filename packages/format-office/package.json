@@ -31,6 +31,7 @@
     "./page-half": "./src/view/component.ts"
   },
   "dependencies": {
+    "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/format-kit": "workspace:*",
     "fflate": "^0.8.3",
     "lucide": "^1.87.0",

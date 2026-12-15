@@ -38,6 +38,7 @@ interface SpellingService {
     /** Take a word as spelled right from now on, in the system's own dictionary. */
     learn(word: string): void;
 }
+
 /** One of the system's voices (0254). */
 interface SystemVoice {
     id: string;
@@ -140,6 +141,7 @@ interface SpeechPlayer {
     /** Told what it does, of every reading. Returns how to stop. */
     onReading(fn: (event: SpeechReadingEvent) => void): () => void;
 }
+
 /** Bytes, as a page or a host has them: a `Blob` is one (anything with `arrayBuffer()`), so is a `Uint8Array`. */
 interface FileBytes {
     readonly size: number;
@@ -152,6 +154,7 @@ interface PlatformFile {
     type?: string;
     data: Uint8Array | FileBytes;
 }
+
 /**
  * A file saved where the person says (0369, step 3): the desktop app's save dialog, an iPhone's share sheet (Save to
  * Files, AirDrop…), a browser's downloads. Every device has it.
@@ -160,6 +163,7 @@ interface SaveService {
     /** Handed over to be saved; resolves once it is (where to, and whether, is the person's to say: not told). */
     save(file: PlatformFile): Promise<void>;
 }
+
 /** What is shared: a title, words, an address, files; any of them. */
 interface Shared {
     title?: string;
@@ -178,6 +182,7 @@ interface ShareService {
     /** Shared: true; the person cancelled: false. Rejects where it could not be. */
     share(what: Shared): Promise<boolean>;
 }
+
 /** Opening elsewhere (0369, step 3): an address in its own app (the browser, mail), a file in another app. */
 interface OpenService {
     /** An address opened in its own app (the system's browser for the web, its mail app for `mailto:`), never in the page. */
@@ -188,6 +193,7 @@ interface OpenService {
      */
     file?(file: PlatformFile): Promise<void>;
 }
+
 /** An item of Kuraa's in the app's menu bar: what is said when it is chosen, its words, its keys. */
 interface MenuBarItem {
     id: string;
@@ -222,6 +228,7 @@ interface MenuBarService {
     /** Be told the id of an item chosen. Returns how to stop. */
     onChoose(fn: (id: string) => void): () => void;
 }
+
 /** A file the person chose: its name, its type, its bytes; where a folder's files were chosen, its path in it. */
 interface PickedFile {
     name: string;
@@ -255,6 +262,7 @@ interface PickService {
      */
     folder?(purpose: FolderPurpose): Promise<string | null>;
 }
+
 /** An item of a menu the system draws: what is said when it is chosen, its words, whether it can be now, a tick. */
 interface PopupMenuItem {
     id: string;
@@ -295,6 +303,7 @@ interface PopupMenuService {
     /** Shown at its point; the id of the item chosen, null where it was closed with none. */
     show(menu: PopupMenu): Promise<string | null>;
 }
+
 /** How heavy a tap is felt. */
 type HapticWeight = 'light' | 'medium' | 'heavy';
 /** What a notice's feel says: done, careful, or failed. */
@@ -312,6 +321,7 @@ interface HapticsService {
     /** Something finished: done, a warning, failed. */
     notice(kind: HapticNotice): void;
 }
+
 /**
  * Files dragged out of the page into other apps (0469): the Finder, the desktop, a mail being written. A drag the page
  * began says, as it starts, the files of this computer it is of; let go of in another app, they are copied there, as
@@ -324,6 +334,7 @@ interface DragOutService {
     /** The drag is over: it is of none. */
     end(): void;
 }
+
 /**
  * What the device says of its power and its network (0389), each fact only where it tells it (a browser tells little),
  * never guessed.
@@ -350,6 +361,7 @@ interface DeviceService {
     /** Told each time they change. Returns how to stop. */
     onChange(fn: (facts: DeviceFacts) => void): () => void;
 }
+
 /**
  * A notification (0391): what the system shows the person while Kuraa is not in front, in its own place for them
  * (Notification Centre, the lock screen).
@@ -408,6 +420,7 @@ interface NotifyService {
      */
     withdraw?(tag: string, person?: string): Promise<void>;
 }
+
 /**
  * Links to Kuraa that other apps open (0391, step 2): `kuraa://open?workspace=…&path=…`, and `new`, `add`, `command`,
  * from Shortcuts, a launcher, a script, a web page. The app registers the scheme with the system and tells its own
@@ -420,6 +433,7 @@ interface LinksService {
      */
     onLink(fn: (url: string) => void): () => void;
 }
+
 /** A document as the system's search is given it (0391, step 3). */
 interface SearchItem {
     /** The workspace it is in, by its id on the device's list: what a click opens it in. */
@@ -455,6 +469,7 @@ interface SearchIndexService {
     /** All of Kuraa's taken out; `person`, all of theirs alone (0479, since platform.searchIndex 1.1). */
     clear(person?: string): Promise<void>;
 }
+
 /**
  * The system's store of secrets (0391, step 4: the Keychain on a Mac and an iPhone, Credential Manager on Windows, the
  * Secret Service on Linux), the app's own: each secret by a name. The host keeps the person's credentials in it rather
@@ -507,6 +522,7 @@ declare class PresenceDeclined extends Error {
     readonly presenceDeclined = true;
     constructor(message?: string);
 }
+
 /**
  * The system's Trash (0541: the Trash on a Mac, the Recycle Bin on Windows, the freedesktop trash on Linux), the app's
  * own: a file or folder moved there, for the person to take back from it as they take back anything else. The host's
@@ -516,6 +532,7 @@ interface TrashService {
     /** The file or folder at this absolute path moved to the Trash; thrown where it could not be. */
     put(path: string): Promise<void>;
 }
+
 /** Where a bookmark's folder is now (BookmarksService.resolve), and whether its bookmark is to be made again. */
 interface BookmarkFound {
     path: string;
@@ -532,6 +549,7 @@ interface BookmarksService {
     /** Where a bookmark's file or folder is now; null where it is gone (deleted, or on a disk not here). Never asks the person, nor mounts a disk. */
     resolve(bookmark: string): Promise<BookmarkFound | null>;
 }
+
 /** This device's registration for waking by push (0400): the app's wake relay, its push token, its environment. */
 interface WakeRegistration {
     /** The wake relay the app was built for (https): a server holding the app's push key. */
@@ -550,6 +568,7 @@ interface WakeService {
     /** Its registration, once the system has given the app a push token; null where it has none (no relay, refused). */
     registration(): Promise<WakeRegistration | null>;
 }
+
 /** Every service of the contract, by name. A device offers some of them, or none. */
 interface PlatformServices {
     spelling: SpellingService;
@@ -632,6 +651,17 @@ interface Platform {
     /** The services it offers, in the contract's order. */
     offered(): PlatformServiceName[];
 }
+/**
+ * Of the platform's points a feature's manifest requires (`{ "platform.menuBar": "1.0" }`, 0403), the services this
+ * device does not offer at a version serving them, by name, in their order: one this page does not know at all (a
+ * feature written for a newer catalog) among them, as it cannot be given either.
+ */
+declare function platformLacks(requires: {
+    readonly [point: string]: string;
+} | undefined, platform: Platform): string[];
+/** A service as people read it, for a row that says why a feature is not in use: "the system's voices". */
+declare const platformServiceLabel: (name: string) => string;
+
 /** Bytes as base64, for a call to the app: what its channel carries (JSON). With no dependency on the page or the host. */
 declare function base64(bytes: Uint8Array): string;
 /** A file's bytes, whichever it was given as. */
@@ -656,16 +686,6 @@ declare function deviceFacts(said: unknown): DeviceFacts;
 declare function makePlatform(report?: PlatformReport, call?: PlatformCall, web?: Partial<PlatformServices>, listen?: PlatformListen): Platform;
 /** A device that offers nothing: a page with no app around it, and none of its own. */
 declare const NO_PLATFORM: Platform;
-/**
- * Of the platform's points a feature's manifest requires (`{ "platform.menuBar": "1.0" }`, 0403), the services this
- * device does not offer at a version serving them, by name, in their order: one this page does not know at all (a
- * feature written for a newer catalog) among them, as it cannot be given either.
- */
-declare function platformLacks(requires: {
-    readonly [point: string]: string;
-} | undefined, platform: Platform): string[];
-/** A service as people read it, for a row that says why a feature is not in use: "the system's voices". */
-declare const platformServiceLabel: (name: string) => string;
 
 export { NO_PLATFORM, PLATFORM_SERVICES, POINTS, PresenceDeclined, SERVED, TRANSLATIONS, base64, bytesOf, deviceFacts, isPlatformService, makePlatform, notificationJson, openedOf, platformLacks, platformServiceLabel, platformServiceOf, platformVersion, reportFor, reportedVersion, searchItemJson };
 export type { BookmarkFound, BookmarksService, DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, TrashService, WakeRegistration, WakeService };

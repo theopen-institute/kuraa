@@ -174,6 +174,8 @@ export interface TreeFile {
   of?: string;
   /** Why a file changed on this computer is not committed, so not synced (0373), in words; absent where it is. */
   notSynced?: string;
+  /** Kept beside a document that is not there (0800): its path. */
+  besideGone?: string;
   /** The owner's (0687): a file whose readers leave them out, held (0110) but kept from their list; opened from Settings › Workspace. */
   unlisted?: true;
 }

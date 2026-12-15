@@ -346,7 +346,7 @@ describe('one hub on a device', () => {
       expect(empty).toMatch(/^[0-9a-f]{16}$/);
       expect(started.at(-1)).toMatchObject({ folder: empty, file: join(root, 'people', empty, 'person.json'), data: join(data, 'people', empty) });
       expect(started.at(-1)!.label()).toBe(empty);
-      const page = await (await fetch(`${second.url}/some/place`)).text();
+      const page = await (await fetch(`${second.url}/`)).text();
       expect(page).toContain(`<meta name="kuraa-person" content="${empty}" /></head>`);
       // index.html asked for by name says so too, and is never kept by the browser past a switch.
       const named = await fetch(`${second.url}/index.html`);

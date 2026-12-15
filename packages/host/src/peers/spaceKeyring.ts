@@ -46,7 +46,10 @@ export interface KeyringContext {
   readonly identity: Identity;
   /** Whose a device is (its person's identity ID), as the records said when the members last changed. */
   personOfDevice(device: string): string | null;
+  /** The devices let in that may be told of keys: not one held back (0670). */
   links(): Iterable<PeerLink>;
+  /** A device that let this one in, held back until another shows it in (0670: node.ts): told nothing, answered nothing. */
+  heldBack(device: string): boolean;
   signingKeyNow(): Promise<SigningKey>;
   /** This device's box key (boxKey.ts). */
   box(): Promise<BoxPair>;
@@ -357,7 +360,7 @@ export class SpaceKeyring {
 
   /** Say to a device let in what this one holds of each space they share (a hash of each). */
   async say(link: PeerLink): Promise<void> {
-    if (!link.accepted || link.closed) return;
+    if (!link.accepted || link.closed || this.ctx.heldBack(link.key)) return;
     const r = await this.readers();
     const have: Record<string, string> = {};
     for (const [space, all] of await this.sharedWith(link.key, r)) have[space] = spaceDigest(await this.view(space, all));
@@ -397,7 +400,8 @@ export class SpaceKeyring {
         }
         if ((await this.keep(taken)).length) this.sayAll();
       }
-      if (m.have) {
+      // A device held back (0670) is answered nothing: what it said is asked of it again once it is shown in (sayKeys).
+      if (m.have && !this.ctx.heldBack(link.key)) {
         const differ: Record<string, string> = {};
         const send: SpaceKeyRecord[] = [];
         for (const [space, digest] of Object.entries(m.have).slice(0, 10_000)) {

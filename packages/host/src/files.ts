@@ -107,7 +107,11 @@ const notUtf8 = (path: string) => `${path} is not saved as UTF-8 text (perhaps L
 
 /** A workspace file's text; refused if it is not UTF-8 (it would come back with its characters changed). */
 export async function readText(abs: string, path: string): Promise<string> {
-  const bytes = await readNoFollow(abs);
+  return utf8Text(await readNoFollow(abs), path);
+}
+
+/** A workspace file's bytes as its text; refused if they are not UTF-8 (readText's). */
+export function utf8Text(bytes: Buffer, path: string): string {
   if (!isUtf8(bytes)) throw new HttpError(415, notUtf8(path));
   return bytes.toString('utf8');
 }

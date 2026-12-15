@@ -4,7 +4,7 @@
 // they would a document sent to them; nothing changes it after, but a person updating it by hand (0415, step 2).
 
 import { lstatSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { documentIdIn, filesFolderOf, isAppPath } from '@kuraa-writer/kernel';
 import { importFields, importOf, IMPORTS_FOLDER, isImportPath, type Imported } from '@kuraa-writer/kernel/imported';
 import { ownerOf } from '@kuraa-writer/feature-kit';
@@ -130,7 +130,7 @@ export async function importDocument(
   try {
     lstatSync(destAbs);
     // Imported already: links go to the import there is (updated by hand, 0415 step 2).
-    const there = (await to.liveTextOf(dest).catch(() => undefined)) ?? (await readFile(destAbs, 'utf8').catch(() => null));
+    const there = (await to.liveTextOf(dest).catch(() => undefined)) ?? ((await to.readPlainPath(to.relPath(dest)))?.toString('utf8') ?? null);
     const theirs = there === null ? null : to.typeFor(dest)?.header?.read(there);
     return { path: dest, id: documentIdIn(theirs) ?? id, already: true };
   } catch (e) {
@@ -175,7 +175,7 @@ export async function readImport(to: Host, path: string): Promise<{ rel: string;
   if (!isImportPath(rel)) return null;
   const header = to.typeFor(rel)?.header;
   if (!header) return null;
-  const text = (await to.liveTextOf(rel).catch(() => undefined)) ?? (await readFile(to.resolvePath(rel, { link: 'self' }), 'utf8').catch(() => null));
+  const text = (await to.liveTextOf(rel).catch(() => undefined)) ?? ((await to.readPlainPath(rel))?.toString('utf8') ?? null);
   const fields = text === null ? null : header.read(text);
   const imported = importOf(fields);
   const id = documentIdIn(fields);
@@ -195,7 +195,7 @@ async function sourcePathOf(from: Host, imported: Imported, id: string): Promise
   const carries = async (rel: string) => {
     const header = from.typeFor(rel)?.header;
     if (!header || from.belongsTo(rel) !== null) return false;
-    const text = await readFile(from.resolvePath(rel, { link: 'self' }), 'utf8').catch(() => null);
+    const text = (await from.readPlainPath(rel))?.toString('utf8') ?? null;
     return text !== null && documentIdIn(header.read(text)) === id;
   };
   if (imported.path && !isAppPath(imported.path) && (await carries(imported.path))) return imported.path;
@@ -326,7 +326,7 @@ export async function sendComments(from: Host, to: Host, path: string, o: { name
     const names = new Set([...mine, ...(await ownNamesIn(from, `${rel}${suffix}`, me))]);
     for (const name of names) {
       const at = `${folder}/${name}`;
-      const text = mine.includes(name) ? await readFile(to.resolvePath(at, { link: 'self' }), 'utf8').catch(() => null) : null;
+      const text = mine.includes(name) ? (await to.readPlainPath(at))?.toString('utf8') ?? null : null;
       if (o.sent.has(at) && o.sent.get(at) === text) continue;
       const r = await from.features.sendBack(rel, suffix, name, { mine: text, from: key, workspace: o.names.to });
       if (r === 'open') done = false;

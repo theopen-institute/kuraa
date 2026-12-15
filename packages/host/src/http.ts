@@ -9,8 +9,14 @@ import { randomBytes } from './crypto.js';
 import { constants, existsSync, lstatSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { ChunkRef } from '@kuraa-writer/run-kit';
-import type { Host } from './host.js';
+import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
+import type { HostPorts } from './host-ports.js';
+import type { RequestGate } from './origins.js';
+import type { RoomRecord } from './room-records.js';
+import type { TreeEntry } from './file-list.js';
+import type { WorkRun } from './peers/work.js';
+import type { Peers } from './peers/peers.js';
+import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { PersonHere } from './person-scope.js';
 import type { RunDescription } from './runner.js';
 import { isoTime } from './repository.js';
@@ -24,7 +30,7 @@ import { oneLine } from './messages.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { hostPerson, keysDo, keysKept, keysSeen, personChanged, personKeys, recoveringHere, secretsAnew, settingsKeyAnew, youSource } from './person-acts.js';
 import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
-import { findRoute, readBody, readChecked, requestUrl, sameToken, send, send204, sendFeatureFile, tokenOf, type Route } from './http-core.js';
+import { findRoute, readBody, readChecked, requestUrl, sameToken, send, send204, sendFeatureFile, tokenOf, type Route as RouteOf } from './http-core.js';
 import { StaticFiles } from './static-files.js';
 import { hasGitProgram } from './repositoryLibgit.js';
 import { renameOver } from './files.js';
@@ -60,11 +66,41 @@ import { create as contentDisposition } from 'content-disposition';
 import { SLOW_MS } from './serial.js';
 import { workspaceHealth } from './health.js';
 
+/** What the host's own routes reach of it beyond its ports (0792 R4): its access, and the workspace's name, runs, syncing and devices as the page asks for them. Host implements it. */
+export interface HostServed {
+  readonly token: string;
+  readonly requests: RequestGate;
+  readonly formatServices: Pick<FormatServices, 'route'>;
+  readonly sharedName: string | null;
+  readonly syncNotYet: boolean;
+  components(): Promise<object>;
+  describe(rec: RoomRecord): object;
+  ensureName(): Promise<void>;
+  rename(raw: unknown, by?: PresenceUser): Promise<string>;
+  fork(o?: { reclaims?: boolean; offer?: boolean }): Promise<void>;
+  whoRuns(languages: string[]): Promise<string | null>;
+  runElsewhere(run: WorkRun, by?: { name: string; color: string }): Promise<{ record: RunRecord } | { why: string | null }>;
+  runsOf(path: string): Promise<RunRecord[]>;
+  pendingOf(path: string): Promise<RunRecord[]>;
+  clearRuns(path: string, chunk?: ChunkRef): Promise<void>;
+  askedOf(path: string): string[];
+  treeEntries(paths: string[], branch: string): Promise<TreeEntry[]>;
+  setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null>;
+  notKept(path: string): Promise<{ commit: string; merge: string }[]>;
+  syncNow(): Promise<{ ok: boolean; message: string; head?: string | null; brought?: number; conflicts?: number }>;
+  peersForInvites(): Promise<Peers>;
+}
+
+/** The host as its routes have it: its ports, what acts for its person (PersonHere), and what they alone reach. */
+type ServedHost = HostPorts & PersonHere & HostServed;
+/** A route of the host's own, answering through ServedHost unless it says otherwise. */
+type Route<H = ServedHost> = RouteOf<H>;
+
 /**
  * What this host runs, for the page: as the runner describes it, and where code cannot run here (off, or where it runs
  * not there), which other device could (0368), in words.
  */
-async function runInfo(host: Host): Promise<RunDescription & { elsewhere?: string; runsFor?: RunsFor[] }> {
+async function runInfo(host: ServedHost): Promise<RunDescription & { elsewhere?: string; runsFor?: RunsFor[] }> {
   const run = await host.runner.describe();
   // The devices that would run code for this one (0368): chunks they run get controls here too, sent to them.
   const runsFor = (await host.peers?.runningFor().catch(() => []) ?? []).map((d) => ({
@@ -113,10 +149,10 @@ const whom = (message: string) => z.array(z.string({ error: message }), { error:
 // ---------------------------------------------------------------------------
 // Routes
 
-const route = <H = Host>(method: Route['method'], path: Route['path'], handle: Route<H>['handle']): Route<H> => ({ method, path, handle });
+const route = <H = ServedHost>(method: Route['method'], path: Route['path'], handle: Route<H>['handle']): Route<H> => ({ method, path, handle });
 
 /** Whether a workspace path is a file that is there (itself, not a link to one) and of a kind this host opens. */
-function isDocument(host: Host, path: string): boolean {
+function isDocument(host: ServedHost, path: string): boolean {
   try {
     return lstatSync(host.resolvePath(path)).isFile() && host.typeFor(path) !== undefined;
   } catch {
@@ -129,7 +165,7 @@ export function copyName(name: string): string {
   return name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 100) || 'Workspace';
 }
 
-function requireRunning(host: Host, hint = ''): void {
+function requireRunning(host: ServedHost, hint = ''): void {
   if (!host.runner.enabled) throw new HttpError(403, `Running code is turned off on this host.${hint}`);
 }
 
@@ -865,11 +901,11 @@ const personRoutes: Route<PersonHere>[] = [
 // settings and copied to by the core. Everyone sees how they stand (Sync syncs with them); adding and removing them is
 // for the host's own person (manageOnline): the one running it, with their git sign-in, or a server device's person, with tokens
 // they give it (0382). The kinds offered are those the features on for them describe (`kuraa.backup-kinds`).
-const backupsOf = (host: Host) => {
+const backupsOf = (host: ServedHost) => {
   if (!host.backups) throw new HttpError(403, 'Personal backups are kept by the computer of yours running this host, while it is not open to the network, or by your device on a server');
   return host.backups;
 };
-const backupsInfo = async (host: Host) => {
+const backupsInfo = async (host: ServedHost) => {
   const b = host.backups;
   if (!b) return { canManage: false, kinds: [], backups: [] };
   const kinds = (await b.kinds()).map(({ key, kind }) => ({ key, label: kind.label, description: kind.description ?? '', placeholder: kind.placeholder ?? '', help: kind.help ?? '', ...(kind.credential ? { credential: true } : {}) }));
@@ -1368,7 +1404,7 @@ export const HOST_OPEN: readonly OpenPath<HostAsked>[] = [
 /** No page's files: what a host says where it serves none (one under a hub, whose page the hub serves). */
 const NO_PAGE = new StaticFiles(undefined);
 
-export function createRequestHandler(host: Host) {
+export function createRequestHandler(host: ServedHost) {
   const page = new StaticFiles(host.options.staticDir);
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => handle(req, res).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
@@ -1458,7 +1494,7 @@ exit 0
  * time, so it is always there and this version, and moved into place, so a push
  * at the same moment never runs half of it.
  */
-async function pushHooks(host: Host): Promise<string> {
+async function pushHooks(host: ServedHost): Promise<string> {
   const dir = join(await host.git.gitDir(), 'kuraa', 'hooks');
   await mkdir(dir, { recursive: true });
   const tmp = join(dir, `.pre-receive-${randomBytes(6).toString('hex')}`);
@@ -1472,7 +1508,7 @@ const GIT_HTTP_QUIET_MS = 5 * 60_000;
 const GIT_HTTP_MOST_MS = 2 * 60 * 60_000;
 
 /** The repository over git's smart HTTP protocol, through `git http-backend`. */
-async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+async function gitBackend(host: ServedHost, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   // Served by the git program alone (0248, 0285): a host with libgit2 alone (a phone, a computer with no git program, or
   // its owner's setting) serves no git to git, and says so (git shows the status: 501).
   if (!hasGitProgram(host.git)) throw new HttpError(501, 'This host serves no git to git: it has no git program (Kuraa 0285). Clone the workspace from a computer that has one.');

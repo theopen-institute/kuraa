@@ -765,6 +765,7 @@ export const recoveringHere = async (host: PersonHere): Promise<Recovering> => {
     settingsKeyAnew: (except) => settingsKeyAnew(host, except),
     serversTold: () => host.person.recovered(),
     accountLeft: () => serverLeft(host),
+    spacesReopened: (backup) => host.person.spacesReopened(backup),
     log: (m) => host.log(m),
   };
 };

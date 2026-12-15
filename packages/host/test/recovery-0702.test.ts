@@ -14,6 +14,10 @@ import { vouchedDevice } from './vouchedDevice.js';
 import { adoptLog, newerLog } from '../src/peers/holder.js';
 import { KeyRecords, type KeyRecordsContext } from '../src/peers/keyRecords.js';
 import type { MemberRecord } from '../src/peers/records.js';
+import { PersonKeys } from '../src/peers/person.js';
+import { backupNamed } from '../src/peers/backupKey.js';
+import { recoverIdentity } from '../src/recovery.js';
+import type { BoxPair } from '../src/peers/spaceKeys.js';
 
 /** A workspace's records, in memory: what KeyRecords puts on record there. */
 function workspaceOf(): { keys: KeyRecords; records: MemberRecord[] } {
@@ -55,6 +59,37 @@ describe('recovery as one procedure (0702, step 1)', () => {
     expect(mov).toMatchObject({ t: 'mov', from: rot!.key });
     expect(recovered.publicKey.toString('hex')).toBe(mov!.key);
     expect(recovered.publicKey.toString('hex')).not.toBe(rot!.key);
+  });
+
+  // 0806, step 0: the backup key made again from the recovery key, and each workspace's sealed spaces opened with it.
+  it('opens your sealed spaces again with the backup key your log names, made from the recovery key in hand (0806)', async () => {
+    const made = await createPerson('Ada', a);
+    const line = (await recoveryLine(a))!;
+    const keys = new PersonKeys(a);
+    const given: BoxPair[] = [];
+    const logs: string[] = [];
+    await recoverIdentity({
+      from: {
+        scope: { identityLog: async () => made.events, knownKeys: async () => [], keysSeen: async () => ({ keys: [], cut: [] }), vouchesOf: async () => [] },
+        recoveryJudged: keys.recoveryJudged,
+        readPerson: keys.readPerson,
+      },
+      recoverPerson: keys.recoverPerson,
+      forgetRevoked: keys.forgetRevoked,
+      restart: async () => undefined,
+      settingsKeyAnew: async () => undefined,
+      serversTold: async () => undefined,
+      accountLeft: async () => undefined,
+      spacesReopened: async (backup) => {
+        given.push(backup);
+        return 2;
+      },
+      log: (m) => logs.push(m),
+    }, { line });
+    expect(given).toHaveLength(1);
+    expect(given[0]!.publicKey.toString('hex')).toBe(backupNamed(made.events));
+    expect(given[0]!.secretKey).toBeDefined();
+    expect(logs).toContain('opened 2 sealed spaces of yours again with your backup key');
   });
 
   it('refuses a recovery key already used, wherever the log gathered shows it (H2)', async () => {

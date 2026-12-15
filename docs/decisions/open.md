@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-269 not decided and 390 left for later, in 301 records.
+270 not decided and 390 left for later, in 302 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 84
-- [Identity, keys and permissions](#identity-keys-and-permissions): 56
+- [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -1669,10 +1669,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0761](0761-a-recovery-key-of-fixed-length.md) A recovery key of fixed length, and invite links written compactly
 
-*Not decided* ([Not decided](0761-a-recovery-key-of-fixed-length.md#not-decided)):
-
-- Recovering on a device that knows nothing of the identity: No door does this today; a server's account page says the recovery key gets your identity back, in the Kuraa app, which holds where the app has signed in to…
-
 *Later* ([Later](0761-a-recovery-key-of-fixed-length.md#later)):
 
 - Devices keeping the log only from the last rotation on: What came before a rotation is settled; a device that has followed it could keep the identity's state there and the events after.
@@ -1695,6 +1691,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0802-sealed-to-a-device-for-what-it-is.md#not-decided)):
 
 - X25519 sealed boxes bind nothing: libsodium's sealed box has no associated data, so a lockbox sealed to a box key (a device with no X-Wing key named, a backup key) still opens through `open` as a settings key would:…
+
+### [0806](0806-the-recovery-key-opens-and-finds.md) The recovery key: it rotates, it opens, and it finds
+
+*Not decided* ([Not decided](0806-the-recovery-key-opens-and-finds.md#not-decided)):
+
+- Whether members' devices wait at your meeting point too, for someone with no server: one topic more on each device for each member, against a link asked of a colleague.
+- How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and your workspaces as long as it holds them now.
 
 ## Hosts, hubs and servers
 

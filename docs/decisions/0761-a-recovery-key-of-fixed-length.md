@@ -5,6 +5,10 @@ changes: [0050, 0121, 0402, 0702, 0708, 0753]
 ---
 # 0761 · A recovery key of fixed length, and invite links written compactly
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0806](0806-the-recovery-key-opens-and-finds.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-14), built.** The owner found recovery keys *"getting quite long"* and asked
 whether everything in them was needed, and whether they would keep growing forever; then *"Why do keys need the whole
 log? That seems unsustainable. Can't they fix to a particular point in the history?"* Asked whether any other key or
@@ -74,7 +78,8 @@ half is the grant's), and a list of the devices its maker came in through that n
 - **Recovering on a device that knows nothing of the identity.** No door does this today; a server's account page says
   the recovery key *gets your identity back, in the Kuraa app*, which holds where the app has signed in to that server or
   joined a workspace. A door for a blank device would read the log from one of your servers or a workspace's members,
-  checked against the identity's ID, then recover as every door does.
+  checked against the identity's ID, then recover as every door does. *Settled by
+  [0806](0806-the-recovery-key-opens-and-finds.md).*
 
 ## Later
 

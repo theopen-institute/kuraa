@@ -1,0 +1,79 @@
+---
+status: in progress
+area: people
+changes: [0702, 0753, 0755, 0761]
+---
+# 0806 · The recovery key: it rotates, it opens, and it finds
+
+**Status: decided by the owner (2026-12-15); step 0 built.** Asked to advise on recovering with the recovery key alone
+(a lost computer, a new one, only the saved key), and then whether shortening the key (0761) had been a mistake: *"Do we
+need to reconceptualize the recovery key more broadly? … Having it be 3000 bytes long isn't ideal, but it's better that
+it work correctly."* The owner took both recommendations below: the key's three parts, and finding by a meeting point.
+
+## Why
+
+A recovery works only where the device already knows the identity: one that holds it, or holds a workspace of yours.
+On a blank device it is refused (*This device knows nothing of this identity yet*, 0761). That is the usual case: the
+computer lost, a new one bought, the key saved apart.
+
+0761 was not the cause, and a key carrying the log again would not mend it. The log is the one part a blank device can
+take from anywhere: the identity's ID is the hash of its first event (kel.ts, as KERI does), and the key holds the ID,
+so a log served by anyone is checked event by event against it. What is missing no key can carry:
+
+1. **Where your copies are.** An address in the key would go stale as servers change; a key is made once.
+2. **What opens your own things.** Your settings key (0454), and with it your settings' store (your workspaces, your
+   servers, your backups, your credentials), is sealed to your devices' box keys alone. Lose them all and the store's
+   copies elsewhere (a server device of yours keeps one, 0384) open for nothing you hold.
+3. **The backup key, half built.** The backup key is made from the recovery key (backupKey.ts), and every space's key is
+   sealed to each reader's (0073). But nothing called the keyring's `recover` with it, so no recovery reopened a space by
+   it; and carriers keep only X-Wing lockboxes (0755), while the backup key has an X25519 half alone (0755, *Later*), so
+   a space you alone read comes back from no server.
+
+## Decided
+
+**The recovery key is the root of three things, each made from its seed**, so that it stays the one short line it is
+(0761):
+
+| | What it does |
+|---|---|
+| **Rotating** | Takes the identity back and lets go of keys a thief may hold (0702, 0753): as before. |
+| **Opening** | Everything of yours is sealed to your devices **and** to your backup key: each space's key (as now), your settings key, both halves (X25519 and X-Wing). |
+| **Finding** | A meeting point made from the key, where the places that keep copies of yours wait to be asked. |
+
+**With your recovery key and any one place that keeps a copy of your things, you get everything back.** The key gains
+no power it lacked: whoever holds it could take the identity and then everything else already. What changes is that its
+holder can use it.
+
+**The meeting point** is a topic made from the backup key's public half (named in your log, 0702): your servers (0442)
+and server devices of yours (0384) can make it, as they hold your log in the records of your workspaces; someone who
+knows only your ID cannot. Each waits there, and answers whoever asks, **sealed to your backup key**: your log, the
+workspaces it holds that name you (what a copy is made from, 0789), and your settings' store where it keeps one. No
+proof is asked, so nothing is signed with the recovery key before it rotates (its public half stays unsaid until then,
+as pre-rotation has it); only its holder reads the answer. The cost: members of your workspaces, who can make the topic
+too, can find your servers' addresses, which they mostly reach as peers already. Where no server of yours waits, the
+door asks for one by address, or for a link from someone in one of your workspaces.
+
+## Steps
+
+0. **The backup key used in every recovery**: `recoverIdentity` makes it again from the line in hand and has each
+   workspace's keyring open the spaces you read with it (`SpaceKeyring.recover`), sealing them to this device from then
+   on (`spacesReopened` on the person's scope, every workspace of the hub). The command line, which holds no workspace
+   open, leaves it to the app. *Built.*
+1. **Your settings key sealed to your backup key**, as each new one is made (a recovery makes one anew too): a copy of
+   your store anywhere opens with the recovery key.
+2. **The meeting point**: your servers and server devices wait at the topic and answer sealed to the backup key; the
+   address or link asked for where none answers.
+3. **"I have my recovery key" on the welcome** (0386's *What is left*): the key pasted; your log found and checked
+   against its ID; the identity recovered by the one `recoverIdentity` (0753); this device vouched for; your store
+   taken and opened; your workspaces offered as on any computer of yours (0376) and copied from a server (0789) or from
+   members.
+4. **The backup key's X-Wing half** (0755, *Later*): named by a statement of its own, signed as the log's events are
+   (an older Kuraa refuses a changed event), so that carriers keep its lockboxes and a sealed space you alone read
+   comes back from a server.
+
+## Not decided
+
+- Whether members' devices wait at your meeting point too, for someone with no server: one topic more on each device
+  for each member, against a link asked of a colleague.
+- How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and
+  your workspaces as long as it holds them now.

@@ -26,7 +26,7 @@ export interface OutsidePort {
   current(rec: RoomRecord): ReturnType<RoomRecord['type']['parse']>['doc'];
   broadcast(rec: RoomRecord, message: RoomMessage): void;
   roomHere(path: string): Promise<RoomRecord | undefined>;
-  folderGone(rec: RoomRecord): Promise<void>;
+  folderGone(turn: Turn, rec: RoomRecord): Promise<void>;
   /** Where a room's file went in the file browser, where that can be told (room-closing.ts, 0800). */
   movedOutside(rec: RoomRecord): Promise<string | null>;
   closeGone(rec: RoomRecord, to: string | null): void;
@@ -162,9 +162,9 @@ export class OutsideChanges {
     }
     if (!(await exists(abs))) {
       // Gone with its folder (renamed or deleted, in another program or by a commit): where it went, or kept beside.
-      if (leads(rec) && !rec.draft && !isFolder(dirname(abs))) return this.port.folderGone(rec);
+      if (leads(rec) && !rec.draft && !isFolder(dirname(abs))) return this.port.folderGone(turn, rec);
       // Moved or renamed in the file browser, its folder still there (0800): followed, where it is found.
-      if (leads(rec) && !rec.draft && (await this.port.movedOutside(rec))) return this.port.folderGone(rec);
+      if (leads(rec) && !rec.draft && (await this.port.movedOutside(rec))) return this.port.folderGone(turn, rec);
       // Renamed or deleted by a commit (another device's, a push, git outside the app): the room closes, so
       // it never writes the old path again. One with edits not yet in a commit keeps them, and its file.
       if (rec.uncommitted || (rec.dirty && leads(rec))) return;
@@ -182,7 +182,7 @@ export class OutsideChanges {
     }
     const text = bytes.toString('utf8');
     if (blobId(text) === rec.lastHash) return;
-    if (!leads(rec)) return this.commitOutside(rec, text);
+    if (!leads(rec)) return this.commitOutside(turn, rec, text);
     await this.applyOutside(turn, rec, text);
   }
 
@@ -211,7 +211,7 @@ export class OutsideChanges {
   }
 
   /** An edit made outside the app to a file whose room another device leads: an ordinary commit here (0077). */
-  private async commitOutside(rec: RoomRecord, text: string): Promise<void> {
+  private async commitOutside(_turn: Turn, rec: RoomRecord, text: string): Promise<void> {
     const was = await this.host.textAt(this.host.refFor(rec.path), rec.path);
     rec.fileSeen(text);
     if (was === text) return;

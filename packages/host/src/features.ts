@@ -1014,12 +1014,11 @@ export class HostFeatures {
   }
 
   /**
-   * Write this host's person's own files from a room (call inside serial(), with
-   * the document as it was read with the room's state). A new file beside a
-   * document in a space goes into that space at once, never onto the
-   * workspace's own branch. Returns the files written or removed.
+   * Write this host's person's own files from a room (the document as it was read with the room's state). A new file
+   * beside a document in a space goes into that space at once, never onto the workspace's own branch. Returns the files
+   * written or removed.
    */
-  async writeRoom(path: string, type: DocumentType, doc: Node, parsed: ParsedDocument, view: FeatureView, mine: Mine): Promise<string[]> {
+  async writeRoom(_turn: Turn, path: string, type: DocumentType, doc: Node, parsed: ParsedDocument, view: FeatureView, mine: Mine): Promise<string[]> {
     const written: string[] = [];
     const person = this.me;
     if (!person) return written;

@@ -27,7 +27,7 @@ export interface RoomClosingPort {
   /** Every room whose edits a host before this one kept (0823), and those edits, read by the file's type. */
   keptEntries(): Promise<KeptEntry[]>;
   readUnsaved(key: string, type: DocumentType): Promise<Unsaved | null>;
-  setAsideInSpace(path: string, space: string, bytes: Buffer, by: string): Promise<string>;
+  setAsideInSpace(turn: Turn, path: string, space: string, bytes: Buffer, by: string): Promise<string>;
   addedBy(rev: string, path: string): Promise<string | null>;
   takenByCommit(path: string): Promise<string | null | undefined>;
 }
@@ -61,7 +61,7 @@ export class RoomClosing {
         }
       }
       this.closeGone(rec, to, told);
-    } else if (!(await this.keepUnopened(key, path, to))) return;
+    } else if (!(await this.keepUnopened(turn, key, path, to))) return;
     await this.port.discardUnsaved(key);
   }
 
@@ -69,9 +69,9 @@ export class RoomClosing {
    * Edits kept for a file whose room is not open (a host before this one stopped with them, 0823), the file renamed or
    * deleted now: written beside it (where it goes, or where it was), as folderGone keeps a room's, never let go of with
    * the file (0832). Whether they may be let go of now: not where this device no longer reads them as kept (left in the
-   * room cache, as keepOrphaned leaves them). Call inside serial().
+   * room cache, as keepOrphaned leaves them).
    */
-  private async keepUnopened(key: string, path: string, to: string | null): Promise<boolean> {
+  private async keepUnopened(turn: Turn, key: string, path: string, to: string | null): Promise<boolean> {
     const entry = (await this.port.keptEntries()).find((e) => e.key === key);
     if (!entry) return true;
     const type = this.host.typeFor(path);
@@ -81,7 +81,7 @@ export class RoomClosing {
     }
     const kept = await this.port.readUnsaved(key, type);
     if (!kept) return true;
-    const aside = await this.keepBeside(this.host.spaces?.spaceOf(path) ?? null, kept.pending, to ?? path, 'unsaved');
+    const aside = await this.keepBeside(turn, this.host.spaces?.spaceOf(path) ?? null, kept.pending, to ?? path, 'unsaved');
     this.host.log(`edits kept for ${path}, ${to ? `renamed to ${to}` : 'deleted'} before its room was opened again: written as ${aside}`);
     return true;
   }
@@ -129,10 +129,10 @@ export class RoomClosing {
   /**
    * A room's branch deleted outside the app while the room held what is not on it: that text kept on the branch
    * checked out, beside where the file was (`draft.from-feature.md`), the room closed and its people sent there.
-   * Nothing is lost, and nothing waits for a branch that will not come back. Call inside serial().
+   * Nothing is lost, and nothing waits for a branch that will not come back.
    */
-  async branchGone(rec: RoomRecord, text: string): Promise<void> {
-    const aside = await this.keepBeside(rec.openedIn, text, rec.path, `from-${rec.branch.replace(/[^\p{L}\p{N}._-]+/gu, '-')}`);
+  async branchGone(turn: Turn, rec: RoomRecord, text: string): Promise<void> {
+    const aside = await this.keepBeside(turn, rec.openedIn, text, rec.path, `from-${rec.branch.replace(/[^\p{L}\p{N}._-]+/gu, '-')}`);
     // This person's own files written from it (0082) are the branch checked out's again: put back as it has them.
     for (const c of rec.companions) {
       if (await this.host.git.has(`HEAD:${c}`)) await this.host.git.checkoutFiles('HEAD', [c]);
@@ -152,9 +152,9 @@ export class RoomClosing {
    * not have said of the file: as a file renamed or deleted (closeGone), never a save failing again and again, nor its
    * folder made again. Where it went, where that is known (a commit's rename, or the file as last written under its name
    * in a folder no commit has: movedOutside), its people go, and what the room held is written there; else what it held
-   * is kept in the nearest folder of it still there (keepBeside). Call inside serial().
+   * is kept in the nearest folder of it still there (keepBeside).
    */
-  async folderGone(rec: RoomRecord): Promise<void> {
+  async folderGone(turn: Turn, rec: RoomRecord): Promise<void> {
     const text = rec.type.serialize(this.port.current(rec), rec.previous);
     let to = (await this.port.takenByCommit(rec.path)) ?? (await this.movedOutside(rec));
     if (rec.dirty || rec.uncommitted || text !== rec.previous.text) {
@@ -165,7 +165,7 @@ export class RoomClosing {
       // Only over the file as this room last wrote it (moved): anything else there is someone's, and kept.
       if (to && there && blobId(there) === rec.lastHash) {
         if (text !== rec.previous.text) await writeAtomic(this.host.resolvePath(to), text);
-      } else to = await this.keepBeside(rec.openedIn, text, to ?? rec.path, 'unsaved');
+      } else to = await this.keepBeside(turn, rec.openedIn, text, to ?? rec.path, 'unsaved');
     }
     // Nothing of it left to keep for the next start: it is where it went, or beside.
     rec.nothingToKeep();
@@ -183,7 +183,7 @@ export class RoomClosing {
    *   which someone took away; those of a branch gone, beside where the file is on the branch checked out.
    * Those of a file still there, or of a branch still there and not checked out, are left to their room.
    */
-  async keepOrphaned(_turn: Turn): Promise<void> {
+  async keepOrphaned(turn: Turn): Promise<void> {
     const branch = (await this.host.branchName()) ?? 'HEAD';
     for (const e of await this.port.keptEntries()) {
       try {
@@ -208,7 +208,7 @@ export class RoomClosing {
           await writeAtomic(abs, kept.pending);
           this.host.filesChanged([e.path], { rooms: true });
           to = e.path;
-        } else to = await this.keepBeside(null, kept.pending, e.path, here ? 'unsaved' : `from-${e.branch.replace(/[^\p{L}\p{N}._-]+/gu, '-')}`);
+        } else to = await this.keepBeside(turn, null, kept.pending, e.path, here ? 'unsaved' : `from-${e.branch.replace(/[^\p{L}\p{N}._-]+/gu, '-')}`);
         await this.port.discardUnsaved(e.key);
         this.host.log(`edits kept for ${e.path}${here ? (e.draft ? ', a new document' : ', which is no longer there') : `, on ${e.branch}, a branch no longer there`}, written as ${to}`);
       } catch (err) {
@@ -247,9 +247,9 @@ export class RoomClosing {
    * beside where the file was (`notes.<tag>.md`, `notes.<tag>-2.md` where that is taken), in the nearest folder of it
    * still there, on the branch checked out: into the space the room was opened for, where it was one (0066), never
    * for more readers; else left for whoever keeps it to commit, as an outside version kept beside is (0037). Its
-   * path. Call inside serial().
+   * path.
    */
-  private async keepBeside(openedIn: string | null | undefined, text: string, near: string, tag: string): Promise<string> {
+  private async keepBeside(_turn: Turn, openedIn: string | null | undefined, text: string, near: string, tag: string): Promise<string> {
     let folder = dirname(near);
     while (folder !== '.' && !isFolder(this.host.resolvePath(folder, { link: 'self' }))) folder = dirname(folder);
     const name = basename(near);
@@ -277,12 +277,12 @@ export class RoomClosing {
   /**
    * What a room opened for a space's readers holds, its file now read by others (widened): kept in that space beside
    * the file (setAsideInSpace), never written to the file or committed for others; the room closed, and its people
-   * sent there (they carry what they had not sent yet). Call inside serial().
+   * sent there (they carry what they had not sent yet).
    */
-  async keepAside(rec: RoomRecord, space: string): Promise<void> {
+  async keepAside(turn: Turn, rec: RoomRecord, space: string): Promise<void> {
     const text = rec.type.serialize(this.port.current(rec), rec.previous);
     const own = await this.port.addedBy('HEAD', rec.path);
-    const aside = await this.port.setAsideInSpace(rec.path, space, Buffer.from(text, 'utf8'), own ?? space);
+    const aside = await this.port.setAsideInSpace(turn, rec.path, space, Buffer.from(text, 'utf8'), own ?? space);
     await this.port.unmarkWritten(rec);
     this.host.log(`${rec.path} is read by others now than when its room was opened: what the room held kept for its readers as ${aside}`);
     this.closeGone(rec, aside);

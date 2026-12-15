@@ -10,8 +10,10 @@ import { create as contentDisposition } from 'content-disposition';
 import type { BytesReply } from '@kuraa-writer/feature-kit';
 import { hashing, sameSecret } from './crypto.js';
 import { HttpError } from './errors.js';
+import { errorBody, errorStatus } from './error-kinds.js';
 import { checked } from './input.js';
 import type { HostPorts } from './host-ports.js';
+import { SLOW_MS } from './serial.js';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 export const MAX_BODY = 64 * 1024 * 1024;
@@ -153,6 +155,50 @@ export function findRoute<H>(method: string, path: string, routes: readonly Rout
     if (m) return { route: r, params: m.slice(1) };
   }
   return null;
+}
+
+/**
+ * What a route threw, answered as its kind says (0831 B2: errorStatus, errorBody), the same for every table; one that
+ * went wrong (500) logged. Where the answer had begun, it is ended.
+ */
+export function sendError(res: ServerResponse, err: unknown, log: (m: string) => void): void {
+  const status = errorStatus(err);
+  if (status === 500) log(`error: ${(err as Error).stack ?? err}`);
+  if (!res.headersSent) send(res, status, errorBody(err));
+  else res.end();
+}
+
+/** How a table answers (dispatch). */
+export interface DispatchOptions {
+  /** Where its errors (500) and slow requests are said. */
+  log(m: string): void;
+  /** What a request no route takes is answered (404, in these words); none given, it is left to the caller. */
+  none?: string;
+  /** Whether a request a second or more in the answering is said, as the queue says what held it (serial.ts). */
+  slow?: boolean;
+}
+
+/**
+ * A request answered by a table of routes (0831 R4), the one way every table answers: its route found and run, and
+ * what it threw answered as its kind says (sendError). Whether a route took it: false only where none did and the
+ * table was given no words for that (`none`), for the caller to go on.
+ */
+export async function dispatch<H>(routes: readonly Route<H>[], c: Omit<Context<H>, 'params'>, o: DispatchOptions): Promise<boolean> {
+  const { req, res, url } = c;
+  try {
+    const found = findRoute(req.method ?? 'GET', url.pathname, routes);
+    if (!found) {
+      if (o.none === undefined) return false;
+      throw new HttpError(404, o.none);
+    }
+    const started = Date.now();
+    await found.route.handle({ ...c, params: found.params });
+    const took = Date.now() - started;
+    if (o.slow && took >= SLOW_MS) o.log(`slow: ${req.method} ${url.pathname} took ${took} ms`);
+  } catch (err) {
+    sendError(res, err, o.log);
+  }
+  return true;
 }
 
 /**

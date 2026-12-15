@@ -176,7 +176,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   const elsewhereAsk = shallowRef(false);
   function loadElsewhere() {
     if (!ctx.canAdd.value) return;
-    void hubApi.value.yoursNow().then((now) => {
+    void hubApi.value.yourSettings.yoursNow().then((now) => {
       elsewhere.value = now?.workspaces ?? [];
       elsewhereNote.value = now?.arriving ? yoursSyncLine(now) : null;
       computers.value = now?.computers ?? [];

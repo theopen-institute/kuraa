@@ -30,7 +30,7 @@ export function useYoursNow(hub: () => HubApi | null): { now: Readonly<Ref<Yours
   const asking = ref(false);
   const error = shallowRef<unknown>(null);
   let stopped = false;
-  const { value: now, load, set } = useForApi<YoursNow | null, HubApi>('yours', hub, (h) => h.yoursNow().catch(() => null), () => null, { pollMs: YOURS_POLL_MS, enabled: () => !asking.value });
+  const { value: now, load, set } = useForApi<YoursNow | null, HubApi>('yours', hub, (h) => h.yourSettings.yoursNow().catch(() => null), () => null, { pollMs: YOURS_POLL_MS, enabled: () => !asking.value });
   async function ask() {
     const h = hub();
     if (!h || asking.value) return;
@@ -38,7 +38,7 @@ export function useYoursNow(hub: () => HubApi | null): { now: Readonly<Ref<Yours
     error.value = null;
     try {
       // Your computers asked (0467).
-      const r = await h.askYours();
+      const r = await h.yourSettings.askYours();
       if (!stopped) set(r);
     } catch (e) {
       if (!stopped) error.value = e;

@@ -64,11 +64,11 @@ async function bringSettings() {
   const until = Date.now() + 10_000;
   try {
     while (!stopped && Date.now() < until) {
-      const s = await props.hub.you().catch(() => null);
+      const s = await props.hub.yourSettings.you().catch(() => null);
       if (s?.name) {
         signedIn.value = { name: signedIn.value!.name, email: s.email, color: s.color };
         // Your workspaces are listed in the same store (0376): here now with your settings.
-        yours.value = (await props.hub.yours().catch(() => null)) ?? [];
+        yours.value = (await props.hub.yourSettings.yours().catch(() => null)) ?? [];
         return;
       }
       await new Promise((r) => setTimeout(r, 500));

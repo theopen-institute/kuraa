@@ -853,7 +853,7 @@ export class Host implements HostPorts, HostServed {
     this.relay.onUpdate((room, update, source) => {
       const rec = this.desk.records.named(room);
       if (!rec || !leads(rec) || this.closed) return;
-      const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit };
+      const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit, ...(rec.draft ? { draft: true } : {}) };
       this.desk.roomCache.journal.took(head, update, () => this.relay.diff(room, new Uint8Array()), source.from !== 'host');
     });
     // What this host's person does in rooms (0082): their own clients' changes, their devices' edits, and their seeding, never a sync's.
@@ -899,6 +899,9 @@ export class Host implements HostPorts, HostServed {
     if (laidOut !== undefined) await this.serial(() => this.following.followSpacesLaidOutFor(laidOut));
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.desk.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
+    // Edits kept for a file renamed or deleted while no host ran, or on a branch gone (0823): written where they can be
+    // found, never left in the room cache for a room no one opens again.
+    await this.serial(() => this.desk.closing.keepOrphaned()).catch((e) => this.log(`could not keep the edits kept for files no longer there: ${(e as Error).message}`));
     // What changed outside the app while it was not running (0373): committed as the watcher would have, a moment after.
     if (this.options.watchFiles !== false) this.outsideFiles.soon(null);
   }

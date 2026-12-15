@@ -5,6 +5,10 @@ changes: [0814, 0821]
 ---
 # 0822 · Deletions from other devices put away, never removed outright
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0823](0823-what-is-kept-found-again.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-15), after 0821 found how they were applied; built.** When another device's
 work deleted files, this device removed them from its folder outright: by libgit2's checkout for the branch checked out,
 by `rm` for a space's files. Nothing was put away, as a delete made in the app is (0814), and a large deletion was
@@ -41,6 +45,7 @@ their folder had nowhere to look for them.
 ## Later
 
 - A button beside the bar, *Put them back for everyone*: a commit that undoes another person's deletion, for whoever may
-  change those files (the write rules decide), and a word in it that says it is an undo.
+  change those files (the write rules decide), and a word in it that says it is an undo. *Who, settled by the owner
+  (2026-12-15): anyone who could delete them may put them back.*
 - The notes app's host, which brings work in its own way (`notes-host.ts`), removes notes another device deleted outright
-  still.
+  still. *Done in [0823](0823-what-is-kept-found-again.md).*

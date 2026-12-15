@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 171 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 16 records
-- [Sync, history and backups](#sync-history-and-backups): 112 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 113 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 124 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 51 records, 4 replaced
 - [Components and the core](#components-and-the-core): 62 records, 4 replaced
@@ -595,13 +595,14 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0803](0803-past-versions-fetched-when-opened-experimental.md) | Past versions fetched when opened, experimental | done; changed by [0815](0815-partial-clones-list-kept-whole.md) |
 | [0804](0804-git-audited.md) | Git, audited | done; changed by [0814](0814-narrower-losses-closed.md) |
 | [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) | Edits in a room signed by their device; what a node's links hold, together and while joining | done |
-| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md) |
+| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md) |
 | [0814](0814-narrower-losses-closed.md) | Narrower losses closed | done; changed by [0822](0822-deletions-from-other-devices-put-away.md) |
 | [0815](0815-partial-clones-list-kept-whole.md) | Partial clone's list kept whole | done |
-| [0818](0818-files-written-whole-everywhere.md) | Files written whole everywhere, and a folder emptied deletes nothing | done; changed by [0821](0821-deletions-made-outside-asked.md) |
+| [0818](0818-files-written-whole-everywhere.md) | Files written whole everywhere, and a folder emptied deletes nothing | done; changed by [0821](0821-deletions-made-outside-asked.md), [0823](0823-what-is-kept-found-again.md) |
 | [0819](0819-a-start-held-whole-by-its-genesis.md) | A fresh start held whole by its genesis | done |
 | [0821](0821-deletions-made-outside-asked.md) | Deletions made outside the app asked, and a folder taken away paused | done; changed by [0822](0822-deletions-from-other-devices-put-away.md) |
-| [0822](0822-deletions-from-other-devices-put-away.md) | Deletions from other devices put away, never removed outright | done |
+| [0822](0822-deletions-from-other-devices-put-away.md) | Deletions from other devices put away, never removed outright | done; changed by [0823](0823-what-is-kept-found-again.md) |
+| [0823](0823-what-is-kept-found-again.md) | What is kept found again: edits for a file gone, notes deleted elsewhere, a component's own choices | done |
 
 ## Identity, keys and permissions
 
@@ -1049,6 +1050,6 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
 | [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md) |
 | [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md) |
-| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md) |
+| [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md) |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |

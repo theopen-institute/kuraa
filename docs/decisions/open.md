@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-279 not decided and 394 left for later, in 309 records.
+276 not decided and 391 left for later, in 305 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 91
+- [Sync, history and backups](#sync-history-and-backups): 85
 - [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1476,46 +1476,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - By a document's id (0182's `kuraa-document-id`): a document edited and renamed at once, matched by the id in its header where it has one.
 
-### [0803](0803-past-versions-fetched-when-opened-experimental.md) Past versions fetched when opened, experimental
-
-*Not decided* ([Not decided](0803-past-versions-fetched-when-opened-experimental.md#not-decided)):
-
-- When it stops being experimental: tried on a phone and a computer letting go in a real workspace for some weeks, with a server as the whole copy, and nothing lost or left unfetched.
-
 ### [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) Edits in a room signed by their device; what a node's links hold, together and while joining
 
 *Not decided* ([Not decided](0807-edits-signed-by-their-device-and-what-links-hold.md#not-decided)):
 
 - A device joining lets more links wait to be let in than `MAX_UNACCEPTED` (node.ts skips the count while joining), each now bounded: a bound on how many is the open question.
 
-### [0809](0809-edits-kept-on-the-disk-as-they-come.md) Edits kept on the disk as they come
-
-*Later* ([Later](0809-edits-kept-on-the-disk-as-they-come.md#later)):
-
-- Edits kept for a file that is not opened again (renamed or deleted outside the app while the host was stopped, its branch gone): written beside where it was as the host starts, as `keepBeside` does for a room whose…
-
-*Not decided* ([Not decided](0809-edits-kept-on-the-disk-as-they-come.md#not-decided)):
-
-- Whether the page should also keep its copy of an edit until the host says it is written (a `flushed` naming how far the room's edits go), as well as the host's journal: the page cannot tell a room its host writes…
-
-### [0815](0815-partial-clones-list-kept-whole.md) Partial clone's list kept whole
-
-*Not decided* ([Not decided](0815-partial-clones-list-kept-whole.md#not-decided)):
-
-- When letting past versions go stops being experimental (0803's Not decided).
-
-### [0818](0818-files-written-whole-everywhere.md) Files written whole everywhere, and a folder emptied deletes nothing
-
-*Later* ([Later](0818-files-written-whole-everywhere.md#later)):
-
-- Components write their own files (caches, mostly: the reMarkable library's list, Zotero's, read-aloud's passages) with no `writeAtomic` to hand, as the host's is not in their kits.
-
 ### [0822](0822-deletions-from-other-devices-put-away.md) Deletions from other devices put away, never removed outright
 
 *Later* ([Later](0822-deletions-from-other-devices-put-away.md#later)):
 
 - A button beside the bar, Put them back for everyone: a commit that undoes another person's deletion, for whoever may change those files (the write rules decide), and a word in it that says it is an undo.
-- The notes app's host, which brings work in its own way (`notes-host.ts`), removes notes another device deleted outright still.
 
 ## Identity, keys and permissions
 

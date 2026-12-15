@@ -200,6 +200,22 @@ describe('reMarkable, as a device (0181)', () => {
     expect(topOf()).toBe(top);
   });
 
+  it('keeps where its folder is with the host, written whole; one remembered in the cache before 0823 is taken over', async () => {
+    const c = await open();
+    await c.send!.send(PDF, 'pdf', 'One', []);
+    // Remembered in the cache, as before 0823.
+    const top = topOf();
+    // Opened again where the host keeps the part's files: taken over, the cache's let go of, and the same folder used.
+    const store = new Map<string, string>();
+    const kept = { ...ctx, kept: (name: string) => ({ read: async () => store.get(name) ?? null, write: async (t: string) => void store.set(name, t) }) };
+    const again = device().open(cloud.cloud.deviceToken, kept);
+    opened.push(again);
+    await again.send!.send(PDF, 'pdf', 'Two', []);
+    expect(JSON.parse(store.get('folder')!)).toEqual({ top });
+    expect(existsSync(join(dir, 'folder.json'))).toBe(false);
+    expect(items().filter((e) => e.kind === 'folder' && e.name === TOP && !e.parent)).toHaveLength(1);
+  });
+
   it('keeps its copy of the library’s list on this computer, so after a restart only what changed is read', async () => {
     const seeding = cloud.cloud.seeding();
     for (let i = 0; i < 5; i++) seeding.pdf(cloud.cloud.newItemId(), `Mine ${i}`, PDF);

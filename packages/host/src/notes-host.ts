@@ -10,7 +10,7 @@
 // opens one with the same types (workspaceFormat.ts: NOTES_TYPES), so that both make merges alike.
 import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { mergeLines, type MergeSide } from '@kuraa-writer/kernel/merge';
 import { TypeRegistry } from '@kuraa-writer/kernel/registry';
@@ -23,6 +23,8 @@ import { mergeJudged, mergeSignature, NotBrought, remakeMergeTree, type JudgedMe
 import { notKeptAt } from './not-kept.js';
 import { OutsideFiles, type OutsideFilesHost } from './outside-files.js';
 import { WorkspaceFolder } from './workspace-folder.js';
+import { IncomingDeletions } from './incoming-deletions.js';
+import { putAway, sweepKept } from './putAway.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import type { SyncHost } from './peers/sync-host.js';
 import type { Repository } from './repository.js';
@@ -108,6 +110,19 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   log(msg: string): void {
     this.o.log?.(msg);
   }
+
+  /** Notes another device deletes, kept here a while, never removed outright (0822, 0823). */
+  private readonly deletedElsewhere = new IncomingDeletions({
+    dir: () => join(this.gitDirPath || join(this.dir, '.git'), 'kuraa', 'deleted-elsewhere'),
+    resolve: (p) => this.resolvePath(p, { link: 'self' }),
+    away: async (folder) => {
+      const kept = join(this.gitDirPath || join(this.dir, '.git'), 'kuraa', 'deleted-kept');
+      await sweepKept(kept, { log: (m) => this.log(m) });
+      return putAway(folder, { trash: null, kept, log: (m) => this.log(m) });
+    },
+    name: () => basename(this.dir),
+    log: (m) => this.log(m),
+  });
 
   get tmpDir(): string {
     return join(this.gitDirPath || join(this.dir, '.git'), 'kuraa', 'tmp');
@@ -342,8 +357,16 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     }
     const outcome = head ? await mergeJudged(this.judged(), head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };
     if (outcome.commit === head) return outcome;
+    // What it deletes, linked aside first and kept a while once the notes are updated (0822, 0823): the notes app has no
+    // Trash, so kept in the workspace's own folder for thirty days, never removed outright.
+    const deleting = head ? (await this.git.changes(head, outcome.commit, { renames: true }).catch(() => [])).filter((c) => c.old && !c.new).map((c) => c.path) : [];
+    const aside = deleting.length ? await this.deletedElsewhere.keep(deleting) : null;
     const r = await this.git.fastForward(outcome.commit);
-    if (!r.ok) throw new Error(`Could not update the notes to ${outcome.commit.slice(0, 7)}: ${r.said}`);
+    if (!r.ok) {
+      await aside?.drop();
+      throw new Error(`Could not update the notes to ${outcome.commit.slice(0, 7)}: ${r.said}`);
+    }
+    await aside?.done({ by: [], files: 0 }).catch((e) => this.log(`could not keep what another device deleted: ${(e as Error).message}`));
     this.log(`${outcome.kind === 'merge' ? 'merged' : 'moved to'} ${outcome.commit.slice(0, 7)}${outcome.conflicts.length ? ` (conflicts kept in ${outcome.conflicts.map((c) => c.path).join(', ')})` : ''}`);
     this.commits.refsChanged();
     // What came, told to the app, which reads those notes again.

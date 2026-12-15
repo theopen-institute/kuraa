@@ -3,7 +3,7 @@
 // are merged alike on each, as both read it by the same type (Markdown alone).
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -102,6 +102,20 @@ describe('the notes host (0601)', () => {
     // The app told once the note is written, and what changed read from git: a moment after the file is there.
     await until(() => text(notesDir, 'shells.md') === '# Shells\n\nA whelk.\n', 20_000, 'Kuraa’s note in the app');
     await until(() => told.some((p) => p?.includes('shells.md')), 20_000, 'the app told of Kuraa’s note');
+  });
+
+  it('keeps a note another device deleted a while in its own folder, never removing it outright (0823)', async () => {
+    const { kuraaDir, notesDir } = await bothDevices();
+    const res = await fetch(`${kuraa!.url}/api/files?path=tides.md`, { method: 'DELETE', headers: { authorization: `Bearer ${kuraa!.token}` } });
+    expect(res.ok).toBe(true);
+    expect(existsSync(join(kuraaDir, 'tides.md'))).toBe(false);
+    await until(() => !existsSync(join(notesDir, 'tides.md')), 20_000, 'the note gone from the app’s folder');
+    // The notes app has no Trash: kept beside its history, by the day it was put away.
+    const kept = join(git(notesDir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'deleted-kept');
+    await until(() => existsSync(kept) && readdirSync(kept).length > 0, 10_000, 'kept');
+    const [folder] = readdirSync(kept);
+    expect(folder).toMatch(/^Notes \(deleted on another device\) \(deleted \d{4}-\d{2}-\d{2}\)/);
+    expect(readFileSync(join(kept, folder!, 'tides.md'), 'utf8')).toContain('We counted crabs.');
   });
 
   it('merges one note edited on both at once alike on each, by its blocks', async () => {

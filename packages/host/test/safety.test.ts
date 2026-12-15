@@ -510,6 +510,50 @@ describe('host safety', () => {
     expect(b.read().textContent).toContain('Kept across an update: Light rain');
   });
 
+  it('edits kept for a file deleted while no host ran are written beside where it was, never as the file (0823)', async () => {
+    await start({ ...FAST, flushMs: 3_600_000, idleCommitMs: 3_600_000, maxCommitMs: 3_600_000 });
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const a = await connect('notes.md');
+    const journal = journalOf();
+    a.write(insertAt(a.read(), 'Light rain', 'Kept for a file then deleted: '));
+    await until(() => existsSync(journal) && readFileSync(journal).includes('Kept for a file then deleted'), 5_000, 'on the disk as it came');
+    const kept = readFileSync(journal);
+    a.destroy();
+    await running.close();
+    git(dir, 'reset', '-q', '--hard', head);
+    mkdirSync(join(journal, '..'), { recursive: true });
+    writeFileSync(journal, kept);
+    // Deleted in another program while no host ran: no room for it opens again.
+    rmSync(join(dir, 'notes.md'));
+    await start();
+    await until(() => existsSync(join(dir, 'notes.unsaved.md')), 15_000, 'the edits written beside');
+    expect(file('notes.unsaved.md')).toContain('Kept for a file then deleted: Light rain');
+    expect(existsSync(join(dir, 'notes.md'))).toBe(false);
+    expect(existsSync(journal)).toBe(false);
+  });
+
+  it('a new document’s edits kept are its file, where no room opens it again; those of a file still there are left to its room (0823)', async () => {
+    await start();
+    const cache = join(journalOf(), '..');
+    const text = file();
+    await running.close();
+    mkdirSync(cache, { recursive: true });
+    const keep = (path: string, pending: string, draft: boolean, base: string, lastHash: string) => writeFileSync(join(cache, `${createHash('sha1').update(`main:${path}`).digest('hex')}.json`), JSON.stringify({
+      key: `main:${path}`, path, branch: 'main', typeId: pandocMarkdown.id, typeVersion: pandocMarkdown.version,
+      lastHash, text: base, pending, baseCommit: null, ...(draft ? { draft: true } : {}),
+    }));
+    // A new document has no file: its text as last seen is nothing (git's id of nothing).
+    keep('drafts/idea.md', '# An idea\n\nWritten before the host stopped.\n', true, '', 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391');
+    keep('notes.md', text.replace('Light rain', 'Kept, its file still there: Light rain'), false, text, git(dir, 'hash-object', 'notes.md'));
+    await start();
+    await until(() => existsSync(join(dir, 'drafts', 'idea.md')), 15_000, 'the new document written as its file');
+    expect(file('drafts/idea.md')).toContain('Written before the host stopped.');
+    // A file still there: its edits wait for its room, as before.
+    expect(existsSync(join(dir, 'notes.unsaved.md'))).toBe(false);
+    const b = await connect('notes.md');
+    expect(b.read().textContent).toContain('Kept, its file still there: Light rain');
+  });
+
   it('a file not in UTF-8 is not opened, keeps its bytes, and merges as binary', async () => {
     const latin1 = Buffer.from('@book{caf\xe9,\n  title = {Caf\xe9 society},\n}\n', 'latin1');
     writeFileSync(join(dir, 'refs.bib'), latin1);

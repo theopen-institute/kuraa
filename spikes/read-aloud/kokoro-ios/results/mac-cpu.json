@@ -1,0 +1,95 @@
+{
+  "first_clause_cold_ms": 661.0,
+  "load_ms": 2773.0,
+  "memory_after": {
+    "footprint_mb": 931.0,
+    "left_mb": null,
+    "peak_mb": 0.0
+  },
+  "memory_before": {
+    "footprint_mb": 3.0,
+    "left_mb": null,
+    "peak_mb": 0.0
+  },
+  "memory_loaded": {
+    "footprint_mb": 535.0,
+    "left_mb": null,
+    "peak_mb": 0.0
+  },
+  "model": "model_fp16.onnx",
+  "passages": [
+    {
+      "duration_diff": 0.0,
+      "ids": 33,
+      "ms": 661.443,
+      "name": "clause",
+      "round": 0,
+      "rtf": 0.3041117241379311,
+      "said_s": 2.175,
+      "same_samples": true
+    },
+    {
+      "duration_diff": 0.0,
+      "ids": 86,
+      "ms": 1404.4392910000001,
+      "name": "sentence-1",
+      "round": 0,
+      "rtf": 0.2565185919634704,
+      "said_s": 5.475,
+      "same_samples": true
+    },
+    {
+      "duration_diff": 0.0,
+      "ids": 192,
+      "ms": 2570.889459,
+      "name": "sentence-2",
+      "round": 0,
+      "rtf": 0.22751234150442476,
+      "said_s": 11.3,
+      "same_samples": true
+    },
+    {
+      "duration_diff": 0.0,
+      "ids": 97,
+      "ms": 1230.400667,
+      "name": "sentence-3",
+      "round": 0,
+      "rtf": 0.2237092121818182,
+      "said_s": 5.5,
+      "same_samples": true
+    },
+    {
+      "duration_diff": 0.0,
+      "ids": 107,
+      "ms": 1628.2947920000001,
+      "name": "sentence-4",
+      "round": 0,
+      "rtf": 0.25244880496124034,
+      "said_s": 6.45,
+      "same_samples": true
+    },
+    {
+      "duration_diff": 0.0,
+      "ids": 153,
+      "ms": 4290.237583,
+      "name": "sentence-5",
+      "round": 0,
+      "rtf": 0.4422925343298969,
+      "said_s": 9.7,
+      "same_samples": true
+    },
+    {
+      "duration_diff": 0.0,
+      "ids": 639,
+      "ms": 11701.683625,
+      "name": "paragraph",
+      "round": 0,
+      "rtf": 0.335532146953405,
+      "said_s": 34.875,
+      "same_samples": true
+    }
+  ],
+  "provider": "cpu",
+  "rtf_warm": 0.31119428177542235,
+  "threads": 0
+}

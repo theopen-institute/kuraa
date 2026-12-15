@@ -49,11 +49,17 @@ pub struct Options {
     pub threads: usize,
     /// Rounds over every passage (the first is cold).
     pub rounds: usize,
+    /// Core ML's newer format (more operators, shapes that vary), not its default NeuralNetwork.
+    pub mlprogram: bool,
+    /// ONNX Runtime's CPU memory arena, which keeps the largest buffers it has used (true, its default).
+    pub arena: bool,
+    /// At most this share of one core (0: no pause): after each run, a pause as long as keeps the CPU time under it.
+    pub duty: f64,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { model: "model_fp16.onnx".into(), provider: "cpu".into(), threads: 0, rounds: 2 }
+        Options { model: "model_fp16.onnx".into(), provider: "cpu".into(), threads: 0, rounds: 2, mlprogram: false, arena: true, duty: 0.0 }
     }
 }
 
@@ -62,9 +68,14 @@ struct PassageResult {
     name: String,
     round: usize,
     ids: usize,
+    /// Wall time, pauses included; the CPU time it took (every thread); the pauses kept to stay under `duty`.
     ms: f64,
+    cpu_ms: f64,
+    paused_ms: f64,
     said_s: f64,
     rtf: f64,
+    /// CPU seconds a second said: what iOS's background limit (80% of one core over 60 s) is counted in.
+    cpu_rtf: f64,
     /// Whether each run gave the Mac's number of samples, and the most any duration differs from the Mac's (frames).
     same_samples: bool,
     duration_diff: f64,
@@ -111,10 +122,18 @@ pub fn memory() -> Value {
         let left: Option<f64> = None;
         if ok {
             let (footprint, peak) = (info.phys_footprint, info.ledger_phys_footprint_peak);
-            return json!({ "footprint_mb": mb(footprint), "peak_mb": mb(peak as u64), "left_mb": left });
+            return json!({ "footprint_mb": mb(footprint), "peak_mb": mb(peak as u64), "resident_peak_mb": mb(info.resident_size_peak), "left_mb": left });
         }
     }
     json!(null)
+}
+
+/// The CPU time the process has taken, every thread's, in ms.
+fn cpu_ms() -> f64 {
+    let mut u: libc::rusage = unsafe { std::mem::zeroed() };
+    unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut u) };
+    let t = |v: libc::timeval| v.tv_sec as f64 * 1000.0 + v.tv_usec as f64 / 1000.0;
+    t(u.ru_utime) + t(u.ru_stime)
 }
 
 /// ONNX Runtime's environment: one a process.
@@ -137,7 +156,14 @@ fn session(dir: &Path, o: &Options) -> Result<Session, String> {
             "cpu" => ComputeUnits::CPUOnly,
             _ => return Err(format!("No such provider: {}", o.provider)),
         };
-        b = b.with_execution_providers([CoreML::default().with_compute_units(units).build().error_on_failure()]).map_err(|e| e.to_string())?;
+        let mut ep = CoreML::default().with_compute_units(units);
+        if o.mlprogram {
+            ep = ep.with_model_format(ort::ep::coreml::ModelFormat::MLProgram);
+        }
+        b = b.with_execution_providers([ep.build().error_on_failure()]).map_err(|e| e.to_string())?;
+    }
+    if !o.arena {
+        b = b.with_execution_providers([ort::ep::CPU::default().with_arena_allocator(false).build()]).map_err(|e| e.to_string())?;
     }
     b.commit_from_file(dir.join(&o.model)).map_err(|e| e.to_string())
 }
@@ -184,11 +210,21 @@ pub fn bench(dir: &Path, o: &Options) -> Result<Value, String> {
         for p in &fixture.passages {
             let r = reference.iter().find(|r| r.name == p.name);
             let t = Instant::now();
+            let c = cpu_ms();
+            let mut paused = 0.0;
             let mut samples = 0;
             let mut same = true;
             let mut diff: f64 = 0.0;
             for (i, ids) in p.runs.iter().enumerate() {
+                let (rt, rc) = (Instant::now(), cpu_ms());
                 let (n, durations) = run(&mut s, ids, &styles)?;
+                if o.duty > 0.0 {
+                    let pause = (cpu_ms() - rc) / o.duty - rt.elapsed().as_secs_f64() * 1000.0;
+                    if pause > 0.0 {
+                        std::thread::sleep(std::time::Duration::from_secs_f64(pause / 1000.0));
+                        paused += pause;
+                    }
+                }
                 samples += n;
                 if let Some(rr) = r.and_then(|r| r.runs.get(i)) {
                     same &= rr.samples == n;
@@ -198,16 +234,22 @@ pub fn bench(dir: &Path, o: &Options) -> Result<Value, String> {
                 }
             }
             let ms = t.elapsed().as_secs_f64() * 1000.0;
+            let cpu = cpu_ms() - c;
             let said_s = samples as f64 / 24_000.0;
-            results.push(PassageResult { name: p.name.clone(), round, ids: p.runs.iter().map(Vec::len).sum(), ms, said_s, rtf: ms / 1000.0 / said_s, same_samples: same, duration_diff: diff });
+            results.push(PassageResult { name: p.name.clone(), round, ids: p.runs.iter().map(Vec::len).sum(), ms, cpu_ms: cpu, paused_ms: paused, said_s, rtf: ms / 1000.0 / said_s, cpu_rtf: cpu / 1000.0 / said_s, same_samples: same, duration_diff: diff });
         }
     }
     let warm: Vec<&PassageResult> = results.iter().filter(|r| r.round > 0 || o.rounds <= 1).collect();
     let (ms, said): (f64, f64) = warm.iter().fold((0.0, 0.0), |(a, b), r| (a + r.ms, b + r.said_s));
+    let cpu: f64 = warm.iter().map(|r| r.cpu_ms).sum();
     Ok(json!({
         "model": o.model,
         "provider": o.provider,
         "threads": o.threads,
+        "mlprogram": o.mlprogram,
+        "arena": o.arena,
+        "duty": o.duty,
+        "cpu_rtf_warm": cpu / 1000.0 / said,
         "load_ms": load_ms.round(),
         "memory_before": before,
         "memory_loaded": loaded,

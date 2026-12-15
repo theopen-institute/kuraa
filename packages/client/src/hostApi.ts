@@ -16,11 +16,11 @@ export class ApiError extends Error {
 /** What a core route is asked with (`call`): its params, query, body and signal, as its definition says; none where it needs none. */
 export type CallInput<D extends CoreRoute> = CoreInputOptional<D> extends true ? [CoreInput<D>?] : [CoreInput<D>];
 
-/** What an area of a hub's API (hubServers.ts and the others HubApi is made of) asks the hub by: HubApi's own requests. */
+/**
+ * What an area of a hub's API (hubServers.ts and the others HubApi is made of) asks the hub by: HubApi's own `call`, each
+ * route asked as its definition says (0831 L8: core-routes' HUB_*).
+ */
 export interface HubAsk {
-  json<T>(path: string, init?: RequestInit): Promise<T>;
-  req(path: string, init?: RequestInit): Promise<Response>;
-  /** A hub's route asked as its definition says (0831 L8: core-routes' HUB_*), as HostApi's `call`. */
   call<D extends CoreRoute>(def: D, ...input: CallInput<D>): Promise<CoreReply<D>>;
 }
 

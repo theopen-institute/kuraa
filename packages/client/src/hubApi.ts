@@ -2,7 +2,7 @@
 // them, and each workspace's own API; its other areas each a part of their own (0792 R8): its owner's settings
 // (hubHostSettings.ts), yours (hubYourSettings.ts), this device (hubDevice.ts), the people signed in here
 // (hubPeople.ts), your servers (hubServers.ts). Each route asked as its definition says (core-routes' HUB_*: 0831 L8).
-import { HUB_WORKSPACES, type CopiedFolder, type HubList, type HubWorkspace, type ImportStanding, type JoinStatus, type MovedAcross, type NotRepository, type PutAway, type ServerGiven, type BackupMade, type BackupOffer } from '@kuraa-writer/core-routes';
+import { HUB_WORKSPACES, HUB_YOURS, type CopiedFolder, type HubList, type HubWorkspace, type ImportStanding, type JoinStatus, type MovedAcross, type NotRepository, type PutAway, type ServerGiven, type BackupMade, type BackupOffer } from '@kuraa-writer/core-routes';
 export type { PairingSource } from './apiTypes.js';
 export type { PairingState, PairingOffer } from '@kuraa-writer/core-routes';
 export type { BackupMade, BackupOffer, CopiedFolder, FolderListing, HubList, HubWorkspace, JoinStatus, NotRepository, PutAway, ServerGiven } from '@kuraa-writer/core-routes';
@@ -22,7 +22,7 @@ export type { YourServer, ServerWorkspace, DeviceServers, ServerPerson, YourServ
 /** A hub's own API: its workspaces, and adding them. Each workspace is a host at `<hub>/w/<id>`. */
 export class HubApi extends HostApi {
   /** What the areas below ask the hub by: this API's own requests. */
-  private readonly ask: HubAsk = { json: <T>(path: string, init?: RequestInit) => this.json<T>(path, init), req: (path, init) => this.req(path, init), call: (def, ...input) => this.call(def, ...input) };
+  private readonly ask: HubAsk = { call: (def, ...input) => this.call(def, ...input) };
   /** Your servers (0442). */
   readonly servers = new HubServers(this.ask);
   /** The people signed in on this device (0402, 0479). */
@@ -110,7 +110,7 @@ export class HubApi extends HostApi {
    * copied sealed from a server, its files still to come (0789).
    */
   async openYours(id: string): Promise<HubWorkspace & { backup?: string; waiting?: true }> {
-    const r = await this.json<{ workspace: HubWorkspace; backup?: string; waiting?: true }>(`/hub/api/yours/${encodeURIComponent(id)}`, { method: 'POST' });
+    const r = await this.call(HUB_YOURS.open, { params: { id } });
     return { ...r.workspace, ...(r.backup ? { backup: r.backup } : {}), ...(r.waiting ? { waiting: true as const } : {}) };
   }
 

@@ -87,7 +87,7 @@ import { thisDevice, type Device } from './device.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper } from './youStore.js';
-import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
+import { YourWorkspaces } from './yourWorkspaces.js';
 import { YourServers } from './yourServers.js';
 import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
 import { decodeLink } from './peers/invite.js';
@@ -106,7 +106,7 @@ import { heardNewerData } from './peers/versions.js';
 import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
-import type { CopiedHere, DeviceSource, Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
+import type { DeviceSource, Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
 
 export type { Copied, CopiedHere, DeviceServer, DeviceServers, DeviceSource, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerHub, ServerRole, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
@@ -259,7 +259,7 @@ export class Hub implements HubServed, HubParts {
       root: () => this.root, you: () => this.you, yours: () => this.yours,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
       add: (e, joined) => this.add(e, joined), removeNow: (id) => this.removeNow(id), peerOptions: () => this.peerOptions(),
-      joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, openYours: (workspace) => this.openYours(workspace), log: (m) => this.log(m),
+      joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, openYours: (workspace) => this.yourWorkspaces.openYours(workspace), log: (m) => this.log(m),
     });
     this.yourWorkspaces = new HubYours({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
@@ -341,8 +341,8 @@ export class Hub implements HubServed, HubParts {
   /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
   readonly platform: Platform;
 
-  /** Your workspaces as it holds and offers them (hub-yours.ts), and a server device's asks for them. */
-  private readonly yourWorkspaces: HubYours;
+  /** Your workspaces as it holds and offers them (hub-yours.ts), and a server device's asks for them: the routes'. */
+  readonly yourWorkspaces: HubYours;
 
   /** What it hands its workspaces' hosts (hub-pass.ts): requests and WebSockets, in this process. */
   private readonly passing: HubPass;
@@ -1256,26 +1256,6 @@ export class Hub implements HubServed, HubParts {
   /** The workspaces with work no other device is known to hold (0402). */
   onlyHere(): Promise<{ id: string; name: string }[]> {
     return this.nodes.onlyHere();
-  }
-
-  /** The workspaces you are in that a computer of yours holds and this one does not (0376; hub-yours.ts). */
-  offered(): Promise<Offered[] | null> {
-    return this.yourWorkspaces.offered();
-  }
-
-  /** What is offered here, with how far this computer has heard from your others (0461). */
-  yoursNow(): Promise<YoursNow | null> {
-    return this.yourWorkspaces.yoursNow();
-  }
-
-  /** On a server device (0467): your computers connected to it asked for your workspaces, confirmed in your browser first. */
-  serverDeviceAskYours(): Promise<YoursNow | null> {
-    return this.yourWorkspaces.serverDeviceAskYours();
-  }
-
-  /** One of your workspaces copied here (0376), from your computers that hold it, else from its personal backup (0445). */
-  openYours(workspace: string): Promise<CopiedHere> {
-    return this.yourWorkspaces.openYours(workspace);
   }
 
   /** The hub's settings as Preferences shows and keeps them (hub-settings.ts). */

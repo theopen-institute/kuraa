@@ -20,7 +20,6 @@ import type { Runner } from './runner.js';
 import type { DeletedFiles } from './deleted-files.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 import type { WorkspaceIndex } from './workspace-index.js';
-import type { WorkspacesHere } from './workspaces-here.js';
 import type { PersonKeys } from './peers/person.js';
 import type { ChangeFeed } from './changes.js';
 import type { DeviceBudget } from './budget.js';
@@ -29,7 +28,7 @@ import type { Backups } from './backups.js';
 import type { Renders } from './renders.js';
 import type { Drawings } from './drawings.js';
 import type { Downloads } from './downloads.js';
-import type { CredentialStore } from './shared-credentials.js';
+import type { CredentialStore, WorkspacesServed } from './given-here.js';
 
 export interface HostTimings {
   /** Serialize this long after the last update. */
@@ -89,7 +88,7 @@ export interface PortOptions {
    * The person's workspaces on this device (0629), given to the person parts as `kuraa.workspaces`: a hub that is its
    * person's own gives them, a server's and a server device's none.
    */
-  workspacesHere?: WorkspacesHere;
+  workspacesHere?: WorkspacesServed;
   /**
    * The device's own services for the host's side (0629; platform-kit's `sides`), given to a feature's person part as
    * `ctx.service('platform.<name>')` where its manifest names it: the hub's, its person's alone (their documents given to

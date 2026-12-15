@@ -39,6 +39,19 @@ const UNPUBLISHED = Object.fromEntries(
 );
 
 /**
+ * An entry's declarations as TypeScript wrote them, and the name its bundle is written under: a module of its own file
+ * (`icons`: src/icons.d.ts, bundled as icons.d.ts), or a folder's index (feature-ui's `header-form`, 0766:
+ * src/header-form/index.d.ts, bundled as header-form/index.d.ts, where its package's publishConfig says its types are).
+ */
+function entryOf(emitted, kit, e) {
+  const file = join(emitted, kit, 'src', `${e}.d.ts`);
+  if (existsSync(file)) return [e, file];
+  const index = join(emitted, kit, 'src', e, 'index.d.ts');
+  if (existsSync(index)) return [`${e}/index`, index];
+  throw new Error(`${kit}'s entry ${e}: its declarations were not written (${file}, nor ${index})`);
+}
+
+/**
  * Each kit's declarations bundled, one file for each of its entries, into the folder `outDirOf(kit)` gives: TypeScript
  * run once over every file the contracts reach (Vue's own compiler where a kit has Vue components, feature-ui), then
  * rollup-plugin-dts for each kit. Read by each kit's build (below) and by the release check of the kits' declarations
@@ -54,7 +67,7 @@ export async function bundleDeclarations(kitNames, outDirOf, o = {}) {
     ], { stdio: 'inherit' });
     for (const kit of kitNames) {
       const bundle = await rollup({
-        input: Object.fromEntries(KITS[kit].map((e) => [e, join(emitted, kit, 'src', `${e}.d.ts`)])),
+        input: Object.fromEntries(KITS[kit].map((e) => entryOf(emitted, kit, e))),
         external: (id) => PUBLISHED.some((p) => p.test(id)),
         plugins: [
           {

@@ -31,6 +31,17 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
+/**
+ * A log carried whole: the carrier holds every block its own device holds. Not as many blocks: a device clears the packs
+ * between its last two snapshots (0073, *Decided* 11), a carrier only what is below the older, so one that fetched them
+ * before they were cleared holds more, and as many may be a different many.
+ */
+function holdsAllOf(mine: { length: number; held: number[] } | null, carried: { length: number; held: number[] } | null): boolean {
+  if (!mine || !carried || carried.length !== mine.length) return false;
+  const there = new Set(carried.held);
+  return mine.held.every((i) => there.has(i));
+}
+
 async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what = 'condition'): Promise<void> {
   const end = Date.now() + ms * SLOW;
   while (Date.now() < end) {
@@ -67,7 +78,9 @@ const here = (dir: string, oid: string) => {
 };
 
 async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }, net: { spacesSealedOnly?: boolean; unsealed?: boolean } = {}): Promise<RunningHost> {
-  const h = await startHost({ dir, timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing, person: who, ...net } });
+  // PEER_LOG=1: what each device does, said by the last letters of its folder.
+  const shown = process.env.PEER_LOG ? (m: string) => console.log(`[${dir.slice(-12)}] ${m}`) : undefined;
+  const h = await startHost({ dir, timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing, person: who, ...net }, ...(shown ? { log: shown } : {}) });
   hosts.push(h);
   return h;
 }
@@ -170,9 +183,7 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     expect(logs().mine[space]!.large?.[version]).toBeDefined();
     const core = logs().mine[space]!.binding.core;
     await until(async () => {
-      const mine = await a.host.peers!.node.sealedPacks.held(core);
-      const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
+      return holdsAllOf(await a.host.peers!.node.sealedPacks.held(core), await s.host.peers!.node.sealedPacks.carriedHeld(core));
     }, 30_000, 'Ada’s log carried whole by the server');
     expect(here(dirS, version)).toBe(false);
 
@@ -280,9 +291,7 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
     await until(() => logs().mine[space]?.refs.main === git(dirA, 'rev-parse', `refs/spaces/${space}/heads/main`), 30_000, 'both takes in Ada’s log');
     const core = logs().mine[space]!.binding.core;
     await until(async () => {
-      const mine = await a.host.peers!.node.sealedPacks.held(core);
-      const carried = await b.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
+      return holdsAllOf(await a.host.peers!.node.sealedPacks.held(core), await b.host.peers!.node.sealedPacks.carriedHeld(core));
     }, 60_000, 'Ada’s log carried whole by Bo’s computer');
 
     const copies = versionSourceFor(dirA);
@@ -392,6 +401,10 @@ describe('past versions held only in another reader’s log (0756)', () => {
     await until(() => adaLog().snapshots!.at(-1)!.at > first, 30_000, 'a new snapshot of Ada’s log');
     const next = adaLog().snapshots!.at(-1)!.at;
     await until(async () => (await list.get(version))?.sealed?.at === next, 45_000, 'the take followed into Ada’s new snapshot');
+    // And the space on Bo's device where hers is (Done): followed as her snapshot is read, before its branch is set. Until
+    // then Take 4 is on a branch here, kept by his round below, and his snapshot, holding it, cannot leave out what it
+    // carries in its stead (the cover, packed as a change of another).
+    await until(() => tip(dirB) === tip(dirA), 45_000, 'Ada’s last change on Bo’s device');
     expect((await list.get(version))!.challenges).toHaveLength(4);
     await carriedWhole();
     expect(await audit(b.host.git, copies!)).toBe(true);

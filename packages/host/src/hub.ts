@@ -84,6 +84,7 @@ import { loadComponents, loadedIds, withComponents, withLoaded, type LoadedCompo
 import { fromSettings, type SettingsView } from './settings.js';
 import { DeviceBudget } from './budget.js';
 import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
+import { thisDevice, type Device } from './device.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper } from './youStore.js';
@@ -241,6 +242,7 @@ export class Hub implements HubServed {
     this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: () => renderPagePrograms(this.components.renderPages) }) : null;
     this.budget = o.budget ?? new DeviceBudget();
     this.memory = o.memory ?? new DeviceMemory();
+    this.deviceState = o.device ?? thisDevice();
     // Memory looked at by the host itself where no app says it is short (0401).
     if (looksItself()) this.stopMemoryWatch = watchAvailable(this.memory);
     this.platform = o.platform ?? NO_PLATFORM;
@@ -328,6 +330,8 @@ export class Hub implements HubServed {
   readonly budget: DeviceBudget;
   /** What the device says of its memory (0401), given to every workspace's host; and the hub's own look, stopped. */
   readonly memory: DeviceMemory;
+  /** The device's own state (device.ts, 0831 R7), given to every workspace's host: the app's, outliving this hub. */
+  readonly deviceState: Device;
   private stopMemoryWatch: (() => void) | null = null;
   /** The hub's own listener to the budget (the constructor's), let go of as it closes. */
   private readonly stopBudgetWatch: () => void;
@@ -509,7 +513,7 @@ export class Hub implements HubServed {
       // as you confirm in your browser (0467).
       this.you = new YouKeeper({
         // What a page changes in them signed by this server device's own key, a device of yours (0702).
-        dir: this.o.you.dir, keys: this.keys, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? [], serverDevice: { ...serverDeviceYou, signing: async () => this.peerOptions().signing ?? (await this.keys.signingKey()) },
+        dir: this.o.you.dir, keys: this.keys, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? [], device: this.deviceState, serverDevice: { ...serverDeviceYou, signing: async () => this.peerOptions().signing ?? (await this.keys.signingKey()) },
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         changed: () => {
           for (const h of this.hosts.values()) {
@@ -526,7 +530,7 @@ export class Hub implements HubServed {
     } else if (this.o.you && this.owner && !this.o.server) {
       this.you = new YouKeeper({
         // A server device of yours asking for your workspaces (0467): answered by this computer, which can open their list.
-        dir: this.o.you.dir, keys: this.keys, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerServerDevice(asker, ask) }), types: this.o.hosts?.types ?? [],
+        dir: this.o.you.dir, keys: this.keys, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerServerDevice(asker, ask) }), types: this.o.hosts?.types ?? [], device: this.deviceState,
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         // pnpm dev's (0582): only read, as the desktop app keeps it.
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
@@ -903,7 +907,7 @@ export class Hub implements HubServed {
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
     // The git program beside libgit2 or not, as this hub's person set it (0283), for each repository it opens (0479).
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
-    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
+    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, device: this.deviceState, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };

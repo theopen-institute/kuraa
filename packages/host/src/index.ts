@@ -30,12 +30,12 @@ export { forgetHeld, signingPair, SIGNING, storedPair } from './storedKeys.js';
 export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './peers/words.js';
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */
 export { StaticFiles } from './static-files.js';
-export { absent, readIfThere, readIfThereSync, setAsideUnreadable, syncTree, writeAtomic } from './base/files.js';
+export { absent, isThere, isThereFollowing, readIfThere, readIfThereSync, setAsideUnreadable, syncTree, writeAtomic } from './base/files.js';
 export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
 export { JOINING_MARK } from './hub-joins.js';
 export type { HubQueries } from './hub-nodes.js';
-export { Hub, startHub, shared as sharedWorkspace, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SERVER_DEVICE_OWNER_OFF, type HubOptions, type DeviceServer, type DeviceServers, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
+export { Hub, startHub, shared as sharedWorkspace, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SERVER_DEVICE_OWNER_OFF, type HubOptions, type HubCommonOptions, type AppHubOptions, type ServerHubOptions, type ServerDeviceHubOptions, type DeviceServer, type DeviceServers, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
 export { DeviceBudget, SAVING_BATTERY } from './budget.js';
 export { DeviceMemory } from './memory.js';
 export { appPlatform, hostReport, type AppCall, type AppPlatform } from './appPlatform.js';

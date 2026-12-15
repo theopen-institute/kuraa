@@ -8,7 +8,7 @@
 // reads it (`readOnly`): its branch's code changes nothing your other computers take.
 import { HeldWrites, WriteCounter } from './selfWrites.js';
 import { readThemeFont, readThemes, removeTheme, saveTheme, type YourTheme } from './your-themes.js';
-import { existsSync, unwatchFile, watchFile } from 'node:fs';
+import { unwatchFile, watchFile } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { randomBytes } from './base/crypto.js';
@@ -16,7 +16,7 @@ import { createTextType } from '@kuraa-writer/text-type';
 import type { DocumentType, FormatType } from '@kuraa-writer/kernel';
 import { HttpError } from './base/errors.js';
 import { lockForProcess } from './processLock.js';
-import { readIfThere, writeAtomic } from './base/files.js';
+import { readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
 import { repositoryAt } from './repositoryAt.js';
 import type { CloseOptions } from './host.js';
 import type { HostTimings } from './host-ports.js';
@@ -265,7 +265,7 @@ export class YouKeeper {
 
   /** Whether the store is here (made, or taken from another computer of yours). */
   private get made(): boolean {
-    return existsSync(join(this.o.dir, '.git'));
+    return isThereFollowing(join(this.o.dir, '.git'));
   }
 
   private async openNow(joined?: Awaited<ReturnType<typeof copyFromDevice>>['node'], found = false): Promise<void> {
@@ -279,7 +279,7 @@ export class YouKeeper {
     this.stopReading();
     // A store of another identity (this computer's was replaced): put aside, its settings filled into the new one.
     let aside: string | null = null;
-    if (existsSync(join(this.o.dir, '.git'))) {
+    if (isThereFollowing(join(this.o.dir, '.git'))) {
       const owner = (await repositoryAt(this.o.dir).setting(OWNER_KEY)) ?? '';
       if (owner && owner !== person.id) aside = await this.putAside();
     }
@@ -391,7 +391,7 @@ export class YouKeeper {
    */
   private async write(r: KeptHost, fn: (before: string) => string, message: string, byItself?: string): Promise<boolean> {
     const signing = this.o.said && !this.o.serverDevice ? await this.o.said.signing() : null;
-    return r.host.serial(async () => {
+    return r.host.serial(async (turn) => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await this.textToChange(file);
       let after = fn(before);
@@ -399,7 +399,7 @@ export class YouKeeper {
       if (byItself) this.byItself.count(byItself);
       if (signing) after = entriesText(signChanged(before, after, signing));
       await writeAtomic(file, after);
-      await r.host.commitPaths([YOU_FILE], message);
+      await r.host.commitPaths(turn, [YOU_FILE], message);
       return true;
     });
   }
@@ -420,7 +420,7 @@ export class YouKeeper {
     const signing = await this.o.serverDevice?.signing?.();
     if (signs && !signing) this.o.log('your settings: changed here unsigned, as this server device has no key to sign with: your computers will not take it');
     const signed = signing ? Object.fromEntries(Object.entries(changed).map(([name, k]) => [name, signKept(name, k, signing)])) : changed;
-    return r.host.serial(async () => {
+    return r.host.serial(async (turn) => {
       const now = await this.textToChange(file);
       const e = readEntries(now);
       // Each where it is still the later: one changed meanwhile, later, stays.
@@ -433,7 +433,7 @@ export class YouKeeper {
       if (!moved) return { text: now, moved };
       const after = entriesText(e);
       await writeAtomic(file, after);
-      await r.host.commitPaths([YOU_FILE], message);
+      await r.host.commitPaths(turn, [YOU_FILE], message);
       return { text: after, moved };
     });
   }
@@ -514,7 +514,7 @@ export class YouKeeper {
     const person = this.o.said.person;
     const owner = (await this.person())?.id;
     if (!owner) return;
-    await r.host.serial(async () => {
+    await r.host.serial(async (turn) => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await this.textToChange(file);
       const now = Date.now();
@@ -541,7 +541,7 @@ export class YouKeeper {
       if (after === before) return;
       this.byItself.count('signing');
       await writeAtomic(file, after);
-      await r.host.commitPaths([YOU_FILE], 'Sign what your computers write in your settings');
+      await r.host.commitPaths(turn, [YOU_FILE], 'Sign what your computers write in your settings');
     });
   }
 
@@ -565,7 +565,7 @@ export class YouKeeper {
     if (!r || !this.o.serverDevice) return;
     const named = except.filter(isHexKey);
     if (!named.length) return;
-    await r.host.serial(async () => {
+    await r.host.serial(async (turn) => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await this.textToChange(file);
       const k = readKeys(before);
@@ -573,7 +573,7 @@ export class YouKeeper {
       const at = Math.max(Date.now(), (k.anew?.at ?? 0) + 1);
       this.byItself.count('key-asked');
       await writeAtomic(file, changeKeys(before, { anew: { except: [...new Set([...was, ...named])], at } }, at));
-      await r.host.commitPaths([YOU_FILE], 'Ask your computers for a new settings key');
+      await r.host.commitPaths(turn, [YOU_FILE], 'Ask your computers for a new settings key');
     });
   }
 
@@ -587,13 +587,13 @@ export class YouKeeper {
   async changeKeys(change: KeysChange): Promise<void> {
     const r = this.running;
     if (!r || this.o.serverDevice) throw this.notKept();
-    await r.host.serial(async () => {
+    await r.host.serial(async (turn) => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await this.textToChange(file);
       const after = changeKeys(before, change, Date.now());
       if (after === before) return;
       await writeAtomic(file, after);
-      await r.host.commitPaths([YOU_FILE], 'Change the key your computers seal your settings with');
+      await r.host.commitPaths(turn, [YOU_FILE], 'Change the key your computers seal your settings with');
     });
   }
 
@@ -602,13 +602,13 @@ export class YouKeeper {
     const r = this.running;
     if (!r || this.o.serverDevice) throw this.notKept();
     const sign = (await this.saying())?.sign;
-    await r.host.serial(async () => {
+    await r.host.serial(async (turn) => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await this.textToChange(file);
       const after = changeServers(before, change, Date.now(), sign);
       if (after === before) return;
       await writeAtomic(file, after);
-      await r.host.commitPaths([YOU_FILE], 'Change which servers your computers know of');
+      await r.host.commitPaths(turn, [YOU_FILE], 'Change which servers your computers know of');
     });
   }
 
@@ -713,7 +713,7 @@ export class YouKeeper {
       return;
     }
     await this.shut();
-    const aside = existsSync(this.o.dir) ? await this.putAside() : null;
+    const aside = isThereFollowing(this.o.dir) ? await this.putAside() : null;
     const given = this.o.peers();
     const { bootstrap, relays, lan } = given;
     let copied;

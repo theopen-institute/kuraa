@@ -31,7 +31,7 @@ import {
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './base/crypto.js';
-import { absent, readIfThere, writeAtomic } from './base/files.js';
+import { absent, readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
 import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn, packsWithoutIndex } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
@@ -1041,9 +1041,25 @@ export class LibgitRepository implements Repository {
     const a = from ? await this.treeAt(from) : null;
     const b = await this.treeAt(to);
     if ((from && !a) || !b) throw new Error(`git has no tree at ${!b ? to : from}`);
-    const out: Change[] = [];
-    await this.diff(a, b, '', out);
+    const out = await this.treeChanges(a, b);
     return o.renames ? this.withRenames(a, b, out) : out;
+  }
+
+  /**
+   * What differs between two trees, file by file, in the trees' order (as diff-tree -r says it): libgit2's diff of
+   * them, in its own code (0834: es-git's `diffTreeEntries`, Kuraa's addition), which reads only trees, makes no
+   * object of es-git's, and gives each side's mode as its tree stores it.
+   */
+  private async treeChanges(a: string | null, b: string): Promise<Change[]> {
+    const repo = await this.repo();
+    // TRANSITION(0834, until 0.34): a libgit2 pinned before 0834 has no diffTreeEntries: the trees read here, as before.
+    if (typeof repo.diffTreeEntries !== 'function') {
+      const out: Change[] = [];
+      await this.diff(a, b, '', out);
+      return out;
+    }
+    const side = (s: { mode: string; id: string } | null | undefined) => (s ? { mode: s.mode, oid: s.id } : null);
+    return repo.diffTreeEntries(a, b).map((e) => ({ path: e.path, old: side(e.old), new: side(e.new) }));
   }
 
   /**
@@ -1079,7 +1095,7 @@ export class LibgitRepository implements Repository {
     return out;
   }
 
-  /** What differs between two trees, file by file, in the trees' order (as diff-tree -r says it). */
+  /** What differs between two trees, file by file, in the trees' order (as diff-tree -r says it), each tree read here. */
   private async diff(a: string | null, b: string | null, prefix: string, out: Change[]): Promise<void> {
     if (a === b) return;
     const keyed = (entries: Raw[]) => new Map(entries.map((e) => [sortKey(e.name, e.mode).toString('latin1'), e]));
@@ -1566,7 +1582,7 @@ export class LibgitRepository implements Repository {
     await this.boundPacks();
     // A pack whose index was lost, indexed again (0832): read from now on.
     if (packsWithoutIndex(join(await this.gitDir(), 'objects'), (await this.packing()).index)) this.reopen();
-    if (this.program && !existsSync(letGoFile(await this.gitDir()))) {
+    if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) {
       // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).
       const gone = await this.program.tidy();
       if (gone) this.reopen();
@@ -1715,7 +1731,7 @@ export class LibgitRepository implements Repository {
     // Git's own where there is a git program: the person's credential helpers and SSH settings (0248). Its housekeeping
     // not started by the fetch where this device let go of past versions (0756): git's repack stops at the first it
     // lacks, and would fail at every fetch (Kuraa's own does it here: tidy).
-    if (this.program) return this.program.fetch(remote, refspecs, { ...o, autoGc: !existsSync(letGoFile(await this.gitDir())) });
+    if (this.program) return this.program.fetch(remote, refspecs, { ...o, autoGc: !isThereFollowing(letGoFile(await this.gitDir())) });
     const repo = await this.repo();
     const r = repo.getRemote(remote);
     const outOfBounds = await this.unconfined(remote, r.url(), o);
@@ -2044,7 +2060,9 @@ export function credentialFor(url: string, login?: Login, confined = false): Cre
   if (!ssh || /^[a-z]:[\\/]/i.test(url)) return undefined;
   const username = ssh[1] ?? 'git';
   if (process.env.SSH_AUTH_SOCK) return { type: 'SSHKeyFromAgent', username };
+  // eslint-disable-next-line kuraa/read-not-absent -- a key looked for: none offered
   const key = ['id_ed25519', 'id_ecdsa', 'id_rsa'].map((k) => join(homedir(), '.ssh', k)).find((k) => existsSync(k));
+  // eslint-disable-next-line kuraa/read-not-absent -- its public half looked for: none offered
   return key ? { type: 'SSHKeyFromPath', username, privateKeyPath: key, ...(existsSync(`${key}.pub`) ? { publicKeyPath: `${key}.pub` } : {}) } : undefined;
 }
 

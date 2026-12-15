@@ -490,7 +490,7 @@ describe('a server’s web side (0170)', () => {
     expect((await api(a, '/api/files', { path: 'plan.md', content: '# Plan\n\nFriday.\n' })).status).toBe(201);
     expect((await api(a, '/api/audience', { path: 'plan.md', audience: [ada.id, cy.id] })).status).toBe(200);
     writeFileSync(join(a.host.dir, 'plan.md'), '# Plan\n\nFriday, at Cy’s.\n');
-    await a.host.serial(() => a.host.commitPaths(['plan.md'], 'Where'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['plan.md'], 'Where'));
     const space = execFileSync('git', ['for-each-ref', '--format=%(refname)', 'refs/spaces/'], { cwd: a.host.dir, encoding: 'utf8' }).split('\n').find(Boolean)!.split('/')[2]!;
     const packLogs = () => JSON.parse(readFileSync(join(a.host.dir, '.git', 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> };
     await until(() => existsSync(join(a.host.dir, '.git', 'kuraa', 'pack-logs.json')) && packLogs().mine[space]?.refs.main === execFileSync('git', ['rev-parse', `refs/spaces/${space}/heads/main`], { cwd: a.host.dir, encoding: 'utf8' }).trim(), 20_000, 'Ada’s change in her pack log of the space');

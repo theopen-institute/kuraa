@@ -877,7 +877,7 @@ describe('the hub opening its workspaces again', () => {
 describe('the owner’s routes', () => {
   it('refuse someone not the owner before reading what they send, and a component’s id that is not one', async () => {
     const root = temp('kuraa-hub-server-device-');
-    const h = await startHub({ root, owner: false, settings: new SettingsStore(join(temp('kuraa-hub-server-device-settings-'), 'settings.json')), hosts: { timings: FAST } });
+    const h = await startHub({ root, owner: false, hosts: { timings: FAST } });
     running.push(h);
     // A body said to be large, never sent whole: refused at once, not read first.
     for (const [method, path] of [['PUT', '/hub/api/settings'], ['POST', '/hub/api/components'], ['POST', '/hub/api/workspaces/open']] as const) {
@@ -908,7 +908,7 @@ describe('the owner’s routes', () => {
 
 describe('this computer’s folders', () => {
   it('are told the owner alone: a workspace listed or made for someone else names no folder', async () => {
-    const serverDevice = await startHub({ root: temp('kuraa-hub-server-device-'), owner: false, settings: new SettingsStore(join(temp('kuraa-hub-server-device-settings-'), 'settings.json')), hosts: { timings: FAST } });
+    const serverDevice = await startHub({ root: temp('kuraa-hub-server-device-'), owner: false, hosts: { timings: FAST } });
     running.push(serverDevice);
     const made = (await (await call(serverDevice, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) })).json()) as { workspace: { name: string; path?: string } };
     expect(made.workspace.name).toBe('Notes');

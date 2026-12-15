@@ -10,7 +10,7 @@ import type { Repository } from './repository.js';
 import { signCommitObject } from './signing.js';
 import { isThereAsync } from './base/files.js';
 import type { GitState } from './git-state.js';
-import { assertInTurn, type SerialQueue } from './base/serial.js';
+import type { Turn } from './base/serial.js';
 import type { Spaces } from './spaces.js';
 import { ownWords, oneLine } from './messages.js';
 
@@ -22,8 +22,6 @@ export interface CommitterHost {
   /** Where merges and commits keep their temporary index. */
   readonly tmpDir: string;
   readonly features: Pick<HostFeatures, 'emit'>;
-  /** The host's queue, which every commit runs inside (asserted where that is known: serial.ts). */
-  readonly serial: Pick<SerialQueue, 'inTurn'>;
   /** Throw where nothing may be written: as `at` says, where given (git's state as just read), else as read now. */
   requireWritable(at?: GitState): Promise<void>;
   /** Where git is: the branch checked out, read from git's own files (git-state.ts). */
@@ -98,10 +96,8 @@ export class Committer {
    * Stage and commit the given paths. Returns the commit, or null if nothing changed. `told`: the pages were told of
    * them as they changed on the disk (0373), and are not told again: a PDF shown would be drawn afresh, its bytes the same.
    * `at`: where git is, as the caller has just read it (a room's save: read once for its write and commit, 0613 2H).
-   * Call inside serial() (asserted where the host runs from its source: serial.ts).
    */
-  async commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState } = {}): Promise<string | null> {
-    assertInTurn(this.host.serial, 'commitPaths');
+  async commitPaths(_turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState } = {}): Promise<string | null> {
     // Never in the middle of a git operation, or with no branch checked out.
     await this.host.requireWritable(o.at);
     // A space's files, in its own history (0066); the rest, the workspace's own.
@@ -206,8 +202,8 @@ export class Committer {
     for (const fn of this.refsListeners) fn();
   }
 
-  /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */
-  async commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState } = {}): Promise<string | null> {
+  /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. */
+  async commitIntoSpace(_turn: Turn, id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState } = {}): Promise<string | null> {
     await this.host.requireWritable(o.at);
     const branch = o.at ? o.at.branch : await this.branchName();
     if (!branch) throw new Error('No branch is checked out');

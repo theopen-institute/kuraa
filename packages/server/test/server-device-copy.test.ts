@@ -106,7 +106,7 @@ describe('a server device (0170)', () => {
     // Its first version was everyone's for a moment, and is in everyone's history (as on any computer): what is
     // written now, in the space, is Ada's and Cy's alone.
     writeFileSync(join(a.host.dir, 'plan.md'), '# Plan\n\nThe surprise party is on Friday, at Cy’s.\n');
-    await a.host.serial(() => a.host.commitPaths(['plan.md'], 'Where'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['plan.md'], 'Where'));
     const space = spacesIn(a.host.dir).split('\n').find((r) => r.startsWith('refs/spaces/'))!;
     const planBlob = git(a.host.dir, 'rev-parse', `${space}:plan.md`);
     expect(git(a.host.dir, 'cat-file', '-p', planBlob)).toContain('at Cy’s');
@@ -141,7 +141,7 @@ describe('a server device (0170)', () => {
     // What Cy changes on her server device is hers, everywhere: it reaches Ada, in the space.
     writeFileSync(join(cyW.path, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Cy brings cake.\n');
     const serverDeviceHost = (cyServerDevice.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.get(cyW.id)!;
-    await serverDeviceHost.host.serial(() => serverDeviceHost.host.commitPaths(['plan.md'], 'Cake'));
+    await serverDeviceHost.host.serial((turn) => serverDeviceHost.host.commitPaths(turn, ['plan.md'], 'Cake'));
     await until(() => readFileSync(join(a.host.dir, 'plan.md'), 'utf8').includes('cake'), 30_000, 'Cy’s change from her server device on Ada’s computer');
     // Her server device is one of her computers, to Ada.
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.key !== c.host.peers!.node.myKey), 20_000, 'Cy’s server device, as Cy’s');
@@ -183,7 +183,7 @@ describe('a server device (0170)', () => {
     // What Cy changes there reaches Ada, and the server still holds none of it.
     writeFileSync(join(cyW.path, 'notes.md'), '# Notes\n\nThe heron came back at dusk.\n');
     const serverDeviceHost = (cyServerDevice.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.get(cyW.id)!;
-    await serverDeviceHost.host.serial(() => serverDeviceHost.host.commitPaths(['notes.md'], 'Heron'));
+    await serverDeviceHost.host.serial((turn) => serverDeviceHost.host.commitPaths(turn, ['notes.md'], 'Heron'));
     await until(() => readFileSync(join(a.host.dir, 'notes.md'), 'utf8').includes('heron'), 30_000, 'Cy’s change from her server device on Ada’s computer');
     expect(git(w.path, 'for-each-ref', 'refs/heads/')).toBe('');
     expect(existsSync(join(w.path, 'notes.md'))).toBe(false);
@@ -200,7 +200,7 @@ describe('a server device (0170)', () => {
     running.push(s);
     const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
     writeFileSync(join(a.host.dir, 'later.md'), '# Later\n');
-    await a.host.serial(() => a.host.commitPaths(['later.md'], 'Later'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['later.md'], 'Later'));
     await until(() => existsSync(join(w.path, 'later.md')), 30_000, 'Ada’s later file on the server');
 
     // Ada's server device, its device key kept (as serverDevices.ts keeps it): a device the server knows, once copied, so its hello

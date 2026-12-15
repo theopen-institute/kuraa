@@ -40,6 +40,7 @@ const [command] = process.argv.slice(2);
 // platform's is not carried, or does not start, the host's own signs, as before, and says so.
 {
   const bin = join(here, 'native', `${process.platform}-${process.arch}`, process.platform === 'win32' ? 'kuraa-signer.exe' : 'kuraa-signer');
+  // eslint-disable-next-line kuraa/read-not-absent -- the host signs itself, as before
   if (existsSync(bin)) {
     try {
       useSigner(startSigner(bin, { log: (m) => console.error(m) }));

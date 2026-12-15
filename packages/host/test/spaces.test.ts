@@ -126,14 +126,14 @@ describe('a space’s files', () => {
     // Made a script: committed as one.
     chmodSync(join(dir, 'plans/party.md'), 0o755);
     writeFileSync(join(dir, 'plans/party.md'), '# Party\n\nOn Friday.\n');
-    await h.host.serial(() => h.host.commitPaths(['plans/party.md'], 'Friday'));
+    await h.host.serial((turn) => h.host.commitPaths(turn, ['plans/party.md'], 'Friday'));
     expect(git(dir, 'ls-tree', ref, 'plans/party.md')).toMatch(/^100755 blob /);
     // As git's core.fileMode says, as the workspace's own files are (0613 2B): where git is told to pay the bit no heed,
     // the mode the space has stays.
     git(dir, 'config', 'core.fileMode', 'false');
     chmodSync(join(dir, 'plans/party.md'), 0o644);
     writeFileSync(join(dir, 'plans/party.md'), '# Party\n\nOn Friday, at eight.\n');
-    await h.host.serial(() => h.host.commitPaths(['plans/party.md'], 'Eight'));
+    await h.host.serial((turn) => h.host.commitPaths(turn, ['plans/party.md'], 'Eight'));
     expect(git(dir, 'ls-tree', ref, 'plans/party.md')).toMatch(/^100755 blob /);
     expect(git(dir, 'show', `${ref}:plans/party.md`)).toBe('# Party\n\nOn Friday, at eight.');
     git(dir, 'config', 'core.fileMode', 'true');
@@ -144,7 +144,7 @@ describe('a space’s files', () => {
     rmSync(join(dir, 'plans/party.md'));
     symlinkSync(join(elsewhere, 'secret.txt'), join(dir, 'plans/party.md'));
     const before = git(dir, 'rev-parse', ref);
-    expect(await h.host.serial(() => h.host.commitPaths(['plans/party.md'], 'Linked'))).toBeNull();
+    expect(await h.host.serial((turn) => h.host.commitPaths(turn, ['plans/party.md'], 'Linked'))).toBeNull();
     expect(git(dir, 'rev-parse', ref)).toBe(before);
     expect(git(dir, 'show', `${ref}:plans/party.md`)).toBe('# Party\n\nOn Friday, at eight.');
     expect(files(dir, ref)).toEqual(['plans/party.md']);
@@ -484,7 +484,7 @@ describe('a space’s files', () => {
       return filesAt(...args);
     };
     writeFileSync(join(dir, 'plans/party.md'), '# Party\n\nOn Friday.\n');
-    await h.host.serial(() => h.host.commitPaths(['plans/party.md'], 'Friday'));
+    await h.host.serial((turn) => h.host.commitPaths(turn, ['plans/party.md'], 'Friday'));
     expect((await api(h, '/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'plans/menu.md', to: 'plans/food.md' }) })).status).toBe(200);
     expect((await api(h, `/api/files?path=${encodeURIComponent('plans/party.md')}`, { method: 'DELETE' })).status).toBe(200);
     await make(h, 'plans/drinks.md', '# Drinks\n');

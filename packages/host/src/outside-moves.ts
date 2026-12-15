@@ -156,7 +156,7 @@ export class OutsideMoves {
   async commit(turn: Turn, moves: readonly OutsideMove[]): Promise<() => Promise<void>> {
     for (const m of moves) {
       for (const b of m.beside.filter((x) => x.carry)) {
-        await this.host.dropRoomsUnder(b.from);
+        await this.host.dropRoomsUnder(turn, b.from);
         await mkdir(dirname(this.host.resolvePath(b.to)), { recursive: true });
         await renameOver(this.host.resolvePath(b.from, { link: 'self' }), this.host.resolvePath(b.to));
         // The folder it was in, where the document's going left it empty (never the workspace's own).
@@ -170,7 +170,7 @@ export class OutsideMoves {
     const refs = await this.host.rewriteReferences(turn, pairs, mayChange);
     for (const p of refs.left) this.host.log(`${p} still points to where a file moved outside the app was: it is not this person's to change`);
     const paths = [...new Set([...pairs.flat(), ...moves.flatMap((m) => m.files), ...refs.changed])];
-    const commit = await this.host.commitPaths(paths, message(moves), [], pairs.map(([a, b]) => movedTrailer(a, b)));
+    const commit = await this.host.commitPaths(turn, paths, message(moves), [], pairs.map(([a, b]) => movedTrailer(a, b)));
     if (commit) this.host.log(`committed a move made outside the app: ${message(moves)}`);
     return async () => {
       for (const m of moves) {

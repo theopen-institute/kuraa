@@ -86,8 +86,8 @@ export interface FeaturePort {
   /** A workspace file's bytes where it is a plain file no larger than `maxBytes`, never through a link put in its path since it was checked (0792 F6); else null. */
   readPlainPath(path: string, maxBytes?: number): Promise<Buffer | null>;
   writeAtomic(abs: string, text: string): Promise<void>;
-  commitPaths(paths: string[], message: string, coAuthors?: Person[]): Promise<string | null>;
-  commitIntoSpace(id: string, paths: string[], message: string): Promise<string | null>;
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors?: Person[]): Promise<string | null>;
+  commitIntoSpace(turn: Turn, id: string, paths: string[], message: string): Promise<string | null>;
   spaceOf(path: string): string | null;
   /** Whether this host's person may change a path (0066); true where no policy says. */
   canWrite(path: string): Promise<boolean>;
@@ -123,8 +123,8 @@ export interface FeaturePort {
   create(files: NewFile[], o: { message: string; by?: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   /** A folder's files made these, in one commit (0471, step 4); checked as the feature may before. */
   replaceFolder(folder: string, files: NewFile[], o: { message: string; by: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
-  /** Fields of a document's header set as the core sets them (its room's edits first, the room told); whether anything changed. Call inside serial(). */
-  setHeader(path: string, fields: Record<string, unknown>): Promise<boolean>;
+  /** Fields of a document's header set as the core sets them (its room's edits first, the room told); whether anything changed. */
+  setHeader(turn: Turn, path: string, fields: Record<string, unknown>): Promise<boolean>;
   /** A file or folder renamed or moved as the file tree does it (file-moves.ts, 0465): its commit. */
   renameFile(from: string, to: string, o: { title?: string; message?: string; by: Person | null }): Promise<string | null>;
   /** A file or folder deleted as the file tree does it, undoably (file-moves.ts, 0397, 0465): its commit. */
@@ -407,7 +407,7 @@ export class HostFeatures {
     if (!me || !found || ownerOf(name) !== me) return 'none';
     const { from: id, value: sending } = found;
     const path = `${companionFolder(doc, suffix)}/${name}`;
-    const go = async (): Promise<'sent' | 'same' | 'open' | 'none'> => {
+    const go = async (turn: Turn): Promise<'sent' | 'same' | 'open' | 'none'> => {
       // eslint-disable-next-line kuraa/read-not-absent -- nothing sent
       if (!(await lstat(this.port.resolvePath(doc)).then((s) => s.isFile(), () => false))) return 'none';
       if (this.port.roomOpen(doc)) return 'open';
@@ -428,8 +428,8 @@ export class HostFeatures {
       if (text === null) await this.removeOwn(path);
       else await this.port.writeAtomic(abs, text);
       const space = this.port.spaceOf(doc);
-      if (text !== null && before === null && space && this.port.spaceOf(path) !== space) await this.port.commitIntoSpace(space, [path], message);
-      else await this.port.commitPaths([path], message);
+      if (text !== null && before === null && space && this.port.spaceOf(path) !== space) await this.port.commitIntoSpace(turn, space, [path], message);
+      else await this.port.commitPaths(turn, [path], message);
       return 'sent';
     };
     // In its turn, as a feature's own write is (0189): a room opened meanwhile would seed from the file as it was.
@@ -648,7 +648,7 @@ export class HostFeatures {
     if (!isWorkspaceSlot(slot)) throw new HttpError(400, `"${slot}" is not one of a workspace's slots`);
     if (feature !== null && !FEATURE_ID.test(feature)) throw new HttpError(400, `"${feature}" is not a feature's id`);
     if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} chooses what does what for this workspace`);
-    await this.port.serial(async () => {
+    await this.port.serial(async (turn) => {
       await this.port.requireWritable();
       const raw = await readRaw(this.port);
       if (!raw) throw new HttpError(409, `${FEATURES_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
@@ -660,7 +660,7 @@ export class HostFeatures {
       else delete raw[SLOTS_KEY];
       await this.port.writeAtomic(this.port.resolvePath(FEATURES_FILE), stable(raw));
       const label = feature === null ? 'Kuraa’s own' : this.loaded.get(feature)?.label ?? feature;
-      await this.port.commitPaths([FEATURES_FILE], `Choose ${label} for ${SLOT_WORDS[slot]}`, creditFor(by));
+      await this.port.commitPaths(turn, [FEATURES_FILE], `Choose ${label} for ${SLOT_WORDS[slot]}`, creditFor(by));
     });
     await this.refresh();
     return this.slotChoices();
@@ -746,7 +746,7 @@ export class HostFeatures {
     if (f.scope === 'device' || (f.scope === 'person' && change.on !== undefined)) throw new HttpError(409, `${f.label} is switched on ${f.scope === 'person' ? 'for each person, in Settings › Components, in the You tab' : 'for each device, in Settings › Host'}, not for a workspace`);
     const switched = f.scope === 'workspace';
     if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} turns features on and off for this workspace`);
-    await this.port.serial(async () => {
+    await this.port.serial(async (turn) => {
       await this.port.requireWritable();
       // Never written over while it is not JSON: everyone else's choices are in it, to be mended, not lost.
       const raw = await readRaw(this.port);
@@ -777,7 +777,7 @@ export class HostFeatures {
         paths.push(COMPANIONS_FILE);
       }
       const what = change.on === undefined ? `Change the settings of ${f.label}` : `${change.on ? 'Turn on' : 'Turn off'} ${f.label}`;
-      await this.port.commitPaths(paths, what, creditFor(by));
+      await this.port.commitPaths(turn, paths, what, creditFor(by));
     });
     await this.refresh();
     // A feature turned on may write what its versions from before would misread (0208).
@@ -1014,12 +1014,11 @@ export class HostFeatures {
   }
 
   /**
-   * Write this host's person's own files from a room (call inside serial(), with
-   * the document as it was read with the room's state). A new file beside a
-   * document in a space goes into that space at once, never onto the
-   * workspace's own branch. Returns the files written or removed.
+   * Write this host's person's own files from a room (the document as it was read with the room's state). A new file
+   * beside a document in a space goes into that space at once, never onto the workspace's own branch. Returns the files
+   * written or removed.
    */
-  async writeRoom(path: string, type: DocumentType, doc: Node, parsed: ParsedDocument, view: FeatureView, mine: Mine): Promise<string[]> {
+  async writeRoom(turn: Turn, path: string, type: DocumentType, doc: Node, parsed: ParsedDocument, view: FeatureView, mine: Mine): Promise<string[]> {
     const written: string[] = [];
     const person = this.me;
     if (!person) return written;
@@ -1037,7 +1036,7 @@ export class HostFeatures {
       else {
         await this.port.writeAtomic(this.port.resolvePath(c), text);
         const space = this.port.spaceOf(path);
-        if (before === null && space && this.port.spaceOf(c) !== space) await this.port.commitIntoSpace(space, [c], `Add ${c} with its document`);
+        if (before === null && space && this.port.spaceOf(c) !== space) await this.port.commitIntoSpace(turn, space, [c], `Add ${c} with its document`);
       }
       written.push(c);
     }

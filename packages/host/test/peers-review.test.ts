@@ -827,12 +827,15 @@ describe('a device its own person removed comes back (0433)', () => {
     for (const d of [phone, tablet, laptop]) expect(removed).toContain(hex(d.device));
     expect([...(await id.mayComeBack())]).toEqual([hex(phone.device)]);
 
-    // The tablet and the laptop showing a new key: nothing of it taken, still out (a node turns them away before
-    // their proof, too: node.ts, refuse).
+    // The tablet and the laptop showing a new key: still out, and nothing they sign counts (a node turns them away
+    // before their proof, too: node.ts, refuse). Their records of who people are may be kept, as a stranger's are
+    // (0801: refused from a removed device alone, devices came to different people); what keeps them out is that
+    // the new key's vouch is made by a device out, not that it is refused.
     for (const [d, who, name] of [[tablet, ada, 'Tablet'], [laptop, bo, 'Laptop']] as const) {
       const again = newKey(ws.id, d.device, who, name);
-      expect(await id.takeRecords(again.records)).toEqual([]);
+      for (const r of await id.takeRecords(again.records)) expect(['key-event', 'vouch', 'xwing']).toContain(r.kind);
       expect(await id.removed()).toContain(hex(d.device));
+      expect((await id.devices()).in.has(hex(again.signing))).toBe(false);
     }
     // What the phone makes, but its word of who it is, waits as a stranger's does: its secret is not taken.
     const secret = signRecord({ kind: 'secret', workspace: ws.id, subject: 'cd'.repeat(32) }, phone.device);

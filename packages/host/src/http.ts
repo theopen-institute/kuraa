@@ -421,7 +421,7 @@ const fileRoutes: Route[] = [
     const files = await host.treeEntries(paths, branch);
     // Companions (0082) and a document's own files (0109) say which document they are kept beside, when it is there:
     // the list shows them with it, not on their own; when it is not (deleted, or moved where it could not be followed),
-    // the list shows them on their own, saying whose they were (0799).
+    // the list shows them on their own, saying whose they were (0800).
     const listed = new Set(paths);
     for (const f of files) {
       const doc = host.belongsTo(f.path);

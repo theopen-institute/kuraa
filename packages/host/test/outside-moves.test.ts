@@ -1,4 +1,4 @@
-// A move made in the file browser (0799): what is kept beside a document goes with it (its comments, its pictures),
+// A move made in the file browser (0800): what is kept beside a document goes with it (its comments, its pictures),
 // references follow, and the commit says the move; what cannot be followed is left, the file list saying whose it was;
 // a document open while it is moved follows it, never written again at its old name.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -82,7 +82,7 @@ async function workspace(): Promise<{ dir: string; h: RunningHost; said: string[
   return { dir, h, said, start: git(dir, 'rev-parse', 'HEAD') };
 }
 
-describe('what a move made in the file browser takes with it (0799)', () => {
+describe('what a move made in the file browser takes with it (0800)', () => {
   it('carries a document’s comments and pictures when it is dragged alone, and references follow', async () => {
     const { dir, said, start } = await workspace();
     renameSync(join(dir, 'report.md'), join(dir, 'ch', 'report.md'));

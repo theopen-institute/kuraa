@@ -24,7 +24,7 @@ export const S = {
   writers: (words: string) => `Who can change it: ${words}`,
   /** A file changed on this computer and not synced (0373); the host says why, in its tip. */
   notSynced: 'not synced',
-  /** A file or folder kept beside a document that is not there (0799): its comments, say, or its pictures. */
+  /** A file or folder kept beside a document that is not there (0800): its comments, say, or its pictures. */
   besideGone: (doc: string) => `Kept beside ${doc}, which is no longer here`,
   fold: 'Close the folder',
   unfold: 'Open the folder',

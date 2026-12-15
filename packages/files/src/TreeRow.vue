@@ -70,7 +70,7 @@ const holdsOpen = (f: Folder) => (wholeMark.value ? t.wholeFolderOf(selected.val
 /** What a folder's row is called: its text's title, where it has text of its own (0147); else its name. */
 const folderName = (f: Folder) => (f.text ? shownName(f.text) : f.name);
 /**
- * The document a folder was kept beside, where it is not there (0799): a companion's folder or a document's own files',
+ * The document a folder was kept beside, where it is not there (0800): a companion's folder or a document's own files',
  * left (`report.md.annotations`, `report.md.files`). Said by the files in it, whose document the host names.
  */
 function goneDocOf(f: Folder): string | null {

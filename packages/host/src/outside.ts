@@ -27,7 +27,7 @@ export interface OutsidePort {
   broadcast(rec: RoomRecord, message: RoomMessage): void;
   roomHere(path: string): Promise<RoomRecord | undefined>;
   folderGone(rec: RoomRecord): Promise<void>;
-  /** Where a room's file went in the file browser, where that can be told (room-closing.ts, 0799). */
+  /** Where a room's file went in the file browser, where that can be told (room-closing.ts, 0800). */
   movedOutside(rec: RoomRecord): Promise<string | null>;
   closeGone(rec: RoomRecord, to: string | null): void;
   takenByCommit(path: string): Promise<string | null | undefined>;
@@ -163,7 +163,7 @@ export class OutsideChanges {
     if (!existsSync(abs)) {
       // Gone with its folder (renamed or deleted, in another program or by a commit): where it went, or kept beside.
       if (leads(rec) && !rec.draft && !isFolder(dirname(abs))) return this.port.folderGone(rec);
-      // Moved or renamed in the file browser, its folder still there (0799): followed, where it is found.
+      // Moved or renamed in the file browser, its folder still there (0800): followed, where it is found.
       if (leads(rec) && !rec.draft && (await this.port.movedOutside(rec))) return this.port.folderGone(rec);
       // Renamed or deleted by a commit (another device's, a push, git outside the app): the room closes, so
       // it never writes the old path again. One with edits not yet in a commit keeps them, and its file.

@@ -2772,7 +2772,7 @@ interface NavigationFile {
     notSynced?: string;
     /**
      * A file kept beside a document (a companion's, 0082; one of its own files, 0109) whose document is not there: that
-     * document's path (0799). Absent for every other file.
+     * document's path (0800). Absent for every other file.
      * @since kuraa.page.files 1.3
      */
     besideGone?: string;

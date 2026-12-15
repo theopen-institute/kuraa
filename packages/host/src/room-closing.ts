@@ -150,7 +150,7 @@ export class RoomClosing {
 
   /**
    * Where a room's file went in another program, if that can be told: a file in no commit, as the room last wrote it,
-   * of its name; else (renamed in the file browser, 0799) the one such file of another name. Only files of its size are read.
+   * of its name; else (renamed in the file browser, 0800) the one such file of another name. Only files of its size are read.
    */
   async movedOutside(rec: RoomRecord): Promise<string | null> {
     const name = basename(rec.path);

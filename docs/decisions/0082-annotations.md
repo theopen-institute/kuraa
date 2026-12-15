@@ -5,7 +5,7 @@ area: research
 # 0082 · Annotations: coding and comments, kept beside the documents, as a feature (proposed)
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0299](0299-comments-and-coding-on-one-base.md), [0791](0791-the-texts-right-click-menu.md), [0798](0798-codes-that-come-with-a-move.md) and [0799](0799-a-move-made-in-the-file-browser.md).
+> Changed by [0299](0299-comments-and-coding-on-one-base.md), [0791](0791-the-texts-right-click-menu.md), [0798](0798-codes-that-come-with-a-move.md) and [0800](0800-a-move-made-in-the-file-browser.md).
 <!-- /made -->
 
 *Since [0091](0091-the-feature-runtime-commands-and-places.md): Comment, Code # and the panels' keys are commands, bound by the core; each feature keeps one context for the page; the example uses every hook again (commands, a view, a layout).*

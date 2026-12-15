@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0373, 0109, 0082]
 ---
-# 0799 · A move made in the file browser is a move: what is kept beside a document goes with it
+# 0800 · A move made in the file browser is a move: what is kept beside a document goes with it
 
 Extends [0373](0373-files-changed-outside-committed.md) (files changed outside the app, committed), which took a file
 renamed or moved in Finder or Explorer as one gone and one new, and nothing more; and

@@ -51,7 +51,7 @@ export interface OutsideFilesHost {
 
 /**
  * What committing outside changes is given of the host's own: whether a room holds a file (its room commits it); and,
- * Kuraa's alone, moves made in the file browser found among what changed and done as the app does one (0799,
+ * Kuraa's alone, moves made in the file browser found among what changed and done as the app does one (0800,
  * outside-moves.ts): `commit` returns what is to follow once the turn is done.
  */
 export interface OutsideFilesPort {
@@ -77,7 +77,7 @@ export class OutsideFiles {
   private everything = false;
   private timer: NodeJS.Timeout | null = null;
   private closed = false;
-  /** What a turn's moves left to follow once it is done (0799): permissions, folders' orders, components told. */
+  /** What a turn's moves left to follow once it is done (0800): permissions, folders' orders, components told. */
   private afterTurn: (() => Promise<void>)[] = [];
 
   constructor(private readonly host: OutsideFilesHost, private readonly port: OutsideFilesPort) {}
@@ -106,7 +106,7 @@ export class OutsideFiles {
     void this.host.serial(() => this.commit(scope))
       // At the top of an arranged folder (0306), as a file added in the app is: after, in a turn of its own.
       .then((made) => (made.length ? this.host.placeNew(made) : undefined))
-      // And what moves leave to follow (0799), each in turns of its own.
+      // And what moves leave to follow (0800), each in turns of its own.
       .then(async () => {
         const after = this.afterTurn.splice(0);
         for (const fn of after) await fn();
@@ -170,7 +170,7 @@ export class OutsideFiles {
       }
       settled.push({ f, st });
     }
-    // Moves made in the file browser (0799): done as the app does one, what is kept beside a document with it; the rest
+    // Moves made in the file browser (0800): done as the app does one, what is kept beside a document with it; the rest
     // as before. Only where something went and something came.
     const moves = this.port.moves && settled.some(({ f }) => f.kind === 'gone') && settled.some(({ f }) => f.kind === 'new') ? await this.port.moves.find(settled.map(({ f }) => f)) : [];
     const moved = new Set(moves.flatMap((m) => [m.from, m.to, ...m.files]));

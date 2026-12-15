@@ -1,4 +1,4 @@
-// A move made in the file browser (0799): a file gone from one place and found at another in one sweep of what changed
+// A move made in the file browser (0800): a file gone from one place and found at another in one sweep of what changed
 // outside the app (outside-files.ts, 0373), where that is plain, done as a move in the app is (file-moves.ts): what is
 // kept beside a document goes with it (0082, 0109), its spaces' files stay in their spaces, references follow, and
 // the commit says the move (0222). Before, it was one file gone and one new, and the document's comments, codings and

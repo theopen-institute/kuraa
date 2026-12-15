@@ -559,7 +559,7 @@ export class Host {
       const doc = this.features.documentOf(path);
       return !!doc && this.records.hasPath(doc);
     },
-    // A move made in the file browser, done as the app does one (0799).
+    // A move made in the file browser, done as the app does one (0800).
     moves: new OutsideMoves(this),
   });
   /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */

@@ -17,8 +17,10 @@ function device() {
 /** A hub keeping this device's choices. */
 function hub(kept: SaveChoices | null) {
   return {
-    saveChoices: async () => kept,
-    setSaveChoices: async (c: Partial<SaveChoices>) => (kept = { ...kept!, ...c }),
+    thisDevice: {
+      saveChoices: async () => kept,
+      setSaveChoices: async (c: Partial<SaveChoices>) => (kept = { ...kept!, ...c }),
+    },
   } as unknown as HubApi;
 }
 

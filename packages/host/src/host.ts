@@ -26,7 +26,7 @@ import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
 import { KEPT_DAYS, putAway, sweepKept } from './putAway.js';
 import type { TrashService } from '@kuraa-writer/platform-kit';
-import { SLOW_MS, serialQueue, whereAsked } from './serial.js';
+import { SLOW_MS, serialQueue, stuckLine, whereAsked } from './serial.js';
 import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { NOTES_TYPES } from './workspaceFormat.js';
@@ -538,7 +538,7 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Run state-changing work one step at a time; a step that waited for its turn, or held it, a second or more said in the log, with whose it was. */
-  readonly serial = serialQueue({ slowMs: SLOW_MS, said: (s) => this.log(`slow: the workspace's queue: waited ${s.waited} ms, held ${s.ran} ms, by ${whereAsked(s)}`) });
+  readonly serial = serialQueue({ slowMs: SLOW_MS, said: (s) => this.log(s.inside ? stuckLine("the workspace's queue", s) : `slow: the workspace's queue: waited ${s.waited} ms, held ${s.ran} ms, by ${whereAsked(s)}`) });
 
   async start(): Promise<AddressInfo | null> {
     // Its steps timed: one that takes long said in the log, by name (slowSteps.ts).

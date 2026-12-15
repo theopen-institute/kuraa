@@ -139,6 +139,169 @@ index 9ad5166..18aad7d 100644
  
  [build-dependencies]
  napi-build = "2.3.0"
+diff --git a/src/diff.rs b/src/diff.rs
+index 13a852b..6f777f8 100644
+--- a/src/diff.rs
++++ b/src/diff.rs
+@@ -1221,4 +1221,158 @@ impl Repository {
+     })?;
+     Ok(Diff { inner })
+   }
++
++  #[napi]
++  /// What differs between two trees, as `git diff-tree -r --no-renames`
++  /// says it: each file, link or submodule added, deleted or changed (its
++  /// content, its mode or its kind), with what it was and what it is, as
++  /// plain values.
++  ///
++  /// The trees are named by their ids, and nothing of them is kept: the diff
++  /// libgit2 makes is freed before this returns, and no wrapped object is made
++  /// (each one made from a repository is kept until the repository is). Only
++  /// trees are read, never a file's contents: no renames, no binary check.
++  ///
++  /// A mode is the tree entry's own, as stored (`100644`, `100755`, `120000`,
++  /// `160000`, or any other an old history holds), read from its tree:
++  /// `DiffFile.mode` knows only git's usual ones, and panics at any other.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   diffTreeEntries(oldTree?: string | null | undefined, newTree?: string | null | undefined): DiffTreeEntry[];
++  /// }
++  /// ```
++  ///
++  /// @param {string} [oldTree] - ID(SHA1) of the tree on the "old" side. Left out, an empty tree.
++  /// @param {string} [newTree] - ID(SHA1) of the tree on the "new" side. Left out, an empty tree.
++  /// @returns Each path that differs, in libgit2's order (by path).
++  /// @throws Throws error if a tree is not in the repository.
++  pub fn diff_tree_entries(
++    &self,
++    old_tree: Option<String>,
++    new_tree: Option<String>,
++  ) -> crate::Result<Vec<DiffTreeEntry>> {
++    let repo = &self.inner;
++    let old = match old_tree {
++      Some(id) => Some(repo.find_tree(git2::Oid::from_str(&id)?)?),
++      None => None,
++    };
++    let new = match new_tree {
++      Some(id) => Some(repo.find_tree(git2::Oid::from_str(&id)?)?),
++      None => None,
++    };
++    let mut opts = git2::DiffOptions::new();
++    opts.include_typechange(true).skip_binary_check(true);
++    let diff = repo.diff_tree_to_tree(old.as_ref(), new.as_ref(), Some(&mut opts))?;
++    // Each side's folders, each read once: libgit2 caches no tree over 4 KiB (its default), so a path looked up from
++    // the top would read and parse every large folder over it again, for every path changed under it.
++    let mut old_folders = TreeFolders::new(repo, old);
++    let mut new_folders = TreeFolders::new(repo, new);
++    let mut list = Vec::with_capacity(diff.deltas().len());
++    for delta in diff.deltas() {
++      let (was, is) = match delta.status() {
++        git2::Delta::Added => (false, true),
++        git2::Delta::Deleted => (true, false),
++        _ => (true, true),
++      };
++      let file = if is { delta.new_file() } else { delta.old_file() };
++      let bytes = file.path_bytes().unwrap_or_default();
++      list.push(DiffTreeEntry {
++        path: String::from_utf8_lossy(bytes).into_owned(),
++        old: if was { old_folders.side(bytes)? } else { None },
++        new: if is { new_folders.side(bytes)? } else { None },
++      });
++    }
++    Ok(list)
++  }
++}
++
++/// A tree's folders, each found once and kept for the call that asks (`Repository.diffTreeEntries`).
++struct TreeFolders<'r> {
++  repo: &'r git2::Repository,
++  top: Option<git2::Tree<'r>>,
++  folders: std::collections::HashMap<Vec<u8>, git2::Tree<'r>>,
++}
++
++impl<'r> TreeFolders<'r> {
++  fn new(repo: &'r git2::Repository, top: Option<git2::Tree<'r>>) -> Self {
++    Self {
++      repo,
++      top,
++      folders: std::collections::HashMap::new(),
++    }
++  }
++
++  /// The folder at this path (`/`-separated, from the top; empty: the top), found once.
++  fn folder(&mut self, path: &[u8]) -> crate::Result<git2::Tree<'r>> {
++    let top = self.top.as_ref().ok_or_else(|| git2::Error::from_str("no tree"))?;
++    if path.is_empty() {
++      return Ok(top.clone());
++    }
++    if let Some(tree) = self.folders.get(path) {
++      return Ok(tree.clone());
++    }
++    let (above, name) = split_path(path);
++    let entry = self.folder(above)?.get_path(name_path(name)?)?;
++    let tree = self.repo.find_tree(entry.id())?;
++    self.folders.insert(path.to_vec(), tree.clone());
++    Ok(tree)
++  }
++
++  /// The entry at this path as its tree stores it: its mode as stored, and its id. None where there is no tree.
++  fn side(&mut self, path: &[u8]) -> crate::Result<Option<DiffTreeSide>> {
++    if self.top.is_none() {
++      return Ok(None);
++    }
++    let (above, name) = split_path(path);
++    let entry = self.folder(above)?.get_path(name_path(name)?)?;
++    Ok(Some(DiffTreeSide {
++      mode: format!("{:06o}", entry.filemode_raw()),
++      id: entry.id().to_string(),
++    }))
++  }
++}
++
++/// A path's folder and name: `a/b/c` is `a/b` and `c`; `c` is `` and `c`.
++fn split_path(path: &[u8]) -> (&[u8], &[u8]) {
++  match path.iter().rposition(|&b| b == b'/') {
++    Some(at) => (&path[..at], &path[at + 1..]),
++    None => (&[], path),
++  }
++}
++
++/// A name in a tree as a path to look it up by: its bytes as stored, whatever they are, where paths are bytes; on
++/// Windows, as UTF-8.
++fn name_path(name: &[u8]) -> crate::Result<&std::path::Path> {
++  #[cfg(unix)]
++  {
++    use std::os::unix::ffi::OsStrExt;
++    Ok(std::path::Path::new(std::ffi::OsStr::from_bytes(name)))
++  }
++  #[cfg(not(unix))]
++  {
++    Ok(std::path::Path::new(std::str::from_utf8(name)?))
++  }
++}
++
++/// One side of a path that differs between two trees, as `Repository.diffTreeEntries` returns it.
++#[napi(object)]
++pub struct DiffTreeSide {
++  /// The entry's mode as its tree stores it, in octal, six digits at least (`100644`).
++  pub mode: String,
++  /// ID(SHA1) of its blob (a file or link) or commit (a submodule).
++  pub id: String,
++}
++
++/// A path that differs between two trees, as `Repository.diffTreeEntries` returns it.
++#[napi(object)]
++pub struct DiffTreeEntry {
++  /// Its path from the trees' top, `/`-separated.
++  pub path: String,
++  /// What it was: null where the old tree has nothing there.
++  pub old: Option<DiffTreeSide>,
++  /// What it is: null where the new tree has nothing there.
++  pub new: Option<DiffTreeSide>,
+ }
 diff --git a/src/error.rs b/src/error.rs
 index fb8f42e..9f984ee 100644
 --- a/src/error.rs
@@ -1810,6 +1973,49 @@ index 0000000..948c1e1
 +    Ok(Transaction { inner })
 +  }
 +}
+diff --git a/tests/diff.spec.ts b/tests/diff.spec.ts
+index 0ee56fc..f2c95de 100644
+--- a/tests/diff.spec.ts
++++ b/tests/diff.spec.ts
+@@ -231,4 +231,38 @@ B
+     expect(deltas.length).toBe(expected.length);
+     expect(deltas.map(flattenDiffDelta)).toEqual(expect.arrayContaining(expected));
+   });
++
++  it('says what differs between two trees by their ids, in plain values, each mode as stored', async () => {
++    const p = await useFixture('empty');
++    const repo = await openRepository(p);
++    const odb = repo.odb();
++    const blob = (text: string) => odb.write('Blob', Buffer.from(text));
++    // A tree as git writes one: its entries in git's order (a folder's name as if it ended in a slash).
++    const tree = (entries: [mode: string, name: string, id: string][]) => {
++      const key = ([mode, name]: [string, string, string]) => (mode === '40000' ? `${name}/` : name);
++      const sorted = [...entries].sort((a, b) => (key(a) < key(b) ? -1 : 1));
++      return odb.write('Tree', Buffer.concat(sorted.map(([mode, name, id]) => Buffer.concat([Buffer.from(`${mode} ${name}\0`), Buffer.from(id, 'hex')]))));
++    };
++    const plain = (list: ReturnType<typeof repo.diffTreeEntries>) => list.map(e => ({ path: e.path, old: e.old ?? null, new: e.new ?? null }));
++    const [one, two, three] = [blob('one'), blob('two'), blob('three')];
++    const inner = tree([['100644', 'inner', one]]);
++    // A mode git no longer writes (100600), as an old history may hold: as stored, never refused.
++    const before = tree([['100644', 'a', one], ['40000', 'dir', inner], ['100644', 'gone', three], ['100600', 'odd', two]]);
++    const after = tree([['100755', 'a', one], ['120000', 'dir', two], ['100644', 'new', one], ['100600', 'odd', three]]);
++    expect(plain(repo.diffTreeEntries(before, after))).toEqual([
++      { path: 'a', old: { mode: '100644', id: one }, new: { mode: '100755', id: one } },
++      { path: 'dir', old: null, new: { mode: '120000', id: two } },
++      { path: 'dir/inner', old: { mode: '100644', id: one }, new: null },
++      { path: 'gone', old: { mode: '100644', id: three }, new: null },
++      { path: 'new', old: null, new: { mode: '100644', id: one } },
++      { path: 'odd', old: { mode: '100600', id: two }, new: { mode: '100600', id: three } },
++    ]);
++    // A file made a link: one change, as diff-tree says it.
++    const linked = tree([['120000', 'a', one], ['40000', 'dir', inner], ['100644', 'gone', three], ['100600', 'odd', two]]);
++    expect(plain(repo.diffTreeEntries(before, linked))).toEqual([{ path: 'a', old: { mode: '100644', id: one }, new: { mode: '120000', id: one } }]);
++    expect(plain(repo.diffTreeEntries(null, inner))).toEqual([{ path: 'inner', old: null, new: { mode: '100644', id: one } }]);
++    expect(plain(repo.diffTreeEntries(inner, null))).toEqual([{ path: 'inner', old: { mode: '100644', id: one }, new: null }]);
++    expect(repo.diffTreeEntries(before, before)).toEqual([]);
++    expect(() => repo.diffTreeEntries('f'.repeat(40), inner)).toThrow();
++  });
+ });
 diff --git a/tests/graph.spec.ts b/tests/graph.spec.ts
 new file mode 100644
 index 0000000..1964936

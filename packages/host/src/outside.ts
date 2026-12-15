@@ -7,6 +7,7 @@ import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { encodeDoc, roomContent } from '@kuraa-writer/session-prosemirror/server';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { exists, isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './base/files.js';
+import type { Turn } from './base/serial.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
 import type { HostPorts } from './host-ports.js';
@@ -25,7 +26,7 @@ export interface OutsidePort {
   current(rec: RoomRecord): ReturnType<RoomRecord['type']['parse']>['doc'];
   broadcast(rec: RoomRecord, message: RoomMessage): void;
   roomHere(path: string): Promise<RoomRecord | undefined>;
-  folderGone(rec: RoomRecord): Promise<void>;
+  folderGone(turn: Turn, rec: RoomRecord): Promise<void>;
   /** Where a room's file went in the file browser, where that can be told (room-closing.ts, 0800). */
   movedOutside(rec: RoomRecord): Promise<string | null>;
   closeGone(rec: RoomRecord, to: string | null): void;
@@ -121,19 +122,19 @@ export class OutsideChanges {
     if (!present(join(this.host.dir, path))) {
       const inFolder = [...this.port.rooms().values()].filter((r) => r.path.startsWith(`${path}/`));
       const branch = inFolder.length ? await this.host.git.branch() : null;
-      for (const r of inFolder) if (r.branch === branch) await this.host.serial(() => this.checkOutside(r));
+      for (const r of inFolder) if (r.branch === branch) await this.host.serial((turn) => this.checkOutside(turn, r));
     }
     // Most changes are to files no one has open (a build, an install): don't ask git which branch this is for those.
     if (!this.port.rooms().hasPath(path)) return;
     const rec = await this.port.roomHere(path);
     if (!rec) return;
-    await this.host.serial(() => this.checkOutside(rec));
+    await this.host.serial((turn) => this.checkOutside(turn, rec));
   }
 
   /** Re-check every open room against its file, e.g. after a git operation: each of them, even if one fails. */
-  async checkAll(): Promise<void> {
+  async checkAll(turn: Turn): Promise<void> {
     for (const rec of [...this.port.rooms().values()]) {
-      await this.checkOutside(rec).catch((e) => this.host.log(`could not check ${rec.path} against its file: ${(e as Error).message}`));
+      await this.checkOutside(turn, rec).catch((e) => this.host.log(`could not check ${rec.path} against its file: ${(e as Error).message}`));
     }
   }
 
@@ -146,7 +147,7 @@ export class OutsideChanges {
    * outside the app on this device's disk is committed as it is, and reaches
    * the room through the device that leads it, by git.
    */
-  async checkOutside(rec: RoomRecord): Promise<void> {
+  async checkOutside(turn: Turn, rec: RoomRecord): Promise<void> {
     const st = await this.host.readGitState();
     if (pausedBecause(st) || st.branch !== rec.branch) return;
     const abs = this.host.resolvePath(rec.path);
@@ -161,9 +162,9 @@ export class OutsideChanges {
     }
     if (!(await exists(abs))) {
       // Gone with its folder (renamed or deleted, in another program or by a commit): where it went, or kept beside.
-      if (leads(rec) && !rec.draft && !isFolder(dirname(abs))) return this.port.folderGone(rec);
+      if (leads(rec) && !rec.draft && !isFolder(dirname(abs))) return this.port.folderGone(turn, rec);
       // Moved or renamed in the file browser, its folder still there (0800): followed, where it is found.
-      if (leads(rec) && !rec.draft && (await this.port.movedOutside(rec))) return this.port.folderGone(rec);
+      if (leads(rec) && !rec.draft && (await this.port.movedOutside(rec))) return this.port.folderGone(turn, rec);
       // Renamed or deleted by a commit (another device's, a push, git outside the app): the room closes, so
       // it never writes the old path again. One with edits not yet in a commit keeps them, and its file.
       if (rec.uncommitted || (rec.dirty && leads(rec))) return;
@@ -177,12 +178,12 @@ export class OutsideChanges {
     if (!isUtf8(bytes)) {
       if (!leads(rec)) return;
       rec.edited();
-      return this.host.flushNow(rec);
+      return this.host.flushNow(turn, rec);
     }
     const text = bytes.toString('utf8');
     if (blobId(text) === rec.lastHash) return;
-    if (!leads(rec)) return this.commitOutside(rec, text);
-    await this.applyOutside(rec, text);
+    if (!leads(rec)) return this.commitOutside(turn, rec, text);
+    await this.applyOutside(turn, rec, text);
   }
 
   /** Rooms whose file is looked at again once git is done writing the folder (checkOutside, afterGit). */
@@ -202,7 +203,7 @@ export class OutsideChanges {
       this.afterGitFor.delete(rec);
       if (![...this.port.rooms().values()].includes(rec)) return;
       await this.host.checkGit();
-      await this.host.serial(() => this.checkOutside(rec));
+      await this.host.serial((turn) => this.checkOutside(turn, rec));
     })().catch((e: Error) => {
       this.afterGitFor.delete(rec);
       this.host.log(`could not check ${rec.path} against its file once git was done: ${e.message}`);
@@ -210,11 +211,11 @@ export class OutsideChanges {
   }
 
   /** An edit made outside the app to a file whose room another device leads: an ordinary commit here (0077). */
-  private async commitOutside(rec: RoomRecord, text: string): Promise<void> {
+  private async commitOutside(turn: Turn, rec: RoomRecord, text: string): Promise<void> {
     const was = await this.host.textAt(this.host.refFor(rec.path), rec.path);
     rec.fileSeen(text);
     if (was === text) return;
-    await this.host.commitPaths([rec.path], describeEdit(rec.type, rec.path, was, text, []));
+    await this.host.commitPaths(turn, [rec.path], describeEdit(rec.type, rec.path, was, text, []));
     this.host.log(`outside change to ${rec.path} committed, for the device that leads its room`);
   }
 
@@ -238,7 +239,7 @@ export class OutsideChanges {
    * Quiet: the change was made in the app (a new title), so no one is told of
    * an outside change.
    */
-  async applyOutside(rec: RoomRecord, text: string, quiet = false): Promise<void> {
+  async applyOutside(turn: Turn, rec: RoomRecord, text: string, quiet = false): Promise<void> {
     rec.outsideChecked();
     const at = new Date().toISOString();
     const theirs = rec.type.parse(text);
@@ -285,7 +286,7 @@ export class OutsideChanges {
     }
     // The room now differs from the file: write it back soon.
     rec.edited();
-    await this.host.flushNow(rec);
+    await this.host.flushNow(turn, rec);
   }
 
   /**

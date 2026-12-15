@@ -160,7 +160,7 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     // A photo for Ada alone: a space of its own, which her device seals in a log of its own and the server carries.
     const me = (await a.host.peers!.node.me())!.id;
     writeFileSync(join(dirA, 'photo.bin'), 'to come');
-    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'Photo to come'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'Photo to come'));
     expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'photo.bin', audience: [me] }) })).status).toBe(200);
     const spaceRef = () => git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
     await until(() => /^refs\/spaces\/[0-9a-f]{32}\/heads\/main$/.test(spaceRef()), 20_000, 'the photo’s space');
@@ -169,11 +169,11 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     const take = (n: number) => Buffer.from(Array.from({ length: 1536 * 1024 }, (_, i) => ((i * 2654435761 + n * 40503) >>> 24) ^ ((i >> 3) & 0xff) ^ n));
     const first = take(1);
     writeFileSync(join(dirA, 'photo.bin'), first);
-    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'First take'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'First take'));
     const made = git(dirA, 'rev-parse', `refs/spaces/${space}/heads/main`);
     const version = git(dirA, 'rev-parse', `${made}:photo.bin`);
     writeFileSync(join(dirA, 'photo.bin'), take(2));
-    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'Second take'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'Second take'));
     type Logs = { mine: Record<string, { binding: { core: string }; refs: Record<string, string>; large?: Record<string, unknown> }> };
     const logs = (): Logs => {
       const file = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
@@ -271,7 +271,7 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
     await until(async () => !!(await b.host.peers!.people()).sealed, 20_000, 'the workspace sealed, on Bo’s device');
     const me = (await a.host.peers!.node.me())!.id;
     writeFileSync(join(dirA, 'photo.bin'), 'to come');
-    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'Photo to come'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'Photo to come'));
     expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'photo.bin', audience: [me] }) })).status).toBe(200);
     const spaceRef = () => git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
     await until(() => /^refs\/spaces\/[0-9a-f]{32}\/heads\/main$/.test(spaceRef()), 20_000, 'the photo’s space');
@@ -279,11 +279,11 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
     const take = (n: number) => Buffer.from(Array.from({ length: 1536 * 1024 }, (_, i) => ((i * 2654435761 + n * 40503) >>> 24) ^ ((i >> 3) & 0xff) ^ n));
     const first = take(1);
     writeFileSync(join(dirA, 'photo.bin'), first);
-    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'First take'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'First take'));
     const made = git(dirA, 'rev-parse', `refs/spaces/${space}/heads/main`);
     const version = git(dirA, 'rev-parse', `${made}:photo.bin`);
     writeFileSync(join(dirA, 'photo.bin'), take(2));
-    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'Second take'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'Second take'));
     type Logs = { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> };
     const logs = (): Logs => {
       const file = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
@@ -342,7 +342,7 @@ describe('past versions held only in another reader’s log (0756)', () => {
     // three more, the third a snapshot again, which Bo reads from.
     const take = (n: number, kib = 1600) => Buffer.from(Array.from({ length: kib * 1024 }, (_, i) => ((i * 2654435761 + n * 40503) >>> 24) ^ ((i >> 3) & 0xff) ^ n));
     writeFileSync(join(dirA, 'photo.bin'), take(0, 2560));
-    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'Cover'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'Cover'));
     expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'photo.bin', audience: [adaId, boId] }) })).status).toBe(200);
     const spaceRef = () => git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
     await until(() => /^refs\/spaces\/[0-9a-f]{32}\/heads\/main$/.test(spaceRef()), 20_000, 'the photo’s space');
@@ -357,7 +357,7 @@ describe('past versions held only in another reader’s log (0756)', () => {
     const adaWrites = async (content: Buffer | string, what: string) => {
       const before = tip(dirA);
       writeFileSync(join(dirA, 'photo.bin'), content);
-      await a.host.serial(() => a.host.commitPaths(['photo.bin'], what));
+      await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], what));
       await until(() => tip(dirA) !== before && logsOf(dirA).mine[space]?.refs.main === tip(dirA), 30_000, `${what} in Ada’s log`);
     };
     await until(() => !!logsOf(dirA).mine[space]?.snapshots?.length, 30_000, 'Ada’s first snapshot of the space');
@@ -423,7 +423,7 @@ describe('past versions held only in another reader’s log (0756)', () => {
     const boWrites = async (content: Buffer | string, what: string) => {
       const before = tip(dirB);
       writeFileSync(join(dirB, 'photo.bin'), content);
-      await b.host.serial(() => b.host.commitPaths(['photo.bin'], what));
+      await b.host.serial((turn) => b.host.commitPaths(turn, ['photo.bin'], what));
       await until(() => tip(dirB) !== before && logsOf(dirB).mine[space]?.refs.main === tip(dirB), 45_000, `${what} in Bo’s log`);
     };
     type BoLog = Log & { base?: number; snapshots?: { at: number; leaves?: true }[] };

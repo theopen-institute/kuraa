@@ -3,10 +3,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 /**
- * The steps running, where they run (0613 2H): so that what must be called inside a queue's step says so where it is
- * not (`inTurn`, assertInTurn), rather than in a comment alone; and a step asked from inside a step of its own queue,
- * which waits for it forever if that step waits for it, said once it has waited long (0831 R2). Only where the host runs
- * from its source (development and tests): a build runs without it, nothing kept for each step.
+ * The steps running, where they run (0613 2H): so that a step asked from inside a step of its own queue, which waits for
+ * it forever if that step waits for it, is said once it has waited long (0831 R2). Only where the host runs from its
+ * source (development and tests): a build runs without it, nothing kept for each step. What must run inside a step
+ * takes its `Turn`, which the type checker holds it to, here or not.
  */
 const turns: AsyncLocalStorage<readonly Step[]> | null = import.meta.url.endsWith('.ts') ? new AsyncLocalStorage() : null;
 
@@ -35,8 +35,6 @@ export interface Turn {
 /** A queue: `fn` run after every step asked for before it, given the step's turn. */
 export interface SerialQueue {
   <T>(fn: (turn: Turn) => Promise<T>): Promise<T>;
-  /** Whether this runs inside one of this queue's steps (always true where that is not known: a build). */
-  inTurn(): boolean;
 }
 
 /** How long a step, or a request, may wait or take before the log says so (a second: as a person notices). */
@@ -113,7 +111,7 @@ export function serialQueue(slow?: { slowMs: number; said: (s: SlowStep) => void
     queue = run.catch(() => undefined);
     return run;
   };
-  return Object.assign(serial, { inTurn: () => !turns || !!turns.getStore()?.some((s) => s.queue === mark) });
+  return serial;
 }
 
 /** A step asked from inside `holding`, a step of its own queue: said where `holding` still runs STUCK_MS later (to the queue's `said`, else the console). */
@@ -140,9 +138,4 @@ export function whereAsked(s: SlowStep, frames = 6): string {
 export function stuckLine(queue: string, s: SlowStep): string {
   const holder = s.inside ? `; the step holding it asked by ${whereAsked({ ...s, from: s.inside })}` : '';
   return `stuck? ${queue}: a step asked inside the step holding it has waited ${s.waited} ms, by ${whereAsked(s)}${holder}: if that step waits for it, neither ends`;
-}
-
-/** Throw where a call that must run inside a queue's step (`what`: "Call inside serial()") does not, where that is known. */
-export function assertInTurn(serial: { inTurn?: () => boolean }, what: string): void {
-  if (serial.inTurn && !serial.inTurn()) throw new Error(`${what} was called outside the workspace's serial(): it must run inside it`);
 }

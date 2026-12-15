@@ -9,7 +9,8 @@
 //   the route the reading names (`host`, 0811: made by the core, with its token, never by the page), so that the
 //   reading goes on where the page is suspended (an iPhone in the background); and while it reads with one, it says
 //   it needs the host (`on_host_needed`: the iPhone's keeps its host from idling). Where none is named, or the host
-//   does not answer, it asks the page (`want`), which renders the passage and gives it.
+//   does not answer, it asks the page (`want`), which renders the passage and gives it; and the host again, a few
+//   times (`HOST_TRIES`), as the page may be suspended.
 // - One thread of its own holds the audio (AVAudioEngine: a player node, then a time-pitch unit for the speed, which
 //   keeps the pitch) and all a reading's state; everything else sends it commands. Each passage is scheduled at a
 //   known place in the player node's time, so that where it is, and the word being said, are read from the node's
@@ -164,6 +165,13 @@ mod apple {
 
     /// How long the host may take to say a passage (a cloud service's, over the network) before the page is asked.
     const HOST_WAIT: Duration = Duration::from_secs(60);
+    /// How often the host is asked for one passage, in all (0812). A passage the host is making goes on after a request
+    /// for it gives up, and the host joins the next request to it (then gives it as kept): so one slower than
+    /// `HOST_WAIT` (Kokoro on a busy iPhone) is asked for again, not left to the page alone, which on a locked phone is
+    /// suspended and never answers, so that the reading stopped there for good.
+    const HOST_TRIES: u8 = 5;
+    /// How long before the host is asked again: a host that failed at once (restarting) is not asked in a tight loop.
+    const HOST_AGAIN: Duration = Duration::from_secs(2);
 
     /// Who is told whether the player needs the host (an iPhone's, Host.swift): set once, as the app starts.
     static HOST_NEEDED: OnceLock<HostNeeded> = OnceLock::new();
@@ -297,7 +305,14 @@ mod apple {
     }
 
     /// The host asked for a passage (0811), as the page would ask it: given to the player, else the page asked.
-    fn ask_host(id: String, passage: usize, host: Arc<HostAsk>) {
+    fn ask_host(id: String, passage: usize, host: Arc<HostAsk>, after: Duration) {
+        if !after.is_zero() {
+            std::thread::spawn(move || {
+                std::thread::sleep(after);
+                ask_host(id, passage, host, Duration::ZERO);
+            });
+            return;
+        }
         static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
         let client = CLIENT.get_or_init(|| reqwest::Client::builder().timeout(HOST_WAIT).build().unwrap_or_default()).clone();
         tauri::async_runtime::spawn(async move {
@@ -351,6 +366,8 @@ mod apple {
         title: String,
         tell: Tell,
         slots: HashMap<usize, Slot>,
+        /// How often the host was asked for each passage wanted (`HOST_TRIES`).
+        asked: HashMap<usize, u8>,
         /// The passage being said, or waited for.
         current: usize,
         /// Where in it to start (UTF-16 units), until it is scheduled.
@@ -584,6 +601,12 @@ mod apple {
                     let Some(r) = self.reading.as_mut().filter(|r| r.id == id) else { return };
                     if matches!(r.slots.get(&passage), Some(Slot::Wanted)) {
                         r.tell("want", json!({ "passage": passage }));
+                        // And the host asked again, a few times: the page may be suspended (HOST_TRIES).
+                        let tries = r.asked.entry(passage).or_insert(1);
+                        if let (Some(host), true) = (&r.host, *tries < HOST_TRIES) {
+                            *tries += 1;
+                            ask_host(id, passage, host.clone(), HOST_AGAIN);
+                        }
                     }
                 }
                 Cmd::Pause(id, by) => {
@@ -696,6 +719,7 @@ mod apple {
                 title: start.title,
                 tell,
                 slots: HashMap::new(),
+                asked: HashMap::new(),
                 current: start.passage,
                 start_at: start.at,
                 scheduled: Vec::new(),
@@ -849,6 +873,7 @@ mod apple {
             // Passages behind let go.
             let current = r.current;
             r.slots.retain(|k, _| *k + 1 >= current);
+            r.asked.retain(|k, _| *k + 1 >= current);
             // What comes asked for: rendered here with the system's voice, else asked of the page.
             for k in current..(current + 1 + AHEAD).min(r.texts.len()) {
                 if r.slots.contains_key(&k) {
@@ -865,7 +890,10 @@ mod apple {
                     (Some(voice), _) => {
                         let _ = self.render.send((r.id.clone(), k, voice.clone(), r.texts[k].clone()));
                     }
-                    (None, Some(host)) => ask_host(r.id.clone(), k, host.clone()),
+                    (None, Some(host)) => {
+                        r.asked.insert(k, 1);
+                        ask_host(r.id.clone(), k, host.clone(), Duration::ZERO);
+                    }
                     (None, None) => r.tell("want", json!({ "passage": k })),
                 }
             }

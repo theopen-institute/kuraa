@@ -153,7 +153,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
         if (!(await port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
       };
       await check();
-      await port.serial(async () => {
+      await port.serial(async (turn) => {
         await check();
         await port.requireWritable();
         const abs = port.resolvePath(path);
@@ -164,8 +164,8 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
         if (text === null) await features.removeOwn(path);
         else await port.writeAtomic(abs, text);
         const space = mine.doc !== null ? port.spaceOf(mine.doc) : null;
-        if (text !== null && before === null && space && port.spaceOf(path) !== space) await port.commitIntoSpace(space, [path], message);
-        else await port.commitPaths([path], message, by);
+        if (text !== null && before === null && space && port.spaceOf(path) !== space) await port.commitIntoSpace(turn, space, [path], message);
+        else await port.commitPaths(turn, [path], message, by);
       });
     },
     setHeader: async (given, fields, o) => {
@@ -175,11 +175,11 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       if (!port.typeFor(path)?.header) throw new HttpError(400, `${path} is not a document with a header`);
       if ((await readPlain(port.resolvePath(path))) === null) throw new HttpError(404, `No ${path} here`);
       if (!(await port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
-      await port.serial(async () => {
+      await port.serial(async (turn) => {
         await port.requireWritable();
-        if (!(await port.setHeader(path, fields))) return;
+        if (!(await port.setHeader(turn, path, fields))) return;
         const by = creditFor(o?.by);
-        await port.commitPaths([path], o?.message ?? `Change ${Object.keys(fields).join(', ')} of ${path}`, by);
+        await port.commitPaths(turn, [path], o?.message ?? `Change ${Object.keys(fields).join(', ')} of ${path}`, by);
       });
     },
     move: async (fromGiven, toGiven) => {
@@ -198,7 +198,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
         for (const p of [from, to]) if (!(await port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
       };
       await check();
-      await port.serial(async () => {
+      await port.serial(async (turn) => {
         await check();
         await port.requireWritable();
         const text = utf8OrNull(await port.readPlainPath(from));
@@ -207,7 +207,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
         if (await present(port.resolvePath(to))) throw new HttpError(409, `${to} is there already: ${from} not moved`);
         await port.writeAtomic(port.resolvePath(to), text);
         await features.removeOwn(from);
-        await port.commitPaths([from, to], `Move ${from} to ${to}`);
+        await port.commitPaths(turn, [from, to], `Move ${from} to ${to}`);
       });
     },
     // Any file or folder the person may change (0465), as the file tree renames and deletes (file-moves.ts); not the
@@ -237,11 +237,11 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
         checked.push({ path, fields: c.fields });
       }
       if (!checked.length) return;
-      await port.serial(async () => {
+      await port.serial(async (turn) => {
         await port.requireWritable();
         const changed: string[] = [];
-        for (const c of checked) if (await port.setHeader(c.path, c.fields)) changed.push(c.path);
-        if (changed.length) await port.commitPaths(changed, o?.message ?? `Change the headers of ${changed.join(', ')}`, creditFor(o?.by));
+        for (const c of checked) if (await port.setHeader(turn, c.path, c.fields)) changed.push(c.path);
+        if (changed.length) await port.commitPaths(turn, changed, o?.message ?? `Change the headers of ${changed.join(', ')}`, creditFor(o?.by));
       });
     },
     list: () => port.list(),

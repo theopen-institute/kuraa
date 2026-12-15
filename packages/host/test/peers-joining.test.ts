@@ -162,8 +162,8 @@ describe('joining, and staying connected', () => {
     await b.host.peers!.node.suspend();
     await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-away.md', content: '# Away\n' }) });
     await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-here.md', content: '# Here\n' }) });
-    await b.host.serial(() => b.host.commitAll());
-    await a.host.serial(() => a.host.commitAll());
+    await b.host.serial((turn) => b.host.commitAll(turn));
+    await a.host.serial((turn) => a.host.commitAll(turn));
     // The round: Bee back, and waited on until it says it is done, with no waiting of the test's own after.
     await b.host.peers!.node.resume();
     const round = await b.host.peers!.node.settle(Date.now() + 30_000);
@@ -219,7 +219,7 @@ describe('joining, and staying connected', () => {
       if (late && Object.values(heads).includes(late)) said();
     };
     writeFileSync(join(dirA, 'late.md'), '# Late\n');
-    late = await a.host.serial(() => a.host.commitPaths(['late.md'], 'Late'));
+    late = await a.host.serial((turn) => a.host.commitPaths(turn, ['late.md'], 'Late'));
     await broadcast;
     expect(a.host.peers!.node.links.get(bKey)?.accepted).toBe(false);
     // Let in: told where Ada's branches are now, so it fetches the commit its hello there came before (before, it took

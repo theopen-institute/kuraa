@@ -47,13 +47,13 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 171 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 16 records
-- [Sync, history and backups](#sync-history-and-backups): 118 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 119 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 126 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 52 records, 4 replaced
 - [Components and the core](#components-and-the-core): 62 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 47 records
 - [How Kuraa is made](#how-kuraa-is-made): 51 records
-- [Open](#open): 43 records proposed, decided or in progress
+- [Open](#open): 44 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -608,6 +608,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0826](0826-history-checked-and-mended.md) | This device's history checked, and mended from whole copies | done |
 | [0829](0829-carrying-apart-from-past-versions.md) | Carrying apart from past versions | done |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
+| [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |
 
 ## Identity, keys and permissions
 
@@ -1063,3 +1064,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
+| [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | in progress |

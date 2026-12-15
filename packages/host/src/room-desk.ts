@@ -53,14 +53,14 @@ export class RoomDesk {
       relay: () => port.relay(),
       current: (rec) => this.life.current(rec),
       scheduleDrop: (rec) => this.life.scheduleDrop(rec),
-      applyOutside: (rec, text, quiet) => port.applyOutside(rec, text, quiet),
+      applyOutside: (turn, rec, text, quiet) => port.applyOutside(turn, rec, text, quiet),
     });
     this.life = new RoomLife(host, {
       closed: () => port.closed(),
       rooms: () => this.records,
       relay: () => port.relay(),
       roomCache: () => this.roomCache,
-      writeOwn: (rec, leaving) => this.saving.writeOwn(rec, leaving),
+      writeOwn: (turn, rec, leaving) => this.saving.writeOwn(turn, rec, leaving),
       saveUnsaved: (rec) => this.saving.saveUnsaved(rec),
       keepRecord: (rec) => this.opener.keepRecord(rec),
     });
@@ -70,7 +70,7 @@ export class RoomDesk {
       scheduleDrop: (rec) => this.life.scheduleDrop(rec),
       roomCache: () => this.roomCache,
       onBranch: () => port.onBranch(),
-      applyOutside: (rec, text) => port.applyOutside(rec, text),
+      applyOutside: (turn, rec, text) => port.applyOutside(turn, rec, text),
     });
     this.saving = new Saving(host, {
       closed: () => port.closed(),
@@ -81,12 +81,12 @@ export class RoomDesk {
       featureView: (rec) => this.life.featureView(rec),
       parsedOf: (rec, doc) => this.life.parsedOf(rec, doc),
       widened: (rec) => port.widened(rec),
-      keepAside: (rec, space) => this.closing.keepAside(rec, space),
-      folderGone: (rec) => this.closing.folderGone(rec),
+      keepAside: (turn, rec, space) => this.closing.keepAside(turn, rec, space),
+      folderGone: (turn, rec) => this.closing.folderGone(turn, rec),
       movedOutside: (rec) => this.closing.movedOutside(rec),
-      branchGone: (rec, text) => this.closing.branchGone(rec, text),
+      branchGone: (turn, rec, text) => this.closing.branchGone(turn, rec, text),
       saveBeside: (rec, content) => port.saveBeside(rec, content),
-      applyOutside: (rec, text, quiet) => port.applyOutside(rec, text, quiet),
+      applyOutside: (turn, rec, text, quiet) => port.applyOutside(turn, rec, text, quiet),
       roomCache: () => this.roomCache,
       commits: () => port.commits(),
       gitState: () => port.gitState(),
@@ -101,7 +101,7 @@ export class RoomDesk {
       discardUnsaved: (key) => this.roomCache.discardUnsaved(key),
       keptEntries: () => this.roomCache.keptEntries(),
       readUnsaved: (key, type) => this.roomCache.readUnsaved(key, type),
-      setAsideInSpace: (path, space, bytes, by) => port.setAsideInSpace(path, space, bytes, by),
+      setAsideInSpace: (turn, path, space, bytes, by) => port.setAsideInSpace(turn, path, space, bytes, by),
       addedBy: (rev, path) => port.addedBy(rev, path),
       takenByCommit: (path) => port.takenByCommit(path),
     });

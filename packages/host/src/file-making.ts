@@ -82,8 +82,8 @@ export class FileMaking {
       await this.host.makeFiles(step, ready, async (committed) => {
         for (const [space, paths] of bySpace) {
           const copies = ready.filter((f) => f.copiedFrom && paths.includes(f.path)).map((f) => copiedTrailer(f.copiedFrom!, f.path));
-          if (space) await this.host.commitIntoSpace(space, paths, o.message, by, copies);
-          else await this.host.commitPaths(paths, o.message, by, copies);
+          if (space) await this.host.commitIntoSpace(step, space, paths, o.message, by, copies);
+          else await this.host.commitPaths(step, paths, o.message, by, copies);
           committed(paths);
         }
       });
@@ -133,7 +133,7 @@ export class FileMaking {
       if ((await this.host.peers.spaceForNew(`${folder}/x`)) !== null) throw new HttpError(403, `${folder} is read by fewer people: its files are not replaced from here`);
     }
     const by = creditFor(o.by);
-    const changed = await this.host.serial(async () => {
+    const changed = await this.host.serial(async (turn) => {
       await this.host.requireWritable();
       const root = this.host.resolvePath(folder);
       const there = (await readdir(root, { recursive: true, withFileTypes: true }).catch((e) => absent(e, [])))
@@ -159,7 +159,7 @@ export class FileMaking {
           await rm(this.host.resolvePath(p, { link: 'self' }), { force: true });
           paths.push(p);
         }
-        if (paths.length) await this.host.commitPaths(paths, o.message, by);
+        if (paths.length) await this.host.commitPaths(turn, paths, o.message, by);
         return paths;
       } catch (e) {
         for (const p of paths) {

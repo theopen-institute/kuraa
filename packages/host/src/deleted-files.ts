@@ -12,7 +12,7 @@ import { lstatSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { randomBytes } from './crypto.js';
-import { renameOver, writeAtomic } from './files.js';
+import { absent, isThere, renameOver, writeAtomic } from './files.js';
 
 /** How many deletes are held at once: the oldest let go of beyond. */
 export const HOLD_MOST = 20;
@@ -38,17 +38,12 @@ interface HeldNote {
 /** An undo's id: as delete gave it. */
 export const HELD_ID = /^[0-9a-f]{16}$/;
 
-const exists = (abs: string) => {
-  try {
-    lstatSync(abs);
-    return true;
-  } catch {
-    return false;
-  }
-};
+// Only "no such file" is none (0832): a file that could not be looked at is never written over, nor its hold removed.
+const exists = isThere;
 const isFolder = (abs: string) => {
   try {
     return lstatSync(abs).isDirectory();
+    // eslint-disable-next-line kuraa/read-not-absent -- errs toward a clash, refused
   } catch {
     return false;
   }
@@ -63,8 +58,11 @@ export class DeletedFiles {
 
   /** Everything held let go of (put away): as the host opens the workspace, what an earlier run held is no one's to undo. */
   async clear(): Promise<void> {
-    for (const id of await readdir(this.dir()).catch(() => [] as string[])) await this.letGo(id);
-    await rm(this.dir(), { recursive: true, force: true, maxRetries: 5 }).catch((e) => this.log(`could not clear deleted files: ${(e as Error).message}`));
+    // Each let go of (put away); what could not be read, or put away, stays held, never removed with the rest (0832).
+    for (const id of await readdir(this.dir()).catch((e) => absent(e, [] as string[]))) await this.letGo(id);
+    await rmdir(this.dir()).catch((e: NodeJS.ErrnoException) => {
+      if (e.code !== 'ENOENT') this.log(`deleted files not all let go of, kept in ${this.dir()}: ${e.message}`);
+    });
   }
 
   /**
@@ -74,7 +72,7 @@ export class DeletedFiles {
   private async letGo(id: string): Promise<void> {
     const at = join(this.dir(), id);
     const files = join(at, 'files');
-    if (exists(files) && (await readdir(files).catch(() => [])).length) {
+    if (exists(files) && (await readdir(files).catch((e) => absent(e, [] as string[]))).length) {
       const note = await this.note(id);
       const named = join(at, basename(note?.path ?? '') || 'deleted');
       try {
@@ -103,6 +101,7 @@ export class DeletedFiles {
   /** Let go of what is held beyond HOLD_MOST - 1 (one is about to be added) and what is older than HOLD_MS. */
   private async prune(): Promise<void> {
     const notes: { id: string; at: number }[] = [];
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing pruned, kept longer
     for (const id of await readdir(this.dir()).catch(() => [] as string[])) {
       const note = await this.note(id);
       notes.push({ id, at: note?.at ?? 0 });
@@ -118,6 +117,7 @@ export class DeletedFiles {
     if (!HELD_ID.test(id)) return null;
     try {
       return JSON.parse(await readFile(join(this.dir(), id, 'note.json'), 'utf8')) as HeldNote;
+      // eslint-disable-next-line kuraa/read-not-absent -- released sooner, but put in the Trash, never deleted
     } catch {
       return null;
     }

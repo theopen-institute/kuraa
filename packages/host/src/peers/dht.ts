@@ -66,6 +66,7 @@ async function readNodes(file: string): Promise<{ host: string; port: number }[]
     const list = JSON.parse(await readFile(file, 'utf8')) as unknown;
     if (!Array.isArray(list)) return [];
     return list.filter((n): n is { host: string; port: number } => !!n && typeof n.host === 'string' && Number.isInteger(n.port) && n.port > 0 && n.port < 65536).slice(0, 128);
+    // eslint-disable-next-line kuraa/read-not-absent -- a cache, made again
   } catch {
     return [];
   }

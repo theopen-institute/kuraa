@@ -9,11 +9,10 @@
 // A setting saved takes effect as the server next starts (the app offers to restart it, where a service starts it
 // again). One that would stop it starting (accounts with no mail) is refused as it is saved, and said and left out if
 // it is found so as it starts: nothing set from the app keeps the server from starting.
-import { existsSync, readFileSync } from 'node:fs';
 import { totalmem } from 'node:os';
 import { join } from 'node:path';
 import * as z from 'zod';
-import { writePrivate, type ServerSettingKey, type ServerSettingsChange, type ServerSettingsChanged, type ServerSettingsShown, type ServerSmtpShown } from '@kuraa-writer/host';
+import { readIfThereSync, writePrivate, type ServerSettingKey, type ServerSettingsChange, type ServerSettingsChanged, type ServerSettingsShown, type ServerSmtpShown } from '@kuraa-writer/host';
 import { isMailFrom, smtpMailer } from './mail.js';
 
 /** What may be set from the app, as kept. */
@@ -153,19 +152,26 @@ function renamed(settings: object): object {
   return out;
 }
 
-/** What is kept in a server's folder: its settings, and the changes made to them. Nothing where there is no file. */
+/**
+ * What is kept in a server's folder: its settings, and the changes made to them. Nothing where there is no file. A file
+ * there that cannot be read, or not as settings (a typo made by hand), is thrown, saying which and why: never taken for
+ * none, which started the server with accounts off and every setting at its default, and wrote them over at the next
+ * change (0832).
+ */
 export function readServerSettings(data: string): Kept {
   const file = fileOf(data);
-  if (!existsSync(file)) return { v: 1, settings: {}, changes: [] };
+  const text = readIfThereSync(file);
+  if (text === null) return { v: 1, settings: {}, changes: [] };
   try {
-    const v = JSON.parse(readFileSync(file, 'utf8')) as Partial<Kept>;
+    const v = JSON.parse(text) as Partial<Kept>;
+    if (!v || typeof v !== 'object') throw new Error('not an object');
     const settings = Object.fromEntries(Object.entries(keptShape.parse(renamed(v.settings ?? {}))).filter(([, x]) => x !== undefined)) as ServerSettings;
     const changes = (Array.isArray(v.changes) ? v.changes : []).filter((c): c is SettingsChanged => !!c && typeof c.at === 'number' && !!c.by && typeof c.by.id === 'string' && typeof c.by.name === 'string' && Array.isArray(c.what))
       .map((c) => ({ ...c, what: c.what.map((k) => RENAMED[k as string] ?? k) as SettingKey[] })).slice(0, CHANGES_KEPT);
     return { v: 1, settings, changes };
-  } catch {
-    // Not readable: as if none, said by whoever starts it (startingSettings).
-    return { v: 1, settings: {}, changes: [] };
+  } catch (e) {
+    const why = e instanceof z.ZodError ? (e.issues[0] ? `${e.issues[0].path.join('.') || 'settings'}: ${e.issues[0].message}` : 'not settings') : (e as Error).message;
+    throw new Error(`The server's settings (${file}) could not be read (${why}). Put it right, or move it away to start with the defaults: nothing was changed.`, { cause: e });
   }
 }
 

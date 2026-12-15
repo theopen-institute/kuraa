@@ -277,6 +277,7 @@ export class Renders {
     const type = this.o.typeFor?.(asRendered(path));
     const codeOf = type?.semantics?.code;
     if (!type || !codeOf) return { found: [], undrawn: 0 };
+    // eslint-disable-next-line kuraa/read-not-absent -- render inputs and outputs only
     const text = joined ? joined.text : await readFile(resolve(this.o.root, path), 'utf8').catch(() => null);
     if (!text) return { found: [], undrawn: 0 };
     const blocks: { language: string; text: string }[] = [];
@@ -406,6 +407,7 @@ export class Renders {
         else delete state.output.madeFrom;
       }
       return state;
+      // eslint-disable-next-line kuraa/read-not-absent -- render inputs and outputs only
     } catch {
       return null;
     }
@@ -421,6 +423,7 @@ export class Renders {
   async output(path: string, format: RenderFormat): Promise<Buffer | null> {
     try {
       return await readFile(this.outputFile(path, format));
+      // eslint-disable-next-line kuraa/read-not-absent -- render inputs and outputs only
     } catch {
       return null;
     }
@@ -519,6 +522,7 @@ export class Renders {
   /** The links in what is rendered, resolved (0182): a document's text as its file has it, or the book joined. */
   private async renderLinks(path: string, joined: CompiledBook | null): Promise<RenderLinks> {
     if (!this.o.links) return {};
+    // eslint-disable-next-line kuraa/read-not-absent -- render inputs and outputs only
     const text = joined ? joined.text : await readFile(resolve(this.o.root, path), 'utf8').catch(() => null);
     if (text === null || !text.includes('doc:')) return {};
     return this.o.links({ text, path: joined ? null : path, anchors: joined?.anchors ?? {} });
@@ -581,6 +585,7 @@ export class Renders {
     // The workspace's own bibliography (0195), read with every document: its header names none.
     // Not where the file is still what that path held before it was a bibliography: Pandoc could not read it.
     const own = resolve(this.o.root, WORKSPACE_BIBLIOGRAPHY);
+    // eslint-disable-next-line kuraa/read-not-absent -- render inputs and outputs only
     const isBibliography = (await lstat(own).catch(() => null))?.isFile() && !isFormerLibraryChoice(await readFile(own, 'utf8').catch(() => null));
     const bibliography = isBibliography ? { bibliography: [own] } : {};
     let tools: ReturnType<Runner['renderTools']> | null = null;
@@ -749,6 +754,7 @@ export async function readOutput(scratch: string, relative: string): Promise<Buf
   let at = scratch;
   for (const dir of parts.slice(0, -1)) {
     at = join(at, dir);
+    // eslint-disable-next-line kuraa/read-not-absent -- render outputs only
     const st = await lstat(at).catch(() => null);
     if (!st?.isDirectory()) return null;
   }
@@ -763,6 +769,7 @@ export async function readOutput(scratch: string, relative: string): Promise<Buf
     } finally {
       await handle.close();
     }
+    // eslint-disable-next-line kuraa/read-not-absent -- render outputs only
   } catch {
     return null;
   }

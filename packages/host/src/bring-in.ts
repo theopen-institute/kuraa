@@ -63,6 +63,7 @@ export async function commitInTheWay(_turn: Turn, host: InTheWayHost, head: stri
     try {
       // A file as it is here: one deleted here is not in git's way, and a link is never read (0037).
       if (lstatSync(host.resolvePath(path)).isFile()) inTheWay.push(path);
+      // eslint-disable-next-line kuraa/read-not-absent -- left to git, whose safe checkout refuses to write over it
     } catch { /* gone, or not to be read: left to git */ }
   }
   for (const path of inTheWay) {

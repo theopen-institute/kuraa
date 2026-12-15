@@ -126,6 +126,7 @@ export const openFileRoutes: Route[] = [
       let st;
       try {
         st = lstatSync(abs);
+        // eslint-disable-next-line kuraa/read-not-absent -- 404
       } catch {
         throw new HttpError(404, 'No such file');
       }
@@ -146,6 +147,7 @@ export const openFileRoutes: Route[] = [
       let st;
       try {
         st = lstatSync(abs);
+        // eslint-disable-next-line kuraa/read-not-absent -- 404
       } catch {
         throw new HttpError(404, 'No such file');
       }

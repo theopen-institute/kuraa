@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { revokeKeyMessage } from './records.js';
 import { verifyHex } from './keyKinds.js';
 import { writePrivate } from './base/keys.js';
+import { readIfThere } from './base/files.js';
 import { isHexKey, isSignature } from './shapes.js';
 import { personStore } from './base/personStore.js';
 
@@ -26,12 +27,21 @@ export interface Revoked {
 
 const isRevoked = (r: Partial<Revoked> | null): r is Revoked => !!r && typeof r.key === 'string' && typeof r.proof === 'string' && (r.by === undefined || typeof r.by === 'string') && (r.lost === undefined || r.lost === true);
 
+/**
+ * The keys revoked; none where there is no list. One that cannot be read is thrown, never taken for none (0832): a
+ * revoked key would be let in again, kept in a move and sealed to.
+ */
 export async function revokedKeys(file = revokedFile()): Promise<Revoked[]> {
+  const text = await readIfThere(file);
+  if (text === null) return [];
+  let list: unknown;
   try {
-    return (JSON.parse(await readFile(file, 'utf8')) as Partial<Revoked>[]).filter(isRevoked);
-  } catch {
-    return [];
+    list = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`The keys revoked (${file}) could not be read (${(e as Error).message}): look at it, or move it aside`, { cause: e });
   }
+  if (!Array.isArray(list)) throw new Error(`The keys revoked (${file}) are not a list: look at it, or move it aside`);
+  return (list as Partial<Revoked>[]).filter(isRevoked);
 }
 
 /** Each revoked list's changes in turn (0453, M5): two at once in this process would each write back what it read. */

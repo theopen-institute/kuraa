@@ -52,6 +52,7 @@ export class WorkspacePaths {
       let s;
       try {
         s = lstatSync(next);
+        // eslint-disable-next-line kuraa/read-not-absent -- what cannot be looked at cannot be opened through either
       } catch {
         break;
       }
@@ -181,6 +182,7 @@ export function isHiddenPath(dir: string, rel: string, hidden: string[]): boolea
       const x = lstatSync(a, { bigint: true });
       const y = lstatSync(b, { bigint: true });
       return x.dev === y.dev && x.ino === y.ino;
+      // eslint-disable-next-line kuraa/read-not-absent -- what cannot be looked at cannot be read either
     } catch {
       return false;
     }

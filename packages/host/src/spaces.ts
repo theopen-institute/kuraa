@@ -13,10 +13,10 @@
 // workspace's own files alone and never commits a space's file to a branch.
 // Branches span spaces by name: a space without the branch checked out is read
 // at its `main`.
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Repository } from './repository.js';
-import { writeAtomic } from './files.js';
+import { readIfThere, writeAtomic } from './files.js';
 import { SPACES, spaceRef } from './peers/base/spaceRefs.js';
 
 /** A space's refs, named in the sync core's leaf (0792 R2). */
@@ -254,12 +254,9 @@ export class Spaces {
    * where it does not say (no spaces then, or written by a Kuraa before 0613).
    */
   async laidOutFor(): Promise<string | undefined> {
-    let text: string;
-    try {
-      text = await readFile(join(await this.git.gitDir(), 'info', 'exclude'), 'utf8');
-    } catch {
-      return undefined;
-    }
+    // Not saying only where there is no exclude: one that cannot be read is thrown (0832), never taken for no branch.
+    const text = await readIfThere(join(await this.git.gitDir(), 'info', 'exclude'));
+    if (text === null) return undefined;
     const start = text.indexOf(BEGIN);
     const end = text.indexOf(END);
     if (start < 0 || end < start) return undefined;
@@ -269,10 +266,8 @@ export class Spaces {
 
   private async writeExclude(): Promise<void> {
     const file = join(await this.git.gitDir(), 'info', 'exclude');
-    let text = '';
-    try {
-      text = await readFile(file, 'utf8');
-    } catch { /* none yet */ }
+    // Empty only where there is none (0832): one that cannot be read is never written over, losing the person's own lines.
+    const text = (await readIfThere(file)) ?? '';
     const start = text.indexOf(BEGIN);
     const end = text.indexOf(END);
     const rest = start >= 0 && end > start ? text.slice(0, start) + text.slice(end + END.length).replace(/^\n/, '') : text;

@@ -2,9 +2,8 @@
 // store as it carries any sealed workspace, reading none of it; kept apart here so that at the meeting point it is given
 // back to its person's recovery key as their settings, never listed among their workspaces. In settings-kept.json in
 // the server's folder: each person's id, the store's own id, and their name as they last handed it over.
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isHexKey, writePrivate } from '@kuraa-writer/host';
+import { isHexKey, readIfThere, writePrivate } from '@kuraa-writer/host';
 
 interface Kept {
   workspace: string;
@@ -20,9 +19,21 @@ export class SettingsKept {
     this.file = join(o.data, 'settings-kept.json');
   }
 
+  /**
+   * What it carries, read. None only where there is no file: one there that cannot be read, or not as JSON, is thrown,
+   * and the server does not start, never taken for none and written over by the next store handed over, every other
+   * person's left out (0832).
+   */
   async start(): Promise<void> {
-    const v = await readFile(this.file, 'utf8').then((t) => JSON.parse(t) as Record<string, unknown>, () => null);
-    if (!v || typeof v !== 'object') return;
+    const text = await readIfThere(this.file);
+    if (text === null) return;
+    let v: Record<string, unknown>;
+    try {
+      v = JSON.parse(text) as Record<string, unknown>;
+      if (!v || typeof v !== 'object') throw new Error('not an object');
+    } catch (e) {
+      throw new Error(`The settings this server carries (${this.file}) could not be read (${(e as Error).message}). Put it right and start the server again: nothing was changed.`, { cause: e });
+    }
     for (const [person, k] of Object.entries(v)) {
       const x = k as Partial<Kept> | null;
       if (isHexKey(person) && x && typeof x.workspace === 'string' && /^[0-9a-f]{16,128}$/.test(x.workspace) && typeof x.name === 'string') {

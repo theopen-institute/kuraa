@@ -246,6 +246,7 @@ function readSettingsSaying(file: string): { settings: Settings; unreadable: boo
   if (!existsSync(file)) return { settings: { ...DEFAULT_SETTINGS }, unreadable: false };
   try {
     return { settings: settingsFrom(JSON.parse(readFileSync(file, 'utf8'))), unreadable: false };
+    // eslint-disable-next-line kuraa/read-not-absent -- handled (unreadable flag, set aside)
   } catch {
     return { settings: { ...DEFAULT_SETTINGS }, unreadable: true };
   }

@@ -186,6 +186,7 @@ const LARGEST = 5;
  * it. Null where the folder is not there.
  */
 export async function filesHealth(dir: string): Promise<FilesHealth | null> {
+  // eslint-disable-next-line kuraa/read-not-absent -- only shown
   if (!(await lstat(dir).catch(() => null))?.isDirectory()) return null;
   const counts: Record<FileKind, number> = { documents: 0, pictures: 0, pdfs: 0, data: 0, other: 0 };
   let bytes = 0;
@@ -206,6 +207,7 @@ export async function filesHealth(dir: string): Promise<FilesHealth | null> {
         continue;
       }
       if (!e.isFile()) continue;
+      // eslint-disable-next-line kuraa/read-not-absent -- only shown
       const s = await lstat(path).catch(() => null);
       if (!s) continue;
       counts[fileKind(e.name)]++;

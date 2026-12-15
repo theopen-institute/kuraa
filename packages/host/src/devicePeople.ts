@@ -27,10 +27,10 @@
 // again. The revocation of the signing key this device had for them is kept with their name, and said in each workspace
 // once they are back (their identity's word, kept in their `revoked.json`). Forgetting them lets their folder go.
 import { randomBytes } from './crypto.js';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { writeAtomic } from './files.js';
+import { readIfThereSync, writeAtomic } from './files.js';
 import { readPerson } from './peers/person.js';
 import { keepRevoked, revokedFile, type Revoked } from './peers/revoked.js';
 import { readEvent, type KeyEvent } from './peers/kel.js';
@@ -120,18 +120,29 @@ export interface PersonHere {
 
 const alone = (): PeopleRecord => ({ v: 1, signedIn: FIRST, people: [{ folder: FIRST, added: 0, first: true }] });
 
+/** The device's list of people there, and not to be read (0832): nothing is written over it, nor moved for it. */
+export class PeopleUnreadable extends Error {
+  constructor(readonly file: string, why: string) {
+    super(`The list of the people on this device (${file}) could not be read (${why}). It is left as it is: nothing was changed.`);
+  }
+}
+
 /**
  * A record read: what it keeps that is sound, whoever is signed in among them. None, or none sound: the first person
  * alone, in the device's folder, as every device was before 0402 (until `settle` gives them a folder of their own).
  */
-function recordOf(text: string | null): PeopleRecord {
+function recordOf(text: string | null, file: string): PeopleRecord {
+  if (text === null) return alone();
   let r: Partial<PeopleRecord> | null = null;
   try {
-    r = text ? (JSON.parse(text) as Partial<PeopleRecord>) : null;
+    r = JSON.parse(text) as Partial<PeopleRecord>;
   } catch {
     r = null;
   }
-  if (!r || !Array.isArray(r.people)) return alone();
+  // A list there that is not one is never taken for none (0832): read as the first person alone, `settle` would move
+  // the device's folder into a new person's and write a list of them alone over it, everyone else and every sign-out
+  // (`away`) left out. Refused, and left as it is, for someone to put right.
+  if (!r || typeof r !== 'object' || !Array.isArray(r.people)) throw new PeopleUnreadable(file, 'it is not a list of people');
   const out: PeopleRecord = { v: 1, signedIn: FIRST, people: [] };
   for (const p of r.people) {
     if (!p || !isPersonFolder(p.folder) || out.people.some((q) => q.folder === p.folder)) continue;
@@ -246,15 +257,19 @@ export class DevicePeople {
     return join(this.folderOf(folder), 'person.json');
   }
 
-  /** What is kept, read now: one process keeps it (the app's host), and reads it as it changes it. */
+  /**
+   * What is kept, read now: one process keeps it (the app's host), and reads it as it changes it. None yet: the first
+   * person alone, as every device was before 0402. One that cannot be read (a disk's error) or is not a list is thrown
+   * (PeopleUnreadable), never taken for none (0832).
+   */
   read(): PeopleRecord {
-    let text: string | null = null;
+    let text: string | null;
     try {
-      text = readFileSync(this.file, 'utf8');
-    } catch {
-      // None yet: the first person alone, as every device was before 0402.
+      text = readIfThereSync(this.file);
+    } catch (e) {
+      throw new PeopleUnreadable(this.file, (e as Error).message);
     }
-    return recordOf(text);
+    return recordOf(text, this.file);
   }
 
   /** The folder of whoever is signed in in the app's window. */

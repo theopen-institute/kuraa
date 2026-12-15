@@ -2,11 +2,11 @@
 // its workspace part keeps on this device, in the repository's own folder, never synced or committed, with the format it
 // was kept at. Out of features.ts (0613 2F).
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, readFile, rm } from 'node:fs/promises';
+import { lstat, mkdir, open, rm } from 'node:fs/promises';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join } from 'node:path';
 import { KEPT_NAME, type Json, type Kept } from '@kuraa-writer/host-kit';
-import { writeAtomic } from './files.js';
+import { readIfThere, writeAtomic } from './files.js';
 
 /** A file's text, if it is a plain file (never through a link) holding UTF-8; else null. */
 export async function readPlain(abs: string, maxBytes = Infinity): Promise<string | null> {
@@ -54,7 +54,8 @@ export function keptInWorkspace(id: string, gitDir: () => Promise<string>, name:
   if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${id} (${KEPT_NAME})`);
   const file = async () => join(await gitDir(), 'kuraa', 'features', id, `${name}.json`);
   return keptAs({
-    read: async () => readFile(await file(), 'utf8').catch(() => null),
+    // None only where there is no file: one that cannot be read now is thrown, never taken for none (0832).
+    read: async () => readIfThere(await file()),
     write: async (text) => {
       const at = await file();
       await mkdir(dirname(at), { recursive: true });

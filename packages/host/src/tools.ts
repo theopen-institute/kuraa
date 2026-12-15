@@ -175,6 +175,7 @@ export class ToolStore {
       const r = JSON.parse(await readFile(join(dir, 'tool.json'), 'utf8')) as ToolRecord;
       if (!existsSync(join(dir, 'files'))) return null;
       return { ...r, parts: strings(r.parts), added: Array.isArray(r.added) ? r.added : [] };
+      // eslint-disable-next-line kuraa/read-not-absent -- can be reinstalled
     } catch {
       return null;
     }
@@ -182,11 +183,13 @@ export class ToolStore {
 
   /** Every installed version and architecture of a tool. */
   private async installed(tool: Tool): Promise<{ dir: string; record: ToolRecord | null }[]> {
+    // eslint-disable-next-line kuraa/read-not-absent -- can be reinstalled; only shown
     const names = await readdir(join(this.root, tool.id)).catch(() => [] as string[]);
     const out: { dir: string; record: ToolRecord | null }[] = [];
     for (const name of names) {
       if (name.startsWith('.')) continue;
       const dir = join(this.root, tool.id, name);
+      // eslint-disable-next-line kuraa/read-not-absent -- a tool installed again
       const record = await readFile(join(dir, 'tool.json'), 'utf8').then((t) => JSON.parse(t) as ToolRecord, () => null);
       out.push({ dir, record });
     }
@@ -478,10 +481,13 @@ export class ToolStore {
 
   /** Leftovers of installs and removals a host did not finish. */
   private async tidy(): Promise<void> {
+    // eslint-disable-next-line kuraa/read-not-absent -- nothing removed
     for (const id of await readdir(this.root).catch(() => [] as string[])) {
       if (id.startsWith('.')) continue;
+      // eslint-disable-next-line kuraa/read-not-absent -- nothing removed
       for (const name of await readdir(join(this.root, id)).catch(() => [] as string[])) {
         const path = join(this.root, id, name);
+        // eslint-disable-next-line kuraa/read-not-absent -- taken as new: not removed
         const old = name.startsWith('.trash-') || (name.startsWith('.staging-') && Date.now() - ((await stat(path).catch(() => null))?.mtimeMs ?? Date.now()) > STALE_MS);
         if (old) await rm(path, { recursive: true, force: true }).catch(() => undefined);
       }
@@ -498,12 +504,14 @@ export async function sizeOf(dir: string): Promise<number> {
     let found: Dirent[];
     try {
       found = await readdir(d, { withFileTypes: true });
+      // eslint-disable-next-line kuraa/read-not-absent -- only shown
     } catch {
       continue;
     }
     for (const e of found) {
       const path = join(d, e.name);
       if (e.isDirectory()) stack.push(path);
+      // eslint-disable-next-line kuraa/read-not-absent -- a size shown
       else bytes += await lstat(path).then((st) => st.size, () => 0);
     }
   }

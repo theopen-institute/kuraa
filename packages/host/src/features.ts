@@ -15,8 +15,8 @@
 //   when the room's document is written, by the device that leads the room;
 // - tells features what happened, after it happened (they cannot refuse it);
 // - routes /api/features/<id>/… to them, and lets them write only their own files.
-import { lstat, mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises';
-import { writeAtomic } from './files.js';
+import { lstat, mkdir, readdir, rm, rmdir } from 'node:fs/promises';
+import { readIfThere, writeAtomic } from './files.js';
 import { dirname } from 'node:path';
 import { sourceMapOf, type DocumentType, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
 import { HookBus, type HookEvent } from './hook-bus.js';
@@ -408,6 +408,7 @@ export class HostFeatures {
     const { from: id, value: sending } = found;
     const path = `${companionFolder(doc, suffix)}/${name}`;
     const go = async (): Promise<'sent' | 'same' | 'open' | 'none'> => {
+      // eslint-disable-next-line kuraa/read-not-absent -- nothing sent
       if (!(await lstat(this.port.resolvePath(doc)).then((s) => s.isFile(), () => false))) return 'none';
       if (this.port.roomOpen(doc)) return 'open';
       if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
@@ -873,6 +874,7 @@ export class HostFeatures {
   async filesOf(doc: string): Promise<string[]> {
     const out: string[] = [];
     for (const folder of this.foldersOf(doc)) {
+      // eslint-disable-next-line kuraa/read-not-absent -- fewer go with the document: left, not lost
       const names = await readdir(this.port.resolvePath(folder)).catch(() => [] as string[]);
       for (const n of names.sort()) if (OWN_NAME.test(n)) out.push(`${folder}/${n}`);
     }
@@ -1089,8 +1091,11 @@ export class HostFeatures {
   /** What a feature with a format keeps, migrated from the format it was kept at to its own, and that one noted. */
   private async migrated(f: HostFeature, ctx: WorkspaceContext): Promise<void> {
     const file = await keptFormatFile(() => this.port.gitDir(), f.id);
-    const noted = Number((JSON.parse((await readFile(file, 'utf8').catch(() => null)) ?? '{}') as { format?: unknown }).format ?? 0);
-    const from = Number.isInteger(noted) && noted >= 0 ? noted : 0;
+    // At none only where nothing is noted: a note that cannot be read fails the opening (0832), never migrating again
+    // from the first format what was migrated already, or what a newer version keeps.
+    const noted = Number((JSON.parse((await readIfThere(file)) ?? '{}') as { format?: unknown }).format ?? 0);
+    if (!Number.isInteger(noted) || noted < 0) throw new Error(`${file} does not say a format`);
+    const from = noted;
     // Kept by a newer version than this one: left as it is, for that one.
     if (from >= f.format!) return;
     await f.migrate?.(from, ctx);

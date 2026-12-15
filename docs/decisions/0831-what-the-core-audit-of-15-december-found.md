@@ -95,7 +95,12 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   `ShellState` taken by 6. In steps: the host's answers the page polls for (`loadWorkspaceLink`'s five every five
   seconds, each pane's access every ten, `mayMake`) in one query layer fed by the change feed and still while hidden;
   the remaining composables switched to `ShellState`, one a merge (0635, as the owner now asks); App.vue's adapters to
-  the features, navigation and panes out into modules of their own; `FileActions.vue`'s operations a composable.
+  the features, navigation and panes out into modules of their own; `FileActions.vue`'s operations a composable. *Done in part (worktree-window-shell): the
+  link's five answers, each shown file's access and link, and may-make as queries of the page's cache (hostQueries.ts),
+  kept under the host, asked again as the feed says and every few seconds where it does not, not while the window is
+  hidden, their timers and stale guards gone; ten composables switched to `ShellState`; the panes', navigation's and the
+  features' adapters out (paneApp.ts, navApp.ts, featureApp.ts); App.vue 2,113 lines to 1,951. Left: the rest of 0635's
+  list, and `FileActions.vue`'s operations as a composable (`fileOps.ts`).*
 - **R10. Later, each when its turn comes.** The core's routes declared once (`RouteDef`) for host and client, ending
   `apiTypes.ts`'s copy and the client's three kinds of error; the hub's 54 one-line forwarders replaced by the parts
   the routes and the server need; `Runner` split into its environments, tools, packages, sessions and cache; host

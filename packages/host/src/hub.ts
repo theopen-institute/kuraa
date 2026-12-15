@@ -253,19 +253,19 @@ export class Hub implements HubServed {
     if (looksItself()) this.stopMemoryWatch = watchAvailable(this.memory);
     this.platform = o.platform ?? NO_PLATFORM;
     this.places = new HubFolders({
-      o, repositories: this.repositories, keys: this.keys, platform: this.platform, table: this.table, nodes: this.nodes, serial: this.serial, closing: () => this.closing,
+      profile: this.profile, repositories: this.repositories, keys: this.keys, platform: this.platform, table: this.table, nodes: this.nodes, serial: this.serial, closing: () => this.closing,
       root: () => this.root, list: () => this.list(), open: (e) => this.open(e), add: (e) => this.add(e), freeId: (name) => this.freeId(name),
       mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
     });
     this.joining = new HubJoins({
-      o, personFile: this.personFile, keys: this.keys, table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
+      o, profile: this.profile, personFile: this.personFile, keys: this.keys, table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
       root: () => this.root, you: () => this.you, yours: () => this.yours,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
       add: (e, joined) => this.add(e, joined), removeNow: (id) => this.removeNow(id), peerOptions: () => this.peerOptions(),
       joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, openYours: (workspace) => this.openYours(workspace), log: (m) => this.log(m),
     });
     this.yourWorkspaces = new HubYours({
-      o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
+      o, profile: this.profile, personFile: this.personFile, keys: this.keys, hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
       entries: () => this.table.entries(), you: () => this.you, yours: () => this.yours, peerOptions: () => this.peerOptions(), joinName: () => this.joinName(), apart: () => this.places.apartFor(),
       opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.nodes.sourceOf(e), copyHere: (w, name, copy) => this.joining.copyHere(w, name, copy),
       copyFromDevices: (...a) => this.joining.copyFromDevices(...a), log: (m) => this.log(m),
@@ -273,7 +273,7 @@ export class Hub implements HubServed {
     // Your devices' X-Wing keys named in any act, while your identity's key is held for it (0755).
     this.stopNamingXwings = whileIdentityHeld(async (p) => void (await this.person.nameXwings(p)));
     this.passing = new HubPass({
-      o, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, error: (id) => this.table.errorOf(id),
+      o, profile: this.profile, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, error: (id) => this.table.errorOf(id),
       entries: () => this.table.entries(), openingWait: (id) => this.openingWait(id), closing: () => this.closing,
       early: (id) => this.table.earlyOf(id), shown: (id) => this.noteShown(id),
     });
@@ -309,7 +309,7 @@ export class Hub implements HubServed {
     // Under a device's app, the identity's key is kept in its key store, or nowhere (0454); a host with no app, in its file.
     if (this.profile.hasPerson) identityUnderApp(!!o.platform);
     this.services = new DeviceServices({
-      o, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
+      o, profile: this.profile, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
       list: () => this.list(), runsHere: (id) => this.device.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
     });
     this.notices = this.services.notices;

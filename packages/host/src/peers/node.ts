@@ -780,6 +780,8 @@ export class PeerNode {
       myKey: () => this.myKey,
       // Versions a snapshot left out listed (0769): fetched back now by a device of full history, as its round does.
       versionsListed: () => void this.pastVersions.round(),
+      // A file a sealed pack's snapshots hold, missing here, fetched from a whole copy before the pack is refused (0790).
+      wholeCopies: () => this.transfer.versionSource(),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({

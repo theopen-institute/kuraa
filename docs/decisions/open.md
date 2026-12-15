@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-266 not decided and 389 left for later, in 297 records.
+266 not decided and 388 left for later, in 296 records.
 
 - [Writing in the editor](#writing-in-the-editor): 32
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 82
+- [Sync, history and backups](#sync-history-and-backups): 81
 - [Identity, keys and permissions](#identity-keys-and-permissions): 56
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1434,12 +1434,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0789-one-of-your-workspaces-from-its-server.md#not-decided)):
 
 - Offering a workspace in your list that no computer of yours holds any more and no backup keeps, where a server may hold it: the list does not know which servers hold what without opening the entry's records, and an…
-
-### [0790](0790-git-audited.md) Git, audited
-
-*Later* ([Later](0790-git-audited.md#later)):
-
-- Sealed packs (`sealedPacks.ts`) checked for their files and for objects nothing reaches, as devices' packs now are.
 
 ## Identity, keys and permissions
 

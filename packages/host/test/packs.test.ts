@@ -13,7 +13,7 @@ import type { Repository } from '../src/repository.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from './programRepository.js';
 import { GitProgram } from '../src/gitProgram.js';
-import { commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/objectCheck.js';
+import { checkReached, commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/objectCheck.js';
 import { fetchPack, isHidden, servePack } from '../src/peers/packs.js';
 import { rm } from 'node:fs/promises';
 import { whenLetGo } from '../src/heldFiles.js';
@@ -117,6 +117,28 @@ describe('what a pack brings, checked as git checks a fetch', () => {
     expect(gitmodulesProblem(Buffer.from('[submodule "x"]\n\tupdate = !rm -rf ~\n'))).toContain('command');
     expect(gitmodulesProblem(Buffer.from('[submodule "../../hooks"]\n\tpath = a\n'))).toContain('..');
   });
+
+  for (const [kind, make] of kinds) {
+    it(`says each file the new snapshots hold that is not here, with the commit and path it was seen at, and refuses those not accounted for (0790; ${kind})`, async () => {
+      const dir = repo();
+      const had = commitFile(dir, 'a.md', 'kept\n');
+      // A file in a folder that was never written here: its id alone, as a pack that lacked it would name it.
+      const absent = execFileSync('git', ['hash-object', '--stdin'], { cwd: dir, input: 'nowhere\n', encoding: 'utf8' }).trim();
+      const inner = execFileSync('git', ['mktree', '--missing'], { cwd: dir, input: `100644 blob ${absent}\tlost.md\n`, encoding: 'utf8' }).trim();
+      const kept = git(dir, 'rev-parse', `${had}:a.md`);
+      const root = execFileSync('git', ['mktree', '--missing'], { cwd: dir, input: `100644 blob ${kept}\ta.md\n040000 tree ${inner}\tnotes\n`, encoding: 'utf8' }).trim();
+      const tip = git(dir, 'commit-tree', root, '-p', had, '-m', 'Lose a file');
+      const r = open(make, dir);
+      const asked: { absent: string[]; at: unknown }[] = [];
+      const said = (unaccounted: boolean) => async (a: string[], where: (oid: string) => unknown) => {
+        asked.push({ absent: a, at: where(a[0]!) });
+        return unaccounted ? a : [];
+      };
+      expect(await checkReached(r, [tip], [had], { blobs: said(false) })).toBeNull();
+      expect(asked).toEqual([{ absent: [absent], at: { commit: tip, path: 'notes/lost.md' } }]);
+      expect(await checkReached(r, [tip], [had], { blobs: said(true) })).toContain(`the file ${absent} is not here`);
+    });
+  }
 
   it('hides refs as git\'s transfer.hideRefs: the last that names one decides', () => {
     const hidden = ['refs/kuraa/peer-spaces/', 'refs/spaces/', '!refs/spaces/abc/'];

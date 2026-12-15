@@ -72,6 +72,12 @@ missing or redundant), and then *"fix them all"*. The findings, each with what w
     Cargo.lock cargo had to change. The libgit2 release's builds are attested (`gh attestation verify`).
 15. **The git the tests ask of the program** (built): staging, what a folder is, a git for merging, kept in `test/`, as
     nothing in the host asks them of the program since 0346.
+16. **A sealed pack's files are all there, or fetched** (built). A sealed pack (0073) was checked as a fetched one
+    was before 3, its commits and trees but not its files. Now each file its new snapshots hold must be here too, but
+    those it names as left out (0769: listed as let go of before it is taken) and those this device let go of (0756).
+    One that is neither is not refused at once: it was sealed by a member of the space, not sent by a stranger, so it
+    is fetched first, from where a log of the space holds it whole, else from a whole copy (asked by its space, the
+    commit and path `checkReached` first saw it at), and written in. Only a file none can give refuses the pack.
 
 ## Left as they are
 
@@ -84,6 +90,8 @@ missing or redundant), and then *"fix them all"*. The findings, each with what w
 - How small a past version a device may ask to be left out of a pack (0769): a pack leaves out at most 4,000, each
   read once for its challenges, so asking for small ones costs the device serving no more than asking for large ones.
 - Android: there is no Android app.
+- A sealed pack holding objects nothing reaches (3's second check), not refused: only a member of the space can seal
+  one, into a log it pays for itself, and taking a pack apart from its log would leave the log unread from there.
 
 ## Before the next release
 
@@ -92,7 +100,3 @@ es-git.patch changed, so the pinned libgit2 is no longer this checkout's: CI bui
 release waits for that pin (0408). Until then the host keeps working with the old pinned build where it meets one:
 housekeeping writes its pack whole and takes it in, as before, a pack given up is not let go of early, and libgit2
 waits on servers as before (each marked `TRANSITION(0790, until 0.33)`).
-
-## Later
-
-- Sealed packs (`sealedPacks.ts`) checked for their files and for objects nothing reaches, as devices' packs now are.

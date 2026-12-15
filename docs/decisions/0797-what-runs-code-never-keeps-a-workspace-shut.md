@@ -3,7 +3,7 @@ status: done
 area: run
 changes: [0019]
 ---
-# 0793 · What runs code never keeps a workspace shut
+# 0797 · What runs code never keeps a workspace shut
 
 The owner switched Podman off in Settings, with running code (R) still on, and every workspace then failed to open:
 *"Field notes" cannot be opened: Engines are on, but no environment to run code in is loaded.* — and offered to remove

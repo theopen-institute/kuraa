@@ -456,7 +456,7 @@ Engines, environments and sandboxes, R sessions, chunks and their outputs, tools
 | [0013](0013-run-plugins-and-sandboxing.md) | Running code through plugins, sandboxed by default | done; changed by [0018](0018-untrusted-users.md), [0019](0019-engine-and-environment-components.md) |
 | [0014](0014-packages.md) | Packages: declared per workspace, stored once per host | done |
 | [0018](0018-untrusted-users.md) | People using the app are not trusted; code runs only in Podman | done; changed by [0019](0019-engine-and-environment-components.md), [0047](0047-browser-equals-desktop.md) |
-| [0019](0019-engine-and-environment-components.md) | Engines and environments are separate components | done; changed by [0793](0793-what-runs-code-never-keeps-a-workspace-shut.md) |
+| [0019](0019-engine-and-environment-components.md) | Engines and environments are separate components | done; changed by [0797](0797-what-runs-code-never-keeps-a-workspace-shut.md) |
 | [0024](0024-out-of-date-outputs.md) | Outputs know what they were computed from | done |
 | [0045](0045-tools.md) | Tools: downloaded on demand, stored once per computer, used only where code runs | done |
 | [0058](0058-shared-outputs.md) | Run outputs reach the other devices, on a git ref of each device's own | done |
@@ -467,7 +467,7 @@ Engines, environments and sandboxes, R sessions, chunks and their outputs, tools
 | [0322](0322-a-chunks-run-controls-the-code-components.md) | A chunk's run controls, the code component's | done |
 | [0326](0326-run-4-a-version-for-each-kind.md) | Run 4.0: a version for each kind, the Node-only helpers apart, the Lua filters engine-r's | done; changed by [0403](0403-one-manifest-versioned-points.md), [0427](0427-run-kits-kinds-become-brokers-points.md) |
 | [0548](0548-a-device-lists-what-it-can-run.md) | Settings › Host lists only what the device can run | done |
-| [0793](0793-what-runs-code-never-keeps-a-workspace-shut.md) | What runs code never keeps a workspace shut | done |
+| [0797](0797-what-runs-code-never-keeps-a-workspace-shut.md) | What runs code never keeps a workspace shut | done |
 
 ## Sync, history and backups
 

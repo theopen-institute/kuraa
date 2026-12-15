@@ -134,7 +134,10 @@ loaded with `--component <folder>`. R (`engine-r`), Podman (`env-podman`), Pando
 (`tool-tinytex`) are Kuraa's own: each is on for the device until it is turned off in Settings › Host, and
 Settings › Components lists them, each on or off for this device (an environment not available is listed under
 *Needs attention*), its page saying what it gives and how it stands (a tool with its Download or Remove). Whether code
-runs at all, and where, stays the host's: the switches on Running code's page, and `--engine` and `--env`.
+runs at all, and where, stays the host's: the switches on Running code's page, and `--engine` and `--env`. Where
+they do not fit together (Podman switched off with R on, say, or two places to run with none chosen), code does not
+run and the log says why, but the workspaces open as ever
+([decision 0793](../decisions/0793-what-runs-code-never-keeps-a-workspace-shut.md)).
 
 A component of any kind is a package (or a folder laid out as one) whose `package.json` says what it is in a `kuraa`
 field, its manifest ([decision 0196](../decisions/0196-components-from-elsewhere.md), its shape

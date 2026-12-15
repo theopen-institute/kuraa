@@ -5,6 +5,10 @@ changes: [0013, 0018]
 ---
 # 0019 · Engines and environments are separate components
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0793](0793-what-runs-code-never-keeps-a-workspace-shut.md).
+<!-- /made -->
+
 Running code takes two kinds of component, which never know each other's implementation and meet
 only through the contract in `@kuraa/run-kit`:
 

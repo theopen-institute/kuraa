@@ -26,7 +26,7 @@ said.signs = v.signs.map((ask: { role: 'identity' | 'device'; key: 'ada' | 'devi
   }
 });
 const box = { publicKey: b(v.keys.box.publicKey), secretKey: b(v.keys.box.secretKey) };
-said.opens = v.opens.map((o: { sealed: string; plain: string | null }) => (openSealed(box, b(o.sealed))?.toString('hex') ?? null) === o.plain);
+said.opens = v.opens.map((o: { sealed: string; plain: string | null }) => (openSealed(box, b(o.sealed), 'kuraa-settings-key')?.toString('hex') ?? null) === o.plain);
 const { workspace: w, space, later, earlier, block } = v.space;
 const l = openLockboxWith(box, b(later.lockbox), w, space, later.id);
 const e = l && openBack(l, b(earlier.sealedBack), b(earlier.ad), w, space, earlier.id);

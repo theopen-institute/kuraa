@@ -1,5 +1,7 @@
-// A space's keys, by epoch (0073, step 2): what readers' devices will seal a space's packs with (step 3), and what
-// opens them. Pure: records in, keys out; spaceKeyring.ts keeps them and passes them among readers' devices.
+// A space's keys, by epoch (0073, step 2): what readers' devices seal a space's packs with (sealedPacks.ts, step 3),
+// and what opens them. Pure: records in, keys out; spaceKeyring.ts keeps them and passes them on (among readers'
+// devices, and in a sealed workspace through carriers too). The keys themselves are the signer's (0743): the host names
+// an epoch by its id, and never holds its key.
 //
 // - An **epoch** is a key of 32 random bytes, named by a hash of it with its workspace and space, so whoever opens a
 //   key can tell it is the epoch's and not one put in its place. Its record (signed by the device that made it) names
@@ -8,19 +10,28 @@
 // - A **lockbox** is an epoch's key sealed for one box key (libsodium's sealed box): a device's, as its person's
 //   statement for it names it, or a person's backup key (backupKey.ts), so that a recovery opens their spaces too. It
 //   says how it is sealed (`seal`), so that another way can come beside it without a break; one sealed a way not known
-//   here is kept and passed on, never opened. Against a quantum computer (0755): `xwing-1`, to a device's X-Wing key as
-//   its identity named it, the lockbox naming the key by a hash of it (lockboxFor: 64 hex digits, as a box key); such
-//   lockboxes, and epochs, carriers keep and pass on too (carriable), where X25519 ones go among readers' devices alone.
+//   here is kept and passed on, never opened. Against a quantum computer (0755): `xwing-2`, to a device's X-Wing key as
+//   its identity named it, bound to the epoch and the key (0802; `xwing-1`, from before, still opened), the lockbox naming
+//   the key by a hash of it (lockboxFor: 64 hex digits, as a box key); such lockboxes, and epochs, carriers keep and pass
+//   on too (carriable), where X25519 ones go among readers' devices alone.
 import crypto from 'hypercore-crypto';
 import { signedList, spaceEpochText, spaceLockboxText } from '@kuraa-writer/kernel/signed';
 import { hashing } from '../crypto.js';
 import type { KeyPair } from '../keys.js';
-import { makeEpochKey, openBack as openSealedBack, openLockboxWith, sealBack, sealLockbox, signHex, type EpochKey } from '../signer.js';
+import { makeEpochKey, openBack as openSealedBack, openLockboxWith, sealBack, sealLockbox, signHex, XWING_SEAL, type EpochKey } from '../signer.js';
 
 /** How a lockbox is sealed here: libsodium's sealed box to an X25519 key. */
 export const SEAL = 'x25519-sealed-box';
-/** Or to an X-Wing key (0755): its ciphertext, a nonce, XChaCha20-Poly1305 under its secret (signerCore.ts, xwingSeal). */
-export const XWING_SEAL = 'xwing-1';
+/**
+ * Or to an X-Wing key (0755): its ciphertext, a nonce, XChaCha20-Poly1305 under its secret, bound to the epoch and the
+ * key (0802: `xwing-2`; signerCore.ts, xwingSeal).
+ */
+export { XWING_SEAL };
+// TRANSITION(0802, until 0.33): lockboxes sealed `xwing-1` before 0802 (bound to nothing): opened, kept and carried still.
+const XWING_BEFORE = 'xwing-1';
+
+/** Whether a lockbox says it is sealed to an X-Wing key: `xwing-2`, or `xwing-1` from before. */
+const xwingSealed = (seal: string): boolean => seal === XWING_SEAL || seal === XWING_BEFORE;
 
 /** An X-Wing key's public half, hex: 1216 bytes. */
 const isXwingHex = (key: string) => key.length === 2432;
@@ -29,7 +40,7 @@ const isXwingHex = (key: string) => key.length === 2432;
 export const lockboxFor = (key: string): string => (isXwingHex(key) ? hashing('sha256').update(`kuraa-xwing-for\0${key}`).digest('hex') : key);
 
 /** Whether a carrier keeps and passes on a record (0755): an epoch, or a lockbox sealed against a quantum computer. */
-export const carriable = (r: SpaceKeyRecord): boolean => r.kind === 'epoch' || r.seal === XWING_SEAL;
+export const carriable = (r: SpaceKeyRecord): boolean => r.kind === 'epoch' || xwingSealed(r.seal);
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const SPACE = /^[0-9a-f]{32}$/;
@@ -88,11 +99,19 @@ export function openBack(e: Epoch, key: EpochKey, earlier: string): EpochKey | n
 const epochText = (e: Omit<Epoch, 'sig'>) => Buffer.from(spaceEpochText(e.workspace, e.space, e.id, e.after, e.back.map((b) => `${b.epoch}:${b.sealed}`), e.by));
 const lockboxText = (l: Omit<Lockbox, 'sig'>) => Buffer.from(spaceLockboxText(l.workspace, l.space, l.epoch, l.for, l.seal, l.sealed, l.by));
 
-/** A new epoch of a space, following `earlier` (whose keys it seals), signed by `signer`: its record and its key (the signer's). */
+/** The most epochs one follows: two or three made at once is already rare. */
+export const MOST_AFTER = 32;
+
+/**
+ * A new epoch of a space, following `earlier` (whose keys it seals), signed by `signer`: its record and its key (the
+ * signer's). At most MOST_AFTER of them, the first given (the caller's: heads before other tips): a record following
+ * more is no one's (readSpaceKeyRecord), so epochs made by the dozen (a reader's device at fault, or one taken) would
+ * otherwise leave every later epoch unread, by this device too; those left out are followed by the next.
+ */
 export function makeEpoch(workspace: string, space: string, signer: KeyPair, earlier: { id: string; key: EpochKey }[]): { epoch: Epoch; key: EpochKey } {
   const key = makeEpochKey(workspace, space);
   const id: string = key;
-  const sorted = [...earlier].sort((a, b) => a.id.localeCompare(b.id));
+  const sorted = earlier.slice(0, MOST_AFTER).sort((a, b) => a.id.localeCompare(b.id));
   const unsigned: Omit<Epoch, 'sig'> = {
     v: 1, kind: 'epoch', workspace, space, id,
     after: sorted.map((e) => e.id),
@@ -102,7 +121,7 @@ export function makeEpoch(workspace: string, space: string, signer: KeyPair, ear
   return { epoch: { ...unsigned, sig: signHex('device', signer, epochText(unsigned)) }, key };
 }
 
-/** An epoch's key sealed for a box key or an X-Wing key (hex: 0755, `xwing-1`), signed by `signer`. */
+/** An epoch's key sealed for a box key or an X-Wing key (hex: 0755, `xwing-2`), signed by `signer`. */
 export function makeLockbox(workspace: string, space: string, epoch: string, key: EpochKey, forKey: string, signer: KeyPair): Lockbox {
   const sealed = sealLockbox(key, forKey).toString('base64url');
   const seal = isXwingHex(forKey) ? XWING_SEAL : SEAL;
@@ -113,7 +132,7 @@ export function makeLockbox(workspace: string, space: string, epoch: string, key
 /** An epoch's key from a lockbox, with the box key (or X-Wing key) it is for; null where it is sealed otherwise, does not open, or is not the epoch's. */
 export function openLockbox(l: Lockbox, box: BoxPair): EpochKey | null {
   const key = box.publicKey.toString('hex');
-  if (l.seal !== (isXwingHex(key) ? XWING_SEAL : SEAL) || l.for !== lockboxFor(key)) return null;
+  if (!(isXwingHex(key) ? xwingSealed(l.seal) : l.seal === SEAL) || l.for !== lockboxFor(key)) return null;
   return openLockboxWith(box, Buffer.from(l.sealed, 'base64url'), l.workspace, l.space, l.epoch);
 }
 
@@ -126,8 +145,6 @@ const verify = (text: Buffer, sig: string, by: string) => {
   }
 };
 
-/** The most epochs one follows: two or three made at once is already rare. */
-const MOST_AFTER = 32;
 
 /** A record as another device sent it, checked for its shape and its maker's signature; null where it is not one. */
 export function readSpaceKeyRecord(v: unknown): SpaceKeyRecord | null {

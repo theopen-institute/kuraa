@@ -320,8 +320,8 @@ describe('a server’s web side (0170)', () => {
     const sealedVault = await ask({ t: 'device-vault' });
     expect(sealedVault.t).toBe('device-vault');
     const vault = (sealedVault as { vault: string }).vault;
-    expect(openSealedTo(cyBox, vault)).toBeNull();
-    const opened = openSealedTo(await xwingKeys(cyFile), vault);
+    expect(openSealedTo(cyBox, vault, 'kuraa-server-device-vault')).toBeNull();
+    const opened = openSealedTo(await xwingKeys(cyFile), vault, 'kuraa-server-device-vault');
     expect(opened).toBeTruthy();
     // Another key opens nothing; hers starts it, her copy opened.
     await expect(ask({ t: 'device-open', vault: randomBytes(32).toString('hex') })).rejects.toThrow(/does not open/);

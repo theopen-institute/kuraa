@@ -464,7 +464,7 @@ export class YourServers {
     if (sealed.t !== 'device-vault') throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
     if (!sealed.vault) throw new HttpError(409, `${s.name} keeps no key for this device yet: it seals one for each device of yours as your server device there next stops`);
     const { boxKeys, openSealedTo, xwingKeys } = await import('./boxKey.js');
-    const vault = openSealedTo(await xwingKeys(this.o.keys.file), sealed.vault) ?? openSealedTo(await boxKeys(this.o.keys.file), sealed.vault);
+    const vault = openSealedTo(await xwingKeys(this.o.keys.file), sealed.vault, 'kuraa-server-device-vault') ?? openSealedTo(await boxKeys(this.o.keys.file), sealed.vault, 'kuraa-server-device-vault');
     if (!vault) throw new HttpError(409, `${s.name} keeps a key for another box key of this device's: it seals one for this one as your server device there next stops`);
     const a = await this.ask(s, o.person, { t: 'device-open', vault: vault.toString('hex') });
     if (a.t !== 'device-open') throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);

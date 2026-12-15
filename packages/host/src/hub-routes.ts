@@ -4,7 +4,9 @@
 // (exact, or a pattern whose groups the handler reads), the gate it is behind, and a handler. The gate is checked by
 // the table before the handler runs, and before anything sent is read (0613 §2E), so a route never relies on a check
 // inside what it calls; the hub's own methods keep theirs, for the callers that are not routes. The access code itself
-// is asked of every request but the few HUB_OPEN lists (0792 A5), before any route is chosen.
+// is asked of every request but the few HUB_OPEN lists (0792 A5), before any route is chosen. Each route is served from
+// its definition (@kuraa-writer/core-routes' HUB_*: 0831 R10e, L8), which the page asks by; the refusals that end a
+// group of them (`*`, a path no route takes) are the table's own.
 import { rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
@@ -15,7 +17,8 @@ import { HttpError } from './base/errors.js';
 import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
-import { dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, sendError, tokenOf, type Asked, type RouteIn } from './http-core.js';
+import { HUB_WORKSPACES, type CoreRoute } from '@kuraa-writer/core-routes';
+import { dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, sendError, SENT, serve, tokenOf, withStatus, type Asked, type CoreAnswer, type RouteIn, type ServedIn } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
 import { serveRenderTool } from './render-page.js';
@@ -163,6 +166,23 @@ function route(method: HubRoute['method'], path: HubRoute['path'], gate: Gates, 
 function route(method: HubRoute['method'], path: HubRoute['path'], gate: Gates, o: Pick<HubRoute, 'body'>, handle: HubRoute['handle']): HubRoute;
 function route(method: HubRoute['method'], path: HubRoute['path'], gate: Gates, a: Pick<HubRoute, 'body'> | HubRoute['handle'], b?: HubRoute['handle']): HubRoute {
   return typeof a === 'function' ? { method, path, gate, handle: a } : { method, path, gate, ...a, handle: b! };
+}
+
+/** What a core route's handler is given in the hub's table (0831 L8), and gives back. */
+type HubServedIn<D extends CoreRoute> = ServedIn<HubContext, D>;
+type HubHandle<D extends CoreRoute> = (c: HubServedIn<D>) => Promise<CoreAnswer<D>>;
+
+/** A core route served from its definition (0831 L8), behind its gates; `o`: what it takes where more than BODY_MAX. */
+function served<D extends CoreRoute>(def: D, gate: Gates, handle: HubHandle<D>): HubRoute;
+function served<D extends CoreRoute>(def: D, gate: Gates, o: Pick<HubRoute, 'body'>, handle: HubHandle<D>): HubRoute;
+function served<D extends CoreRoute>(def: D, gate: Gates, a: Pick<HubRoute, 'body'> | HubHandle<D>, b?: HubHandle<D>): HubRoute {
+  return typeof a === 'function' ? { ...serve<HubContext, Gates, D>(def, { gate }, a), gate } : { ...serve<HubContext, Gates, D>(def, { gate, ...a }, b!), gate };
+}
+
+/** A refusal sent as the hub's routes send theirs (`{ error }`): nothing more is sent. */
+function refused(res: ServerResponse, status: number, error: string): typeof SENT {
+  send(res, status, { error });
+  return SENT;
 }
 
 /** A route's gates for a request, in the order they are checked. */
@@ -377,33 +397,39 @@ const deviceRoutes: HubRoute[] = [
 
 /** The owner's: this computer's folders, Preferences, and components from elsewhere (0047, 0196). */
 const ownerRoutes: HubRoute[] = [
-  route('POST', '/hub/api/workspaces/open', ['owner', 'add'], async ({ parts, req, res }) => {
+  served(HUB_WORKSPACES.openFolder, ['owner', 'add'], async ({ parts, req, res }) => {
     const b = await readBody(req);
     try {
-      return send(res, 201, { workspace: await parts.places.openFolder(b.path, b.init === true, b.as) });
+      return withStatus(201, { workspace: await parts.places.openFolder(b.path, b.init === true, b.as) });
     } catch (e) {
       const notRepository = (e as { notRepository?: unknown }).notRepository;
-      if (notRepository) return send(res, 409, { ...errorBody(e), notRepository });
+      if (notRepository) {
+        send(res, 409, { ...errorBody(e), notRepository });
+        return SENT;
+      }
       // A copy of another device's workspace (0696): what it is, for the app to ask how to open it.
       const copied = (e as { copied?: unknown }).copied;
-      if (copied) return send(res, 409, { ...errorBody(e), copied });
+      if (copied) {
+        send(res, 409, { ...errorBody(e), copied });
+        return SENT;
+      }
       throw e;
     }
   }),
   // A workspace from a git repository by its address (0788): one of your backups, that workspace; else a copy of it.
-  route('POST', '/hub/api/workspaces/repository', ['owner', 'add'], async ({ parts, own, req, res }) => {
-    const b = await readChecked(req, body({ url: z.string().max(2000), progress: z.string().regex(JOIN_ID).optional().catch(undefined) }));
+  served(HUB_WORKSPACES.fromRepository, ['owner', 'add'], async ({ parts, own, body: read }) => {
+    const b = await read(body({ url: z.string().max(2000), progress: z.string().regex(JOIN_ID).optional().catch(undefined) }));
     const { added, yours } = await parts.joining.fromRepository(b.url, b.progress);
-    return send(res, 201, { workspace: own.shown(added), ...(yours ? { yours: true } : {}) });
+    return withStatus(201, { workspace: own.shown(added), ...(yours ? { yours: true as const } : {}) });
   }),
-  route('GET', '/hub/api/folders', 'owner', async ({ parts, q, res }) => send(res, 200, await parts.places.folders(q.get('path'), q.get('hidden') === '1'))),
+  served(HUB_WORKSPACES.folders, 'owner', async ({ parts, q }) => parts.places.folders(q.get('path'), q.get('hidden') === '1')),
   route('GET', '/hub/api/settings', 'owner', async ({ parts, res }) => send(res, 200, await parts.preferences.settingsView())),
   route('GET', '/hub/api/acknowledgments', 'token', async ({ parts, res }) => send(res, 200, { acknowledgments: await parts.components.acknowledgments() })),
   route('PUT', '/hub/api/settings', 'owner', { body: { max: PART_BODY } }, async ({ parts, req, res }) => send(res, 200, await parts.preferences.saveSettings(await readBody(req)))),
   // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them.
   // What an invite link says before anyone joins by it (0073, step 5): who made it, and how its workspace is read
   // (`open`: not sealed, the owner and its servers reading everything). Null where it is no link.
-  route('POST', '/hub/api/invite-about', 'owner', async ({ req, res }) => {
+  served(HUB_WORKSPACES.inviteAbout, 'owner', async ({ req }) => {
     const text = ((await readBody(req)) as { invitation?: unknown } | null)?.invitation;
     const read = (): InviteLink | null => {
       try {
@@ -413,9 +439,9 @@ const ownerRoutes: HubRoute[] = [
       }
     };
     const l = read();
-    send(res, 200, l ? { by: l.issuer.name, reading: l.reading ?? 'open' } : null);
+    return l ? { by: l.issuer.name, reading: l.reading ?? ('open' as const) } : null;
   }),
-  route('GET', '/hub/api/backup-offers', 'owner', async ({ hub, res }) => send(res, 200, { offers: await hub.backupOffers() })),
+  served(HUB_WORKSPACES.backupOffers, 'owner', async ({ hub }) => ({ offers: await hub.backupOffers() })),
   // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
   route('POST', '/hub/api/components', 'owner', async ({ parts, req, res }) => send(res, 200, await parts.components.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path))),
   route('DELETE', /^\/hub\/api\/components\/(.*)$/, 'owner', async ({ parts, res, params }) => {
@@ -666,12 +692,12 @@ const serverRoutes: HubRoute[] = [
 
 /** The workspaces on the list: listed, added, joined, moved, deleted; and what goes between them (0393, 0415). */
 const workspaceRoutes: HubRoute[] = [
-  route('GET', '/hub/api/workspaces', 'token', async ({ hub, own, res }) => {
+  served(HUB_WORKSPACES.list, 'token', async ({ hub, own }) => {
     await own.readOwnIds();
-    return send(res, 200, hub.listing());
+    return hub.listing();
   }),
-  route('POST', '/hub/api/workspaces', 'add', async ({ hub, parts, own, req, res }) => {
-    const b = await readChecked(req, z.discriminatedUnion('kind', [
+  served(HUB_WORKSPACES.add, 'add', async ({ hub, parts, own, body: read }) => {
+    const b = await read(z.discriminatedUnion('kind', [
       // With the servers of yours to hand it to as it is made (0442), by key; and the repositories to make for its
       // backups (0466), by their offers' keys.
       body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional(), backups: z.array(z.string().max(200)).max(10).optional(), progress: z.string().regex(JOIN_ID).optional().catch(undefined) }),
@@ -681,54 +707,54 @@ const workspaceRoutes: HubRoute[] = [
     ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));
     if (b.kind === 'new') {
       const { servers, backups, ...made } = await hub.create(String(b.name ?? ''), hub.owner ? (b.servers ?? []) : [], hub.owner ? (b.backups ?? []) : [], b.progress);
-      return send(res, 201, { workspace: own.shown(made), ...(servers ? { servers } : {}), ...(backups ? { backups } : {}) });
+      return withStatus(201, { workspace: own.shown(made), ...(servers ? { servers } : {}), ...(backups ? { backups } : {}) });
     }
-    return send(res, 201, { workspace: own.shown(await parts.joining.join(b.invitation, b.progress, b.goOn === true, b.replaces)) });
+    return withStatus(201, { workspace: own.shown(await parts.joining.join(b.invitation, b.progress, b.goOn === true, b.replaces)) });
   }),
-  route('GET', /^\/hub\/api\/joins\/([^/]+)$/, 'token', joinStatus),
+  served(HUB_WORKSPACES.join, 'token', joinStatus),
   // A file or folder moved to another of the hub's workspaces (0393); several chosen together (`paths`), each checked
   // before any goes.
-  route('POST', '/hub/api/move', 'token', async ({ parts, req, res }) => {
-    const b = await readChecked(req, body({ from: opaque, path: opaque, paths: opaque, to: opaque, folder: opaque }));
-    if (Array.isArray(b.paths)) return send(res, 200, await parts.across.moveAllAcross(String(b.from ?? ''), b.paths.map(String), String(b.to ?? ''), String(b.folder ?? '')));
-    return send(res, 200, await parts.across.moveAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), String(b.folder ?? '')));
+  served(HUB_WORKSPACES.moveAcross, 'token', async ({ parts, body: read }) => {
+    const b = await read(body({ from: opaque, path: opaque, paths: opaque, to: opaque, folder: opaque }));
+    if (Array.isArray(b.paths)) return parts.across.moveAllAcross(String(b.from ?? ''), b.paths.map(String), String(b.to ?? ''), String(b.folder ?? ''));
+    return parts.across.moveAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), String(b.folder ?? ''));
   }),
   // A document of another of the hub's workspaces imported into one, for a link to it (0415).
-  route('POST', '/hub/api/import', 'token', async ({ parts, req, res }) => {
-    const b = await readChecked(req, body({ from: opaque, path: opaque, to: opaque, by: opaque }));
-    return send(res, 200, await parts.across.importAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), personOf(b.by)));
+  served(HUB_WORKSPACES.importAcross, 'token', async ({ parts, body: read }) => {
+    const b = await read(body({ from: opaque, path: opaque, to: opaque, by: opaque }));
+    return parts.across.importAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), personOf(b.by));
   }),
   // How an import stands against its source, where this device holds it (0415, step 2): null where it does not.
-  route('GET', '/hub/api/import', 'token', async ({ parts, q, res }) => send(res, 200, { standing: await parts.across.importStandingOf(q.get('workspace') ?? '', q.get('path') ?? '') })),
+  served(HUB_WORKSPACES.importStanding, 'token', async ({ parts, q }) => ({ standing: await parts.across.importStandingOf(q.get('workspace') ?? '', q.get('path') ?? '') })),
   // An import taken again from its source, by hand (0415, step 2).
-  route('POST', '/hub/api/import/update', 'token', async ({ parts, req, res }) => {
-    const b = await readChecked(req, body({ workspace: opaque, path: opaque, by: opaque }));
-    return send(res, 200, await parts.across.updateImportOf(String(b.workspace ?? ''), String(b.path ?? ''), personOf(b.by)));
+  served(HUB_WORKSPACES.updateImport, 'token', async ({ parts, body: read }) => {
+    const b = await read(body({ workspace: opaque, path: opaque, by: opaque }));
+    return parts.across.updateImportOf(String(b.workspace ?? ''), String(b.path ?? ''), personOf(b.by));
   }),
   // Its folder, gone from where the list had it, found where the person says it went (0700 step 3: Find it…).
-  route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/found$/, ['owner', 'add'], async ({ parts, req, res, params }) => {
-    const b = await readChecked(req, z.object({ path: z.string() }, { error: 'Where its folder is now (path)' }));
-    return send(res, 200, { workspace: await parts.places.found(params[0]!, b.path) });
+  served(HUB_WORKSPACES.found, ['owner', 'add'], async ({ parts, params, body: read }) => {
+    const b = await read(z.object({ path: z.string() }, { error: 'Where its folder is now (path)' }));
+    return { workspace: await parts.places.found(params.id, b.path) };
   }),
   // Its folder moved out of one a cloud service keeps (0103).
-  route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/move$/, ['owner', 'add'], async ({ parts, res, params }) => send(res, 200, { workspace: await parts.places.move(params[0]!) })),
+  served(HUB_WORKSPACES.move, ['owner', 'add'], async ({ parts, params }) => ({ workspace: await parts.places.move(params.id) })),
   // Deleted (0545): on all your computers, its folders put away; refused, in words for people, where it may not be.
-  route('GET', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/delete$/, ['owner', 'add'], async ({ hub, res, params }) => send(res, 200, { why: await hub.mayDelete(params[0]!) })),
-  route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/delete$/, ['owner', 'add'], async ({ hub, res, params }) => send(res, 200, { ok: true, went: await hub.deleteWorkspace(params[0]!) })),
+  served(HUB_WORKSPACES.whyNotDelete, ['owner', 'add'], async ({ hub, params }) => ({ why: await hub.mayDelete(params.id) })),
+  served(HUB_WORKSPACES.delete, ['owner', 'add'], async ({ hub, params }) => ({ ok: true as const, went: await hub.deleteWorkspace(params.id) })),
   // Whether this device holds work no other does (0545: said before its folder is put away).
-  route('GET', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/only-here$/, 'token', async ({ hub, res, params }) => send(res, 200, { onlyHere: await hub.onlyHereOf(params[0]!) })),
+  served(HUB_WORKSPACES.onlyHere, 'token', async ({ hub, params }) => ({ onlyHere: await hub.onlyHereOf(params.id) })),
   // Taken off the list. `?folder=away` (0545): its folder put away too, to the Trash, else kept thirty days: the
   // owner's alone, as deleting is (0613 L1).
-  route('DELETE', /^\/hub\/api\/workspaces\/([a-z0-9-]+)$/, (url) => (url.searchParams.get('folder') === 'away' ? ['owner', 'add'] : 'add'), async ({ hub, q, res, params }) => {
-    const went = await hub.remove(params[0]!, { putAway: q.get('folder') === 'away' });
-    return send(res, 200, { ok: true, ...(went ? { went } : {}) });
+  served(HUB_WORKSPACES.remove, (url) => (url.searchParams.get('folder') === 'away' ? ['owner', 'add'] : 'add'), async ({ hub, q, params }) => {
+    const went = await hub.remove(params.id, { putAway: q.get('folder') === 'away' });
+    return { ok: true as const, ...(went ? { went } : {}) };
   }),
 ];
 
 /** How a join is going (JoinStatus), by the id the app gave it. */
-function joinStatus({ parts, res, params }: HubContext): void {
-  const status = JOIN_ID.test(params[0]!) ? parts.joining.joinStatus(params[0]!) : null;
-  return status ? send(res, 200, status) : send(res, 404, { error: 'No join under way by that id' });
+async function joinStatus({ parts, res, params }: HubServedIn<typeof HUB_WORKSPACES.join>): Promise<CoreAnswer<typeof HUB_WORKSPACES.join>> {
+  const status = JOIN_ID.test(params.id) ? parts.joining.joinStatus(params.id) : null;
+  return status ?? refused(res, 404, 'No join under way by that id');
 }
 
 /** The hub's API in the app (everything but a server's). */
@@ -741,20 +767,20 @@ export const HUB_ROUTES: readonly HubRoute[] = [...workspaceRoutes, ...peopleRou
  * it holds only by `kuraa-server list`.
  */
 export const SERVER_ROUTES: readonly HubRoute[] = [
-  route('POST', '/hub/api/workspaces', 'add', async ({ parts, req, res }) => {
-    const b = await readChecked(req, body({ kind: opaque }).loose());
+  served(HUB_WORKSPACES.add, 'add', async ({ parts, body: read }) => {
+    const b = await read(body({ kind: opaque }).loose());
     if (b.kind !== 'join') throw new HttpError(403, 'A server holds workspaces shared with it: it makes none of its own');
     const { invitation, progress } = checked(joinIn('Give an invite link for a server'), b);
-    return send(res, 201, { workspace: await parts.joining.join(invitation, progress) });
+    return withStatus(201, { workspace: await parts.joining.join(invitation, progress) });
   }),
-  route('GET', /^\/hub\/api\/joins\/([^/]+)$/, 'token', joinStatus),
+  served(HUB_WORKSPACES.join, 'token', joinStatus),
   // A workspace let go of (kuraa server remove <id>): off the list, and its copy here taken away; the server
   // stays in the workspace until its owner takes it out.
-  route('DELETE', /^\/hub\/api\/workspaces\/([a-z0-9-]+)$/, 'add', async ({ hub, own, res, params }) => {
-    const e = own.entries().find((x) => x.id === params[0]);
-    await hub.remove(params[0]!);
+  served(HUB_WORKSPACES.remove, 'add', async ({ hub, own, params }) => {
+    const e = own.entries().find((x) => x.id === params.id);
+    await hub.remove(params.id);
     if (e) await rm(e.dir, { recursive: true, force: true, maxRetries: 5 });
-    return send(res, 200, { ok: true });
+    return { ok: true as const };
   }),
 ];
 

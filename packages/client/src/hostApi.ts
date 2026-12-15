@@ -13,10 +13,15 @@ export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly body?: unknown) { super(message); }
 }
 
+/** What a core route is asked with (`call`): its params, query, body and signal, as its definition says; none where it needs none. */
+export type CallInput<D extends CoreRoute> = InputOptional<D> extends true ? [RouteInput<D>?] : [RouteInput<D>];
+
 /** What an area of a hub's API (hubServers.ts and the others HubApi is made of) asks the hub by: HubApi's own requests. */
 export interface HubAsk {
   json<T>(path: string, init?: RequestInit): Promise<T>;
   req(path: string, init?: RequestInit): Promise<Response>;
+  /** A hub's route asked as its definition says (0831 L8: core-routes' HUB_*), as HostApi's `call`. */
+  call<D extends CoreRoute>(def: D, ...input: CallInput<D>): Promise<RouteReply<D>>;
 }
 
 export class HostApi {
@@ -81,7 +86,7 @@ export class HostApi {
    * bytes, as their type says, else as bytes); its reply as JSON, the response itself where it is bytes, nothing where
    * it says none. Fails as every request here does (req).
    */
-  protected async call<D extends CoreRoute>(def: D, ...[input]: InputOptional<D> extends true ? [RouteInput<D>?] : [RouteInput<D>]): Promise<RouteReply<D>> {
+  protected async call<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<RouteReply<D>> {
     const i = (input ?? {}) as { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal };
     const bytes = isBytes(def.body) ? (i.body as Blob | Uint8Array<ArrayBuffer>) : undefined;
     const res = await this.req(addressOf(def, i), {

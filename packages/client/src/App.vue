@@ -1076,7 +1076,7 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   reveal: (p) => navEvents.reveal.tell(p),
 });
 /** Whether you may make a file where ＋ makes one, and in any folder (0508: someone who only reads may not). */
-const mayMake = useMayMake({ api, folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey, savingBattery });
+const mayMake = useMayMake({ folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey });
 // Files and folders copied in the Finder and pasted outside text, a field or the file list (0481: pastedFiles.ts): added
 // where ＋ makes a new document (0378), as dropped files are.
 onBeforeUnmount(

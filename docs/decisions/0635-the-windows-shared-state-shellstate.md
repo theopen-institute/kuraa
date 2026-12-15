@@ -81,7 +81,6 @@ Made after it, to switch over:
 - `useYou`: `hubApi`, `hub`, `settings`, `person`. `useYoursOpener`: `hubApi`. `useThemeKeeper`: `api`.
 - `useAppKeys`: `ready`, `layout`, `notice`.
 - `useFolderViews`: `layout`; `select` (through `openTarget`).
-- `useMayMake`: `api`, `savingBattery`.
 - `usePeopleSignedIn`: `hubApi`.
 - `useWorkspaceSync`: `hubApi`, `api`, `hub` (as arranged), `chosen`, `ready`, `notice`, `savingBattery`; `refreshTree`.
 - `useRooms`: `api`, `settings`, `workspace`, `fileByPath`, `savingBattery`.

@@ -4,24 +4,23 @@
 // else would keep. Until the host has said, and where the workspace is not shared (no rules), you may. Asked of the host
 // as queries (hostQueries.ts), one for each folder.
 import { computed, watch, type Ref } from 'vue';
-import type { HostApi } from './api.js';
 import { useMayMakeQueries } from './hostQueries.js';
+import { useShellState } from './shellState.js';
 
+/** The window's shared state (0635) gives the rest: the host, whether the device saves its battery (0389: asked again less often). */
 export interface MayMakeContext {
-  api: Readonly<Ref<HostApi>>;
   /** Where ＋ makes a new document now ('' the top): asked as it changes. */
   folder: Readonly<Ref<string>>;
   /** Whether the workspace may sync with other devices (not known yet, or does): with none, it has no rules. */
   shared: Readonly<Ref<boolean>>;
   /** Goes up as the history moves: asked again. */
   historyKey: Readonly<Ref<number>>;
-  /** The device saves its battery (0389): asked again less often. */
-  savingBattery: () => boolean;
 }
 
 export function useMayMake(ctx: MayMakeContext) {
+  const { api, savingBattery } = useShellState();
   // Rules come from other devices too: where ＋ is, asked again now and then, as who may change a file is (paneAccess.ts).
-  const queries = useMayMakeQueries({ api: ctx.api, folder: ctx.folder, shared: ctx.shared, savingBattery: ctx.savingBattery });
+  const queries = useMayMakeQueries({ api, folder: ctx.folder, shared: ctx.shared, savingBattery });
   /** Whether you may make a file where ＋ makes one. */
   const here = computed(() => !ctx.shared.value || queries.here.value !== false);
 

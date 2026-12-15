@@ -33,7 +33,7 @@ import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
 import { folderStoreOf } from '../folderStores.js';
 import { createPairOnly, forgetKeyFile, outOfStore, ownSigningKeys, readPair, signingPair, writePair, type StoredPair } from '../storedKeys.js';
-import { HttpError } from '../errors.js';
+import { HttpError } from './base/errors.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from '../newerData.js';
 import { isHexKey } from './shapes.js';
 import { readLine } from './lines.js';

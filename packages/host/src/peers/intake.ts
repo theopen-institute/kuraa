@@ -6,7 +6,7 @@
 import { judge, readRecord, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import type { Policy } from './policy.js';
 import { PolicyTooLarge } from './judging.js';
-import type { SerialQueue } from '../serial.js';
+import type { SerialQueue } from './base/serial.js';
 import type { KeyPair } from '../keys.js';
 import type { Member, WorkspaceIdentity } from './config.js';
 import type { DevicesInOut } from './who.js';

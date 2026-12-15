@@ -7,7 +7,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { hashing, randomBytes } from './base/crypto.js';
-import { serialQueue } from '../serial.js';
+import { serialQueue } from './base/serial.js';
 import type { Identity } from './identity.js';
 import type { PeerLink } from './link.js';
 import { PolicyBase, baseDir, type BaseEntry } from './policyBase.js';

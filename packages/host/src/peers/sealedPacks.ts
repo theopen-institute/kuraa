@@ -55,7 +55,7 @@ import { packLogText } from '@kuraa-writer/kernel/signed';
 import { hashing, randomBytes } from './base/crypto.js';
 import { writePrivate, type KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
-import { serialQueue } from '../serial.js';
+import { serialQueue } from './base/serial.js';
 import { SPACES } from '../spaces.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';

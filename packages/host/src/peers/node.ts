@@ -43,7 +43,7 @@ import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
-import { SAVING_BATTERY } from '../paces.js';
+import { SAVING_BATTERY } from './base/paces.js';
 import { BEFORE_LET_IN, CONTROL, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, type ControlMessage, type DataFrame } from './link.js';
 import Protomux from 'protomux';
 import { dataRefs } from './data.js';

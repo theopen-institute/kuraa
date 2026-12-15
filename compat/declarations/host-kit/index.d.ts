@@ -1,7 +1,7 @@
-import { Node, Mark, Schema } from 'prosemirror-model';
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { Notice, FeatureSettings, Json, AnyTranslation, ContributionPoint, Budget, ServicePoint, Anchor, StandardSchemaV1, Person, Contributed, Contribution, RouteDef, RouteArgs, Offer, RouteInput, RouteReply, BytesReply, RouteAnswer } from '../feature-kit/index.js';
+import { FeatureSettings, ContributionPoint, Contributed, Offer, Contribution, Json, Budget, Notice, ServicePoint, Anchor, StandardSchemaV1, Person, RouteDef, RouteArgs, RouteInput, RouteReply, BytesReply, RouteAnswer, AnyTranslation } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
+import { Node, Mark, Schema } from 'prosemirror-model';
 
 /** Who made a version, to label it in a conflict. */
 interface MergeSide {
@@ -73,6 +73,18 @@ declare const WORKSPACE_BIBLIOGRAPHY = ".kuraa/references.json";
 declare const commentMarks: (id: string) => {
     start: string;
     end: string;
+};
+/**
+ * Links the host resolved for a render (0182: a document by its id, `doc:k7f3q2`), by their address as written: where
+ * each goes (`#…`, a section of a book joined from several), or null for its words alone; and, for one whose text is its
+ * address (an autolink), the text it reads as (null: as written). What a component resolving them gives (host-kit's
+ * `RenderLinks.resolve`), and what a renderer is given (run-kit's `RenderRequest.links`).
+ */
+type ResolvedLinks = {
+    [href: string]: {
+        to: string | null;
+        text: string | null;
+    };
 };
 
 /** The images that can be added: those every browser shows, and SVG (only ever shown as an image). @since feature-kit 5.0 */
@@ -703,6 +715,29 @@ declare const CREDENTIAL_NAME: RegExp;
 declare const HOST_PATTERN: RegExp;
 /** Whether an address's host (`URL.host`: its name, and its port where it names one) is one a list of HOST_PATTERNs names. */
 declare function hostListed(host: string, patterns: readonly string[]): boolean;
+/**
+ * A credential a feature declares (`HostFeature.credentials`): a device's declaration, with its name.
+ * @since kuraa.host.credentials 1.0
+ */
+interface FeatureCredential<A extends CredentialAccount = CredentialAccount> extends CredentialDeclaration<A> {
+    /** Its name among the feature's (CREDENTIAL_NAME), as `credential(name)` asks for it. */
+    name: string;
+    /**
+     * Kept in a server device too (0385, 0427 §5: a tablet's pairing): where a server lets its server devices keep their people's
+     * credentials (unless it runs with `--no-device-credentials`), a person using Kuraa in a browser there enters it in
+     * their server device, which keeps it in the server device's own folder on the server and gives it to the feature's parts there; its
+     * row says that whoever runs the server can read it. Absent: never kept in a server device, only on the person's own computers.
+     */
+    serverDevice?: boolean;
+}
+/**
+ * A credential as a part is given it (`credential(name)`): what was kept (the key, the token), and whose account it is.
+ * @since kuraa.host.credentials 1.0
+ */
+interface GivenCredential {
+    secret: string;
+    account: CredentialAccount;
+}
 
 /**
  * Something a component fetches when it is first needed (0135), kept once per computer.
@@ -781,128 +816,75 @@ interface GivenDownload {
     fetch(): Promise<void>;
 }
 
-/** What keeps a workspace from syncing, as the hub sees it (0377's light, on the hub's own clock): a line, and since when where that is known. */
-interface SyncTrouble {
-    line: string;
-    since: number | null;
-}
-/** One of the hub's events (`kuraa.notices` 1.0). */
-type NoticeEvent = 
-/** A notice said: by a feature (`ctx.notice`, of the workspace its part is for, or of none), or by the device's app (an update ready, of none). */
-{
-    kind: 'said';
-    workspace: string | null;
-    notice: Notice;
-}
-/** A render or a run of this device's ended (`ok`: done; else failed), after `ms`; `format`, a render's ('PDF'). */
- | {
-    kind: 'done';
-    workspace: string;
-    what: 'render' | 'run';
-    path: string;
-    ok: boolean;
-    ms: number;
-    format?: string;
-}
 /**
- * The open workspaces' sync as the hub looked at it on its clock (every ten minutes, half-hourly while saving battery,
- * not while offline): each by its id and name, with what keeps it from syncing now (null: nothing). One not listed is
- * not open.
+ * What a feature's person part is given (0298, step 1): the base, what the person's formats read, and its points' contributions.
+ * @since kuraa.host.person 1.0
  */
- | {
-    kind: 'sync';
-    workspaces: {
-        id: string;
-        name: string;
-        trouble: SyncTrouble | null;
-    }[];
-};
-/**
- * A notification as the device's app shows it: platform-kit's `SystemNotification`, said again here, as host-kit takes
- * nothing of the platform's (0434).
- */
-interface ShownNotification {
-    title: string;
-    body?: string;
-    /** One of a kind at a time: another with the same tag takes its place. */
-    tag?: string;
-    /** What a click opens: a document of a workspace, else the workspace; `person`, whose (0479). */
-    open?: {
-        workspace: string;
-        path?: string;
-        person?: string;
-    };
-    person?: string;
-}
-/** What a listener may do with what it is told, and whose it is. */
-interface NoticeWays {
-    /** Whose the hub is, on a device several people are signed in on (0479): `SystemNotification.person`. */
-    person?: string;
-    /** Its feature's settings for the person (its page part's `ctx.you`), as their settings keep them now, read as asked; none where none are kept. */
-    settings(): Promise<FeatureSettings>;
+interface PersonContext extends BaseContext {
     /**
-     * The device's notifications (platform-kit's `notify`, the host's side: whether one was shown), where its app offers
-     * them; null where it has none (a browser's host).
-     * @may notify
+     * The shown type a file of that name is (`ShownType`: what a format reads of it, as a PDF's `glyphs`); undefined where none here is.
+     * @since kuraa.host.person 1.0
      */
-    notify: {
-        show(notification: ShownNotification): Promise<boolean>;
-        /** The one shown with this tag taken away, if it is still there (0651); `person`, as it was shown. Absent in an app from before. */
-        withdraw?(tag: string, person?: string): Promise<void>;
-    } | null;
-    /** Tell its feature's page parts open on a workspace (`PageContext.onMessage`): false where none is open. */
-    tellPages(workspace: string, message: Json): boolean;
-    log(message: string): void;
-}
-/** A listener to the hub's events, contributed from its feature's definition (`defineHost({ contributes })`). */
-interface NoticeListener {
-    /** Told of one, in the order they happen; a promise is waited on before the next of that hub's sync rounds. Throwing is logged. */
-    heard(event: NoticeEvent, ways: NoticeWays): void | Promise<void>;
+    shownType(name: string): ShownType | undefined;
+    /**
+     * Its settings for the person (0205, part 4: what its page part has from `ctx.you`), as their settings keep them, on
+     * every computer of theirs where the hub keeps their settings; none where it keeps none.
+     * @since kuraa.host.person 1.0
+     */
+    settings(): FeatureSettings;
+    /**
+     * Told when its settings for the person change, here or on another computer of theirs. Returns how to stop.
+     * @since kuraa.host.person 1.0
+     */
+    onSettings(fn: (settings: FeatureSettings) => void | Promise<void>): () => void;
+    /**
+     * What the features in use for the person contribute to one of its own points (0427 §2: a broker's providers), in
+     * the order components are listed: each feature's own (`HostFeature.contributes`) and its person part's
+     * (`PersonPart.contributes`), never a workspace part's; each function guarded, as a workspace part's are. A feature is
+     * in use for the person where it is loaded here and so are the features it requires (0403 step 3b: a provider is off
+     * while its broker is). Throws if its manifest does not provide the point (`provides`).
+     * @since kuraa.host.person 1.0
+     */
+    contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
+    /**
+     * Be told when what is contributed to its points may have changed: once every person part has started (one made
+     * before another has none of that one's yet). Returns how to stop.
+     * @since kuraa.host.person 1.0
+     */
+    onContributions(fn: () => void): () => void;
 }
 /**
- * `kuraa.notices` 1.x, a contribution point: the hub's events (0628), read from the definitions of the features in use
- * on the device (a device's as switched there, 0417 §10) whose manifest names the point and says they may tell the
- * person (`"may": ["notify"]`).
+ * A feature's person part, as made (0298, step 1).
+ * @since kuraa.host.person 1.0
  */
-declare const NOTICES: _kuraa_writer_feature_kit.ContributionPoint<NoticeListener>;
-
-/** host-kit's points, by id. */
-declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.4";
-    readonly 'kuraa.host.person': "1.0";
-    readonly 'kuraa.host.credentials': "1.1";
-    readonly 'kuraa.host.downloads': "1.1";
-    readonly 'kuraa.linked-documents': "1.0";
-    readonly 'kuraa.workspace-index': "1.0";
-    readonly 'kuraa.runs': "1.0";
-    readonly 'kuraa.rendered': "1.0";
-    readonly 'kuraa.document-types': "1.0";
-    readonly 'kuraa.workspaces': "1.0";
-    readonly 'kuraa.compile-folder': "1.0";
-    readonly 'kuraa.new-document': "1.0";
-    readonly 'kuraa.send-back': "1.0";
-    readonly 'kuraa.moved-in': "1.0";
-    readonly 'kuraa.draft-text': "1.0";
-    readonly 'kuraa.render-links': "1.0";
-    readonly 'kuraa.outside-links': "1.0";
-    readonly 'kuraa.folder-text': "1.0";
-    readonly 'kuraa.commit-line': "1.0";
-    readonly 'kuraa.backup-kinds': "1.2";
-    readonly 'kuraa.notices': "1.0";
-}>;
-/**
- * The older majors of host-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
- * through its translations (src/translate/). A point's new major keeps its old declarations beside the new
- * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
- * `kuraa.host` 5.0: the context before its person part, credentials and downloads left it (0434 §5), the shape v0.24.0
- * shipped.
- */
-declare const SERVED: Readonly<{
-    readonly 'kuraa.host': readonly ["5.0"];
-}>;
-
-/** Every step of host-kit's translations: `kuraa.host` 5 → 6 (0434 §5, its person part, credentials and downloads split out). */
-declare const TRANSLATIONS: readonly AnyTranslation[];
+interface PersonPart {
+    /**
+     * Its routes, served at `/api/features/<id>/<route>` on every host that manages its person. A workspace part's route
+     * that could be the same path, on the same method, is refused.
+     * @since kuraa.host.person 1.0
+     */
+    routes?: PartRoute[];
+    /**
+     * Services it provides for the person (0427 §2: a broker's one service), each by a name under its feature's id
+     * (`references.libraries`) that its manifest provides (0403): what any part of a feature whose manifest names it has
+     * from `ctx.service(name)`, its own feature's workspace part among them, while the part runs. A name not under its id
+     * is logged and left out. Given as offers (0468), `[offer(REFERENCE_LIBRARIES, libraries)]`; a map of names, as
+     * before 0468, is taken until host-kit's next planned major (0434 §2).
+     * @since kuraa.host.person 1.0
+     */
+    services?: readonly Offer[] | {
+        [name: string]: object;
+    };
+    /**
+     * What it brings to points, made for the person (0427 §2: a provider's contribution to its broker's point), sharing
+     * what the part holds (its credential, its cache): read by the features providing those points (`ctx.contributions`),
+     * from their person parts and their workspace parts alike. Its manifest names each point it contributes to (`uses`
+     * or `requires`, 0403), or it is not asked.
+     * @since kuraa.host.person 1.0
+     */
+    contributes?: Contribution[];
+    close?(): void | Promise<void>;
+}
 
 /** How short a device's memory is (0401): `critical`, the system may end the app soon. */
 type MemoryLevel = 'low' | 'critical';
@@ -1416,29 +1398,6 @@ interface NewFile {
     copiedFrom?: string;
 }
 /**
- * A credential a feature declares (`HostFeature.credentials`): a device's declaration, with its name.
- * @since kuraa.host.credentials 1.0
- */
-interface FeatureCredential<A extends CredentialAccount = CredentialAccount> extends CredentialDeclaration<A> {
-    /** Its name among the feature's (CREDENTIAL_NAME), as `credential(name)` asks for it. */
-    name: string;
-    /**
-     * Kept in a server device too (0385, 0427 §5: a tablet's pairing): where a server lets its server devices keep their people's
-     * credentials (unless it runs with `--no-device-credentials`), a person using Kuraa in a browser there enters it in
-     * their server device, which keeps it in the server device's own folder on the server and gives it to the feature's parts there; its
-     * row says that whoever runs the server can read it. Absent: never kept in a server device, only on the person's own computers.
-     */
-    serverDevice?: boolean;
-}
-/**
- * A credential as a part is given it (`credential(name)`): what was kept (the key, the token), and whose account it is.
- * @since kuraa.host.credentials 1.0
- */
-interface GivenCredential {
-    secret: string;
-    account: CredentialAccount;
-}
-/**
  * What every part of a feature is given (0417 §4), whether for a workspace or for its person: who it is, its log, its
  * cache and what it keeps, what the device may spend, the person's notices, its page halves, the services its
  * manifest names, its credentials and the network.
@@ -1885,6 +1844,118 @@ type PartRoute = HostRoute<any>;
 declare function callRoute<D extends RouteDef>(routes: readonly PartRoute[] | undefined, def: D, input?: Partial<RouteInput<D>> & {
     person?: Person | null;
 }): Promise<RouteReply<D> extends Response ? BytesReply : RouteReply<D>>;
+/** A feature's part for one workspace, as made (0417 §4): its routes, services, contributions, and how it closes. */
+interface WorkspacePart {
+    routes?: PartRoute[];
+    /**
+     * Services it provides to other features' parts for this workspace, each by a name under its feature's id
+     * (`library.cite`) that its manifest provides (0403): what a feature whose manifest names it has from
+     * `ctx.service(POINT)`, while both are on. Given as offers (0468), `[offer(POINT, service)]`; a map of names, as before
+     * 0468, is taken until host-kit's next planned major (0434 §2).
+     */
+    services?: readonly Offer[] | {
+        [name: string]: object;
+    };
+    /**
+     * What it brings to points, made for this workspace (0417 §5): the core's own (`contribute(COMPILE_FOLDER, …)`,
+     * `NEW_DOCUMENT`, `SEND_BACK`, `DRAFT_TEXT`, `RENDER_LINKS`, `OUTSIDE_LINKS`), sharing what the part keeps. Its
+     * manifest names each point it contributes to (`uses`, 0403), or it is not asked.
+     */
+    contributes?: Contribution[];
+    close?(): void | Promise<void>;
+}
+
+/**
+ * A feature's host part (0417 §4), its type checked: it stamps nothing (0403), the manifest says its version. Where it
+ * declares a `settings` schema, its parts' settings are typed from it.
+ */
+declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
+
+/** What keeps a workspace from syncing, as the hub sees it (0377's light, on the hub's own clock): a line, and since when where that is known. */
+interface SyncTrouble {
+    line: string;
+    since: number | null;
+}
+/** One of the hub's events (`kuraa.notices` 1.0). */
+type NoticeEvent = 
+/** A notice said: by a feature (`ctx.notice`, of the workspace its part is for, or of none), or by the device's app (an update ready, of none). */
+{
+    kind: 'said';
+    workspace: string | null;
+    notice: Notice;
+}
+/** A render or a run of this device's ended (`ok`: done; else failed), after `ms`; `format`, a render's ('PDF'). */
+ | {
+    kind: 'done';
+    workspace: string;
+    what: 'render' | 'run';
+    path: string;
+    ok: boolean;
+    ms: number;
+    format?: string;
+}
+/**
+ * The open workspaces' sync as the hub looked at it on its clock (every ten minutes, half-hourly while saving battery,
+ * not while offline): each by its id and name, with what keeps it from syncing now (null: nothing). One not listed is
+ * not open.
+ */
+ | {
+    kind: 'sync';
+    workspaces: {
+        id: string;
+        name: string;
+        trouble: SyncTrouble | null;
+    }[];
+};
+/**
+ * A notification as the device's app shows it: platform-kit's `SystemNotification`, said again here, as host-kit takes
+ * nothing of the platform's (0434).
+ */
+interface ShownNotification {
+    title: string;
+    body?: string;
+    /** One of a kind at a time: another with the same tag takes its place. */
+    tag?: string;
+    /** What a click opens: a document of a workspace, else the workspace; `person`, whose (0479). */
+    open?: {
+        workspace: string;
+        path?: string;
+        person?: string;
+    };
+    person?: string;
+}
+/** What a listener may do with what it is told, and whose it is. */
+interface NoticeWays {
+    /** Whose the hub is, on a device several people are signed in on (0479): `SystemNotification.person`. */
+    person?: string;
+    /** Its feature's settings for the person (its page part's `ctx.you`), as their settings keep them now, read as asked; none where none are kept. */
+    settings(): Promise<FeatureSettings>;
+    /**
+     * The device's notifications (platform-kit's `notify`, the host's side: whether one was shown), where its app offers
+     * them; null where it has none (a browser's host).
+     * @may notify
+     */
+    notify: {
+        show(notification: ShownNotification): Promise<boolean>;
+        /** The one shown with this tag taken away, if it is still there (0651); `person`, as it was shown. Absent in an app from before. */
+        withdraw?(tag: string, person?: string): Promise<void>;
+    } | null;
+    /** Tell its feature's page parts open on a workspace (`PageContext.onMessage`): false where none is open. */
+    tellPages(workspace: string, message: Json): boolean;
+    log(message: string): void;
+}
+/** A listener to the hub's events, contributed from its feature's definition (`defineHost({ contributes })`). */
+interface NoticeListener {
+    /** Told of one, in the order they happen; a promise is waited on before the next of that hub's sync rounds. Throwing is logged. */
+    heard(event: NoticeEvent, ways: NoticeWays): void | Promise<void>;
+}
+/**
+ * `kuraa.notices` 1.x, a contribution point: the hub's events (0628), read from the definitions of the features in use
+ * on the device (a device's as switched there, 0417 §10) whose manifest names the point and says they may tell the
+ * person (`"may": ["notify"]`).
+ */
+declare const NOTICES: _kuraa_writer_feature_kit.ContributionPoint<NoticeListener>;
+
 /**
  * A folder compiled into one document to render (COMPILE_FOLDER,
  * 0126): its text, pandoc's Markdown; the workspace's folders where what it
@@ -1918,102 +1989,7 @@ interface RenderOf {
         [path: string]: string;
     };
 }
-/** Links resolved for a render (run-kit's RenderLinks): by address, where each goes (null: its words alone), and the text an autolink reads as. */
-type ResolvedLinks = {
-    [href: string]: {
-        to: string | null;
-        text: string | null;
-    };
-};
-/**
- * What a feature's person part is given (0298, step 1): the base, what the person's formats read, and its points' contributions.
- * @since kuraa.host.person 1.0
- */
-interface PersonContext extends BaseContext {
-    /**
-     * The shown type a file of that name is (`ShownType`: what a format reads of it, as a PDF's `glyphs`); undefined where none here is.
-     * @since kuraa.host.person 1.0
-     */
-    shownType(name: string): ShownType | undefined;
-    /**
-     * Its settings for the person (0205, part 4: what its page part has from `ctx.you`), as their settings keep them, on
-     * every computer of theirs where the hub keeps their settings; none where it keeps none.
-     * @since kuraa.host.person 1.0
-     */
-    settings(): FeatureSettings;
-    /**
-     * Told when its settings for the person change, here or on another computer of theirs. Returns how to stop.
-     * @since kuraa.host.person 1.0
-     */
-    onSettings(fn: (settings: FeatureSettings) => void | Promise<void>): () => void;
-    /**
-     * What the features in use for the person contribute to one of its own points (0427 §2: a broker's providers), in
-     * the order components are listed: each feature's own (`HostFeature.contributes`) and its person part's
-     * (`PersonPart.contributes`), never a workspace part's; each function guarded, as a workspace part's are. A feature is
-     * in use for the person where it is loaded here and so are the features it requires (0403 step 3b: a provider is off
-     * while its broker is). Throws if its manifest does not provide the point (`provides`).
-     * @since kuraa.host.person 1.0
-     */
-    contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
-    /**
-     * Be told when what is contributed to its points may have changed: once every person part has started (one made
-     * before another has none of that one's yet). Returns how to stop.
-     * @since kuraa.host.person 1.0
-     */
-    onContributions(fn: () => void): () => void;
-}
-/**
- * A feature's person part, as made (0298, step 1).
- * @since kuraa.host.person 1.0
- */
-interface PersonPart {
-    /**
-     * Its routes, served at `/api/features/<id>/<route>` on every host that manages its person. A workspace part's route
-     * that could be the same path, on the same method, is refused.
-     * @since kuraa.host.person 1.0
-     */
-    routes?: PartRoute[];
-    /**
-     * Services it provides for the person (0427 §2: a broker's one service), each by a name under its feature's id
-     * (`references.libraries`) that its manifest provides (0403): what any part of a feature whose manifest names it has
-     * from `ctx.service(name)`, its own feature's workspace part among them, while the part runs. A name not under its id
-     * is logged and left out. Given as offers (0468), `[offer(REFERENCE_LIBRARIES, libraries)]`; a map of names, as
-     * before 0468, is taken until host-kit's next planned major (0434 §2).
-     * @since kuraa.host.person 1.0
-     */
-    services?: readonly Offer[] | {
-        [name: string]: object;
-    };
-    /**
-     * What it brings to points, made for the person (0427 §2: a provider's contribution to its broker's point), sharing
-     * what the part holds (its credential, its cache): read by the features providing those points (`ctx.contributions`),
-     * from their person parts and their workspace parts alike. Its manifest names each point it contributes to (`uses`
-     * or `requires`, 0403), or it is not asked.
-     * @since kuraa.host.person 1.0
-     */
-    contributes?: Contribution[];
-    close?(): void | Promise<void>;
-}
-/** A feature's part for one workspace, as made (0417 §4): its routes, services, contributions, and how it closes. */
-interface WorkspacePart {
-    routes?: PartRoute[];
-    /**
-     * Services it provides to other features' parts for this workspace, each by a name under its feature's id
-     * (`library.cite`) that its manifest provides (0403): what a feature whose manifest names it has from
-     * `ctx.service(POINT)`, while both are on. Given as offers (0468), `[offer(POINT, service)]`; a map of names, as before
-     * 0468, is taken until host-kit's next planned major (0434 §2).
-     */
-    services?: readonly Offer[] | {
-        [name: string]: object;
-    };
-    /**
-     * What it brings to points, made for this workspace (0417 §5): the core's own (`contribute(COMPILE_FOLDER, …)`,
-     * `NEW_DOCUMENT`, `SEND_BACK`, `DRAFT_TEXT`, `RENDER_LINKS`, `OUTSIDE_LINKS`), sharing what the part keeps. Its
-     * manifest names each point it contributes to (`uses`, 0403), or it is not asked.
-     */
-    contributes?: Contribution[];
-    close?(): void | Promise<void>;
-}
+
 /**
  * The core's own points (0417 §5, 0418 §2): what the core asks of the features in use, each a point a feature
  * contributes to as to any other, its manifest naming it (`"uses": { "kuraa.compile-folder": "1.0" }`). A workspace
@@ -2034,7 +2010,7 @@ interface CompileFolder {
     compile(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
 }
 /** `kuraa.compile-folder` 1.x, a contribution point: a folder compiled (0126), by the one that fills the slot (`compileFolder`). */
-declare const COMPILE_FOLDER: ContributionPoint<CompileFolder>;
+declare const COMPILE_FOLDER: _kuraa_writer_feature_kit.ContributionPoint<CompileFolder>;
 /**
  * Header fields for a document as it is made here (0182: its `kuraa-document-id`), by its path and its text as it is to
  * be written: asked of every feature in use, in turn, for each new document made with a header (New file, an import,
@@ -2049,7 +2025,7 @@ interface NewDocument {
     } | null;
 }
 /** `kuraa.new-document` 1.x, a contribution point: fields for a new document's header, the first feature to give one having it. */
-declare const NEW_DOCUMENT: ContributionPoint<NewDocument>;
+declare const NEW_DOCUMENT: _kuraa_writer_feature_kit.ContributionPoint<NewDocument>;
 /**
  * A person's own file beside a document imported from another workspace (0415, step 3: their comments on the copy), as
  * it goes back to the document there: the text for their own file beside it there (null: none), or undefined to leave
@@ -2060,7 +2036,7 @@ interface SendBackTo {
     send(o: SendBack): string | null | undefined;
 }
 /** `kuraa.send-back` 1.x, a contribution point: what goes back to a document from its companion elsewhere (the slot, `sendBack`). */
-declare const SEND_BACK: ContributionPoint<SendBackTo>;
+declare const SEND_BACK: _kuraa_writer_feature_kit.ContributionPoint<SendBackTo>;
 /**
  * Files moved into the workspace from another of the person's (0393, 0798): told to each feature in use here once they
  * are committed here, with the paths they arrived at and the workspace they came from (its key, the same on all its
@@ -2078,7 +2054,7 @@ interface MovedIn {
     }): Promise<string | null> | string | null;
 }
 /** `kuraa.moved-in` 1.x, a contribution point: files moved into the workspace from another of the person's (0798). */
-declare const MOVED_IN: ContributionPoint<MovedIn>;
+declare const MOVED_IN: _kuraa_writer_feature_kit.ContributionPoint<MovedIn>;
 /**
  * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097, New
  * document, ＋), by its path, the file not made yet. Asked of the one that fills the slot (`draftText`) as its room
@@ -2090,7 +2066,7 @@ interface DraftText {
     text(path: string): Promise<string | null> | string | null;
 }
 /** `kuraa.draft-text` 1.x, a contribution point: the text a new draft begins with. */
-declare const DRAFT_TEXT: ContributionPoint<DraftText>;
+declare const DRAFT_TEXT: _kuraa_writer_feature_kit.ContributionPoint<DraftText>;
 /**
  * Links of its own in what is about to be rendered (0182: `doc:` links), resolved: each by its address as written, to
  * a section of the book (`#` and its anchor) or to its words alone, and the text an autolink reads as. Asked of the
@@ -2100,12 +2076,12 @@ interface RenderLinks {
     resolve(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
 }
 /** `kuraa.render-links` 1.x, a contribution point: links of its own in what is rendered, resolved (0182; the slot, `renderLinks`). */
-declare const RENDER_LINKS: ContributionPoint<RenderLinks>;
+declare const RENDER_LINKS: _kuraa_writer_feature_kit.ContributionPoint<RenderLinks>;
 /**
  * `kuraa.outside-links` 1.x, a contribution point: its documents linked to something outside the workspace (0191: a note in a reference library), for the banner above
  * a linked document (`OutsideLinks`). Asked of every feature in use.
  */
-declare const OUTSIDE_LINKS: ContributionPoint<OutsideLinks>;
+declare const OUTSIDE_LINKS: _kuraa_writer_feature_kit.ContributionPoint<OutsideLinks>;
 /**
  * Which file in a folder is the folder's own text (0147: a document with documents in it, as `chapter/index.md`), by
  * its name among `names` (what is directly in the folder); null for none. The core asks the one that fills the slot
@@ -2116,7 +2092,7 @@ interface FolderText {
     of(folder: string, names: readonly string[]): string | null;
 }
 /** `kuraa.folder-text` 1.x, a contribution point and provider contract, passed on by `kuraa.host` (`folderText()`): which file in a folder is its text (0147; the slot, `folderText`). */
-declare const FOLDER_TEXT: ContributionPoint<FolderText>;
+declare const FOLDER_TEXT: _kuraa_writer_feature_kit.ContributionPoint<FolderText>;
 /**
  * A line for an automatic commit that changed one of its files (its companions, or a file by one of its `names`): "2
  * marks added"; null to say nothing (the core says what changed). Asked of the feature whose file it is; quick, and
@@ -2130,7 +2106,75 @@ interface CommitLine {
     }): string | null;
 }
 /** `kuraa.commit-line` 1.x, a contribution point: a line for an automatic commit that changed one of its files. */
-declare const COMMIT_LINE: ContributionPoint<CommitLine>;
+declare const COMMIT_LINE: _kuraa_writer_feature_kit.ContributionPoint<CommitLine>;
+/** A feature's documents linked to something outside the workspace (`OUTSIDE_LINKS`, 0191). */
+interface OutsideLinks {
+    statuses(): Promise<OutsideLinkView[]>;
+    sync(): Promise<void>;
+    unlink(path: string, by: Person | null): Promise<boolean>;
+    /**
+     * A link kept in step by another computer (`elsewhere`), kept in step by this one instead: whether it was one of its
+     * own (false: not). Rejects, with words to show, where it cannot be (another person's link; the document and what
+     * it is linked to differ, so nothing tells which side changed). Without it, its links are not taken over from the
+     * banner.
+     */
+    takeOver?(path: string, by: Person | null): Promise<boolean>;
+}
+/** A person's own file beside an import, to go back to the document it was imported from (0415, step 3). */
+interface SendBack {
+    /** Whose file it is (their identity ID). */
+    person: string;
+    mine: string | null;
+    there: string | null;
+    from: string;
+    document: string;
+}
+/** A link, and how it stands, as the banner above its document shows it (0191). */
+interface OutsideLinkView {
+    path: string;
+    /** The header field naming what it is linked to. */
+    field: string;
+    /** Its source, as people know it: Zotero, reMarkable. */
+    source: string;
+    /**
+     * What it is linked to, in the feature's own words (0329): the banner's few (`Linked to Zotero`, `Linked to your
+     * reMarkable`), and in full on hovering (`A note in Zotero (My Library)`). How it is kept in step (both ways, or
+     * read only here) the core says after it.
+     */
+    label: string;
+    about: string;
+    /** Its name, shown beside the banner's words where it has no page of the feature's (`shownAt`): a notebook's, where known. */
+    name: string | null;
+    /** Kept in step both ways (a note), or from there only (a notebook: read only here). */
+    both: boolean;
+    /** Who linked it, and whether it is the person this host serves. */
+    by: {
+        name: string;
+        you: boolean;
+    } | null;
+    /** Whether this computer keeps it in step. */
+    keptHere: boolean;
+    /**
+     * in-step: the same both sides; not-sent: the document holds what the source cannot (why), or may not write;
+     * conflict: both changed the same part, to be resolved in the document; elsewhere: kept in step by another computer
+     * (the linker's, or another of theirs); gone: not in the source as it is reached here; problem: the last try failed
+     * (why); waiting: not yet tried; pinned: a copy as the source was at a time (`at`), never kept in step on its own,
+     * and nothing to unlink (0415: a document imported from another workspace; feature 4.19 on).
+     */
+    state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting' | 'pinned';
+    why?: string[];
+    at?: string;
+    /**
+     * Where it is, as a page of the feature's own (the Library's item a note is on), for the banner's link to it: the
+     * page's id, what it is shown with, and the link's words; none where it has no such page.
+     */
+    shownAt?: {
+        page: string;
+        arg: Json;
+        label: string;
+    };
+}
+
 /**
  * A kind of personal backup (0422, 0418's worked example): a place the core copies a workspace's history to and brings
  * it back from, for one person, at a git address. The core does the copying (each save pushed, fetched and merged every
@@ -2228,80 +2272,14 @@ interface BackupMakeContext {
     log(message: string): void;
 }
 /** `kuraa.backup-kinds` 1.x, a contribution point and provider contract, passed on by `kuraa.backups` (`now().kinds`): a kind of personal backup (0422), contributed from its feature's definition. */
-declare const BACKUPS: ContributionPoint<BackupKind>;
-/** A feature's documents linked to something outside the workspace (`OUTSIDE_LINKS`, 0191). */
-interface OutsideLinks {
-    statuses(): Promise<OutsideLinkView[]>;
-    sync(): Promise<void>;
-    unlink(path: string, by: Person | null): Promise<boolean>;
-    /**
-     * A link kept in step by another computer (`elsewhere`), kept in step by this one instead: whether it was one of its
-     * own (false: not). Rejects, with words to show, where it cannot be (another person's link; the document and what
-     * it is linked to differ, so nothing tells which side changed). Without it, its links are not taken over from the
-     * banner.
-     */
-    takeOver?(path: string, by: Person | null): Promise<boolean>;
-}
-/** A person's own file beside an import, to go back to the document it was imported from (0415, step 3). */
-interface SendBack {
-    /** Whose file it is (their identity ID). */
-    person: string;
-    mine: string | null;
-    there: string | null;
-    from: string;
-    document: string;
-}
-/** A link, and how it stands, as the banner above its document shows it (0191). */
-interface OutsideLinkView {
-    path: string;
-    /** The header field naming what it is linked to. */
-    field: string;
-    /** Its source, as people know it: Zotero, reMarkable. */
-    source: string;
-    /**
-     * What it is linked to, in the feature's own words (0329): the banner's few (`Linked to Zotero`, `Linked to your
-     * reMarkable`), and in full on hovering (`A note in Zotero (My Library)`). How it is kept in step (both ways, or
-     * read only here) the core says after it.
-     */
-    label: string;
-    about: string;
-    /** Its name, shown beside the banner's words where it has no page of the feature's (`shownAt`): a notebook's, where known. */
-    name: string | null;
-    /** Kept in step both ways (a note), or from there only (a notebook: read only here). */
-    both: boolean;
-    /** Who linked it, and whether it is the person this host serves. */
-    by: {
-        name: string;
-        you: boolean;
-    } | null;
-    /** Whether this computer keeps it in step. */
-    keptHere: boolean;
-    /**
-     * in-step: the same both sides; not-sent: the document holds what the source cannot (why), or may not write;
-     * conflict: both changed the same part, to be resolved in the document; elsewhere: kept in step by another computer
-     * (the linker's, or another of theirs); gone: not in the source as it is reached here; problem: the last try failed
-     * (why); waiting: not yet tried; pinned: a copy as the source was at a time (`at`), never kept in step on its own,
-     * and nothing to unlink (0415: a document imported from another workspace; feature 4.19 on).
-     */
-    state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting' | 'pinned';
-    why?: string[];
-    at?: string;
-    /**
-     * Where it is, as a page of the feature's own (the Library's item a note is on), for the banner's link to it: the
-     * page's id, what it is shown with, and the link's words; none where it has no such page.
-     */
-    shownAt?: {
-        page: string;
-        arg: Json;
-        label: string;
-    };
-}
+declare const BACKUPS: _kuraa_writer_feature_kit.ContributionPoint<BackupKind>;
+
 /**
  * `kuraa.linked-documents` 1.x, a service point: the core's `linked-documents` service (0191, 0196 step 10): the workspace's Markdown documents whose header names a
  * link of one of `fields` (each by its name now or before 0207, `kuraa-` before it or not): each one's path, the field,
  * what it names, and its header's fields; each header read again only when its file changes.
  */
-declare const LINKED_DOCUMENTS_SERVICE: ServicePoint<LinkedDocumentsService>;
+declare const LINKED_DOCUMENTS_SERVICE: _kuraa_writer_feature_kit.ServicePoint<LinkedDocumentsService>;
 /** The core's `linked-documents` service (LINKED_DOCUMENTS_SERVICE). */
 interface LinkedDocumentsService {
     find(fields: string[]): Promise<{
@@ -2317,7 +2295,7 @@ interface LinkedDocumentsService {
  * its text changes (its file's, or its room's where it is open), so that no component parses every document for
  * itself. Every document of a type with a title that this device holds, parsed by its own type.
  */
-declare const WORKSPACE_INDEX_SERVICE: ServicePoint<WorkspaceIndexService>;
+declare const WORKSPACE_INDEX_SERVICE: _kuraa_writer_feature_kit.ServicePoint<WorkspaceIndexService>;
 /** A document as the workspace's index has it (WorkspaceIndexService). */
 interface IndexedDocument {
     path: string;
@@ -2355,7 +2333,7 @@ interface WorkspaceIndexService {
  * tablet: the Devices feature), and the workspace as such a file says where it came from. A workspace part's alone: a
  * person part has none (null).
  */
-declare const RENDERED_SERVICE: ServicePoint<RenderedService>;
+declare const RENDERED_SERVICE: _kuraa_writer_feature_kit.ServicePoint<RenderedService>;
 /** Where a PDF Kuraa made says it came from, in its document information (`KuraaOrigin`, 0181). */
 interface PdfOrigin {
     /** The workspace, by its first commit: the same in every copy of it, shared or not. */
@@ -2397,7 +2375,7 @@ interface RenderedService {
  * reads and writes documents with), for a part that reads or writes text in that type without importing the format
  * (references-zotero's notes, as Pandoc Markdown). Given to every part, a person part's too.
  */
-declare const DOCUMENT_TYPES_SERVICE: ServicePoint<DocumentTypesService>;
+declare const DOCUMENT_TYPES_SERVICE: _kuraa_writer_feature_kit.ServicePoint<DocumentTypesService>;
 /** The core's service of document types on the host (DOCUMENT_TYPES_SERVICE). */
 interface DocumentTypesService {
     /** The document type by its id (`pandoc-markdown`): its `schema`, `parse` and `serialize`; null where this host has none such. */
@@ -2409,7 +2387,7 @@ interface DocumentTypesService {
  * host that is not its person's own (a server's, a server device's). Reading and writing go through the same checks as the
  * workspace's own host: its paths resolved within it, never through a link, what this device's person may change.
  */
-declare const WORKSPACES_SERVICE: ServicePoint<WorkspacesService>;
+declare const WORKSPACES_SERVICE: _kuraa_writer_feature_kit.ServicePoint<WorkspacesService>;
 /** A workspace on this device, as `kuraa.workspaces` lists it. */
 interface WorkspaceHere {
     /** Its id on this device's list: what the device's services open it by (`kuraa://open?workspace=…`). */
@@ -2487,11 +2465,43 @@ interface WorkspacesService {
     }): Promise<boolean>;
 }
 
+/** host-kit's points, by id. */
+declare const POINTS: Readonly<{
+    readonly 'kuraa.host': "6.4";
+    readonly 'kuraa.host.person': "1.0";
+    readonly 'kuraa.host.credentials': "1.1";
+    readonly 'kuraa.host.downloads': "1.1";
+    readonly 'kuraa.linked-documents': "1.0";
+    readonly 'kuraa.workspace-index': "1.0";
+    readonly 'kuraa.runs': "1.0";
+    readonly 'kuraa.rendered': "1.0";
+    readonly 'kuraa.document-types': "1.0";
+    readonly 'kuraa.workspaces': "1.0";
+    readonly 'kuraa.compile-folder': "1.0";
+    readonly 'kuraa.new-document': "1.0";
+    readonly 'kuraa.send-back': "1.0";
+    readonly 'kuraa.moved-in': "1.0";
+    readonly 'kuraa.draft-text': "1.0";
+    readonly 'kuraa.render-links': "1.0";
+    readonly 'kuraa.outside-links': "1.0";
+    readonly 'kuraa.folder-text': "1.0";
+    readonly 'kuraa.commit-line': "1.0";
+    readonly 'kuraa.backup-kinds': "1.2";
+    readonly 'kuraa.notices': "1.0";
+}>;
 /**
- * A feature's host part (0417 §4), its type checked: it stamps nothing (0403), the manifest says its version. Where it
- * declares a `settings` schema, its parts' settings are typed from it.
+ * The older majors of host-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
+ * through its translations (src/translate/). A point's new major keeps its old declarations beside the new
+ * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
+ * `kuraa.host` 5.0: the context before its person part, credentials and downloads left it (0434 §5), the shape v0.24.0
+ * shipped.
  */
-declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
+declare const SERVED: Readonly<{
+    readonly 'kuraa.host': readonly ["5.0"];
+}>;
+
+/** Every step of host-kit's translations: `kuraa.host` 5 → 6 (0434 §5, its person part, credentials and downloads split out). */
+declare const TRANSLATIONS: readonly AnyTranslation[];
 
 export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
 export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

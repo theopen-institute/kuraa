@@ -10,9 +10,12 @@ import { filesFolderOf } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
 import { renameOver, unportablePath } from './files.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { movedTrailer } from './merging.js';
 import { followOrders, orderFileOf, ordersAfterDelete, ordersAfterRename, readOrders } from './order.js';
+
+/** What renaming and deleting need of the host (0792 R1: its port). */
+export type MovesHost = Pick<HostPorts, 'branchName' | 'carrySpaces' | 'checkTitle' | 'commitIntoSpace' | 'commitPaths' | 'deleted' | 'dropRoom' | 'dropRoomsUnder' | 'features' | 'git' | 'listFiles' | 'log' | 'peers' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'setTitle' | 'spaces' | 'typeFor' | 'workspaceFiles'>;
 
 /** Whether something is at a path, a link (even one pointing nowhere) included. */
 export function lexists(abs: string): boolean {
@@ -60,7 +63,7 @@ function sameFile(a: string, b: string): boolean {
  * commit; `to` the same as `from`, only the title. Relative paths, as the host has them. Throws an `HttpError` saying
  * why where it cannot be (nothing there, something at `to`, not portable, a folder into itself, permissions).
  */
-export async function renameFile(host: Host, from: string, to: string, o: { title?: string; message?: string; by?: PresenceUser[] } = {}): Promise<{ commit: string | null; left: string[] }> {
+export async function renameFile(host: MovesHost, from: string, to: string, o: { title?: string; message?: string; by?: PresenceUser[] } = {}): Promise<{ commit: string | null; left: string[] }> {
   const title = o.title;
   // A link is renamed itself (never what it points to).
   const absFrom = host.resolvePath(from, { link: 'self' });
@@ -145,7 +148,7 @@ export async function renameFile(host: Host, from: string, to: string, o: { titl
  * the undo, and the order following (0093). One commit (`message` where given; credited to `by`). Its commit and the
  * undo's id. Throws an `HttpError` where nothing is there.
  */
-export async function deleteFile(host: Host, path: string, o: { message?: string; by?: PresenceUser[] } = {}): Promise<{ commit: string | null; undo: string | null }> {
+export async function deleteFile(host: MovesHost, path: string, o: { message?: string; by?: PresenceUser[] } = {}): Promise<{ commit: string | null; undo: string | null }> {
   // A link is deleted itself (never what it points to).
   const abs = host.resolvePath(path, { link: 'self' });
   if (!lexists(abs)) throw new HttpError(404, 'No such file');
@@ -216,7 +219,7 @@ export async function deleteFile(host: Host, path: string, o: { message?: string
  * where its folder's readers say (0069), as a file made there is; the rest the workspace's own. Its last commit. Call
  * inside serial(), the clashes looked at first (DeletedFiles.clashes).
  */
-export async function commitRestored(host: Host, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }): Promise<string | null> {
+export async function commitRestored(host: MovesHost, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }): Promise<string | null> {
   const paths = await host.deleted.putBack(undo);
   const message = `Restore ${held.path}`;
   const bySpace = new Map<string, string[]>();

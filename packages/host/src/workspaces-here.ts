@@ -12,8 +12,11 @@ import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { HttpError, NotAllowed } from './errors.js';
 import { utf8OrNull } from './feature-disk.js';
 import { editablePath, featurePath } from './feature-paths.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { workspaceKeys } from './imports.js';
+
+/** A workspace open here, as the others reach it: by every port of its host (0792 R1), to read, import and move across. */
+export type HereHost = HostPorts;
 
 /** The most of a document read for its words, as the workspace's index reads it: a larger one has none (''). */
 const MOST_READ = 4 * 1024 * 1024;
@@ -23,7 +26,7 @@ export interface WorkspacesHerePort {
   /** The list, in its order. One a server marked removed is not on it. */
   entries(): readonly { id: string; name: string; removedAt?: string }[];
   /** An open workspace's host. */
-  host(id: string): Host | undefined;
+  host(id: string): HereHost | undefined;
   /** Still opening. */
   opening(id: string): boolean;
   log(message: string): void;
@@ -32,7 +35,7 @@ export interface WorkspacesHerePort {
 /** A workspace of the list, open here: its id, its host and its name. */
 export interface OpenWorkspace {
   id: string;
-  host: Host;
+  host: HereHost;
   name: string;
 }
 

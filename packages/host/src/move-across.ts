@@ -15,8 +15,11 @@ import { ownerOf } from '@kuraa-writer/feature-kit';
 import { filesFolderOf, isAppPath } from '@kuraa-writer/kernel';
 import { HttpError } from './errors.js';
 import { workspaceKey } from './imports.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { followOrders, ordersAfterDelete } from './order.js';
+
+/** What a move across workspaces needs of each host (0792 R1: its port). */
+type AcrossHost = Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'createFiles' | 'dropRoom' | 'dropRoomsUnder' | 'features' | 'git' | 'listFiles' | 'log' | 'peers' | 'readPathBytes' | 'relPath' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'workspaceFiles'>;
 
 /** The most a move carries at once, in bytes: it is read whole before it is written. */
 export const MAX_MOVE_BYTES = 512 * 1024 * 1024;
@@ -69,19 +72,19 @@ interface Planned {
 }
 
 /** Whether this person may take a file out of a workspace. */
-const mayTakeFrom = (from: Host) => async (p: string) => !from.peers || (await from.peers.access(p)).canWrite;
+const mayTakeFrom = (from: AcrossHost) => async (p: string) => !from.peers || (await from.peers.access(p)).canWrite;
 
 /**
  * Move `path` (a file, or a folder with everything in it) from the workspace `from` into `folder` ('' the top) of the
  * workspace `to`. `names` are the two workspaces' names, for the commits.
  */
-export async function moveAcross(from: Host, path: string, to: Host, folder: string, names: { from: string; to: string }): Promise<MovedAcross> {
+export async function moveAcross(from: AcrossHost, path: string, to: AcrossHost, folder: string, names: { from: string; to: string }): Promise<MovedAcross> {
   const { landed, ...moved } = await carry(from, to, await plan(from, path, to, folder, names), names);
   return { ...moved, notes: await toldOfArrival(from, to, landed, names) };
 }
 
 /** The workspace moved into told what arrived, and from where (0798): what its components say they did. */
-async function toldOfArrival(from: Host, to: Host, landed: string[], names: { from: string; to: string }): Promise<string[]> {
+async function toldOfArrival(from: AcrossHost, to: AcrossHost, landed: string[], names: { from: string; to: string }): Promise<string[]> {
   if (!landed.length) return [];
   const key = await workspaceKey(from).catch(() => null);
   return key ? to.features.movedIn(landed, { workspace: key, name: names.from }) : [];
@@ -101,7 +104,7 @@ export interface MovedAllAcross {
  * refused moves none; then each moved as one is, in turn. What is in a folder moved, or kept beside a document moved,
  * goes with it, and is not moved again.
  */
-export async function moveAllAcross(from: Host, paths: string[], to: Host, folder: string, names: { from: string; to: string }): Promise<MovedAllAcross> {
+export async function moveAllAcross(from: AcrossHost, paths: string[], to: AcrossHost, folder: string, names: { from: string; to: string }): Promise<MovedAllAcross> {
   const rels = [...new Set(paths.map((p) => p.replace(/\/+$/, '')).filter(Boolean))];
   const within = (p: string, r: string) => p.startsWith(`${r}/`);
   const outer = rels.filter((p) => !rels.some((r) => r !== p && within(p, r)));
@@ -130,7 +133,7 @@ export async function moveAllAcross(from: Host, paths: string[], to: Host, folde
 }
 
 /** A move of `path` into `folder` ('' the top) of `to`, checked: refused (HttpError) where it cannot be done. */
-async function plan(from: Host, path: string, to: Host, folder: string, names: { from: string; to: string }): Promise<Planned> {
+async function plan(from: AcrossHost, path: string, to: AcrossHost, folder: string, names: { from: string; to: string }): Promise<Planned> {
   const rel = from.relPath(path.replace(/\/+$/, ''), { link: 'self' });
   const into = folder.replace(/\/+$/, '');
   if (!rel || isAppPath(rel)) throw new HttpError(400, 'That is not a file or folder of the workspace’s to move');
@@ -172,7 +175,7 @@ async function plan(from: Host, path: string, to: Host, folder: string, names: {
 type Carried = Omit<MovedAcross, 'notes'> & { landed: string[] };
 
 /** A move checked (`plan`) done: there first, then out of here. */
-async function carry(from: Host, to: Host, planned: Planned, names: { from: string; to: string }): Promise<Carried> {
+async function carry(from: AcrossHost, to: AcrossHost, planned: Planned, names: { from: string; to: string }): Promise<Carried> {
   const { rel, abs, isFolder, dest, own, paths, carried, target } = planned;
   const mayTake = mayTakeFrom(from);
 

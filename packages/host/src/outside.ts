@@ -10,7 +10,7 @@ import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { describeEdit, oneLine } from './messages.js';
 import { fileSeen, leads, type RoomRecord, type RoomTable } from './room-records.js';
 import { watchTree, type TreeWatcher } from './watch.js';
@@ -37,7 +37,7 @@ export interface OutsidePort {
 
 /** Changes made outside the app, taken in. */
 export class OutsideChanges {
-  constructor(private readonly host: Pick<Host, 'log' | 'dir' | 'git' | 'features' | 'filesChanged' | 'heardOnDisk' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths' | 'commitSoon'>, private readonly port: OutsidePort) {}
+  constructor(private readonly host: Pick<HostPorts, 'log' | 'dir' | 'git' | 'features' | 'filesChanged' | 'heardOnDisk' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths' | 'commitSoon'>, private readonly port: OutsidePort) {}
 
   /** The folder's watcher, while it watches (watch.ts). */
   watcher: TreeWatcher | null = null;

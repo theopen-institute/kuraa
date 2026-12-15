@@ -6,10 +6,12 @@
 // Each member added within a major is marked `@since` with its point, which kuraa-component check reads (0403, step 6):
 // `@since page 5.1`, `@since platform.notify 1.1`, `@since kuraa.theme 1.7`. A point's .0 members carry none.
 //
-// Plain data: no Node, no DOM, nothing imported, so that every module of every kit may read it.
+// Plain data: no Node, no DOM, nothing imported but the kernel's version of a point, so that every module of every kit
+// may read it.
 
-/** A point's version, as people and manifests write it: '4.15'. */
-export type PointVersion = `${number}.${number}`;
+// A point's version, and it as numbers: the kernel's, one for every kit (0792 R7).
+import { versionParts, type PointVersion } from '@kuraa-writer/kernel/points';
+export { versionParts, type PointVersion };
 
 /**
  * Whether an offer of a point serves one asked for (0403): the same major, a minor no older. One asked for that is not
@@ -20,11 +22,4 @@ export function serves(offered: PointVersion, asked: string): boolean {
   if (!at) return false;
   const o = versionParts(offered);
   return Number(at[1]) === o.major && Number(at[2]) <= o.minor;
-}
-
-/** A point's version as numbers: '4.15' → { major: 4, minor: 15 }. */
-export function versionParts(version: PointVersion): { major: number; minor: number } {
-  const at = /^(\d+)\.(\d+)$/.exec(version);
-  if (!at) throw new Error(`"${version}" is not a point's version (major.minor)`);
-  return { major: Number(at[1]), minor: Number(at[2]) };
 }

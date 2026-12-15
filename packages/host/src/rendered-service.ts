@@ -3,17 +3,20 @@
 // 0181). Rendering is the core's, so these are, whoever sends (the Devices feature, since 0427 §4 the broker of devices).
 import type { RenderedService } from '@kuraa-writer/host-kit';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { HttpError } from './errors.js';
 import { bookName } from './renders.js';
 
+/** What the service needs of the host (0792 R1: its port). */
+type RenderedHost = Pick<HostPorts, 'dir' | 'git' | 'name' | 'relPath' | 'renders' | 'typeFor'>;
+
 /** The workspace's first commit: what names it in every copy (shared or not); null before anything is committed. */
-export async function workspaceOrigin(host: Host): Promise<string | null> {
+export async function workspaceOrigin(host: RenderedHost): Promise<string | null> {
   return (await host.git.roots()).at(-1) ?? null;
 }
 
 /** A document's title (its header's, as its type reads it), else its file's name; a folder compiled, by its name. */
-export async function titleOf(host: Host, path: string): Promise<string> {
+export async function titleOf(host: RenderedHost, path: string): Promise<string> {
   if (path.endsWith('/')) return path === '/' ? host.name : bookName(path);
   const file = path.split('/').pop() ?? path;
   try {
@@ -24,14 +27,14 @@ export async function titleOf(host: Host, path: string): Promise<string> {
 }
 
 /** A document's path, or a folder's to compile (ending in `/`, the top level `/`), as the workspace has it. */
-export function renderedPathOf(host: Host, v: string): string {
+export function renderedPathOf(host: RenderedHost, v: string): string {
   if (v === '/') return '/';
   if (v.endsWith('/')) return `${host.relPath(v.replace(/\/+$/, ''))}/`;
   return host.relPath(v);
 }
 
 /** The service, for one host's workspace: given on every host (Host.coreServices), as rendering is. */
-export function renderedService(host: Host): RenderedService {
+export function renderedService(host: RenderedHost): RenderedService {
   return {
     pdf: async (asked) => {
       const path = renderedPathOf(host, asked);

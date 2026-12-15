@@ -1,10 +1,11 @@
 // The points prosemirror-kit describes (0434 §6), each at its version, `major.minor`: the one place a version of them
 // is written, and where it goes up. Each member added within a major is marked `@since kuraa.prosemirror 1.n`.
 //
-// Plain data, and nothing imported: so that every module of the kit may read it.
+// Plain data, and nothing imported but a point's version: so that every module of the kit may read it.
 
-/** A point's version, as people and manifests write it: '1.0'. */
-export type PointVersion = `${number}.${number}`;
+// A point's version: the kernel's, one for every kit (0792 R7), as format-kit gives it.
+import type { PointVersion } from '@kuraa-writer/format-kit';
+export type { PointVersion };
 
 /** prosemirror-kit's points, by id. */
 export const POINTS = Object.freeze({

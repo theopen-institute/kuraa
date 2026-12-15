@@ -16,7 +16,7 @@ import { FEATURE_ID, SAVE_CHOICES, isDeviceSlot, slotChoicesOf, type FeatureCate
 import { z } from 'zod';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
-import type { HostTimings } from './host.js';
+import type { HostTimings } from './host-ports.js';
 import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './runner.js';
 import { DEVICE_NAME_MAX } from './peers/config.js';
 import { isHexKey } from './peers/shapes.js';

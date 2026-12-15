@@ -17,7 +17,7 @@ import type { EditorView } from '@kuraa-writer/prosemirror-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import { contributionPoint, type ContributionPoint } from '@kuraa-writer/feature-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
-import type { ConnectionInfo, DocumentHeader, DocumentVersion, FeatureState, SearchField, WorkspaceMenuItem } from './index.js';
+import type { ConnectionInfo, OpenDocumentFields, DocumentVersion, FeatureState, SearchField, WorkspaceMenuItem } from './index.js';
 import type { OpenDocument } from './shell.js';
 import type { WindowClosing, WindowMenuItem } from './window.js';
 
@@ -129,7 +129,7 @@ export interface SurfaceDocument {
   /** Its state for the surface's feature, while it is open. */
   state(): FeatureState | null;
   /** Its header (front matter), where its format has one and it is open and ready; changing it is an edit as any other. */
-  header(): DocumentHeader | null;
+  header(): OpenDocumentFields | null;
   /** When it was last written to its file, and how many edits made here have not reached the host yet. */
   sync(): { path: string; writtenAt: string | null; unsynced: number } | null;
   /** Be told when it changes: another is opened, it is edited, its state changes, a version is shown. Returns how to stop. */

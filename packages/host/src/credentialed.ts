@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import type { CredentialDeclaration } from '@kuraa-writer/host-kit';
 import type { FeatureCredential } from '@kuraa-writer/host-kit';
 import { plainKeeper, type CredentialKeeper, type KeptCredential } from './credentials.js';
-import type { Host, HostOptions } from './host.js';
+import type { HostPorts, PortOptions } from './host-ports.js';
 import type { PersonKeys } from './peers/person.js';
 import type { HostFeatures } from './features.js';
 import { checkedFetch } from './network.js';
@@ -68,7 +68,7 @@ export function serverDeviceKeeper(dir: string): CredentialKeeper {
  * own host), every one; in a server device, its backups' tokens (0382) and the features' credentials that say `serverDevice: true` (0385,
  * 0427 §5: a tablet's pairing), where it keeps them. Elsewhere none: nobody uses its owner's key.
  */
-export const keepsHere = (host: Host, a: Asker): boolean =>
+export const keepsHere = (host: CredentialedHost, a: Asker): boolean =>
   !!host.options.managePerson || (!!host.options.deviceBackups && a.kind === 'backups') || (!!host.options.deviceCredentials && serverDeviceKept(a));
 
 /** A feature's credential that a server device may keep (0427 §5: `serverDevice: true`). */
@@ -77,7 +77,7 @@ const serverDeviceKept = (a: Asker): boolean => a.kind === 'features' && (a.decl
 /** What the credentials asked for are read from: a workspace's host, or your identity's routes on a hub (PersonHere). */
 export interface AskerHost {
   readonly features?: HostFeatures;
-  readonly options: Pick<HostOptions, 'managePerson' | 'deviceBackups' | 'deviceCredentials'>;
+  readonly options: Pick<PortOptions, 'managePerson' | 'deviceBackups' | 'deviceCredentials'>;
   /** Whose: their keys, beside which their credentials are kept. */
   readonly keys: PersonKeys;
 }
@@ -134,7 +134,7 @@ export function askers(host: AskerHost): Asker[] {
 export const nameOf = (a: Asker, site?: string): string => `${a.folder}/${a.declared.perSite ? site ?? '' : a.id}`;
 
 /** A credential by its name; null where no component here asks for one by it. */
-export function named(host: Host, name: string): Named | null {
+export function named(host: CredentialedHost, name: string): Named | null {
   const at = name.indexOf('/');
   if (at < 0) return null;
   const [folder, id] = [name.slice(0, at), name.slice(at + 1)];
@@ -146,7 +146,7 @@ export function named(host: Host, name: string): Named | null {
 }
 
 /** Every credential that is kept here or that `sealed` names, by its name: one for each component, and each site kept. */
-export async function everyNamed(host: Host, sealed: string[] = []): Promise<Named[]> {
+export async function everyNamed(host: CredentialedHost, sealed: string[] = []): Promise<Named[]> {
   const out: Named[] = [];
   for (const a of askers(host)) {
     if (!a.declared.perSite) {
@@ -166,7 +166,7 @@ export const keptOf = (n: Named): Promise<KeptCredential | null> => n.asker.keep
 export const keptSurely = (n: Named): Promise<KeptCredential | null> => n.asker.keeper.readSure(n.id);
 
 /** Every credential kept here read once (0391, step 4): one still in its file is moved into the system's key store. */
-export async function readEveryKept(host: Host): Promise<void> {
+export async function readEveryKept(host: CredentialedHost): Promise<void> {
   for (const n of await everyNamed(host)) await keptOf(n).catch(() => null);
 }
 
@@ -174,11 +174,14 @@ export async function readEveryKept(host: Host): Promise<void> {
 export { SITE, shownSite, siteOf } from './sites.js';
 import { SITE, shownSite, siteOf } from './sites.js';
 
+/** What the credentials asked for here need of the host (0792 R1: its port). */
+type CredentialedHost = Pick<HostPorts, 'features' | 'keys' | 'log' | 'options'>;
+
 /** What a credential is called where it is shown: its component's name, and for one by site, the site. */
 export const labelOf = (n: Named): string => (n.asker.declared.perSite ? `${n.asker.label}: ${shownSite(n.id)}` : n.asker.label);
 
 /** The credential a personal backup signs in to an address's site with (0285, 0422): as kept for that site, whichever kind, or null. */
-export async function siteSignIn(host: Host, url: string): Promise<{ username: string; password: string } | null> {
+export async function siteSignIn(host: CredentialedHost, url: string): Promise<{ username: string; password: string } | null> {
   const a = askers(host).find((x) => x.kind === 'backups' && x.declared.perSite);
   const site = siteOf(url);
   const kept = a && site ? await a.keeper.read(site) : null;
@@ -219,7 +222,7 @@ export function credentialChanged(name: string): void {
  * is; null where nothing is, or this host keeps none of its person's (a server, a server device), or the feature declares none of
  * that name (its part is refused that before: componentBase).
  */
-export async function featureCredential(host: Host, feature: string, name: string): Promise<{ secret: string; account: { name: string } } | null> {
+export async function featureCredential(host: CredentialedHost, feature: string, name: string): Promise<{ secret: string; account: { name: string } } | null> {
   const a = askers(host).find((x) => x.kind === 'features' && x.folder === featureFolder(feature) && x.id === name);
   if (!a || !keepsHere(host, a)) return null;
   const kept = await a.keeper.read(name);

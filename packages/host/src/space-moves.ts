@@ -8,7 +8,7 @@ import { needed, withTrailers } from './committer.js';
 import { HttpError } from './errors.js';
 import { present, readNoFollow, TREE_READ_MOST, writeAtomic } from './files.js';
 import { blobId } from './git.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { DATA } from './peers/data.js';
 import { besideName, movedTrailer, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
@@ -29,7 +29,7 @@ export interface SpaceMovesPort {
 
 /** Spaces' files moved, carried and brought in. */
 export class SpaceMoves {
-  constructor(private readonly host: Pick<Host, 'git' | 'spaces' | 'peers' | 'features' | 'gate' | 'resolvePath' | 'branchName' | 'requireWritable' | 'commitAll' | 'checkAll' | 'refsChanged' | 'filesChanged' | 'log' | 'serial' | 'merge' | 'typeFor' | 'filesOfDocument' | 'commitPaths' | 'commitIntoSpace' | 'flushNow' | 'commitNow'>, private readonly port: SpaceMovesPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'git' | 'spaces' | 'peers' | 'features' | 'gate' | 'resolvePath' | 'branchName' | 'requireWritable' | 'commitAll' | 'checkAll' | 'refsChanged' | 'filesChanged' | 'log' | 'serial' | 'merge' | 'typeFor' | 'filesOfDocument' | 'commitPaths' | 'commitIntoSpace' | 'flushNow' | 'commitNow'>, private readonly port: SpaceMovesPort) {}
 
   /**
    * Bring another device's history of a space in (0066): onto this device's

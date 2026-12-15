@@ -275,7 +275,7 @@ export default tseslint.config(
   },
   {
     files: ['packages/{theme,language}-kit/src/**'],
-    rules: merge(restrict(['vue', 'node:*', '@codemirror/*', 'prosemirror-*'], 'A pack’s kit is plain data and its checks.'), restrictRegex('^@kuraa-writer/', 'A theme’s or a language pack’s kit depends on no other kit (0434): its author installs it alone.'), noYjs),
+    rules: merge(restrict(['vue', 'node:*', '@codemirror/*', 'prosemirror-*'], 'A pack’s kit is plain data and its checks.'), restrictRegex('^@kuraa-writer/(?!kernel/points$)', 'A theme’s or a language pack’s kit depends on no other kit (0434): its author installs it alone. Of the kernel, built in, it takes a point’s version alone (0792 R7).'), noYjs),
   },
   {
     // A feature's client half (and what it draws, its .vue files) runs in the browser.

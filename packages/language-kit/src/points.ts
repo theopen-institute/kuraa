@@ -2,10 +2,12 @@
 // `major.minor`: the one place a version of them is written, and where it goes up. Each member added within a major
 // is marked `@since kuraa.language 1.n`.
 //
-// Plain data, and nothing imported: a translator depends on this kit alone, not on feature-kit (0434 §1).
+// Plain data, and nothing imported but the kernel's version of a point (built in): a translator depends on this kit alone,
+// not on feature-kit (0434 §1).
 
-/** A point's version, as people and manifests write it: '1.0'. */
-export type PointVersion = `${number}.${number}`;
+// A point's version, and it as numbers: the kernel's, one for every kit (0792 R7).
+import { versionParts, type PointVersion } from '@kuraa-writer/kernel/points';
+export { versionParts, type PointVersion };
 
 /** language-kit's points, by id. */
 export const POINTS = Object.freeze({
@@ -19,10 +21,3 @@ export const POINTS = Object.freeze({
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
  */
 export const SERVED = Object.freeze({} as const satisfies { readonly [id: string]: readonly PointVersion[] });
-
-/** A point's version as numbers: '1.0' → { major: 1, minor: 0 }. */
-export function versionParts(version: PointVersion): { major: number; minor: number } {
-  const at = /^(\d+)\.(\d+)$/.exec(version);
-  if (!at) throw new Error(`"${version}" is not a point's version (major.minor)`);
-  return { major: Number(at[1]), minor: Number(at[2]) };
-}

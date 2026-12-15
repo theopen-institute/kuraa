@@ -70,7 +70,7 @@ export interface TransferContext {
 
 /** What past versions need of the sealed pack logs (0756, step 8; sealedPacks.ts). */
 export interface SealedVersions {
-  /** Whether this device carries others' logs: a server of a sealed workspace, or a person's device of full history. */
+  /** Whether this device carries others' logs: any device of a sealed workspace, a server's or a person's (0829). */
   carries(): boolean;
   /** Whether a server carries (step 4), asked first. */
   isCarrier(device: string): boolean;

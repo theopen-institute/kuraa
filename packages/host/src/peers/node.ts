@@ -45,6 +45,7 @@ import { NodeHistory } from './nodeHistory.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import type { SealedPacks } from './sealedPacks.js';
 import type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
+import type { WholeCopies } from './letGo.js';
 export type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
@@ -648,6 +649,11 @@ export class PeerNode {
   async becomeMember(o: MemberOptions, events: NodeEvents): Promise<void> {
     // A copy (0376) goes on making no base until it holds what the device it came from holds (mayMakeBase).
     if (this.o.copying) this.membership.awaitRecordsOf([...this.links.values()].filter((l) => l.accepted && !l.closed).map((l) => l.key));
+    // Copied, or joined, from a carrier of a sealed workspace alone: none of its history here yet, which comes from the
+    // sealed packs (0757); what this device passes on of its person's revocations waits for it (0830, awaitHistory).
+    if ((this.o.copying || this.o.joining) && (await this.identity.policy()).sealed && !(await branchTips(this.o.git)).length) {
+      this.membership.awaitHistory(() => void this.historyCame().catch((e: Error) => this.logUnlessClosing(e)));
+    }
     Object.assign(this.o, o, { joining: false, copying: false, ticket: undefined });
     this.events = events;
     await this.membership.self.syncPerson();
@@ -662,6 +668,20 @@ export class PeerNode {
     this.transport.reaching.tellPresence();
     await this.retopic();
     this.lookAgain();
+  }
+
+  /** A branch brought in (bringing.ts): a copy waiting for its history (awaitHistory) has some of it. */
+  historyBrought(): void {
+    this.membership.historyBrought();
+  }
+
+  /**
+   * The wait for a copy's history over (awaitHistory): it holds the workspace now, and says what it held back, its
+   * revocations with the commits it has (0830).
+   */
+  async historyCame(): Promise<void> {
+    if (!this.membership.historyCame() || this.closing) return;
+    if (await this.membership.self.syncPerson()) await this.membersChanged();
   }
 
   /** The commits this device's branches, and the spaces it holds, are at: a cutoff's heads (0066). */
@@ -893,6 +913,11 @@ export class PeerNode {
   /** Let a paired device fetch (transfer.ts, serveGit): on its link, and as the tests ask for it. */
   private serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
     this.history.serveGit(link, service, protocol, stream);
+  }
+
+  /** The devices keeping whole copies of the history this one can reach now (0756), to mend its own from (0826); null where none. */
+  wholeCopySource(): WholeCopies | null {
+    return this.history.transfer.versionSource();
   }
 
   /** The most one fetch brings from now on (0121: a server's node, its first copy made, back to the usual). */

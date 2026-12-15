@@ -45,6 +45,7 @@ import { writingRoutes } from './writing.js';
 import { openFileRoutes } from './open-files.js';
 import { FormatServices } from './format-services.js';
 import type { IncomingDeletions } from './incoming-deletions.js';
+import type { HistoryChecked } from './history-check.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile, type ComponentClient } from './component-packages.js';
 import { COMPONENT_FILE, DOWNLOAD_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
@@ -87,6 +88,8 @@ export interface HostServed {
   /** Many files deleted on other devices, put away here, told to the person once (0822). */
   readonly deletedElsewhere: Pick<IncomingDeletions, 'notices' | 'dismiss'>;
   putBackDeletedElsewhere(id: string): Promise<string[]>;
+  /** This device's history as last checked (0826). */
+  historyChecked(): Promise<HistoryChecked | null>;
   peersForInvites(): Promise<Peers>;
 }
 
@@ -246,6 +249,8 @@ const workspaceRoutes: Route[] = [
   // Many files deleted on other devices, put away here (0822): told once, then seen.
   route('GET', '/api/deleted-elsewhere', async ({ host, res }) => send(res, 200, { notices: host.deletedElsewhere.notices() })),
   // Put back for everyone, by whoever could have deleted them (0824).
+  // This device's history as last checked, and what could not be mended (0826).
+  route('GET', '/api/history-check', async ({ host, res }) => send(res, 200, { checked: await host.historyChecked() })),
   route('POST', '/api/deleted-elsewhere/put-back', async ({ host, req, res }) => {
     const { id } = await readChecked(req, body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
     send(res, 200, { back: await host.putBackDeletedElsewhere(id) });

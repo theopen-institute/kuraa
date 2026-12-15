@@ -47,11 +47,11 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 171 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 16 records
-- [Sync, history and backups](#sync-history-and-backups): 115 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 124 records, 7 replaced
+- [Sync, history and backups](#sync-history-and-backups): 117 records, 1 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 126 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 51 records, 4 replaced
 - [Components and the core](#components-and-the-core): 62 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 46 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 47 records
 - [How Kuraa is made](#how-kuraa-is-made): 50 records
 - [Open](#open): 43 records proposed, decided or in progress
 
@@ -583,7 +583,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0744](0744-a-workspaces-health-in-settings-workspace.md) | A workspace's health in Settings › Workspace | done; changed by [0771](0771-one-whole-copy-not-warned-of.md) |
 | [0745](0745-what-kuraa-writes-by-itself.md) | What Kuraa writes by itself, held to one set of rules | done |
 | [0751](0751-a-device-that-settles-writes-once.md) | A device that settles writes once, not each time it opens | done |
-| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md) |
+| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md) |
 | [0763](0763-settings-says-your-other-devices-only-with-one-to-copy.md) | Settings says your other devices' workspaces only with one to copy | done |
 | [0769](0769-packs-that-leave-past-versions-out.md) | Packs that leave past versions out | done; changed by [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md) |
 | [0771](0771-one-whole-copy-not-warned-of.md) | One whole copy not warned of | done; changed by [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md) |
@@ -592,8 +592,8 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0788](0788-a-workspace-from-a-repository.md) | A workspace from a repository | done |
 | [0789](0789-one-of-your-workspaces-from-its-server.md) | One of your workspaces from its server | done |
 | [0800](0800-a-move-made-in-the-file-browser.md) | A move made in the file browser is a move: what is kept beside a document goes with it | done |
-| [0803](0803-past-versions-fetched-when-opened-experimental.md) | Past versions fetched when opened, experimental | done; changed by [0815](0815-partial-clones-list-kept-whole.md) |
-| [0804](0804-git-audited.md) | Git, audited | done; changed by [0814](0814-narrower-losses-closed.md), [0825](0825-libgit2-1-9-7.md) |
+| [0803](0803-past-versions-fetched-when-opened-experimental.md) | Past versions fetched when opened, experimental | done; changed by [0815](0815-partial-clones-list-kept-whole.md), [0829](0829-carrying-apart-from-past-versions.md) |
+| [0804](0804-git-audited.md) | Git, audited | done; changed by [0814](0814-narrower-losses-closed.md), [0825](0825-libgit2-1-9-7.md), [0826](0826-history-checked-and-mended.md) |
 | [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) | Edits in a room signed by their device; what a node's links hold, together and while joining | done |
 | [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md) |
 | [0814](0814-narrower-losses-closed.md) | Narrower losses closed | done; changed by [0822](0822-deletions-from-other-devices-put-away.md) |
@@ -605,6 +605,8 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0823](0823-what-is-kept-found-again.md) | What is kept found again: edits for a file gone, notes deleted elsewhere, a component's own choices | done |
 | [0824](0824-put-back-for-everyone.md) | Put back for everyone, and the bars tried in a browser | done |
 | [0825](0825-libgit2-1-9-7.md) | libgit2 1.9.7, its security fixes | done |
+| [0826](0826-history-checked-and-mended.md) | This device's history checked, and mended from whole copies | done |
+| [0829](0829-carrying-apart-from-past-versions.md) | Carrying apart from past versions | done |
 
 ## Identity, keys and permissions
 
@@ -634,8 +636,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0068](0068-people-and-their-computers.md) | People, with their computers; one's own removed by oneself | done; changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0111](0111-people-first.md) |
 | [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done |
 | [0070](0070-an-owner.md) | An owner, above the admins | done |
-| [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md) |
-| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | done; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md), [0769](0769-packs-that-leave-past-versions-out.md), [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0778](0778-every-workspace-sealed-without-asking.md) |
+| [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md), [0830](0830-your-servers-carry-your-settings-sealed.md) |
+| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | done; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md), [0769](0769-packs-that-leave-past-versions-out.md), [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0778](0778-every-workspace-sealed-without-asking.md), [0829](0829-carrying-apart-from-past-versions.md) |
 | [0078](0078-restrictive-wins.md) | Restrictive wins, clashes shown, workspaces from before founded again, and four features gone | done; changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md) |
 | [0110](0110-the-owner-reads-everything.md) | The owner, and the workspace's servers, read everything | done; changed by [0687](0687-new-private-file.md), [0776](0776-only-you-to-read-and-no-default-row.md) |
 | [0111](0111-people-first.md) | People, each with a view of their own | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0503](0503-people-said-by-their-dots.md) |
@@ -736,7 +738,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0775](0775-who-can-change-it-of-those-who-read-it.md) | Who can change it, of those who read it | done |
 | [0776](0776-only-you-to-read-and-no-default-row.md) | Only you, to read as to change; no Default row | done |
 | [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md) | A reader's key carried once its X-Wing key is named, and a key long awaited said | done; changed by [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) |
-| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md) |
+| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md), [0830](0830-your-servers-carry-your-settings-sealed.md) |
 | [0779](0779-an-x-wing-key-named-as-each-device-is-added.md) | An X-Wing key named as each device is added | done; changed by [0781](0781-a-server-devices-own-keys.md) |
 | [0781](0781-a-server-devices-own-keys.md) | A server device's own keys | done |
 | [0793](0793-each-makers-share-of-records-of-who-people-are.md) | Each maker's share of records of who people are | done; changed by [0801](0801-the-identity-played-on-several-devices.md) |
@@ -744,9 +746,11 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0801](0801-the-identity-played-on-several-devices.md) | The identity played on several devices | done |
 | [0802](0802-sealed-to-a-device-for-what-it-is.md) | Sealed to a device for what it is, and to whom | done |
 | [0805](0805-a-passkey-added-by-mail-waits.md) | A passkey added by mail waits before it opens anything | done |
-| [0806](0806-the-recovery-key-opens-and-finds.md) | The recovery key: it rotates, it opens, and it finds | done |
+| [0806](0806-the-recovery-key-opens-and-finds.md) | The recovery key: it rotates, it opens, and it finds | done; changed by [0828](0828-one-recovery-pushed-or-pulled.md), [0830](0830-your-servers-carry-your-settings-sealed.md) |
 | [0813](0813-claimed-on-another-device-joined-by-its-link.md) | Claimed on another device, joined by its link | done |
 | [0817](0817-an-x-wing-key-made-taken-whole.md) | An X-Wing key made, taken whole | done |
+| [0828](0828-one-recovery-pushed-or-pulled.md) | One recovery, pushed or pulled | done; changed by [0830](0830-your-servers-carry-your-settings-sealed.md) |
+| [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done |
 
 ## Hosts, hubs and servers
 
@@ -908,7 +912,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0135](0135-a-smaller-desktop-download.md) | A smaller desktop download: pandoc and Typst when first needed, and a Node of our own | done |
 | [0140](0140-the-tauri-app-is-the-desktop-app.md) | The Tauri app is the desktop app, and installed copies of the Electron app become it | done |
 | [0143](0143-an-updates-release-notes.md) | An update's release notes | done; changed by [0262](0262-release-notes-shown-in-the-app.md) |
-| [0145](0145-code-only-updates.md) | Code-only updates | done; changed by [0280](0280-a-smaller-code-update-and-a-steadier-shell.md), [0296](0296-an-update-catches-up.md), [0624](0624-the-device-apps-glue-said-once.md) |
+| [0145](0145-code-only-updates.md) | Code-only updates | done; changed by [0280](0280-a-smaller-code-update-and-a-steadier-shell.md), [0296](0296-an-update-catches-up.md), [0624](0624-the-device-apps-glue-said-once.md), [0827](0827-the-host-started-again.md) |
 | [0155](0155-each-device-says-its-release.md) | Each device says its release | done |
 | [0221](0221-a-host-on-phones.md) | A host on phones | in progress |
 | [0244](0244-kept-in-the-menu-bar.md) | Kept in the menu bar | done |
@@ -947,6 +951,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0679](0679-a-phones-frictions.md) | A phone's frictions | done |
 | [0734](0734-the-go-menu-always-there.md) | The Go menu always in the menu bar | done |
 | [0774](0774-quitting-leaves-the-dht-at-once.md) | Quitting leaves the DHT at once, and says what it waited for | done |
+| [0827](0827-the-host-started-again.md) | The desktop app starts its host again when it stops of itself | done |
 
 ## How Kuraa is made
 
@@ -1050,8 +1055,8 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0635](0635-the-windows-shared-state-shellstate.md) | The window's shared state, `ShellState`, taken by composables one at a time | in progress |
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md) |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
-| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md) |
-| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md) |
+| [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md) |
+| [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress; changed by [0799](0799-a-device-held-back-under-load.md), [0830](0830-your-servers-carry-your-settings-sealed.md) |
 | [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md), [0823](0823-what-is-kept-found-again.md) |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |

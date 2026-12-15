@@ -267,6 +267,12 @@ export const shellStrings = {
     which: (paths: string[]) => (paths.length > 12 ? `${paths.slice(0, 12).join('\n')}\n…and ${paths.length - 12} more` : paths.join('\n')),
   }, 'held deletions'),
 
+  /** This device's copy of the history damaged, and not mended (0826). */
+  historyDamaged: messages('core', {
+    title: 'This computer’s copy of the workspace’s history is damaged.',
+    body: 'Kuraa could not mend it from your other devices. Your files are as they were, and your other devices and online copies keep the history whole; keep one of them reachable, and Kuraa tries again each day.',
+  }, 'history damaged'),
+
   /** Many files deleted on another device, put away on this one (0822). */
   deletedElsewhere: messages('core', {
     title: (n: number, by: string[]) => (by.length ? `${list(by)} deleted ${count(n, 'file', 'files')}.` : `${count(n, 'file was', 'files were')} deleted on another device.`),

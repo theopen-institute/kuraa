@@ -11,6 +11,7 @@ import { credentialsIn, forgetCredentials } from './credentials.js';
 import { isPairCode } from './peers/words.js';
 import { backupsOfLine, keysTogether, LINE_RETIRED, readRecoveryLine, recoveryKeyOf, type KeysKnown, type Person, type PersonKeys } from './peers/person.js';
 import { askMeetingAt, askMeetingPoint, meetKeyAt, together, type MetAt } from './peers/meeting.js';
+import { decodeLink } from './peers/invite.js';
 import type { BackupKeys } from './peers/backupKey.js';
 import type { FoundYours } from './hub-yours.js';
 import { nameXwing, xwingWordHolds, type XwingStatement } from './peers/xwingNamed.js';
@@ -80,6 +81,8 @@ export interface HubPersonPort {
 export interface FoundShown extends RecoveryChoice {
   /** Your servers that answered, by name. */
   servers: string[];
+  /** The devices of people you work with that answered at a workspace's meeting place (0828), by name. */
+  members: string[];
   /** Your workspaces they hold, by id and name. */
   workspaces: { id: string; name: string }[];
   /** Your settings' store is found too (taken from where a server device of yours took it). */
@@ -468,6 +471,7 @@ export class HubPerson {
    * at `address`, where you give it. What they hold of yours, and the keys to keep, as every recovery shows them first.
    */
   async findByRecoveryKey(typed: string, address?: string): Promise<FoundShown> {
+    const given = address?.trim() ?? '';
     const line = typed.trim();
     if (!line.startsWith('kuraa-recovery:')) throw new HttpError(400, isPairCode(line) ? WORDS_SHOWN_HERE : LINE_RETIRED);
     let who: ReturnType<typeof recoveryKeyOf>;
@@ -482,11 +486,22 @@ export class HubPerson {
     const o = bootstrap ? { bootstrap } : {};
     const met: MetAt[] = [];
     try {
-      if (address?.trim()) {
-        const at = await meetKeyAt(address);
-        if (!at) throw new HttpError(404, `${address.trim()} did not answer as a Kuraa server: see that the address is right, and that it is up to date`);
+      if (given.startsWith('kuraa-invite:')) {
+        // A link someone you work with gave (0828): its workspace's meeting place asked, beside your own servers'.
+        let link: ReturnType<typeof decodeLink>;
+        try {
+          link = decodeLink(given);
+        } catch (e) {
+          throw new HttpError(400, (e as Error).message);
+        }
+        const [there, yours] = await Promise.all([askMeetingPoint(who.id, who.key, { ...o, workspace: link.workspace.id }), askMeetingPoint(who.id, who.key, o)]);
+        met.push(...there, ...yours);
+        if (!met.length) throw new HttpError(404, `No device of that workspace answered for you: ask ${link.issuer.name || 'whoever gave you the link'} to open Kuraa, and see that you are still in it`);
+      } else if (given) {
+        const at = await meetKeyAt(given);
+        if (!at) throw new HttpError(404, `${given} did not answer as a Kuraa server: see that the address is right, and that it is up to date`);
         const one = await askMeetingAt(at, who.id, who.key, o);
-        if (!one) throw new HttpError(404, `${address.trim()} keeps nothing of yours: see that it is one of your servers, or that a server device of yours is there`);
+        if (!one) throw new HttpError(404, `${given} keeps nothing of yours: see that it is one of your servers, or that a server device of yours is there`);
         met.push({ at, met: one });
       } else {
         met.push(...(await askMeetingPoint(who.id, who.key, o)));
@@ -507,6 +522,7 @@ export class HubPerson {
     return {
       ...shown,
       servers: [...new Set(all.servers.map((s) => s.name))],
+      members: [...new Set(all.members.map((s) => s.name))],
       workspaces: all.workspaces.map((w) => ({ id: w.src.workspace.id, name: w.src.name })),
       settings: all.you.length > 0,
     };
@@ -531,8 +547,9 @@ export class HubPerson {
     if (!found) throw new HttpError(409, 'Find your servers with this recovery key first');
     const before = await this.p.keys.readPerson();
     const here = await recoveringHere(this.personHere());
+    let recovered: Awaited<ReturnType<typeof recoverIdentity>>;
     try {
-      await recoverIdentity({ ...here, from: { ...here.from, scope: heardWith(here.from.scope, found.events) } }, {
+      recovered = await recoverIdentity({ ...here, from: { ...here.from, scope: heardWith(here.from.scope, found.events) } }, {
         line, ...(o.keep ? { keep: o.keep } : {}), undo: o.undo ?? [], as: before ? { id: before.id, name: before.name } : null,
       });
     } catch (e) {
@@ -543,6 +560,8 @@ export class HubPerson {
     // Your workspaces offered to copy from your servers; your settings' store taken where it was found.
     this.p.foundYours(found.workspaces);
     this.holdBackups(backupsOfLine(line), found.you.length > 0);
+    // What the keys it let go of signed in your settings, while yours, taken over here meanwhile (0830).
+    this.leftBehind = { keys: new Set(recovered.dropped), until: Date.now() + HELD_MS };
     const you = found.you[0];
     if (you) void this.personScope.youJoin(you).catch((e: Error) => this.p.log(`your settings: ${e.message}`));
     const p = await this.p.keys.readPerson();
@@ -577,9 +596,24 @@ export class HubPerson {
     this.held = null;
   }
 
+  /** The keys a recovery from your recovery key alone let go of here, while its backup key is held (0830). */
+  private leftBehind: { keys: Set<string>; until: number } | null = null;
+
+  /**
+   * Those keys, for your settings' store to take over what they signed (settingsTaken.ts, Judge.leftBehind), with every
+   * key your workspaces here know was yours and is cut: on a computer with nothing of yours, the recovery knew of no key
+   * to let go of, and learns of them only as your store comes. None once the backup key is let go of.
+   */
+  async leftBehindHere(): Promise<Set<string>> {
+    if (this.leftBehind && Date.now() > this.leftBehind.until) this.leftBehind = null;
+    if (!this.leftBehind) return new Set();
+    return new Set([...this.leftBehind.keys, ...(await this.yourKeysCut())]);
+  }
+
   /** The hub closing: what is held after a recovery let go of. */
   close(): void {
     this.letGoOfBackups();
+    this.leftBehind = null;
     this.found = null;
   }
 

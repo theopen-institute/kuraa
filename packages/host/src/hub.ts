@@ -65,6 +65,7 @@ import type { ServerGivenShown } from './peers/serverAdd.js';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { HubNodes } from './hub-nodes.js';
+import { HubMeeting } from './hub-meeting.js';
 import { HubServers } from './hub-servers.js';
 import { HubJoins } from './hub-joins.js';
 import { HubFolders } from './hub-folders.js';
@@ -89,6 +90,7 @@ import { forServerDevice, YouKeeper } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
 import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
+import { decodeLink } from './peers/invite.js';
 import { PersonKeys, personOf } from './peers/personKeys.js';
 import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
@@ -222,6 +224,13 @@ export class Hub implements HubServed {
     this.personFile = o.personFile ?? personFile();
     this.repositories = o.repositories ?? defaultRepositories(this.personFile);
     this.keys = new PersonKeys(this.personFile);
+    this.meeting = o.server ? null : new HubMeeting({
+      places: () => this.nodes.meetingPlaces(),
+      meetingFor: (backup) => this.nodes.meetingFor(backup),
+      backupXwingOf: (person, backup) => this.nodes.backupXwingOf(person, backup),
+      bootstrap: () => this.peerOptions().bootstrap as unknown[] | undefined,
+      log: (m) => this.log(m),
+    });
     // One of the device's own people (0402, 0479): their identity's key and credentials named by their folder in the key store.
     if (o.people) personHere(this.personFile, keyStorePrefix(o.people.folder), (m) => this.log(m));
     this.personDir = o.people ? dirname(this.personFile) : null;
@@ -487,6 +496,7 @@ export class Hub implements HubServed {
       if (this.o.server) await this.o.server.start();
       else this.openShownFirst(await this.readShown());
     }
+    this.meeting?.begin();
     this.services.startWake();
     // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
     const serverDeviceYou = this.o.you?.serverDevice;
@@ -518,7 +528,7 @@ export class Hub implements HubServed {
         // pnpm dev's (0582): only read, as the desktop app keeps it.
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
         // What it writes signed by this computer, and taken only where a key of yours said it (0661, 0673).
-        said: { signing: () => this.keys.signingKey(), mine: () => this.person.yourKeysNow(), cut: () => this.person.yourKeysCut(), person: this.personFile },
+        said: { signing: () => this.keys.signingKey(), mine: () => this.person.yourKeysNow(), cut: () => this.person.yourKeysCut(), leftBehind: () => this.person.leftBehindHere(), person: this.personFile },
         // Every page of every workspace told at once, for it to ask again (0204's feed).
         changed: () => {
           for (const h of this.hosts.values()) {
@@ -598,6 +608,22 @@ export class Hub implements HubServed {
         redeem: (typed) => redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'server'),
         // Your settings' store, for a server made your device to take (0702, 0384): never what is sealed.
         youSource: async () => forServerDevice(await this.you?.source().catch(() => null)),
+        // Your settings' store, for your servers to carry sealed (0830): handed by a link for a server, as a workspace is.
+        // From its devices syncing already: no page reaches the store, so it needs no host's leave to make invitations.
+        settingsFor: () => {
+          const h = you.host?.host;
+          const peers = h?.peers;
+          if (!h || !peers) return null;
+          return {
+            holds: async (key) => (await peers.people()).servers.some((s) => s.key === key),
+            link: async () => {
+              await h.ensureName();
+              return peers.inviteLink({ hours: 24 * 7, once: true, role: 'server' });
+            },
+            revoke: async (link) => void (await peers.revokeLink(decodeLink(link).id)),
+          };
+        },
+        by: async () => this.joinName() ?? (await this.deviceName()).name,
         bootstrap: () => this.peerOptions().bootstrap,
         log: (m) => this.log(m),
       });
@@ -609,6 +635,7 @@ export class Hub implements HubServed {
         this.accountTimer = setInterval(() => {
           void this.giving.accountServer.run();
           void this.giving.givenLinks.topUp();
+          void this.servers?.keepSettings().catch((e: Error) => this.log(`your settings: ${e.message}`));
         }, 60 * 60_000);
         this.accountTimer.unref?.();
       }
@@ -620,6 +647,8 @@ export class Hub implements HubServed {
             setTimeout(() => {
               void this.giving.accountServer.run();
               void this.giving.givenLinks.topUp();
+              // Your settings carried, sealed, by each server of yours (0830).
+              void this.servers?.keepSettings().catch((e: Error) => this.log(`your settings: ${e.message}`));
             }, 60_000).unref?.();
           }
         }).catch((e: Error) => this.youFailed(e));
@@ -1035,6 +1064,8 @@ export class Hub implements HubServed {
       void this.places.notePlace(e);
       // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
       this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
+      // Its meeting place (0828), where it syncs: waited at from now.
+      if (h.host.peers) void this.meeting?.refresh().catch((err: Error) => this.log(`meeting places: ${err.message}`));
       // Listed for your other computers (0376), as it opens here; one made before then syncing first (0588).
       void this.syncMadeBefore(e, h.host).then(() => this.yours?.note());
     } catch (err) {
@@ -1353,6 +1384,12 @@ export class Hub implements HubServed {
   /** What the workspaces here say of themselves, asked across them (hub-nodes.ts). */
   private readonly nodes = new HubNodes({ entries: () => this.entries, hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
 
+  /**
+   * Its devices at their workspaces' meeting places (0828: hub-meeting.ts), for someone in one with only their recovery
+   * key and a link. Not a server's: it answers at its own meeting point (its meeting.ts), with meetingPlaces and meetingFor.
+   */
+  private readonly meeting: HubMeeting | null;
+
   /** The workspaces this hub holds whose policy has this person in (0170), each by the hub's id, its own id and its name. */
   workspacesOf(person: string): Promise<{ id: string; workspace: string; name: string }[]> {
     return this.nodes.workspacesOf(person);
@@ -1366,6 +1403,16 @@ export class Hub implements HubServed {
   /** The X-Wing half of a person's backup key named in a workspace here (0806); null where none names it. */
   backupXwingOf(person: string, backup: string): Promise<string | null> {
     return this.nodes.backupXwingOf(person, backup);
+  }
+
+  /** The meeting places of the workspaces it syncs, one for each person in each: a server waits at them too (0828; hub-nodes.ts). */
+  meetingPlaces(): Promise<{ workspace: string; backup: string }[]> {
+    return this.nodes.meetingPlaces();
+  }
+
+  /** What to say at a workspace's meeting place to the holder of a backup key (0828; hub-nodes.ts); null: no one here has it. */
+  meetingFor(backup: string): ReturnType<HubNodes['meetingFor']> {
+    return this.nodes.meetingFor(backup);
   }
 
   /** An identity's log as the workspaces here know it, the longest of them (0453); null where none knows it. */
@@ -1763,6 +1810,7 @@ export class Hub implements HubServed {
     this.giving.givenLinks.stop();
     this.settingsKeys?.close();
     this.person.close();
+    await this.meeting?.close();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
     this.passing.closeSockets();

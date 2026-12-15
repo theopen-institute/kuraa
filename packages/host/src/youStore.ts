@@ -25,7 +25,7 @@ import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import { deviceFor, personOf, type PersonKeys } from './peers/personKeys.js';
 import { readSealKey } from './sealing.js';
-import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, type Judge } from './settingsTaken.js';
@@ -33,6 +33,16 @@ import { isHexKey } from './peers/shapes.js';
 import type { YouSource } from './you-source.js';
 import { signHex, type SigningKey } from './signer.js';
 import { carrySettings } from './carries/index.js';
+
+/**
+ * A setting signed again by this computer (0673, 0830): a sealed one unopened, its sealed text signed with its name and
+ * date as 0661 signs it; any other as signKept signs it.
+ */
+function signedHere(name: string, k: Kept, s: { sign: SignEntry; signing: SigningKey }): Kept {
+  if (settingKind(name) !== 'sealed') return signKept(name, k, s.signing);
+  const e = sealedEntryOf(name, k);
+  return e ? { value: { sealed: e.sealed, ...s.sign(name, e.sealed, k.at) }, at: k.at } : k;
+}
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -92,6 +102,8 @@ export interface YouKeeperOptions {
     person: string;
     /** Every setting taken only where a key of yours signed it (0673): the keys known here surely not yours now (held by a server, cut, revoked). */
     cut?: () => Promise<Set<string>>;
+    /** The keys a recovery on this computer let go of, a while after it (0830: settingsTaken.ts, Judge.leftBehind). */
+    leftBehind?: () => Promise<Set<string>>;
   };
 }
 
@@ -274,8 +286,8 @@ export class YouKeeper {
       dir: this.o.dir, init: true, label: 'Your settings', types: [...this.o.types, youType], keys: this.o.keys,
       // Nothing reaches it but this process: no access code given anyone, and no port (0497).
       token: randomBytes(24).toString('hex'), listens: false,
-      // Founded unsealed, as before 0778: whether your settings are sealed too is not decided (0778, *Not decided*).
-      peers: joined ? { ...peers, node: joined } : { ...peers, unsealed: true },
+      // Founded sealed, as every workspace is (0830): your servers carry it so, and read none of it.
+      peers: joined ? { ...peers, node: joined } : peers,
       ...(this.o.timings ? { timings: this.o.timings } : {}),
       log: (m) => this.o.log(`[${this.logAs}] ${m}`),
     });
@@ -427,7 +439,7 @@ export class YouKeeper {
     if (!o) return null;
     const signing = await o.signing();
     const said = { me: signing.publicKey.toString('hex'), mine: await o.mine() };
-    const judge = { ...said, gone: (await o.cut?.()) ?? null };
+    const judge = { ...said, gone: (await o.cut?.()) ?? null, leftBehind: (await o.leftBehind?.()) ?? null };
     return { said, judge, sign: signer(signing), signing };
   }
 
@@ -514,7 +526,7 @@ export class YouKeeper {
       if (Object.keys(t.back).length) {
         const e = readEntries(after);
         for (const [name, k] of Object.entries(t.back)) {
-          const v = t.signs.has(name) ? signKept(name, k, s.signing) : k;
+          const v = t.signs.has(name) ? signedHere(name, k, s) : k;
           e[name] = v;
           t.kept[name] = v;
         }

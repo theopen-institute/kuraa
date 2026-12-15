@@ -143,6 +143,36 @@ export interface ReachedCheck {
    * reaches would be kept for nothing, fetch after fetch.
    */
   sent?: { ids: string[]; here: Repository };
+  /**
+   * Each file read whole too (libgit2 checks it against its id as it reads), not only looked for: one that cannot be read
+   * is given to `blobs` as one not here (0826: this device's own history checked, where a file may be damaged).
+   */
+  readBlobs?: boolean;
+}
+
+/**
+ * The ids of these that `repo` lacks or cannot read (0826): read a few at a time, and one at a time where a few
+ * together cannot be, so that one damaged file is told from its neighbours.
+ */
+async function unreadableOf(repo: Repository, ids: string[]): Promise<string[]> {
+  const missing = new Set(await missingOf(repo, ids));
+  const out = [...missing];
+  const here = ids.filter((id) => !missing.has(id));
+  const unread = async (batch: string[]): Promise<string[] | null> => {
+    try {
+      const got = await repo.readMany(batch);
+      return batch.filter((id) => got.get(id)?.type !== 'blob');
+    } catch {
+      return null;
+    }
+  };
+  for (let i = 0; i < here.length; i += 50) {
+    const batch = here.slice(i, i + 50);
+    const bad = await unread(batch);
+    if (bad) out.push(...bad);
+    else for (const id of batch) out.push(...((await unread([id])) ?? [id]));
+  }
+  return out;
 }
 
 /** The ids of these that `repo` lacks, asked a few thousand at a time. */
@@ -214,7 +244,7 @@ export async function checkReached(repo: Repository, tips: string[], known: stri
     }
   }
   if (o.blobs && blobs.size) {
-    const absent = await missingOf(repo, [...blobs.keys()]);
+    const absent = o.readBlobs ? await unreadableOf(repo, [...blobs.keys()]) : await missingOf(repo, [...blobs.keys()]);
     const where = (id: string): FoundAt | undefined => {
       const b = blobs.get(id);
       const t = b && seenTrees.get(b.tree);

@@ -41,6 +41,9 @@ describe('the server at the meeting point (0806, step 2)', () => {
         name: 'Book',
       }),
       backupXwingOf: async (p: string, b: string) => (p === ada.id && b === ada.backup ? xwing : null),
+      // Its workspaces' meeting places (0828): none here, and no one else's key in them.
+      meetingPlaces: async () => [],
+      meetingFor: async () => null,
     } as unknown as Hub;
     const you = { workspace: { id: 'd'.repeat(32), secret: 'b'.repeat(64), forkedFrom: null, genesis: null, branch: 'main', records: [] }, from: { key: 'f'.repeat(64), name: 'laptop', tcp: '127.0.0.1:1' }, seal: 'secret' };
     const m = new ServerMeeting({

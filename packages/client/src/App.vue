@@ -1670,6 +1670,10 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       <button type="button" data-testid="held-deletions-delete" @click="answerHeld('delete')">{{ S.heldDeletions.delete }}</button>
       <button type="button" data-testid="held-deletions-restore" @click="answerHeld('restore')">{{ S.heldDeletions.restore }}</button>
     </div>
+    <!-- This device's history damaged, and not mended (0826). -->
+    <div v-if="link?.historyProblem" class="banner warn" role="alert" data-testid="history-damaged-banner">
+      <strong :title="link.historyProblem">{{ S.historyDamaged.title }}</strong> {{ S.historyDamaged.body }}
+    </div>
     <!-- Many files deleted on another device, put away on this one (0822): told once. -->
     <div v-for="d in link?.deletedElsewhere ?? []" :key="d.id" class="banner info" role="status" data-testid="deleted-elsewhere-banner">
       <strong :title="'kept' in d.where ? d.where.kept : undefined">{{ S.deletedElsewhere.title(d.count, d.by) }}</strong> {{ 'trash' in d.where ? S.deletedElsewhere.trash : S.deletedElsewhere.kept(30) }}

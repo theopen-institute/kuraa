@@ -105,11 +105,11 @@ export interface PeerOptions {
   tunnelAfterMs?: number;
   /** Spaces between readers' devices by their sealed packs alone (0073 step 3b, NodeOptions.spacesSealedOnly). */
   spacesSealedOnly?: boolean;
-  /** A workspace made here founded unsealed, and never sealed by the carry (NodeOptions.unsealed: your settings', a test's). */
+  /** A workspace made here founded unsealed, and never sealed by the carry (NodeOptions.unsealed: a test's). */
   unsealed?: boolean;
   /** The workspace's branches by sealed packs alone (0757, a test's: NodeOptions.branchesSealedOnly). */
   branchesSealedOnly?: boolean;
-  /** The current content alone, not the full history: no carrying for others (0073 step 6, NodeOptions.currentContent). */
+  /** The current content alone, not the full history: past versions let go of, carrying kept (0756, 0829; NodeOptions.currentContent). */
   currentContent?: boolean;
   /**
    * A node that has just joined this workspace (join.ts, with `keep`), still

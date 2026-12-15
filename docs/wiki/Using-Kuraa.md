@@ -40,11 +40,12 @@ much is free on the disk; added up from the disk each time Settings opens
 device* (the full history: every device's default, phones too), or *fetched when opened* (the current content),
 experimental, and said so in its option, under it while chosen and in Health
 ([0803](../decisions/0803-past-versions-fetched-when-opened-experimental.md)). Kept,
-the device is a whole copy of what it reads, and in a sealed workspace carries, sealed, what others read. Fetched when
+the device is a whole copy of what it reads. Fetched when
 opened, it lets go of earlier versions of files of 1 MB or more once a device that keeps the whole history (a server, or
 someone's computer) has shown it holds them, fetches one back when it is opened and keeps it for 30 days after it was
-last opened (each workspace says how many it keeps so, with *Let them go now*), and carries nothing for others; the
-files as they are now, and the history itself, always stay. Such a device takes others' history without those earlier
+last opened (each workspace says how many it keeps so, with *Let them go now*); the files as they are now, and the
+history itself, always stay. Either way, in a sealed workspace the device carries, sealed and whole, what others read
+there, which it cannot open ([0829](../decisions/0829-carrying-apart-from-past-versions.md)). Such a device takes others' history without those earlier
 versions, and passes its own on to another such device ([0769](../decisions/0769-packs-that-leave-past-versions-out.md)). Changed
 back to *kept*, it fetches them all back, as it does at once for a space it no longer reads. With no such device
 reached, it keeps its past versions. Keeping a whole copy is the workspace owner's to see to: the workspace's Health
@@ -949,7 +950,7 @@ two on a workspace's row. A workspace with nothing to sync with has no light. It
 in it is the first letter of their name in a circle of their colour, in the left margin on the line their
 cursor is on (their name on hover); their cursor itself is shown only while they type
 ([decision 0436](../decisions/0436-others-quietly-in-the-margin.md)). While the connection is lost for more than a few seconds, a banner says so (*Connection lost.*), with how many
-changes are waiting to be sent and **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts.
+changes are waiting to be sent and **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts. Kuraa also checks this computer's copy of each workspace's history, a minute after it starts and each day (every file read once a week), and mends anything damaged or missing from your devices that keep a whole copy; where it cannot, a bar says so, your files untouched ([decision 0826](../decisions/0826-history-checked-and-mended.md)).
 Passing news (an outside edit merged) appears as a note in the corner; an outside edit that
 conflicted has **Open** and **Compare** in its note. Errors are said in plain words, with what was
 actually said behind **Details** ([decision 0044](../decisions/0044-polish.md)).

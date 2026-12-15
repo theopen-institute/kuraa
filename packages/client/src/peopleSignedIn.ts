@@ -14,7 +14,7 @@ export function usePeopleSignedIn(hub: Readonly<Ref<HubApi>>) {
   const here = shallowRef<PeopleHere | null>(null);
   async function load() {
     const asked = hub.value;
-    const now = await asked.people().catch(() => null);
+    const now = await asked.peopleHere.people().catch(() => null);
     if (asked === hub.value) here.value = now;
   }
   watch(hub, () => void load(), { immediate: true });

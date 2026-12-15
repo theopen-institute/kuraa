@@ -86,7 +86,7 @@ const localMap = (name: string): Record<string, string> => {
   }
 };
 /** Your settings as the hub keeps them, or null where it keeps none. */
-const keptYou = async () => (props.hub ? await props.hub.you().catch(() => null) : null);
+const keptYou = async () => (props.hub ? await props.hub.yourSettings.you().catch(() => null) : null);
 /** The device keeping your identity, by its signing key, as your settings say (0454); null: not said. */
 const holder = ref<string | null>(null);
 /** The lost identity this one took the place of on this device (0752), its workspaces each with what to do. */
@@ -108,7 +108,7 @@ const load = async () => {
   // Kept here (alone, 0702): said in your settings, for your other devices to name it.
   const m = me.value;
   if (m?.identity?.keyHere && holder.value !== m.signing && props.hub) {
-    if (await props.hub.changeYou({ identityHolder: m.signing }).then(() => true, () => false)) holder.value = m.signing;
+    if (await props.hub.yourSettings.changeYou({ identityHolder: m.signing }).then(() => true, () => false)) holder.value = m.signing;
   }
   void nameKnownBrowsers();
 };
@@ -144,7 +144,7 @@ async function nameKnownBrowsers() {
 async function approvedBrowser(key: string, name: string, serverDevice?: string) {
   const you = await keptYou();
   const change = { keyNames: { ...(you?.keyNames ?? {}), [key]: name }, ...(serverDevice ? { browserServers: { ...(you?.browserServers ?? {}), [key]: serverDevice } } : {}) };
-  const stored = you && props.hub ? await props.hub.changeYou(change).then(() => true, () => false) : false;
+  const stored = you && props.hub ? await props.hub.yourSettings.changeYou(change).then(() => true, () => false) : false;
   if (!stored) {
     try {
       browserStorage().local.set(LOCAL_KEY_NAMES, JSON.stringify({ ...localMap(LOCAL_KEY_NAMES), [key]: name }));
@@ -165,7 +165,7 @@ onMounted(async () => {
 });
 /** Who this device keeps, and who is signed in now (0479): asked again as someone signs in beside you. */
 async function loadPeople() {
-  if (props.hub && !props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
+  if (props.hub && !props.shell.signedIn) people.value = await props.hub.peopleHere.people().catch(() => null);
 }
 
 /**
@@ -387,7 +387,7 @@ async function answerAsking(yes: boolean) {
     if (a.kind === 'move') {
       moveWords.value = '';
       if (!got) return void (await done(null, S.account.notMoved(a.name)));
-      if (props.hub) await props.hub.changeYou({ identityHolder: got.key }).catch(() => undefined);
+      if (props.hub) await props.hub.yourSettings.changeYou({ identityHolder: got.key }).catch(() => undefined);
       sub.value = null;
       return void (await done(null, S.account.moved(got.name)));
     }

@@ -39,7 +39,7 @@ export function useDeviceBudget(o: { platform: () => Platform; hub: () => HubApi
   const stopHub = watch([o.hub, o.owner], ([hub, owner]) => {
     kept.value = null;
     if (!owner) return;
-    hub.saveChoices().then((c) => {
+    hub.thisDevice.saveChoices().then((c) => {
       if (o.hub() === hub) kept.value = c;
     }, () => undefined);
   }, { immediate: true });
@@ -58,7 +58,7 @@ export function useDeviceBudget(o: { platform: () => Platform; hub: () => HubApi
     },
     choices: () => kept.value,
     choose: async (change) => {
-      kept.value = await o.hub().setSaveChoices(change);
+      kept.value = await o.hub().thisDevice.setSaveChoices(change);
     },
     stop: () => {
       stopFacts();

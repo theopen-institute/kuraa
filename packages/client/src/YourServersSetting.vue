@@ -41,9 +41,9 @@ const servers = shallowRef<YourServer[] | null>(null);
 /** In a browser signed in to a server (0539): what it may know of them; null elsewhere. */
 const serverDevice = shallowRef<DeviceServers | null>(null);
 onMounted(async () => {
-  servers.value = await props.hub.yourServers().catch(() => null);
+  servers.value = await props.hub.servers.yourServers().catch(() => null);
   for (const s of servers.value ?? []) void check(s.key);
-  if (!servers.value) serverDevice.value = await props.hub.deviceServers().catch(() => null);
+  if (!servers.value) serverDevice.value = await props.hub.servers.deviceServers().catch(() => null);
 });
 
 /** Whether each is reached (0520), by key: absent or `checking` while asked. */
@@ -58,7 +58,7 @@ async function check(key: string) {
   status.value[key] = 'checking';
   let st: YourServerStatus;
   try {
-    st = await props.hub.yourServerStatus(key);
+    st = await props.hub.servers.yourServerStatus(key);
   } catch (e) {
     st = { reached: false, role: servers.value?.find((x) => x.key === key)?.role ?? null, why: e instanceof Error ? e.message : String(e) };
   }
@@ -82,11 +82,11 @@ async function restarted(key: string, name: boolean) {
     await new Promise((r) => setTimeout(r, 10_000));
     if (!servers.value?.some((x) => x.key === key)) return;
     try {
-      await props.hub.yourServerPeople(key, true);
+      await props.hub.servers.yourServerPeople(key, true);
     } catch {
       continue;
     }
-    servers.value = await props.hub.yourServers().catch(() => servers.value);
+    servers.value = await props.hub.servers.yourServers().catch(() => servers.value);
     void check(key);
     if (servers.value?.find((x) => x.key === key)?.name !== was) return;
   }
@@ -167,7 +167,7 @@ async function act(fn: () => Promise<string | void>, part: Part = 'workspaces') 
   busy.value = true;
   try {
     said.value = (await fn()) ?? '';
-    servers.value = await props.hub.yourServers();
+    servers.value = await props.hub.servers.yourServers();
   } catch (e) {
     error.value = e;
   } finally {
@@ -199,7 +199,7 @@ function back() {
 function pair() {
   if (!words.value.trim()) return;
   void act(async () => {
-    const s = await props.hub.pairYourServer(words.value.trim());
+    const s = await props.hub.servers.pairYourServer(words.value.trim());
     // Reached a moment ago, as it answered the pairing.
     status.value[s.key] = { reached: true, role: s.role };
     words.value = '';
@@ -209,7 +209,7 @@ function pair() {
 }
 
 function setNew(s: YourServer, on: boolean) {
-  void act(async () => void (await props.hub.setYourServer(s.key, { newWorkspaces: on })));
+  void act(async () => void (await props.hub.servers.setYourServer(s.key, { newWorkspaces: on })));
 }
 
 /** Its role there; or, with none, that it keeps your identity (0697), else that it counts you no longer. */
@@ -219,7 +219,7 @@ const roleTitle = (s: YourServer) => (s.role ? S.yourServers.roleAbout(s.role) :
 /** Removed: back to the list, where what was done is said. */
 async function remove(s: YourServer) {
   if (!(await askConfirm(S.yourServers.removeAsk(s.name, s.role), S.yourServers.remove.replace(/…$/, ''), true))) return;
-  await act(async () => S.yourServers.removed(s.name, await props.hub.removeYourServer(s.key)), 'remove');
+  await act(async () => S.yourServers.removed(s.name, await props.hub.servers.removeYourServer(s.key)), 'remove');
   if (error.value) return;
   const now = said.value;
   back();
@@ -230,7 +230,7 @@ async function loadPeople(s: YourServer) {
   let earlier = false;
   await act(async () => {
     try {
-      const p = await props.hub.yourServerPeople(s.key);
+      const p = await props.hub.servers.yourServerPeople(s.key);
       if (openKey.value === s.key) people.value = p;
       earlier = !!p.earlier;
     } catch (e) {
@@ -246,7 +246,7 @@ async function loadPeople(s: YourServer) {
  */
 async function refreshPeople(s: YourServer) {
   try {
-    const p = await props.hub.yourServerPeople(s.key, true);
+    const p = await props.hub.servers.yourServerPeople(s.key, true);
     if (openKey.value === s.key && !busy.value) people.value = p;
   } catch (e) {
     if (openKey.value === s.key && !busy.value && !unreachedBy(s.key, e)) {
@@ -255,7 +255,7 @@ async function refreshPeople(s: YourServer) {
     }
   }
   // Its role there, and its name, as it now says (none: its owner and admins, and its settings, not shown; pair it again).
-  servers.value = await props.hub.yourServers().catch(() => servers.value);
+  servers.value = await props.hub.servers.yourServers().catch(() => servers.value);
 }
 
 const platform = usePlatform();
@@ -268,7 +268,7 @@ async function makeDevice(s: YourServer) {
   if (!(await askConfirm(S.yourServers.makeDeviceAsk(s.name), S.yourServers.makeDeviceYes))) return;
   deviceCopied.value = false;
   await act(async () => {
-    const { link } = await props.hub.yourServerDevice(s.key);
+    const { link } = await props.hub.servers.yourServerDevice(s.key);
     deviceLink.value = { key: s.key, link };
   }, 'device');
 }
@@ -288,13 +288,13 @@ async function copyDeviceLink() {
 }
 
 function addAdmin(s: YourServer) {
-  void act(async () => S.yourServers.adminWords((await props.hub.yourServerAdminWords(s.key)).code), 'people');
+  void act(async () => S.yourServers.adminWords((await props.hub.servers.yourServerAdminWords(s.key)).code), 'people');
 }
 
 async function makeOwner(s: YourServer, p: ServerPerson) {
   if (!(await askConfirm(S.yourServers.makeOwnerAsk(p.name, s.name), S.yourServers.makeOwner.replace(/…$/, ''), true))) return;
   await act(async () => {
-    await props.hub.yourServerOwner(s.key, p.id);
+    await props.hub.servers.yourServerOwner(s.key, p.id);
     return S.yourServers.madeOwner(p.name);
   }, 'people');
   const now = said.value;
@@ -305,7 +305,7 @@ async function makeOwner(s: YourServer, p: ServerPerson) {
 async function removeAdmin(s: YourServer, p: ServerPerson) {
   if (!(await askConfirm(S.yourServers.removeAdminAsk(p.name, s.name), S.yourServers.removeAdmin.replace(/…$/, ''), true))) return;
   await act(async () => {
-    await props.hub.yourServerRemoveAdmin(s.key, p.id);
+    await props.hub.servers.yourServerRemoveAdmin(s.key, p.id);
     return S.yourServers.removedAdmin(p.name);
   }, 'people');
   const now = said.value;

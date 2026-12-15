@@ -94,10 +94,10 @@ export function useDeviceFeatures(o: { hub: () => HubApi; owner: () => boolean }
     kept.value = null;
     keptSlots.value = null;
     if (!owner) return;
-    hub.deviceFeatures().then((c) => {
+    hub.thisDevice.deviceFeatures().then((c) => {
       if (o.hub() === hub && c) kept.value = c;
     }, () => undefined);
-    hub.deviceSlots().then((c) => {
+    hub.thisDevice.deviceSlots().then((c) => {
       if (o.hub() === hub && c) keptSlots.value = c;
     }, () => undefined);
   }, { immediate: true });
@@ -113,7 +113,7 @@ export function useDeviceFeatures(o: { hub: () => HubApi; owner: () => boolean }
         const n = ++asked;
         kept.value = { ...before, [id]: on };
         try {
-          const now = await o.hub().setDeviceFeature(id, on);
+          const now = await o.hub().thisDevice.setDeviceFeature(id, on);
           if (n === asked) kept.value = now;
         } catch (e) {
           if (n === asked) kept.value = before;
@@ -127,7 +127,7 @@ export function useDeviceFeatures(o: { hub: () => HubApi; owner: () => boolean }
     slots: () => keptSlots.value ?? localSlots.value,
     setSlot: async (slot, chosen) => {
       if (keptSlots.value) {
-        keptSlots.value = await o.hub().setDeviceSlot(slot, chosen);
+        keptSlots.value = await o.hub().thisDevice.setDeviceSlot(slot, chosen);
         return;
       }
       const next = { ...localSlots.value };

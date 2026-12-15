@@ -3,7 +3,7 @@ status: done
 area: research
 changes: [0254]
 ---
-# 0809 · The player a phone holds
+# 0810 · The player a phone holds
 
 > Changes [0254](0254-read-aloud-and-voices.md)'s player: the voice is no longer always shown in it, but folded under
 > a button of its own.

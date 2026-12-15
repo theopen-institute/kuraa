@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
 import type { HostTimings } from './host-ports.js';
-import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './runner.js';
+import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './run-environment.js';
 import { DEVICE_NAME_MAX } from './peers/config.js';
 import { isHexKey } from './peers/shapes.js';
 

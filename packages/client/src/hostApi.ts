@@ -3,12 +3,12 @@ import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
-import { addressOf, BACKUPS, FILES, HISTORY, OPENING, RUNS, WORKSPACE, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
+import { ACCESS, addressOf, BACKUPS, FILES, HISTORY, OPENING, RUNS, WORKSPACE, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
-import type { ToolsInfo, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RenderFormat, RenderState, RenderInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
+import type { ToolsInfo, PeersInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RenderFormat, RenderState, RenderInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
 import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -120,15 +120,15 @@ export class HostApi {
   /** A file's fields set (`text`: YAML, null for none), every one it had replaced, where it keeps them (not a header's). */
   setFields(path: string, text: string | null, by: Asker | null) { return this.call(FILES.setFields, { body: { path, text, ...(by ? { by } : {}) } }); }
   /** A file's or folder's permissions (0069). */
-  permissions(path: string) { return this.json<PermissionsInfo>(`/api/permissions?path=${encodeURIComponent(path)}`); }
+  permissions(path: string) { return this.call(ACCESS.permissions, { query: { path } }); }
   /** Say a file's or folder's permissions: who may change it, who reads it (null: as its folder says; omitted: as it is). */
-  setPermissions(path: string, change: { write?: string[] | null; read?: string[] | null }) { return this.json<PermissionsInfo>('/api/permissions', { method: 'POST', body: JSON.stringify({ path, ...change }) }); }
+  setPermissions(path: string, change: { write?: string[] | null; read?: string[] | null }) { return this.call(ACCESS.setPermissions, { body: { path, ...change } }); }
   /** A file's pages published (0268). */
-  publications(path: string) { return this.json<PublicationsInfo>(`/api/publications?path=${encodeURIComponent(path)}`); }
+  publications(path: string) { return this.call(ACCESS.publications, { query: { path } }); }
   /** Publish a file as it is now; `update`: a page of it, shown as the file is now instead, at the same link. */
-  publish(path: string, update?: string) { return this.json<PublicationsInfo>('/api/publications', { method: 'POST', body: JSON.stringify({ path, ...(update ? { update } : {}) }) }); }
+  publish(path: string, update?: string) { return this.call(ACCESS.publish, { body: { path, ...(update ? { update } : {}) } }); }
   /** Take a page away, for good. */
-  unpublish(path: string, id: string) { return this.json<PublicationsInfo>(`/api/publications?path=${encodeURIComponent(path)}&id=${id}`, { method: 'DELETE' }); }
+  unpublish(path: string, id: string) { return this.call(ACCESS.unpublish, { query: { path, id } }); }
   /** A document's room; with `draft`, one with no file yet may open, empty (0097). */
   room(path: string, draft = false) { return this.call(WORKSPACE.room, { query: { path, ...(draft ? { draft: '1' as const } : {}) } }); }
   /**
@@ -225,27 +225,27 @@ export class HostApi {
   peerLinks() { return this.json<{ links: InviteLinkInfo[] }>('/api/peers/links').then((r) => r.links); }
   /** An invite link: for one person (`once`) or anyone, lasting `hours` (null: no expiry). Turns syncing on if it is not. */
   /** Who may change a file (0066). */
-  access(path: string) { return this.json<FileAccess>(`/api/access?path=${encodeURIComponent(path)}`); }
+  access(path: string) { return this.call(ACCESS.file, { query: { path } }); }
   /** Whether you may make a file in a folder ('' the top), by the rules there (0508); a host from before says nothing: you may. */
-  async mayMake(folder: string) { return (await this.json<{ may?: boolean }>(`/api/access/make?folder=${encodeURIComponent(folder)}`)).may !== false; }
-  rules() { return this.json<RulesInfo>('/api/rules'); }
+  async mayMake(folder: string) { return (await this.call(ACCESS.mayMake, { query: { folder } })).may !== false; }
+  rules() { return this.call(ACCESS.rules); }
   /** What the workspace is made of, counted (0744): its owner's and admins'. */
-  health() { return this.json<WorkspaceHealthInfo>('/api/health'); }
+  health() { return this.call(ACCESS.health); }
   /** Make a clash's losing change again, on purpose, after both (0078). */
-  redoClash(op: string) { return this.json<RulesInfo>(`/api/clashes/${encodeURIComponent(op)}/redo`, { method: 'POST' }); }
+  redoClash(op: string) { return this.call(ACCESS.redo, { params: { op } }); }
   /** Found a workspace from before 0066 again, as its owner (0078). */
   /** Who reads a file: everyone in the workspace (null), or an audience (people's IDs, `group:<name>`, `admins`) (0066). */
-  setAudience(path: string, audience: string[] | null) { return this.json<FileAccess>('/api/audience', { method: 'POST', body: JSON.stringify({ path, audience }) }); }
+  setAudience(path: string, audience: string[] | null) { return this.call(ACCESS.audience, { body: { path, audience } }); }
   /** Say who may change a path (people's IDs, `group:<name>`, `admins`); none takes the rule away. */
   /** Yes, as a reader of a file in a sealed workspace, to whom its audience proposes (0073, step 2b). */
-  agreeToReaders(path: string) { return this.json<FileAccess>('/api/audience/agree', { method: 'POST', body: JSON.stringify({ path }) }); }
+  agreeToReaders(path: string) { return this.call(ACCESS.agree, { body: { path } }); }
   /** No, as a reader of a file in a sealed workspace, to whom its audience proposes (0073, step 5). */
-  declineReaders(path: string) { return this.json<FileAccess>('/api/audience/decline', { method: 'POST', body: JSON.stringify({ path }) }); }
+  declineReaders(path: string) { return this.call(ACCESS.decline, { body: { path } }); }
   /** Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's. */
-  setOwnerReads(on: boolean) { return this.json<{ ownerReads: boolean }>('/api/workspace/owner-reads', { method: 'POST', body: JSON.stringify({ on }) }); }
-  setRule(path: string, by: string[]) { return this.json<RulesInfo>('/api/rules', { method: 'POST', body: JSON.stringify({ path, by }) }); }
+  setOwnerReads(on: boolean) { return this.call(ACCESS.ownerReads, { body: { on } }); }
+  setRule(path: string, by: string[]) { return this.call(ACCESS.setRule, { body: { path, by } }); }
   /** Put someone in a group as admin or member, or take them out (null). */
-  setGroupRole(group: string, who: string, role: 'admin' | 'member' | null) { return this.json<RulesInfo>(`/api/groups/${encodeURIComponent(group)}`, { method: 'POST', body: JSON.stringify({ who, role }) }); }
+  setGroupRole(group: string, who: string, role: 'admin' | 'member' | null) { return this.call(ACCESS.group, { params: { group }, body: { who, role } }); }
   /** Make someone of the workspace an admin or a member (an admin's to do, 0066). */
   setRole(id: string, role: 'admin' | 'member') { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ role }) }); }
   /** Give the owner's role to someone in the workspace (the owner's to do, 0070). */

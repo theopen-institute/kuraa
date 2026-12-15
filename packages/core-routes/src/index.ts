@@ -2,6 +2,7 @@
 // them by `serve`) and its page asks (packages/client's hostApi.ts, by `call`), by area. Each area's answers' types are
 // here, the page's and the host's alike.
 export { addressOf, BYTES, coreQuery, coreRoute, matcherOf, paramNames, wire, type CoreRoute, type Wire } from './route.js';
+export * from './access.js';
 export * from './files.js';
 export * from './history.js';
 export * from './runs.js';

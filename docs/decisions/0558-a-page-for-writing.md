@@ -6,7 +6,7 @@ changes: [0274, 0302]
 # 0558 · A page for writing: Literata, sizes from the text, the caret's line kept
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0567](0567-kuraa-default-in-recursive-and-literata.md).
+> Changed by [0567](0567-kuraa-default-in-recursive-and-literata.md) and [0820](0820-kuraa-serif.md).
 <!-- /made -->
 
 > Revises [0274](0274-typography-for-writing.md) (the default face, sizes and headings) and

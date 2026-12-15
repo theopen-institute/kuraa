@@ -1,16 +1,16 @@
 <script setup lang="ts">
-// The Export panel (Preview's): the open document rendered to HTML by the host
+// The Export dialog (Preview's): the open document rendered to HTML by the host
 // (where code runs), shown in a frame that runs nothing; and Word, PDF and HTML
-// files to save. It renders when asked (Render, ⇧⌘R, Export… on the ⋯ menu, 0114), and, if chosen, each
-// time the document is written to its file. A render that needs a tool this
+// files to save. It renders as it opens and when asked again (Render, ⇧⌘R, Export… on the ⋯ menu, 0114): a dialog
+// over the page, not a panel kept open while writing (0816). A render that needs a tool this
 // computer lacks (LaTeX, for a PDF) offers to download it, and renders again
 // once it is there (decision 0045). And sent, as a PDF, to a device the person
 // has paired (decision 0181: a reMarkable), rendered first. Whether your name goes in the files as their author is
 // chosen here too (0484), one of your settings, kept by the core (0458). A component (0089):
 // the rendering and the sending are the host's, asked through the core.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { zipSync } from 'fflate';
-import { KURAA_RENDERS, KURAA_TOOLS, browserStorage, droppedFiles, type DroppedFile, type PageContext, type RenderFormat, type RenderInfo, type RenderState, type SurfaceFrame } from '@kuraa-writer/page-kit';
+import { KURAA_RENDERS, KURAA_TOOLS, droppedFiles, type DroppedFile, type PageContext, type RenderFormat, type RenderInfo, type RenderState, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { megabytes, outputName, previewDocument, time } from './preview.js';
 import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
@@ -23,7 +23,7 @@ const NO_FIELDS: StyleView['fields'] = { mainfont: null, monofont: null, fontsiz
 
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
-/** The open document, as the surface's frame has it (beside the document, it has one). */
+/** The open document, as the surface's frame has it (in the dialog layer, it has one). */
 const opened = props.surface.document!;
 const tools = ctx.service(KURAA_TOOLS);
 const renders = ctx.service(KURAA_RENDERS);
@@ -36,14 +36,14 @@ const stopDocument = opened.onChange(() => {
   if (next?.path !== was?.path || next?.writtenAt !== was?.writtenAt || next?.unsynced !== was?.unsynced) doc.value = next;
 });
 const path = computed(() => doc.value?.path ?? '');
-const writtenAt = computed(() => doc.value?.writtenAt ?? null);
+/** Its file's name, under the dialog's heading. */
+const fileName = computed(() => path.value.slice(path.value.lastIndexOf('/') + 1));
 const unsynced = computed(() => doc.value?.unsynced ?? 0);
 
 /** A format's name, as the host describes it (0196, step 9: a renderer's own too), else Kuraa's own as named here. */
 const label = (f: RenderFormat) => info.value?.described.find((d) => d.id === f)?.label ?? S.formats[f] ?? f;
 /** Its output's file extension, as the host describes it. */
 const extension = (f: RenderFormat) => info.value?.described.find((d) => d.id === f)?.extension ?? `.${f}`;
-const ON_SAVE_KEY = 'kuraa:preview-on-save';
 
 const info = shallowRef<RenderInfo | null>(null);
 const html = ref<string | null>(null);
@@ -52,10 +52,7 @@ const explained = computed(() => (error.value ? ctx.explain(error.value) : null)
 /** The render whose progress and outcome are shown. */
 const shown = shallowRef<RenderState | null>(null);
 /** Formats being rendered to be saved once done. */
-const toSave = new Set<RenderFormat>();
-const onSave = ref(false);
-onSave.value = browserStorage().local.get(ON_SAVE_KEY) === '1';
-watch(onSave, (v) => browserStorage().local.set(ON_SAVE_KEY, v ? '1' : '0'));
+const toSave = reactive(new Set<RenderFormat>());
 /** Your name as the author of the files exported (0458), chosen here (0484): one of your settings, the core's to keep. */
 const nameInFiles = ref(renders.nameInFiles.on());
 const stopNameInFiles = renders.nameInFiles.onChange(() => (nameInFiles.value = renders.nameInFiles.on()));
@@ -296,9 +293,9 @@ function whenAsked() {
 }
 whenAsked();
 const stopAsk = props.surface.onShown(whenAsked);
-watch(writtenAt, (at, before) => {
-  if (onSave.value && at && at !== before && !busy.value) void render('html');
-});
+// A file being made to be saved, or a tool fetched for it: Escape and a click outside leave the dialog open, so what was
+// asked for is not lost on the way (its × still closes it).
+watch(() => toSave.size > 0 || !!fetching.value, (on) => props.surface.hold(on), { immediate: true });
 
 // ── Export styles (0471, step 3): the one the document takes, chosen here and written in its header, so its commit says
 // how it is rendered; a style edited here, or a new one, saved into the workspace and the page rendered again.
@@ -475,6 +472,11 @@ const status = computed(() => {
 
 <template>
   <div ref="panelEl" :class="['preview-panel', { 'preview-drop-over': dropOver }]" data-testid="preview-panel">
+    <header class="preview-head">
+      <h2>{{ S.title }}</h2>
+      <span class="preview-name" :title="path">{{ fileName }}</span>
+      <button type="button" class="preview-close" :title="S.close" :aria-label="S.close" data-testid="preview-close" @click="surface.close()">×</button>
+    </header>
     <p v-if="info?.unavailable" class="banner warn" data-testid="render-unavailable">{{ info.unavailable }}</p>
     <div v-if="explained" class="banner warn" role="alert" data-testid="error">
       <span>{{ explained.text }}</span>
@@ -506,7 +508,6 @@ const status = computed(() => {
         data-export
         @click="sendTo(d)"
       >{{ S.sendTo(d.label) }}</button>
-      <label class="preview-on-save"><input v-model="onSave" type="checkbox" :disabled="!!info.unavailable" data-testid="render-on-save"> {{ S.onSave }}</label>
       <label class="preview-name-in-files" :title="S.nameInFilesTitle"><input :checked="nameInFiles" type="checkbox" data-testid="name-in-files" @change="setNameInFiles(($event.target as HTMLInputElement).checked)"> {{ S.nameInFiles }}</label>
     </div>
     <p v-else-if="info" class="muted pad">{{ S.cannot }}</p>

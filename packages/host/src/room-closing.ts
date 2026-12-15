@@ -2,12 +2,14 @@
 // it went), its branch deleted or its folder gone outside the app, or read by others now than it was opened for; what
 // a room held is never lost, but kept where it went, beside where it was, or in its space.
 import { basename, dirname } from 'node:path';
-import { lstat, rm } from 'node:fs/promises';
+import { lstat, mkdir, rm } from 'node:fs/promises';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { isFolder, present, readNoFollow, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import type { HostPorts } from './host-ports.js';
 import { clearTimers, leads, recordKey, roomKey, type RoomRecord, type RoomTable } from './room-records.js';
+import type { KeptEntry, Unsaved } from './room-cache.js';
 
 /** How often a room whose file is being renamed or deleted is written and committed while more is typed, before its people are moved on (Host.dropRoom). */
 const CLOSING_TRIES = 3;
@@ -21,6 +23,9 @@ export interface RoomClosingPort {
   unmarkWritten(rec: RoomRecord): Promise<void>;
   removeUnsaved(key: string): Promise<void>;
   discardUnsaved(key: string): Promise<void>;
+  /** Every room whose edits a host before this one kept (0823), and those edits, read by the file's type. */
+  keptEntries(): Promise<KeptEntry[]>;
+  readUnsaved(key: string, type: DocumentType): Promise<Unsaved | null>;
   setAsideInSpace(path: string, space: string, bytes: Buffer, by: string): Promise<string>;
   addedBy(rev: string, path: string): Promise<string | null>;
   takenByCommit(path: string): Promise<string | null | undefined>;
@@ -28,7 +33,7 @@ export interface RoomClosingPort {
 
 /** Rooms closed for good. */
 export class RoomClosing {
-  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'git' | 'spaces' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'filesChanged' | 'features' | 'commitIntoSpace' | 'branchName' | 'dropRoom'>, private readonly port: RoomClosingPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'resolvePath' | 'log' | 'git' | 'spaces' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'filesChanged' | 'features' | 'commitIntoSpace' | 'branchName' | 'dropRoom' | 'typeFor'>, private readonly port: RoomClosingPort) {}
 
   /**
    * Close a file's room and forget its cache (before a rename or delete): saved
@@ -105,7 +110,7 @@ export class RoomClosing {
    * Nothing is lost, and nothing waits for a branch that will not come back. Call inside serial().
    */
   async branchGone(rec: RoomRecord, text: string): Promise<void> {
-    const aside = await this.keepBeside(rec, text, rec.path, `from-${rec.branch.replace(/[^\p{L}\p{N}._-]+/gu, '-')}`);
+    const aside = await this.keepBeside(rec.openedIn, text, rec.path, `from-${rec.branch.replace(/[^\p{L}\p{N}._-]+/gu, '-')}`);
     // This person's own files written from it (0082) are the branch checked out's again: put back as it has them.
     for (const c of rec.companions) {
       if (await this.host.git.has(`HEAD:${c}`)) await this.host.git.checkoutFiles('HEAD', [c]);
@@ -138,7 +143,7 @@ export class RoomClosing {
       // Only over the file as this room last wrote it (moved): anything else there is someone's, and kept.
       if (to && there && blobId(there) === rec.lastHash) {
         if (text !== rec.previous.text) await writeAtomic(this.host.resolvePath(to), text);
-      } else to = await this.keepBeside(rec, text, to ?? rec.path, 'unsaved');
+      } else to = await this.keepBeside(rec.openedIn, text, to ?? rec.path, 'unsaved');
     }
     // Nothing of it left to keep for the next start: it is where it went, or beside.
     rec.dirty = rec.uncommitted = false;
@@ -146,6 +151,49 @@ export class RoomClosing {
     await this.port.removeUnsaved(rec.key);
     this.host.log(`${rec.path} is gone (moved, or with its folder): its room is closed${to ? `, what it held at ${to}` : ''}`);
     this.closeGone(rec, to);
+  }
+
+  /**
+   * Edits a host before this one kept for a file no room opens again (0823): its file renamed or deleted while no host
+   * ran, or its branch gone. Written where they can be found, then forgotten:
+   * - a draft's (a new document's, 0097) as the file it was to become, where nothing is there;
+   * - any other's beside where the file was (`name.unsaved.md`, as folderGone keeps them), never as the file itself,
+   *   which someone took away; those of a branch gone, beside where the file is on the branch checked out.
+   * Those of a file still there, or of a branch still there and not checked out, are left to their room. Call inside
+   * serial().
+   */
+  async keepOrphaned(): Promise<void> {
+    const branch = (await this.host.branchName()) ?? 'HEAD';
+    for (const e of await this.port.keptEntries()) {
+      try {
+        if (this.port.rooms().get(e.key)) continue;
+        const here = e.branch === branch;
+        if (!here && (await this.host.git.commitAt(`refs/heads/${e.branch}`))) continue;
+        if (here && present(this.host.resolvePath(e.path, { link: 'self' }))) continue;
+        const type = this.host.typeFor(e.path);
+        if (!type || type.id !== e.typeId) {
+          this.host.log(`edits kept for ${e.path} are of a kind of document this device no longer reads as it did (${e.typeId}): left in the room cache`);
+          continue;
+        }
+        const kept = await this.port.readUnsaved(e.key, type);
+        if (!kept) {
+          await this.port.discardUnsaved(e.key);
+          continue;
+        }
+        let to: string;
+        if (here && e.draft) {
+          const abs = this.host.resolvePath(e.path);
+          await mkdir(dirname(abs), { recursive: true });
+          await writeAtomic(abs, kept.pending);
+          this.host.filesChanged([e.path], { rooms: true });
+          to = e.path;
+        } else to = await this.keepBeside(null, kept.pending, e.path, here ? 'unsaved' : `from-${e.branch.replace(/[^\p{L}\p{N}._-]+/gu, '-')}`);
+        await this.port.discardUnsaved(e.key);
+        this.host.log(`edits kept for ${e.path}${here ? (e.draft ? ', a new document' : ', which is no longer there') : `, on ${e.branch}, a branch no longer there`}, written as ${to}`);
+      } catch (err) {
+        this.host.log(`could not keep the edits kept for ${e.path}: ${(err as Error).message}`);
+      }
+    }
   }
 
   /**
@@ -179,7 +227,7 @@ export class RoomClosing {
    * for more readers; else left for whoever keeps it to commit, as an outside version kept beside is (0037). Its
    * path. Call inside serial().
    */
-  private async keepBeside(rec: RoomRecord, text: string, near: string, tag: string): Promise<string> {
+  private async keepBeside(openedIn: string | null | undefined, text: string, near: string, tag: string): Promise<string> {
     let folder = dirname(near);
     while (folder !== '.' && !isFolder(this.host.resolvePath(folder, { link: 'self' }))) folder = dirname(folder);
     const name = basename(near);
@@ -191,9 +239,9 @@ export class RoomClosing {
     for (let n = 2; await taken(aside); n++) aside = named(n);
     const abs = this.host.resolvePath(aside);
     await writeAtomic(abs, text);
-    if (rec.openedIn && this.host.spaces) {
+    if (openedIn && this.host.spaces) {
       try {
-        await this.host.commitIntoSpace(rec.openedIn, [aside], `Keep what was being written in ${name} as ${basename(aside)}`);
+        await this.host.commitIntoSpace(openedIn, [aside], `Keep what was being written in ${name} as ${basename(aside)}`);
       } catch (e) {
         // Never left where plain git would commit it for everyone: kept in the room, and tried again.
         await rm(abs, { force: true });

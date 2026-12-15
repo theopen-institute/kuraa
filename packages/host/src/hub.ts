@@ -31,7 +31,7 @@
 import type { PublishedPage } from './publications.js';
 import { randomBytes } from './crypto.js';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -88,7 +88,8 @@ import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf, whileIdentityHeld } from './peers/person.js';
+import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
+import { PersonKeys, personOf } from './peers/personKeys.js';
 import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
@@ -268,6 +269,7 @@ export class Hub implements HubServed {
         const s = await this.servers?.accountServer().catch(() => null);
         return s?.kept?.includes(workspace) ? s.name : null;
       },
+      foundYours: (list) => this.yourWorkspaces.foundAt(list),
     });
     // Your servers and what is given to them (0442, 0697, 0698), once the budget is known.
     this.giving = new HubServers({
@@ -902,7 +904,7 @@ export class Hub implements HubServed {
   private noteShown(id: string): void {
     if (id === this.shownLast || this.o.server) return;
     this.shownLast = id;
-    void writeFile(this.shownFile, `${id}\n`).catch((e: Error) => this.log(`which workspace was shown could not be kept: ${e.message}`));
+    void writeAtomic(this.shownFile, `${id}\n`).catch((e: Error) => this.log(`which workspace was shown could not be kept: ${e.message}`));
   }
 
   /**
@@ -996,6 +998,8 @@ export class Hub implements HubServed {
           workspacesHere: this.here,
           devicePlatform: (name: string, feature: string) => this.services.devicePlatform(name, feature),
         } : {}),
+        // The system's Trash, for what deletes held once let go of (0809).
+        trash: () => this.platform.get('trash') ?? null,
         // A server device's person's devices, paired in it (0385).
         ...(this.o.deviceCredentials ? { deviceCredentials: this.o.deviceCredentials } : {}),
         // A server device's person's credentials on their computers, by name (0539): said not here, none opened.
@@ -1652,6 +1656,8 @@ export class Hub implements HubServed {
     keysHere: () => this.person.keysHere(),
     signInAgain: (line, o) => this.person.signInAgain(line, o),
     signInPreview: (line) => this.person.signInPreview(line),
+    findByRecoveryKey: (line, address) => this.person.findByRecoveryKey(line, address),
+    recoverFound: (line, o) => this.person.recoverFound(line, o),
     log: (m) => this.log(m),
     gate: () => this.gate,
     pass: (req, res, id, path) => this.passing.pass(req, res, id, path),
@@ -1756,6 +1762,7 @@ export class Hub implements HubServed {
     this.giving.accountServer.stop();
     this.giving.givenLinks.stop();
     this.settingsKeys?.close();
+    this.person.close();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
     this.passing.closeSockets();

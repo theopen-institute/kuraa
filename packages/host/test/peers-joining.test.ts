@@ -65,7 +65,7 @@ describe('joining, and staying connected', () => {
 
   /** Watch a node's swarm: whom it dials, and lets be. */
   function watchSwarm(node: PeerNode) {
-    const swarm = (node as unknown as { swarm: { joinPeer(key: Buffer): void; leavePeer(key: Buffer): void } }).swarm;
+    const swarm = (node as unknown as { transport: { swarm: { joinPeer(key: Buffer): void; leavePeer(key: Buffer): void } } }).transport.swarm;
     const dial = swarm.joinPeer.bind(swarm);
     const leave = swarm.leavePeer.bind(swarm);
     const seen = { dialled: [] as string[], left: [] as string[] };
@@ -99,7 +99,7 @@ describe('joining, and staying connected', () => {
     expect(devices.find((d) => d.name === 'bee')).toMatchObject({ online: true, through: [] });
     // Ada's device dials the one above it, for a while, then lets it be; the one below dials Ada's. Each under its keys
     // of the week (0677), as members are on the DHT.
-    const dhtKeysOf = (k: string) => (node as unknown as { dhtKeysOf(device: string): string[] }).dhtKeysOf(k);
+    const dhtKeysOf = (k: string) => (node as unknown as { transport: { dhtKeysOf(device: string): string[] } }).transport.dhtKeysOf(k);
     expect(dhtKeysOf(above)).not.toContain(above);
     expect(seen.dialled).toEqual(expect.arrayContaining(dhtKeysOf(above)));
     expect(seen.dialled.filter((k) => dhtKeysOf(below).includes(k) || k === below)).toEqual([]);
@@ -113,7 +113,7 @@ describe('joining, and staying connected', () => {
     const { a, b } = await joinedPair({ lookupsMs: [50, 100, 200, 1500] });
     const node = a.host.peers!.node;
     // Each lookup looks up every topic it is on as a client: this week's and last week's.
-    const topics = [...(node as unknown as { discoveries: Map<string, { d: { refresh(): Promise<void> }; client: boolean }> }).discoveries.values()].filter((t) => t.client);
+    const topics = [...(node as unknown as { transport: { discoveries: Map<string, { d: { refresh(): Promise<void> }; client: boolean }> } }).transport.discoveries.values()].filter((t) => t.client);
     expect(topics).toHaveLength(2);
     let refreshes = 0;
     for (const { d } of topics) {

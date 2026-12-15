@@ -410,7 +410,7 @@ test('the sidebar\'s edge (0186): dragged wider or narrower, within bounds, by t
   expect(await page.evaluate(() => localStorage.getItem('kuraa:navigation-width'))).toBeNull();
 });
 
-test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at first; opened by the button at the lower left, closed by a file or a panel beside it (Export) opened from it, the page dimmed behind it, Escape, its own button; the choice on a computer left as it was; History a sheet, not hidden', async ({ page }) => {
+test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at first; opened by the button at the lower left, closed by a file opened from it, the page dimmed behind it, Escape, its own button; a dialog (Export) over it, left as it was; the choice on a computer left as it was; History a sheet, not hidden', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `drawer-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Pocket ${id}\n---\n\nSmall screens too.\n` }) })).status).toBe(201);
@@ -469,11 +469,16 @@ test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at 
   await expect(tree).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('kuraa:navigation-hidden'))).toBeNull();
 
-  // A panel beside the document opened from it (Export… on a folder's menu): the drawer goes, the panel seen.
+  // A dialog opened from it (Export… on a folder's menu, 0816): over it, the whole window at this width; closed by its
+  // ×, the drawer as it was, where it was opened from, as after the other dialogs (Import…). Escape closes the drawer.
   await show.click();
   await page.getByTestId(`folder:drawer-${id}`).click({ button: 'right' });
   await page.getByTestId('context:compile').click();
   await expect(page.getByTestId('compile-panel')).toBeVisible();
+  await page.getByTestId('compile-close').click();
+  await expect(page.getByTestId('compile-panel')).toHaveCount(0);
+  await expect(tree).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(tree).toBeHidden();
   await expect(scrim).toHaveCount(0);
 

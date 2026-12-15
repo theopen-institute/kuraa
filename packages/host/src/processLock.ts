@@ -165,6 +165,7 @@ const TAKEOVER_MS = 10_000;
 async function placeLock(file: string, text: string, mode?: number): Promise<boolean> {
   const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`;
   const options = mode === undefined ? {} : { mode };
+  // eslint-disable-next-line kuraa/write-whole -- made afresh, then linked to its name: the lock is there whole or not at all
   await writeFile(tmp, text, options);
   try {
     await link(tmp, file);
@@ -174,6 +175,7 @@ async function placeLock(file: string, text: string, mode?: number): Promise<boo
     if (code === 'EEXIST') return false;
     // A disk that keeps no links (some shared or removable ones): made only if there is none, written at once.
     if (code !== 'EPERM' && code !== 'ENOTSUP' && code !== 'ENOSYS' && code !== 'EXDEV') throw e;
+    // eslint-disable-next-line kuraa/write-whole -- a lock made only where none is; one left cut short is read as stale
     return writeFile(file, text, { ...options, flag: 'wx' }).then(() => true, (err: NodeJS.ErrnoException) => {
       if (err.code === 'EEXIST') return false;
       throw err;

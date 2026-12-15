@@ -14,6 +14,8 @@ import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
 import { fileSeen, leads, noteBase, type RoomRecord, type RoomTable } from './room-records.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
+import type { KeptAside } from './incoming-deletions.js';
+import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 
 /** What bringing work in is given of the host's own: the types it merges by, its rooms, and what it does about them. */
 export interface IntegratorPort {
@@ -24,6 +26,8 @@ export interface IntegratorPort {
   makeWayForOwn(head: string | null, next: string): Promise<void>;
   /** A path the workspace's own branch gave up that a space holds: the space's now (space-moves.ts). */
   showWhatOwnGaveUp(head: string | null, next: string): Promise<void>;
+  /** Files another device's work deletes, linked aside before they go, to be put away, never removed outright (0822). */
+  keepAside(paths: readonly string[]): Promise<KeptAside | null>;
 }
 
 /** Work brought in, and merges made. */
@@ -38,6 +42,14 @@ export class Integrator {
   /** Merge commits as every device does (see merging.ts), reading files with this host's document types. */
   merge(x: string, y: string, space: string | null = null): Promise<MergeOutcome> {
     return mergeJudged(this.judged(), x, y, space);
+  }
+
+  /** Files another device deleted, linked aside, put away: who deleted them, and of how many the workspace had (0822). */
+  private async putAside(aside: KeptAside, head: string, next: string): Promise<void> {
+    const n = aside.paths.length;
+    const files = n >= 3 && n <= 10 ? (await this.host.git.list(head, { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length : 0;
+    const by = await this.host.git.log({ from: [next], not: [head], paths: aside.paths.slice(0, 50), merges: 'none', max: 20 }).catch(() => []);
+    await aside.done({ by: [...new Set(by.map((c) => c.author.name).filter(Boolean))], files, from: head });
   }
 
   /** The tree of the merge of two commits as this device makes it, plainly (to check another's merge: peers/gate.ts). */
@@ -103,6 +115,9 @@ export class Integrator {
       // edits merged with what comes, as an outside change.
       const kept = here.filter((r) => leads(r) && r.uncommitted);
       for (const rec of kept) {
+        // Its edits are in its file, and in nothing else where it is out of its session (its state let go of once
+        // written): kept as its state before the file is put back, so they are merged with what comes, not lost (0809).
+        if (!rec.session && !rec.state) rec.state = encodeDoc(rec.previous.doc);
         const before = await this.host.textAt('HEAD', rec.path);
         if (before !== null) await writeAtomic(this.host.resolvePath(rec.path), before);
         else await rm(this.host.resolvePath(rec.path), { force: true });
@@ -111,8 +126,16 @@ export class Integrator {
         rec.dirty = true;
         rec.uncommitted = false;
       }
+      // What it deletes, linked aside first (0822): put away once the files are updated, never removed outright; as
+      // they were where they could not be. A file moved is not deleted (renames).
+      const deleting = head ? (await this.host.git.changes(head, outcome.commit, { renames: true }).catch(() => [])).filter((c) => c.old && !c.new).map((c) => c.path) : [];
+      const aside = deleting.length ? await this.port.keepAside(deleting) : null;
       const r = await this.host.git.fastForward(outcome.commit);
-      if (!r.ok) throw new Error(`Could not update the files to ${outcome.commit.slice(0, 7)}: ${r.said}`);
+      if (!r.ok) {
+        await aside?.drop();
+        throw new Error(`Could not update the files to ${outcome.commit.slice(0, 7)}: ${r.said}`);
+      }
+      if (aside && head) await this.putAside(aside, head, outcome.commit).catch((e) => this.host.log(`could not put away what another device deleted: ${(e as Error).message}`));
       // And a path it gave up that a space holds, the space's (a space brought in before the change that moved its file).
       await this.port.showWhatOwnGaveUp(head, outcome.commit);
       for (const rec of members) {

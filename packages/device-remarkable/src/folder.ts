@@ -20,7 +20,7 @@
 // Since 0277 the library (rmapi-js 15) keeps a time limit on every request, tries
 // again what may be tried again, and keeps at most so many requests in flight: the
 // listing 0181 did here itself, around 14.4.3, is the library's again.
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { blocks as rmBlocks, GenerationConflictError, HashChangedError, type DocumentContent } from 'rmapi-js/lazy';
 import type { DeviceHighlight, DeviceInk, DrawnDocument, LibraryEntry, MarkedPage, OpenedDocument, PageEdit, PdfPage, SentItem } from '@kuraa-writer/devices/contract';
@@ -145,23 +145,32 @@ const sceneOf = (bytes: Uint8Array | undefined | null) => (bytes ? Scene.read(by
 /** The folder's ids, remembered on this computer (in the component's own folder there) so they need not be looked for each time. */
 interface Remembered { top?: string }
 
+/**
+ * Where the folder's own choices are kept (its top folder's id, 0823): lost, a second Kuraa folder would be made on the
+ * tablet, so kept as the host keeps a part's files (written whole, never a cache the system may clear), where it can be.
+ */
+export interface FolderMemory {
+  read(): Promise<string | null>;
+  write(text: string): Promise<void>;
+}
+
 export class KuraaFolder {
   /**
    * Documents found anywhere in the library by `findDocument` (0251: a PDF linked to a reference library's, wherever
    * the person keeps it): their file and marks may be read, as those under the top folder may. Nothing else outside it.
    */
-  constructor(private readonly cloud: Cloud, private readonly cacheDir: string, private readonly limits: Limits = LIMITS, private readonly dpi = DPI, private readonly found = new Set<string>()) {}
+  constructor(private readonly cloud: Cloud, private readonly cacheDir: string, private readonly memory: FolderMemory, private readonly limits: Limits = LIMITS, private readonly dpi = DPI, private readonly found = new Set<string>()) {}
 
   private async remembered(): Promise<Remembered> {
     try {
-      return JSON.parse(await readFile(join(this.cacheDir, 'folder.json'), 'utf8')) as Remembered;
+      return (JSON.parse((await this.memory.read()) ?? '{}') as Remembered) ?? {};
     } catch {
       return {};
     }
   }
 
   private async remember(r: Remembered): Promise<void> {
-    await writeFile(join(this.cacheDir, 'folder.json'), JSON.stringify(r));
+    await this.memory.write(JSON.stringify(r));
   }
 
   /** Every item in the library (its name, its folder, whether it is one). */

@@ -16,4 +16,6 @@ export function useFolderKeyStore(dir: string, store: KeyStoreService | null, o?
 }
 
 /** The folder store `path` is kept under (the nearest folder given one), with its path from that folder; null where none. */
-export const folderStoreOf = (path: string): (FolderStore & { rel: string }) | null => personStore().folderStoreOf(path);
+export function folderStoreOf(path: string): (FolderStore & { rel: string }) | null {
+  return personStore().folderStoreOf(path);
+}

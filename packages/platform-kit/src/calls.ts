@@ -211,9 +211,10 @@ const FROM_CALLS: {
         return secretOrNone(v);
       }),
     hold: (name, kind, publicKey) => call('hold', String(name), String(kind), String(publicKey)).then(heldOrNone),
+    // Its public half, whole: 32 bytes, or an X-Wing key's 1,216 (0755; until 0817, taken for none, and made again).
     make: (prefix, kind) =>
       call('make', String(prefix), String(kind)).then((v) => {
-        if (typeof v !== 'string' || !/^[0-9a-f]{64}$/.test(v)) throw new Error('No key was made');
+        if (typeof v !== 'string' || !(kind === 'xwing' ? /^[0-9a-f]{2432}$/ : /^[0-9a-f]{64}$/).test(v)) throw new Error('No key was made');
         return v;
       }),
     unlockHold: (name, reason, publicKey, act) =>

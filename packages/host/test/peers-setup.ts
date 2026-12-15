@@ -15,7 +15,8 @@ import { type FormatType } from '@kuraa-writer/kernel';
 import { searchFeature } from '@kuraa-writer/search';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
-import { createPerson, identityKeyOf, PersonKeys, type Person } from '../src/peers/person.js';
+import { createPerson, identityKeyOf, type Person } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from './kuraa-host.js';
 import { type PeerOptions } from '../src/peers/peers.js';
 import type { RunOptions } from '../src/runner.js';
@@ -156,7 +157,7 @@ export async function start(dir: string, extra: { types?: FormatType[]; person?:
 }
 
 /** A host's device's swarm: none while it looks for no one (out of its workspace, 0138). */
-export const swarmOf = (h: RunningHost) => (h.host.peers!.node as unknown as { swarm: unknown }).swarm;
+export const swarmOf = (h: RunningHost) => (h.host.peers!.node as unknown as { transport: { swarm: unknown } }).transport.swarm;
 
 /** An invite link for one person, made on a host's device. */
 export const inviteFrom = (h: RunningHost) => h.host.peers!.inviteLink({ hours: 24, once: true });

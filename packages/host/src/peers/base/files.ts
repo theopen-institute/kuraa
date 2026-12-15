@@ -3,7 +3,7 @@
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from './crypto.js';
 import { constants, lstatSync, readdirSync } from 'node:fs';
-import { chmod, link, lstat, mkdir, open, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
+import { chmod, link, lstat, mkdir, open, readdir, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
 
@@ -142,7 +142,7 @@ export async function readIfThere(abs: string): Promise<string | null> {
  * where it points), and a busy file on Windows is waited for (renameOver). `exclusive`: made only where nothing is there
  * (as `writeFile`'s `wx`), else EEXIST and nothing written: linked to its name, which fails where one is (0613 L7).
  */
-export async function writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean; mode?: number; exclusive?: boolean } = {}): Promise<void> {
+export async function writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean; mode?: number; exclusive?: boolean; justBefore?: () => Promise<void> } = {}): Promise<void> {
   const tmp = join(dirname(abs), `.${basename(abs)}.kuraa-tmp-${randomBytes(4).toString('hex')}`);
   try {
     const fh = await open(tmp, 'wx', o.mode ?? 0o666);
@@ -154,6 +154,7 @@ export async function writeAtomic(abs: string, text: string | Buffer, o: { execu
     } finally {
       await fh.close();
     }
+    await o.justBefore?.();
     if (o.exclusive) await placeExclusive(tmp, abs);
     else await renameOver(tmp, abs);
   } catch (e) {
@@ -161,6 +162,25 @@ export async function writeAtomic(abs: string, text: string | Buffer, o: { execu
     throw e;
   }
   await syncFolder(dirname(abs));
+}
+
+/**
+ * Written as writeAtomic writes it, saying what it wrote over: the file's bytes as they were the moment before it took
+ * the name (a link to them made just before), or null where there was none (0809). Its caller, which read the file
+ * before, tells from them whether something wrote there meanwhile (an editor, a sync program), and keeps that.
+ */
+export async function writeAtomicOver(abs: string, text: string | Buffer, o: { executable?: boolean; mode?: number } = {}): Promise<Buffer | null> {
+  const was = join(dirname(abs), `.${basename(abs)}.kuraa-tmp-${randomBytes(4).toString('hex')}`);
+  let linked = false;
+  const justBefore = async () => {
+    linked = await link(abs, was).then(() => true, () => false);
+  };
+  try {
+    await writeAtomic(abs, text, { ...o, justBefore });
+    return linked ? await readFile(was) : null;
+  } finally {
+    if (linked) await rm(was, { force: true });
+  }
 }
 
 /** A file written aside given its name only where nothing has it: linked (EEXIST where one is), the one aside let go. */
@@ -189,6 +209,39 @@ async function syncFolder(dir: string): Promise<void> {
   if (!fh) return;
   await fh.sync().catch(() => undefined);
   await fh.close().catch(() => undefined);
+}
+
+/**
+ * A folder put on the disk itself before what it replaces goes (0809, 0818): each file in it synced, and each folder
+ * (where the system lets one be), its own too; `within: false`, the folder's names alone (a file or folder renamed into
+ * it). On Windows a file is synced only where it opens to be written (FlushFileBuffers refuses one opened to read, and
+ * git's objects are read-only there): one that does not is left to the disk, never a reason to fail the move.
+ */
+export async function syncTree(dir: string, o: { within?: boolean } = {}): Promise<void> {
+  if (o.within ?? true) {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const at = join(dir, e.name);
+      if (e.isDirectory()) await syncTree(at);
+      else if (e.isFile()) await syncFile(at);
+    }
+  }
+  // A folder's names: on Windows a folder cannot be opened so, and on macOS it gives nothing; not worth failing for.
+  const fh = await open(dir, 'r').catch(() => null);
+  if (fh) await fh.sync().catch(() => undefined).finally(() => void fh.close());
+}
+
+async function syncFile(at: string): Promise<void> {
+  const windows = process.platform === 'win32';
+  const fh = await open(at, windows ? 'r+' : 'r').catch((e: NodeJS.ErrnoException) => {
+    if (windows && (e.code === 'EPERM' || e.code === 'EACCES' || e.code === 'EBUSY')) return null;
+    throw e;
+  });
+  if (!fh) return;
+  try {
+    await fh.sync();
+  } finally {
+    await fh.close();
+  }
 }
 
 /**

@@ -6,7 +6,7 @@ changes: [0121, 0174, 0504, 0702, 0708, 0711]
 # 0712 · The break: one set of rules, from a fresh start the owner signs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0740](0740-lost-identity-tidied.md), [0746](0746-where-the-policy-begins-the-records-say.md), [0747](0747-left-behind-by-the-break-said-and-mended.md), [0750](0750-your-settings-started-late-in-place.md) and [0753](0753-recovery-made-simple.md).
+> Changed by [0740](0740-lost-identity-tidied.md), [0746](0746-where-the-policy-begins-the-records-say.md), [0747](0747-left-behind-by-the-break-said-and-mended.md), [0750](0750-your-settings-started-late-in-place.md), [0753](0753-recovery-made-simple.md) and [0819](0819-a-start-held-whole-by-its-genesis.md).
 <!-- /made -->
 
 > Changes [0121](0121-server-review.md), whose `rules` operations made every past version of the rules live in the

@@ -279,6 +279,7 @@ export class FileMaking {
     await mkdir(scratch, { recursive: true });
     try {
       const input = join(scratch, `in${ext}`);
+      // eslint-disable-next-line kuraa/write-whole -- the converter's input, made afresh in a scratch folder of its own
       await writeFileAsync(input, bytes);
       const r = await renderer.convert({
         scratch, workspace: this.host.dir, read: async () => null, timeLimitMs: this.host.runner.renderTimeLimitMs, signal: new AbortController().signal,

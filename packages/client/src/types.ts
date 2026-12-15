@@ -79,6 +79,20 @@ export interface WorkspaceLink {
   trouble: string[];
   /** How its syncing stands, as its light shows it (0662), read from `state`: none where there is nothing to sync with. */
   health?: SyncHealth | null;
+  /** Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). */
+  heldDeletions?: string[];
+  /** Many files deleted on another device, put away on this one (0822), not yet seen. */
+  deletedElsewhere?: DeletedElsewhere[];
+}
+
+/** Many files deleted on another device, put away on this one (0822). */
+export interface DeletedElsewhere {
+  id: string;
+  at: string;
+  count: number;
+  paths: string[];
+  by: string[];
+  where: { trash: true } | { kept: string };
 }
 
 /**

@@ -790,13 +790,13 @@ test('a sheet drawn down by its head closes (0345); a short draw puts it back; a
   await page.getByTestId(`file:${path}`).tap();
   await expect(page.getByTestId('editor')).toContainText('Under the sheet.');
 
-  // Export, a side panel: a sheet at a phone's width.
+  // History, a side panel: a sheet at a phone's width.
   const open = async () => {
     await page.getByTestId('document-menu-button').tap();
-    await page.getByTestId('menu-export').tap();
+    await page.getByTestId('menu-history').tap();
   };
   await open();
-  const sheet = page.getByTestId('feature-panel-preview-surface:preview');
+  const sheet = page.getByTestId('feature-panel-history-surface:history');
   await expect(sheet).toBeVisible();
   const head = (await sheet.getByTestId('panel-head').boundingBox())!;
   const x = head.x + head.width / 3;

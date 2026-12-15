@@ -49,7 +49,7 @@ interface Dialler {
 export interface ReachContext {
   /** The node's swarm, once there is one. */
   swarm(): Dialler | null;
-  /** The keys a device may be under on the DHT (node.ts, dhtKeysOf: a member's of the week, 0677). */
+  /** The keys a device may be under on the DHT (nodeTransport.ts, dhtKeysOf: a member's of the week, 0677). */
   dhtKeysOf(device: string): string[];
   closing(): boolean;
   /** Joining by a link (NodeOptions.joining): the members are not known yet, and the link's topic is looked up. */

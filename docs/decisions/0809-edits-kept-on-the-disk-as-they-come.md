@@ -5,6 +5,10 @@ changes: [0077, 0136]
 ---
 # 0809 · Edits kept on the disk as they come
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md) and [0823](0823-what-is-kept-found-again.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-15), after a review of where Kuraa could lose or damage work. Built: steps 1–4 (step 4's first half).**
 The review found that an edit the app had taken could be lost when the host stopped before writing it (killed, crashed,
 the power cut). The page lets go of its own copy of an edit once the host has it (session's `acked.ts`), and the host
@@ -44,10 +48,13 @@ work first (this record's steps), then the narrower ones, then partial clone's.
 ## Later
 
 - Edits kept for a file that is not opened again (renamed or deleted outside the app while the host was stopped, its
-  branch gone): written beside where it was as the host starts, as `keepBeside` does for a room whose file went.
+  branch gone): written beside where it was as the host starts, as `keepBeside` does for a room whose file went. Left
+  by 0814: a kept draft has no file either, and the kept entry does not say which it is; it needs to first. *Done in
+  [0823](0823-what-is-kept-found-again.md).*
 
 ## Not decided
 
 - Whether the page should also keep its copy of an edit until the host says it is written (a `flushed` naming how far
   the room's edits go), as well as the host's journal: the page cannot tell a room its host writes from one another
-  device leads (0077), and an edit carried twice into a room could be merged in twice.
+  device leads (0077), and an edit carried twice into a room could be merged in twice. *Decided against: the host is in
+  charge of an edit once it has it (owner, 2026-12-15); its durability is the host's to see to.*

@@ -12,13 +12,14 @@
 // With `keep`, the node that joined is handed back still connected, for the
 // workspace's host to go on with (PeerNode.becomeMember) rather than connect to
 // every device anew. Steps are told to `progress` as they happen.
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir } from 'node:fs/promises';
+import { writeAtomic } from './base/files.js';
 import { join, resolve } from 'node:path';
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
 import { decodeLink, linkSigned } from './invite.js';
 import { PeerNode } from './node.js';
-import { deviceFor, type DeviceFor } from './person.js';
+import { deviceFor, type DeviceFor } from './personKeys.js';
 import type { PeerOptions } from './peers.js';
 import { createOnly, keyJson, type SecretPair } from './base/keys.js';
 import { gate } from './gate.js';
@@ -311,7 +312,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     // brings the history in from the everyone-space's sealed packs, which the server carries, opened by the key in the
     // link (Members.historyKeyed) or by a member's device sealing it for this one.
     if (!(await git.commitAt(`refs/remotes/${remote}/${branch}`)) && (await node.identity.policy()).sealed) {
-      await writeFile(join(await git.gitDir(), 'HEAD'), `ref: refs/heads/${branch}\n`);
+      await writeAtomic(join(await git.gitDir(), 'HEAD'), `ref: refs/heads/${branch}\n`);
       log(`joined: ${dir} on ${branch}, let in by ${from}, which carries the workspace sealed: its history comes from the sealed packs`);
     } else {
       await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
@@ -535,7 +536,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   if (!o.servers) await node.identity.takeRecords(records);
   // Where the device copied from takes connections: dialled there, whatever the DHT says.
   await mkdir(stateDir, { recursive: true });
-  if (o.from.tcp) await writeFile(join(stateDir, 'hints.json'), JSON.stringify({ tcp: { [o.from.key]: o.from.tcp }, relays: [], seen: {} }), { mode: 0o600 });
+  if (o.from.tcp) await writeAtomic(join(stateDir, 'hints.json'), JSON.stringify({ tcp: { [o.from.key]: o.from.tcp }, relays: [], seen: {} }), { mode: 0o600 });
   const names = candidates.map((d) => d.name).join(' or ');
   const asking = o.servers ? { servers: names } : {};
   let said = '';

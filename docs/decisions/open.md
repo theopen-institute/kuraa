@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 278 not decided and 391 left for later, in 306 records.
+276 not decided and 391 left for later, in 305 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,8 +17,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 87
-- [Identity, keys and permissions](#identity-keys-and-permissions): 56
+- [Sync, history and backups](#sync-history-and-backups): 85
+- [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -1477,27 +1478,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - By a document's id (0182's `kuraa-document-id`): a document edited and renamed at once, matched by the id in its header where it has one.
 
-### [0803](0803-past-versions-fetched-when-opened-experimental.md) Past versions fetched when opened, experimental
-
-*Not decided* ([Not decided](0803-past-versions-fetched-when-opened-experimental.md#not-decided)):
-
-- When it stops being experimental: tried on a phone and a computer letting go in a real workspace for some weeks, with a server as the whole copy, and nothing lost or left unfetched.
-
 ### [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) Edits in a room signed by their device; what a node's links hold, together and while joining
 
 *Not decided* ([Not decided](0807-edits-signed-by-their-device-and-what-links-hold.md#not-decided)):
 
 - A device joining lets more links wait to be let in than `MAX_UNACCEPTED` (node.ts skips the count while joining), each now bounded: a bound on how many is the open question.
 
-### [0809](0809-edits-kept-on-the-disk-as-they-come.md) Edits kept on the disk as they come
+### [0822](0822-deletions-from-other-devices-put-away.md) Deletions from other devices put away, never removed outright
 
-*Later* ([Later](0809-edits-kept-on-the-disk-as-they-come.md#later)):
+*Later* ([Later](0822-deletions-from-other-devices-put-away.md#later)):
 
-- Edits kept for a file that is not opened again (renamed or deleted outside the app while the host was stopped, its branch gone): written beside where it was as the host starts, as `keepBeside` does for a room whose…
-
-*Not decided* ([Not decided](0809-edits-kept-on-the-disk-as-they-come.md#not-decided)):
-
-- Whether the page should also keep its copy of an edit until the host says it is written (a `flushed` naming how far the room's edits go), as well as the host's journal: the page cannot tell a room its host writes…
+- A button beside the bar, Put them back for everyone: a commit that undoes another person's deletion, for whoever may change those files (the write rules decide), and a word in it that says it is an undo.
 
 ## Identity, keys and permissions
 
@@ -1729,6 +1720,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether members' devices wait at your meeting point too, for someone with no server: one topic more on each device for each member, against a link asked of a colleague.
 - How long a server keeps answering for an identity none of whose devices it has heard from: it holds your log and your workspaces as long as it holds them now.
+- A link from someone in one of your workspaces, at the door, where no server of yours is: joining by it brings your log in the workspace's records, but the welcome joins only as an identity.
 - Your settings' store from a server with every computer of yours lost: the meeting point says what the store is taken by, but a server device holds its copy in a process that runs only while it is opened (by a passkey…
 
 ## Hosts, hubs and servers

@@ -1,14 +1,23 @@
-/* Compile (0093): its surface beside the document, what goes in a folder's book and how. A row is compile-row-folder or
+/* Compile (0093): its dialog over the page (0816), what goes in a folder's book and how. A row is compile-row-folder or
    compile-row-document by its kind, and compile-row-out where it is left out. */
-.compile-panel { display: grid; gap: var(--sp-10); padding: var(--sp-10) var(--sp-12); align-content: start; }
-.compile-folder { margin: 0; font-size: var(--fs-14); font-weight: 500; }
+.compile-panel { display: flex; flex-direction: column; width: min(860px, 94vw); max-height: min(88vh, 1000px); }
+@media (max-width: 700px) { .compile-panel { width: 100%; height: 100%; max-height: none; } }
+.compile-head { flex: none; display: flex; align-items: center; gap: var(--sp-10); padding: var(--sp-14) var(--sp-12) var(--sp-10) var(--sp-18); border-bottom: 1px solid var(--border); }
+.compile-folder { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-17); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compile-close { border: 0; background: none; font-size: var(--fs-20); line-height: 1; padding: 0 var(--sp-4); color: var(--muted); }
+.compile-nothing { padding: var(--sp-14) var(--sp-18) var(--sp-20); }
+/* The book's settings at the left, what is in it at the right; one under the other where the dialog is narrow. */
+.compile-body { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(220px, 1fr) minmax(280px, 1.4fr); gap: var(--sp-12) var(--sp-24); padding: var(--sp-14) var(--sp-18); align-items: start; }
+@media (max-width: 760px) { .compile-body { grid-template-columns: 1fr; } }
+.compile-settings { display: grid; gap: var(--sp-10); min-width: 0; }
+.compile-foot { flex: none; display: grid; gap: var(--sp-6); padding: var(--sp-10) var(--sp-18) var(--sp-14); border-top: 1px solid var(--border); }
 .compile-folder-name { font-weight: 700; }
 .compile-field { display: grid; gap: var(--sp-3); }
 .compile-field > span, .compile-formats legend { color: var(--muted); font-size: var(--fs-12); }
 .compile-formats { border: 0; margin: 0; padding: 0; display: flex; gap: var(--sp-12); flex-wrap: wrap; }
 .compile-formats legend { padding: 0; margin-bottom: 3px; }
 .compile-about { margin: 0; color: var(--muted); font-size: var(--fs-12); }
-.compile-contents { display: grid; gap: var(--sp-3); }
+.compile-contents { display: grid; gap: var(--sp-6); min-width: 0; }
 .compile-contents-head { display: flex; justify-content: space-between; gap: var(--sp-8); color: var(--muted); font-size: var(--fs-12); }
 .compile-total { font-variant-numeric: tabular-nums; }
 .compile-progress { height: 4px; border-radius: var(--r-2); background: var(--border); overflow: hidden; }
@@ -19,7 +28,7 @@
 .compile-check { display: flex; align-items: center; gap: var(--sp-6); font-size: var(--fs-13); }
 .compile-check > input { margin: 0; }
 .compile-field > select { max-width: 100%; }
-.compile-outline { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-4); }
+.compile-outline { list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-4); }
 .compile-row { display: flex; align-items: center; gap: var(--sp-6); padding-top: var(--sp-2); padding-bottom: var(--sp-2); padding-right: var(--sp-6); font-size: var(--fs-13); }
 .compile-row > input { margin: 0 0 0 6px; flex: none; }
 .compile-row-folder > .compile-name { font-weight: 600; }
@@ -28,7 +37,7 @@
 .compile-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .compile-heading { flex: none; display: inline-flex; align-items: center; gap: var(--sp-3); color: var(--muted); font-size: var(--fs-11); cursor: pointer; }
 .compile-heading > input { margin: 0; }
-.compile-actions { display: flex; gap: var(--sp-6); }
+.compile-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-6); }
 .compile-status { margin: 0; font-size: var(--fs-12); }
 .compile-warn { margin: 0; color: var(--warn); font-size: var(--fs-12); }
 .compile-log { max-height: 240px; overflow: auto; font-size: var(--fs-11); white-space: pre-wrap; }

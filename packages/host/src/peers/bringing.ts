@@ -17,9 +17,19 @@ import type { PeerLink } from './link.js';
 import type { PeerNode } from './node.js';
 import type { PeerData } from './data.js';
 import { isHexKey } from './shapes.js';
+import type { MemberRecord } from './records.js';
 
 /** How long a server may not hold this device's work before it is no longer relied on to pass work on (0112). */
 const SERVER_BEHIND_MS = 10 * 60_000;
+/**
+ * The policy operations on record held whole (rootedOps), a fresh start (`start`) by the genesis it goes on from, not
+ * its parents (0819): since 0712 a start is followed without judging what came before it, which a device may have let
+ * go of (0737, 0747). Else a device holding no more than the base's order carries waited for ever on work naming it.
+ */
+export function wholeOps(records: readonly MemberRecord[]): Set<string> {
+  return rootedOps(records.filter((r) => r.kind === 'policy').map((r) => ({ id: r.subject, parents: r.op?.t === 'start' ? [r.op.from] : (r.parents ?? []) })));
+}
+
 /**
  * The policy operations held whole (0121): each whose parents are all held whole, back to one with none (a
  * genesis). One whose past is not all here counts as not held.
@@ -188,7 +198,7 @@ export class Bringing {
         const names = new Map(people.map((p) => [p.key, p.name]));
         // Held whole (0121): an operation whose past is not all here is not known, so work naming it waits for the rest, and
         // is not judged by a policy short of someone's join.
-        const known = rootedOps(records.filter((r) => r.kind === 'policy').map((r) => ({ id: r.subject, parents: r.parents ?? [] })));
+        const known = wholeOps(records);
         // Servers, now or before (0099): the keys whose joins as a server counted.
         const servers = await id.everServers(records);
         return { policy, known, servers, personOf: (k: string) => byKey.get(k) ?? null, nameOf: (p: string) => names.get(p) ?? (servers.has(p) ? 'a server' : null), cutKeys: await id.cutKeys() };

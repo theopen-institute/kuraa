@@ -181,6 +181,8 @@ export interface SettingsKeysOptions {
 
 /** How long after a sync that failed it is tried again (0660). */
 const RETRY_MS = 60_000;
+/** How long your backup key's half is held after a recovery, for your store to arrive (0806, step 3). */
+const BACKUP_HELD_MS = 30 * 60_000;
 
 export class SettingsKeys {
   private running: Promise<void> = Promise.resolve();
@@ -190,6 +192,8 @@ export class SettingsKeys {
   private made: string | null = null;
   /** A sync that failed (a new key half made, the store not written), tried again (0660). */
   private retry: ReturnType<typeof setTimeout> | undefined;
+  /** Your backup key's X-Wing half after a recovery here (recoveredWith), and until when it is held. */
+  private recovered: { pair: { publicKey: Buffer; secretKey: Buffer }; until: number } | null = null;
 
   constructor(private readonly o: SettingsKeysOptions) {}
 
@@ -250,6 +254,7 @@ export class SettingsKeys {
   close(): void {
     clearTimeout(this.retry);
     this.retry = undefined;
+    this.dropBackup();
   }
 
   private async syncNow(): Promise<void> {
@@ -259,6 +264,10 @@ export class SettingsKeys {
     const signing = await this.o.signing();
     const me = signing.publicKey.toString('hex');
     const mine = await this.o.mine();
+    // Recovered on a device that had nothing (0806, step 3): the key said now taken with your backup key's X-Wing half,
+    // before any made anew, so what was sealed with it before still opens here. Waited for while your store, or your
+    // workspaces saying whose the computer that sealed it was, are still on their way.
+    if (!(await this.takeWithBackup(stored, mine))) return;
     // A new key asked for here (0660): kept here until it is seen answered (the key said now said after it, by a
     // computer of yours); meanwhile in the store, beside one asked there and not yet made, written again where it is
     // not there (taken away); then made in turn, here or by another computer of yours.
@@ -362,6 +371,57 @@ export class SettingsKeys {
     if (!xwing || xwing.length !== 2432) return null;
     if (backupSealedBy(stored.backup, xwing, keyId(key), signing.publicKey.toString('hex'), mine)) return null;
     return this.sealedEntry(BACKUP, xwing, key, signing);
+  }
+
+  /**
+   * Your backup key's X-Wing half, in hand after a recovery on a device that held nothing of yours (0806, step 3), until
+   * the key your store says now is taken with it (takeWithBackup) or `ms` has passed: the old key, opened here, lets
+   * what was sealed with it be read before a new one is made (a recovery makes it anew, 0454).
+   */
+  recoveredWith(backup: { publicKey: Buffer; secretKey: Buffer }, ms = BACKUP_HELD_MS): void {
+    this.dropBackup();
+    this.recovered = { pair: { publicKey: Buffer.from(backup.publicKey), secretKey: Buffer.from(backup.secretKey) }, until: Date.now() + ms };
+    void this.sync();
+  }
+
+  private dropBackup(): void {
+    this.recovered?.pair.secretKey.fill(0);
+    this.recovered = null;
+  }
+
+  /**
+   * The key said now taken with the backup key's half held (recoveredWith), where one is held: true to go on with the
+   * sync, false to wait (tried again in a minute, and as the store or your workspaces change). Taken only where a
+   * computer that is, or was, yours sealed it there: your workspaces say which those are.
+   */
+  private async takeWithBackup(stored: StoredKeys, mine: Set<string> | null): Promise<boolean> {
+    const r = this.recovered;
+    if (!r) return true;
+    if (Date.now() > r.until) {
+      this.o.log(`your settings' key: not taken with your backup key in time; a new one is made, and what was sealed before stays shut here`);
+      this.dropBackup();
+      return true;
+    }
+    const id = stored.current?.id;
+    // Nothing said yet: your store still on its way.
+    if (!id) {
+      this.retryLater();
+      return false;
+    }
+    if ((await sealKeys(this.o.person)).some((k) => keyId(k) === id)) {
+      this.dropBackup();
+      return true;
+    }
+    const once = new Set([...(mine ?? []), ...((await this.o.cut?.()) ?? [])]);
+    const key = openWithBackup(stored, r.pair, once);
+    if (!key) {
+      this.retryLater();
+      return false;
+    }
+    await keepSealKey(key.toString('hex'), this.o.person);
+    this.dropBackup();
+    this.o.log(`your settings' key: taken with your backup key`);
+    return true;
   }
 
   /** The key the store says is sealed with now, taken here, where a computer of yours sealed it to this one; else null. */

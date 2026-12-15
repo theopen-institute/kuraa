@@ -5,9 +5,8 @@
 // a pattern whose groups the handler reads), and a handler given the request in
 // a context.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { randomBytes } from './crypto.js';
 import { constants, existsSync, lstatSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts } from './host-ports.js';
@@ -32,7 +31,7 @@ import { findRoute, readBody, readChecked, requestUrl, sameToken, send, send204,
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
 import { hasGitProgram } from './repositoryLibgit.js';
-import { renameOver } from './files.js';
+import { writeAtomic } from './files.js';
 import { checkPortable, commitRestored, deleteFile, lexists, renameFile } from './file-moves.js';
 import { nothingWritten } from './nothing-written.js';
 import { renderRoutes } from './render-routes.js';
@@ -45,6 +44,7 @@ import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
 import { openFileRoutes } from './open-files.js';
 import { FormatServices } from './format-services.js';
+import type { IncomingDeletions } from './incoming-deletions.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile, type ComponentClient } from './component-packages.js';
 import { COMPONENT_FILE, DOWNLOAD_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
@@ -81,6 +81,12 @@ export interface HostServed {
   setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null>;
   notKept(path: string): Promise<{ commit: string; merge: string }[]>;
   syncNow(): Promise<{ ok: boolean; message: string; head?: string | null; brought?: number; conflicts?: number }>;
+  /** Files deleted outside the app, many at once, held for the person (0821), and their answer. */
+  heldDeletions(): string[];
+  answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]>;
+  /** Many files deleted on other devices, put away here, told to the person once (0822). */
+  readonly deletedElsewhere: Pick<IncomingDeletions, 'notices' | 'dismiss'>;
+  putBackDeletedElsewhere(id: string): Promise<string[]>;
   peersForInvites(): Promise<Peers>;
 }
 
@@ -228,6 +234,26 @@ const workspaceRoutes: Route[] = [
     }
     await host.serial(() => host.commitAll(message));
     send(res, 200, { commit: await host.git.head() });
+  }),
+
+  // Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821).
+  route('GET', '/api/outside/held', async ({ host, res }) => send(res, 200, { held: host.heldDeletions() })),
+  route('POST', '/api/outside/held', async ({ host, req, res }) => {
+    const { answer } = await readChecked(req, body({ answer: z.enum(['delete', 'restore']) }));
+    send(res, 200, { done: await host.answerHeldDeletions(answer) });
+  }),
+
+  // Many files deleted on other devices, put away here (0822): told once, then seen.
+  route('GET', '/api/deleted-elsewhere', async ({ host, res }) => send(res, 200, { notices: host.deletedElsewhere.notices() })),
+  // Put back for everyone, by whoever could have deleted them (0824).
+  route('POST', '/api/deleted-elsewhere/put-back', async ({ host, req, res }) => {
+    const { id } = await readChecked(req, body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
+    send(res, 200, { back: await host.putBackDeletedElsewhere(id) });
+  }),
+  route('POST', '/api/deleted-elsewhere/seen', async ({ host, req, res }) => {
+    const { id } = await readChecked(req, body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
+    host.deletedElsewhere.dismiss(id);
+    send(res, 200, { ok: true });
   }),
 
   route('POST', '/api/sync', async ({ host, res }) => {
@@ -1159,9 +1185,7 @@ exit 0
 async function pushHooks(host: ServedHost): Promise<string> {
   const dir = join(await host.git.gitDir(), 'kuraa', 'hooks');
   await mkdir(dir, { recursive: true });
-  const tmp = join(dir, `.pre-receive-${randomBytes(6).toString('hex')}`);
-  await writeFile(tmp, PRE_RECEIVE, { mode: 0o755 });
-  await renameOver(tmp, join(dir, 'pre-receive'));
+  await writeAtomic(join(dir, 'pre-receive'), PRE_RECEIVE, { mode: 0o755 });
   return dir;
 }
 

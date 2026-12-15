@@ -27,6 +27,8 @@ export interface JournalHead {
   text: string;
   lastHash: string;
   baseCommit: string | null;
+  /** A new document's, with no file yet (0097): kept as the file it was to become, where it is not opened again (0823). */
+  draft?: boolean;
 }
 
 /** A journal as read: its head, and the room's state then with every update since, in order. */
@@ -138,7 +140,7 @@ export class RoomJournal {
     const open = this.open.get(key);
     if (open?.timer) clearTimeout(open.timer);
     this.open.delete(key);
-    await this.turn(key)(() => rm(this.file(key), { force: true }));
+    await this.turn(key)(() => rm(this.file(key), { force: true, maxRetries: 5 }));
     if (again) this.begin(again.head, again.state);
   }
 

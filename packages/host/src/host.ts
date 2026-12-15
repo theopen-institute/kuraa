@@ -24,6 +24,8 @@ import { TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
+import { KEPT_DAYS, putAway, sweepKept } from './putAway.js';
+import type { TrashService } from '@kuraa-writer/platform-kit';
 import { SLOW_MS, serialQueue, whereAsked } from './serial.js';
 import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
@@ -39,7 +41,8 @@ import { hashing } from './crypto.js';
 import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
-import { deviceFor, PersonKeys, personFile } from './peers/person.js';
+import { personFile } from './peers/person.js';
+import { deviceFor, PersonKeys } from './peers/personKeys.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
 import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
@@ -75,6 +78,8 @@ import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
 import { OutsideFiles } from './outside-files.js';
+import { WorkspaceFolder } from './workspace-folder.js';
+import { IncomingDeletions } from './incoming-deletions.js';
 import { OutsideMoves } from './outside-moves.js';
 import { FollowGit } from './follow-git.js';
 import { RoomDesk } from './room-desk.js';
@@ -128,6 +133,8 @@ export type HostNoticeEvent = { kind: 'said'; notice: Notice } | Omit<Extract<No
 /** How a host is started. The options its split-off modules read are in PortOptions (host-ports.ts). */
 export interface HostOptions extends PortOptions {
   dir: string;
+  /** The system's Trash, where the device offers one (the hub's platform): what a delete held is put there once let go of (0809). */
+  trash?: () => TrashService | null;
   /** What the workspace is called to people where it names itself nowhere (default: its folder's name). Its own name wins (0061). */
   label?: string;
   /** The workspace's own name (0061) is now this: read at start, and again when a rename is made here or comes from another device. */
@@ -275,6 +282,11 @@ export class Host implements HostPorts, HostServed {
   /** The spaces this device holds: files read only by an audience (spaces.ts, 0066); set at start. */
   spaces!: Spaces;
   readonly dir: string;
+  private folderSeen: WorkspaceFolder | null = null;
+  /** Whether its folder is the workspace's now (0821): asked before a save, and before what changed outside is committed. */
+  get folder(): WorkspaceFolder {
+    return (this.folderSeen ??= new WorkspaceFolder(this.dir));
+  }
   readonly token: string;
   /** Who may talk to it from a web page (origins.ts). */
   readonly requests: RequestGate;
@@ -309,6 +321,7 @@ export class Host implements HostPorts, HostServed {
     checkOutside: (rec) => this.outside.checkOutside(rec),
     makeWayForOwn: (head, next) => this.spaceMoves.makeWayForOwn(head, next),
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
+    keepAside: (paths) => this.deletedElsewhere.keep(paths),
   });
   private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {
     roomAt: (branch, path) => this.desk.records.at(branch, path),
@@ -319,6 +332,7 @@ export class Host implements HostPorts, HostServed {
     policyTrailer: () => this.commits.policyTrailer(),
     signRaw: (raw) => this.commits.signRaw(raw),
     commitRemoval: (path, message) => this.commits.commitRemoval(path, message),
+    keepAside: (paths) => this.deletedElsewhere.keep(paths),
   });
   /** The rooms open here, and the parts that open, save, share and close them (room-desk.ts). */
   private readonly desk: RoomDesk = new RoomDesk(this, {
@@ -351,7 +365,26 @@ export class Host implements HostPorts, HostServed {
   changes: ChangeFeed | null = null;
   private cacheDir = '';
   /** What a delete took away, held a while so it can be undone (0397), beside the room cache. */
-  readonly deleted = new DeletedFiles(() => join(this.cacheDir, '..', 'deleted'), (p) => this.resolvePath(p, { link: 'self' }), (m) => this.log(m));
+  readonly deleted = new DeletedFiles(() => join(this.cacheDir, '..', 'deleted'), (p) => this.resolvePath(p, { link: 'self' }), (m) => this.log(m), async (folder) => {
+    await this.putAwayFolder(folder);
+  });
+  /** What another device's work deletes, put away here, never removed outright (0822). */
+  readonly deletedElsewhere = new IncomingDeletions({
+    dir: () => join(this.cacheDir, '..', 'deleted-elsewhere'),
+    resolve: (p) => this.resolvePath(p, { link: 'self' }),
+    away: (folder) => this.putAwayFolder(folder),
+    name: () => this.name,
+    log: (m) => this.log(m),
+  });
+
+  /** A folder of what was deleted put away: to the system's Trash where the device gives one, else kept here a while (0809), as a deleted workspace is. */
+  private async putAwayFolder(folder: string): Promise<Awaited<ReturnType<typeof putAway>>> {
+    const kept = join(this.cacheDir, '..', 'deleted-kept');
+    await sweepKept(kept, { log: (m) => this.log(m) });
+    const went = await putAway(folder, { trash: this.options.trash?.() ?? null, kept, log: (m) => this.log(m) });
+    if ('kept' in went) this.log(`what was deleted is kept ${KEPT_DAYS} days as ${went.kept}`);
+    return went;
+  }
   /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
   readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
@@ -379,6 +412,8 @@ export class Host implements HostPorts, HostServed {
     },
     // A move made in the file browser, done as the app does one (0800).
     moves: new OutsideMoves(this),
+    // Many deleted at once asked of the person first (0821).
+    asks: true,
   });
   /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */
   private readonly outside: OutsideChanges = new OutsideChanges(this, {
@@ -818,7 +853,7 @@ export class Host implements HostPorts, HostServed {
     this.relay.onUpdate((room, update, source) => {
       const rec = this.desk.records.named(room);
       if (!rec || !leads(rec) || this.closed) return;
-      const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit };
+      const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit, ...(rec.draft ? { draft: true } : {}) };
       this.desk.roomCache.journal.took(head, update, () => this.relay.diff(room, new Uint8Array()), source.from !== 'host');
     });
     // What this host's person does in rooms (0082): their own clients' changes, their devices' edits, and their seeding, never a sync's.
@@ -864,6 +899,9 @@ export class Host implements HostPorts, HostServed {
     if (laidOut !== undefined) await this.serial(() => this.following.followSpacesLaidOutFor(laidOut));
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.desk.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
+    // Edits kept for a file renamed or deleted while no host ran, or on a branch gone (0823): written where they can be
+    // found, never left in the room cache for a room no one opens again.
+    await this.serial(() => this.desk.closing.keepOrphaned()).catch((e) => this.log(`could not keep the edits kept for files no longer there: ${(e as Error).message}`));
     // What changed outside the app while it was not running (0373): committed as the watcher would have, a moment after.
     if (this.options.watchFiles !== false) this.outsideFiles.soon(null);
   }
@@ -1794,6 +1832,50 @@ export class Host implements HostPorts, HostServed {
   /** Commit a room after a wait (the usual one, or `ms`). */
   commitSoon(name: string, ms = this.timings.idleCommitMs): void {
     this.desk.saving.commitSoon(name, ms);
+  }
+
+  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821). */
+  heldDeletions(): string[] {
+    return this.outsideFiles.held();
+  }
+
+  /** The person's answer to the deletions held (0821): they go for everyone, or are put back as last committed. */
+  answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]> {
+    return this.serial(() => this.outsideFiles.answerHeld(answer));
+  }
+
+  /**
+   * Files another device deleted, told to the person (0822), put back for everyone (0824): each as the commit before the
+   * deletion had it, where nothing is there now, and only those the person may change (who could delete them may put
+   * them back: the owner, 2026-12-15); committed as a change of theirs, into the space they were in, if one. What was
+   * put back; the notice seen.
+   */
+  putBackDeletedElsewhere(id: string): Promise<string[]> {
+    return this.serial(async () => {
+      const told = this.deletedElsewhere.notices().find((t) => t.id === id);
+      if (!told) throw new HttpError(404, 'That deletion is not told of here any more');
+      const back: string[] = [];
+      for (const p of told.paths) {
+        const abs = this.resolvePath(p, { link: 'self' });
+        if (existsSync(abs)) continue;
+        if (this.peers && !(await this.peers.access(p)).canWrite) continue;
+        const bytes = await this.git.fileAt(told.from, p);
+        if (!bytes) continue;
+        const entry = (await this.git.list(told.from, { paths: [p], mayFail: true }))[0];
+        await mkdir(dirname(abs), { recursive: true });
+        await writeAtomic(abs, bytes, { executable: entry?.mode === '100755' });
+        back.push(p);
+      }
+      if (back.length) {
+        const message = `Put back ${back.length === 1 ? back[0] : `${back.length} files`}${told.by.length ? ` ${told.by.join(' and ')} deleted` : ' deleted on another device'}`;
+        if (told.space) await this.commitIntoSpace(told.space, back, message);
+        else await this.commitPaths(back, message, [], [], { told: true });
+        this.filesChanged(back, { rooms: true });
+      }
+      this.deletedElsewhere.dismiss(id);
+      this.log(`put back for everyone ${back.length} of ${told.paths.length} files deleted on another device`);
+      return back;
+    });
   }
 
   /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds (file-list.ts). */

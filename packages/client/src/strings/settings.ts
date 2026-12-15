@@ -54,6 +54,18 @@ export const settingsStrings = {
     useServerAbout: 'With a passkey, on a server that keeps your identity key.',
     useServerHow: 'A server that offers accounts keeps your identity key for you. Type its address: its page opens in your browser, where you sign in, or make an account, with a passkey.',
     signInAbout: 'On the device holding your identity key, open Settings › You › Add a device…, and type the four words shown here.',
+    /**
+     * "I have my recovery key" (0806, step 3): a device with nothing of yours but that key, your servers found by it,
+     * and asked, and an address asked for where none answers.
+     */
+    haveRecoveryKey: 'I have my recovery key',
+    haveRecoveryKeyAbout: 'Every other device of yours is lost: your servers give back the rest.',
+    recoverQuestion: 'Recover with your recovery key',
+    recoverHow: 'Paste your recovery key. Your servers, and those keeping a device of yours, are found with it; your identity is recovered from what they keep, and your workspaces are copied from them.',
+    recoverAddressLabel: 'One of your servers (optional)',
+    recoverAddressAbout: 'Where none answers by itself: its address, such as kuraa.example.org.',
+    recoverFound: (servers: string[], workspaces: number) => `Found ${list(servers)}${workspaces ? `, with ${workspaces === 1 ? 'one workspace' : `${workspaces} workspaces`} of yours` : ''}.`,
+    recoverAction: 'Recover',
     signingIn: 'Signing in…',
     signInNone: 'Nothing arrived that signs you in. Try again with new words.',
     newHere: 'I am new to Kuraa',
@@ -731,6 +743,8 @@ export const settingsStrings = {
     /** The themes that come with Kuraa beside its own (0558): its document's face and sizes, the app's colours. */
     kuraaSans: 'Kuraa Sans',
     kuraaSansAbout: 'A document in Inter, a plain sans serif, neutral and modern.',
+    kuraaSerif: 'Kuraa Serif',
+    kuraaSerifAbout: 'A document in Literata, a serif made for long reading on screens, its titles too.',
     kuraaDraft: 'Kuraa Draft',
     kuraaDraftAbout: 'A document in IBM Plex Mono, a typewriter’s face: it reads as a draft, and asks for writing, not polish.',
     /** Kuraa Default's (0567): its faces. */

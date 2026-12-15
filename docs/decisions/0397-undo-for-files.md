@@ -5,6 +5,10 @@ changes: [0374]
 ---
 # 0397 · Undo for files
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0814](0814-narrower-losses-closed.md).
+<!-- /made -->
+
 > Revises [0374](0374-delete-from-the-documents-menu.md) and the file tree's Delete… (asked first: now
 > done at once, with Undo). Adds to [0093](0093-order-and-compile-over-folders.md) (a deleted name put
 > back where it stood) and [0136](0136-what-a-review-of-the-whole-application-found.md) (a delete that fails puts back what it took).

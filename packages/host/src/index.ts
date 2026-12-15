@@ -28,6 +28,7 @@ export { forgetHeld, signingPair, SIGNING, storedPair } from './storedKeys.js';
 export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './peers/words.js';
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */
 export { StaticFiles } from './static-files.js';
+export { syncTree, writeAtomic } from './files.js';
 export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
 export { Hub, startHub, shared as sharedWorkspace, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SERVER_DEVICE_OWNER_OFF, type HubOptions, type DeviceServer, type DeviceServers, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
@@ -82,8 +83,9 @@ export type { OfferEnd, PairOffer } from './peers/pairing.js';
 export { sameSecret } from './crypto.js';
 
 /** A person's key on this computer: make, read, export, import (peers/person.ts; loaded only when called). */
-export function personKeys() {
-  return import('./peers/person.js');
+export async function personKeys() {
+  const [person, keys] = await Promise.all([import('./peers/person.js'), import('./peers/personKeys.js')]);
+  return { ...person, ...keys };
 }
 export type { Person, Vouched } from './peers/person.js';
 export { keepRevoked, revokedByItself } from './peers/revoked.js';

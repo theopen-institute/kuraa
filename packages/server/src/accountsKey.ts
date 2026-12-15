@@ -3,7 +3,8 @@
 // that folder (a backup, a disk taken, a misplaced archive) acts as no one. The key is made once, where the server's
 // command line or KURAA_ACCOUNTS_KEY_FILE says, else in the user's config folder, named for the data folder it serves.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { writeAtomic } from '@kuraa-writer/host';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { writePrivate } from '@kuraa-writer/host';
@@ -84,7 +85,8 @@ export async function newAccountsRecoveryKey(data: string, file: string): Promis
   const rel = relative(resolve(data), at);
   if (!rel.startsWith('..') && !isAbsolute(rel)) throw new Error('Keep the recovery key outside the data folder, and outside what backs it up');
   await mkdir(dirname(at), { recursive: true, mode: 0o700 });
-  await writeFile(at, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 }).catch((e: NodeJS.ErrnoException) => {
+  // Whole or not at all (0818): a key cut short would open nothing it sealed.
+  await writeAtomic(at, randomBytes(32).toString('hex'), { exclusive: true, mode: 0o600 }).catch((e: NodeJS.ErrnoException) => {
     throw e.code === 'EEXIST' ? new Error(`${at} is there already: it is not written over`) : e;
   });
   return at;

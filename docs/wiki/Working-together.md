@@ -223,8 +223,10 @@ settings, **Leave this workspace…** takes you out (everyone is told, and the f
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
 blocked from here, as it signs with the same key. A computer removed from its workspace, or one waiting for its owner
-to begin it again, has **Join again…** beside the message in People (not where the start it waits on was yours, as
-there People says Kuraa no longer counts you its owner and offers **Claim ownership…** alone): the new invite link it is sent goes there, a link
+to begin it again, has **Join again…** beside the message in People (where the start it waits on was yours, People says
+Kuraa no longer counts you its owner and offers **Claim ownership…** too; if you claimed it on another device already, take
+an invite link from there instead, as a claim made here would be a second beginning of it,
+[0813](../decisions/0813-claimed-on-another-device-joined-by-its-link.md)): the new invite link it is sent goes there, a link
 for that workspace alone. It joins into a new folder, which takes the removed copy's place in the list, the old folder
 left where it is; a link for the workspace begun again goes on in the same folder, unless this copy was removed, which
 joins into a new folder all the same ([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way
@@ -300,7 +302,12 @@ server keeping it and no recovery key (a new identity in its place, below). Reco
 signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). It first gathers your
 identity's log from your workspaces, and refuses a recovery key that was used before (use the one saved after it); it
 ends on a key made on that device, never the recovery key you typed, and a new recovery key to save
-([0702](../decisions/0702-one-holder-and-devices.md)). It lists every key your identity vouched for, with when, ticking
+([0702](../decisions/0702-one-holder-and-devices.md)). On a computer with nothing of yours, the welcome's **I have my
+recovery key** does it from the key alone: pasted, it asks your servers, which wait for it at a meeting point made from
+it (or the one whose address you give), shows your identity, your servers, your workspaces there and the keys to keep,
+and **Recover** recovers it there; your settings and your workspaces then come as on any computer of yours, copied from
+those servers, your sealed spaces opened with the key ([0806](../decisions/0806-the-recovery-key-opens-and-finds.md)).
+It lists every key your identity vouched for, with when, ticking
 at first only those your device knew to be yours: untick any you do not recognise. Before it does, it lists
 the devices the old key removed, none ticked: tick any you did not remove yourself (whoever had the key may have) and
 it is yours again. A recovery tells each of your servers at once, so they refuse the old key, and ends with the

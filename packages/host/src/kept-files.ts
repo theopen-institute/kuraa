@@ -2,9 +2,10 @@
 // folder, hashed>.json`. Where the core kept these things before the features did, so that what was kept stays;
 // private to the person (writePrivate), never in a workspace.
 import { hashing } from './crypto.js';
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { writePrivate } from './keys.js';
+import { readIfThere } from './files.js';
 import type { HostPorts } from './host-ports.js';
 
 /** What the person's kept files are found by (0792 R1: its port). */
@@ -40,7 +41,8 @@ export function keptFile(folder: string, beside: string, withWhat: string, name:
   const base = join(folder, beside);
   const file = workspace ? join(base, name, `${hashing('sha256').update(workspace).digest('hex').slice(0, 24)}.json`) : join(base, `${name}.json`);
   return {
-    read: () => readFile(file, 'utf8').catch(() => null),
+    // None only where there is none (0823, as 0809's stores): a disk's error is thrown, never taken for nothing kept and written over.
+    read: () => readIfThere(file),
     write: async (text) => {
       await mkdir(dirname(file), { recursive: true });
       await writePrivate(file, text);

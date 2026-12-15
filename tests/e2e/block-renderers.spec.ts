@@ -107,6 +107,7 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
     expect(drawn.some((svg) => svg.includes('Start'))).toBe(true);
     expect(drawn.some((svg) => svg.includes('HELLO THERE AGAIN'))).toBe(true);
     await expect(body.locator('pre')).toContainText('fail');
+    await panel.getByTestId('preview-close').click();
 
     // A drawn block deleted: clicked, its header shown, the header clicked to select it all, Delete.
     await mermaid.locator('.editor-code-drawing').click();

@@ -14,7 +14,7 @@ import { vouchedDevice } from './vouchedDevice.js';
 import { adoptLog, newerLog } from '../src/peers/holder.js';
 import { KeyRecords, type KeyRecordsContext } from '../src/peers/keyRecords.js';
 import type { MemberRecord } from '../src/peers/records.js';
-import { PersonKeys } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 import { backupNamed } from '../src/peers/backupKey.js';
 import { backupXwingHere } from '../src/peers/backupXwing.js';
 import { recoverIdentity } from '../src/recovery.js';

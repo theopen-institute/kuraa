@@ -54,6 +54,37 @@ const pkg = (dir) => JSON.parse(readFileSync(new URL(`./packages/${dir}/package.
 const COMPONENT_KITS = ['@kuraa-writer/feature-kit', '@kuraa-writer/host-kit', '@kuraa-writer/page-kit'];
 // The core itself, by name: the host and the host for Bare (never the host's kit, host-kit, 0434).
 const HOST = ['@kuraa-writer/host', '@kuraa-writer/host/*', '@kuraa-writer/host-bare', '@kuraa-writer/host-bare/*'];
+// A file written whole by the host and the server (0338, 0818): through writeAtomic (or writePrivate), never node's
+// writeFile, which a stop mid-write leaves cut short, or empty where a disk writes late. Where nothing is lost by that
+// (a file made afresh in a folder of its own, a lock, a mark), the line says why, in an eslint-disable comment.
+const WRITES = ['writeFile', 'writeFileSync'];
+const FS = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'];
+const kuraaRules = {
+  rules: {
+    'write-whole': {
+      meta: { type: 'problem', schema: [], messages: { whole: 'Write a file whole with writeAtomic (peers/base/files.ts, 0338, 0818): node’s {{name}} leaves it cut short where a stop comes mid-write. A file made afresh in a folder of its own may say so: // eslint-disable-next-line kuraa/write-whole -- why.' } },
+      create(context) {
+        const named = new Map();
+        const spaces = new Set();
+        return {
+          ImportDeclaration(node) {
+            if (!FS.includes(node.source.value) || node.importKind === 'type') return;
+            for (const s of node.specifiers) {
+              if (s.type === 'ImportSpecifier') {
+                if (WRITES.includes(s.imported.name) && s.importKind !== 'type') named.set(s.local.name, s.imported.name);
+              } else spaces.add(s.local.name);
+            }
+          },
+          CallExpression(node) {
+            const c = node.callee;
+            if (c.type === 'Identifier' && named.has(c.name)) context.report({ node, messageId: 'whole', data: { name: named.get(c.name) } });
+            else if (c.type === 'MemberExpression' && !c.computed && c.object.type === 'Identifier' && spaces.has(c.object.name) && WRITES.includes(c.property.name)) context.report({ node, messageId: 'whole', data: { name: c.property.name } });
+          },
+        };
+      },
+    },
+  },
+};
 const PACKAGES = readdirSync(new URL('./packages', import.meta.url)).flatMap((dir) => {
   try { return [{ dir, p: pkg(dir) }]; } catch { return []; }
 });
@@ -526,6 +557,13 @@ export default tseslint.config(
     files: ['packages/host/src/**', 'packages/server/src/**'],
     ignores: ['packages/host/src/signerCore.ts'],
     rules: { 'no-restricted-properties': ['error', ...BROWSER_STORAGE, ...SECRET_KEY_USE] },
+  },
+  {
+    // Files written whole (0818): the host's and the server's, all but their tests.
+    files: ['packages/host/src/**/*.ts', 'packages/server/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    plugins: { kuraa: kuraaRules },
+    rules: { 'kuraa/write-whole': 'error' },
   },
   {
     // Points of two kinds (0468): Kuraa's own code asks for a service by its service point's token and offers one with

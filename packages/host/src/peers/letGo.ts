@@ -10,9 +10,10 @@
 // type and size, answered from it without fetching, and where to ask for it (its space, a commit of the space's
 // history that has it, and the path there), as a whole copy checks a fetch against what the asker may read.
 import { existsSync, realpathSync } from 'node:fs';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { hashing, randomBytes } from './base/crypto.js';
+import { writeAtomic } from './base/files.js';
 import type { Repository, TreeEntry } from '../repository.js';
 import { spaceOfRef } from './base/spaceRefs.js';
 
@@ -172,6 +173,22 @@ export function letGoListFor(gitDir: string): LetGoList {
 }
 
 /** The device's list of versions it let go of, for one repository. */
+/** Where a list is kept as it was before its last change: read where the list itself cannot be (0815). */
+const lastOf = (file: string) => `${file}.last`;
+
+/**
+ * A list written whole, on the disk before it takes its name (writeAtomic: 0815, as the host writes every file it
+ * writes whole), the one it replaces kept as `.last` first: what the versions let go of are can never be lost to a stop.
+ */
+async function writeList(file: string, text: string): Promise<void> {
+  await mkdir(dirname(file), { recursive: true });
+  if (existsSync(file)) {
+    await rm(lastOf(file), { force: true });
+    await link(file, lastOf(file)).catch(() => undefined);
+  }
+  await writeAtomic(file, text);
+}
+
 export class LetGoList {
   private items: Map<string, LetGoItem> | null = null;
   private readonly told = new Set<(holds: boolean) => void>();
@@ -197,13 +214,28 @@ export class LetGoList {
     if (!before !== !now) for (const t of this.told) t(now > 0);
   }
 
-  /** Read again from the disk (after housekeeping let more go). */
+  /**
+   * Read again from the disk (after housekeeping let more go). One that cannot be read (cut short by a stop) is read from
+   * the list as it was before its last change (`.last`, 0815); where neither can be, it is set aside and none is read:
+   * the versions it named cannot be read here then, the rest of the workspace can, and whole copies hold those.
+   */
   async load(): Promise<void> {
     const before = this.items?.size ?? 0;
+    const read = async (file: string) => new Map(Object.entries((JSON.parse(await readFile(file, 'utf8')) as { version: 1; items: Record<string, LetGoItem> }).items ?? {}));
     if (!existsSync(this.file)) this.items = new Map();
     else {
-      const kept = JSON.parse(await readFile(this.file, 'utf8')) as { version: 1; items: Record<string, LetGoItem> };
-      this.items = new Map(Object.entries(kept.items ?? {}));
+      try {
+        this.items = await read(this.file);
+      } catch (e) {
+        const last = await read(lastOf(this.file)).catch(() => null);
+        if (last) this.items = last;
+        else {
+          const aside = `${this.file}.unreadable-${Date.now()}`;
+          await rename(this.file, aside).catch(() => undefined);
+          console.error(`past versions: the list of those let go of could not be read (${(e as Error).message}): set aside as ${aside}`);
+          this.items = new Map();
+        }
+      }
     }
     this.tellIf(before);
   }
@@ -283,11 +315,8 @@ export class LetGoList {
   private save(): Promise<void> {
     const run = this.saving.then(async () => {
       const all = await this.all();
-      if (!all.size) return rm(this.file, { force: true });
-      await mkdir(dirname(this.file), { recursive: true });
-      const tmp = `${this.file}.tmp`;
-      await writeFile(tmp, `${JSON.stringify({ version: 1, items: Object.fromEntries(all) })}\n`);
-      await rename(tmp, this.file);
+      if (!all.size) return void (await Promise.all([rm(this.file, { force: true }), rm(lastOf(this.file), { force: true })]));
+      await writeList(this.file, `${JSON.stringify({ version: 1, items: Object.fromEntries(all) })}\n`);
     });
     this.saving = run.catch(() => undefined);
     return run;
@@ -402,9 +431,7 @@ export class OpenedList {
       const all = await this.all();
       if (!all.size) return rm(this.file, { force: true });
       await mkdir(dirname(this.file), { recursive: true });
-      const tmp = `${this.file}.tmp`;
-      await writeFile(tmp, `${JSON.stringify({ version: 1, opened: Object.fromEntries(all) })}\n`);
-      await rename(tmp, this.file);
+      await writeAtomic(this.file, `${JSON.stringify({ version: 1, opened: Object.fromEntries(all) })}\n`);
     });
     this.saving = run.catch(() => undefined);
     return run;
@@ -487,6 +514,9 @@ export function fetchingFirst(repo: Repository, fetch: () => FetchVersions | nul
       new NotOnDevice(wanted.filter((w) => oids.has(w.oid)).map((w) => ({ oid: w.oid, path: w.item.path })), why);
     if (!from) throw missing(new Set(wanted.map((w) => w.oid)), 'No device that keeps the whole history can be reached.');
     const got = await from(wanted);
+    // Kept as opened before it is written (0815): a round letting versions go now passes over it.
+    const coming = wanted.filter((w) => got.has(w.oid));
+    await (await theOpened()).opened(coming.map((w) => w.oid), { fetched: true, sizes: new Map(coming.map((w) => [w.oid, got.get(w.oid)!.length])) });
     const kept: string[] = [];
     for (const { oid } of wanted) {
       const bytes = got.get(oid);
@@ -495,8 +525,9 @@ export function fetchingFirst(repo: Repository, fetch: () => FetchVersions | nul
       const written = await repo.writeBlob(bytes);
       if (written === oid) kept.push(oid);
     }
-    await (await theOpened()).opened(kept, { fetched: true, sizes: new Map(kept.map((oid) => [oid, got.get(oid)!.length])) });
     await (await theList()).remove(kept);
+    // One a round dropped between its look and this one's mark (it had looked first): written again, now unlisted.
+    for (const oid of kept) if (!(await repo.has(oid))) await repo.writeBlob(got.get(oid)!);
     const lacking = new Set(wanted.map((w) => w.oid).filter((o) => !kept.includes(o)));
     if (lacking.size) throw missing(lacking, 'The device that keeps the whole history did not give it.');
   }
@@ -627,11 +658,20 @@ export async function letGoRound(
   // Taken out in the host's turn, what a ref's tree holds read again first (0804): a commit made, or work brought in,
   // while the whole copies were asked (a file put back as it was) holds a version this round found no tree had.
   const turn = o.turn ?? (<T>(fn: () => Promise<T>) => fn());
+  const opened = openedListFor(await repo.gitDir());
   const drop = (oids: string[], listed?: Map<string, LetGoItem>) => turn(async () => {
     await holding();
-    const go = oids.filter((oid) => !held.has(oid));
+    // And, read again here, what the list and the versions opened say now (0815): one opened since this round looked
+    // (fetched back, and taken off the list) is kept, never dropped unlisted, where nothing would know to fetch it.
+    const keptOpened = new Set(await opened.kept(o.now));
+    const go: string[] = [];
+    for (const oid of oids) {
+      if (held.has(oid) || keptOpened.has(oid)) continue;
+      if (!listed?.has(oid) && !(await list.get(oid))) continue;
+      go.push(oid);
+    }
     if (listed) {
-      for (const oid of oids) if (held.has(oid)) listed.delete(oid);
+      for (const oid of oids) if (!go.includes(oid)) listed.delete(oid);
       if (listed.size) await list.add(listed);
     }
     if (go.length) await repo.dropVersions(go);

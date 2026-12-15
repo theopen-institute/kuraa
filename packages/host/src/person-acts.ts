@@ -16,8 +16,17 @@ export const personKeys = async (host: Pick<PersonHere, 'keys'>) => {
   const holder = await import('./peers/holder.js');
   return { ...m, ...holder, ...host.keys };
 };
-export const hostPerson = async (host: PersonHere) => {
+/** What your identity's routes are behind (0831 R4): `person`, the host's person managed here (managePerson). */
+export type PersonGate = 'person';
+/**
+ * The gate of your identity's routes, checked by their table before each runs, without reading the person: where the
+ * host does not manage its person (one open to the network, a server device), 404.
+ */
+export function personGate(_gate: PersonGate, { host }: { host: Pick<PersonHere, 'options'> }): void {
   if (!host.options.managePerson) throw new HttpError(404, 'Your identity is managed only on the computer running this host, while it is not open to the network');
+}
+export const hostPerson = async (host: PersonHere) => {
+  personGate('person', { host });
   const keys = await personKeys(host);
   const p = await keys.readPerson();
   const info = await keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);

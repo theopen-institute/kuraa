@@ -222,7 +222,7 @@ export interface DispatchOptions<C extends Asked = Asked, G = never> {
  * what it threw answered as its kind says (sendError). Whether a route took it: false only where none did and the
  * table was given no words for that (`none`), for the caller to go on.
  */
-export async function dispatch<C extends Asked, G = never>(routes: readonly RouteIn<C, G>[], c: Omit<C, 'params'>, o: DispatchOptions<C, G>): Promise<boolean> {
+export async function dispatch<C extends Asked, G = never>(routes: readonly RouteIn<C, G>[], c: Omit<C, 'params'>, o: DispatchOptions<NoInfer<C>, NoInfer<G>>): Promise<boolean> {
   const { req, res, url } = c;
   try {
     const found = findRoute(req.method ?? 'GET', url.pathname, routes);

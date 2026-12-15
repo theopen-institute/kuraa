@@ -109,6 +109,7 @@ import { errorBody } from './error-kinds.js';
 import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './newerData.js';
 import { heardNewerData } from './peers/versions.js';
 import { hubRequest, type HubOwn } from './hub-routes.js';
+import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 
 /** Where new workspaces go unless the settings or --workspaces say: in the home folder, which no cloud service keeps (0103). */
@@ -2925,6 +2926,9 @@ export class Hub {
     return hubRequest(this, this.forRoutes, req, res);
   }
 
+  /** The app's page's files, as the hub serves them: made as first asked for. */
+  private pageFiles: StaticFiles | null = null;
+
   /** What the hub's routes (hub-routes.ts) are given of its own. */
   private readonly forRoutes: HubOwn = {
     mayOwn: () => this.mayOwn(),
@@ -2946,6 +2950,7 @@ export class Hub {
     pass: (req, res, id, path) => this.passing.pass(req, res, id, path),
     personHere: () => this.person.personHere(),
     renderPages: () => this.components.renderPages,
+    pageFiles: () => (this.pageFiles ??= new StaticFiles(this.o.staticDir)),
   };
 
   /** What a server's part is given of this hub (ServerHub). */

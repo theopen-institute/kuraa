@@ -6,10 +6,9 @@
 // a context.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { randomBytes } from './crypto.js';
-import { constants, existsSync, lstatSync, readFileSync, statSync } from 'node:fs';
+import { constants, existsSync, lstatSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import sirv from 'sirv';
+import { dirname, join } from 'node:path';
 import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { Host } from './host.js';
 import type { PersonHere } from './person-scope.js';
@@ -24,6 +23,7 @@ import { signer } from './signer.js';
 import { oneLine } from './messages.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { findRoute, readBody, readChecked, requestUrl, sameToken, send, send204, sendFeatureFile, tokenOf, type Route } from './http-core.js';
+import { StaticFiles } from './static-files.js';
 import { hasGitProgram } from './repositoryLibgit.js';
 import { renameOver } from './files.js';
 import { checkPortable, commitRestored, deleteFile, lexists, renameFile } from './file-moves.js';
@@ -1630,7 +1630,8 @@ export async function personRequest(host: PersonHere, req: IncomingMessage, res:
 
 /** What an open path of a host's is given: the request, and what it serves files from. */
 export interface HostAsked extends OpenAsked {
-  staticDir?: string | undefined;
+  /** The page's files, where the host serves the page (a host on its own: under a hub, the hub does). */
+  page?: StaticFiles | undefined;
   clients?: readonly ComponentClient[] | undefined;
   /** Its downloads; none where the host is not open yet (a hub holding a request for it: hub-pass.ts). */
   downloads?: Downloads | undefined;
@@ -1644,8 +1645,8 @@ export const HOST_OPEN: readonly OpenPath<HostAsked>[] = [
   preflight(),
   {
     why: 'The page’s own files (the app’s code, the same for everyone, nothing of anyone’s), where the host serves the page: loaded before the page has the code',
-    is: (method, path, { staticDir }) => READS.has(method) && pageFile(staticDir, path),
-    serve: ({ staticDir, req, res }) => void serveStaticFrom(staticDir, req, res),
+    is: (method, path, { page }) => READS.has(method) && pageFile(page?.root, path),
+    serve: ({ page, req, res }) => void (page ?? NO_PAGE).serve(req, res),
   },
   {
     why: 'Components’ client halves (0196, step 6): their code as published, loaded by the page as modules, which send no code',
@@ -1659,7 +1660,11 @@ export const HOST_OPEN: readonly OpenPath<HostAsked>[] = [
   },
 ];
 
+/** No page's files: what a host says where it serves none (one under a hub, whose page the hub serves). */
+const NO_PAGE = new StaticFiles(undefined);
+
 export function createRequestHandler(host: Host) {
+  const page = new StaticFiles(host.options.staticDir);
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => handle(req, res).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     return true;
@@ -1682,7 +1687,7 @@ export function createRequestHandler(host: Host) {
     }
     corsHeaders(req, res, host.requests);
     // What needs no access code (HOST_OPEN), answered by what it names; then the code, of everything else.
-    const asked: HostAsked = { req, res, staticDir: host.options.staticDir, clients: host.options.clients, downloads: host.downloads };
+    const asked: HostAsked = { req, res, page, clients: host.options.clients, downloads: host.downloads };
     const open = openPathOf(HOST_OPEN, req.method ?? 'GET', path, asked);
     if (open) {
       await open.serve(asked);
@@ -1700,7 +1705,7 @@ export function createRequestHandler(host: Host) {
       return true;
     }
     // Anything else, with the code: the page, as it answers a path that names none of its files (index.html).
-    if (!isApi && !isGit) return serveStaticFrom(host.options.staticDir, req, res);
+    if (!isApi && !isGit) return page.serve(req, res);
 
     try {
       if (isGit) {
@@ -1868,85 +1873,6 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
     // And the branch: the other devices and the online copies hear of what was pushed now, not at the next save (0136).
     host.refsChanged();
   }
-}
-
-/** How long a file of the web client is kept by the browser: those Vite names by their content (assets/) for good, the rest asked again. */
-function cacheFor(res: ServerResponse, pathname: string): void {
-  res.setHeader('cache-control', pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
-  // The render page and its worker (0300), which a worker takes from its own headers, not from the page.
-  if (pathname === '/render.html' || /^\/assets\/render-worker-[\w-]+\.js$/.test(pathname)) res.setHeader('content-security-policy', RENDER_PAGE_CSP);
-}
-
-/**
- * The render page's policy (0300; render.html says the same): WebAssembly compiled, workers of its own, its host to
- * connect to and nothing else.
- */
-export const RENDER_PAGE_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-
-/** sirv's server for each folder, made from its files as they were when its index.html was last written. */
-const statics = new Map<string, { serve: ReturnType<typeof sirv>; index: number }>();
-
-/** index.html with a tag in its head (`serveStaticFrom`'s `head`), by folder, made again when index.html changes. */
-const headed = new Map<string, { index: number; head: string; html: Buffer }>();
-
-/**
- * A file of the built web client (sirv), index.html for any path that names no file and has no extension. Only
- * the files in the folder when it was listed are served (sirv's production mode), never one outside it, nor a
- * dotfile; listed again when index.html changes (the client built again while the host runs). `head`, where given,
- * goes into index.html's head wherever it is served (0402: whose page it is, on a device several people use).
- */
-export function serveStaticFrom(root: string | undefined, req: IncomingMessage, res: ServerResponse, head?: string): boolean {
-  if (!root) {
-    res.writeHead(200, { 'content-type': 'text/plain' });
-    res.end('Kuraa host. Open the web client and point it at this URL.');
-    return true;
-  }
-  try {
-    decodeURIComponent(requestUrl(req)?.pathname ?? '');
-  } catch {
-    res.writeHead(400);
-    res.end('Bad path');
-    return true;
-  }
-  const base = resolve(root);
-  const index = statSync(join(base, 'index.html'), { throwIfNoEntry: false });
-  if (!index?.isFile()) {
-    res.writeHead(404);
-    res.end('Not found');
-    return true;
-  }
-  if (head && servesIndex(base, req)) {
-    let h = headed.get(base);
-    if (h?.index !== index.mtimeMs || h.head !== head) {
-      const html = readFileSync(join(base, 'index.html'), 'utf8');
-      const at = html.indexOf('</head>');
-      h = { index: index.mtimeMs, head, html: Buffer.from(at < 0 ? head + html : html.slice(0, at) + head + html.slice(at)) };
-      headed.set(base, h);
-    }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-length': h.html.length });
-    res.end(req.method === 'HEAD' ? undefined : h.html);
-    return true;
-  }
-  let s = statics.get(base);
-  if (s?.index !== index.mtimeMs) {
-    s = { serve: sirv(base, { single: true, etag: true, setHeaders: cacheFor }), index: index.mtimeMs };
-    statics.set(base, s);
-  }
-  s.serve(req, res, () => {
-    res.writeHead(404);
-    res.end('Not found');
-  });
-  return true;
-}
-
-/** Whether sirv would answer with index.html: a GET or HEAD for no file of the folder's, with no extension (single mode). */
-function servesIndex(base: string, req: IncomingMessage): boolean {
-  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-  const path = decodeURIComponent(requestUrl(req)?.pathname ?? '/');
-  if (path === '/' || path === '/index.html') return true;
-  if (extname(path)) return false;
-  const file = resolve(base, `.${path}`);
-  return !(file.startsWith(base + sep) && statSync(file, { throwIfNoEntry: false })?.isFile());
 }
 
 /** A commit message's subject (its first paragraph, on one line, as git's %s) and the rest (as %b). */

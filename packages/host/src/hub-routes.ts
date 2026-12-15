@@ -13,7 +13,8 @@ import { RENDER_TOOLS_PATH } from '@kuraa-writer/kernel/render-wire';
 import type { RendererPage } from '@kuraa-writer/run-kit';
 import { HttpError } from './errors.js';
 import { errorBody } from './error-kinds.js';
-import { personRequest, serveStaticFrom } from './http.js';
+import { personRequest } from './http.js';
+import type { StaticFiles } from './static-files.js';
 import { readBody, readChecked, requestUrl, sameToken, send, tokenOf } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
@@ -79,6 +80,8 @@ export interface HubOwn {
   pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void;
   personHere(): PersonHere;
   renderPages(): readonly RendererPage[];
+  /** The app's page's files (its staticDir), served by the hub. */
+  pageFiles(): StaticFiles;
 }
 
 export interface HubContext {
@@ -706,11 +709,11 @@ async function answer(c: Omit<HubContext, 'params'>, routes: readonly HubRoute[]
 }
 
 /** The app's page, its index.html told whose it is where several people use the device. */
-function servePage(hub: Hub, req: IncomingMessage, res: ServerResponse): void {
+function servePage(hub: Hub, own: HubOwn, req: IncomingMessage, res: ServerResponse): void {
   // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a server device's
   // page does by the server device (0173). The first person's says nothing, and keeps it as before (0705: their folder too).
   const folder = hub.o.people?.first ? undefined : hub.o.people?.folder;
-  serveStaticFrom(hub.o.staticDir, req, res, folder ? `<meta name="kuraa-person" content="${folder}" />` : undefined);
+  own.pageFiles().serve(req, res, folder ? `<meta name="kuraa-person" content="${folder}" />` : undefined);
 }
 
 /** What an open path of the hub's is given. */
@@ -728,7 +731,7 @@ export const HUB_OPEN: readonly OpenPath<HubAsked>[] = [
   {
     why: 'The page’s own files (the app’s code, the same for everyone, nothing of anyone’s): the page is loaded before it has the code, which its address gives it',
     is: (method, path, { hub }) => READS.has(method) && pageFile(hub.o.staticDir, path),
-    serve: ({ hub, req, res }) => servePage(hub, req, res),
+    serve: ({ hub, own, req, res }) => servePage(hub, own, req, res),
   },
   {
     why: 'Components’ client halves (0196, step 6): their code as published, the same for every workspace, loaded by the page as modules, which send no code',
@@ -775,7 +778,7 @@ export async function hubRequest(hub: Hub, own: HubOwn, req: IncomingMessage, re
     // A client that asks a hub for one workspace's API is told this is a hub.
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });
     // Anything else, with the code: the page, as it answers a path that names none of its files (index.html).
-    servePage(hub, req, res);
+    servePage(hub, own, req, res);
   } catch (err) {
     const status = err instanceof HttpError ? err.status : 500;
     if (!res.headersSent) send(res, status, errorBody(err));

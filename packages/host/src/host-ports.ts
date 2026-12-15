@@ -9,7 +9,8 @@ import type { FileHandle } from 'node:fs/promises';
 import type { Repository } from './repository.js';
 import type { Spaces } from './spaces.js';
 import type { HostFeatures } from './features.js';
-import type { Peers } from './peers/peers.js';
+import type { Peers, PeerOptions } from './peers/peers.js';
+import type { OpaqueRunner } from './peers/pairing.js';
 import type { Rooms } from './peers/rooms.js';
 import type { SerialQueue } from './serial.js';
 import type { GitState } from './git-state.js';
@@ -96,6 +97,21 @@ export interface PortOptions {
    * §10); null where the device offers none or it is off. Only `searchIndex` so far.
    */
   devicePlatform?: (name: string, feature: string) => object | null;
+  /** Where pairing words' OPAQUE steps run, for a host with no WebAssembly (the app's render page); absent, here. */
+  opaque?: OpaqueRunner;
+  /**
+   * Be one of the workspace's devices: sync git and live rooms with
+   * the devices paired with this repository (docs/decisions/0028-peers.md).
+   * The first device to do so makes the repository a shared workspace.
+   */
+  peers?: PeerOptions | boolean;
+  /**
+   * Let people using the app make invitations and subscription links for this
+   * workspace (a hub always does, for its workspaces: every member has the same
+   * say, 0038). Making one starts syncing with devices if it is not on, with
+   * these options.
+   */
+  invites?: { peers?: PeerOptions };
   /**
    * People using the app may see, make and import this computer's person's key
    * (person.ts), whose this host's commits are (0034). A hub turns it on while it

@@ -255,7 +255,7 @@ describe('a server in a workspace (0099)', () => {
     await stop(c);
     await stop(a);
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
-    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
     await until(() => !!read(dirS, 'plan.md')?.includes('cake'), 20_000, 'Bo’s change on the server');
     // Bo goes away; Cy comes back, and has it from the server alone.
     await stop(b);
@@ -309,7 +309,7 @@ describe('a server in a workspace (0099)', () => {
     await stop(c);
     await stop(a);
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
-    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
     await until(() => bosLog().refs.main === git(dirB, 'rev-parse', `refs/spaces/${space}/heads/main`), 20_000, 'Bo’s change in his pack log');
     await until(async () => {
       const mine = await b.host.peers!.node.sealedPacks.held(core);
@@ -445,7 +445,7 @@ describe('a server in a workspace (0099)', () => {
     const gone = (name: string) => async () => (await Promise.all([a, d].map((h) => h.host.peers!.status()))).every((st) => !st.devices.find((x) => x.name === name)?.online);
     await until(gone('cee'), 15_000, 'Cy’s device offline to Ada’s and Di’s');
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
-    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
     await until(() => bosLog().refs.main === git(dirB, 'rev-parse', `refs/spaces/${space}/heads/main`), 20_000, 'Bo’s change in his pack log');
     await until(async () => {
       const mine = await b.host.peers!.node.sealedPacks.held(core);

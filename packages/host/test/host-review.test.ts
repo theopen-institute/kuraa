@@ -120,14 +120,14 @@ describe('what the review of the host found', () => {
     writeFileSync(join(dir, 'notes1.md'), '# Other one, changed outside and not yet anyone’s to commit\n');
     writeFileSync(join(dir, 'a*.md'), '# Star, changed\n');
     writeFileSync(join(dir, 'ab.md'), '# Ab, changed\n');
-    await running.host.serial(() => running.host.commitPaths(['notes[1].md', 'a*.md'], 'Change two'));
+    await running.host.serial((turn) => running.host.commitPaths(turn, ['notes[1].md', 'a*.md'], 'Change two'));
     expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['a*.md', 'notes[1].md']);
     // The others: still changed, and not staged either.
     expect(git(dir, 'diff', '--name-only').split('\n').sort()).toEqual(['ab.md', 'notes1.md']);
     expect(git(dir, 'diff', '--cached', '--name-only')).toBe('');
     // Gone: taken out by name too.
     rmSync(join(dir, 'notes[1].md'));
-    await running.host.serial(() => running.host.commitPaths(['notes[1].md'], 'Delete one'));
+    await running.host.serial((turn) => running.host.commitPaths(turn, ['notes[1].md'], 'Delete one'));
     expect(git(dir, 'show', '--name-only', '--format=', 'HEAD')).toBe('notes[1].md');
     expect(git(dir, 'ls-files', 'notes1.md')).toBe('notes1.md');
     // Its history is its own.
@@ -475,7 +475,7 @@ describe('what the review of the host found', () => {
       return stage(paths);
     };
     writeFileSync(join(dir, 'other.md'), '# Other\n\nChanged.\n');
-    const commit = await host.serial(() => host.commitPaths(['other.md'], 'Change other.md'));
+    const commit = await host.serial((turn) => host.commitPaths(turn, ['other.md'], 'Change other.md'));
     expect(commit).toBe(git(dir, 'rev-parse', 'HEAD'));
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Change other.md');
     expect(calls).toBe(0);
@@ -484,7 +484,7 @@ describe('what the review of the host found', () => {
     // Another program holding git's index.lock as a commit starts: nothing committed, nothing moved.
     writeFileSync(join(dir, '.git', 'index.lock'), '');
     writeFileSync(join(dir, 'other.md'), '# Other\n\nChanged again.\n');
-    await expect(host.serial(() => host.commitPaths(['other.md'], 'Change other.md again'))).rejects.toThrow(/index\.lock/);
+    await expect(host.serial((turn) => host.commitPaths(turn, ['other.md'], 'Change other.md again'))).rejects.toThrow(/index\.lock/);
     rmSync(join(dir, '.git', 'index.lock'));
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(commit);
   });

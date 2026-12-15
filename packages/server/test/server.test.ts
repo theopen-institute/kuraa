@@ -113,7 +113,7 @@ describe('a server, run from its folder (0099)', () => {
     expect(st.workspaces[0]!.bytes).toBeGreaterThan(0);
     // Work brought in from a member, said when.
     writeFileSync(join(a.host.dir, 'more.md'), '# More\n');
-    await a.host.serial(() => a.host.commitPaths(['more.md'], 'More'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['more.md'], 'More'));
     await until(async () => !!(await statusServer(data)).workspaces[0]!.lastBrought, 20_000, 'work brought in, on record');
     // And to its members (0121): how it stands, as it says, on its device in their status.
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.health && d.health.freeBytes !== null && d.health.lowOnSpace === false), 20_000, 'its health, said to its owner');

@@ -123,7 +123,7 @@ export async function importDocument(
     if (!documentIdIn(fields)) throw new HttpError(409, `${rel} has no id yet, and ${o.names.from} gives documents none: turn Links on there`);
     await from.serial(async (turn) => {
       await from.requireWritable();
-      if (await from.setHeader(turn, rel, fields)) await from.commitPaths([rel], `Give ${rel.slice(rel.lastIndexOf('/') + 1)} an id, to import it into ${o.names.to}`);
+      if (await from.setHeader(turn, rel, fields)) await from.commitPaths(turn, [rel], `Give ${rel.slice(rel.lastIndexOf('/') + 1)} an id, to import it into ${o.names.to}`);
     });
     now = await committed(from, rel);
     id = now ? documentIdIn(header.read(now.text)) : null;

@@ -219,7 +219,7 @@ describe('joining, and staying connected', () => {
       if (late && Object.values(heads).includes(late)) said();
     };
     writeFileSync(join(dirA, 'late.md'), '# Late\n');
-    late = await a.host.serial(() => a.host.commitPaths(['late.md'], 'Late'));
+    late = await a.host.serial((turn) => a.host.commitPaths(turn, ['late.md'], 'Late'));
     await broadcast;
     expect(a.host.peers!.node.links.get(bKey)?.accepted).toBe(false);
     // Let in: told where Ada's branches are now, so it fetches the commit its hello there came before (before, it took

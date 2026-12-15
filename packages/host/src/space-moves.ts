@@ -192,7 +192,7 @@ export class SpaceMoves {
       const before = was ? await this.host.git.read(was).catch(() => null) : null;
       const text = isUtf8(bytes) && bytes.length <= TREE_READ_MOST ? bytes.toString('utf8') : null;
       const message = text !== null ? describeEdit(this.host.typeFor(path), path, before && isUtf8(before) ? before.toString('utf8') : null, text, []) : `${was ? 'Edit' : 'Create'} ${path.slice(path.lastIndexOf('/') + 1)}`;
-      if (await this.host.commitIntoSpace(this.host.spaces.spaceOf(path) ?? id, [path], message)) this.host.log(`${path} was changed here and in no commit of its space: committed there before the work that changes it too comes in`);
+      if (await this.host.commitIntoSpace(turn, this.host.spaces.spaceOf(path) ?? id, [path], message)) this.host.log(`${path} was changed here and in no commit of its space: committed there before the work that changes it too comes in`);
     }
   }
 
@@ -230,7 +230,7 @@ export class SpaceMoves {
       // Its room, open here, is for its new readers now: this person chose them.
       const rec = this.port.roomAt(branch, path);
       if (rec) rec.openedFor(target);
-      if (!target) await this.host.commitPaths([path], message(`Move ${path} to everyone in the workspace`));
+      if (!target) await this.host.commitPaths(turn, [path], message(`Move ${path} to everyone in the workspace`));
       this.host.refsChanged();
       this.host.filesChanged([path], { rooms: true });
     });

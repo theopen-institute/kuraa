@@ -755,7 +755,7 @@ export class Host implements HostPorts, HostServed {
       broadcast: (path, message) => this.broadcastPath(path, message),
       broadcastAll: (message) => this.broadcastAll(message),
       commit: async (paths, message, by) => {
-        await this.serial(() => this.commitPaths(paths, message, creditFor(by)));
+        await this.serial((turn) => this.commitPaths(turn, paths, message, creditFor(by)));
       },
       log: (m) => this.log(m),
       tools: this.device.tools,
@@ -1279,7 +1279,7 @@ export class Host implements HostPorts, HostServed {
    * the commit. Anyone in the workspace may (every member has the same say, 0038).
    */
   rename(raw: unknown, by?: PresenceUser): Promise<string> {
-    return this.serial(async () => {
+    return this.serial(async (turn) => {
       let name: string;
       try {
         name = cleanName(raw);
@@ -1289,7 +1289,7 @@ export class Host implements HostPorts, HostServed {
       await this.requireWritable();
       if (name === this.sharedName) return name;
       await writeWorkspaceName(this.dir, name);
-      await this.commitPaths([NAME_FILE], `Rename the workspace to “${name}”`, creditFor(by));
+      await this.commitPaths(turn, [NAME_FILE], `Rename the workspace to “${name}”`, creditFor(by));
       await this.refreshName();
       // Whoever has the workspace open sees the new name (as they do a rename from another device).
       this.filesChanged([NAME_FILE], { rooms: true });
@@ -1303,12 +1303,12 @@ export class Host implements HostPorts, HostServed {
    * it, as whoever makes a workspace does now.
    */
   ensureName(): Promise<void> {
-    return this.serial(async () => {
+    return this.serial(async (turn) => {
       if ((await this.refreshName()) !== null) return;
       await this.requireWritable();
       const name = cleanName(this.options.label ?? this.workspace);
       await writeWorkspaceName(this.dir, name);
-      await this.commitPaths([NAME_FILE], `Name the workspace “${name}”`);
+      await this.commitPaths(turn, [NAME_FILE], `Name the workspace “${name}”`);
       await this.refreshName();
     });
   }
@@ -1629,13 +1629,13 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Stage and commit the given paths. Returns the commit, or null if nothing changed (committer.ts). */
-  commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState } = {}): Promise<string | null> {
-    return this.commits.commitPaths(paths, message, coAuthors, extra, o);
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState } = {}): Promise<string | null> {
+    return this.commits.commitPaths(turn, paths, message, coAuthors, extra, o);
   }
 
-  /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */
-  commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState } = {}): Promise<string | null> {
-    return this.commits.commitIntoSpace(id, paths, message, coAuthors, extra, o);
+  /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. */
+  commitIntoSpace(turn: Turn, id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState } = {}): Promise<string | null> {
+    return this.commits.commitIntoSpace(turn, id, paths, message, coAuthors, extra, o);
   }
 
   /** The branch checked out, or null where none is (its commit checked out alone): committer.ts. */
@@ -1908,7 +1908,7 @@ export class Host implements HostPorts, HostServed {
    * put back; the notice seen.
    */
   putBackDeletedElsewhere(id: string): Promise<string[]> {
-    return this.serial(async () => {
+    return this.serial(async (turn) => {
       const told = this.deletedElsewhere.notices().find((t) => t.id === id);
       if (!told) throw new HttpError(404, 'That deletion is not told of here any more');
       const back: string[] = [];
@@ -1925,8 +1925,8 @@ export class Host implements HostPorts, HostServed {
       }
       if (back.length) {
         const message = `Put back ${back.length === 1 ? back[0] : `${back.length} files`}${told.by.length ? ` ${told.by.join(' and ')} deleted` : ' deleted on another device'}`;
-        if (told.space) await this.commitIntoSpace(told.space, back, message);
-        else await this.commitPaths(back, message, [], [], { told: true });
+        if (told.space) await this.commitIntoSpace(turn, told.space, back, message);
+        else await this.commitPaths(turn, back, message, [], [], { told: true });
         this.filesChanged(back, { rooms: true });
       }
       this.deletedElsewhere.dismiss(id);
@@ -2297,8 +2297,8 @@ export class Host implements HostPorts, HostServed {
         await mkdir(dirname(abs), { recursive: true });
         await writeAtomic(abs, text);
       },
-      commitPaths: (paths, message, by) => this.commitPaths(paths, message, by ?? []),
-      commitIntoSpace: (id, paths, message) => this.commitIntoSpace(id, paths, message),
+      commitPaths: (turn, paths, message, by) => this.commitPaths(turn, paths, message, by ?? []),
+      commitIntoSpace: (turn, id, paths, message) => this.commitIntoSpace(turn, id, paths, message),
       spaceOf: (p) => this.spaceOf(p),
       canWrite: async (p) => (this.peers ? (await this.peers.access(p)).canWrite : true),
       list: () => this.listFiles(),

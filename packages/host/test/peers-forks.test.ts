@@ -444,7 +444,7 @@ describe('equal members, and forks', () => {
     expect(((await (await api(b, '/api/features/search/search?q=surprise')).json()) as { files: { path: string }[] }).files.map((f) => f.path)).toContain('plan.md');
     // Bo changes it: it comes back to Ada, in the space.
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Bo brings cake.\n');
-    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
     await until(() => readFileSync(join(dirA, 'plan.md'), 'utf8').includes('cake'), 20_000, 'Bo’s change on Ada’s device');
     expect(git(dirA, 'status', '--porcelain')).toBe('');
 

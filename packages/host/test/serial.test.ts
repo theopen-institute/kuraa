@@ -1,7 +1,7 @@
 // The workspace's queue (src/base/serial.ts): one step at a time, in order; and a step asked from inside a step of its
 // own queue said once it has waited behind it long (0831 R2), not refused: most are not waited for.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assertInTurn, serialQueue, STUCK_MS, type SlowStep } from '../src/base/serial.js';
+import { serialQueue, STUCK_MS, type SlowStep } from '../src/base/serial.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -33,16 +33,6 @@ describe('a queue (serial.ts)', () => {
     const [a, b] = await Promise.all([serial(async (turn) => turn), serial(async (turn) => turn)]);
     expect(a).toBeTypeOf('object');
     expect(a).not.toBe(b);
-  });
-
-  it('knows whether it runs inside one of its steps (tests run from the source)', async () => {
-    const serial = serialQueue();
-    const other = serialQueue();
-    expect(serial.inTurn()).toBe(false);
-    expect(await serial(async () => serial.inTurn())).toBe(true);
-    expect(await other(async () => serial.inTurn())).toBe(false);
-    expect(() => assertInTurn(serial, 'commitPaths')).toThrow(/commitPaths was called outside/);
-    await serial(async () => assertInTurn(serial, 'commitPaths'));
   });
 
   it('runs a step asked inside a step and not waited for by it, once that step ends, and says nothing', async () => {

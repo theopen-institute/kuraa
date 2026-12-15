@@ -50,7 +50,7 @@ describe('sealed pack logs (0073, step 3a)', () => {
     // Bo changes it: his device seals it in a log of its own, which Ada's takes in, thin, on the commits it builds on.
     const friday = refOr(dirB, spaceRef);
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Bo brings cake.\n');
-    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
     // His commit, waited for itself: his log's first pack, at Ada's commit, may be taken before it (0757, step 1).
     await until(() => refOr(dirB, spaceRef) !== friday, 15_000, 'Bo’s change in his space');
     const cake = refOr(dirB, spaceRef);
@@ -84,14 +84,14 @@ describe('spaces brought in from sealed packs (0073, step 3b)', () => {
 
     // Bo's change, back in Ada's space and folder by his.
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nThe surprise party is on Friday.\n\nBo brings cake.\n');
-    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
     await until(() => refOr(dirA, spaceRef) === refOr(dirB, spaceRef), 30_000, 'Bo’s change in Ada’s space');
     await until(() => plan(dirA).includes('Bo brings cake'), 15_000, 'Bo’s change in Ada’s folder');
 
     // Both change it at once: one of the two merges, the other takes the merge, and both end on the same commit.
     writeFileSync(join(dirA, 'plan.md'), '# The plan\n\nThe surprise party is on Friday.\n\nBo brings cake.\n');
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nThe surprise party is on Friday.\n\nBo brings cake.\n\nAda brings candles.\n');
-    await Promise.all([a.host.serial(() => a.host.commitPaths(['plan.md'], 'Title')), b.host.serial(() => b.host.commitPaths(['plan.md'], 'Candles'))]);
+    await Promise.all([a.host.serial((turn) => a.host.commitPaths(turn, ['plan.md'], 'Title')), b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Candles'))]);
     await until(() => refOr(dirA, spaceRef) === refOr(dirB, spaceRef) && git(dirA, 'show', `${spaceRef}:plan.md`).includes('# The plan') && git(dirA, 'show', `${spaceRef}:plan.md`).includes('candles'), 45_000, 'both changes merged, the same on both devices');
     await until(() => plan(dirA).includes('candles') && plan(dirB).includes('# The plan'), 15_000, 'the merge in both folders');
     expect(git(dirB, 'for-each-ref', 'refs/kuraa/peer-spaces/')).toBe('');
@@ -127,7 +127,7 @@ describe('snapshots (0073, step 3c)', () => {
     const change = async () => {
       line++;
       writeFileSync(join(dirA, 'plan.md'), `${readFileSync(join(dirA, 'plan.md'), 'utf8')}\nGuest ${line} brings a dish of their own, number ${line}.\n`);
-      await a.host.serial(() => a.host.commitPaths(['plan.md'], `Guest ${line}`));
+      await a.host.serial((turn) => a.host.commitPaths(turn, ['plan.md'], `Guest ${line}`));
       await until(() => mine()?.refs.main === refOr(dirA, spaceRef), 30_000, `Ada’s pack of guest ${line}`);
     };
     while ((mine()!.snapshots ?? []).length < 2 && line < 40) await change();
@@ -168,7 +168,7 @@ describe('large files in snapshots (0756, step 8)', () => {
     // A photo of 1.5 MiB that does not pack smaller: its entry spans two of a log's blocks.
     const photo = Buffer.from(Array.from({ length: 1536 * 1024 }, (_, i) => ((i * 2654435761) >>> 24) ^ (i & 0xff)));
     writeFileSync(join(dirA, 'photo.bin'), photo);
-    await a.host.serial(() => a.host.commitPaths(['photo.bin'], 'Photo'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'Photo'));
     expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'photo.bin', audience: [ada, bo] }) })).status).toBe(200);
     const spaceRef = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
     const space = /^refs\/spaces\/([0-9a-f]{32})\/heads\/main$/.exec(spaceRef)![1]!;
@@ -212,7 +212,7 @@ describe('the workspace’s own history sealed (0757, step 1)', () => {
 
     // Bo changes it: his log's packs build on what he took of hers, and none is a snapshot until they come to as much.
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Bo brings cake.\n');
-    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
     await until(() => logsOf(dirB).mine[space]?.refs.main === refOr(dirB, spaceRef), 30_000, 'Bo’s pack of his change');
     const his = logsOf(dirB).mine[space] as Logs['mine'][string] & { base?: number };
     expect(his.snapshots ?? []).toEqual([]);
@@ -306,7 +306,7 @@ describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
     expect([...(await policyOf(b)).audienceReaders(space)]).toEqual([bo]);
     // Bo's device seals the space anew, still for him alone: Ada's device is given no lockbox, and no space.
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nAda’s surprise party is on Friday. Cy brings cake.\n');
-    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
     await new Promise((r) => setTimeout(r, 3000));
     expect(refOr(dirA, spaceRef)).toBe('');
     const sealedFor = async () => new Set((await b.host.peers!.node.spaceKeys.records(space)).flatMap((r) => (r.kind === 'lockbox' ? [r.for] : [])));
@@ -392,7 +392,7 @@ describe('a personal backup, a copy of its device (0757, step 4; was 0073 step 4
     await b.close();
     hosts.splice(hosts.indexOf(b), 1);
     writeFileSync(join(dirA, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Ada brings lanterns.\n');
-    await a.host.serial(() => a.host.commitPaths(['plan.md'], 'Lanterns'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['plan.md'], 'Lanterns'));
     const tip = refOr(dirA, spaceRef);
     await until(async () => (await a.host.syncNow()).ok && refOr(bare, spaceRef) === tip, 30_000, 'Ada’s change on the backup');
     await a.close();

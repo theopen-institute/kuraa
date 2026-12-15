@@ -780,7 +780,7 @@ function editor(base: Store): KindEditor {
       store.kept.clear();
     },
     // A speech bubble at each comment, in its maker's colour (yours as it is now, for your own), opening its thread below its passage.
-    // Not an inline comment's: its thread is in the text (0133). And one to comment on the text selected (0790).
+    // Not an inline comment's: its thread is in the text (0133). And one to comment on the text selected (0791).
     margin: (view) => [...(hidden ? [] : base.collect(view.state.doc)).filter((s) => s.from !== null && threaded(s.kind) && !isInline(s.item)).map((s) => ({
       key: s.id,
       pos: s.from!,
@@ -844,7 +844,7 @@ function editor(base: Store): KindEditor {
 }
 
 /**
- * A comment begun from the margin (0790): a bubble with ＋ at the line where the text selected begins, while text is
+ * A comment begun from the margin (0791): a bubble with ＋ at the line where the text selected begins, while text is
  * selected in the document and the editor has the focus, where yours can be kept (the base's room); as Comment in the
  * text's right-click menu and ⌥⌘M, which it says. None while a new comment's box is open.
  */
@@ -867,7 +867,7 @@ function newCommentMark(store: Doc, view: EditorView): MarginItem[] {
 
 /** A comment in the margin (0129): a speech bubble, as line art in a 16×16 box. */
 const BUBBLE = { paths: ['M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7.5l-3.25 2.75v-2.75H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5z'] };
-/** A new comment (0790): the bubble with ＋ in it. */
+/** A new comment (0791): the bubble with ＋ in it. */
 const NEW_BUBBLE = { paths: [...BUBBLE.paths, 'M8 4.75v4.5M5.75 7h4.5'] };
 
 /** A new annotation of this person's: a comment or a reply, with its text; a highlight (0202), with none. */

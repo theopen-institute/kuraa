@@ -3,7 +3,7 @@ status: done
 area: editor
 changes: [0082, 0343, 0396]
 ---
-# 0790 · The text's right-click menu, and no bar beside a selection
+# 0791 · The text's right-click menu, and no bar beside a selection
 
 Changes [0082](0082-annotations.md)'s actions beside a selection, [0396](0396-a-formatting-bar-over-the-text.md)'s
 *stays beside the selection*, and [0343](0343-small-screens-and-touch.md)'s placing of them.

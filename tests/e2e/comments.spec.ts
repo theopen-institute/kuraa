@@ -49,7 +49,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   const editor = page.getByTestId('editor');
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
 
-  // A passage selected, then Comment, by the ＋ in the margin at its line (0790): a box just below it, the passage shown
+  // A passage selected, then Comment, by the ＋ in the margin at its line (0791): a box just below it, the passage shown
   // meanwhile; Enter saves.
   await editor.locator('p', { hasText: 'council' }).selectText();
   await page.getByTestId('comment-new').click();
@@ -168,7 +168,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await expect(page.getByTestId('component-page:comments')).toBeVisible();
   await page.getByTestId('settings-close').click();
   await editor.locator('p', { hasText: 'council' }).selectText();
-  // Nothing to do with the selection (0790): no ＋ in the margin, nothing of comments' or coding's (off here too) in the
+  // Nothing to do with the selection (0791): no ＋ in the margin, nothing of comments' or coding's (off here too) in the
   // text's right-click menu, which has the text's own.
   await expect(page.getByTestId('comment-new')).toHaveCount(0);
   await editor.locator('p', { hasText: 'council' }).click({ button: 'right', position: { x: 12, y: 8 } });
@@ -203,7 +203,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await page.getByTestId('document-menu-button').click();
   await expect(page.getByTestId('menu-comments-show')).toBeVisible();
   await page.keyboard.press('Escape');
-  // Comment from the text's right-click menu (0790), on the passage selected: the menu leaves it selected.
+  // Comment from the text's right-click menu (0791), on the passage selected: the menu leaves it selected.
   await editor.locator('p', { hasText: 'Nobody' }).selectText();
   await editor.locator('p', { hasText: 'Nobody' }).click({ button: 'right', position: { x: 12, y: 8 } });
   await expect(page.getByTestId('text-menu:cut')).toBeVisible();

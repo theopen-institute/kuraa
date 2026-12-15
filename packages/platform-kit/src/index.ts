@@ -19,7 +19,7 @@ export { POINTS, SERVED } from './points.js';
 export { TRANSLATIONS } from './translate/index.js';
 
 // No version of the platform as a whole (0403): each service is a point with its own (POINTS' `platform.…`), a member
-// added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394), 1.2: its `muted` (0496), 1.3: its `edit` (0790); notify 1.1: `clear`
+// added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394), 1.2: its `muted` (0496), 1.3: its `edit` (0791); notify 1.1: `clear`
 // (0402), 1.3: `withdraw` (0651); menuBar 1.1: an item's `disabled` (0488); keyStore 1.1: `unlock` (0578), 1.2: `hold`, `make`, `unlockHold` (0743), 1.3: X-Wing keys
 // held and made (0755); speech 1.1:
 // `player` (0695).
@@ -255,7 +255,7 @@ export interface PopupMenuItem {
    */
   muted?: boolean;
   /**
-   * One of the system's own edits (0790: a text's right-click menu), done by the system on what has the focus, as its
+   * One of the system's own edits (0791: a text's right-click menu), done by the system on what has the focus, as its
    * Edit menu's Cut, Copy and Paste are: drawn as the system draws that item, its words and keys its own, and when it
    * is chosen, the menu answers none (the system has done it). A system without them shows the item as any other.
    * @since platform.popupMenus 1.3

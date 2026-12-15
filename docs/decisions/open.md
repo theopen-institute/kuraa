@@ -130,9 +130,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Several variables selected at once (a box dragged round them, Shift-click), to move or mark together.
 - The analysis for direct effects and instruments, which DAGitty's library also works out.
 
-### [0790](0790-the-texts-right-click-menu.md) The text's right-click menu, and no bar beside a selection
+### [0791](0791-the-texts-right-click-menu.md) The text's right-click menu, and no bar beside a selection
 
-*Not decided* ([Not decided](0790-the-texts-right-click-menu.md#not-decided)):
+*Not decided* ([Not decided](0791-the-texts-right-click-menu.md#not-decided)):
 
 - A PDF's, a book's or an Office document's text has the bar over it (0764) for what is done with its selection; a right-click menu there too is for another record.
 - Whether the text's menu should offer formatting (a Format submenu) for whoever hides the formatting bar: the system's pop-up menus have no submenus yet.

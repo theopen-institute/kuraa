@@ -47,7 +47,7 @@ export interface EditorUi {
    */
   spelling?: Spelling;
   /**
-   * The text's right-click menu (0790), the editor's, opened at a point of the page (a right-click's, in CSS pixels)
+   * The text's right-click menu (0791), the editor's, opened at a point of the page (a right-click's, in CSS pixels)
    * for the selection as it now is, with the format's own items after the editor's (the spelling of the word there,
    * Cut, Copy and Paste, what components do with the selection): a table's rows and columns. Absent where the editor
    * has none: the format draws its own menu.
@@ -57,7 +57,7 @@ export interface EditorUi {
 }
 
 /**
- * An item of the format's in the text's right-click menu (0790: `EditorUi.textMenu`): its words, what it does (none:
+ * An item of the format's in the text's right-click menu (0791: `EditorUi.textMenu`): its words, what it does (none:
  * shown, not to be chosen now), drawn as a warning, a line before it.
  * @since kuraa.format 4.10
  */

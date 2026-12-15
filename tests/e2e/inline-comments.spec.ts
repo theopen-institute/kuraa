@@ -46,7 +46,7 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   const council = editor.locator('p', { hasText: 'After the flood' });
 
   // The caret in a paragraph (once the document, reopened as the feature came on, offers it: the ＋ in the margin for a
-  // selection, 0790), then ⌥⇧⌘M: a box to begin the discussion in, in the text, just after that paragraph.
+  // selection, 0791), then ⌥⇧⌘M: a box to begin the discussion in, in the text, just after that paragraph.
   await council.selectText();
   await expect(page.getByTestId('comment-new')).toBeVisible();
   await page.keyboard.press('ArrowRight');
@@ -86,7 +86,7 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   await expect(first.getByTestId('inline-reply-text')).toHaveValue('');
   await expect.poll(() => annotations(path).length).toBe(2);
 
-  // A passage selected, then Inline from the text's right-click menu (0790): the passage quoted in its thread, after its
+  // A passage selected, then Inline from the text's right-click menu (0791): the passage quoted in its thread, after its
   // own paragraph.
   const nobody = editor.locator('p', { hasText: 'Nobody came' });
   await nobody.getByText('Nobody came for us.', { exact: false }).evaluate((p) => {

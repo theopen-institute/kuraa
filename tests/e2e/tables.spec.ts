@@ -43,7 +43,7 @@ test('a typed table is edited with Tab and the right-click menu, and written as 
   await expect(editor.locator('table td').nth(2)).toHaveText('South roof');
 
   // A column to the right of Bees, then a row above South: from the text's right-click menu, the table's items after
-  // its own (0790).
+  // its own (0791).
   await editor.locator('table th', { hasText: 'Bees' }).click({ button: 'right' });
   await expect(page.getByTestId('context-menu')).toBeVisible();
   await expect(page.getByTestId('text-menu:paste')).toBeVisible();

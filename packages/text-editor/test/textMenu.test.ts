@@ -1,4 +1,4 @@
-// The text's right-click menu (0790), without a page: the word whose spelling it offers, and its groups.
+// The text's right-click menu (0791), without a page: the word whose spelling it offers, and its groups.
 import { describe, expect, it } from 'vitest';
 import { Schema } from 'prosemirror-model';
 import { grouped, wordAt } from '../src/textMenu.js';

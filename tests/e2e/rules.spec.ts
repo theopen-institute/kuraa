@@ -92,7 +92,7 @@ test('an admin says who can change a document; to someone else it is read only, 
     await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'false');
     // Nothing to edit it by (0072).
     await expect(bo.getByTestId('suggest')).toHaveCount(0);
-    // But a reader comments (0082): a word of it selected, Comment is in its right-click menu (0790), which has Copy but
+    // But a reader comments (0082): a word of it selected, Comment is in its right-click menu (0791), which has Copy but
     // neither Cut nor Paste, and the comment is kept in a file of Bo's own, beside it.
     const word = await bo.getByTestId('editor').evaluate((ed) => {
       const p = [...ed.querySelectorAll('p')].find((x) => x.textContent?.includes('tide'))!;

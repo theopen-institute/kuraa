@@ -488,7 +488,7 @@ async function spellingItems(view: EditorView, spelling: Spelling | undefined, a
   ];
 }
 
-/** The editor's text menu (0790), where it has one: `EditorUi.textMenu`. */
+/** The editor's text menu (0791), where it has one: `EditorUi.textMenu`. */
 type TextMenu = EditorContext['ui']['textMenu'];
 
 /** The table's own items for the cell or cells selected: its rows and columns, its caption. */
@@ -506,7 +506,7 @@ function tableItems(view: EditorView, ask?: Ask): MenuItem[] {
 }
 
 /**
- * The menu for the cell or cells selected: the editor's text menu with the table's items after its own (0790: the
+ * The menu for the cell or cells selected: the editor's text menu with the table's items after its own (0791: the
  * spelling, Cut, Copy and Paste, what components do with the selection), where the editor has one; else the table's
  * own, with `before` (the spelling) first.
  */

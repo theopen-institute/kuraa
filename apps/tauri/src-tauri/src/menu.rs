@@ -348,7 +348,7 @@ struct PopupEntry {
     /// Its words in grey italics (popupMenus 1.2, 0496: a workspace of yours not on this device), where the system's
     /// menus can say so (a Mac's); plain elsewhere.
     muted: bool,
-    /// One of the system's own edits (popupMenus 1.3, 0790: a text's right-click menu): its predefined item, as the
+    /// One of the system's own edits (popupMenus 1.3, 0791: a text's right-click menu): its predefined item, as the
     /// Edit menu's, done by the system on what has the focus (the webview), the page told none.
     edit: Option<Edit>,
 }

@@ -4,9 +4,9 @@
 // them, and the keyboard put away after. A tap keeps the text's focus (the keyboard stays up): the bar takes none.
 // What features offer with the selection (Comment, Code) first, by name, while there is one (0343): in the bar, not
 // over the text, where the system's own bar for a selection (Copy, Look Up) is drawn too; where the text may not be
-// changed, alone in it (0790).
+// changed, alone in it (0791).
 // On a computer (0396), the same bar over the text, while the person has it shown: no keyboard to put away, the
-// selection's actions in the text's right-click menu (0790), a list of the text's styles where the format gives one
+// selection's actions in the text's right-click menu (0791), a list of the text's styles where the format gives one
 // (`choices`: Normal text, Heading 1, …), and each button's keys in its tooltip, so the bar teaches them. While you
 // type, faded where you keep it so (0525: `fades`), back once the pointer moves, text is selected or the text is left.
 import { computed, nextTick, ref, watch } from 'vue';
@@ -31,7 +31,7 @@ const props = withDefaults(defineProps<{
   keyLabel: (keys: string) => string;
   /** Over the text: faded while you type (0525), as you keep it in the editor's settings. */
   fades?: boolean;
-  /** At the foot with only `actions` (0790: a document read only, on a touch screen): no buttons, no keyboard to put away. */
+  /** At the foot with only `actions` (0791: a document read only, on a touch screen): no buttons, no keyboard to put away. */
   actionsOnly?: boolean;
 }>(), { place: 'foot', actions: () => [], fades: false, actionsOnly: false });
 

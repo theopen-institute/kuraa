@@ -272,7 +272,7 @@ interface PopupMenuItem {
      */
     muted?: boolean;
     /**
-     * One of the system's own edits (0790: a text's right-click menu), done by the system on what has the focus, as its
+     * One of the system's own edits (0791: a text's right-click menu), done by the system on what has the focus, as its
      * Edit menu's Cut, Copy and Paste are: drawn as the system draws that item, its words and keys its own, and when it
      * is chosen, the menu answers none (the system has done it). A system without them shows the item as any other.
      * @since platform.popupMenus 1.3

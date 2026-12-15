@@ -41,7 +41,7 @@ export interface ContextItem {
   /** What it says when pointed at. */
   title?: string;
   /**
-   * One of the system's own edits (0790: Cut, Copy, Paste in a text's menu): the System's menu draws its own item,
+   * One of the system's own edits (0791: Cut, Copy, Paste in a text's menu): the System's menu draws its own item,
    * which the system does (`run` not called); this menu runs `run`.
    */
   edit?: 'cut' | 'copy' | 'paste';

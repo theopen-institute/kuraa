@@ -1053,7 +1053,7 @@ const documentActions = {
 };
 
 // What features put beside the text (0082): marks in the margin, at their lines, kept clear of each other. What can be
-// done with the selection is in the text's right-click menu on a computer (0790), in the bar at the foot on a touch
+// done with the selection is in the text's right-click menu on a computer (0791), in the bar at the foot on a touch
 // screen (0343), no longer in a bar beside it.
 const scroller = useTemplateRef<HTMLDivElement>('scroller');
 const overs = useTemplateRef<HTMLDivElement>('overs');
@@ -1147,7 +1147,7 @@ const barShown = computed(() => {
   return coarse.value && touchedText.value && !!bar.value && !!v && !v.isDestroyed && !readOnly.value && !showSource.value && v.hasFocus();
 });
 /**
- * The bar at the foot with only what features offer with the selection (0790), on a touch screen where the formatting
+ * The bar at the foot with only what features offer with the selection (0791), on a touch screen where the formatting
  * bar is not there (a document read only, which you may still comment on): where they were, beside the selection,
  * before.
  */
@@ -1265,10 +1265,10 @@ function menuItems(feature: string, entries: FeatureMenuEntry[]): FeatureMenuIte
   });
 }
 
-/** The text's right-click menu's words (0790), in the language shown now. */
+/** The text's right-click menu's words (0791), in the language shown now. */
 const menuWords = (): TextMenuWords => ({ cut: S.menu.cut, copy: S.menu.copy, paste: S.menu.paste, noSuggestions: S.menu.noSuggestions, learn: S.menu.learn });
 /**
- * The text's right-click menu (0790), at a point of the page, for the selection as it now is: the spelling of the word
+ * The text's right-click menu (0791), at a point of the page, for the selection as it now is: the spelling of the word
  * there (the device's spell checker, where the page can ask it), Cut, Copy and Paste, what features offer with the
  * selection, then the format's own (`own`: a table's rows and columns, which asks for it through its editor context).
  */
@@ -1289,7 +1289,7 @@ async function openTextMenu(at: { x: number; y: number }, own: FormatMenuItem[] 
   await props.ctx.window.menu(at, grouped([spelled, clipboardItems(v, words, refused), actions, format]));
 }
 /**
- * A right-click in the text (0790), on a computer: the text's menu, for the selection as the system leaves it (a word
+ * A right-click in the text (0791), on a computer: the text's menu, for the selection as the system leaves it (a word
  * selected on a Mac). Not on a touch screen, whose long press is the system's (it selects); not with ⇧ held, which
  * gives the browser's own menu (its spelling where the page cannot ask the spell checker, in a browser); not in a part
  * of the text with a menu of its own (a table's cells, whose format opens this menu with its items: taken already).

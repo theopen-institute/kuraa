@@ -64,7 +64,7 @@ its menu: the spelling of the word (in the desktop app), **Cut**, **Copy** and *
 the text selected (**Comment**, **Inline**, **Code**, **Read from here**), and in a table its rows and columns; hold ⇧
 for the browser's own menu. With text selected, a ＋ bubble in the margin beside it comments on it too (⌥⌘M). On a
 touch screen what can be done with a selection is in the bar at the foot
-([decision 0790](../decisions/0790-the-texts-right-click-menu.md)). A document can be typed
+([decision 0791](../decisions/0791-the-texts-right-click-menu.md)). A document can be typed
 in, the bar over it, as soon as its text shows, even while it is still connecting to a server far away
 ([decision 0653](../decisions/0653-typed-in-as-it-opens.md)). Lists numbered by letters
 or Roman numerals in a file (`a)`, `(ii)`, `B.  `, `#.`) are lists in the editor as they are to Pandoc, and keep their

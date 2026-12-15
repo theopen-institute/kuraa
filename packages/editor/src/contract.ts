@@ -4,7 +4,7 @@
 // them without depending on that component (0418 §3). Types and tokens only: no code of the editor's.
 //
 //   editor.plugins 1.2     what a component does in each open document: plugins, at-cursor, the margin, what it does
-//                          with the selection (the text's right-click menu, 0790), its editor commands (1.1: isRemote;
+//                          with the selection (the text's right-click menu, 0791), its editor commands (1.1: isRemote;
 //                          1.2: a margin mark's testid)
 //   editor.overTitle 1.1   a part of the band over a document's title, and what it offers in the row above it (1.1:
 //                          several offers, and those that change nothing, 0530)
@@ -96,7 +96,7 @@ export interface MarginItem {
   /** Clicked: given the mark as drawn, to open something beside it. */
   run?(element: HTMLElement): void;
   /**
-   * Its test id, in place of the editor's own (`feature-mark`, `feature-tag`): a mark unlike the others (0790: the
+   * Its test id, in place of the editor's own (`feature-mark`, `feature-tag`): a mark unlike the others (0791: the
    * margin's ＋ to comment on the selection). @since editor.plugins 1.2
    */
   testid?: string;
@@ -152,7 +152,7 @@ export interface EditorParts {
   margin?(view: EditorView): MarginItem[];
   /**
    * What can be done with the selected text, while there is a selection: in the text's right-click menu on a computer
-   * (0790), in the bar at the editor's foot on a touch screen (0343).
+   * (0791), in the bar at the editor's foot on a touch screen (0343).
    */
   selectionActions?(view: EditorView): FeatureMenuEntry[];
   /**

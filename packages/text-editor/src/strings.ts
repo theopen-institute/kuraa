@@ -51,7 +51,7 @@ export const S = messages('editor', {
     barFades: 'Fade the formatting bar while you type',
     barFadesAbout: 'It comes back when you move the pointer, select text or leave the text.',
   },
-  /** The text's right-click menu (0790). */
+  /** The text's right-click menu (0791). */
   menu: {
     cut: 'Cut',
     copy: 'Copy',

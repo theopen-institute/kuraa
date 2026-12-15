@@ -6,7 +6,7 @@
 import { computed, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { DocumentVersionFrame } from '@kuraa-writer/page-kit';
-import type { HostApi, WorkspaceInfo } from './api.js';
+import { useShellState } from './shellState.js';
 import type { DocumentTabs } from './documentTabs.js';
 import type { FeatureHost } from './featureHost.js';
 import type { useFolderViews } from './folderViews.js';
@@ -29,9 +29,11 @@ type ListedFiles = ReturnType<typeof useListedFiles>;
 type FolderViews = ReturnType<typeof useFolderViews>;
 type Versions = ReturnType<typeof useVersions>;
 
-/** What the panes' views are read from: the panes, the files, the documents, and what each pane's parts are drawn by. */
+/**
+ * What the panes' views are read from: the files, the documents, and what each pane's parts are drawn by; the window's
+ * shared state (0635) gives the panes, the host, the workspace and the new documents with no file yet (0097).
+ */
 export interface PaneViewsOptions {
-  layout: Panes['layout'];
   /** The panes in the order they are drawn. */
   groupIds: Readonly<Ref<string[]>>;
   tabOf: Panes['tabOf'];
@@ -42,18 +44,14 @@ export interface PaneViewsOptions {
   shownAt: ShownFiles['shownAt'];
   shownMountOf: ShownFiles['shownMountOf'];
   docs: DocumentTabs;
-  api: Readonly<Ref<HostApi>>;
   readOnlyIn: ReturnType<typeof usePaneAccess>['readOnlyIn'];
   accessOf: ReturnType<typeof usePaneAccess>['accessOf'];
   view: Versions['view'];
   restoreVersion: Versions['restoreVersion'];
   fh: FeatureHost;
-  workspace: Readonly<Ref<WorkspaceInfo | null>>;
   fileAt: ListedFiles['fileAt'];
   nameOf: ListedFiles['nameOf'];
   liveTitles: ListedFiles['liveTitles'];
-  /** New documents with no file yet (0097). */
-  drafts: Readonly<Ref<Set<string>>>;
   crumbsOf: FolderViews['crumbsOf'];
   stillThere: ReturnType<typeof usePaneCommands>['stillThere'];
   folderMountOf: FolderViews['folderMountOf'];
@@ -62,7 +60,9 @@ export interface PaneViewsOptions {
 
 /** The panes as the template draws them. */
 export function usePaneViews(o: PaneViewsOptions) {
-  const { layout, groupIds, tabOf, paneOf, placeKeyOf, typeAt, mismatchAt, shownAt, shownMountOf, docs, api, readOnlyIn, accessOf, view, restoreVersion, fh, workspace, fileAt, nameOf, liveTitles, drafts, crumbsOf, stillThere, folderMountOf, pageMountOf } = o;
+  const state = useShellState();
+  const { layout, api, workspace } = state;
+  const { groupIds, tabOf, paneOf, placeKeyOf, typeAt, mismatchAt, shownAt, shownMountOf, docs, readOnlyIn, accessOf, view, restoreVersion, fh, fileAt, nameOf, liveTitles, crumbsOf, stillThere, folderMountOf, pageMountOf } = o;
   /** What a pane's past version is drawn with (`shell.document-surface`'s DocumentVersionFrame): what was fetched, and what is done with it. */
   function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {
     const { commit } = seen;
@@ -95,7 +95,7 @@ export function usePaneViews(o: PaneViewsOptions) {
   function shownTabs(group: string): ShownTab[] {
     return (layout.value.groups[group]?.tabs ?? []).map((t) => {
       if (t.kind === 'file') {
-        const draft = drafts.value.has(t.path);
+        const draft = state.drafts().has(t.path);
         return { id: t.id, title: draft ? liveTitles.value.get(t.path) || untitledName(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path), docIcon: fileAt(t.path)?.icon };
       }
       if (t.kind === 'page') {

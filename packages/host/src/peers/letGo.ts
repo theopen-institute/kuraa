@@ -9,11 +9,11 @@
 // The device's list of what it let go of is kept beside its history (`<git dir>/kuraa/let-go.json`): each version's
 // type and size, answered from it without fetching, and where to ask for it (its space, a commit of the space's
 // history that has it, and the path there), as a whole copy checks a fetch against what the asker may read.
-import { existsSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { link, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { hashing, randomBytes } from '../base/crypto.js';
-import { writeAtomic } from '../base/files.js';
+import { writeAtomic, isThereFollowing } from '../base/files.js';
 import type { Repository, TreeEntry } from '../repository.js';
 import { spaceOfRef } from '../base/spaceRefs.js';
 
@@ -144,7 +144,7 @@ const lists = new Map<string, LetGoList>();
  * system's (the native realpath; where there is none, as under Bare, the JavaScript one).
  */
 function folderItself(gitDir: string): string {
-  if (!existsSync(gitDir)) return gitDir;
+  if (!isThereFollowing(gitDir)) return gitDir;
   return (realpathSync.native ?? realpathSync)(gitDir);
 }
 
@@ -156,7 +156,7 @@ function folderItself(gitDir: string): string {
 export function unaccountedFor(gitDir: string, also: ReadonlySet<string> = new Set()): (absent: string[]) => Promise<string[]> {
   return async (absent) => {
     const rest = absent.filter((a) => !also.has(a));
-    if (!rest.length || !existsSync(letGoFile(gitDir))) return rest;
+    if (!rest.length || !isThereFollowing(letGoFile(gitDir))) return rest;
     const list = letGoListFor(gitDir);
     const out: string[] = [];
     for (const a of rest) if (!(await list.get(a))) out.push(a);
@@ -182,7 +182,7 @@ const lastOf = (file: string) => `${file}.last`;
  */
 async function writeList(file: string, text: string): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
-  if (existsSync(file)) {
+  if (isThereFollowing(file)) {
     await rm(lastOf(file), { force: true });
     await link(file, lastOf(file)).catch(() => undefined);
   }
@@ -222,7 +222,7 @@ export class LetGoList {
   async load(): Promise<void> {
     const before = this.items?.size ?? 0;
     const read = async (file: string) => new Map(Object.entries((JSON.parse(await readFile(file, 'utf8')) as { version: 1; items: Record<string, LetGoItem> }).items ?? {}));
-    if (!existsSync(this.file)) this.items = new Map();
+    if (!isThereFollowing(this.file)) this.items = new Map();
     else {
       try {
         this.items = await read(this.file);

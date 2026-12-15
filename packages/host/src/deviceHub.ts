@@ -10,7 +10,7 @@
 // data, syncing in the background. Signing one of them out closes theirs alone. Where memory runs short, theirs are
 // closed first (every edit written and committed), they stay signed in, and theirs start again a while later or when
 // asked (wake).
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { DevicePeople, FIRST } from './devicePeople.js';
@@ -18,7 +18,7 @@ import { deleteKeys, personFile, readPerson, severalPeople } from './peers/perso
 import { writeSucceeds } from './succession.js';
 import { onlyHereAt } from './peers/onlyHere.js';
 import { removeWithHistory } from './repositoryHome.js';
-import { readIfThereSync } from './base/files.js';
+import { readIfThereSync, isThereFollowing } from './base/files.js';
 import type { CloseOptions } from './host.js';
 import type { DeviceMemory } from './memory.js';
 import type { Device } from './device.js';
@@ -352,21 +352,42 @@ export class DeviceHub {
       if (!o.force) {
         const only: { id: string; name: string }[] = [];
         for (const e of entries) {
-          if (!existsSync(e.dir)) continue;
+          if (!isThereFollowing(e.dir)) continue;
           const left = await onlyHereAt(e.dir).catch(() => ['?']);
           if (left.length) only.push({ id: e.id, name: e.name || basename(e.dir) });
         }
         if (only.length) return { onlyHere: only };
       }
-      // Each with its history beside it (0700), never left in .kuraa's repositories for no one.
+      // Each with its history beside it (0700), never left in .kuraa's repositories for no one; nor one another
+      // workspace here points to (0832).
+      const others = this.workspacesListed(entries.map((e) => e.dir));
       for (const e of entries) {
-        await removeWithHistory(e.dir).then(() => this.o.log(`removed ${e.dir} from this device`), (err: Error) => this.o.log(`could not remove ${e.dir}: ${err.message}`));
+        await removeWithHistory(e.dir, { others }).then(() => this.o.log(`removed ${e.dir} from this device`), (err: Error) => this.o.log(`could not remove ${e.dir}: ${err.message}`));
       }
       if (registry) await rm(registry, { force: true });
       await people.forget(folder);
       this.o.log(`forgot someone whose keys were deleted (${folder || 'the first person'})`);
       return null;
     });
+  }
+
+  /**
+   * Every workspace this device's people list but `removing`, each where it is (0832: a history one of them points to
+   * is kept). Null where a list could not be read: then no history is taken away.
+   */
+  private workspacesListed(removing: readonly string[]): string[] | null {
+    const people = this.o.people;
+    if (!people || !this.o.registryOf) return [];
+    const out: string[] = [];
+    try {
+      for (const { folder } of people.read().people) {
+        for (const e of listed(this.o.registryOf(DevicePeople.dataOf(this.o.data, folder)))) if (!removing.includes(e.dir)) out.push(e.dir);
+      }
+    } catch (e) {
+      this.o.log(`the workspaces listed here could not all be read (${(e as Error).message}): histories kept`);
+      return null;
+    }
+    return out;
   }
 
   /** The app told that who is signed in, or whose hub runs, changed (DeviceHubOptions.changed). */
@@ -393,9 +414,11 @@ export class DeviceHub {
     const people = this.o.people!;
     const left: Left = await leaving.hub.leave(o).catch((e: Error) => (this.o.log(`letting go of the person leaving: ${e.message}`), { dirs: [] }));
     await leaving.close().catch((e: Error) => this.o.log(`stopping the hub to switch: ${e.message}`));
-    // Each with its history beside it (0700), never left in .kuraa's repositories for no one.
+    // Each with its history beside it (0700), never left in .kuraa's repositories for no one; nor one another
+    // workspace here points to (0832).
+    const others = this.workspacesListed(left.dirs);
     for (const dir of left.dirs) {
-      await removeWithHistory(dir).then(() => this.o.log(`removed ${dir} from this device`), (e: Error) => this.o.log(`could not remove ${dir}: ${e.message}`));
+      await removeWithHistory(dir, { others }).then(() => this.o.log(`removed ${dir} from this device`), (e: Error) => this.o.log(`could not remove ${dir}: ${e.message}`));
     }
     if (o.deleteKeys && left.away) {
       await people.keysDeleted(from, left.away);

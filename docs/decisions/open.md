@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-279 not decided and 380 left for later, in 311 records.
+279 not decided and 378 left for later, in 311 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,12 +16,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 90
+- [Sync, history and backups](#sync-history-and-backups): 89
 - [Identity, keys and permissions](#identity-keys-and-permissions): 58
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 45
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
-- [How Kuraa is made](#how-kuraa-is-made): 37
+- [How Kuraa is made](#how-kuraa-is-made): 36
 
 ## Writing in the editor
 
@@ -1507,10 +1507,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a folder set aside by a server's start is said anywhere but its log (`server list`, the status page).
 
-*Later* ([Later](0832-no-step-taken-on-a-guess.md#later)):
-
-- `existsSync`, which takes any failure to look for nothing there as the rest did, held by the rule too: about 120 uses in the host and the server, each looked at as step 2's were.
-
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2299,7 +2295,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0831-what-the-core-audit-of-15-december-found.md#later)):
 
 - R2: `flushNow`, `commitPaths`, `commitIntoSpace` and what hangs below them given a `Turn` (about 80 callers), so that `assertInTurn` can go.
-- R4: web.ts's `api()` and `account()` as route tables, like the rest (`dispatch`).
 - R5: a title typed telling only the navigation view it changes, not the whole file list (a change to the page kit's contract).
 - R6: `HubOptions` split by kind (the app's, the server's, a server device's).
 - R7: letGo's device setting (past versions fetched when opened) and its health facts in the `Device`.

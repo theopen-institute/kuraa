@@ -65,6 +65,7 @@ async function macApps(abs: string): Promise<OpenWithApp[]> {
 function desktopFile(id: string): string | null {
   const dirs = [process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), ...(process.env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':')];
   for (const d of dirs.filter(Boolean)) {
+    // eslint-disable-next-line kuraa/read-not-absent -- an app looked for: not offered
     for (const f of [join(d, 'applications', id), join(d, 'applications', id.replace('-', '/'))]) if (existsSync(f)) return f;
   }
   return null;

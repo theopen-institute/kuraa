@@ -871,9 +871,11 @@ export class Host implements HostPorts, HostServed {
     if (this.options.listens !== false) this.address = await this.relay.listen();
     // Each edit a room this device writes takes in, on the disk as it comes until the file holds it (0809): begun by an
     // edit (a person's, or another device's), never by the host's own seeding; then every update, the host's too.
+    // While the host closes too (0832): pages stay connected until the relay closes, and what they send then is on the
+    // disk before the journal closes, after it.
     this.relay.onUpdate((room, update, source) => {
       const rec = this.desk.records.named(room);
-      if (!rec || !leads(rec) || this.closed) return;
+      if (!rec || !leads(rec)) return;
       const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit, ...(rec.draft ? { draft: true } : {}) };
       this.desk.roomCache.journal.took(head, update, () => this.relay.diff(room, new Uint8Array()), source.from !== 'host');
     });

@@ -28,7 +28,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
-import { isLoopback, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair } from '@kuraa-writer/host';
+import { isLoopback, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
 import { Paired } from './paired.js';
 import { ServerMeeting } from './meeting.js';
@@ -444,7 +444,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         // The key their identities' keys are sealed with at rest (0702, M2), kept apart from the data folder: made with
         // the first account; where accounts are kept already and it is missing, they are not opened (Accounts says so).
         const sealKeyFile = accountsKeyFile(data, a.keyFile);
-        const sealKey = await accountsKey(sealKeyFile, !existsSync(join(data, 'accounts.json')) || !(await readFile(join(data, 'accounts.json'), 'utf8')).includes('"sealed:'));
+        const sealKey = await accountsKey(sealKeyFile, !isThereFollowing(join(data, 'accounts.json')) || !(await readFile(join(data, 'accounts.json'), 'utf8')).includes('"sealed:'));
         // Its recovery key (0709), outside the data folder: with it, a passcode mailed restores an account; without, it signs in only.
         const recovery = await accountsRecoveryKey(data, a.recoveryKeyFile);
         if (!recovery) o.log?.(`web: accounts have no recovery key here: a passkey added by a passcode mailed signs in only, and every passkey needs a PRF; to let mail restore an account, give --accounts-recovery-key-file (the command “accounts new-recovery-key <file>” makes one), kept outside the data folder and its backups`);
@@ -737,10 +737,12 @@ export async function retireServerKey(data = defaultServerData()): Promise<{ id:
 export async function startAfresh(data = defaultServerData(), o: { force?: boolean } = {}): Promise<string[]> {
   const dir = resolve(data);
   // A server's folder (0121), not another given by mistake: its key, or its workspaces.
+  // eslint-disable-next-line kuraa/read-not-absent -- refused: nothing changed
   if (!existsSync(join(dir, 'signing.json')) && !existsSync(join(dir, 'workspaces')) && !existsSync(join(dir, 'devices'))) throw new Error(`${dir} is not a server's folder`);
   const unlock = await lockFolder(dir);
   try {
     // Its key as it is: read, never made (serverKey would make one where there is none).
+    // eslint-disable-next-line kuraa/read-not-absent -- only what is shown
     const key = existsSync(join(dir, 'signing.json')) ? (await serverKey(dir)).publicKey.toString('hex') : null;
     // eslint-disable-next-line kuraa/read-not-absent -- refused without --force
     const note = await readFile(join(dir, 'retired-key'), 'utf8').then((t) => JSON.parse(t) as { key?: string; failed?: string[]; unheard?: string[] }, () => null);

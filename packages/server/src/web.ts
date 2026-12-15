@@ -21,7 +21,7 @@ import { createServer as createHttps } from 'node:https';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { HttpError, PUBLISHED_CSP, StaticFiles, forServerDevice, readJson as readJsonOf, send, serverInfoMessage, type HubQueries } from '@kuraa-writer/host';
+import { HttpError, PUBLISHED_CSP, StaticFiles, dispatch, forServerDevice, readJson as readJsonOf, send, serverInfoMessage, type Asked as Request, type HubQueries, type RouteIn } from '@kuraa-writer/host';
 import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
@@ -145,6 +145,35 @@ const APP_ICONS = new Set(['/favicon.ico', '/apple-touch-icon.png']);
  */
 export const AUTH_API_OPEN: ReadonlySet<string> = new Set(['GET /info', 'POST /device', 'POST /device/finish', 'POST /signin', 'POST /signin/finish']);
 
+/** Where the sign-in page's API is (0170). */
+const API = '/auth/api';
+
+/** A session, and the server device it signs in to. */
+type SignedIn = NonNullable<Awaited<ReturnType<ServerDevices['sessionOf']>>>;
+
+/** What a call of the sign-in API is given (0831 R4): the request, its session's cookie, and the session, read once. */
+interface ApiAsked extends Request {
+  cookie: string | undefined;
+  /** The session the cookie is, read once however often asked: refused (401) where there is none. */
+  signedIn(): Promise<SignedIn>;
+}
+
+/** What an account's call is given: the request, and the accounts this server keeps (0611). */
+interface AccountAsked extends Request {
+  accounts: Accounts;
+}
+
+/** An account's call, under the sign-in API's: a POST of JSON, its body read before it is answered. */
+function post(path: string, handle: (body: Record<string, unknown>, c: AccountAsked) => Promise<void> | void): RouteIn<AccountAsked> {
+  return { method: 'POST', path: `${API}/account${path}`, handle: async (c) => handle(await readJson(c.req), c) };
+}
+
+/** A call of the sign-in API, under it: open where AUTH_API_OPEN names it, else behind a session (`session`). */
+function call(method: 'GET' | 'POST' | 'DELETE', path: string | RegExp, handle: RouteIn<ApiAsked>['handle']): RouteIn<ApiAsked, 'session'> {
+  const open = typeof path === 'string' && AUTH_API_OPEN.has(`${method} ${path}`);
+  return { method, path: typeof path === 'string' ? API + path : path, ...(open ? {} : { gate: 'session' as const }), handle };
+}
+
 /** A page published (0268), by its id. */
 const PUBLISHED = /^\/p\/([0-9a-f]{32})\/?$/;
 
@@ -203,6 +232,13 @@ export class Web {
     this.o.log?.(`web: ${m}`);
   }
 
+  /** Something gone wrong answering a request: logged, and said as that (500), never what it was. */
+  private failed(req: IncomingMessage, res: ServerResponse, e: unknown): void {
+    this.log(`${req.method} ${req.url}: ${(e as Error).message}`);
+    if (!res.headersSent) send(res, 500, { error: 'Something went wrong on the server' });
+    else res.destroy();
+  }
+
   /**
    * A one-time link for a passkey on `serverDevice`, made its person's device by their holder (0702): opened in a browser of
    * theirs, it makes a passkey there and signs that browser in, as no other way to their server device does without one.
@@ -221,11 +257,7 @@ export class Web {
   }
 
   async start(): Promise<AddressInfo> {
-    const handler = (req: IncomingMessage, res: ServerResponse) => void this.handle(req, res).catch((e: Error) => {
-      this.log(`${req.method} ${req.url}: ${e.message}`);
-      if (!res.headersSent) send(res, 500, { error: 'Something went wrong on the server' });
-      else res.destroy();
-    });
+    const handler = (req: IncomingMessage, res: ServerResponse) => void this.handle(req, res).catch((e: unknown) => this.failed(req, res, e));
     this.server = this.o.tls ? createHttps({ ...this.o.tls, minVersion: 'TLSv1.2' }, handler) : createHttp(handler);
     this.server.on('upgrade', (req, socket, head) => void this.upgrade(req, socket as Socket, head).catch(() => socket.destroy()));
     await new Promise<void>((done, fail) => {
@@ -280,126 +312,118 @@ export class Web {
   }
 
   /**
-   * An account's calls (0611, 0643), each a POST of JSON: some asked by a person's app (an ask, and what its grant lets
-   * it do), some by this server's own page (a passcode, an invitation, a passkey made or used for an account).
+   * An account's calls (0611, 0643; a table, 0831 R4), each a POST of JSON, its body read before it is answered: some
+   * asked by a person's app (an ask, and what its grant lets it do), some by this server's own page (a passcode, an
+   * invitation, a passkey made or used for an account).
    */
-  private async account(req: IncomingMessage, res: ServerResponse, accounts: Accounts, call: string, method: string): Promise<void> {
-    if (method !== 'POST') return send(res, 405, { error: 'POST' });
-    try {
-      const body = await readJson(req);
-      switch (call) {
-        // The page's (or, for a new address, the app's): a passcode mailed, and typed.
-        case '/passcode':
-          if (this.mailTooOften(req)) return send(res, 429, { error: 'Too many passcodes asked for: wait a while' });
-          return send(res, 202, await accounts.passcode(body.email, body.address === true ? 'address' : 'any'));
-        case '/confirm':
-          return send(res, 200, await accounts.confirm(body.id, body.code));
-        // An invitation's link (0642), on the page: a proof of the address, as a passcode confirmed gives.
-        case '/invitation':
-          return send(res, 200, await accounts.acceptInvitation(body));
-        // An app's ask (0643), and what the page shows of it.
-        case '/ask':
-          return send(res, 201, accounts.ask(body, this.clientOf(req)));
-        // With where and when it was asked (0709), and whether from this page's network: an ask someone else sent you,
-        // to approve as if it were yours, comes from theirs.
-        case '/ask/show': {
-          const shown = accounts.askShown(body.ask);
-          return send(res, 200, { ...shown, sameNetwork: !!shown.from && Web.countedAs(shown.from) === Web.countedAs(this.clientOf(req)) });
-        }
-        // The page: an account's passkey asked for (to approve an app's ask, or sign a browser in), and checked.
-        case '/passkey/use':
-          return send(res, 200, await this.accountAuthentication());
-        case '/passkey/used': {
-          const { account, passkey } = await this.accountPasskey(accounts, body.challenge, body.response);
-          // Passkeys added by mail stopped before they open anything (0805), by one of the account's that opens: all that
-          // wait, or one.
-          if (body.stop !== undefined) {
-            if (body.stop !== 'all' && (typeof body.stop !== 'string' || !/^[A-Za-z0-9_-]{1,512}$/.test(body.stop))) return send(res, 400, { error: 'Which passkey to stop' });
-            return send(res, 200, { stopped: await accounts.stopWaiting(account, passkey.id, body.stop) });
-          }
-          return await this.withAccount(req, res, accounts, account, passkey, prfOf(body.prf), body);
-        }
-        // The page: a passkey made for an account, by an address proved: a new account, a passkey lost, or a move here.
-        case '/passkey/new':
-          return send(res, 200, await this.accountRegistration(accounts, body.proof));
-        case '/passkey/made': {
-          const said = accounts.proofSays(body.proof);
-          if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
-          // Its PRF, which seals the identity for it (0709): without it, refused before anything is made with it, but where
-          // the server keeps a copy by its recovery key, which opens the identity for that passkey then.
-          const prf = prfOf(body.prf);
-          if (!prf && !accounts.recovers) throw new AccountRefused(400, NO_PRF, { prf: false });
-          const { passkey } = await this.registered(typeof body.challenge === 'string' ? body.challenge : '', body.response, req);
-          // Moving an identity here (0643): approved by its new address, the passkey kept with the account once moved.
-          if (said.purpose === 'make' && typeof body.app === 'string' && accounts.askShown(body.app).for === 'move-in') {
-            return send(res, 200, await accounts.approveMoveIn(body.app, body.proof, passkey, prf));
-          }
-          const account = said.purpose === 'make' ? await accounts.create(body, passkey, prf) : await accounts.addPasskey(body.proof, passkey, prf);
-          // One added by mail to an identity its passkeys seal (0709) unlocks nothing: said, and nothing done with it. Nor one
-          // that waits before it opens anything (0805): said with when, the passkey kept (not refused, which would have the
-          // page tell the browser to forget it).
-          if ('locked' in account && account.locked) return send(res, 200, { name: account.name, email: account.email, locked: true });
-          if ('waits' in account && account.waits) return send(res, 200, { name: account.name, email: account.email, waits: account.waits });
-          // A new account's log, for the page to put in the recovery key it made, which it shows its person to save (0702).
-          return await this.withAccount(req, res, accounts, account, passkey, prf, body, said.purpose === 'make' ? { events: account.events } : {});
-        }
-        // An app's, each with its grant.
-        case '/signin':
-          return send(res, 200, await accounts.signIn(body));
-        case '/you':
-          return send(res, 200, await accounts.keepYou(body));
-        // A device of the account's person (0702): its passkeys listed, and a link to add one with.
-        case '/passkeys/list':
-          return send(res, 200, await accounts.passkeysFor(body));
-        case '/passkeys/link':
-          return send(res, 200, await accounts.passkeyLink(body));
-        // A device of the account's person (0698): the workspaces given them, each a link bound to its key, or that they are in.
-        // Asked with `wait` and `since` (the digest of its last answer), held until there is something new for it.
-        case '/given': {
-          const account = await accounts.deviceAsking(body);
-          const given = this.o.given;
-          if (!given) return send(res, 200, { given: [], digest: '' });
-          const of = account.person;
-          const member = async (ws: string) => (await this.o.server.workspacesOf(of)).some((w) => w.workspace === ws);
-          // With what the server sets for them (0699): one answer, held until either changes.
-          const forPeople = this.o.forPeople;
-          // The links its app says were refused (0702, low): replaced as it is first answered, not again as it is held.
-          let failed = Array.isArray(body.failed) ? body.failed.filter((w): w is string => typeof w === 'string').slice(0, 100) : [];
-          const answer = async () => {
-            const said = failed;
-            failed = [];
-            return { given: await given.forPerson(of, account.email, body.key as string, member, said), ...(forPeople ? { sets: await forPeople.forYou() } : {}) };
-          };
-          const ask = (signal?: AbortSignal) => given.heldForPerson(answer, { since: body.since, wait: body.wait, signal }).then((r) => ({ ...r.v, digest: r.digest }));
-          return typeof body.wait === 'number' && body.wait > 0 ? held(res, ask) : send(res, 200, await ask());
-        }
-        case '/move-in/start':
-          return send(res, 200, await accounts.moveInStart(body));
-        case '/move-in/finish':
-          return send(res, 201, await accounts.moveInFinish(body));
-        case '/email':
-          return send(res, 200, await accounts.changeEmail(body));
-        case '/devices/forget':
-          return send(res, 200, await accounts.forgetDevice(body));
-        case '/act':
-          return send(res, 200, await accounts.act(body));
-        case '/move-out/start':
-          return send(res, 200, await accounts.moveOutStart(body));
-        case '/move-out/finish':
-          await accounts.moveOutFinish(body);
-          return send(res, 200, { ok: true });
-        case '/remove':
-          return send(res, 200, await accounts.remove(body));
+  private readonly accountCalls: RouteIn<AccountAsked>[] = [
+    // The page's (or, for a new address, the app's): a passcode mailed, and typed.
+    post('/passcode', async (body, { req, res, accounts }) => {
+      if (this.mailTooOften(req)) return send(res, 429, { error: 'Too many passcodes asked for: wait a while' });
+      send(res, 202, await accounts.passcode(body.email, body.address === true ? 'address' : 'any'));
+    }),
+    post('/confirm', async (body, { res, accounts }) => send(res, 200, await accounts.confirm(body.id, body.code))),
+    // An invitation's link (0642), on the page: a proof of the address, as a passcode confirmed gives.
+    post('/invitation', async (body, { res, accounts }) => send(res, 200, await accounts.acceptInvitation(body))),
+    // An app's ask (0643), and what the page shows of it.
+    post('/ask', (body, { req, res, accounts }) => send(res, 201, accounts.ask(body, this.clientOf(req)))),
+    // With where and when it was asked (0709), and whether from this page's network: an ask someone else sent you,
+    // to approve as if it were yours, comes from theirs.
+    post('/ask/show', (body, { req, res, accounts }) => {
+      const shown = accounts.askShown(body.ask);
+      send(res, 200, { ...shown, sameNetwork: !!shown.from && Web.countedAs(shown.from) === Web.countedAs(this.clientOf(req)) });
+    }),
+    // The page: an account's passkey asked for (to approve an app's ask, or sign a browser in), and checked.
+    post('/passkey/use', async (_body, { res }) => send(res, 200, await this.accountAuthentication())),
+    post('/passkey/used', async (body, { req, res, accounts }) => {
+      const { account, passkey } = await this.accountPasskey(accounts, body.challenge, body.response);
+      // Passkeys added by mail stopped before they open anything (0805), by one of the account's that opens: all that
+      // wait, or one.
+      if (body.stop !== undefined) {
+        if (body.stop !== 'all' && (typeof body.stop !== 'string' || !/^[A-Za-z0-9_-]{1,512}$/.test(body.stop))) return send(res, 400, { error: 'Which passkey to stop' });
+        return send(res, 200, { stopped: await accounts.stopWaiting(account, passkey.id, body.stop) });
       }
-      return send(res, 404, { error: 'No such call' });
-    } catch (e) {
-      if (e instanceof AccountRefused) {
-        if (typeof e.more.retryAfter === 'number') res.setHeader('retry-after', String(e.more.retryAfter));
-        return send(res, e.status, { error: e.message, ...e.more });
+      await this.withAccount(req, res, accounts, account, passkey, prfOf(body.prf), body);
+    }),
+    // The page: a passkey made for an account, by an address proved: a new account, a passkey lost, or a move here.
+    post('/passkey/new', async (body, { res, accounts }) => send(res, 200, await this.accountRegistration(accounts, body.proof))),
+    post('/passkey/made', async (body, { req, res, accounts }) => {
+      const said = accounts.proofSays(body.proof);
+      if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
+      // Its PRF, which seals the identity for it (0709): without it, refused before anything is made with it, but where
+      // the server keeps a copy by its recovery key, which opens the identity for that passkey then.
+      const prf = prfOf(body.prf);
+      if (!prf && !accounts.recovers) throw new AccountRefused(400, NO_PRF, { prf: false });
+      const { passkey } = await this.registered(typeof body.challenge === 'string' ? body.challenge : '', body.response, req);
+      // Moving an identity here (0643): approved by its new address, the passkey kept with the account once moved.
+      if (said.purpose === 'make' && typeof body.app === 'string' && accounts.askShown(body.app).for === 'move-in') {
+        return send(res, 200, await accounts.approveMoveIn(body.app, body.proof, passkey, prf));
       }
-      if (e instanceof Refused) return send(res, e.status, { error: e.message, ...e.more });
-      throw e;
-    }
+      const account = said.purpose === 'make' ? await accounts.create(body, passkey, prf) : await accounts.addPasskey(body.proof, passkey, prf);
+      // One added by mail to an identity its passkeys seal (0709) unlocks nothing: said, and nothing done with it. Nor one
+      // that waits before it opens anything (0805): said with when, the passkey kept (not refused, which would have the
+      // page tell the browser to forget it).
+      if ('locked' in account && account.locked) return send(res, 200, { name: account.name, email: account.email, locked: true });
+      if ('waits' in account && account.waits) return send(res, 200, { name: account.name, email: account.email, waits: account.waits });
+      // A new account's log, for the page to put in the recovery key it made, which it shows its person to save (0702).
+      await this.withAccount(req, res, accounts, account, passkey, prf, body, said.purpose === 'make' ? { events: account.events } : {});
+    }),
+    // An app's, each with its grant.
+    post('/signin', async (body, { res, accounts }) => send(res, 200, await accounts.signIn(body))),
+    post('/you', async (body, { res, accounts }) => send(res, 200, await accounts.keepYou(body))),
+    // A device of the account's person (0702): its passkeys listed, and a link to add one with.
+    post('/passkeys/list', async (body, { res, accounts }) => send(res, 200, await accounts.passkeysFor(body))),
+    post('/passkeys/link', async (body, { res, accounts }) => send(res, 200, await accounts.passkeyLink(body))),
+    // A device of the account's person (0698): the workspaces given them, each a link bound to its key, or that they are in.
+    // Asked with `wait` and `since` (the digest of its last answer), held until there is something new for it.
+    post('/given', async (body, { res, accounts }) => {
+      const account = await accounts.deviceAsking(body);
+      const given = this.o.given;
+      if (!given) return send(res, 200, { given: [], digest: '' });
+      const of = account.person;
+      const member = async (ws: string) => (await this.o.server.workspacesOf(of)).some((w) => w.workspace === ws);
+      // With what the server sets for them (0699): one answer, held until either changes.
+      const forPeople = this.o.forPeople;
+      // The links its app says were refused (0702, low): replaced as it is first answered, not again as it is held.
+      let failed = Array.isArray(body.failed) ? body.failed.filter((w): w is string => typeof w === 'string').slice(0, 100) : [];
+      const answer = async () => {
+        const said = failed;
+        failed = [];
+        return { given: await given.forPerson(of, account.email, body.key as string, member, said), ...(forPeople ? { sets: await forPeople.forYou() } : {}) };
+      };
+      const ask = (signal?: AbortSignal) => given.heldForPerson(answer, { since: body.since, wait: body.wait, signal }).then((r) => ({ ...r.v, digest: r.digest }));
+      if (typeof body.wait === 'number' && body.wait > 0) await held(res, ask);
+      else send(res, 200, await ask());
+    }),
+    post('/move-in/start', async (body, { res, accounts }) => send(res, 200, await accounts.moveInStart(body))),
+    post('/move-in/finish', async (body, { res, accounts }) => send(res, 201, await accounts.moveInFinish(body))),
+    post('/email', async (body, { res, accounts }) => send(res, 200, await accounts.changeEmail(body))),
+    post('/devices/forget', async (body, { res, accounts }) => send(res, 200, await accounts.forgetDevice(body))),
+    post('/act', async (body, { res, accounts }) => send(res, 200, await accounts.act(body))),
+    post('/move-out/start', async (body, { res, accounts }) => send(res, 200, await accounts.moveOutStart(body))),
+    post('/move-out/finish', async (body, { res, accounts }) => {
+      await accounts.moveOutFinish(body);
+      send(res, 200, { ok: true });
+    }),
+    post('/remove', async (body, { res, accounts }) => send(res, 200, await accounts.remove(body))),
+    // Any other: POST alone (asked first, of every call), then no such call, its body read as every call's is.
+    {
+      method: '*',
+      path: /^/,
+      handle: async ({ req, res }) => {
+        if (req.method !== 'POST') return send(res, 405, { error: 'POST' });
+        await readJson(req);
+        send(res, 404, { error: 'No such call' });
+      },
+    },
+  ];
+
+  /** An account's call: its route found (accountCalls), then answered, refused as accounts refuse. */
+  private async account(req: IncomingMessage, res: ServerResponse, url: URL, accounts: Accounts): Promise<void> {
+    await dispatch(this.accountCalls, { req, res, url, q: url.searchParams, accounts }, {
+      log: (m) => this.log(m),
+      error: (e, c) => (e instanceof AccountRefused || e instanceof Refused ? refuse(c.res, e) : this.failed(c.req, c.res, e)),
+    });
   }
 
   /**
@@ -552,7 +576,7 @@ export class Web {
         if (req.headers.origin !== undefined && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });
         if (!this.o.accounts) return send(res, 404, { error: 'This server keeps no accounts' });
         if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
-        return this.account(req, res, this.o.accounts, url.pathname.slice('/auth/api/account'.length), req.method ?? 'GET');
+        return this.account(req, res, url, this.o.accounts);
       },
     },
     {
@@ -591,7 +615,7 @@ export class Web {
       answer: (req, res, url) => {
         const api = url.pathname.slice('/auth/api'.length);
         if (counted(api) && this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
-        return this.api(req, res, api, req.method ?? 'GET', url);
+        return this.api(req, res, url);
       },
     },
     {
@@ -757,188 +781,203 @@ export class Web {
     res.setHeader('set-cookie', `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict${age}`);
   }
 
-  private async api(req: IncomingMessage, res: ServerResponse, path: string, method: string, url: URL): Promise<void> {
-    try {
-      // With no session, AUTH_API_OPEN alone (0792 A5): every other call is asked one before it is chosen.
-      const cookie = cookieOf(req);
-      const open = AUTH_API_OPEN.has(`${method} ${path}`);
-      const signedIn = open ? null : await this.o.serverDevices.sessionOf(cookie);
-      if (!open && !signedIn) return send(res, 401, { error: 'Sign in first' });
-      if (path === '/info' && method === 'GET') {
-        // Signed by its key (0709): its origin, its key and where it listens, which no page of another's can say as its own.
-        const proof = this.o.sign?.(serverInfoMessage(this.o.origin, this.o.serverKey, this.o.listenAt ?? ''));
-        return send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, ...(this.o.listenAt ? { at: this.o.listenAt } : {}), ...(this.o.meetAt ? { meet: this.o.meetAt } : {}), ...(proof ? { proof } : {}), signedIn: !!(await this.o.serverDevices.session(cookieOf(req))), accounts: this.o.accounts?.offered ?? null });
-      }
-      // A passkey made by the link the holder gave, making this server one of their devices (0702): asked, then made.
-      if (path === '/device' && method === 'POST') {
-        const { token } = await readJson(req);
-        const serverDevice = this.deviceLinkOf(token);
-        if (!serverDevice) return send(res, 404, { error: 'This link was used already, or is too old: make this server one of your devices again, from the Kuraa app' });
-        const r = await this.registration(serverDevice.name, serverDevice);
-        Object.assign(this.asked.get(r.id)!, { device: token as string });
-        return send(res, 200, { ask: r.id, options: r.options, name: serverDevice.name });
-      }
-      if (path === '/device/finish' && method === 'POST') {
-        const { ask, response, prf: given } = await readJson(req);
-        if (typeof ask !== 'string') return send(res, 400, { error: 'Start again' });
-        // Its PRF, which seals this device's keys here (0709): without it, refused before anything is made with it.
-        const prf = prfOf(given);
-        if (!prf) return send(res, 400, { error: NO_PRF, prf: false });
-        const { asked, passkey } = await this.registered(ask, response, req);
-        const serverDevice = this.deviceLinkOf(asked.device);
-        if (!serverDevice || serverDevice.id !== asked.serverDevice) return send(res, 404, { error: 'This link was used already, or is too old: make this server one of your devices again, from the Kuraa app' });
-        // The new server device's vault key (or a server device from before 0709 sealed now), wrapped by the passkey's PRF.
-        const vault = await this.o.serverDevices.unlock(serverDevice.id, { prf });
-        this.deviceLinks.delete(asked.device!);
-        await this.o.serverDevices.addPasskey(serverDevice.id, passkey, { vault, prf });
-        await this.signIn(res, serverDevice, req, false, { credential: passkey.id, made: true, vault });
-        this.log(`${serverDevice.name} signed in, with a passkey made by the link their device gave`);
-        return send(res, 200, { name: serverDevice.name, credential: passkey.id });
-      }
+  /**
+   * The sign-in API's calls (0170, 0702; a table, 0831 R4): those AUTH_API_OPEN names answered with no session, every
+   * other behind one (`session`), read before its call is chosen, as a call this table does not know is too.
+   */
+  private readonly apiCalls: RouteIn<ApiAsked, 'session'>[] = [
+    call('GET', '/info', async ({ req, res }) => {
+      // Signed by its key (0709): its origin, its key and where it listens, which no page of another's can say as its own.
+      const proof = this.o.sign?.(serverInfoMessage(this.o.origin, this.o.serverKey, this.o.listenAt ?? ''));
+      send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, ...(this.o.listenAt ? { at: this.o.listenAt } : {}), ...(this.o.meetAt ? { meet: this.o.meetAt } : {}), ...(proof ? { proof } : {}), signedIn: !!(await this.o.serverDevices.session(cookieOf(req))), accounts: this.o.accounts?.offered ?? null });
+    }),
+    // A passkey made by the link the holder gave, making this server one of their devices (0702): asked, then made.
+    call('POST', '/device', async ({ req, res }) => {
+      const { token } = await readJson(req);
+      const serverDevice = this.deviceLinkOf(token);
+      if (!serverDevice) return send(res, 404, { error: 'This link was used already, or is too old: make this server one of your devices again, from the Kuraa app' });
+      const r = await this.registration(serverDevice.name, serverDevice);
+      Object.assign(this.asked.get(r.id)!, { device: token as string });
+      send(res, 200, { ask: r.id, options: r.options, name: serverDevice.name });
+    }),
+    call('POST', '/device/finish', async ({ req, res }) => {
+      const { ask, response, prf: given } = await readJson(req);
+      if (typeof ask !== 'string') return send(res, 400, { error: 'Start again' });
+      // Its PRF, which seals this device's keys here (0709): without it, refused before anything is made with it.
+      const prf = prfOf(given);
+      if (!prf) return send(res, 400, { error: NO_PRF, prf: false });
+      const { asked, passkey } = await this.registered(ask, response, req);
+      const serverDevice = this.deviceLinkOf(asked.device);
+      if (!serverDevice || serverDevice.id !== asked.serverDevice) return send(res, 404, { error: 'This link was used already, or is too old: make this server one of your devices again, from the Kuraa app' });
+      // The new server device's vault key (or a server device from before 0709 sealed now), wrapped by the passkey's PRF.
+      const vault = await this.o.serverDevices.unlock(serverDevice.id, { prf });
+      this.deviceLinks.delete(asked.device!);
+      await this.o.serverDevices.addPasskey(serverDevice.id, passkey, { vault, prf });
+      await this.signIn(res, serverDevice, req, false, { credential: passkey.id, made: true, vault });
+      this.log(`${serverDevice.name} signed in, with a passkey made by the link their device gave`);
+      send(res, 200, { name: serverDevice.name, credential: passkey.id });
+    }),
 
-      // Their passkey.
-      if (path === '/signin' && method === 'POST') {
-        const options = { ...(await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'preferred' })), extensions: prfAsked() };
-        const id = randomBytes(16).toString('base64url');
-        keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), signin: true });
-        return send(res, 200, { ask: id, options });
+    // Their passkey.
+    call('POST', '/signin', async ({ res }) => {
+      const options = { ...(await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'preferred' })), extensions: prfAsked() };
+      const id = randomBytes(16).toString('base64url');
+      keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), signin: true });
+      send(res, 200, { ask: id, options });
+    }),
+    call('POST', '/signin/finish', async ({ req, res }) => {
+      const { ask, response, shared, prf: given } = await readJson(req);
+      const asked = typeof ask === 'string' ? this.asked.get(ask) : undefined;
+      if (typeof ask === 'string') this.asked.delete(ask);
+      const r = response as AuthenticationResponseJSON | undefined;
+      // Only this question, asked for it, within its time (as every other is): not one asked for another step.
+      if (!asked?.signin || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
+      const found = await this.o.serverDevices.findPasskey(r.id);
+      // An account's passkey (0643) with no server device here yet: by “I have an account here”, which makes it, as its
+      // identity's word for that device's key needs the passkey with user verification.
+      if (!found && (await this.o.accounts?.byCredential(r.id))) return send(res, 409, { error: 'This is your account’s passkey: sign in with it under “I have an account here” the first time', account: true });
+      if (!found) return send(res, 403, { error: 'This passkey does not sign in to this server (removed, or made for another)' });
+      const v = await verifyAuthenticationResponse({
+        response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: false,
+        credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
+      }).catch(() => ({ verified: false as const, authenticationInfo: null }));
+      if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
+      // The server device's keys opened by the passkey's PRF (0709); a server device from before sealed by it now. One that cannot open them
+      // signs in to nothing.
+      const prf = prfOf(given);
+      let vault: Buffer | null;
+      try {
+        vault = await this.o.serverDevices.unlock(found.serverDevice.id, { passkey: found.passkey.id, prf });
+      } catch (e) {
+        if (!(e instanceof ServerDeviceLocked)) throw e;
+        // An account's passkey that does not open the server device itself (one with no PRF, 0709, or one that has not signed a
+        // browser in since the server device was made, 0713): by “I have an account here”, where the account's key opens it.
+        if (await this.o.accounts?.byCredential(r.id)) return send(res, 409, { error: 'Sign in with this passkey under “I have an account here”', account: true });
+        return send(res, 403, { error: e.message, locked: true });
       }
-      if (path === '/signin/finish' && method === 'POST') {
-        const { ask, response, shared, prf: given } = await readJson(req);
-        const asked = typeof ask === 'string' ? this.asked.get(ask) : undefined;
-        if (typeof ask === 'string') this.asked.delete(ask);
-        const r = response as AuthenticationResponseJSON | undefined;
-        // Only this question, asked for it, within its time (as every other is): not one asked for another step.
-        if (!asked?.signin || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
-        const found = await this.o.serverDevices.findPasskey(r.id);
-        // An account's passkey (0643) with no server device here yet: by “I have an account here”, which makes it, as its
-        // identity's word for that device's key needs the passkey with user verification.
-        if (!found && (await this.o.accounts?.byCredential(r.id))) return send(res, 409, { error: 'This is your account’s passkey: sign in with it under “I have an account here” the first time', account: true });
-        if (!found) return send(res, 403, { error: 'This passkey does not sign in to this server (removed, or made for another)' });
-        const v = await verifyAuthenticationResponse({
-          response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: false,
-          credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
-        }).catch(() => ({ verified: false as const, authenticationInfo: null }));
-        if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
-        // The server device's keys opened by the passkey's PRF (0709); a server device from before sealed by it now. One that cannot open them
-        // signs in to nothing.
-        const prf = prfOf(given);
-        let vault: Buffer | null;
-        try {
-          vault = await this.o.serverDevices.unlock(found.serverDevice.id, { passkey: found.passkey.id, prf });
-        } catch (e) {
-          if (!(e instanceof ServerDeviceLocked)) throw e;
-          // An account's passkey that does not open the server device itself (one with no PRF, 0709, or one that has not signed a
-          // browser in since the server device was made, 0713): by “I have an account here”, where the account's key opens it.
-          if (await this.o.accounts?.byCredential(r.id)) return send(res, 409, { error: 'Sign in with this passkey under “I have an account here”', account: true });
-          return send(res, 403, { error: e.message, locked: true });
-        }
-        await this.o.serverDevices.usedPasskey(found.serverDevice.id, found.passkey.id, v.authenticationInfo.newCounter);
-        if (vault && prf && !found.passkey.vault) await this.o.serverDevices.keepWays(found.serverDevice.id, vault, { passkey: found.passkey.id, prf });
-        // Confirmed lately only where the passkey verified its user (0453, L4), as `/confirm` asks: else what changes how
-        // the server device is signed in to asks for the passkey again first.
-        await this.signIn(res, found.serverDevice, req, shared === true, { credential: found.passkey.id, unverified: !v.authenticationInfo.userVerified, vault });
-        // `unsealed`: a server device from before 0709, its keys as they are until a passkey with a PRF signs in or is added.
-        // `waiting`: passkeys added to their account by mail that wait to open anything (0805), for the page to ask whether
-        // to stop them (this session may).
-        const waiting = (await this.o.accounts?.waitingFor(found.serverDevice.person)) ?? [];
-        return send(res, 200, { name: found.serverDevice.name, ...(vault ? {} : { unsealed: true }), ...(waiting.length ? { waiting } : {}) });
-      }
+      await this.o.serverDevices.usedPasskey(found.serverDevice.id, found.passkey.id, v.authenticationInfo.newCounter);
+      if (vault && prf && !found.passkey.vault) await this.o.serverDevices.keepWays(found.serverDevice.id, vault, { passkey: found.passkey.id, prf });
+      // Confirmed lately only where the passkey verified its user (0453, L4), as `/confirm` asks: else what changes how
+      // the server device is signed in to asks for the passkey again first.
+      await this.signIn(res, found.serverDevice, req, shared === true, { credential: found.passkey.id, unverified: !v.authenticationInfo.userVerified, vault });
+      // `unsealed`: a server device from before 0709, its keys as they are until a passkey with a PRF signs in or is added.
+      // `waiting`: passkeys added to their account by mail that wait to open anything (0805), for the page to ask whether
+      // to stop them (this session may).
+      const waiting = (await this.o.accounts?.waitingFor(found.serverDevice.person)) ?? [];
+      send(res, 200, { name: found.serverDevice.name, ...(vault ? {} : { unsealed: true }), ...(waiting.length ? { waiting } : {}) });
+    }),
 
-      // Signed in: who, their passkeys, another passkey, signing out.
-      if (!signedIn) return send(res, 401, { error: 'Sign in first' });
-      const { serverDevice, session } = signedIn;
-      if (path === '/me' && method === 'GET') {
-        // Which open the server device's keys (0709): one that does not signs in to nothing once the server device stops.
-        const sealedBy = await this.o.serverDevices.sealedBy(serverDevice.id);
-        // One added to their account by mail that waits (0805): said with when it opens, for any session of theirs to stop.
-        const passkeys = (await this.o.serverDevices.passkeys(serverDevice.id)).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, opens: !sealedBy.sealed || sealedBy.passkeys.has(p.id), ...(waitsOf(p) ? { waits: waitsOf(p) } : {}) }));
-        // Its id: whose storage in this browser to forget on signing out (0173). `confirmed`: whether what changes how
-        // they sign in is open to them now, or asks for their passkey first (`mayChange`).
-        return send(res, 200, { name: serverDevice.name, kind: serverDevice.kind, passkeys, sealed: sealedBy.sealed, sessions: (await this.o.serverDevices.sessions(serverDevice.id)).length, server: this.o.name, serverDevice: serverDevice.id, shared: session.shared === true, confirmed: !session.shared && fresh(session) });
+    // Signed in: who, their passkeys, another passkey, signing out.
+    call('GET', '/me', async ({ res, signedIn }) => {
+      const { serverDevice, session } = await signedIn();
+      // Which open the server device's keys (0709): one that does not signs in to nothing once the server device stops.
+      const sealedBy = await this.o.serverDevices.sealedBy(serverDevice.id);
+      // One added to their account by mail that waits (0805): said with when it opens, for any session of theirs to stop.
+      const passkeys = (await this.o.serverDevices.passkeys(serverDevice.id)).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, opens: !sealedBy.sealed || sealedBy.passkeys.has(p.id), ...(waitsOf(p) ? { waits: waitsOf(p) } : {}) }));
+      // Its id: whose storage in this browser to forget on signing out (0173). `confirmed`: whether what changes how
+      // they sign in is open to them now, or asks for their passkey first (`mayChange`).
+      send(res, 200, { name: serverDevice.name, kind: serverDevice.kind, passkeys, sealed: sealedBy.sealed, sessions: (await this.o.serverDevices.sessions(serverDevice.id)).length, server: this.o.name, serverDevice: serverDevice.id, shared: session.shared === true, confirmed: !session.shared && fresh(session) });
+    }),
+    // Their passkey again, for what changes how they sign in (`mayChange`): one of this server device's own, with user
+    // verification (their fingerprint, face or PIN), as having the page, or its cookie, is not being them.
+    call('POST', '/confirm', async ({ res, signedIn }) => {
+      const { serverDevice } = await signedIn();
+      const allowCredentials = (await this.o.serverDevices.passkeys(serverDevice.id)).map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) }));
+      const options = { ...(await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', allowCredentials })), extensions: prfAsked() };
+      const id = randomBytes(16).toString('base64url');
+      keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), serverDevice: serverDevice.id, confirm: true });
+      send(res, 200, { ask: id, options });
+    }),
+    call('POST', '/confirm/finish', async ({ req, res, cookie, signedIn }) => {
+      const { serverDevice } = await signedIn();
+      const { ask, response, prf } = await readJson(req);
+      const asked = typeof ask === 'string' ? this.asked.get(ask) : undefined;
+      if (typeof ask === 'string') this.asked.delete(ask);
+      const r = response as AuthenticationResponseJSON | undefined;
+      if (!asked?.confirm || asked.serverDevice !== serverDevice.id || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
+      const passkey = (await this.o.serverDevices.passkeys(serverDevice.id)).find((p) => p.id === r.id);
+      if (!passkey) return send(res, 403, { error: 'This passkey does not sign in to your place here' });
+      const v = await verifyAuthenticationResponse({
+        response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: true,
+        credential: { id: passkey.id, publicKey: new Uint8Array(Buffer.from(passkey.publicKey, 'base64url')), counter: passkey.counter, ...(passkey.transports ? { transports: passkey.transports } : {}) },
+      }).catch(() => ({ verified: false as const, authenticationInfo: null }));
+      if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
+      await this.o.serverDevices.usedPasskey(serverDevice.id, passkey.id, v.authenticationInfo.newCounter);
+      await this.o.serverDevices.verified(cookie!);
+      await this.passkeyOpens(serverDevice, passkey, prfOf(prf), cookie);
+      send(res, 200, { ok: true });
+    }),
+    call('POST', '/passkeys', async ({ res, signedIn }) => {
+      const { serverDevice, session } = await signedIn();
+      this.mayChange(session);
+      const r = await this.registration(serverDevice.name, serverDevice);
+      send(res, 200, { ask: r.id, options: r.options });
+    }),
+    call('POST', '/passkeys/finish', async ({ req, res, cookie, signedIn }) => {
+      const { serverDevice, session } = await signedIn();
+      const { ask, response, prf: given } = await readJson(req);
+      if (typeof ask !== 'string') return send(res, 400, { error: 'Start again' });
+      // Asked for by a session that may (`/passkeys`); never finished on a shared computer.
+      if (session.shared) this.mayChange(session);
+      // Its PRF, which seals the server device's keys (0709): one without signs in to nothing, so is not added.
+      const prf = prfOf(given);
+      if (!prf) return send(res, 400, { error: NO_PRF, prf: false });
+      const { asked, passkey } = await this.registered(ask, response, req);
+      if (asked.serverDevice !== serverDevice.id) return send(res, 400, { error: 'Start again' });
+      // The server device's vault key as this session opens it; a server device from before 0709 sealed by this passkey now.
+      let vault: Buffer | null;
+      try {
+        vault = (await this.o.serverDevices.sessionVault(cookie)) ?? (await this.o.serverDevices.unlock(serverDevice.id, { prf, keep: cookie }));
+      } catch (e) {
+        if (e instanceof ServerDeviceLocked) return send(res, 403, { error: e.message, locked: true });
+        throw e;
       }
-      // Their passkey again, for what changes how they sign in (`mayChange`): one of this server device's own, with user
-      // verification (their fingerprint, face or PIN), as having the page, or its cookie, is not being them.
-      if (path === '/confirm' && method === 'POST') {
-        const allowCredentials = (await this.o.serverDevices.passkeys(serverDevice.id)).map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) }));
-        const options = { ...(await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', allowCredentials })), extensions: prfAsked() };
-        const id = randomBytes(16).toString('base64url');
-        keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), serverDevice: serverDevice.id, confirm: true });
-        return send(res, 200, { ask: id, options });
+      await this.o.serverDevices.addPasskey(serverDevice.id, passkey, { vault, prf });
+      send(res, 200, { ok: true, credential: passkey.id });
+    }),
+    call('DELETE', /^\/auth\/api\/passkeys\/([A-Za-z0-9_-]{1,512})$/, async ({ res, params, cookie, signedIn }) => {
+      const { serverDevice, session } = await signedIn();
+      // One added to their account by mail that waits to open anything (0805): stopped by any session of theirs, as
+      // stopping it takes away and adds nothing. Anything else, by one that may change how they sign in.
+      const waits = waitsOf((await this.o.serverDevices.passkeys(serverDevice.id)).find((p) => p.id === params[0]));
+      if (!waits) this.mayChange(session);
+      try {
+        // From wherever their passkeys are kept: their account's, where they have one (0713), which it approved for too.
+        await this.o.serverDevices.removePasskey(serverDevice.id, params[0]!, { keep: cookie });
+      } catch (e) {
+        return send(res, 409, { error: (e as Error).message });
       }
-      if (path === '/confirm/finish' && method === 'POST') {
-        const { ask, response, prf } = await readJson(req);
-        const asked = typeof ask === 'string' ? this.asked.get(ask) : undefined;
-        if (typeof ask === 'string') this.asked.delete(ask);
-        const r = response as AuthenticationResponseJSON | undefined;
-        if (!asked?.confirm || asked.serverDevice !== serverDevice.id || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
-        const passkey = (await this.o.serverDevices.passkeys(serverDevice.id)).find((p) => p.id === r.id);
-        if (!passkey) return send(res, 403, { error: 'This passkey does not sign in to your place here' });
-        const v = await verifyAuthenticationResponse({
-          response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: true,
-          credential: { id: passkey.id, publicKey: new Uint8Array(Buffer.from(passkey.publicKey, 'base64url')), counter: passkey.counter, ...(passkey.transports ? { transports: passkey.transports } : {}) },
-        }).catch(() => ({ verified: false as const, authenticationInfo: null }));
-        if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
-        await this.o.serverDevices.usedPasskey(serverDevice.id, passkey.id, v.authenticationInfo.newCounter);
-        await this.o.serverDevices.verified(cookie!);
-        await this.passkeyOpens(serverDevice, passkey, prfOf(prf), cookie);
-        return send(res, 200, { ok: true });
-      }
-      if (path === '/passkeys' && method === 'POST') {
-        this.mayChange(session);
-        const r = await this.registration(serverDevice.name, serverDevice);
-        return send(res, 200, { ask: r.id, options: r.options });
-      }
-      if (path === '/passkeys/finish' && method === 'POST') {
-        const { ask, response, prf: given } = await readJson(req);
-        if (typeof ask !== 'string') return send(res, 400, { error: 'Start again' });
-        // Asked for by a session that may (`/passkeys`); never finished on a shared computer.
-        if (session.shared) this.mayChange(session);
-        // Its PRF, which seals the server device's keys (0709): one without signs in to nothing, so is not added.
-        const prf = prfOf(given);
-        if (!prf) return send(res, 400, { error: NO_PRF, prf: false });
-        const { asked, passkey } = await this.registered(ask, response, req);
-        if (asked.serverDevice !== serverDevice.id) return send(res, 400, { error: 'Start again' });
-        // The server device's vault key as this session opens it; a server device from before 0709 sealed by this passkey now.
-        let vault: Buffer | null;
-        try {
-          vault = (await this.o.serverDevices.sessionVault(cookie)) ?? (await this.o.serverDevices.unlock(serverDevice.id, { prf, keep: cookie }));
-        } catch (e) {
-          if (e instanceof ServerDeviceLocked) return send(res, 403, { error: e.message, locked: true });
-          throw e;
-        }
-        await this.o.serverDevices.addPasskey(serverDevice.id, passkey, { vault, prf });
-        return send(res, 200, { ok: true, credential: passkey.id });
-      }
-      const passkey = /^\/passkeys\/([A-Za-z0-9_-]{1,512})$/.exec(path);
-      if (passkey && method === 'DELETE') {
-        // One added to their account by mail that waits to open anything (0805): stopped by any session of theirs, as
-        // stopping it takes away and adds nothing. Anything else, by one that may change how they sign in.
-        const waits = waitsOf((await this.o.serverDevices.passkeys(serverDevice.id)).find((p) => p.id === passkey[1]));
-        if (!waits) this.mayChange(session);
-        try {
-          // From wherever their passkeys are kept: their account's, where they have one (0713), which it approved for too.
-          await this.o.serverDevices.removePasskey(serverDevice.id, passkey[1]!, { keep: cookie });
-        } catch (e) {
-          return send(res, 409, { error: (e as Error).message });
-        }
-        return send(res, 200, { ok: true });
-      }
-      if (path === '/signout' && method === 'POST') {
-        await this.o.serverDevices.endSessions(serverDevice.id, { only: cookie });
-        res.setHeader('set-cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
-        return send(res, 200, { ok: true });
-      }
-      if (path === '/signout-others' && method === 'POST') {
-        await this.o.serverDevices.endSessions(serverDevice.id, { keep: cookie });
-        return send(res, 200, { ok: true });
-      }
-      void url;
-      return send(res, 404, { error: 'Not found' });
-    } catch (e) {
-      if (e instanceof Refused) return send(res, e.status, { error: e.message, ...e.more });
-      throw e;
-    }
+      send(res, 200, { ok: true });
+    }),
+    call('POST', '/signout', async ({ res, cookie, signedIn }) => {
+      const { serverDevice } = await signedIn();
+      await this.o.serverDevices.endSessions(serverDevice.id, { only: cookie });
+      res.setHeader('set-cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
+      send(res, 200, { ok: true });
+    }),
+    call('POST', '/signout-others', async ({ res, cookie, signedIn }) => {
+      const { serverDevice } = await signedIn();
+      await this.o.serverDevices.endSessions(serverDevice.id, { keep: cookie });
+      send(res, 200, { ok: true });
+    }),
+    // Any other call: none, said only to a session.
+    { method: '*', path: /^/, gate: 'session', handle: ({ res }) => send(res, 404, { error: 'Not found' }) },
+  ];
+
+  /** A call of the sign-in API: its route found (apiCalls), its session asked where it asks one, then answered. */
+  private async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+    const cookie = cookieOf(req);
+    let read: Promise<SignedIn | null> | undefined;
+    const signedIn = async (): Promise<SignedIn> => {
+      const s = await (read ??= this.o.serverDevices.sessionOf(cookie));
+      if (!s) throw new Refused(401, 'Sign in first');
+      return s;
+    };
+    await dispatch(this.apiCalls, { req, res, url, q: url.searchParams, cookie, signedIn }, {
+      log: (m) => this.log(m),
+      check: async (_gate, c) => void (await c.signedIn()),
+      error: (e, c) => (e instanceof Refused ? refuse(c.res, e) : this.failed(c.req, c.res, e)),
+    });
   }
 
   /**
@@ -1128,6 +1167,12 @@ class Refused extends Error {
   constructor(readonly status: number, message: string, readonly more: Record<string, unknown> = {}) {
     super(message);
   }
+}
+
+/** A refusal answered as it says: its status, its words, and what more it says (an account's, when to try again). */
+function refuse(res: ServerResponse, e: Refused | AccountRefused): void {
+  if (e instanceof AccountRefused && typeof e.more.retryAfter === 'number') res.setHeader('retry-after', String(e.more.retryAfter));
+  send(res, e.status, { error: e.message, ...e.more });
 }
 
 /** When a passkey added to an account by mail opens anything (0805), where it waits still; else null. */

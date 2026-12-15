@@ -2,7 +2,8 @@
 // the open-source projects they rest on (0267), adding one from a folder and taking one out of the Components folder
 // (step 8), and those an author is making, watched and loaded again as their build changes (step 11). The hub's
 // options' `hosts` are what they change: every workspace opened again with them.
-import { existsSync, readFileSync, watch, type FSWatcher } from 'node:fs';
+import { readFileSync, watch, type FSWatcher } from 'node:fs';
+import { isThereFollowing } from './base/files.js';
 import { cp, mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
@@ -105,7 +106,7 @@ export class HubComponents {
       const removed = (this.p.o.hosts?.components ?? []).find((c) => c.id === id && c.removed);
       if (removed) throw new HttpError(409, `${removed.label} (${id}) was removed, and is in use until the app starts again: start the app again, then add this version`);
       const to = join(dir, id);
-      if (existsSync(to)) throw new HttpError(409, `${to} is there already: remove it, and start the app again, to add another version`);
+      if (isThereFollowing(to)) throw new HttpError(409, `${to} is there already: remove it, and start the app again, to add another version`);
       await mkdir(dir, { recursive: true });
       await cp(from, to, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
       // Checked against every id loaded (0196): one already in use is refused, not added to take every workspace down.

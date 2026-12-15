@@ -8,14 +8,14 @@
 // What is never a setting, because it decides what code runs with the owner's
 // rights: --component, --allow-unsandboxed and --podman. Those stay flags.
 import type { ComponentInfo } from './component-packages.js';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { mkdir, readdir, rename } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { parseSize } from '@kuraa-writer/run-kit';
 import { FEATURE_ID, SAVE_CHOICES, isDeviceSlot, slotChoicesOf, type FeatureCategory, type SaveChoice } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 import { HttpError } from './base/errors.js';
-import { writeAtomic } from './base/files.js';
+import { writeAtomic, isThereFollowing } from './base/files.js';
 import type { HostTimings } from './host-ports.js';
 import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './run-environment.js';
 import { DEVICE_NAME_MAX } from './peers/config.js';
@@ -243,7 +243,15 @@ export function readSettings(file: string): Settings {
 
 /** Settings from a file, and whether a file there could not be read (0809: set aside before one is written there). */
 function readSettingsSaying(file: string): { settings: Settings; unreadable: boolean } {
-  if (!existsSync(file)) return { settings: { ...DEFAULT_SETTINGS }, unreadable: false };
+  // None only where there is no such file (0832): one that cannot be looked at now is as one that cannot be read, set
+  // aside before one is written there, never taken for none and written over with the defaults.
+  let there: boolean;
+  try {
+    there = isThereFollowing(file);
+  } catch {
+    return { settings: { ...DEFAULT_SETTINGS }, unreadable: true };
+  }
+  if (!there) return { settings: { ...DEFAULT_SETTINGS }, unreadable: false };
   try {
     return { settings: settingsFrom(JSON.parse(readFileSync(file, 'utf8'))), unreadable: false };
     // eslint-disable-next-line kuraa/read-not-absent -- handled (unreadable flag, set aside)
@@ -272,7 +280,7 @@ export async function writeSettings(file: string, s: Settings): Promise<void> {
 export async function checkDataDir(dir: string, defaultDir: string): Promise<void> {
   const folder = resolve(dir);
   if (folder === resolve(defaultDir)) return;
-  if (existsSync(folder)) {
+  if (isThereFollowing(folder)) {
     let entries: string[];
     try {
       entries = await readdir(folder);
@@ -345,7 +353,7 @@ export class SettingsStore {
     if (next.dataDir && next.dataDir !== this.stored.dataDir) await checkDataDir(next.dataDir, this.defaultDataDir);
     const before = JSON.stringify(this.current);
     // A file that could not be read is kept beside, never written over: what it held is not lost to the defaults.
-    if (this.unreadable && existsSync(this.file)) await rename(this.file, `${this.file}.unreadable-${Date.now()}`);
+    if (this.unreadable && isThereFollowing(this.file)) await rename(this.file, `${this.file}.unreadable-${Date.now()}`);
     this.unreadable = false;
     await writeSettings(this.file, next);
     this.stored = next;

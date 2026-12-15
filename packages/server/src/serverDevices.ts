@@ -483,6 +483,7 @@ export class ServerDevices {
     let joined = 0;
     for (const e of person ? [this.byPerson(person)].filter((x): x is ServerDeviceEntry => !!x) : [...this.entries]) {
       const store = await this.storeOf(e.id);
+      // eslint-disable-next-line kuraa/read-not-absent -- passed over: nothing ended for it
       if (!store || !(existsSync(join(this.dir(e.id), 'passkeys.json')) || existsSync(this.givenFile(e.id)))) continue;
       const ended = await this.inTurn(e.id, async () => {
         const own = await this.readList<Passkey>(e.id, 'passkeys.json');
@@ -1180,6 +1181,7 @@ export class ServerDevices {
   async endedWhy(entries: readonly ServerDeviceEntry[]): Promise<(string | null)[]> {
     const signing: { i: number; person: string; key: string }[] = [];
     for (const [i, e] of entries.entries()) {
+      // eslint-disable-next-line kuraa/read-not-absent -- passed over: fewer listed
       if (!existsSync(join(this.dir(e.id), 'signing.json'))) continue;
       try {
         signing.push({ i, person: e.person, key: await this.signingKey(e.id) });

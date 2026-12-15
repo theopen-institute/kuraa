@@ -8,7 +8,7 @@
 // reads it (`readOnly`): its branch's code changes nothing your other computers take.
 import { HeldWrites, WriteCounter } from './selfWrites.js';
 import { readThemeFont, readThemes, removeTheme, saveTheme, type YourTheme } from './your-themes.js';
-import { existsSync, unwatchFile, watchFile } from 'node:fs';
+import { unwatchFile, watchFile } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { randomBytes } from './base/crypto.js';
@@ -16,7 +16,7 @@ import { createTextType } from '@kuraa-writer/text-type';
 import type { DocumentType, FormatType } from '@kuraa-writer/kernel';
 import { HttpError } from './base/errors.js';
 import { lockForProcess } from './processLock.js';
-import { readIfThere, writeAtomic } from './base/files.js';
+import { readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
 import { repositoryAt } from './repositoryAt.js';
 import type { CloseOptions } from './host.js';
 import type { HostTimings } from './host-ports.js';
@@ -265,7 +265,7 @@ export class YouKeeper {
 
   /** Whether the store is here (made, or taken from another computer of yours). */
   private get made(): boolean {
-    return existsSync(join(this.o.dir, '.git'));
+    return isThereFollowing(join(this.o.dir, '.git'));
   }
 
   private async openNow(joined?: Awaited<ReturnType<typeof copyFromDevice>>['node'], found = false): Promise<void> {
@@ -279,7 +279,7 @@ export class YouKeeper {
     this.stopReading();
     // A store of another identity (this computer's was replaced): put aside, its settings filled into the new one.
     let aside: string | null = null;
-    if (existsSync(join(this.o.dir, '.git'))) {
+    if (isThereFollowing(join(this.o.dir, '.git'))) {
       const owner = (await repositoryAt(this.o.dir).setting(OWNER_KEY)) ?? '';
       if (owner && owner !== person.id) aside = await this.putAside();
     }
@@ -713,7 +713,7 @@ export class YouKeeper {
       return;
     }
     await this.shut();
-    const aside = existsSync(this.o.dir) ? await this.putAside() : null;
+    const aside = isThereFollowing(this.o.dir) ? await this.putAside() : null;
     const given = this.o.peers();
     const { bootstrap, relays, lan } = given;
     let copied;

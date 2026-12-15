@@ -106,7 +106,7 @@ describe('dispatch', () => {
   // One table, answered as every table is (0831 R4): its route found and run, what it threw answered by its kind.
   let server: Server | null = null;
   afterEach(() => server?.close());
-  async function table(routes: Route<string, 'closed' | 'open'>[], o: { none?: string; check?: (gate: 'closed' | 'open') => void } = {}): Promise<{ url: string; logged: string[]; passed: string[] }> {
+  async function table(routes: Route<string, 'closed' | 'open'>[], o: { none?: string; check?: (gate: 'closed' | 'open') => void; error?: (err: unknown, c: { res: ServerResponse }) => void } = {}): Promise<{ url: string; logged: string[]; passed: string[] }> {
     const logged: string[] = [];
     const passed: string[] = [];
     server = createServer((req, res) => void (async () => {
@@ -143,6 +143,15 @@ describe('dispatch', () => {
     expect([r3.status, await r3.json()]).toEqual([500, { error: 'went wrong' }]);
     expect(t.logged).toHaveLength(1);
     expect(t.logged[0]).toMatch(/^error: Error: went wrong/);
+  });
+
+  it('leaves what a route throws to the table that answers its own refusals', async () => {
+    const t = await table(routes, { none: 'No route here', error: (err, { res }) => void res.writeHead(422).end(`said: ${(err as Error).message}`) });
+    const r = await fetch(`${t.url}/api/broken`, { method: 'POST' });
+    expect([r.status, await r.text()]).toEqual([422, 'said: went wrong']);
+    // A request no route takes, too, and nothing logged: the table says what it logs.
+    expect(await (await fetch(`${t.url}/api/elsewhere`)).text()).toBe('said: No route here');
+    expect(t.logged).toEqual([]);
   });
 
   it('answers a request no route takes with its words, or leaves it to the caller', async () => {

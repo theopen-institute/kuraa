@@ -325,6 +325,13 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(git(dir, 'rev-parse', 'refs/heads/a')).toBe(head);
     // Its locks let go: changed again at once.
     expect(await n.setRefs([{ name: 'refs/heads/a', oid: parent, expect: head }])).toBe(true);
+    // Never to what is not in the history (0832): none of them moved.
+    const nowhere = 'f'.repeat(head.length);
+    expect(await n.setRefs([{ name: 'refs/heads/c', oid: head }, { name: 'refs/heads/a', oid: nowhere }], { mayFail: true })).toBe(false);
+    await expect(n.setRefs([{ name: 'refs/heads/a', oid: nowhere }])).rejects.toThrow(/not in this history/);
+    expect(await n.setRef('refs/heads/a', nowhere, { mayFail: true })).toBe(false);
+    expect(git(dir, 'rev-parse', 'refs/heads/a')).toBe(parent);
+    expect(git(dir, 'for-each-ref', 'refs/heads/c')).toBe('');
     expect(await n.deleteRef('refs/heads/a')).toBe(true);
     expect(await n.deleteRef('refs/heads/none')).toBe(true);
     expect(git(dir, 'for-each-ref', 'refs/heads/a')).toBe('');
@@ -869,6 +876,19 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     writeFileSync(note, JSON.stringify(begun));
     const after = await n.fetch('copy', spec);
     expect(after.ok).toBe(false);
+    expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe(was[1]);
+    expect(existsSync(note)).toBe(false);
+    // Its refs not to be put back (one held by another's lock): its note kept, and they are put back by the next (0832).
+    git(nd, 'fetch', '-q', nb, '+refs/heads/*:refs/remotes/copy/*');
+    writeFileSync(note, JSON.stringify(begun));
+    const lock = join(nd, '.git', 'refs', 'remotes', 'copy', 'odd.lock');
+    writeFileSync(lock, '');
+    const held = await n.fetch('copy', spec);
+    expect(held.ok).toBe(false);
+    expect(held.said).toMatch(/not yet put back/);
+    expect(existsSync(note)).toBe(true);
+    rmSync(lock);
+    expect((await n.fetch('copy', spec)).ok).toBe(false);
     expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe(was[1]);
     expect(existsSync(note)).toBe(false);
   });

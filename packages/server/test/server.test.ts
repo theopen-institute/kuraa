@@ -378,7 +378,7 @@ describe('a server, run from its folder (0099)', () => {
     expect((await listServer(data)).map((x) => x.id)).toEqual([w.id]);
   });
 
-  it('lets go of a second copy of a workspace, not in it, beside the one that is; and says why one is not in (0783)', async () => {
+  it('keeps a second copy of a workspace that could not open, beside the one in it, saying why it is not in (0783, 0832)', async () => {
     const a = await owner();
     const data = tmp('data');
     const s = await server(data);
@@ -401,9 +401,11 @@ describe('a server, run from its folder (0099)', () => {
     expect(stands?.in).toBe(false);
     expect(stands?.error ?? (stands?.opening ? 'opening' : undefined)).toBeTruthy();
     await until(async () => !(await statusServer(data)).workspaces.find((x) => x.id === 'shared-workspace-9')?.opening, 20_000, 'opened, or not');
+    // Not let go of by the sweep (0832): what it holds was never read, so not known to be in the copy that is in.
     await t.sweep();
-    expect((await listServer(data)).map((x) => x.id)).toEqual([w.id]);
-    expect(existsSync(second)).toBe(false);
+    expect((await listServer(data)).map((x) => x.id).sort()).toEqual([w.id, 'shared-workspace-9'].sort());
+    expect((await statusServer(data)).workspaces.find((x) => x.id === 'shared-workspace-9')?.error).toBeTruthy();
+    expect(existsSync(second)).toBe(true);
   });
 
   it('joins with a workspace listed whose folder is gone: that one listed with why, the join not held up by it (0151)', async () => {

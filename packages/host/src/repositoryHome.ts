@@ -280,13 +280,40 @@ async function finishBringingIn(folder: string): Promise<boolean> {
 /**
  * A folder deleted for good, with its history beside it (0700: the history goes where its folder goes): a person's
  * workspaces removed as they sign out, or as they are forgotten (0402). Never a history another folder shares (a
- * duplicate's), nor one its person keeps that way themselves (`theirs`). The folder first: where it cannot go, nor does
- * its history.
+ * duplicate's), nor one its person keeps that way themselves (`theirs`). Nor one another folder points to (0832): a
+ * workspace this device lists (`others`: those not removed with it; null where a list could not be read, and none
+ * then is removed), or a folder beside it (a copy made in Finder, never opened in Kuraa). The folder first: where it
+ * cannot go, nor does its history.
  */
-export async function removeWithHistory(folder: string): Promise<void> {
+export async function removeWithHistory(folder: string, o: { others?: readonly string[] | null } = {}): Promise<void> {
   const s = await repositoryState(folder).catch((): RepositoryState => ({ kind: 'none' }));
+  const history = s.kind === 'here' || s.kind === 'moved' ? s.gitDir : null;
+  const sharedWith = history ? await pointedToBy(history, folder, o.others) : null;
   await rm(folder, { recursive: true, force: true, maxRetries: 3 });
-  if (s.kind === 'here' || s.kind === 'moved') await rm(s.gitDir, { recursive: true, force: true, maxRetries: 3 });
+  if (history && !sharedWith) await rm(history, { recursive: true, force: true, maxRetries: 3 });
+}
+
+/**
+ * Another folder that points to `history`, of `others` and those beside `folder`, where there is one: its path, or
+ * "unknown" where it cannot be told (a list not read, a pointer that could not be). Null: none does.
+ */
+async function pointedToBy(history: string, folder: string, others: readonly string[] | null | undefined): Promise<string | null> {
+  if (others === null) return 'unknown';
+  const mine = await real(history);
+  const self = resolve(folder);
+  // eslint-disable-next-line kuraa/read-not-absent -- none beside it read: those the device lists still asked
+  const beside = await readdir(dirname(self)).then((names) => names.map((n) => join(dirname(self), n)), () => []);
+  for (const other of new Set([...(others ?? []).map((f) => resolve(f)), ...beside])) {
+    if (other === self) continue;
+    let pointer: string | null;
+    try {
+      pointer = await pointerOf(other);
+    } catch {
+      return 'unknown';
+    }
+    if (pointer && (await isDir(pointer)) && (await real(pointer)) === mine) return other;
+  }
+  return null;
 }
 
 /**

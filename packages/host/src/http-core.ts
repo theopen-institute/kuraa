@@ -299,12 +299,18 @@ export interface DispatchOptions<C extends Asked = Asked, G = never> {
   none?: string;
   /** Whether a request a second or more in the answering is said, as the queue says what held it (serial.ts). */
   slow?: boolean;
+  /**
+   * What a route (or a gate) threw, answered in the table's own words (a server's sign-in page: its refusals each as it
+   * says, anything else as that page says something went wrong); none given, as its kind says (sendError).
+   */
+  error?(err: unknown, c: Omit<C, 'params'>): void;
 }
 
 /**
  * A request answered by a table of routes (0831 R4), the one way every table answers: its route found and run, and
  * what it threw answered as its kind says (sendError). Whether a route took it: false only where none did and the
- * table was given no words for that (`none`), for the caller to go on.
+ * table was given no words for that (`none`), for the caller to go on. A table with refusals of its own answers them
+ * itself (`error`).
  */
 export async function dispatch<C extends Asked, G = never>(routes: readonly RouteIn<C, G>[], c: Omit<C, 'params'>, o: DispatchOptions<NoInfer<C>, NoInfer<G>>): Promise<boolean> {
   const { req, res, url } = c;
@@ -326,7 +332,8 @@ export async function dispatch<C extends Asked, G = never>(routes: readonly Rout
     const took = Date.now() - started;
     if (o.slow && took >= SLOW_MS) o.log(`slow: ${req.method} ${url.pathname} took ${took} ms`);
   } catch (err) {
-    sendError(res, err, o.log);
+    if (o.error) o.error(err, c);
+    else sendError(res, err, o.log);
   }
   return true;
 }

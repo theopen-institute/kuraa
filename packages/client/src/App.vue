@@ -42,12 +42,12 @@ import { usePanes } from './panes.js';
 import { useDocumentTabs } from './documentTabs.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
-import { makeShellState, provideShellState } from './shellState.js';
+import { byPath, makeShellState, provideShellState } from './shellState.js';
 import { useBrowserTrail } from './browserTrail.js';
 import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
 import { useSettingsWindow } from './settingsWindow.js';
-import { byPath, useListedFiles } from './listedFiles.js';
+import { useListedFiles } from './listedFiles.js';
 import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
@@ -1262,11 +1262,6 @@ watch(() => api.value.baseUrl, () => {
 // The files as the page lists them, the open documents' live titles and conflicts ahead of the host's; a file's name,
 // and the window's title (listedFiles.ts).
 const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName } = useListedFiles({
-  files,
-  fileByPath,
-  path,
-  drafts,
-  workspace,
   shown: shownPaths,
   askedDrafts,
   draftType: (p) => hostRegistry.value.resolve(p)?.id ?? null,

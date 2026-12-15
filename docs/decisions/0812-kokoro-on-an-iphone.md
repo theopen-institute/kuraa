@@ -121,15 +121,19 @@ So the host pronounces, and the model runs either:
   as a Bare addon (Apache-2.0, Tether's QVAC, its npm maintainers Bare's maker and Tether's CEO; published by GitHub
   Actions with SLSA provenance; prebuilt for iOS, 20 MB), which the iOS build would make a framework as it does every
   addon (bare-link). Kokoro's component would run on the phone almost as on a computer, the model in a Bare worker
-  (its `run` is synchronous) paced there. New: a dependency of another's native code; not yet run here (its binary
-  awaits the owner's word), nor its ONNX Runtime's speed and memory against 1.31.1's.
+  (its `run` is synchronous) paced there. New: a dependency of another's native code. **Tried and given up** (the
+  owner let it be tried, 15 December 2026: `qvac-bench.cjs`, 0.15.1 under Bare 1.39 on the Mac, one thread): its
+  ONNX Runtime runs the 8-bit models no faster than fp16 (0.68–0.70 of the time said, q8f16, int8 and fp16 alike,
+  against q8f16's 0.27 on 1.31.1), too slow to keep up locked under iOS's limit; and q8f16 gave sentence 3 as NaN,
+  all of it, at every optimization level.
+
+**B, then.**
 
 ## Not decided
 
 - **Whether to go on after the spike**: the owner's, on its figures above. Left: a 4 GB phone (iPhone 12, 13), and
   the battery over an hour's reading locked.
-- **B or A′** (above): A′ is far less to build and keeps one Kokoro for every device; B carries no one else's native
-  code. Asked of the owner, 15 December 2026.
+- ~~**B or A′**~~: B; A′ tried and given up (above), 15 December 2026.
 - ~~**q8f16 or fp16**~~: q8f16; the owner hears no difference (15 December 2026).
 - **Other languages on an iPhone**: a pronouncer that is not GPL, or the system's voices for them as now.
 - **The same renderer on a Mac**: Kokoro read in the background with no page, which the Mac does not need today.

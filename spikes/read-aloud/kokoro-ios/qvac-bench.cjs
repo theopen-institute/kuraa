@@ -1,9 +1,9 @@
 // Kokoro run under Bare by @qvac/onnx (Apache-2.0; ONNX Runtime as a Bare addon, prebuilt for iOS too): whether the
 // phone's host could run the model itself (0812), over the spike's fixture. Its speed, and each passage's samples as
 // the Rust bench gave them (ONNX Runtime 1.31.1), written as WAVs to compare.
-//   bare spikes/read-aloud/kokoro-ios/qvac-bench.js <@qvac/onnx's folder> <bare-fs's folder> <fixture folder> <model> [wav folder]
+//   bare spikes/read-aloud/kokoro-ios/qvac-bench.cjs <@qvac/onnx's folder> <bare-fs's folder> <fixture folder> <model> [wav folder]
 /* global Bare */
-const [onnxDir, fsDir, dir, model, wavDir] = Bare.argv.slice(2)
+const [onnxDir, fsDir, dir, model, wavDir, optimization = 'all'] = Bare.argv.slice(2)
 const onnx = require(onnxDir)
 const fs = require(fsDir)
 
@@ -13,7 +13,7 @@ const styles = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteO
 
 onnx.configureEnvironment({ loggingLevel: 'error' })
 let t = Date.now()
-const session = onnx.createSession(dir + '/' + model, { provider: 'cpu', intraOpThreads: 1, interOpThreads: 1, enableCpuMemArena: false, optimization: 'all' })
+const session = onnx.createSession(dir + '/' + model, { provider: 'cpu', intraOpThreads: 1, interOpThreads: 1, enableCpuMemArena: false, optimization })
 const loadMs = Date.now() - t
 
 function wav (samples) {

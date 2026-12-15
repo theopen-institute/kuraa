@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/feature-kit';
 import { filesFolderOf, isAppPath } from '@kuraa-writer/kernel';
 import { HttpError } from './errors.js';
+import { noEntry } from './files.js';
 import { workspaceKey } from './imports.js';
 import type { HostPorts } from './host-ports.js';
 import { followOrders, ordersAfterDelete } from './order.js';
@@ -43,12 +44,6 @@ function lexists(abs: string): boolean {
   } catch {
     return false;
   }
-}
-
-/** Nothing there (as lstatSync's `throwIfNoEntry: false` has it): undefined; any other error thrown. */
-function noEntry(e: NodeJS.ErrnoException): undefined {
-  if (e.code === 'ENOENT' || (process.platform === 'win32' && e.code === 'ENOTDIR')) return undefined;
-  throw e;
 }
 
 /** Remove the empty folders under a folder, and it if that leaves it empty. */

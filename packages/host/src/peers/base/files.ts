@@ -289,6 +289,12 @@ export function present(abs: string): boolean {
   }
 }
 
+/** Nothing there, as a stat with `throwIfNoEntry: false` has it (ENOENT; ENOTDIR on Windows): undefined; any other error thrown. */
+export function noEntry(e: NodeJS.ErrnoException): undefined {
+  if (e.code === 'ENOENT' || (process.platform === 'win32' && e.code === 'ENOTDIR')) return undefined;
+  throw e;
+}
+
 /** Whether something is at a path, following a link there as existsSync does (a link to nothing is nothing), without stopping the host. */
 export async function exists(abs: string): Promise<boolean> {
   return access(abs).then(() => true, () => false);

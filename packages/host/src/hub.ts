@@ -28,7 +28,6 @@
 // on its own (0103): one slow to open (its folder kept by a cloud service, say)
 // holds up only itself. The list says which are still opening, and a request to
 // one waits for it.
-import type { PublishedPage } from './publications.js';
 import { randomBytes } from './base/crypto.js';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -36,7 +35,6 @@ import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { CloseOptions, CloseStep, Host, HostOptions } from './host.js';
 import { HttpError } from './base/errors.js';
 import { repositoryAt } from './repositoryAt.js';
@@ -52,18 +50,15 @@ import { Across } from './across.js';
 import { WorkspacesHere } from './workspaces-here.js';
 import { GONE, WorkspaceTable } from './hub-workspaces.js';
 import { hubProfile, type HubProfile } from './hub-profile.js';
-import type { SaveChoices } from '@kuraa-writer/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import type { FeatureStatus } from '@kuraa-writer/feature-kit';
 import type { Notices } from './notices.js';
 import { DeviceServices } from './hub-device-services.js';
-import { DeviceSettings, type PastVersions } from './hub-device-settings.js';
-import { DiskUseReader, type DiskUse } from './diskUse.js';
+import { DeviceSettings } from './hub-device-settings.js';
+import { DiskUseReader } from './diskUse.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { withServerSets } from './serverSets.js';
 import type { YouSettings } from './you.js';
-import type { ServerGivenShown } from './peers/serverAdd.js';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { HubNodes } from './hub-nodes.js';
@@ -83,15 +78,15 @@ import { startHost, type KeptHost } from './host-start.js';
 import { RenderPage, renderPagePrograms } from './render-page.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import { loadComponents, loadedIds, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
-import { fromSettings, type SettingsView } from './settings.js';
+import { fromSettings } from './settings.js';
 import { DeviceBudget } from './budget.js';
 import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { thisDevice, type Device } from './device.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper } from './youStore.js';
-import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
-import { YourServers, type ServerShown } from './yourServers.js';
+import { YourWorkspaces } from './yourWorkspaces.js';
+import { YourServers } from './yourServers.js';
 import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
 import { decodeLink } from './peers/invite.js';
 import { PersonKeys, personOf } from './peers/personKeys.js';
@@ -106,10 +101,10 @@ import { keyStorePrefix, useKeyStore } from './credentials.js';
 import { errorBody, errorStatus } from './error-kinds.js';
 import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './base/newerData.js';
 import { heardNewerData } from './peers/versions.js';
-import { hubRequest, type HubOwn, type HubServed } from './hub-routes.js';
+import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
-import type { CopiedHere, DeviceSource, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ServerWorkspace, ShownWorkspace, SwitchOptions } from './hub-types.js';
+import type { Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
 
 export type { Copied, CopiedHere, DeviceServer, DeviceServers, DeviceSource, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerHub, ServerRole, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
@@ -145,7 +140,7 @@ export function slugOf(name: string): string {
   return !slug ? 'workspace' : reservedName(slug) ? `${slug}-workspace` : slug;
 }
 
-export class Hub implements HubServed {
+export class Hub implements HubServed, HubParts {
   /** Its workspaces (hub-workspaces.ts): the list and its file, and what it knows of each, by id. */
   private readonly table = new WorkspaceTable({
     registry: () => (this.profile.oneFolder ? null : this.registry),
@@ -262,7 +257,7 @@ export class Hub implements HubServed {
       root: () => this.root, you: () => this.you, yours: () => this.yours,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
       add: (e, joined) => this.add(e, joined), removeNow: (id) => this.removeNow(id), peerOptions: () => this.peerOptions(),
-      joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, openYours: (workspace) => this.openYours(workspace), log: (m) => this.log(m),
+      joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, openYours: (workspace) => this.yourWorkspaces.openYours(workspace), log: (m) => this.log(m),
     });
     this.yourWorkspaces = new HubYours({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
@@ -279,7 +274,7 @@ export class Hub implements HubServed {
     });
     this.person = new HubPerson({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
-      peerOptions: () => this.peerOptions(), opaque: () => this.opaque, deviceName: () => this.deviceName(), rootFollowsPerson: () => this.rootFollowsPerson(), log: (m) => this.log(m),
+      peerOptions: () => this.peerOptions(), opaque: () => this.opaque, deviceName: () => this.device.deviceName(), rootFollowsPerson: () => this.rootFollowsPerson(), log: (m) => this.log(m),
       accountServer: () => void this.giving.accountServer.run(),
       keptBy: async (workspace) => {
         const s = await this.servers?.accountServer().catch(() => null);
@@ -291,10 +286,10 @@ export class Hub implements HubServed {
     this.giving = new HubServers({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, budget: this.budget, nodes: this.nodes,
       entries: () => this.table.entries(), servers: () => this.servers, you: () => this.you, closing: () => this.closing, opened: () => this.opened(),
-      join: (link) => this.join(link), joinName: () => this.joinName(), deviceName: () => this.deviceName(), log: (m) => this.log(m),
+      join: (link) => this.joining.join(link), joinName: () => this.joinName(), deviceName: () => this.device.deviceName(), log: (m) => this.log(m),
     });
     this.components = new HubComponents({
-      o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.settingsView(), log: (m) => this.log(m),
+      o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.preferences.settingsView(), log: (m) => this.log(m),
     });
     this.preferences = new HubSettings({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(),
@@ -313,7 +308,7 @@ export class Hub implements HubServed {
       list: () => this.list(), runsHere: (id) => this.device.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
     });
     this.notices = this.services.notices;
-    this.budget.setChoices(this.saveChoices());
+    this.budget.setChoices(this.device.saveChoices());
     // Said in the log as it changes: what the host does on its own is paced by it. Let go of as the hub closes: under a
     // device's app the budget is every person's hub's (deviceEntry.ts), and outlives this one (0831 B1).
     this.stopBudgetWatch = this.budget.onBudget((b) => {
@@ -344,8 +339,8 @@ export class Hub implements HubServed {
   /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
   readonly platform: Platform;
 
-  /** Your workspaces as it holds and offers them (hub-yours.ts), and a server device's asks for them. */
-  private readonly yourWorkspaces: HubYours;
+  /** Your workspaces as it holds and offers them (hub-yours.ts), and a server device's asks for them: the routes'. */
+  readonly yourWorkspaces: HubYours;
 
   /** What it hands its workspaces' hosts (hub-pass.ts): requests and WebSockets, in this process. */
   private readonly passing: HubPass;
@@ -353,11 +348,11 @@ export class Hub implements HubServed {
   /** Its person across their workspaces (hub-person.ts): PersonScope, their identity named, their keys. */
   private readonly person: HubPerson;
 
-  /** The components it has (hub-components.ts): what runs code here, adding and taking them out, those an author is making. */
-  private readonly components: HubComponents;
+  /** The components it has (hub-components.ts): what runs code here, adding and taking them out, those an author is making; the routes'. */
+  readonly components: HubComponents;
 
-  /** The device's own settings (hub-device-settings.ts): its name, what it saves, its features and slots. */
-  private readonly device: DeviceSettings;
+  /** The device's own settings (hub-device-settings.ts): its name, what it saves, its features and slots; the routes' and the app's. */
+  readonly device: DeviceSettings;
 
   /** The device's own services (hub-device-services.ts): notices, sync trouble, the system's search, waking by push. */
   private readonly services: DeviceServices;
@@ -641,7 +636,7 @@ export class Hub implements HubServed {
             revoke: async (link) => void (await peers.revokeLink(decodeLink(link).id)),
           };
         },
-        by: async () => this.joinName() ?? (await this.deviceName()).name,
+        by: async () => this.joinName() ?? (await this.device.deviceName()).name,
         bootstrap: () => this.peerOptions().bootstrap,
         log: (m) => this.log(m),
       });
@@ -793,81 +788,14 @@ export class Hub implements HubServed {
     return this.o.settings?.current.deviceName ?? this.o.deviceName;
   }
 
-  /** This device's name (0332), and whether its person gave it (hub-device-settings.ts). */
-  deviceName(): Promise<{ name: string; chosen: boolean }> {
-    return this.device.deviceName();
-  }
-
-  /** Name this device (0332), in every workspace open. */
-  setDeviceName(given: string): Promise<{ name: string; chosen: boolean }> {
-    return this.device.setDeviceName(given);
-  }
-
-  /** What this device saves (0389). */
-  saveChoices(): SaveChoices {
-    return this.device.saveChoices();
-  }
-
-  /** Change what this device saves (0389). */
-  setSaveChoices(given: unknown): Promise<SaveChoices> {
-    return this.device.setSaveChoices(given);
-  }
-
-  /** Past versions of large files on this device (0756), and how each workspace open stands. */
-  pastVersions(): Promise<PastVersions> {
-    return this.device.pastVersions();
-  }
-
-  setPastVersions(given: unknown): Promise<PastVersions> {
-    return this.device.setPastVersions(given);
-  }
-
-  /** A workspace's versions fetched when opened let go of now (0769). */
-  letGoOpened(given: unknown): Promise<PastVersions> {
-    return this.device.letGoOpened(given);
-  }
-
   /** What the workspaces here take on the disk (0742), for Settings › Host. */
-  private readonly diskReader = new DiskUseReader({ root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id) });
-  diskUse(): Promise<DiskUse> {
-    return this.diskReader.read();
-  }
-
-  /** How each person's and device's feature stands with no workspace open (0417 §10). */
-  scopedFeatures(): FeatureStatus[] {
-    return this.device.scopedFeatures();
-  }
-
-  /** The device's features as switched on or off here (0417 §10); null where the hub keeps no settings of its own. */
-  deviceFeatures(): Record<string, boolean> | null {
-    return this.device.deviceFeatures();
-  }
-
-  /** What the device chose for its slots here (0417 §7); null where the hub keeps no settings of its own. */
-  deviceSlots(): Record<string, string> | null {
-    return this.device.deviceSlots();
-  }
-
-  /** Choose what one of the device's slots takes here (0417 §7). */
-  setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>> {
-    return this.device.setDeviceSlot(slot, chosen);
-  }
-
-  /** Whether one of the device's features is on here. */
-  deviceFeatureOn(id: string): boolean {
-    return this.device.deviceFeatureOn(id);
-  }
-
-  /** Switch one of the device's features on or off here (0417 §10). */
-  setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>> {
-    return this.device.setDeviceFeature(id, on);
-  }
+  readonly diskReader = new DiskUseReader({ root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id) });
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
     // The git program beside libgit2 or not, as this hub's person set it (0283), for each repository it opens (0479).
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
-    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, device: this.deviceState, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
+    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, device: this.deviceState, deviceFeatureOn: (id: string) => this.device.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
@@ -1010,7 +938,7 @@ export class Hub implements HubServed {
         yourSettings: () => this.yoursSet(),
         settingsHeld: () => this.you?.held.list() ?? [],
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
-        ...(this.o.settings && this.profile.managesPerson ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
+        ...(this.o.settings && this.profile.managesPerson ? { renameDevice: (name: string) => this.device.setDeviceName(name) } : {}),
       });
       steps.done();
       // What your other computers share (0206), taken in as the workspace opens.
@@ -1175,7 +1103,7 @@ export class Hub implements HubServed {
       if (!s) continue;
       tell('server', s.name);
       try {
-        await this.giveToServer(key, made.id);
+        await this.giving.giveToServer(key, made.id);
         given.push({ key, name: s.name });
       } catch (e) {
         given.push({ key, name: s.name, error: (e as Error).message });
@@ -1222,33 +1150,8 @@ export class Hub implements HubServed {
     return backupSignIn(this.personFile, this.you ?? null, `https://${site.replace(/_(\d+)$/, ':$1')}/`);
   }
 
-  /** Your servers and what is given to them (hub-servers.ts). */
-  private readonly giving: HubServers;
-
-  /** Your servers (0442), as a page is shown them; null where your settings are not kept here. */
-  yourServers(): Promise<ServerShown[] | null> {
-    return this.giving.yourServers();
-  }
-
-  /** A server of yours added to one of the hub's workspaces (0442), by a link for a server made there. */
-  giveToServer(serverKey: string, workspace: string): Promise<void> {
-    return this.giving.giveToServer(serverKey, workspace);
-  }
-
-  /** Each of the hub's workspaces as a server of yours sees it (0718): whether it holds each, and whether you may add it. */
-  workspacesForServer(serverKey: string): Promise<ServerWorkspace[]> {
-    return this.giving.workspacesForServer(serverKey);
-  }
-
-  /** A workspace of the hub's given by a server of yours to its accounts' people (0698). */
-  giveWorkspace(serverKey: string, workspace: string, whom: { domains: string[]; emails: string[]; kept: boolean }): Promise<ServerGivenShown[]> {
-    return this.giving.giveWorkspace(serverKey, workspace, whom);
-  }
-
-  /** A workspace no longer given by a server of yours (0698), by its own id: the links it had left taken back here. */
-  ungiveWorkspace(serverKey: string, workspace: string): Promise<ServerGivenShown[]> {
-    return this.giving.ungiveWorkspace(serverKey, workspace);
-  }
+  /** Your servers and what is given to them (hub-servers.ts): the routes'. */
+  readonly giving: HubServers;
 
   /** Your settings, with what the server keeping your identity sets for you laid over them (0699); null where not kept here. */
   private async yoursSet(): Promise<YouSettings | null> {
@@ -1278,59 +1181,14 @@ export class Hub implements HubServed {
     });
   }
 
-  /** Its workspaces' folders and their histories (hub-folders.ts). */
-  private readonly places: HubFolders;
+  /** Its workspaces' folders and their histories (hub-folders.ts): the routes' and the app's (a folder added as it is). */
+  readonly places: HubFolders;
 
-  /** A listed workspace whose folder is gone, found again where the person says it went (0700 step 3: Find it…). */
-  found(id: string, path: string): Promise<HubWorkspace> {
-    return this.places.found(id, path);
-  }
+  /** Joining and copying (hub-joins.ts): the routes', a server's and a server device's (a workspace copied from a device of it). */
+  readonly joining: HubJoins;
 
-  /** A folder that is already there (Open a folder…, or `pnpm dev`'s Scratch): added as it is, made a git repository first if `init`. */
-  addFolder(folder: string, init = false, name?: string): Promise<HubWorkspace> {
-    return this.places.addFolder(folder, init, name);
-  }
-
-  /** Open any folder on this computer as a workspace (the owner's Open a folder…). */
-  openFolder(path: unknown, init: boolean, as?: unknown): Promise<HubWorkspace> {
-    return this.places.openFolder(path, init, as);
-  }
-
-  /** The folders in a folder of this computer (the owner's folder browser). */
-  folders(path: string | null, hidden = false): Promise<FolderListing> {
-    return this.places.folders(path, hidden);
-  }
-
-  /** Move a workspace's folder out of one a cloud storage service keeps (0103), into the folder new workspaces go in. */
-  move(id: string): Promise<HubWorkspace> {
-    return this.places.move(id);
-  }
-
-  /** Joining and copying (hub-joins.ts). */
-  private readonly joining: HubJoins;
-
-  /** A workspace joined from an invite link, or a pairing code's words, into a new folder in the hub's folder (hub-joins.ts). */
-  join(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
-    return this.joining.join(invitation, progress, goOn, replaces);
-  }
-
-  /** A workspace from a git repository, by its address (0788): one of your workspaces' backups, or any other, copied here. */
-  fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }> {
-    return this.joining.fromRepository(raw, progress);
-  }
-
-  /** A workspace copied from a device of it (0170, 0376), into a new folder here. Held already: that one. */
-  copyFrom(src: DeviceSource, also: { key: string; name: string }[] = []): Promise<HubWorkspace> {
-    return this.joining.copyFrom(src, also);
-  }
-
-  /** How a join from the app is going, by the id it gave; null once it is over, or if there is none. */
-  joinStatus(progress: string): JoinStatus | null {
-    return this.joining.joinStatus(progress);
-  }
-
-  /** What the workspaces here say of themselves, asked across them (hub-nodes.ts). */
-  private readonly nodes = new HubNodes({ entries: () => this.table.entries(), removed: (id) => this.removed(id), hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
+  /** What the workspaces here say of themselves, asked across them (hub-nodes.ts): the routes', the app's and a server's (HubQueries). */
+  readonly nodes = new HubNodes({ entries: () => this.table.entries(), removed: (id) => this.removed(id), hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
 
   /**
    * Its devices at their workspaces' meeting places (0828: hub-meeting.ts), for someone in one with only their recovery
@@ -1338,113 +1196,8 @@ export class Hub implements HubServed {
    */
   private readonly meeting: HubMeeting | null;
 
-  /** The workspaces this hub holds whose policy has this person in (0170), each by the hub's id, its own id and its name. */
-  workspacesOf(person: string): Promise<{ id: string; workspace: string; name: string }[]> {
-    return this.nodes.workspacesOf(person);
-  }
-
-  /** The box keys of a person's devices in the workspaces here, each with the key to seal to for it (0702, 0755). */
-  sealsOf(person: string): Promise<Map<string, string>> {
-    return this.nodes.sealsOf(person);
-  }
-
-  /** The X-Wing half of a person's backup key named in a workspace here (0806); null where none names it. */
-  backupXwingOf(person: string, backup: string): Promise<string | null> {
-    return this.nodes.backupXwingOf(person, backup);
-  }
-
-  /** The meeting places of the workspaces it syncs, one for each person in each: a server waits at them too (0828; hub-nodes.ts). */
-  meetingPlaces(): Promise<{ workspace: string; backup: string }[]> {
-    return this.nodes.meetingPlaces();
-  }
-
-  /** What to say at a workspace's meeting place to the holder of a backup key (0828; hub-nodes.ts); null: no one here has it. */
-  meetingFor(backup: string): ReturnType<HubNodes['meetingFor']> {
-    return this.nodes.meetingFor(backup);
-  }
-
-  /** An identity's log as the workspaces here know it, the longest of them (0453); null where none knows it. */
-  identityLog(person: string): Promise<import('./peers/kel.js').KeyEvent[] | null> {
-    return this.nodes.identityLog(person);
-  }
-
-  /** A page published from a workspace this hub holds (0268), by its publication's ID. */
-  publishedPage(id: string): Promise<PublishedPage | null> {
-    return this.nodes.publishedPage(id);
-  }
-
-  /** The servers of this hub's workspaces a release speaking `release` would no longer sync with (0293). */
-  serversLeftBehind(release: { protocol: number; min: number }): Promise<{ workspace: string; server: string; release: string | null }[]> {
-    return this.nodes.serversLeftBehind(release);
-  }
-
-  /** Why each of these signing keys no longer signs for its person, if it does not: dropped, revoked or left out (0072, 0433, 0709; hub-nodes.ts). */
-  keysEnded(asked: readonly { person: string; key: string }[]): Promise<('dropped' | 'revoked' | 'left out' | null)[]> {
-    return this.nodes.keysEnded(asked);
-  }
-
-  /** Whether a signing key is no longer its person's in a workspace here: revoked (0433), or left out (0453). */
-  keyRevoked(key: string): Promise<boolean> {
-    return this.nodes.keyRevoked(key);
-  }
-
-  /** A workspace this hub holds, by its own id, as its device here knows it (0170), for a server device to copy. */
-  source(workspace: string): Promise<DeviceSource | null> {
-    return this.nodes.source(workspace);
-  }
-
-  /** The workspaces with work no other device is known to hold (0402). */
-  onlyHere(): Promise<{ id: string; name: string }[]> {
-    return this.nodes.onlyHere();
-  }
-
-  /** The workspaces you are in that a computer of yours holds and this one does not (0376; hub-yours.ts). */
-  offered(): Promise<Offered[] | null> {
-    return this.yourWorkspaces.offered();
-  }
-
-  /** What is offered here, with how far this computer has heard from your others (0461). */
-  yoursNow(): Promise<YoursNow | null> {
-    return this.yourWorkspaces.yoursNow();
-  }
-
-  /** On a server device (0467): your computers connected to it asked for your workspaces, confirmed in your browser first. */
-  serverDeviceAskYours(): Promise<YoursNow | null> {
-    return this.yourWorkspaces.serverDeviceAskYours();
-  }
-
-  /** One of your workspaces copied here (0376), from your computers that hold it, else from its personal backup (0445). */
-  openYours(workspace: string): Promise<CopiedHere> {
-    return this.yourWorkspaces.openYours(workspace);
-  }
-
-  /** The hub's settings as Preferences shows and keeps them (hub-settings.ts). */
-  private readonly preferences: HubSettings;
-
-  /** What the Preferences dialog shows: the settings, which flags set, the defaults, and whether code can run. */
-  settingsView(): Promise<SettingsView> {
-    return this.preferences.settingsView();
-  }
-
-  /** Keep new settings (refused, with what is wrong, if a value is), and apply them: every workspace opened again with them. */
-  saveSettings(v: unknown): Promise<SettingsView> {
-    return this.preferences.saveSettings(v);
-  }
-
-  /** The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments (hub-components.ts). */
-  acknowledgments(): Promise<Acknowledgment[]> {
-    return this.components.acknowledgments();
-  }
-
-  /** Add a component from a folder (0196, step 8: Add from a folder…), its owner's alone. */
-  addComponent(from: unknown): Promise<SettingsView> {
-    return this.components.addComponent(from);
-  }
-
-  /** Take a component out of the Components folder (0196, step 8): in use until the app starts again. */
-  removeComponent(id: string): Promise<SettingsView> {
-    return this.components.removeComponent(id);
-  }
+  /** The hub's settings as Preferences shows and keeps them (hub-settings.ts): the routes'. */
+  readonly preferences: HubSettings;
 
   /** Close every workspace (each writes and commits first) and open them again with the options as they now are. */
   private async reconfigure(): Promise<void> {
@@ -1619,7 +1372,7 @@ export class Hub implements HubServed {
   // HTTP ----------------------------------------------------------------------
 
   private handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    return hubRequest(this, this.forRoutes, req, res);
+    return hubRequest(this, this, this.forRoutes, req, res);
   }
 
   /** The app's page's files, as the hub serves them: made as first asked for. */
@@ -1637,7 +1390,6 @@ export class Hub implements HubServed {
     keys: () => this.keys,
     readOwnIds: () => this.readOwnIds(),
     shown: (w) => this.shown(w),
-    deviceServers: () => this.giving.deviceServers(),
     keysHere: () => this.person.keysHere(),
     signInAgain: (line, o) => this.person.signInAgain(line, o),
     signInPreview: (line) => this.person.signInPreview(line),
@@ -1679,17 +1431,6 @@ export class Hub implements HubServed {
     const e = this.table.get(id);
     if (!h || !e) throw new HttpError(this.openingWait(id) ? 503 : 404, this.openingWait(id) ? 'That workspace is still opening' : `No workspace ${id}`);
     return { host: h.host, name: e.name };
-  }
-
-  /** Stop every workspace; `saved` once all of them have written and committed their open edits (0131). */
-  /** Watch each component an author is making (0196, step 11), and load it again when its built files change. */
-  watchComponents(dev: Map<string, LoadedComponents>): void {
-    this.components.watchComponents(dev);
-  }
-
-  /** A component an author is making, loaded again, every workspace opened again. */
-  reloadComponent(dir: string): Promise<void> {
-    return this.components.reloadComponent(dir);
   }
 
   /**
@@ -1809,6 +1550,6 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
     hosts = withLoaded(hosts ?? {}, loaded);
   }
   const hub = new Hub(hosts ? { ...options, hosts } : options);
-  hub.watchComponents(dev);
+  hub.components.watchComponents(dev);
   return { hub, url: localUrl(await hub.start()), token: hub.token, close: (o) => hub.close(o) };
 }

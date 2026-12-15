@@ -26,6 +26,13 @@ export interface HubNodesPort {
   log(m: string): void;
 }
 
+/**
+ * What a server asks of the workspaces its hub holds (0831 R10c; @kuraa-writer/server's sign-in, server devices, meeting
+ * point and published pages): those a person is in, their devices' sealing keys, one for a server device to copy, whether
+ * keys ended, a published page, and what a meeting point says. The hub's `nodes`.
+ */
+export type HubQueries = Pick<HubNodes, 'workspacesOf' | 'sealsOf' | 'source' | 'keysEnded' | 'keyRevoked' | 'publishedPage' | 'identityLog' | 'meetingPlaces' | 'meetingFor' | 'backupXwingOf'>;
+
 export class HubNodes {
   constructor(private readonly p: HubNodesPort) {}
 

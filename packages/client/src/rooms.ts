@@ -21,10 +21,10 @@ import type { ProseMirrorRoom } from '@kuraa-writer/prosemirror-kit';
 import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } from '@kuraa-writer/session/client';
 import { prosemirrorBinding, roomContent, typedHere } from '@kuraa-writer/session-prosemirror/client';
-import type { HostApi, RunInfo } from './api.js';
+import type { RunInfo } from './api.js';
 import { carryOver } from './carry.js';
 import { ChunkRunner, documentRunner, RUNS_WORD, type RunsMessage } from './runs.js';
-import type { Settings } from './settings.js';
+import { useShellState } from './shellState.js';
 import { S } from './strings.js';
 import type { RoomStatus } from './types.js';
 
@@ -35,14 +35,13 @@ export interface CarriedEdits {
   ours: PMNode;
 }
 
+/**
+ * The window's shared state (0635) gives the rest: the host, your token, name, email and colour, what the workspace's
+ * host runs, and whether the device saves its battery (0389: the host asked again a minute apart, not ten seconds).
+ */
 export interface RoomsContext {
-  api: () => HostApi;
-  /** The person's token, name, email and colour. */
-  settings: () => Settings;
   /** A document's type, as the page opens it (a draft's by its name). */
   typeOf: (path: string) => DocumentType | undefined;
-  /** What the host runs, and where; null if nothing. */
-  run: () => RunInfo | null;
   /** Who you are to a component (its status's `me`), whose state in a room is yours; null where it keeps none for you. */
   me: (feature: string) => string | null;
   /** A pane's room said its document was committed. */
@@ -64,8 +63,6 @@ export interface RoomsContext {
   paneMayChange(holder: string, path: string): boolean | undefined;
   /** For a room held by none, until the host has said who may change its document: whether it is typed in (a workspace not shared has no rules). */
   writableUntilKnown(): boolean;
-  /** The device saves its battery (0389): the host asked again a minute apart, not ten seconds. */
-  savingBattery(): boolean;
 }
 
 const fresh = (): RoomStatus => ({ connection: 'connecting', peers: [], room: null, unsynced: 0, lastFlushAt: null, lastCommitAt: null, lastCommit: null, notice: null, saving: null, runner: null });
@@ -100,6 +97,7 @@ interface CoreRoom extends Room {
 }
 
 export function useRooms(ctx: RoomsContext) {
+  const state = useShellState();
   const open = new Set<CoreRoom>();
   /** Each pane's room, by its group: the last one it opened. */
   const held = new Map<string, CoreRoom>();
@@ -113,20 +111,21 @@ export function useRooms(ctx: RoomsContext) {
   const carry = (path: string, edits: CarriedEdits) => carried.set(path, [...(carried.get(path) ?? []), markRaw(edits)]);
 
   const user = () => {
-    const s = ctx.settings();
+    const s = state.settings.value;
     return { name: s.name, email: s.email, color: s.color };
   };
   // What the host runs, told to the rooms' runners when it changes, not on every workspace refresh. Code runs here, or
   // another device would run it for this one (0368).
   const runKey = computed(() => {
-    const run = ctx.run();
+    // What the host runs, and where; none if nothing.
+    const run = state.workspace.value?.run ?? null;
     return run?.enabled || run?.runsFor?.length ? JSON.stringify(run) : '';
   });
   const runInfo = (): RunInfo => (runKey.value ? (JSON.parse(runKey.value) as RunInfo) : NO_RUN);
 
   function openRoom(path: string, draft: boolean, holder: string | null): CoreRoom {
     const type = ctx.typeOf(path);
-    const api = ctx.api();
+    const api = state.api.value;
     // What was typed in rooms this one replaces (or under the file's name before a rename) and the host never had,
     // taken as it opens: of the same kind of file only (a document renamed into another kind, notes.md to notes.txt, is
     // read differently).
@@ -245,7 +244,7 @@ export function useRooms(ctx: RoomsContext) {
           const s = browserStorage();
           return { get: (k: string) => s.local.get(k), set: (k: string, v: string) => s.local.set(k, v), database: (r: string) => s.database(r) };
         })(),
-        token: ctx.settings().token,
+        token: state.settings.value.token,
         user: user(),
         onStatus: (s) => {
           update({ connection: s });
@@ -315,7 +314,7 @@ export function useRooms(ctx: RoomsContext) {
         timer = setTimeout(() => {
           void ask();
           askAgain();
-        }, ctx.savingBattery() ? 60_000 : 10_000);
+        }, state.savingBattery() ? 60_000 : 10_000);
       };
       void ask();
       askAgain();
@@ -420,7 +419,7 @@ export function useRooms(ctx: RoomsContext) {
     for (const r of open) r.runChanged();
   });
   // Another access code: every room opened again with it, where the person was.
-  watch(() => ctx.settings().token, () => {
+  watch(() => state.settings.value.token, () => {
     for (const r of [...open]) r.retoken();
   });
 

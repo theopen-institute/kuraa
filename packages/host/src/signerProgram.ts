@@ -4,7 +4,8 @@
 // two FIFOs in a folder of the host's own on a Mac and Linux, which the signer opens and the host then takes out; a named
 // pipe the signer makes on Windows, its first ask the token the host gave it. Where it is not carried (development,
 // tests), the host's own answers.
-import { constants, existsSync, mkdtempSync, openSync, rmSync } from 'node:fs';
+import { constants, mkdtempSync, openSync, rmSync } from 'node:fs';
+import { isThereFollowing } from './base/files.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from './base/crypto.js';
@@ -18,7 +19,7 @@ const wait = (() => {
 
 /** The signer program at `bin` started, and asked over its channel. */
 export function startSigner(bin: string, o: { log?: (m: string) => void } = {}): PipeSigner {
-  if (!existsSync(bin)) throw new SignerGone(`No signer at ${bin}`);
+  if (!isThereFollowing(bin)) throw new SignerGone(`No signer at ${bin}`);
   if (process.platform === 'win32') {
     const pipe = `\\\\.\\pipe\\kuraa-signer-${randomBytes(16).toString('hex')}`;
     const token = randomBytes(32).toString('hex');

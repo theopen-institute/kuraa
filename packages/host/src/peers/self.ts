@@ -3,7 +3,7 @@
 // what this device says of them in the workspace (which key it signs with, that the key is its person's, which of
 // their keys they revoked), again whenever any of that changes. Part of a workspace's node (node.ts), which it
 // reaches through SelfContext.
-import { existsSync } from 'node:fs';
+import { isThereFollowing } from '../base/files.js';
 import { stat } from 'node:fs/promises';
 import type { KeyPair } from '../base/keys.js';
 import type { Repository } from '../repository.js';
@@ -111,7 +111,7 @@ export class Self {
   private async xwingVouched(v: Vouched, key: KeyPair): Promise<XwingStatement | null> {
     const file = this.file();
     // None made here for this: one made without its identity is named by no one.
-    if (!existsSync(xwingFile(file))) return null;
+    if (!isThereFollowing(xwingFile(file))) return null;
     const k = key.publicKey.toString('hex');
     const xwing = (await xwingKeys(file)).publicKey.toString('hex');
     let kept = await xwingNamedHere(k, xwing, file);

@@ -4,6 +4,7 @@
 // nothing fetched; when short, one fetch at a time in the process. A server says to its members how it stands.
 // Part of a workspace's node (node.ts), which it reaches through TransferContext.
 import { statfs } from 'node:fs/promises';
+import { isThereFollowing } from '../base/files.js';
 import type { Duplex } from 'node:stream';
 import type { Repository } from '../repository.js';
 import { fetchPack, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
@@ -14,7 +15,6 @@ import { dataRefspec } from './data.js';
 import { askVersions, MAX_ASKED, MAX_PROVED_BLOCKS, serveVersions, VERSIONS_SERVICE, VERSIONS_VERSION, type BlocksAsked, type VersionAnswer, type VersionAsked, type VersionsKind } from './pastVersions.js';
 import { blocksOf, type SealedPlace } from './sealedPacks.js';
 import { LARGE_FILE_BYTES, letGoFile, type LetGoItem, type WholeCopies } from './letGo.js';
-import { existsSync } from 'node:fs';
 
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
 export const PEER_SPACES = 'refs/kuraa/peer-spaces/';
@@ -139,7 +139,7 @@ export class GitTransfer {
   /** Past versions served (0756): whole only where nothing is let go of here, blocks where this device carries. */
   private async serveVersionsNow(stream: Duplex, hidden: string[], whole: boolean, carried: SealedVersions | null): Promise<void> {
     const git = this.ctx.git();
-    const letGo = existsSync(letGoFile(await git.gitDir()));
+    const letGo = isThereFollowing(letGoFile(await git.gitDir()));
     return serveVersions(git, stream, { hidden, whole: whole && !letGo, ...(carried ? { blocks: (log, first, last, word) => carried.proveBlocks(log, first, last, word) } : {}) });
   }
 

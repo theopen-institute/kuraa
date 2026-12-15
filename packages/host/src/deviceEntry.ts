@@ -127,6 +127,7 @@ export function keepConsole(o: { file?: string; also?: (line: string, level: Con
   if (o.file) {
     try {
       mkdirSync(dirname(o.file), { recursive: true });
+      // eslint-disable-next-line kuraa/read-not-absent -- a log not turned over this once
       if (existsSync(o.file) && statSync(o.file).size > max) renameSync(o.file, o.file.replace(/(\.log)?$/, '.old.log'));
       out = createWriteStream(o.file, { flags: 'a' });
       out.on('error', () => undefined);

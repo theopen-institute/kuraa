@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join, resolve } from 'node:path';
-import { JOINING_MARK, dispatch, gitInUse, readWorkspaceName, repositoryAt, send, sharedWorkspace, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole } from '@kuraa-writer/host';
+import { JOINING_MARK, dispatch, gitInUse, readWorkspaceName, repositoryAt, send, sharedWorkspace, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole, isThereFollowing } from '@kuraa-writer/host';
 import pLimit from 'p-limit';
 
 export interface ServerPartOptions {
@@ -131,6 +131,7 @@ export class ServerPart implements ServerRole {
         await this.setAside(dir, name, 'a copy of a workspace held here already, not on the list');
         continue;
       }
+      // eslint-disable-next-line kuraa/read-not-absent -- not taken up: set aside as any folder not on the list, nothing deleted
       if (workspace && existsSync(join(dir, '.git', 'kuraa', 'joined-link')) && /^[a-z0-9-]+$/.test(name) && (await sharedWorkspace(dir).catch(() => false))) {
         await this.hub.add({ id: name, name: (await readWorkspaceName(dir)) ?? 'Shared workspace', dir, added: new Date().toISOString() });
         this.hub.log(`[${name}] a workspace joined, not on the list: taken up`);
@@ -192,6 +193,7 @@ export class ServerPart implements ServerRole {
     const gitDir = join(dir, '.git');
     const gone: string[] = [];
     for (const f of ['index.lock', 'config.lock', 'HEAD.lock', 'ORIG_HEAD.lock', 'packed-refs.lock', 'shallow.lock']) {
+      // eslint-disable-next-line kuraa/read-not-absent -- fewer stale locks cleared
       if (existsSync(join(gitDir, f))) gone.push(join(gitDir, f));
     }
     const walk = async (d: string): Promise<void> => {
@@ -309,7 +311,7 @@ export class ServerPart implements ServerRole {
   private async workspaceOf(e: HubEntry): Promise<string | null> {
     const open = this.hub.peersOf(e.id)?.node.ws.id;
     if (open) return open;
-    return existsSync(e.dir) ? ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? null) : null;
+    return isThereFollowing(e.dir) ? ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? null) : null;
   }
 
   /**

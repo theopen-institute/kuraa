@@ -20,7 +20,7 @@ import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import sodium from 'sodium-universal';
 import tar from 'tar-fs';
-import { syncTree, writeAtomic } from '@kuraa-writer/host';
+import { syncTree, writeAtomic, isThereFollowing } from '@kuraa-writer/host';
 
 /** What of a server device's folder is its person's work, sealed as they leave; the rest (its keys' public halves, its vouch, its sessions) is read before its vault is open. */
 export const SEALED_NAMES = ['workspaces', 'you', 'credentials', 'yours-listed.json'] as const;
@@ -138,12 +138,13 @@ async function settledAway(path: string): Promise<void> {
   for (let i = 0; i < 20; i++) {
     await rm(path, { recursive: true, force: true });
     await new Promise((r) => setTimeout(r, 100));
+    // eslint-disable-next-line kuraa/read-not-absent -- what is left is taken away again before the next opening
     if (!existsSync(path)) return;
   }
 }
 
 /** Whether a server device's copy is plain now (open, or left so by a crash). */
-export const isPlain = (dir: string): boolean => existsSync(join(dir, PLAIN));
+export const isPlain = (dir: string): boolean => isThereFollowing(join(dir, PLAIN));
 
 /**
  * A server device's copy sealed, as it stops: packed, sealed by `vault` and written whole beside its folders, then its plain
@@ -151,7 +152,7 @@ export const isPlain = (dir: string): boolean => existsSync(join(dir, PLAIN));
  * Returns the sealed copy's size, or null where there was nothing of its person's to seal.
  */
 export async function sealCopy(dir: string, id: string, vault: Buffer): Promise<number | null> {
-  const present = SEALED_NAMES.filter((n) => existsSync(join(dir, n)));
+  const present = SEALED_NAMES.filter((n) => isThereFollowing(join(dir, n)));
   if (!present.length) {
     await rm(join(dir, PLAIN), { force: true });
     return null;
@@ -189,7 +190,7 @@ export async function openCopy(dir: string, id: string, vault: Buffer): Promise<
     await rm(sealed, { force: true });
     return 'plain';
   }
-  if (!existsSync(sealed)) {
+  if (!isThereFollowing(sealed)) {
     await writeAtomic(join(dir, PLAIN), JSON.stringify({ since: Date.now() }), { mode: 0o600 });
     return 'none';
   }
@@ -207,7 +208,7 @@ export async function openCopy(dir: string, id: string, vault: Buffer): Promise<
   // What was unpacked put on the disk itself before the sealed copy goes (0818): a stop after, and a disk that wrote late
   // would otherwise come back with its files empty, and nothing sealed left to open again.
   await syncTree(into);
-  for (const n of SEALED_NAMES) if (existsSync(join(into, n))) await rename(join(into, n), join(dir, n));
+  for (const n of SEALED_NAMES) if (isThereFollowing(join(into, n))) await rename(join(into, n), join(dir, n));
   await syncTree(dir, { within: false });
   await writeAtomic(join(dir, PLAIN), JSON.stringify({ since: Date.now() }), { mode: 0o600 });
   await rm(into, { recursive: true, force: true });

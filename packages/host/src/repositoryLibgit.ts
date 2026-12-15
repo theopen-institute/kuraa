@@ -31,7 +31,7 @@ import {
 import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './base/crypto.js';
-import { absent, readIfThere, writeAtomic } from './base/files.js';
+import { absent, readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
 import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn, packsWithoutIndex } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
@@ -1566,7 +1566,7 @@ export class LibgitRepository implements Repository {
     await this.boundPacks();
     // A pack whose index was lost, indexed again (0832): read from now on.
     if (packsWithoutIndex(join(await this.gitDir(), 'objects'), (await this.packing()).index)) this.reopen();
-    if (this.program && !existsSync(letGoFile(await this.gitDir()))) {
+    if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) {
       // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).
       const gone = await this.program.tidy();
       if (gone) this.reopen();
@@ -1715,7 +1715,7 @@ export class LibgitRepository implements Repository {
     // Git's own where there is a git program: the person's credential helpers and SSH settings (0248). Its housekeeping
     // not started by the fetch where this device let go of past versions (0756): git's repack stops at the first it
     // lacks, and would fail at every fetch (Kuraa's own does it here: tidy).
-    if (this.program) return this.program.fetch(remote, refspecs, { ...o, autoGc: !existsSync(letGoFile(await this.gitDir())) });
+    if (this.program) return this.program.fetch(remote, refspecs, { ...o, autoGc: !isThereFollowing(letGoFile(await this.gitDir())) });
     const repo = await this.repo();
     const r = repo.getRemote(remote);
     const outOfBounds = await this.unconfined(remote, r.url(), o);
@@ -2044,7 +2044,9 @@ export function credentialFor(url: string, login?: Login, confined = false): Cre
   if (!ssh || /^[a-z]:[\\/]/i.test(url)) return undefined;
   const username = ssh[1] ?? 'git';
   if (process.env.SSH_AUTH_SOCK) return { type: 'SSHKeyFromAgent', username };
+  // eslint-disable-next-line kuraa/read-not-absent -- a key looked for: none offered
   const key = ['id_ed25519', 'id_ecdsa', 'id_rsa'].map((k) => join(homedir(), '.ssh', k)).find((k) => existsSync(k));
+  // eslint-disable-next-line kuraa/read-not-absent -- its public half looked for: none offered
   return key ? { type: 'SSHKeyFromPath', username, privateKeyPath: key, ...(existsSync(`${key}.pub`) ? { publicKeyPath: `${key}.pub` } : {}) } : undefined;
 }
 

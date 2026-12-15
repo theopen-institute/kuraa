@@ -236,10 +236,12 @@ const settings = new SettingsStore(settingsFile, flags);
 
 // The web client named: said at once if it is not one, rather than a page that never loads (not refused: the host
 // serves the app's API and git all the same).
+// eslint-disable-next-line kuraa/read-not-absent -- refused: nothing started
 if (values.static && !existsSync(join(values.static, 'index.html'))) {
   console.log(`[kuraa] warning: no web client in ${resolve(values.static)} (it has no index.html), so its page will not load: build it with pnpm web:build, and give --static apps/web/dist`);
 }
 // A folder to serve that is not there: said at once, with what makes one; with --init, made.
+// eslint-disable-next-line kuraa/read-not-absent -- refused: nothing started
 if (values.dir && !existsSync(values.dir)) {
   if (!values.init) {
     console.error(`[kuraa] ${resolve(values.dir)} does not exist: give a workspace's folder, or add --init to make a new workspace there`);

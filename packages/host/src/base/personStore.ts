@@ -6,8 +6,7 @@
 // (a server device is a process of its own, 0795), made with it and reached by `personStore()`; person.ts, credentials.ts,
 // storedKeys.ts and folderStores.ts read it, each hub sets it as it starts. In the sync core's leaf (src/base), so that
 // the identity's module and the key stores' take it without taking each other.
-import { existsSync } from 'node:fs';
-import { readIfThereSync } from './files.js';
+import { readIfThereSync, isThereFollowing } from './files.js';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
@@ -45,7 +44,7 @@ export function homePersonFile(): string {
   if (typeof signedIn !== 'string' || !PERSON_FOLDER.test(signedIn)) return before;
   const theirs = join(home, 'people', signedIn, 'person.json');
   // Their move cut short (0705, DevicePeople.settle), their identity's file not moved yet: where it still is.
-  return !existsSync(theirs) && existsSync(before) ? before : theirs;
+  return !isThereFollowing(theirs) && isThereFollowing(before) ? before : theirs;
 }
 
 /** What names in the key store begin with for what is kept in `dir`: `people/<folder>/` for a person's folder in ~/.kuraa (0705), else nothing. */

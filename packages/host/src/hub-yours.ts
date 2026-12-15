@@ -3,12 +3,11 @@
 // them copied here from your computers or its personal backup (0445). On a server device (0467), your computers asked for them as
 // you confirm in your browser, and on your computers, such an ask answered only where it is truly yours. A server device keeps
 // the list it was last given across its restarts (0649), so its page offers them by name at once.
-import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import hcrypto from 'hypercore-crypto';
 import { HttpError } from './base/errors.js';
-import { writeAtomic } from './base/files.js';
+import { writeAtomic, isThereFollowing } from './base/files.js';
 import { NON_INTERACTIVE } from './git.js';
 import { repositoryAt } from './repositoryAt.js';
 import { copyFromBackup, Unreached, type ServersToCopyFrom } from './peers/join.js';
@@ -179,7 +178,7 @@ export class HubYours {
 
   /** The workspaces this hub holds, by their own ids (shared or not). */
   async heldWorkspaceIds(): Promise<Set<string>> {
-    const ids = await Promise.all(this.p.entries().map((e) => (existsSync(e.dir) ? repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null)));
+    const ids = await Promise.all(this.p.entries().map((e) => (isThereFollowing(e.dir) ? repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null)));
     return new Set(ids.filter((id): id is string => !!id));
   }
 

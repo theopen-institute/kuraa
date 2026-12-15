@@ -3,7 +3,7 @@
 // a page published from one (0268), the servers a release would leave behind (0293), what you own for the server keeping
 // your identity (0697), whether keys were dropped, revoked or left out (0072, 0433, 0709), a workspace as its device here
 // knows it for another to copy (0170), and those with work no other device holds (0402).
-import { existsSync } from 'node:fs';
+import { isThereFollowing } from './base/files.js';
 import { repositoryAt } from './repositoryAt.js';
 import { publishedPage, type PublishedPage } from './publications.js';
 import type { KeptHost } from './host-start.js';
@@ -40,7 +40,7 @@ export class HubNodes {
   async heldWorkspace(workspace: string): Promise<Entry | null> {
     for (const e of this.p.entries()) {
       // One whose folder is gone holds nothing (0151): listed, with why, but git cannot run there, and no join waits on it.
-      if (!existsSync(e.dir)) continue;
+      if (!isThereFollowing(e.dir)) continue;
       // An open one by its devices' id (0783): a copy whose settings cannot be read just now is still the one held.
       const id = this.p.hosts.get(e.id)?.host.peers?.node.ws.id ?? ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? '');
       if (id === workspace) return e;

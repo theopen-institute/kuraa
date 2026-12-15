@@ -42,7 +42,6 @@
 // Hypercore leaves before each block, the epoch's name (32 bytes), a random nonce (24) and XChaCha20-Poly1305's tag
 // (16); the log's key and the block's index its associated data, so a block opens only where it was written. A carrier
 // (step 4) keeps the blocks as they are, padding and all, and opens none.
-import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { challengesFor, LARGE_FILE_BYTES, letGoFile, letGoListFor, openedListFor, unaccountedFor, type LetGoItem, type WholeCopies } from './letGo.js';
 import { fileFromEntry, largeEntries } from './packEntries.js';
@@ -53,7 +52,7 @@ import sodium from 'sodium-universal';
 import Corestore, { type Core, type Encryption } from 'corestore';
 import { packLogText } from '@kuraa-writer/kernel/signed';
 import { hashing, randomBytes } from '../base/crypto.js';
-import { readIfThere, setAsideUnreadable } from '../base/files.js';
+import { readIfThere, setAsideUnreadable, isThereFollowing } from '../base/files.js';
 import { writePrivate, type KeyPair } from '../base/keys.js';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../base/serial.js';
@@ -592,7 +591,7 @@ export class SealedPacks {
     // once one is written. Its packs build on the last, as ever; its first on others', or, with none taken, not at all.
     const newest = before?.snapshots?.at(-1);
     const since = before?.since ?? 0;
-    const letGo = existsSync(letGoFile(await git.gitDir()));
+    const letGo = isThereFollowing(letGoFile(await git.gitDir()));
     const wanted = newest ? since >= (newest.bytes ?? 0) : others ? !others.builds.length : since >= (before?.base ?? 0);
     const want = [...new Set([...Object.values(refs), ...Object.values(shelves)])];
     const tmp = join(this.ctx.stateDir(), `pack-${randomBytes(6).toString('hex')}.pack`);
@@ -1273,7 +1272,7 @@ export class SealedPacks {
    */
   private async repoint(log: string, at: number, large: Record<string, [number, number]>, away: Record<string, Away> = {}): Promise<void> {
     const gitDir = await this.ctx.git().gitDir();
-    if (!existsSync(letGoFile(gitDir))) return;
+    if (!isThereFollowing(letGoFile(gitDir))) return;
     const list = letGoListFor(gitDir);
     const state = await this.load();
     const moved = new Map<string, LetGoItem>();
@@ -1352,7 +1351,7 @@ export class SealedPacks {
    * past versions again fetches them back. How many blocks were cleared, or fetched back.
    */
   async lendLogs(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<number> {
-    const letGo = existsSync(letGoFile(await this.ctx.git().gitDir()));
+    const letGo = isThereFollowing(letGoFile(await this.ctx.git().gitDir()));
     let n = 0;
     for (const { log, core, to: end } of await this.lendable()) {
       if (!letGo) {

@@ -10,11 +10,33 @@ import { create as contentDisposition } from 'content-disposition';
 import type { BytesReply } from '@kuraa-writer/feature-kit';
 import { hashing, sameSecret } from './crypto.js';
 import { HttpError } from './errors.js';
+import { errorBody, errorStatus } from './error-kinds.js';
 import { checked } from './input.js';
 import type { HostPorts } from './host-ports.js';
+import { SLOW_MS } from './serial.js';
 
-/** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
+/**
+ * The most a request's body may be where its route says nothing (0831 R4): words, settings, lists. A route that takes
+ * more says so (`body.max`).
+ */
+export const BODY_MAX = 1024 * 1024;
+
+/**
+ * The most any route takes (a file made with its content, a feature's bytes, a theme's fonts), and so the most a hub
+ * holds of a request for a host not open yet (hub-pass.ts).
+ */
 export const MAX_BODY = 64 * 1024 * 1024;
+
+/** The most a part of a document or of settings may be (a header's fields, code to run, text appended, a drawing, your settings). */
+export const PART_BODY = 8 * 1024 * 1024;
+
+/** The limit each request's route says, set by dispatch before the route runs, for what reads its body (bodyLimit). */
+const limits = new WeakMap<IncomingMessage, number>();
+
+/** The most this request's body may be: as its route says (dispatch), else BODY_MAX. */
+export function bodyLimit(req: IncomingMessage): number {
+  return limits.get(req) ?? BODY_MAX;
+}
 
 /** Nothing there (204): asked where there may be none, and there is none. */
 export function send204(res: ServerResponse): void {
@@ -61,21 +83,23 @@ export async function sendFeatureFile(res: ServerResponse, status: number, file:
 }
 
 /**
- * A request's body, as JSON. Only one that says it is JSON (0136): a page anywhere can send a body as
+ * A request's body, as JSON, of at most `max` bytes (the route's: bodyLimit). Only one that says it is JSON (0136): a page anywhere can send a body as
  * a form's or as plain text without the browser asking this host first, and one that is JSON only
  * when it says so is never such a request. A request with no body need not say what it is.
  */
-export async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+export async function readBody(req: IncomingMessage, max = bodyLimit(req)): Promise<Record<string, unknown>> {
   if ((req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') {
     const none = req.headers['transfer-encoding'] === undefined && (req.headers['content-length'] === undefined || Number(req.headers['content-length']) === 0);
     if (none) return {};
     throw new HttpError(415, 'A request with a body says it is JSON (content-type: application/json)');
   }
+  // More than its route takes (0831 R4): refused as said, before any is read, else as it comes.
+  if (Number(req.headers['content-length'] ?? 0) > max) throw new HttpError(413, 'Request too large');
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
     size += (c as Buffer).length;
-    if (size > MAX_BODY) throw new HttpError(413, 'Request too large');
+    if (size > max) throw new HttpError(413, 'Request too large');
     chunks.push(c as Buffer);
   }
   const text = Buffer.concat(chunks).toString('utf8');
@@ -85,6 +109,16 @@ export async function readBody(req: IncomingMessage): Promise<Record<string, unk
   } catch {
     throw new HttpError(400, 'Invalid JSON');
   }
+}
+
+/**
+ * A request's body, as a JSON object (readBody), of at most `max` bytes (none said: its route's, bodyLimit): for what
+ * reads one without a schema (@kuraa-writer/server's routes). Anything but an object is refused (400).
+ */
+export async function readJson(req: IncomingMessage, o: { max?: number } = {}): Promise<Record<string, unknown>> {
+  const v: unknown = await readBody(req, o.max ?? bodyLimit(req));
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new HttpError(400, 'Invalid JSON');
+  return v as Record<string, unknown>;
 }
 
 /** A request's body, as JSON, checked against a schema (input.ts): refused (400) with what is wrong first. */
@@ -121,12 +155,8 @@ export function sameToken(given: string | null | undefined, token: string): bool
   return sameSecret(digest(given), digest(token));
 }
 
-/**
- * What a route is given; `H`, what it answers through: a workspace's host by its ports (0792 R1), those the route modules
- * use, or http.ts's own routes' ServedHost; for your identity's routes, PersonHere.
- */
-export interface Context<H = HostPorts> {
-  host: H;
+/** What every table's route is given: the request, what it asks for, and the groups of its path. */
+export interface Asked {
   req: IncomingMessage;
   res: ServerResponse;
   url: URL;
@@ -135,16 +165,35 @@ export interface Context<H = HostPorts> {
   params: string[];
 }
 
-export interface Route<H = HostPorts> {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
-  path: string | RegExp;
-  handle(c: Context<H>): Promise<void> | void;
+/**
+ * What a route is given; `H`, what it answers through: a workspace's host by its ports (0792 R1), those the route modules
+ * use, or http.ts's own routes' ServedHost; for your identity's routes, PersonHere.
+ */
+export interface Context<H = HostPorts> extends Asked {
+  host: H;
 }
 
+/**
+ * A route of any table (0831 R4): a method (`*`: any, the rest of a group, refused in its words), a path (exact, or a
+ * pattern whose groups the handler reads), the gate it is behind (`G`, checked by its table's dispatch before the route
+ * reads anything sent), the most its body may be, and its handler, given `C`.
+ */
+export interface RouteIn<C extends Asked, G = never> {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | '*';
+  path: string | RegExp;
+  gate?: G;
+  /** The most its body may be, in bytes; none said, BODY_MAX. More is refused (413) as it is read (bodyLimit). */
+  body?: { max: number };
+  handle(c: C): Promise<void> | void;
+}
+
+/** A route of a host's table, answering through `H`. */
+export type Route<H = HostPorts, G = never> = RouteIn<Context<H>, G>;
+
 /** The route for a request, and the groups of its path. */
-export function findRoute<H>(method: string, path: string, routes: readonly Route<H>[]): { route: Route<H>; params: string[] } | null {
+export function findRoute<R extends Pick<RouteIn<never, unknown>, 'method' | 'path'>>(method: string, path: string, routes: readonly R[]): { route: R; params: string[] } | null {
   for (const r of routes) {
-    if (r.method !== method) continue;
+    if (r.method !== '*' && r.method !== method) continue;
     if (typeof r.path === 'string') {
       if (r.path === path) return { route: r, params: [] };
       continue;
@@ -153,6 +202,59 @@ export function findRoute<H>(method: string, path: string, routes: readonly Rout
     if (m) return { route: r, params: m.slice(1) };
   }
   return null;
+}
+
+/**
+ * What a route threw, answered as its kind says (0831 B2: errorStatus, errorBody), the same for every table; one that
+ * went wrong (500) logged. Where the answer had begun, it is ended.
+ */
+export function sendError(res: ServerResponse, err: unknown, log: (m: string) => void): void {
+  const status = errorStatus(err);
+  if (status === 500) log(`error: ${(err as Error).stack ?? err}`);
+  if (!res.headersSent) send(res, status, errorBody(err));
+  else res.end();
+}
+
+/** How a table answers (dispatch). */
+export interface DispatchOptions<C extends Asked = Asked, G = never> {
+  /** Where its errors (500) and slow requests are said. */
+  log(m: string): void;
+  /** A route's gate checked, before it is run: throws to refuse. */
+  check?(gate: G, c: C): void | Promise<void>;
+  /** What a request no route takes is answered (404, in these words); none given, it is left to the caller. */
+  none?: string;
+  /** Whether a request a second or more in the answering is said, as the queue says what held it (serial.ts). */
+  slow?: boolean;
+}
+
+/**
+ * A request answered by a table of routes (0831 R4), the one way every table answers: its route found and run, and
+ * what it threw answered as its kind says (sendError). Whether a route took it: false only where none did and the
+ * table was given no words for that (`none`), for the caller to go on.
+ */
+export async function dispatch<C extends Asked, G = never>(routes: readonly RouteIn<C, G>[], c: Omit<C, 'params'>, o: DispatchOptions<NoInfer<C>, NoInfer<G>>): Promise<boolean> {
+  const { req, res, url } = c;
+  try {
+    const found = findRoute(req.method ?? 'GET', url.pathname, routes);
+    if (!found) {
+      if (o.none === undefined) return false;
+      throw new HttpError(404, o.none);
+    }
+    const asked = { ...c, params: found.params } as C;
+    if (found.route.gate !== undefined) {
+      // A gate no one checks is a route open to all: refused, never answered.
+      if (!o.check) throw new Error(`${req.method} ${url.pathname}: a route behind a gate in a table that checks none`);
+      await o.check(found.route.gate, asked);
+    }
+    limits.set(req, found.route.body?.max ?? BODY_MAX);
+    const started = Date.now();
+    await found.route.handle(asked);
+    const took = Date.now() - started;
+    if (o.slow && took >= SLOW_MS) o.log(`slow: ${req.method} ${url.pathname} took ${took} ms`);
+  } catch (err) {
+    sendError(res, err, o.log);
+  }
+  return true;
 }
 
 /**

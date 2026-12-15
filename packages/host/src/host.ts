@@ -17,7 +17,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
-import { BACKUP_TOKENS, featureCredential, onCredentialChanged, onFeatureCredentialChanged, siteSignIn } from './credentialed.js';
+import { BACKUP_TOKENS, featureCredential, siteSignIn } from './credentialed.js';
 import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
@@ -367,8 +367,8 @@ export class Host implements HostPorts, HostServed {
   });
   private relay!: Relay;
   runner!: Runner;
-  /** What components fetch when first needed (downloads.ts, 0625), whoever's they are. */
-  readonly downloads = new Downloads((m) => this.log(m));
+  /** What components fetch when first needed (downloads.ts, 0625), whoever's they are, as they stand on the device. */
+  readonly downloads: Downloads;
   private stopDownloads: (() => void) | null = null;
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
@@ -488,6 +488,7 @@ export class Host implements HostPorts, HostServed {
     this.workspace = basename(this.dir);
     this.timings = { ...DEFAULT_TIMINGS, ...options.timings };
     this.device = options.device ?? thisDevice();
+    this.downloads = new Downloads((m) => this.log(m), this.device.downloads);
     this.budget = options.budget ?? new DeviceBudget();
     this.stopBudget = this.budget.onBudget((b) => {
       for (const fn of this.budgetHeard) {
@@ -713,7 +714,7 @@ export class Host implements HostPorts, HostServed {
       this.onRefsChanged(() => backups.changed());
       // A site's token given here, or taken from your other computers (0440): each backup there that it may let in
       // tried again at once, not at the next round.
-      this.stopTokenWatch = onCredentialChanged((name) => {
+      this.stopTokenWatch = this.device.credentialChanges.on((name) => {
         if (name.startsWith(`${BACKUP_TOKENS}/`)) void backups.retryFailed().catch(() => undefined);
       });
       backups.refresh();
@@ -754,6 +755,7 @@ export class Host implements HostPorts, HostServed {
         await this.serial(() => this.commitPaths(paths, message, creditFor(by)));
       },
       log: (m) => this.log(m),
+      tools: this.device.tools,
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
       changedSince: (since, except) => this.heardSince(since, except),
@@ -2242,6 +2244,7 @@ export class Host implements HostPorts, HostServed {
   private featurePort(): import('./features.js').FeaturePort {
     return {
       notes: () => !!this.options.notes,
+      download: (f, id) => this.downloads.given(f, id),
       budget: () => this.budget.budget(),
       onBudget: (fn) => this.onBudget(fn),
       onMemoryLow: (fn) => this.onMemoryLow(fn),
@@ -2269,7 +2272,7 @@ export class Host implements HostPorts, HostServed {
       },
       deviceShelf: (id, maxBytes) => this.shelves.shelf(id, maxBytes),
       credential: (feature, name) => featureCredential(this, feature, name),
-      onCredentialsChange: (feature, fn) => onFeatureCredentialChanged(feature, fn),
+      onCredentialsChange: (feature, fn) => this.device.credentialChanges.onFeature(feature, fn),
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),

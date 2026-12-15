@@ -5,10 +5,10 @@
 // joining one by a link, letting one go) and gives this what it needs of it (ServerHub).
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { lstat, mkdir, readdir, rename, rm, statfs } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rename, rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join, resolve } from 'node:path';
-import { JOINING_MARK, gitInUse, readWorkspaceName, repositoryAt, sharedWorkspace, type HubEntry, type ServerHub, type ServerRole } from '@kuraa-writer/host';
+import { JOINING_MARK, dispatch, gitInUse, readWorkspaceName, repositoryAt, send, sharedWorkspace, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole } from '@kuraa-writer/host';
 import pLimit from 'p-limit';
 
 export interface ServerPartOptions {
@@ -22,14 +22,13 @@ export interface ServerPartOptions {
 
 /** Where its start moves a folder it cannot tell for a workspace of its own (0832), beside its workspaces. */
 const SET_ASIDE = '.set-aside';
+/** Its record of the workspaces its owners took it out of (0121), beside its workspaces: `{ [id]: { at, added } }`. */
+const REMOVALS = '.kuraa-server-removed.json';
+
+/** When it found its owner had taken it out of a workspace, and when that one was put on its list (an id given again is another). */
+type Removal = { at: string; added: string };
 
 type Listed = { id: string; name: string; path: string; in: boolean; out?: 'removed' | 'blocked' | 'retired'; opening?: boolean; error?: string };
-
-/** As the host's own routes answer (http.ts's send). */
-const send = (res: ServerResponse, status: number, body: unknown) => {
-  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(body));
-};
 
 /** A server's part, for the hub it runs in (HubOptions.server). */
 export class ServerPart implements ServerRole {
@@ -47,6 +46,7 @@ export class ServerPart implements ServerRole {
   private sweepTimer: NodeJS.Timeout | undefined;
 
   async start(): Promise<void> {
+    await this.readRemovals();
     // A join cut short (stopped, or the computer off) left a folder the list does not name; and git, stopped
     // mid-write, its locks. Taken up or taken away; let go of (no other process holds this folder: index.ts holds a
     // lock on it).
@@ -115,7 +115,6 @@ export class ServerPart implements ServerRole {
     const names = await readdir(root).catch(() => [] as string[]);
     const marks = names.filter((n) => n.startsWith(JOINING_MARK));
     const joining = new Set(marks.map((n) => n.slice(JOINING_MARK.length)));
-    let changed = false;
     for (const name of names) {
       const dir = join(root, name);
       if (name.startsWith('.') || listed.has(resolve(dir)) || !(await lstat(dir).catch(() => null))?.isDirectory()) continue;
@@ -131,10 +130,9 @@ export class ServerPart implements ServerRole {
         continue;
       }
       if (workspace && existsSync(join(dir, '.git', 'kuraa', 'joined-link')) && /^[a-z0-9-]+$/.test(name) && (await sharedWorkspace(dir).catch(() => false))) {
-        this.hub.add({ id: name, name: (await readWorkspaceName(dir)) ?? 'Shared workspace', dir, added: new Date().toISOString() });
+        await this.hub.add({ id: name, name: (await readWorkspaceName(dir)) ?? 'Shared workspace', dir, added: new Date().toISOString() });
         this.hub.log(`[${name}] a workspace joined, not on the list: taken up`);
         (await heldIds()).add(workspace);
-        changed = true;
         continue;
       }
       await this.setAside(dir, name, 'not on the list, and not a workspace joined');
@@ -142,7 +140,35 @@ export class ServerPart implements ServerRole {
     // Each join under way is over now: its folder listed, taken away, or never made.
     for (const m of marks) await rm(join(root, m), { force: true }).catch(() => undefined);
     for (const e of this.hub.entries()) await this.clearLocks(e.dir);
-    if (changed) await this.hub.save();
+  }
+
+  /** The workspaces its owners took it out of (0121), by id: its own record, kept across its restarts. */
+  private removals = new Map<string, Removal>();
+
+  private async readRemovals(): Promise<void> {
+    const text = await readFile(join(this.hub.root(), REMOVALS), 'utf8').catch(() => null);
+    let read: unknown = null;
+    try {
+      read = text ? JSON.parse(text) : null;
+    } catch (e) {
+      this.hub.log(`its record of the workspaces it was taken out of could not be read (${(e as Error).message}): each is marked again as the sweep finds it`);
+    }
+    this.removals = new Map(Object.entries(read && typeof read === 'object' ? (read as Record<string, Removal>) : {}).filter(([, r]) => typeof r?.at === 'string' && typeof r.added === 'string'));
+  }
+
+  private async saveRemovals(): Promise<void> {
+    await writeAtomic(join(this.hub.root(), REMOVALS), JSON.stringify(Object.fromEntries(this.removals), null, 2));
+  }
+
+  /** When it found its owner had taken it out of this workspace (0121), if it has: of this entry, not one before it by its id. */
+  private removedAt(e: HubEntry): string | undefined {
+    const r = this.removals.get(e.id);
+    return r && r.added === e.added ? r.at : undefined;
+  }
+
+  removed(id: string): boolean {
+    const e = this.hub?.entries().find((x) => x.id === id);
+    return !!e && this.removedAt(e) !== undefined;
   }
 
   /** A folder its start cannot tell for a workspace of its own, moved aside whole into `.set-aside/` and said, never removed (0832). */
@@ -177,31 +203,30 @@ export class ServerPart implements ServerRole {
     if (gone.length) this.hub.log(`[${basename(dir)}] took away ${gone.length} lock${gone.length === 1 ? '' : 's'} git left when stopped`);
   }
 
-  async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
-    const route = `${req.method} ${url.pathname}`;
-    if (route === 'GET /hub/api/server') {
-      send(res, 200, { workspaces: await this.listing() });
-      return true;
-    }
+  /** Its own routes (0831 R4: a table, as the host's), under the server's API, the access code checked. */
+  private readonly routes: RouteIn<Asked>[] = [
+    { method: 'GET', path: '/hub/api/server', handle: async ({ res }) => send(res, 200, { workspaces: await this.listing() }) },
     // Its key given up (kuraa server new-key, 0112): blocked by itself in every workspace it is in, so no owner need.
-    if (route === 'POST /hub/api/server/retire-key') {
-      send(res, 200, { workspaces: await this.retireKey() });
-      return true;
-    }
+    { method: 'POST', path: '/hub/api/server/retire-key', handle: async ({ res }) => send(res, 200, { workspaces: await this.retireKey() }) },
     // How it stands (kuraa server status, 0112): since when it runs, and each workspace's members, latest work and size.
-    if (route === 'GET /hub/api/server/status') {
-      send(res, 200, { started: this.started, git: gitInUse(), workspaces: await this.status() });
-      return true;
-    }
+    { method: 'GET', path: '/hub/api/server/status', handle: async ({ res }) => send(res, 200, { started: this.started, git: gitInUse(), workspaces: await this.status() }) },
     // The same, as metrics a monitor reads (0121: Prometheus's text format), with the access code as a bearer token.
-    if (route === 'GET /hub/api/server/metrics') {
-      res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' });
-      res.end(await this.metrics());
-      return true;
-    }
+    {
+      method: 'GET',
+      path: '/hub/api/server/metrics',
+      handle: async ({ res }) => {
+        // Made before anything is sent: one that fails is answered as a failure (dispatch's 500), not an empty 200.
+        const text = await this.metrics();
+        res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(text);
+      },
+    },
+  ];
+
+  async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+    if (await dispatch(this.routes, { req, res, url, q: url.searchParams }, { log: (m) => this.hub.log(m) })) return true;
     // Its pairings (0442): offered by words, listed, ended.
-    if (this.more && (await this.more(req, res, url))) return true;
-    return false;
+    return !!this.more && (await this.more(req, res, url));
   }
 
   /** More routes of its own, once what answers them has started (0442: its pairings). */
@@ -375,32 +400,40 @@ export class ServerPart implements ServerRole {
     const keep = this.o.keepRemovedMs ?? 7 * 24 * 3600_000;
     let changed = false;
     await this.secondCopies();
+    // Marks of workspaces no longer on its list (let go of, or taken off otherwise) let go of too.
+    for (const [id, r] of this.removals) {
+      if (!this.hub.entries().some((e) => e.id === id && e.added === r.added)) {
+        this.removals.delete(id);
+        changed = true;
+      }
+    }
     for (const e of [...this.hub.entries()]) {
       if (this.hub.opening(e.id)) continue;
       const out = await this.outOf(e.id);
+      const removedAt = this.removedAt(e);
       // In again (a taking out that stopped counting), or never out: kept, its mark let go of.
       if (!out || out === 'retired') {
-        if (e.removedAt && !out) {
-          delete e.removedAt;
+        if (removedAt && !out) {
+          this.removals.delete(e.id);
           changed = true;
         }
         continue;
       }
-      if (out === 'removed' && !e.removedAt) {
-        e.removedAt = new Date(now).toISOString();
+      if (out === 'removed' && !removedAt) {
+        this.removals.set(e.id, { at: new Date(now).toISOString(), added: e.added });
         changed = true;
         this.hub.log(`[${e.id}] taken out of ${e.name} by its owner: its copy here goes on ${new Date(now + keep).toISOString().slice(0, 10)}, unless it is in again by then`);
         continue;
       }
       // Blocked: at once. Taken out: once kept long enough, and still out (looked at again just now).
-      if (out === 'blocked' || (e.removedAt && now - Date.parse(e.removedAt) >= keep)) {
+      if (out === 'blocked' || (removedAt && now - Date.parse(removedAt) >= keep)) {
         await this.hub.remove(e.id);
         await rm(e.dir, { recursive: true, force: true, maxRetries: 5 });
         this.hub.log(`[${e.id}] ${out === 'blocked' ? 'its key blocked in' : 'taken out of'} ${e.name} by its owner: its copy here deleted`);
-        changed = false;
+        if (this.removals.delete(e.id)) changed = true;
       }
     }
-    if (changed) await this.hub.save();
+    if (changed) await this.saveRemovals();
   }
 
   /**

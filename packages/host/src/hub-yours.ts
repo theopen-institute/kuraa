@@ -16,6 +16,7 @@ import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './pe
 import { backupSignIn } from './shared-credentials.js';
 import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
 import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, JoinStatus } from './hub-types.js';
+import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
 import type { PeerNode } from './peers/node.js';
 import type { PeerOptions } from './peers/peers.js';
@@ -42,7 +43,9 @@ const SERVER_DEVICE_NONE_CONNECTED = 'None of your computers is connected now. O
 
 /** What your workspaces here are given of the hub. */
 export interface HubYoursPort {
-  readonly o: Pick<HubOptions, 'deviceKeyFor' | 'serverDeviceListed' | 'serversReachMs' | 'you' | 'yoursReachMs'>;
+  readonly o: Pick<HubOptions, 'deviceKeyFor' | 'serverDeviceListed' | 'serversReachMs' | 'yoursReachMs'>;
+  /** What kind of hub (hub-profile.ts): a server device's asks your computers for your workspaces (0467). */
+  readonly profile: Pick<HubProfile, 'isServerDevice'>;
   /** Whose hub this is, and their keys (person.ts). */
   readonly personFile: string;
   readonly keys: PersonKeys;
@@ -162,13 +165,13 @@ export class HubYours {
    */
   async yoursNow(): Promise<YoursNow | null> {
     const arriving = !!this.p.you()?.arriving;
-    const workspaces = this.p.o.you?.serverDevice ? await this.serverDeviceOffers() : await this.offered();
+    const workspaces = this.p.profile.isServerDevice ? await this.serverDeviceOffers() : await this.offered();
     if (!workspaces) return arriving ? { workspaces: [], arriving, computers: [] } : null;
     const status = await this.p.you()?.peers()?.status().catch(() => null);
     const computers = (status?.devices ?? [])
       .filter((d) => !d.thisComputer && !d.server)
       .map((d) => ({ name: d.name, online: d.online, lastSeen: d.lastSeen }));
-    if (!this.p.o.you?.serverDevice) return { workspaces, arriving, computers };
+    if (!this.p.profile.isServerDevice) return { workspaces, arriving, computers };
     // A server device (0467): the list comes only by asking your computers, as the device of yours it is (0702); once given,
     // kept (0649).
     return { workspaces, arriving, computers, ask: (await this.serverDeviceListed()) ? 'asked' : 'ask' };
@@ -231,7 +234,7 @@ export class HubYours {
    * adding those it knows of; confirmed in your browser first, with your passkey (what is asked, said in `what`).
    */
   async serverDeviceAskYours(): Promise<YoursNow | null> {
-    if (!this.p.o.you?.serverDevice) throw new HttpError(404, 'Only a browser signed in to a server asks your other devices for your workspaces: here they are listed already');
+    if (!this.p.profile.isServerDevice) throw new HttpError(404, 'Only a browser signed in to a server asks your other devices for your workspaces: here they are listed already');
     await this.p.opened();
     const answers = await this.askYourComputers('list', null);
     const all = new Map<string, ServerDeviceOffered>();
@@ -336,7 +339,7 @@ export class HubYours {
    * it is copied sealed from a server (0757).
    */
   async openYours(workspace: string): Promise<CopiedHere> {
-    if (this.p.o.you?.serverDevice) return this.serverDeviceOpenYours(workspace);
+    if (this.p.profile.isServerDevice) return this.serverDeviceOpenYours(workspace);
     this.p.mayAdd();
     await this.p.opened();
     const found = await this.p.yours()?.source(workspace);

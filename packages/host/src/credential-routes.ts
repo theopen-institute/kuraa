@@ -20,11 +20,11 @@ import { readChecked, send } from './http-core.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { HostPorts } from './host-ports.js';
-import { askers, credentialChanged, everyNamed, featureFolder, inServerDevice, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
+import { askers, everyNamed, featureFolder, inServerDevice, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';
 
 /** What the credentials' routes need of the host (0792 R1: its port). */
-type CredentialsHost = Pick<HostPorts, 'features' | 'keys' | 'log' | 'options'>;
+type CredentialsHost = Pick<HostPorts, 'device' | 'features' | 'keys' | 'log' | 'options'>;
 
 const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network, or in your device on a server for what a server device keeps.';
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
@@ -126,7 +126,7 @@ export const credentialRoutes: Route[] = [
       throw new HttpError(422, (e as Error).message);
     }
     await n.asker.keeper.keep(n.id, checked);
-    credentialChanged(n.name);
+    host.device.credentialChanges.changed(n.name);
     // On all your computers, where it was: the new one goes to them too (0206).
     await keptChanged(host, n).catch((e: Error) => host.log(`${labelOf(n)}: not shared again: ${e.message}`));
     host.log(`${labelOf(n)}: a credential kept on this computer`);
@@ -137,7 +137,7 @@ export const credentialRoutes: Route[] = [
     const n = credentialNamed(host, q.get('name') ?? '');
     personal(host, n);
     await n.asker.keeper.remove(n.id);
-    credentialChanged(n.name);
+    host.device.credentialChanges.changed(n.name);
     // Removed here: off your other computers too, where it was on them (0206).
     await keptChanged(host, n).catch((e: Error) => host.log(`${labelOf(n)}: not taken off your other computers: ${e.message}`));
     send(res, 200, await viewOf(host, n));

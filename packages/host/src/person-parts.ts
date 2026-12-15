@@ -25,12 +25,12 @@ import { keptAs } from './feature-disk.js';
 import { componentBase, type ComponentPort } from './component-base.js';
 import { featureCacheDir } from './computer-cache.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
-import { featureCredential, onFeatureCredentialChanged } from './credentialed.js';
+import { featureCredential } from './credentialed.js';
 import { stable } from './featureFiles.js';
 import { mayOf } from './workspaces-here.js';
 
 /** What a person's parts are given by each of their hosts (0792 R1: its port). */
-type PartsHost = Pick<HostPorts, 'budget' | 'changes' | 'coreServices' | 'downloads' | 'features' | 'keys' | 'log' | 'notice' | 'onBudget' | 'onMemoryLow' | 'options' | 'registry' | 'shown'>;
+type PartsHost = Pick<HostPorts, 'budget' | 'changes' | 'coreServices' | 'device' | 'downloads' | 'features' | 'keys' | 'log' | 'notice' | 'onBudget' | 'onMemoryLow' | 'options' | 'registry' | 'shown'>;
 
 /** A feature's settings for the person (0205, part 4), as their settings keep them: none where they keep none. */
 function settingsIn(yours: { features?: { [id: string]: unknown } } | null, id: string): FeatureSettings {
@@ -116,7 +116,7 @@ function basePort(host: PartsHost, parts: PersonParts, part: ServedPart): Compon
     onContributions: (_feature, fn) => parts.onContributions(fn),
     // As the person entered them, where the host keeps them.
     credential: (feature, name) => featureCredential(host, feature, name),
-    onCredentialsChange: (feature, fn) => onFeatureCredentialChanged(feature, fn),
+    onCredentialsChange: (feature, fn) => host.device.credentialChanges.onFeature(feature, fn),
     // As they stand on the device, through the host the part was started through.
     download: (f, id) => host.downloads.given(f, id),
   };

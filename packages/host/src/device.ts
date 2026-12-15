@@ -8,12 +8,15 @@
 // key, whoever asks), and configuration set once at start.
 import { DeviceDownloads } from './downloads.js';
 import { ToolStores } from './tools.js';
+import { CredentialChanges } from './credential-changes.js';
 
 export class Device {
   /** What components fetch when first needed (downloads.ts, 0625), as each stands on the device: every host's. */
   readonly downloads = new DeviceDownloads();
   /** Tools (tools.ts, 0045): one store per data folder, every host's that keeps its data there. */
   readonly tools = new ToolStores();
+  /** Who is told as a credential is entered, changed or removed here (credential-changes.ts, 0417): every host's parts. */
+  readonly credentialChanges = new CredentialChanges();
   private closed = false;
 
   /** Whether it was closed: nothing it held is held any more. */
@@ -27,6 +30,7 @@ export class Device {
     this.closed = true;
     this.downloads.close();
     this.tools.close();
+    this.credentialChanges.close();
   }
 }
 

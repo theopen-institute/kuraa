@@ -5,10 +5,12 @@
 // folder is on another disk, or a move fails, the delete is a plain one, with no undo.
 //
 // Held until the host next opens the workspace, for a day at most, and the last HOLD_MOST deletes only: an undo is
-// for what was just done, the history keeps the rest.
+// for what was just done, the history keeps the rest. What is let go of then is put away (`away`: the system's Trash, or
+// kept by Kuraa a while, putAway.ts), never deleted outright (0809): the history keeps only what was committed, and a
+// file git ignores, one too large to commit, or one never told of was held nowhere else.
 import { lstatSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { randomBytes } from './crypto.js';
 import { renameOver, writeAtomic } from './files.js';
 
@@ -53,12 +55,37 @@ const isFolder = (abs: string) => {
 };
 
 export class DeletedFiles {
-  /** `dir`: where deletes are held; `resolve`: a workspace path's place on disk, a link itself. */
-  constructor(private readonly dir: () => string, private readonly resolve: (path: string) => string, private readonly log: (m: string) => void) {}
+  /**
+   * `dir`: where deletes are held; `resolve`: a workspace path's place on disk, a link itself; `away`: a folder of what
+   * a delete took put away for good (the Trash, or kept a while), never deleted.
+   */
+  constructor(private readonly dir: () => string, private readonly resolve: (path: string) => string, private readonly log: (m: string) => void, private readonly away: (folder: string) => Promise<void>) {}
 
-  /** Everything held let go of: as the host opens the workspace, what an earlier run held is no one's to undo. */
+  /** Everything held let go of (put away): as the host opens the workspace, what an earlier run held is no one's to undo. */
   async clear(): Promise<void> {
+    for (const id of await readdir(this.dir()).catch(() => [] as string[])) await this.letGo(id);
     await rm(this.dir(), { recursive: true, force: true, maxRetries: 5 }).catch((e) => this.log(`could not clear deleted files: ${(e as Error).message}`));
+  }
+
+  /**
+   * A held delete let go of: its files put away, in a folder named for what was deleted (as the Trash shows it), with
+   * the paths they had in it; then the hold of it removed. One that cannot be put away stays held, said.
+   */
+  private async letGo(id: string): Promise<void> {
+    const at = join(this.dir(), id);
+    const files = join(at, 'files');
+    if (exists(files) && (await readdir(files).catch(() => [])).length) {
+      const note = await this.note(id);
+      const named = join(at, basename(note?.path ?? '') || 'deleted');
+      try {
+        await renameOver(files, named);
+        await this.away(named);
+      } catch (e) {
+        this.log(`could not put away what a delete took (${note?.path ?? id}): kept in ${at}: ${(e as Error).message}`);
+        return;
+      }
+    }
+    await rm(at, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
   }
 
   /**
@@ -70,7 +97,7 @@ export class DeletedFiles {
     const id = randomBytes(8).toString('hex');
     const at = join(this.dir(), id);
     await mkdir(join(at, 'files'), { recursive: true });
-    return new Holding(id, at, { at: Date.now(), path, paths: [], place }, this.resolve);
+    return new Holding(id, at, { at: Date.now(), path, paths: [], place }, this.resolve, () => this.letGo(id));
   }
 
   /** Let go of what is held beyond HOLD_MOST - 1 (one is about to be added) and what is older than HOLD_MS. */
@@ -83,7 +110,7 @@ export class DeletedFiles {
     notes.sort((a, b) => b.at - a.at);
     const now = Date.now();
     for (const [i, n] of notes.entries()) {
-      if (i >= HOLD_MOST - 1 || now - n.at > HOLD_MS || !HELD_ID.test(n.id)) await this.forget(n.id);
+      if (i >= HOLD_MOST - 1 || now - n.at > HOLD_MS || !HELD_ID.test(n.id)) await this.letGo(n.id);
     }
   }
 
@@ -96,7 +123,7 @@ export class DeletedFiles {
     }
   }
 
-  /** A held delete let go of. */
+  /** A held delete's hold removed, its files put back already (putBack). */
   async forget(id: string): Promise<void> {
     await rm(join(this.dir(), id), { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
   }
@@ -149,7 +176,7 @@ export class DeletedFiles {
 export class Holding {
   private failed = false;
 
-  constructor(readonly id: string, private readonly at: string, private readonly note: HeldNote, private readonly resolve: (path: string) => string) {}
+  constructor(readonly id: string, private readonly at: string, private readonly note: HeldNote, private readonly resolve: (path: string) => string, private readonly letGo: () => Promise<void>) {}
 
   /**
    * Take a file or folder away from the working tree into the hold (where the delete would have removed it). Where it
@@ -182,14 +209,16 @@ export class Holding {
     await rmdir(dirname(this.resolve(path))).catch(() => undefined);
   }
 
-  /** Done: its id, to undo it by; null where it could not be held whole (and what was held is let go of). */
+  /** Done: its id, to undo it by; null where it could not be held whole (and what was held is let go of: put away). */
   async keep(): Promise<string | null> {
-    if (this.failed || !this.note.paths.length) {
+    if (!this.note.paths.length) {
       await rm(this.at, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
       return null;
     }
     await writeAtomic(join(this.at, 'note.json'), JSON.stringify(this.note));
-    return this.id;
+    if (!this.failed) return this.id;
+    await this.letGo();
+    return null;
   }
 
   /** The delete failed before it was done: what was taken goes back where it was, and nothing is held. */

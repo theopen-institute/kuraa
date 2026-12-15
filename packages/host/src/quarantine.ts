@@ -7,7 +7,7 @@
 // Kept as git's fetch keeps what it brings (fetch.unpackLimit): a pack of fewer than 100 objects as objects of
 // their own (loose), a larger one as the pack. Else every small fetch would leave a pack of its own, and git's
 // housekeeping, started in the background by the next git that runs, would gather them again and again.
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { letGoOfFiles, whenLetGo } from './heldFiles.js';
 import { durable } from './housekeeping.js';
@@ -72,6 +72,11 @@ export async function quarantineOf(main: Repository, make: (gitDir: string) => R
         // its packs (core.fsync), so the refs set to what it holds never name a pack a power cut left short.
         const own = files.filter((f) => f.startsWith(`${base}.`));
         const order = (f: string) => (f.endsWith('.pack') ? 0 : f.endsWith('.idx') ? 2 : 1);
+        // Each dated now, as it comes here: housekeeping takes a pack whose index has not come for an hour for one a stop
+        // left (leftWithoutIndex), and a pack written over an hour ago, checked since, would be taken so between the
+        // two renames (0809).
+        const now = new Date();
+        for (const f of own) await utimes(join(pack, f), now, now);
         for (const f of own) durable(join(pack, f));
         for (const f of own.sort((a, b) => order(a) - order(b))) await whenLetGo(() => rename(join(pack, f), join(objects, 'pack', f)));
         durable(join(objects, 'pack'));

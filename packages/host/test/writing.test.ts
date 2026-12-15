@@ -11,7 +11,7 @@ import { startHost, type RunningHost } from './kuraa-host.js';
 import { isShownType, type ShownType } from '@kuraa-writer/kernel';
 import { standardTypes } from '@kuraa-writer/formats';
 import { cleanBy, folderImageName, NO_CLEANER, safeImageName, sniffImage } from '../src/writing.js';
-import { writeAtomic } from '../src/files.js';
+import { writeAtomic, writeAtomicOver } from '../src/files.js';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');
 /** The PNG with a chunk added after its header. */
@@ -307,6 +307,23 @@ describe('a file written whole (0613 L7)', () => {
       await writeAtomic(join(dir, 'image.png'), SVG);
       expect(readFileSync(join(dir, 'image.png')).equals(SVG)).toBe(true);
       expect(readdirSync(dir)).toEqual(['image.png']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('says what it wrote over, the moment before, for its caller to keep a write made since it read the file (0809)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-atomic-'));
+    try {
+      const file = join(dir, 'notes.md');
+      expect(await writeAtomicOver(file, '# First\n')).toBeNull();
+      // Read by the app; then written by another program; then written by the app: what it wrote over is the other's.
+      const read = readFileSync(file);
+      writeFileSync(file, '# Theirs\n');
+      const over = await writeAtomicOver(file, '# Ours\n');
+      expect(over?.toString()).toBe('# Theirs\n');
+      expect(over!.equals(read)).toBe(false);
+      expect(readFileSync(file, 'utf8')).toBe('# Ours\n');
+      expect(readdirSync(dir)).toEqual(['notes.md']);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -997,6 +997,8 @@ export class Hub implements HubServed {
           workspacesHere: this.here,
           devicePlatform: (name: string, feature: string) => this.services.devicePlatform(name, feature),
         } : {}),
+        // The system's Trash, for what deletes held once let go of (0809).
+        trash: () => this.platform.get('trash') ?? null,
         // A server device's person's devices, paired in it (0385).
         ...(this.o.deviceCredentials ? { deviceCredentials: this.o.deviceCredentials } : {}),
         // A server device's person's credentials on their computers, by name (0539): said not here, none opened.

@@ -11,7 +11,7 @@ import type { ParsedDocument } from '@kuraa-writer/kernel';
 import type { Committer } from './committer.js';
 import { withTrailers } from './committer.js';
 import { HttpError } from './errors.js';
-import { isFolder, readNoFollow, writeAtomic } from './files.js';
+import { isFolder, readNoFollow, writeAtomic, writeAtomicOver } from './files.js';
 import { blobId } from './git.js';
 import { pausedBecause, type GitState } from './git-state.js';
 import { assertInTurn } from './serial.js';
@@ -117,7 +117,10 @@ export class Saving {
         if (making) await mkdir(dirname(abs), { recursive: true });
         // Noted first: a host stopped between this write and its commit leaves the file for the next to commit (0136).
         await this.port.roomCache().markWritten(rec);
-        await writeAtomic(abs, text);
+        // What it wrote over, the moment before: where that is not what was read above, something wrote the file
+        // meanwhile (an editor, a sync program), between the look and the write. Kept beside, never lost (0809).
+        const over = await writeAtomicOver(abs, text);
+        if (over && !(disk && over.equals(disk))) await this.port.saveBeside(rec, over);
         if (making) {
           rec.draft = false;
           this.host.filesChanged([rec.path], { rooms: true });

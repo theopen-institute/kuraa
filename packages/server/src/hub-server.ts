@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, rename, rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join, resolve } from 'node:path';
-import { JOINING_MARK, gitInUse, readWorkspaceName, repositoryAt, sharedWorkspace, type HubEntry, type ServerHub, type ServerRole } from '@kuraa-writer/host';
+import { JOINING_MARK, dispatch, gitInUse, readWorkspaceName, repositoryAt, send, sharedWorkspace, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole } from '@kuraa-writer/host';
 import pLimit from 'p-limit';
 
 export interface ServerPartOptions {
@@ -24,12 +24,6 @@ export interface ServerPartOptions {
 const SET_ASIDE = '.set-aside';
 
 type Listed = { id: string; name: string; path: string; in: boolean; out?: 'removed' | 'blocked' | 'retired'; opening?: boolean; error?: string };
-
-/** As the host's own routes answer (http.ts's send). */
-const send = (res: ServerResponse, status: number, body: unknown) => {
-  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(body));
-};
 
 /** A server's part, for the hub it runs in (HubOptions.server). */
 export class ServerPart implements ServerRole {
@@ -177,31 +171,28 @@ export class ServerPart implements ServerRole {
     if (gone.length) this.hub.log(`[${basename(dir)}] took away ${gone.length} lock${gone.length === 1 ? '' : 's'} git left when stopped`);
   }
 
-  async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
-    const route = `${req.method} ${url.pathname}`;
-    if (route === 'GET /hub/api/server') {
-      send(res, 200, { workspaces: await this.listing() });
-      return true;
-    }
+  /** Its own routes (0831 R4: a table, as the host's), under the server's API, the access code checked. */
+  private readonly routes: RouteIn<Asked>[] = [
+    { method: 'GET', path: '/hub/api/server', handle: async ({ res }) => send(res, 200, { workspaces: await this.listing() }) },
     // Its key given up (kuraa server new-key, 0112): blocked by itself in every workspace it is in, so no owner need.
-    if (route === 'POST /hub/api/server/retire-key') {
-      send(res, 200, { workspaces: await this.retireKey() });
-      return true;
-    }
+    { method: 'POST', path: '/hub/api/server/retire-key', handle: async ({ res }) => send(res, 200, { workspaces: await this.retireKey() }) },
     // How it stands (kuraa server status, 0112): since when it runs, and each workspace's members, latest work and size.
-    if (route === 'GET /hub/api/server/status') {
-      send(res, 200, { started: this.started, git: gitInUse(), workspaces: await this.status() });
-      return true;
-    }
+    { method: 'GET', path: '/hub/api/server/status', handle: async ({ res }) => send(res, 200, { started: this.started, git: gitInUse(), workspaces: await this.status() }) },
     // The same, as metrics a monitor reads (0121: Prometheus's text format), with the access code as a bearer token.
-    if (route === 'GET /hub/api/server/metrics') {
-      res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' });
-      res.end(await this.metrics());
-      return true;
-    }
+    {
+      method: 'GET',
+      path: '/hub/api/server/metrics',
+      handle: async ({ res }) => {
+        res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(await this.metrics());
+      },
+    },
+  ];
+
+  async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+    if (await dispatch(this.routes, { req, res, url, q: url.searchParams }, { log: (m) => this.hub.log(m) })) return true;
     // Its pairings (0442): offered by words, listed, ended.
-    if (this.more && (await this.more(req, res, url))) return true;
-    return false;
+    return !!this.more && (await this.more(req, res, url));
   }
 
   /** More routes of its own, once what answers them has started (0442: its pairings). */

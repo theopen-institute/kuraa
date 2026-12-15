@@ -111,6 +111,16 @@ export async function readBody(req: IncomingMessage, max = bodyLimit(req)): Prom
   }
 }
 
+/**
+ * A request's body, as a JSON object (readBody), of at most `max` bytes (none said: its route's, bodyLimit): for what
+ * reads one without a schema (@kuraa-writer/server's routes). Anything but an object is refused (400).
+ */
+export async function readJson(req: IncomingMessage, o: { max?: number } = {}): Promise<Record<string, unknown>> {
+  const v: unknown = await readBody(req, o.max ?? bodyLimit(req));
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new HttpError(400, 'Invalid JSON');
+  return v as Record<string, unknown>;
+}
+
 /** A request's body, as JSON, checked against a schema (input.ts): refused (400) with what is wrong first. */
 export async function readChecked<S extends z.ZodType>(req: IncomingMessage, schema: S): Promise<z.output<S>> {
   return checked(schema, await readBody(req));

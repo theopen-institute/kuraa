@@ -9,7 +9,8 @@ import type { MadeFrom, RunRecord } from '@kuraa-writer/run-kit';
 import { runsSaid, type RunsMessage, type RunSessionInfo } from '../src/run-messages.js';
 import type { Engine, EngineContext, EngineSession, Environment, SandboxProcess } from '@kuraa-writer/run-kit';
 import { PassThrough } from 'node:stream';
-import { hiddenOnDisk, Runner, type RunOptions } from '../src/runner.js';
+import { Runner } from '../src/runner.js';
+import { hiddenOnDisk, type RunOptions } from '../src/run-environment.js';
 
 interface Opened { ctx: EngineContext; stopped: boolean; ran: string[] }
 

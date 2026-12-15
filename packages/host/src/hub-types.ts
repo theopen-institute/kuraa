@@ -9,7 +9,7 @@ import type { DeviceBudget } from './budget.js';
 import type { DeviceMemory } from './memory.js';
 import type { Device } from './device.js';
 import type { SettingsStore } from './settings.js';
-import type { RunOptions } from './runner.js';
+import type { RunOptions } from './run-environment.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import type { SecretPair } from './keys.js';
 import type { JoinProgress } from './peers/join.js';

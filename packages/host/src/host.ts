@@ -41,7 +41,6 @@ import { hashing } from './crypto.js';
 import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
-import type { WorkspacesHere } from './workspaces-here.js';
 import { deviceFor, PersonKeys, personFile } from './peers/person.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
@@ -87,7 +86,8 @@ import { RoomClosing } from './room-closing.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { RUNS_SERVICE, STANDARD_FORMATS, type ChunkRef, type RunRecord, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
+import { RUNS_SERVICE, STANDARD_FORMATS, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
+import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
 import { Backups, type BackupStore } from './backups.js';
 
 /** How long stopping waits for the last saves to reach the personal backups (the rest go at the next start). */
@@ -100,37 +100,6 @@ const SERVED_RENDER_MS = 3600_000;
 const ASKED_KEPT = 200;
 /** How long a file heard changing on the disk is remembered: longer than a run waits on one (namesKeptMs). */
 const HEARD_KEPT_MS = 30_000;
-
-export interface HostTimings {
-  /** Serialize this long after the last update. */
-  flushMs: number;
-  /** Commit a file changed outside the app, no room holding it, this long after it last changed (0373). */
-  outsideCommitMs: number;
-  /** Commit after this long without updates. */
-  idleCommitMs: number;
-  /** Commit at least this often during continuous editing. */
-  maxCommitMs: number;
-  /** Keep a room no one is in here open (still in its session) this long, then leave it. */
-  dropMs: number;
-  /**
-   * A device gone from a session without leaving it (the network): how long the
-   * others wait for it to come back before going on without it, in a session of
-   * their own (0077).
-   */
-  rejoinMs: number;
-  /**
-   * How long a room may hold edits no commit of the holder of its session is proven to hold before the holder is
-   * passed over (0246). Unset: `maxCommitMs` and twice `idleCommitMs`, and never under a minute (a holder slowed down by
-   * a busy computer is not passed over for it). Tests of passing over set a short one.
-   */
-  stallMs?: number;
-  /** Push to the online copies this long after the last commit (the syncs' delayMs). */
-  onlineMs: number;
-  /** Fetch from the online copies, merge and push, this often. */
-  onlineSyncMs: number;
-  /** Look this often at where git is (a branch switched, an operation under way outside the app) while rooms are open. */
-  gitPollMs: number;
-}
 
 /** How stopping goes, for whoever waits for it (the desktop app's closing page, 0131). */
 export interface CloseOptions {
@@ -161,7 +130,8 @@ export interface CloseStep {
 /** One of the hub's notices' events (0628: host-kit's `NoticeEvent`) of this workspace's: the hub adds which workspace. */
 export type HostNoticeEvent = { kind: 'said'; notice: Notice } | Omit<Extract<NoticeEvent, { kind: 'done' }>, 'workspace'>;
 
-export interface HostOptions {
+/** How a host is started. The options its split-off modules read are in PortOptions (host-ports.ts). */
+export interface HostOptions extends PortOptions {
   dir: string;
   /** What the workspace is called to people where it names itself nowhere (default: its folder's name). Its own name wins (0061). */
   label?: string;
@@ -223,11 +193,6 @@ export interface HostOptions {
    * (0427 §6: run-providers.ts). Off by default.
    */
   run?: RunOptions;
-  /**
-   * Where renders run their WebAssembly, for a host that runs none (0300: the app's render page, RenderPage); absent,
-   * renderers run it themselves.
-   */
-  webAssembly?: WebAssemblyJobs;
   /** Where pairing words' OPAQUE steps run, for a host with no WebAssembly (the app's render page); absent, here. */
   opaque?: import('./peers/pairing.js').OpaqueRunner;
   /**
@@ -276,18 +241,6 @@ export interface HostOptions {
   exportStyles?: BroughtExportStyle[];
   /** The export styles of the person's other workspaces on this computer (0471, step 4): a hub's own gives them, a server's none. */
   otherStyles?: OtherWorkspacesHere;
-  /**
-   * The person's workspaces on this device (0629), given to the person parts as `kuraa.workspaces`: a hub that is its
-   * person's own gives them, a server's and a server device's none.
-   */
-  workspacesHere?: WorkspacesHere;
-  /**
-   * The device's own services for the host's side (0629; platform-kit's `sides`), given to a feature's person part as
-   * `ctx.service('platform.<name>')` where its manifest names it: the hub's, its person's alone (their documents given to
-   * the system's search as theirs, 0479), each only while the feature is on for this device (a device's feature, 0417
-   * §10); null where the device offers none or it is off. Only `searchIndex` so far.
-   */
-  devicePlatform?: (name: string, feature: string) => object | null;
   /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
   clients?: ComponentClient[];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
@@ -308,13 +261,6 @@ export interface HostOptions {
    */
   invites?: { peers?: PeerOptions };
   /**
-   * People using the app may see, make and import this computer's person's key
-   * (person.ts), whose this host's commits are (0034). A hub turns it on while it
-   * listens only on this computer (0047): on a server open to the network, its
-   * key is its owner's.
-   */
-  managePerson?: boolean;
-  /**
    * Whose this host is: their keys, kept beside their identity's file (PersonKeys, 0719), its hub's person's (0479), on a
    * device several people use each one's. Default: those of the one person this computer keeps (personFile), a host of
    * one person.
@@ -326,37 +272,13 @@ export interface HostOptions {
    */
   gitProgram?: boolean;
   /**
-   * A workspace file may be opened in this computer's own app for its kind, from the app (0301: open-files.ts). A hub
-   * turns it on while it listens only on this computer (0047), and is not a server: whoever uses it is at this computer.
-   */
-  opensFiles?: boolean;
-  /**
    * This host keeps its person's backups (0422): it copies the workspace to those their settings keep for it
    * (`yourBackups`), and they may add and remove them here. A hub turns it on while it listens only on this computer
    * (0047), and in a server device that keeps backups (0382). Everyone sees how they stand, and Sync syncs with them.
    */
   manageOnline?: boolean;
-  /**
-   * A server device's (0382): its person's backups, signed in to with tokens they give it, kept in `credentials` (a backup's
-   * alone: a server device keeps no other credential), and every fetch and push kept from this computer's own git set-up
-   * (NetworkOptions.confined): https addresses alone, to sites not on this computer's own network.
-   */
-  deviceBackups?: { credentials: string };
   /** The person's settings, where their backups are kept (0422): the hub's; none where it keeps none of theirs. */
   yourBackups?: () => BackupStore | null;
-  /**
-   * A server device's (0385, 0427 §5): the credentials its person may keep there, entered in the server device as on a computer of theirs
-   * and kept in `folder` (the server device's own, beside its backups' tokens), never with the server's own person's or another
-   * server device's: each feature's credential that says `serverDevice: true` (a tablet's pairing); with what the features keep for
-   * them (`kept`), and their parts for them while
-   * the server device runs. No reference library's key or voice's is kept there. Absent: `--no-device-credentials`.
-   */
-  deviceCredentials?: { folder: string };
-  /**
-   * A server device's (0539): what it may know of what your computers keep sealed, so Settings says what is there and that it
-   * is not here: the credentials they share, by name; none of what any holds. Absent anywhere but a server device.
-   */
-  serverDeviceSees?: () => Promise<{ credentials: string[] } | null>;
   /**
    * Watch the folder for edits made outside the app (default yes; watch.ts). Not a
    * server's (0099): nothing edits its folder, and on Linux watching takes one
@@ -373,15 +295,6 @@ export interface HostOptions {
    * Devices is the device's. Else this workspace's alone.
    */
   renameDevice?: (name: string) => Promise<unknown>;
-  /** Your settings' store, for the credentials you share among your computers (0206): null where this host does not keep it. */
-  youCredentials?: () => import('./shared-credentials.js').CredentialStore | null;
-  /** The key to seal them with now (0660: SettingsKeys.sealKeyNow), or null while this computer waits for it. */
-  youSealKey?: () => Promise<Buffer | null>;
-  /**
-   * Your settings as the hub keeps them (0205), for a feature's part for you to read its own (`PersonContext.settings`,
-   * 0417 §4): null where it keeps none. Told as they change through `yourSettingsChanged`.
-   */
-  yourSettings?: () => Promise<{ features?: { [id: string]: unknown }; personFeatures?: Record<string, boolean>; personFeaturesIn?: Record<string, Record<string, boolean>> } | null>;
   /** What your settings held back of what they commit by themselves (0745: YouKeeper.held), for Settings to say. */
   settingsHeld?: () => Held[];
   timings?: Partial<HostTimings>;
@@ -391,7 +304,7 @@ export interface HostOptions {
 
 export const DEFAULT_TIMINGS: HostTimings = { flushMs: 2000, outsideCommitMs: 2000, idleCommitMs: 30_000, maxCommitMs: 300_000, dropMs: 15 * 60_000, rejoinMs: 5000, onlineMs: 5_000, onlineSyncMs: 5 * 60_000, gitPollMs: 1000 };
 
-export class Host {
+export class Host implements HostPorts {
   /** The document types this host has, every one on (0201). */
   readonly registry = new TypeRegistry();
   /** Every document type this host has. */
@@ -2351,19 +2264,4 @@ export class Host {
 
 export type { TreeEntry };
 export { blobId, describeOutcome, isHiddenPath, NotBrought, pausedBecause, WaitingForPolicy, type GitState };
-
-/** A room as other devices know it. */
-export interface RoomView {
-  /** Its name here (for the relay). */
-  name: string;
-  /** Branch, path and type version: the same on every device. */
-  key: string;
-  /** The session it is in (0077); null: none. */
-  session: string | null;
-  path: string;
-  branch: string;
-  /** Whether this device leads its session (or it is in none). */
-  leading: boolean;
-  /** The newest commit whose text it holds. */
-  base: string | null;
-}
+export type { HostTimings, RoomView };

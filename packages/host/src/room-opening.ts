@@ -9,7 +9,7 @@ import { HttpError } from './errors.js';
 import { spelledOnDisk } from './files.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import type { RoomCache } from './room-cache.js';
 import { newRecord, recordKey, stopTimers, type PreparedRecord, type RoomRecord, type RoomTable } from './room-records.js';
 
@@ -26,7 +26,7 @@ export interface RoomOpeningPort {
 
 /** Rooms opened. */
 export class RoomOpening {
-  constructor(private readonly host: Pick<Host, 'relPath' | 'dir' | 'readGitState' | 'branchName' | 'resolvePath' | 'readPathText' | 'serial' | 'typeFor' | 'git' | 'features' | 'spaces' | 'workspace'>, private readonly port: RoomOpeningPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'relPath' | 'dir' | 'readGitState' | 'branchName' | 'resolvePath' | 'readPathText' | 'serial' | 'typeFor' | 'git' | 'features' | 'spaces' | 'workspace'>, private readonly port: RoomOpeningPort) {}
 
   /** Rooms being opened apart from the queue, by path: two asking at once share one. */
   private readonly opening = new Map<string, Promise<RoomRecord>>();

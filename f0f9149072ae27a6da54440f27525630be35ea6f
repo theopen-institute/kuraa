@@ -1,0 +1,38 @@
+Kuraa-Release: v0.32.0
+
+## Update every device
+
+**Devices on 0.31 and devices on this version don't see each other's typing.** Each edit is now signed by the device it was made on (0807), so a writer can no longer pass edits on under someone else's name. Edits still meet through git once each side has saved. Update every device to keep working together live.
+
+**Devices on 0.31 still sync with this version.** A device on 0.31 can't open files sealed with this version's quantum-safe keys (0802). It waits for them, says that a newer Kuraa is out, and syncs the rest as before.
+
+Servers update themselves within hours.
+
+## New
+
+- **Your recovery key brings everything back on a new computer** (0806, 0828, 0830). On the welcome page, *I have my recovery key* finds your servers, recovers your identity, and copies back your workspaces and your settings, credentials included. Your servers keep your settings sealed, so they can't read them. With no server of your own, ask someone in one of your workspaces for an invite link and enter it under *Where to look*. You come back as yourself, not as a new person.
+- **Deletions are never lost** (0814, 0821, 0822, 0823, 0824).
+  - If more than ten files are deleted outside Kuraa at once, Kuraa asks before deleting them for anyone else: *Delete for everyone* or *Put them back*.
+  - Files that another device deletes go to the Trash, or Kuraa keeps them for 30 days. When many are deleted at once, Kuraa tells you once and offers *Put them back for everyone*.
+  - Unsaved edits to a file that was renamed or deleted elsewhere are written beside it, as `name.unsaved.md`.
+  - If a workspace folder is moved away, saving pauses instead of deleting anything.
+- **Edits are written to the disk as they come** (0809, 0818). A crash or power cut loses at most the last tenth of a second of typing. Every file Kuraa writes is written whole.
+- **Each device checks its history** (0826) every day, and fully once a week. A missing or damaged file is fetched again from a device that keeps a whole copy.
+- **The desktop app restarts its host** if it stops unexpectedly (0827). If it fails three times in ten minutes, the app tells you, as before.
+- **Moves made in Finder or File Explorer are moves** (0800). A document's comments, codings and pictures go with it, and links to it follow.
+- **Codes come with a moved document** (0798). Codings moved to another workspace bring their codes, and you choose in *Codes* whether to keep, merge or delete them.
+- **A workspace from its server** (0789). When none of your computers that hold a workspace is on, a new device copies it from the workspace's server, then from its backup.
+- **Kuraa Serif** (0820), a theme of Kuraa's own, set in Literata.
+- **Read aloud on an iPhone** (0811, 0812). Cloud voices and Kokoro run on the phone itself and keep reading with the screen locked.
+
+## Changed
+
+- **Right-click for what to do with selected text** (0791, 0794). The bar that floated by a selection is gone. A right-click gives spelling, Cut, Copy and Paste, and what components offer (Comment, Code, Read from here). The same applies in PDFs, books and Office documents. A ＋ in the margin adds a comment.
+- **Export is a dialog** (0816), for a document and for a book. Use *Render* to update it.
+- **The read-aloud player** (0810) has one row of controls on every device. The voice list opens under the voice's button. Read aloud's highlighting no longer shifts the text's line breaks (0790).
+- **Settings shows the version of Kuraa running**, at the foot of its list.
+- **Each command appears once in the palette** (0796).
+- **Code that can't run no longer keeps a workspace closed** (0797). If Podman is off while R is on, for example, code stays off and the log says why.
+- **Past versions fetched when opened** (0799) are off unless you choose them, and marked experimental.
+- **On a server, a passkey added by an emailed code waits three days** (0805) before it opens anything. The account is told and can stop it.
+- **Security**. An architecture review (0792) audited identity, sealing, git, accounts and the page. Every hole it found is closed (0801–0807): a stolen device can't undo its removal, each server device runs in a process of its own, and the desktop app's pages are locked down. libgit2 is updated to 1.9.7 for its security fixes (0825).

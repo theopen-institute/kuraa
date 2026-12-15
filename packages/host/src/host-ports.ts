@@ -269,7 +269,7 @@ export interface HostFiles {
   createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   placeNew(paths: readonly string[]): Promise<void>;
   madeFromZip(made: MadeFrom, name: string): Promise<Buffer>;
-  makeFiles<T>(files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T>;
+  makeFiles<T>(turn: Turn, files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T>;
   readonly deleted: DeletedFiles;
   readonly workspaceFiles: WorkspaceFiles;
   readonly workspaceIndex: WorkspaceIndex;

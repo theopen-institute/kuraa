@@ -144,10 +144,10 @@ export class FileEdits {
     if (text === null) return false;
     // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
     const space = this.host.peers ? await this.host.peers.spaceForNew(rel) : null;
-    await this.host.serial(async () => {
+    await this.host.serial(async (turn) => {
       await this.host.requireWritable();
       if (existsSync(abs)) throw new HttpError(409, `${rel} was made meanwhile: try again`);
-      await this.host.makeFiles([{ path: rel, abs, data: text }], () => (space ? this.host.commitIntoSpace(space, [rel], o.message, coAuthors) : this.host.commitPaths([rel], o.message, coAuthors)));
+      await this.host.makeFiles(turn, [{ path: rel, abs, data: text }], () => (space ? this.host.commitIntoSpace(space, [rel], o.message, coAuthors) : this.host.commitPaths([rel], o.message, coAuthors)));
     });
     // At the top of an arranged folder (0306).
     await this.host.placeNew([rel]);

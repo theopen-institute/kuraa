@@ -105,3 +105,7 @@ es-git.patch changed, so the pinned libgit2 is no longer this checkout's: CI bui
 release waits for that pin (0408). Until then the host keeps working with the old pinned build where it meets one:
 housekeeping writes its pack whole and takes it in, as before, a pack given up is not let go of early, and libgit2
 waits on servers as before (each marked `TRANSITION(0804, until 0.33)`).
+
+*Done 2026-12-15: es-git-326e273-kuraa.6 published and pinned for all six platforms, with 0809's `enableFsync`. Its
+first run failed on Windows only, by this record's own lock check: there libgit2-sys is patched from a folder, which
+cargo writes into the lock with no source or checksum, and the check now leaves those two lines of that crate out.*

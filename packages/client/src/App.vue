@@ -1391,9 +1391,7 @@ shellState.give({ select });
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
 useBrowserTrail({
-  layout,
-  workspace: () => (ready.value ? panesOf.value : null),
-  canSwitch: (id) => !!hub.value?.some((w) => w.id === id && !w.error),
+  panesOf: () => panesOf.value,
   switchTo: (id) => void switchWorkspace(id),
   stillThere,
 });

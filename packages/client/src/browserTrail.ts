@@ -3,8 +3,9 @@
 // in a tab, another workspace), the browser is given a step, its place kept in the step's state; Back and Forward
 // show that place again (layout.showPlace). The address does not change: what is open stays out of it, and out of
 // what the browser syncs of it.
-import { onBeforeUnmount, onMounted, watch, type ShallowRef } from 'vue';
+import { onBeforeUnmount, onMounted, watch } from 'vue';
 import * as L from './layout.js';
+import { useShellState } from './shellState.js';
 
 /** A step in the browser's history: where it is in this window's, and the place seen there. */
 interface Step {
@@ -14,12 +15,10 @@ interface Step {
 }
 const KEY = 'kuraaTrail';
 
+/** The window's shared state (0635) gives the rest: the panes, the hub's workspaces, whether one is open. */
 export interface BrowserTrailContext {
-  layout: ShallowRef<L.Layout>;
-  /** The workspace whose panes these are, once they are read for it (tabPlaces' `panesOf`); null while none is open. */
-  workspace: () => string | null;
-  /** Whether a step in another workspace can be gone back to: one of the host's, that opens. */
-  canSwitch: (workspace: string) => boolean;
+  /** The workspace whose panes these are, once they are read for it (tabPlaces' `panesOf`). */
+  panesOf: () => string | null;
   switchTo: (workspace: string) => void;
   /** Whether what a step showed is still there (paneCommands' stillThere): a step to what is gone is passed over. */
   stillThere: (t: L.TabTarget) => boolean;
@@ -58,7 +57,11 @@ function byThePerson(): boolean {
 }
 
 export function useBrowserTrail(ctx: BrowserTrailContext) {
-  const { layout } = ctx;
+  const { layout, hub, ready } = useShellState();
+  /** The workspace whose panes these are; null while none is open. */
+  const workspace = () => (ready.value ? ctx.panesOf() : null);
+  /** Whether a step in another workspace can be gone back to: one of the host's, that opens. */
+  const canSwitch = (id: string) => !!hub.value?.some((w) => w.id === id && !w.error);
   /** The step the browser is at, as this page knows it; null until a workspace's panes are first seen. */
   let at: Step | null = null;
   /** A step being shown again: the change it makes is no new step. */
@@ -97,8 +100,8 @@ export function useBrowserTrail(ctx: BrowserTrailContext) {
       at = at ? { ...at, n: step.n } : step;
       history.go(dir);
     };
-    if (step.workspace !== ctx.workspace()) {
-      if (ctx.canSwitch(step.workspace)) switchFor(step);
+    if (step.workspace !== workspace()) {
+      if (canSwitch(step.workspace)) switchFor(step);
       else passOver();
       return;
     }
@@ -114,7 +117,7 @@ export function useBrowserTrail(ctx: BrowserTrailContext) {
   onMounted(() => window.addEventListener('popstate', onPop));
   onBeforeUnmount(() => window.removeEventListener('popstate', onPop));
 
-  watch(() => [layout.value, ctx.workspace()] as const, ([l, workspace], before) => {
+  watch(() => [layout.value, workspace()] as const, ([l, workspace], before) => {
     const wasRestoring = restoring;
     restoring = false;
     if (workspace === null) return;
@@ -133,7 +136,7 @@ export function useBrowserTrail(ctx: BrowserTrailContext) {
       if (kept && kept.workspace === workspace) {
         at = kept;
         if (!place || !samePlace(place, kept.place)) show(kept);
-      } else if (kept && ctx.canSwitch(kept.workspace)) switchFor(kept);
+      } else if (kept && canSwitch(kept.workspace)) switchFor(kept);
       else if (place) write({ n: kept?.n ?? 0, workspace, place }, false);
       return;
     }

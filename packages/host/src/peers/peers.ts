@@ -34,7 +34,7 @@ import type { RenderAsk, WorkRun } from './work.js';
 import { WorkElsewhere, type OfferingDevice } from './workElsewhere.js';
 import type { WaitingRuns } from './waiting.js';
 import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
-import { paced, SAVING_BATTERY, type Paced } from '../paces.js';
+import { paced, SAVING_BATTERY, type Paced } from './base/paces.js';
 import { Bringing } from './bringing.js';
 import { Members, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
 import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';

@@ -7,7 +7,7 @@ import c from 'compact-encoding';
 import crypto from 'hypercore-crypto';
 import Protomux from 'protomux';
 import type { SwarmConnection } from 'hyperswarm';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair } from './base/keys.js';
 import { isHexKey, isSignature } from './shapes.js';
 import { signHex } from '../signer.js';
 

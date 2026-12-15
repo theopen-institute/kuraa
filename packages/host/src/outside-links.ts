@@ -14,8 +14,8 @@
 // documents linked found by the core's `linked-documents` service
 // (linked-documents.ts). This is the one list of every link, for the banner
 // above a linked document: the core's kinds and every feature's in use.
-import type { Context, Route } from './http.js';
-import { readChecked, send } from './http.js';
+import type { Context, Route } from './http-core.js';
+import { readChecked, send } from './http-core.js';
 import { body, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import type { HostPorts } from './host-ports.js';

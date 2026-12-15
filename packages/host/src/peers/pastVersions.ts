@@ -18,9 +18,9 @@
 // path, and a version is given only where a branch of that space the asking person may read (not hidden from them,
 // as packs hide) reaches the commit, and the commit's tree has that version at that path.
 import type { Duplex } from 'node:stream';
-import { proofOf, WORD_BYTES } from '../letGo.js';
+import { proofOf, WORD_BYTES } from './letGo.js';
 import type { Repository } from '../repository.js';
-import { SPACES } from '../spaces.js';
+import { SPACES } from './base/spaceRefs.js';
 import { frame, isHidden, Reader } from './packs.js';
 
 export const VERSIONS_SERVICE = 'kuraa-past-versions';

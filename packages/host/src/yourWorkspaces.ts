@@ -20,7 +20,7 @@
 //   that was this computer, before the workspace was taken off it some other way, is not offered here.
 // - A server device of yours on a server (0467) cannot open them: asked from your browser, signed by your present key there,
 //   a computer of yours answers it with the names (forServerDevice), or one workspace's entry (entryForServerDevice), and nothing else.
-import type { DeviceSource } from './hub.js';
+import type { DeviceSource } from './hub-types.js';
 import type { Person, PersonKeys } from './peers/person.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { holderSetting, workspaceSetting, type StoredBackup, type StoredWorkspace } from './you.js';

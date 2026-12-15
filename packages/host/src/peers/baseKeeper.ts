@@ -6,8 +6,8 @@
 // One program at a time opens a base (RocksDB's lock): the host's node, never the command line.
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { hashing, randomBytes } from '../crypto.js';
-import { serialQueue } from '../serial.js';
+import { hashing, randomBytes } from './base/crypto.js';
+import { serialQueue } from './base/serial.js';
 import type { Identity } from './identity.js';
 import type { PeerLink } from './link.js';
 import { PolicyBase, baseDir, type BaseEntry } from './policyBase.js';
@@ -16,7 +16,7 @@ import { recordKey, type MemberRecord } from './records.js';
 import { latestBy } from './recordIndex.js';
 import type { BaseOrder } from './recordStore.js';
 import { recordsKey } from './who.js';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair } from './base/keys.js';
 
 /** How long closing waits for the base before going on (ms). */
 const CLOSE_MS = 5000;

@@ -22,6 +22,24 @@ const SECRET_KEY_USE = [
   ...['crypto', 'hcrypto', 'hypercoreCrypto', 'p256', 'ed25519'].map((object) => ({ object, property: 'sign' })),
   ...['crypto_sign', 'crypto_sign_detached', 'crypto_box_seal_open', 'crypto_box_open', 'crypto_box_open_easy', ...['', '_detached'].flatMap((d) => [`crypto_aead_xchacha20poly1305_ietf_encrypt${d}`, `crypto_aead_xchacha20poly1305_ietf_decrypt${d}`])].map((property) => ({ object: 'sodium', property })),
 ].map((r) => ({ ...r, message: 'A secret key signs, or opens what was sealed to it, only in the signer (signer.ts asks it: sign, openSealed, sealBlock …; decision 0743), which reads what it signs.' }));
+// The sync core's boundary (0792 R2): of the host, the peer layer takes what it is given (SyncHost, RoomsHost, its
+// leaf peers/base) and, until each is given through SyncHost or moved into peers, these modules alone; no other.
+const PEERS_TAKE_STILL = [
+  // The signer, the host's (0743): signing, opening, and the keys it holds.
+  'signer', 'signerCore', 'signerActs', 'signing', 'xeddsa', 'boxKey', 'storedKeys',
+  // The rest, each to be given or moved.
+  'repository', 'selfWrites', 'merging', 'repositoryAt', 'syncGit', 'json-store', 'slowSteps', 'pack-index', 'run-messages', 'cli-help', 'cli-topics', 'recovery',
+];
+// The host's modules the peer layer takes the types of alone: its ports' (SyncHost's runner, budget and spaces), and
+// those the rules below name.
+const PEERS_TYPES_OF = ['runner', 'budget', 'spaces', 'integrate', 'deviceData', 'settings', 'index'];
+const PEERS_BOUNDARY = [
+  {
+    regex: `^\\.\\./(?!(${[...PEERS_TAKE_STILL, ...PEERS_TYPES_OF].join('|')})\\.js$)`,
+    message: 'The sync core takes of the host what it is given (SyncHost, RoomsHost) and its own leaf (peers/base), not another of the host’s modules (0792 R2): ask it of SyncHost, or move what it needs into peers.',
+  },
+  { regex: `^\\.\\./(${PEERS_TYPES_OF.join('|')})\\.js$`, allowTypeImports: true, message: 'Of this module of the host the sync core takes the types alone (0601 §5, 0792 R2): what it does is asked of SyncHost.' },
+];
 // A format's package (0428: format-kit, the format contract, is no format: `@kuraa-writer/format-*` but format-kit).
 const restrictRegex = (regex, message) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex, message }] }] });
 const FORMAT_PACKAGE = '^@kuraa-writer/format-(?!kit(/|$))';
@@ -90,7 +108,7 @@ const SEALED = COMPONENTS.map(({ dir, p }) => {
 
 // What the host core may not import (its blocks below).
 // What the host asks of a runtime that one has and another may not, each through one module of its own (0221's step 4, 0321).
-const noCrypto = restrict(['node:crypto', 'crypto'], "The host's cryptography goes through its one interface, ./crypto.ts (0321): Node's on a computer, Bare's on a phone.");
+const noCrypto = restrict(['node:crypto', 'crypto'], "The host's cryptography goes through its one interface, peers/base/crypto.ts (0321): Node's on a computer, Bare's on a phone.");
 const noPrograms = restrict(['node:child_process', 'child_process'], 'The host starts programs only through ./programs.ts (0321), which says where none starts (a phone).');
 // The kernel's one entry brings all of it, file names with any-ascii and date-fns among it: the sync core takes it by
 // part (0601 §5 step 3).
@@ -365,13 +383,13 @@ export default tseslint.config(
     // give them are passed in by whoever starts it (the command line, packages/server's host-cli.ts since 0633; the
     // desktop app, the phone, the server and its server devices; tests, through packages/host/test/kuraa-host.ts: 0634).
     files: ['packages/host/src/**'],
-    ignores: ['packages/host/src/crypto.ts', 'packages/host/src/programs.ts'],
+    ignores: ['packages/host/src/peers/base/crypto.ts', 'packages/host/src/programs.ts'],
     rules: merge(...hostCore, noCrypto, noPrograms),
   },
   {
     // Its interfaces to what a runtime may have or lack (0321): the one module of the host's that asks a runtime's
     // crypto itself, and the one that starts programs.
-    files: ['packages/host/src/crypto.ts'],
+    files: ['packages/host/src/peers/base/crypto.ts'],
     rules: merge(...hostCore, noPrograms),
   },
   {
@@ -384,7 +402,7 @@ export default tseslint.config(
     // Live editing across devices (rooms.ts) is the host's, given to the peer layer (PeerRooms), which takes of it, and
     // of the session server, types alone.
     files: ['packages/host/src/peers/**'],
-    ignores: ['packages/host/src/peers/rooms.ts'],
+    ignores: ['packages/host/src/peers/rooms.ts', 'packages/host/src/peers/base/**'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { paths: [
         { name: '../host.js', message: 'The peer layer is given a host as SyncHost (sync-host.ts, 0601 §5 step 6), what it asks of one, and takes nothing of host.ts, not even its type: a value where it is made (merging.ts), what it asks of the host in SyncHost.' },
@@ -401,6 +419,17 @@ export default tseslint.config(
         { name: '../index.js', allowTypeImports: true, message: 'The host’s entry brings all of it: the peer layer takes what it needs from the module that has it (0601 §5).' },
       ], patterns: [
         { group: ['@kuraa-writer/host-kit/*'], allowTypeImports: true, message: 'The host kit is the components’ (their host parts): the peer layer takes its types alone (0601 §5 step 5).' },
+        ...PEERS_BOUNDARY,
+      ] }],
+    },
+  },
+  {
+    // The sync core's leaf (0792 R2): what the host and the peer layer share (crypto, keys, files, one step at a time,
+    // a space's refs), taking nothing of either but the shapes of what is read (shapes.ts), so both may take it.
+    files: ['packages/host/src/peers/base/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [
+        { regex: '^\\.\\./(?!shapes\\.js$)', message: 'peers/base is the sync core’s leaf (0792 R2): it takes nothing of the host or of the rest of the peer layer (shapes.ts aside), so that both may take it.' },
       ] }],
     },
   },
@@ -434,7 +463,7 @@ export default tseslint.config(
   {
     files: ['packages/host/src/peers/rooms.ts'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { paths: [{ name: '../host.js', allowTypeImports: true, message: 'The peer layer takes the host’s type alone (0601).' }] }],
+      '@typescript-eslint/no-restricted-imports': ['error', { paths: [{ name: '../host.js', message: 'Live editing across devices is given what it asks of the host as RoomsHost (0792 R2), and takes nothing of host.ts, not even its type.' }], patterns: PEERS_BOUNDARY }],
     },
   },
   {

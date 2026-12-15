@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import Hyperswarm from '../../host/node_modules/hyperswarm/index.js';
 import { watch } from '../../host/node_modules/chokidar/index.js';
 import { libgit } from '@kuraa-writer/git-native';
-import { PolicyBase, oddIndexers, type MembersRule } from '../../host/src/peers/policyBase.js';
+import { PolicyBase, oddIndexers, type MembersRule } from '@kuraa-writer/host/sync/policy-base';
 
 const began = Date.now();
 const DIR = process.env.KURAA_PROBE_DIR!;

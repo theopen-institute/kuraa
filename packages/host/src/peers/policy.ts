@@ -89,7 +89,7 @@
 // Groups: `workspace` (everyone in it), and any an admin of the workspace makes
 // by putting someone in it. A group may hold people (identity IDs) and, as
 // members, other groups (`group:<name>`).
-import { hashing } from '../crypto.js';
+import { hashing } from './base/crypto.js';
 import { documentOfFiles, filesFolderOf, ownerOf } from '@kuraa-writer/kernel/references';
 import { noCuts, type Cuts } from './cuts.js';
 

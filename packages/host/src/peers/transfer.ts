@@ -7,13 +7,13 @@ import { statfs } from 'node:fs/promises';
 import type { Duplex } from 'node:stream';
 import type { Repository } from '../repository.js';
 import { fetchPack, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
-import { SPACES } from '../spaces.js';
+import { SPACES } from './base/spaceRefs.js';
 import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { dataRefspec } from './data.js';
 import { askVersions, MAX_ASKED, MAX_PROVED_BLOCKS, serveVersions, VERSIONS_SERVICE, VERSIONS_VERSION, type BlocksAsked, type VersionAnswer, type VersionAsked, type VersionsKind } from './pastVersions.js';
 import { blocksOf, type SealedPlace } from './sealedPacks.js';
-import { LARGE_FILE_BYTES, letGoFile, type LetGoItem, type WholeCopies } from '../letGo.js';
+import { LARGE_FILE_BYTES, letGoFile, type LetGoItem, type WholeCopies } from './letGo.js';
 import { existsSync } from 'node:fs';
 
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */

@@ -173,7 +173,12 @@ export class Saving {
     }
     rec.flushedSv = sv;
     if (!rec.session) rec.state = null;
-    await this.port.roomCache().removeUnsaved(rec.key);
+    // The file holds the room as it was read; what came since (it is dirty again) kept from here, on what was written (0809).
+    const again = rec.dirty && rec.session ? {
+      head: { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit },
+      state: () => this.port.relay().diff(rec.room, new Uint8Array()),
+    } : undefined;
+    await this.port.roomCache().removeUnsaved(rec.key, again);
   }
 
   async commitRoom(rec: RoomRecord, message?: string): Promise<string | null> {

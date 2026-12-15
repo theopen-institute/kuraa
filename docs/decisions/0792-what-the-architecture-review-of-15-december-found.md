@@ -120,16 +120,42 @@ pure moves and narrowed types, behaviour unchanged.
   A leaf inside peers for `SPACES`, `keyStorePlace`, `personFile` and the crypto and signer helpers it uses;
   `hasGitProgram`, `gitPath` and past versions (`letGo.ts`'s process-wide Maps) given through SyncHost; `rooms.ts`
   given a `RoomsHost` port, not `Host`; `host-bare`'s deep imports of `host/src` gone; a lint rule that keeps peers to
-  its boundary.
+  its boundary. *Done in part (core-boundary): rooms.ts given `RoomsHost` (from the host's desk; thirteen room
+  delegations off Host; the host's type cycle 75 files to 24); the sync core's leaf `peers/base` (crypto, serial,
+  paces, errors, files, newerData, keys, a space's refs), the host taking them through its old modules, which re-export
+  them; `letGo.ts` moved into peers whole, its registries with it; `offersHere` the core's; host-bare's probes through
+  the host package's `sync/*` exports; a lint rule allowing peers only what it still takes (eslint.config.js,
+  `PEERS_TAKE_STILL`). Peers files importing the host's modules: 74 of 100 before, 51 of 110 after (with a run-time
+  import, 60 before, 30 after; 133 run-time imports to 54). `hasGitProgram` and `gitPath` were gone already. Left:
+  the signer (signer, signing, boxKey, storedKeys, credentials: the host's, 0743) to be given through SyncHost;
+  join.ts's `syncGitOf` and `repositoryAt`, cli.ts (the command line's help, `recoverIdentity`), workElsewhere.ts's
+  `runsMessage`, merging, selfWrites; the past versions' registries kept per process in the core rather than given;
+  the host's modules still importing the leaf through their old places (a sweep, once other branches have merged).*
 - **R3. person.ts's process-wide state.** 61 exports, 42 importers; `several`, `underApp`, `development`,
   `peopleHere`, `heldHere` at module level, and the run-time cycle credentials/storedKeys/boxKey ↔ person. A
   `PersonStore` owned per hub.
 - **R4. http.ts: the framework apart from the routes.** An `http-core.ts` (`send`, `readChecked`, `requestUrl`,
   `tokenOf`, Context, Route), breaking the 14-file run-time cycle; pairing's Maps (`askings`, `offers`) in an object
-  the hub owns.
+  the hub owns. *Done (http-core): `http-core.ts`, the framework (answers, bodies, tokens, the route table's types and
+  lookup), which imports no route; the page's files served by a `StaticFiles` each server keeps (`static-files.ts`);
+  pairing's offers and waiting requests in `Pairings`, kept by who acts for the person (PersonScope: the hub's, or a host
+  on its own); your identity's routes, its acts and pairing's in `person-routes.ts`, `person-acts.ts` and
+  `pairing-routes.ts`; `YouSource` in a leaf; http.ts and the route modules on the host's ports (HostServed for what
+  http.ts's own routes alone reach), and R1's leftover cycle through host-ports and features broken by a leaf of types
+  (`given-here.ts`). The run-time cycle: 14 files before, none with http.ts now (left: the hub's 4, R5; person.ts's 7,
+  R3). Left in http.ts: the workspace's, runs', files', history's, backups', devices', features' and formats' routes,
+  the request handler and git's backend (1,290 lines from 2,096), each family a clean move when wanted.*
 - **R5. The Hub class by what it does.** `hub.ts:533`: 2,555 lines, 204 members, 69 imports. A registry (open, list,
   add, found), joining and copying, servers and giving, device settings and components; the hub-*.ts files given ports
-  in place of HubOptions and KeptHost.
+  in place of HubOptions and KeptHost. *Done (hub-split): hub.ts from 3,168 lines to 1,815, by what it does, each part
+  an object the hub owns on a port of its own: joining and copying (`hub-joins.ts`), your servers and what is given
+  them (`hub-servers.ts`), the workspaces' folders and histories (`hub-folders.ts`), what the workspaces here say of
+  themselves (`hub-nodes.ts`) and Preferences (`hub-settings.ts`); the registry (open, list, add, remove, delete) is
+  the hub's. Starting a host and joining in `host-start.ts`, the hub's shapes and options in a leaf of types
+  (`hub-types.ts`), each hub-*.ts module taking the options it reads (`Pick<HubOptions, …>`), and the hub's routes on a
+  port (`HubServed`): the run-time cycle hub, index, youStore, deviceEntry (4 files) and the hub's type cycle (13) are
+  gone. Left in hub.ts: start() with your settings' keeping (YouKeeper, SettingsKeys, YourWorkspaces, YourServers), the
+  registry, removing and deleting, suspend and resume, and close.*
 - **R6. PeerNode in three.** `node.ts:227`, constructor 406 lines, 50 imports: transport, membership and policy,
   history.
 - **R7. The kits before third parties.** A file per point in host-kit, page-kit, platform-kit; one `PointVersion` (copied
@@ -145,4 +171,9 @@ pure moves and narrowed types, behaviour unchanged.
   the formats' `@kuraa-writer/editor` gone. `packages/editor-kit` is in no commit: only the main checkout's untracked
   `node_modules` is left there.*
 - **R8. The page's three hubs.** `HubApi` (89 members, 28 importers, in a 7-file cycle) by area; `useFeatureHost`, one
-  556-line function, by what it hosts; App.vue (99 imports) as ShellState takes over.
+  556-line function, by what it hosts; App.vue (99 imports) as ShellState takes over. *Done in part (client-split):
+  the 7-file type cycle broken (the pairing types and a kept drawing in apiTypes.ts); HubApi its workspaces and five
+  areas (`hub.servers`, `peopleHere`, `thisDevice`, `yourSettings`, `hostSettings`: hubServers.ts and the others), 89
+  members to 23; useFeatureHost's core services (featureCoreHost.ts) and navigation (featureNavigation.ts) out;
+  App.vue's connection-lost banner and host looks as composables taking ShellState. Left: useFeatureHost's search,
+  slots and tabs; more of App.vue, a few composables at a time as chats edit it (0635's list).*

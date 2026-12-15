@@ -1,6 +1,5 @@
 // The host: relay, bridge, committer and git peer for one workspace.
-import type { Held } from './selfWrites.js';
-import type { ComponentClient, ComponentInfo, HostLanguage, HostStyle, HostTheme } from './component-packages.js';
+import type { ComponentInfo } from './component-packages.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
@@ -19,7 +18,7 @@ import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
 import { BACKUP_TOKENS, featureCredential, onCredentialChanged, onFeatureCredentialChanged, siteSignIn } from './credentialed.js';
-import type { OtherWorkspacesHere } from './other-styles.js';
+import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
@@ -48,7 +47,8 @@ import { WorkspaceIndex } from './workspace-index.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { runProviders, type RunProviders } from './run-providers.js';
-import { createRequestHandler, sameToken, send } from './http.js';
+import { createRequestHandler, type HostServed } from './http.js';
+import { sameToken, send } from './http-core.js';
 import { hostScope, type PersonScope } from './person-scope.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { describeOutcome, mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
@@ -56,7 +56,7 @@ import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { oneLine } from './messages.js';
 import { holdFolder } from './processLock.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
-import type { Rooms } from './peers/rooms.js';
+import type { Rooms, RoomsHost } from './peers/rooms.js';
 import type { GateResult } from './peers/gate.js';
 import { Spaces } from './spaces.js';
 import type { MadeFrom } from './madefrom.js';
@@ -166,8 +166,6 @@ export interface HostOptions extends PortOptions {
    * workspace, whose listeners decide what becomes a notification. Default: none told.
    */
   notice?: (event: HostNoticeEvent) => void;
-  /** Directory of a built web client to serve at `/`. */
-  staticDir?: string;
   identity?: { name: string; email: string };
   /**
    * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF), every one of
@@ -214,28 +212,10 @@ export interface HostOptions extends PortOptions {
    * the translations that serve them (the kits' tables, `CORE_POINTS`, where unsaid). A test gives a point of its own.
    */
   points?: PointsServed;
-  /**
-   * Themes (0196, step 4): the page's colours and fonts, from components the owner named, checked
-   * (themeProblem). Offered to everyone using the host, each choosing their own in Settings › You.
-   */
-  themes?: HostTheme[];
-  /**
-   * Styles (0212, step 4): CSS from components the owner named, full access, as code is. Offered to everyone using
-   * the host, shown only to those who choose one in Settings › You.
-   */
-  styles?: HostStyle[];
-  /**
-   * Language packs (0269): Kuraa's own English, passed by whoever starts the host (@kuraa-writer/language-en), then those of
-   * components the owner named, checked (languagePackProblem). Offered to everyone using the host, each choosing their
-   * language in Settings › You.
-   */
-  languages?: HostLanguage[];
   /** Export styles the components named bring (0471, step 4), offered to host parts (WorkspaceContext.exportStyles). */
   exportStyles?: BroughtExportStyle[];
   /** The export styles of the person's other workspaces on this computer (0471, step 4): a hub's own gives them, a server's none. */
   otherStyles?: OtherWorkspacesHere;
-  /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
-  clients?: ComponentClient[];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
   components?: ComponentInfo[];
   /** If the folder is not a git repository, make it one (committing what is in it) instead of failing. */
@@ -270,13 +250,6 @@ export interface HostOptions extends PortOptions {
    * your settings' store. Absent: this host alone, in its own workspace (hostScope).
    */
   person?: PersonScope;
-  /**
-   * Rename this device in every workspace of its hub (0332), where a hub keeps its name: a rename in one workspace's
-   * Devices is the device's. Else this workspace's alone.
-   */
-  renameDevice?: (name: string) => Promise<unknown>;
-  /** What your settings held back of what they commit by themselves (0745: YouKeeper.held), for Settings to say. */
-  settingsHeld?: () => Held[];
   timings?: Partial<HostTimings>;
   log?: (msg: string) => void;
 }
@@ -284,7 +257,7 @@ export interface HostOptions extends PortOptions {
 
 export const DEFAULT_TIMINGS: HostTimings = { flushMs: 2000, outsideCommitMs: 2000, idleCommitMs: 30_000, maxCommitMs: 300_000, dropMs: 15 * 60_000, rejoinMs: 5000, onlineMs: 5_000, onlineSyncMs: 5 * 60_000, gitPollMs: 1000 };
 
-export class Host implements HostPorts {
+export class Host implements HostPorts, HostServed {
   /** The document types this host has, every one on (0201). */
   readonly registry = new TypeRegistry();
   /** Every document type this host has. */
@@ -840,6 +813,14 @@ export class Host implements HostPorts {
     }, { host: this.options.host ?? '127.0.0.1', port: this.options.port ?? 0 });
     // A hub's workspace listens on no port: the hub hands it what is asked of it (answer, take; 0497).
     if (this.options.listens !== false) this.address = await this.relay.listen();
+    // Each edit a room this device writes takes in, on the disk as it comes until the file holds it (0809): begun by an
+    // edit (a person's, or another device's), never by the host's own seeding; then every update, the host's too.
+    this.relay.onUpdate((room, update, source) => {
+      const rec = this.desk.records.named(room);
+      if (!rec || !leads(rec) || this.closed) return;
+      const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit };
+      this.desk.roomCache.journal.took(head, update, () => this.relay.diff(room, new Uint8Array()), source.from !== 'host');
+    });
     // What this host's person does in rooms (0082): their own clients' changes, their devices' edits, and their seeding, never a sync's.
     this.relay.onFeatureChange((room, id, person, keys, source) => {
       const rec = this.desk.records.named(room);
@@ -975,6 +956,8 @@ export class Host implements HostPorts {
       }
     }).catch(() => undefined);
     await parts.time('its pages', this.relay.close());
+    // Every edit taken in, on the disk (0809).
+    await this.desk.roomCache.journal.close();
     for (const rec of this.desk.records.values()) clearTimers(rec);
     forgetLinkedDocuments(this.workspaceFiles);
     this.git.close();
@@ -1443,7 +1426,7 @@ export class Host implements HostPorts {
       const [{ Peers }, { Rooms }] = await Promise.all([import('./peers/peers.js'), import('./peers/rooms.js')]);
       let rooms: Rooms | null = null;
       const peers = new Peers(this, options, join(await this.git.gitDir(), 'kuraa'), {
-        rooms: (node) => (rooms = new Rooms(this, node)),
+        rooms: (node) => (rooms = new Rooms(this.roomsHost(), node)),
         data: (channel) => {
           const data = new DeviceData({ git: this.git, ...channel }, () => this.shelves.detach());
           this.shelves.attach(data);
@@ -1712,6 +1695,39 @@ export class Host implements HostPorts {
     return this.relay;
   }
 
+  /** What live editing across devices is given of this host (peers/rooms.ts' RoomsHost): the desk's rooms as other devices see them, and what it reads beside them. */
+  private roomsHost(): RoomsHost {
+    const s = this.desk.sessions;
+    const relay = (): Relay => this.relay;
+    return {
+      get sessionRelay() {
+        return relay();
+      },
+      git: this.git,
+      features: this.features,
+      timings: this.timings,
+      log: (msg) => this.log(msg),
+      spaceOf: (path) => this.spaceOf(path),
+      textAt: (rev, path) => this.textAt(rev, path),
+      roomView: (name) => s.roomView(name),
+      liveRooms: () => s.liveRooms(),
+      liveRoom: (key) => s.liveRoom(key),
+      roomText: (name) => s.roomText(name),
+      roomContributors: (name) => s.roomContributors(name),
+      addContributors: (name, users) => s.addContributors(name, users),
+      roomHolds: (name, commit, at) => s.roomHolds(name, commit, at ?? null),
+      roomVector: (name) => s.roomVector(name),
+      committedSvOf: (name, commit) => s.committedSvOf(name, commit),
+      cannotSave: (name) => s.cannotSave(name),
+      setSession: (name, session) => s.setSession(name, session),
+      leadingChanged: (name, may) => s.leadingChanged(name, may),
+      committedOf: (name) => s.committedOf(name),
+      namedVersion: (name, message) => s.namedVersion(name, message),
+      settleRoom: (name) => s.settleRoom(name),
+      switchRoom: (name, session, state, base, ready) => s.switchRoom(name, session, state, base, ready),
+    };
+  }
+
   /** A room as other devices know it, by its name here (room-sessions.ts). */
   roomView(name: string): RoomView | undefined {
     return this.desk.sessions.roomView(name);
@@ -1722,79 +1738,14 @@ export class Host implements HostPorts {
     return this.desk.sessions.liveRooms();
   }
 
-  /** The room in a session, open here, with this key among devices, if any. */
-  liveRoom(key: string): RoomView | undefined {
-    return this.desk.sessions.liveRoom(key);
-  }
-
   /** A room's text as it is now. */
   roomText(name: string): string | undefined {
     return this.desk.sessions.roomText(name);
   }
 
-  /** The commit a room's text was last based on (where it started, its last commit or a merge brought in). */
-  roomBase(name: string): string | null {
-    return this.desk.sessions.roomBase(name);
-  }
-
   /** Who has edited a room since its last commit. */
   roomContributors(name: string): PresenceUser[] {
     return this.desk.sessions.roomContributors(name);
-  }
-
-  /** Credit people who edited a room on another device, for the next commit. */
-  addContributors(name: string, users: PresenceUser[]): void {
-    this.desk.sessions.addContributors(name, users);
-  }
-
-  /** A commit the room holds, as the device that leads its session says (it left, or committed; `at`: its room's state vector then): the next to lead builds on it, once held here too (0246). */
-  roomHolds(name: string, commit: string, at: Uint8Array | null = null): void {
-    this.desk.sessions.roomHolds(name, commit, at);
-  }
-
-  /** A room's state vector now (null where it is not open), for what other devices are told it held a commit at (0246). */
-  roomVector(name: string): Uint8Array | null {
-    return this.desk.sessions.roomVector(name);
-  }
-
-  /** How far a room's edits went in a commit it made here (its last), for the others (0246); null if not known. */
-  committedSvOf(name: string, commit: string): Uint8Array | null {
-    return this.desk.sessions.committedSvOf(name, commit);
-  }
-
-  /** Whether this device, leading a room, cannot save it now (0246: it hands the lead on). */
-  cannotSave(name: string): Promise<boolean> {
-    return this.desk.sessions.cannotSave(name);
-  }
-
-  /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */
-  setSession(name: string, session: string): void {
-    this.desk.sessions.setSession(name, session);
-  }
-
-  /** Whether this device may lead a room's session now changed (peers/rooms.ts): the lead given up, or taken over. */
-  leadingChanged(name: string, may: boolean): void {
-    this.desk.sessions.leadingChanged(name, may);
-  }
-
-  /** The room as last committed, if nothing has been written since: the commit, and how far the room's edits went then. */
-  committedOf(name: string): Promise<{ commit: string; sv: Uint8Array } | null> {
-    return this.desk.sessions.committedOf(name);
-  }
-
-  /** A named version of a room this device leads, asked for by another device in its session. */
-  namedVersion(name: string, message: string): Promise<string | null> {
-    return this.desk.sessions.namedVersion(name, message);
-  }
-
-  /** Write and commit a room now, if this device leads it (one moving to another session: rooms.ts). */
-  settleRoom(name: string): Promise<void> {
-    return this.desk.sessions.settleRoom(name);
-  }
-
-  /** Move a room to another device's session of the file (0077), only while `ready`; else false. */
-  switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean): Promise<boolean> {
-    return this.desk.sessions.switchRoom(name, session, state, base, ready);
   }
 
   /**

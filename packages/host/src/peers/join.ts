@@ -20,12 +20,12 @@ import { decodeLink, linkSigned } from './invite.js';
 import { PeerNode } from './node.js';
 import { deviceFor, type DeviceFor } from './person.js';
 import type { PeerOptions } from './peers.js';
-import { createOnly, keyJson, type SecretPair } from '../keys.js';
+import { createOnly, keyJson, type SecretPair } from './base/keys.js';
 import { gate } from './gate.js';
 import { Identity } from './identity.js';
 import { NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
 import { syncGitOf } from '../syncGit.js';
-import { LinkRefused } from '../errors.js';
+import { LinkRefused } from './base/errors.js';
 import type { Login } from '../repository.js';
 
 /** Whom the device joining is for (DeviceFor): their keys, and what is given in place of reading them (a test's, a server device's). */

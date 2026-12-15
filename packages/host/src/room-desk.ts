@@ -47,7 +47,7 @@ export class RoomDesk {
   readonly closing: RoomClosing;
 
   constructor(host: DeskHost, port: RoomDeskPort) {
-    this.roomCache = new RoomCache(() => port.cacheDir());
+    this.roomCache = new RoomCache(() => port.cacheDir(), (m) => host.log(m));
     this.sessions = new RoomSessions(host, {
       rooms: () => this.records,
       relay: () => port.relay(),

@@ -3,10 +3,10 @@
 // the one link they have (also). End to end, the two run Noise inside: the device in between reads nothing. Part of
 // a workspace's node (node.ts), which it reaches through TunnelsContext; this computer's nodes find each other's
 // tunnels here.
-import { keyedHashing } from '../crypto.js';
+import { keyedHashing } from './base/crypto.js';
 import { pipeline, type Duplex } from 'node:stream';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
-import type { SecretPair } from '../keys.js';
+import type { SecretPair } from './base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Identity } from './identity.js';
 import type { PeerLink, TunnelAsk } from './link.js';

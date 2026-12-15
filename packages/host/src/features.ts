@@ -31,7 +31,7 @@ import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCU
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { creditFor } from './committer.js';
-import type { OtherWorkspacesHere } from './other-styles.js';
+import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { CORE_POINTS, manifestSchema, scopeProblem, serves } from './manifest-schema.js';
 import { stable } from './featureFiles.js';

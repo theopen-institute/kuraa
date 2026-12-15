@@ -12,10 +12,10 @@
 import { join } from 'node:path';
 import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
-import { SPACES } from '../spaces.js';
+import { SPACES } from './base/spaceRefs.js';
 import { isHidden } from './packs.js';
 import type { DeviceFor, Person } from './person.js';
-import type { SecretPair } from '../keys.js';
+import type { SecretPair } from './base/keys.js';
 import type { Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import type { Ref, Repository } from '../repository.js';
@@ -43,7 +43,7 @@ import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
-import { SAVING_BATTERY } from '../paces.js';
+import { SAVING_BATTERY } from './base/paces.js';
 import { BEFORE_LET_IN, CONTROL, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, type ControlMessage, type DataFrame } from './link.js';
 import Protomux from 'protomux';
 import { dataRefs } from './data.js';
@@ -60,7 +60,7 @@ import { xwingPublicOf } from '../signerCore.js';
 import { decodeLink } from './invite.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
-import { letGoListFor, onPastVersionsChanged, pastVersionsFetched, PastVersionsKeeping, setVersionSource } from '../letGo.js';
+import { letGoListFor, onPastVersionsChanged, pastVersionsFetched, PastVersionsKeeping, setVersionSource } from './letGo.js';
 import type { SigningKey } from '../signer.js';
 
 export interface NodeOptions extends DeviceFor {

@@ -65,7 +65,7 @@ export interface ShellLate {
   refreshTree: (selectPath?: string | null) => Promise<void>;
   /** The panes were read as kept from before: the next file list closes the tabs of files gone since (workspaceTree.ts). */
   layoutRestored: () => void;
-  /** A file opened, in the active pane or a tab of its own (paneCommands.ts, given by App.vue). */
+  /** A file opened, in the active pane or a tab of its own (paneCommands.ts). */
   select: (p: string | null, how?: { in?: OpenIn; group?: string }) => void;
   /** New documents with no file yet (0097), by path (newFiles.ts). */
   drafts: () => ReadonlySet<string>;

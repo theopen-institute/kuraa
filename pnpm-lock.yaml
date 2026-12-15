@@ -2787,6 +2787,9 @@ importers:
 
   packages/server:
     dependencies:
+      '@kuraa-writer/core-routes':
+        specifier: workspace:*
+        version: link:../core-routes
       '@kuraa-writer/features':
         specifier: workspace:*
         version: link:../features

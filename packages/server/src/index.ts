@@ -35,6 +35,7 @@ import { ServerMeeting } from './meeting.js';
 import { SettingsKept } from './settingsKept.js';
 import { GivenWorkspaces } from './given.js';
 import { ForPeople } from './forPeople.js';
+import { addressOf, HUB_WORKSPACES, SERVER_OWN, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type HeldWorkspace, type HeldWorkspaceStatus, type JoinStatus, type KeyRetired } from '@kuraa-writer/core-routes';
 import type { PeopleShown } from './people.js';
 export type { PeopleShown } from './people.js';
 export { ServerDevices, type ServerDeviceEntry, type Passkey, type Session } from './serverDevices.js';
@@ -636,20 +637,20 @@ function ask<T>(a: ServerAddress, path: string, o: { method?: string; body?: unk
   return attempt();
 }
 
-/** A workspace the server holds, and whether the workspace has taken it in yet (its join reached the policy there). */
-export interface ServerWorkspace {
-  id: string;
-  name: string;
-  path: string;
-  in: boolean;
-  /** Out (0112): taken out by its owner, or its key blocked; its copy here goes within the minute. */
-  out?: 'removed' | 'blocked' | 'retired';
-  opening?: boolean;
-  error?: string;
+/**
+ * A route of the running server asked as its definition says (0831 R10e: core-routes' SERVER_OWN and the hub's
+ * HUB_WORKSPACES): its params filled in, its query and body sent, its answer as the definition says.
+ */
+function call<D extends CoreRoute>(a: ServerAddress, def: D, ...[input]: CoreInputOptional<D> extends true ? [CoreInput<D>?] : [CoreInput<D>]): Promise<CoreReply<D>> {
+  const given = (input ?? {}) as { params?: Readonly<Record<string, string>>; query?: unknown; body?: unknown };
+  return ask<CoreReply<D>>(a, addressOf(def, given), { method: def.method, body: given.body });
 }
 
+/** A workspace the server holds, and whether the workspace has taken it in yet (its join reached the policy there). */
+export type ServerWorkspace = HeldWorkspace;
+
 /** How a join is going, as the server says it (its steps, and how far a copy is). */
-export interface JoinStep { step: 'waiting' | 'looking' | 'letting-in' | 'copying' | 'opening'; slowNetwork: boolean; from?: string; copied?: string }
+export type JoinStep = JoinStatus;
 
 /**
  * Bring a workspace onto the running server, by an invite link for a server
@@ -665,7 +666,7 @@ export async function joinServer(link: string, data = defaultServerData(), o: { 
     while (polling) {
       await new Promise((r) => setTimeout(r, 1000));
       if (!polling) return;
-      const now = await ask<JoinStep>(a, `/hub/api/joins/${id}`).catch(() => null);
+      const now = await call(a, HUB_WORKSPACES.join, { params: { id } }).catch(() => null);
       const text = JSON.stringify(now);
       if (now && polling && text !== said) {
         said = text;
@@ -675,7 +676,7 @@ export async function joinServer(link: string, data = defaultServerData(), o: { 
   };
   const watching = o.progress ? poll() : Promise.resolve();
   try {
-    const { workspace } = await ask<{ workspace: { id: string } }>(a, '/hub/api/workspaces', { method: 'POST', body: { kind: 'join', invitation: link, progress: id } });
+    const { workspace } = await call(a, HUB_WORKSPACES.add, { body: { kind: 'join', invitation: link, progress: id } });
     const held = (await listing(a)).find((w) => w.id === workspace.id);
     if (!held) throw new Error('The server joined, but does not list the workspace: see its log');
     return held;
@@ -686,12 +687,12 @@ export async function joinServer(link: string, data = defaultServerData(), o: { 
 }
 
 /** What the running server holds (GET /hub/api/server): each workspace, and whether it has taken the server in. */
-const listing = async (a: ServerAddress) => (await ask<{ workspaces: ServerWorkspace[] }>(a, '/hub/api/server')).workspaces;
+const listing = async (a: ServerAddress) => (await call(a, SERVER_OWN.held)).workspaces;
 
 /** Let go of a workspace the running server holds (its copy here taken away): `id` as `list` says it. */
 export async function removeFromServer(id: string, data = defaultServerData()): Promise<void> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  await ask(a, `/hub/api/workspaces/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  await call(a, HUB_WORKSPACES.remove, { params: { id }, query: {} });
 }
 
 /** How the running server stands (0112): its release, since when it runs, and each workspace's members, latest work and size. */
@@ -703,12 +704,12 @@ export interface ServerStatus {
   started: number;
   /** The git it runs, as `git --version` says it (0151); null from a server that does not say. */
   git: string | null;
-  workspaces: { id: string; name: string; in: boolean; out?: string; opening?: boolean; error?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
+  workspaces: HeldWorkspaceStatus[];
 }
 
 export async function statusServer(data = defaultServerData()): Promise<ServerStatus> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  const s = await ask<{ started: number; git?: string; workspaces: ServerStatus['workspaces'] }>(a, '/hub/api/server/status');
+  const s = await call(a, SERVER_OWN.status);
   return { key: a.key, pid: a.pid, version: a.version ?? null, updates: !a.updates || a.updates === 'off' ? 'off' : 'on', started: s.started, git: s.git ?? null, workspaces: s.workspaces };
 }
 
@@ -717,9 +718,9 @@ export async function statusServer(data = defaultServerData()): Promise<ServerSt
  * holds, it blocks its own key, so no owner need. Noted in its folder, for the
  * second step (startAfresh) to know it was.
  */
-export async function retireServerKey(data = defaultServerData()): Promise<{ id: string; name: string; dropped: boolean; heardBy: number; error?: string }[]> {
+export async function retireServerKey(data = defaultServerData()): Promise<KeyRetired[]> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  const { workspaces } = await ask<{ workspaces: { id: string; name: string; dropped: boolean; heardBy: number; error?: string }[] }>(a, '/hub/api/server/retire-key', { method: 'POST', body: {} });
+  const { workspaces } = await call(a, SERVER_OWN.retireKey, { body: {} });
   // What the second step goes by (0121): its key, and the workspaces where its drop did not count, or no member heard it.
   const note = { key: a.key, failed: workspaces.filter((w) => !w.dropped).map((w) => w.name), unheard: workspaces.filter((w) => w.dropped && !w.heardBy).map((w) => w.name) };
   await writeAtomic(join(resolve(data), 'retired-key'), `${JSON.stringify(note)}\n`, { mode: 0o600 });
@@ -785,12 +786,12 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
  */
 export async function pairServer(data = defaultServerData(), o: { owner?: boolean; taken?: () => void } = {}): Promise<{ code: string; expires: number; until: Promise<string> }> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  const { id, code, expires } = await ask<{ id: string; code: string; expires: number }>(a, '/hub/api/server/pair', { method: 'POST', body: o.owner ? { role: 'owner' } : {} });
+  const { id, code, expires } = await call(a, SERVER_OWN.pair, { body: o.owner ? { role: 'owner' } : {} });
   const until = (async () => {
     let taken = false;
     for (;;) {
       await new Promise((r) => setTimeout(r, 1000));
-      const s = await ask<{ state: string; taken?: boolean }>(a, `/hub/api/server/pair/${id}`);
+      const s = await call(a, SERVER_OWN.offer, { params: { id } });
       if (s.taken && !taken) {
         taken = true;
         o.taken?.();
@@ -804,19 +805,19 @@ export async function pairServer(data = defaultServerData(), o: { owner?: boolea
 /** The running server's owner and admins (0451). */
 export async function peopleServer(data = defaultServerData()): Promise<PeopleShown> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  return ask<PeopleShown>(a, '/hub/api/server/people');
+  return call(a, SERVER_OWN.people);
 }
 
 /** An admin of the running server made its owner (0451), by id or a part of it; the owner before stays an admin. Its full id. */
 export async function ownerServer(id: string, data = defaultServerData()): Promise<string> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  return (await ask<{ id: string }>(a, `/hub/api/server/people/${encodeURIComponent(id)}/owner`, { method: 'POST', body: {} })).id;
+  return (await call(a, SERVER_OWN.makeOwner, { params: { id }, body: {} })).id;
 }
 
 /** Someone with a role on the running server taken off (0451): an admin, or the owner. Its full id. */
 export async function unadminServer(id: string, data = defaultServerData()): Promise<string> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  return (await ask<{ id: string }>(a, `/hub/api/server/people/${encodeURIComponent(id)}`, { method: 'DELETE' })).id;
+  return (await call(a, SERVER_OWN.remove, { params: { id } })).id;
 }
 
 /** The workspaces the running server holds. */

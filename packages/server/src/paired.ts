@@ -21,8 +21,10 @@ import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { dispatch, pairingWords, readInviteLink, readJson, send, serverAdds, type Asked, type RouteIn, type AddAnswer, type AddRequest, type CheckedIdentity, type OfferEnd, type SecretPair, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
-import { CLAIM_MS, ServerPeople, type ClaimRole, type PeopleShown } from './people.js';
+import { HttpError, dispatch, pairingWords, readInviteLink, serve, serverAdds, withStatus, type Asked, type RouteIn, type AddAnswer, type AddRequest, type CheckedIdentity, type OfferEnd, type SecretPair, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
+import { SERVER_OWN } from '@kuraa-writer/core-routes';
+import { z } from 'zod';
+import { CLAIM_MS, ServerPeople, type ClaimRole } from './people.js';
 import type { ServerSettingsFile } from './settings.js';
 import type { Accounts } from './accounts.js';
 import { GivenRefused, type GivenWorkspaces } from './given.js';
@@ -482,63 +484,57 @@ export class Paired {
     return { t: 'done' };
   }
 
-  /** Its routes (0831 R4: a table, as the host's), under the server's API, the access code checked. */
+  /** Its routes (0831 R4: a table, as the host's; R10e: from their definitions, SERVER_OWN), under the server's API, the access code checked. */
   private readonly routes: RouteIn<Asked>[] = [
     // Words making whoever takes them the owner where there is none, else an admin (0456); with role owner, the owner.
-    {
-      method: 'POST',
-      path: '/hub/api/server/pair',
-      body: { max: 4096 },
-      handle: async ({ req, res }) => {
-        const { role } = await readJson(req).catch(() => ({}) as Record<string, unknown>);
-        if (role !== undefined && role !== 'owner') return send(res, 400, { error: 'The one role pairing words may name is owner' });
-        try {
-          send(res, 201, await this.offer(role === 'owner' ? 'owner' : 'person', { renew: true }));
-        } catch (e) {
-          if (!(e instanceof NotListening)) throw e;
-          send(res, 503, { error: e.message });
-        }
-      },
-    },
-    // An offer's state, or (DELETE) the offer called off.
-    {
-      method: '*',
-      path: /^\/hub\/api\/server\/pair\/([A-Za-z0-9_-]{8,64})$/,
-      handle: async ({ req, res, params }) => {
-        const o = this.offers.get(params[0]!);
-        if (!o) send(res, 404, { error: 'No such pairing offered here' });
-        else if (req.method === 'DELETE') {
-          await o.offer.cancel();
-          send(res, 200, { ok: true });
-        } else send(res, 200, { state: o.state, ...(o.taken ? { taken: true } : {}) });
-      },
-    },
+    serve(SERVER_OWN.pair, { body: { max: 4096 } }, async ({ body }) => {
+      const { role } = await body(z.object({ role: z.literal('owner', { error: 'The one role pairing words may name is owner' }).optional() }));
+      try {
+        return withStatus(201, await this.offer(role ?? 'person', { renew: true }));
+      } catch (e) {
+        if (e instanceof NotListening) throw new HttpError(503, e.message);
+        throw e;
+      }
+    }),
+    // An offer's state, or the offer called off.
+    serve(SERVER_OWN.offer, {}, async ({ params }) => {
+      const o = this.offerOf(params.id);
+      return { state: o.state, ...(o.taken ? { taken: true as const } : {}) };
+    }),
+    serve(SERVER_OWN.cancelOffer, {}, async ({ params }) => {
+      await this.offerOf(params.id).offer.cancel();
+      return { ok: true as const };
+    }),
     // Its owner and admins (0451), from its shell: listed, an admin made the owner, anyone taken off.
-    { method: 'GET', path: '/hub/api/server/people', handle: ({ res }) => send(res, 200, this.people.list() satisfies PeopleShown) },
-    {
-      method: 'POST',
-      path: /^\/hub\/api\/server\/people\/([0-9a-fA-F]{8,64})\/owner$/,
-      handle: async ({ res, params }) => {
-        const id = this.people.idOf(params[0]!);
-        if (!id) return send(res, 404, { error: NO_ONE });
-        try {
-          await this.people.makeOwner(id);
-          send(res, 200, { ok: true, id });
-        } catch (e) {
-          send(res, 400, { error: (e as Error).message });
-        }
-      },
-    },
-    {
-      method: 'DELETE',
-      path: /^\/hub\/api\/server\/people\/([0-9a-fA-F]{8,64})(?:\/owner)?$/,
-      handle: async ({ res, params }) => {
-        const id = this.people.idOf(params[0]!);
-        if (!id) return send(res, 404, { error: NO_ONE });
-        send(res, 200, { ok: await this.people.remove(id), id });
-      },
-    },
+    serve(SERVER_OWN.people, {}, async () => this.people.list()),
+    serve(SERVER_OWN.makeOwner, {}, async ({ params }) => {
+      const id = this.personOf(params.id);
+      try {
+        await this.people.makeOwner(id);
+      } catch (e) {
+        throw new HttpError(400, (e as Error).message);
+      }
+      return { ok: true as const, id };
+    }),
+    serve(SERVER_OWN.remove, {}, async ({ params }) => {
+      const id = this.personOf(params.id);
+      return { ok: await this.people.remove(id), id };
+    }),
   ];
+
+  /** An offer made here, by its id; else refused (404). */
+  private offerOf(id: string) {
+    const o = this.offers.get(id);
+    if (!o) throw new HttpError(404, 'No such pairing offered here');
+    return o;
+  }
+
+  /** Someone with a role here, by their id or a part of it; else refused (404). */
+  private personOf(part: string): string {
+    const id = this.people.idOf(part);
+    if (!id) throw new HttpError(404, NO_ONE);
+    return id;
+  }
 
   /** Its routes, under the server's API (the access code checked): true where it answered. */
   async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {

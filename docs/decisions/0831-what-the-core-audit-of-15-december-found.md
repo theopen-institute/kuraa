@@ -222,3 +222,7 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   formats' pass-through (`/api/formats/<type>/…`) stays the formats' own, as a feature's own routes are (owner,
   2026-12-15). Left: the server part's own routes (`/hub/api/server/…`: @kuraa-writer/server's hub-server.ts and
   paired.ts), asked by `kuraa server`'s commands rather than a page, still written out on both sides.*
+  *Done (worktree-server-routes-def): the server part's own declared too (`SERVER_OWN`: what it holds, its status and
+  metrics, its key given up, its pairing words and their offers, its owner and admins), served from their definitions,
+  its refusals thrown as `HttpError`s; `kuraa server`'s commands ask by them, and by `HUB_WORKSPACES` for a join and a
+  removal, through one `call`. A DELETE of `/hub/api/server/people/<id>/owner`, which nothing asked, is no longer taken.*

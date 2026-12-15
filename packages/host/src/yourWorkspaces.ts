@@ -213,6 +213,18 @@ const sameEntry = (a: YourWorkspace, b: YourWorkspace) =>
   && serversOf(a) === serversOf(b) && !!a.sealed === !!b.sealed;
 
 /**
+ * Whether a computer of yours other than this one (`self`, its device key there) holds a workspace still, by its entry:
+ * a holder that opens, not a computer your identity removed (`cut`), heard from in the last fortnight (it says so again
+ * each day it is on: 0464).
+ */
+function heldElsewhere(keys: Keys, id: string, s: StoredWorkspace, self: string, at: number, cut?: ReadonlySet<string>): boolean {
+  return s.holders.some((x) => {
+    if (x.key === self || at - x.at >= HOLDER_STALE_MS) return false;
+    const says = holderBy(keys, id, x);
+    return !!says && !(says.signer && cut?.has(says.signer));
+  });
+}
+
 /**
  * What to change in the store for it to say what this computer holds (each holder said again once a day: 0464), and
  * the holders that are computers your identity removed (`cut`, by signing key) taken off; null where it says so
@@ -242,8 +254,12 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
     // Deleted (0545): never listed again from here; its copy here is the hub's to put away (deletedHeld).
     if (isDeleted(keys, id, s)) continue;
     if (!h.inside) {
-      // You are out: the entry marked out (your other computers are out too, and offer it no more), and this one off it.
-      if (s?.sealed) workspaces[id] = null;
+      // You are out: this one off the entry, and the entry marked out (your other computers are out too, and offer it no
+      // more) only where no other computer of yours holds it still. One that does has you in by its policy, and writes
+      // the entry back as it reads it marked out: where this computer's copy is behind (or forked), the two marked it
+      // out and wrote it back by turns, a write each, each write noting again (400 commits in three hours, 2026-12-15).
+      // The last of them to find you out marks it.
+      if (s?.sealed && !heldElsewhere(keys, id, s, h.key, at, o.cut)) workspaces[id] = null;
       if (mine?.sealed) holders.push({ id, key: h.key, sealed: null });
       continue;
     }

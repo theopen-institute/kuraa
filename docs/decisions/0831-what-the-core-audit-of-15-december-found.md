@@ -192,7 +192,11 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
 - R6: `HubOptions` split by kind (the app's, the server's, a server device's). *Done (worktree-hub-options): `HubCommonOptions`, and one kind's alone: `AppHubOptions`, `ServerHubOptions` (`server`), `ServerDeviceHubOptions` (`owner: false`); `HubProfile` said from `hubKind`.*
 - R7: letGo's device setting (past versions fetched when opened) and its health facts in the `Device`. With it: the
   setting is the process's (`setPastVersionsFetched`, peers/letGo.ts), set by each hub as it starts and changes it, so
-  where one process holds the hubs of several people, the last set wins for all.
+  where one process holds the hubs of several people, the last set wins for all. *Done (worktree-device-letgo): the
+  health facts (what whole copies answered, what could not come back) the `Device`'s (`PastVersionsFacts`), noted by
+  each workspace's node and read by its Health; the setting an object (`PastVersionsSetting`) each hub's own, made from
+  its person's settings, given to its workspaces' hosts and nodes, those joining or copying and your settings' host,
+  not the `Device`'s, which every person's hub on the device shares; a test with two people's hubs in one process.*
 - R10c: `HubOwn`'s six forwards to `HubPerson` (your identity's routes) as a part of the hub of their own.
 - R10e: the core's routes still written out (your identity, accounts, pairing, credentials, tools, renders, features,
   outside links, drawings, themes, styles, languages, companions; the hub's and the formats'), declared in

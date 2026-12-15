@@ -251,7 +251,7 @@ describe('a space’s files', () => {
     h.host.gate = null;
     // The space first (found by peers' tests fetching by packs, which are quick enough to bring it alone): notes.md is
     // still the workspace's then. Then the move on the branch: now it is the space's, its file where it was.
-    await h.host.serial(() => h.host.bringSpace(id, 'main', 'refs/test/space'));
+    await h.host.serial((turn) => h.host.bringSpace(turn, id, 'main', 'refs/test/space'));
     expect(h.host.spaceOf('notes.md')).toBeNull();
     await h.host.serial(() => h.host.integrate('refs/remotes/elsewhere/main'));
     expect(h.host.spaceOf('notes.md')).toBe(id);
@@ -277,7 +277,7 @@ describe('a space’s files', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
     // (Who may change what is not what this is about: the gate set aside.)
     h.host.gate = null;
-    await h.host.serial(() => h.host.bringSpace(id, 'main', 'refs/test/theirs'));
+    await h.host.serial((turn) => h.host.bringSpace(turn, id, 'main', 'refs/test/theirs'));
     // Both: hers committed into the space first, and merged with what came.
     const now = readFileSync(join(dir, 'plans/party.md'), 'utf8');
     expect(now).toContain('Saturday');

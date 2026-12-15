@@ -537,7 +537,7 @@ export class Bringing {
     const own = spaceRef(id, branch);
     const mineNow = async () => (await this.host.git.commitAt(own)) ?? '';
     if (await this.holds(await mineNow(), oid)) return false;
-    return this.host.serial(async () => {
+    return this.host.serial(async (turn) => {
       // Closing: brought in no more (the write rules are let go of once syncs have stopped).
       if (this.port.closed()) return false;
       const mine = await mineNow();
@@ -559,7 +559,7 @@ export class Bringing {
       try {
         if (waits.length) throw new WaitingForPolicy(waits);
         this.bringing = from.key;
-        const outcome = await this.host.bringSpace(id, branch, oid).finally(() => void (this.bringing = null));
+        const outcome = await this.host.bringSpace(turn, id, branch, oid).finally(() => void (this.bringing = null));
         this.waitingForPolicy.delete(key);
         this.notBrought.delete(key);
         if (outcome.kind !== 'same') {

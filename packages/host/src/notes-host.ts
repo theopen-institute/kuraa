@@ -30,7 +30,7 @@ import type { SyncHost } from './peers/sync-host.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { holdFolder } from './processLock.js';
-import { serialQueue } from './serial.js';
+import { serialQueue, type Turn } from './serial.js';
 import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { WorkspacePaths } from './workspace-paths.js';
@@ -376,7 +376,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   }
 
   /** A space's history (0066): a notes workspace has none, so it is not brought in, nor tried again until it changes. */
-  bringSpace(id: string): Promise<MergeOutcome> {
+  bringSpace(_turn: Turn, id: string): Promise<MergeOutcome> {
     return Promise.reject(new NotBrought(`the space ${id}: a notes host holds no spaces`));
   }
 

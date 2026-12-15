@@ -12,7 +12,7 @@ import type { HostFeatures } from './features.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import type { Rooms, RoomView } from './peers/rooms.js';
-import type { SerialQueue } from './serial.js';
+import type { SerialQueue, Turn } from './serial.js';
 import type { GitState } from './git-state.js';
 import type { RoomRecord } from './room-records.js';
 import type { MergeGate, MergeOutcome } from './merging.js';
@@ -224,7 +224,7 @@ export interface HostGit {
   merge(x: string, y: string, space?: string | null): Promise<MergeOutcome>;
   integrate(ref: string): Promise<MergeOutcome>;
   bringBranch(branch: string, ref: string): Promise<MergeOutcome>;
-  bringSpace(id: string, branch: string, ref: string): Promise<MergeOutcome>;
+  bringSpace(turn: Turn, id: string, branch: string, ref: string): Promise<MergeOutcome>;
   carrySpaces(from: string, to: string, isFolder: boolean): Promise<void>;
   refreshName(): Promise<string | null>;
 }

@@ -1,7 +1,7 @@
 // What the workspaces a hub holds say of themselves, asked across them (hub.ts; 0792 R5): which is a workspace's by its
 // own id, those a person is in, their devices' sealing keys and identity's log as the workspaces know them (0702, 0453),
 // a page published from one (0268), the servers a release would leave behind (0293), what you own for the server keeping
-// your identity (0697), whether a key was dropped, revoked or left out (0072, 0433, 0709), a workspace as its device here
+// your identity (0697), whether keys were dropped, revoked or left out (0072, 0433, 0709), a workspace as its device here
 // knows it for another to copy (0170), and those with work no other device holds (0402).
 import { existsSync } from 'node:fs';
 import { repositoryAt } from './repositoryAt.js';
@@ -241,13 +241,29 @@ export class HubNodes {
     return out;
   }
 
-  /** Whether any workspace this hub holds has blocked a signing key (a drop, 0072): a server device's, cut off (0170). */
-  async keyDropped(key: string): Promise<boolean> {
+  /**
+   * Of signing keys, each with its person (a server's devices': ServerDevices' sweep), why each no longer signs for
+   * them, if it does not: 'dropped', blocked in a workspace here (0072: a server device's, cut off, 0170); else
+   * 'revoked', no longer its person's in one (keyRevoked); else 'left out', its person's identity no longer keeping it in
+   * one (0709: moved off a server or recovered, a rotation or move that does not list it, kel.ts: vouchCounts, before any
+   * device of theirs revoked it; never while their identity is in dispute, droppedKeys); null, none of these. Each
+   * workspace asked once for them all (0831 R3), not once for each key, and what it says kept to its records' count.
+   */
+  async keysEnded(asked: readonly { person: string; key: string }[]): Promise<('dropped' | 'revoked' | 'left out' | null)[]> {
+    const dropped = new Set<string>();
+    const revoked = new Set<string>();
+    const leftOut = new Set<string>();
+    const persons = [...new Set(asked.map((a) => a.person))];
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
-      if (node && (await node.policy()).policy.out.keys.has(key)) return true;
+      if (!node || !asked.length) continue;
+      const policy = await node.identity.policy();
+      for (const a of asked) if (policy.out.keys.has(a.key)) dropped.add(a.key);
+      const cut = await node.identity.cutKeys().catch(() => new Map());
+      for (const a of asked) if (cut.has(a.key)) revoked.add(a.key);
+      for (const person of persons) for (const key of await node.identity.droppedKeys(person).catch(() => [] as string[])) leftOut.add(`${person}\0${key}`);
     }
-    return false;
+    return asked.map((a) => (dropped.has(a.key) ? 'dropped' : revoked.has(a.key) ? 'revoked' : leftOut.has(`${a.person}\0${a.key}`) ? 'left out' : null));
   }
 
   /**
@@ -258,20 +274,6 @@ export class HubNodes {
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
       if (node && (await node.identity.cutKeys().catch(() => new Map())).has(key)) return true;
-    }
-    return false;
-  }
-
-  /**
-   * Whether a person's identity no longer keeps a signing key it vouched for, in a workspace here: left out when they
-   * moved their identity off a server or recovered it (a rotation or move that does not list it, kel.ts: vouchCounts),
-   * before any device of theirs has revoked it. Never while their identity is in dispute (droppedKeys). A server device so left
-   * out is ended (0709).
-   */
-  async keyLeftOut(person: string, key: string): Promise<boolean> {
-    for (const e of this.p.entries()) {
-      const node = this.p.hosts.get(e.id)?.host.peers?.node;
-      if (node && (await node.identity.droppedKeys(person).catch(() => [] as string[])).includes(key)) return true;
     }
     return false;
   }

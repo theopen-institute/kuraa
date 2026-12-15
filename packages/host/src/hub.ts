@@ -51,6 +51,7 @@ import { otherStylesOver } from './other-styles.js';
 import { Across } from './across.js';
 import { WorkspacesHere } from './workspaces-here.js';
 import { GONE, WorkspaceTable } from './hub-workspaces.js';
+import { hubProfile, type HubProfile } from './hub-profile.js';
 import type { SaveChoices } from '@kuraa-writer/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { FeatureStatus } from '@kuraa-writer/feature-kit';
@@ -147,7 +148,7 @@ export function slugOf(name: string): string {
 export class Hub implements HubServed {
   /** Its workspaces (hub-workspaces.ts): the list and its file, and what it knows of each, by id. */
   private readonly table = new WorkspaceTable({
-    registry: () => (this.o.folder ? null : this.registry),
+    registry: () => (this.profile.oneFolder ? null : this.registry),
     told: (change) => void this.here.tell(change),
     log: (m) => this.log(m),
   });
@@ -218,7 +219,11 @@ export class Hub implements HubServed {
     return page && typeof WebAssembly === 'undefined' ? (step, input) => page.opaque(step, input) : undefined;
   }
 
+  /** What kind of hub it is (hub-profile.ts), said once from its options. */
+  readonly profile: HubProfile;
+
   constructor(readonly o: HubOptions) {
+    this.profile = hubProfile(o);
     if (o.root && o.folder) throw new Error('A hub needs a folder of workspaces (root) or one folder (folder), not both');
     if (!o.root && !o.folder && !o.settings && !o.defaultRoot) throw new Error('A hub needs a folder of workspaces (root) or one folder (folder)');
     this.rootDir = this.rootFor();
@@ -226,7 +231,7 @@ export class Hub implements HubServed {
     this.personFile = o.personFile ?? personFile();
     this.repositories = o.repositories ?? defaultRepositories(this.personFile);
     this.keys = new PersonKeys(this.personFile);
-    this.meeting = o.server ? null : new HubMeeting({
+    this.meeting = !this.profile.waitsAtMeetingPlaces ? null : new HubMeeting({
       places: () => this.nodes.meetingPlaces(),
       meetingFor: (backup) => this.nodes.meetingFor(backup),
       backupXwingOf: (person, backup) => this.nodes.backupXwingOf(person, backup),
@@ -299,10 +304,10 @@ export class Hub implements HubServed {
       o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), log: (m) => this.log(m),
     });
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
-    const keyStore = o.server ? null : this.platform.get('keyStore');
+    const keyStore = this.profile.usesDeviceServices ? this.platform.get('keyStore') : null;
     if (keyStore) useKeyStore(keyStore, (m) => this.log(m), this.platform.serves('keyStore', '1.3'));
     // Under a device's app, the identity's key is kept in its key store, or nowhere (0454); a host with no app, in its file.
-    if (!o.server) identityUnderApp(!!o.platform);
+    if (this.profile.hasPerson) identityUnderApp(!!o.platform);
     this.services = new DeviceServices({
       o, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
       list: () => this.list(), runsHere: (id) => this.device.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
@@ -315,7 +320,7 @@ export class Hub implements HubServed {
       const saving = [b.battery === 'save' ? 'battery' : null, b.data === 'save' ? 'data' : null].filter(Boolean).join(' and ');
       this.log(`this device saves ${saving || 'nothing'} now${b.online ? '' : ', and is offline'}`);
       // The questions kept open to your servers (0698): let go of while saving; asked again once it no longer does.
-      if (this.o.server || this.closing) return;
+      if (!this.profile.asksYourServers || this.closing) return;
       if (saving) {
         this.giving.accountServer.stop(true);
         this.giving.givenLinks.stop(true);
@@ -390,8 +395,7 @@ export class Hub implements HubServed {
    * computer (decision 0047). On the network, not.
    */
   get owner(): boolean {
-    if (this.o.owner === false) return false;
-    return isLoopback(this.o.host ?? '127.0.0.1');
+    return this.profile.owner;
   }
 
   /** Why the owner's features are off, where they are. */
@@ -405,17 +409,17 @@ export class Hub implements HubServed {
 
   /** Your workspaces' list (0376): the owner's; on a server device, its person's page's (0467), which asks your computers for it. */
   private mayYours(): void {
-    if (!this.o.you?.serverDevice) this.mayOwn();
+    if (!this.profile.isServerDevice) this.mayOwn();
   }
 
   /** What only a server device answers, to its person's pages (0583): nowhere else. */
   private mayServerDevice(): void {
-    if (!this.o.you?.serverDevice) throw new HttpError(404, 'Only a browser signed in to a server opens your settings itself: here they are open already');
+    if (!this.profile.isServerDevice) throw new HttpError(404, 'Only a browser signed in to a server opens your settings itself: here they are open already');
   }
 
   /** People may add workspaces: not to a hub of one folder. */
   get canAdd(): boolean {
-    return !this.o.folder;
+    return !this.profile.oneFolder;
   }
 
   private mayAdd(): void {
@@ -478,17 +482,17 @@ export class Hub implements HubServed {
 
   async start(): Promise<AddressInfo> {
     // Headless (0099): a server serves no app, until people sign in to one somehow.
-    if (this.o.server && this.o.staticDir) throw new Error('A server serves no app: it is headless for now');
+    if (this.profile.headless && this.o.staticDir) throw new Error('A server serves no app: it is headless for now');
     this.o.server?.attach(this.forServer);
     // The person's folder (`~/.kuraa`: their keys, settings and servers' data) opened by them alone (0579), however it was
     // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
     if (!process.env.KURAA_PERSON) await keepToOwner(kuraaHome()).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
     await this.checkDataFormat();
     // What carries this person's Kuraa on the device to how this version has it (0754), before any workspace opens.
-    if (!this.newerData) await carryDevice({ person: dirname(this.personFile), root: this.root, log: (m) => this.log(m), server: !!this.o.server });
+    if (!this.newerData) await carryDevice({ person: dirname(this.personFile), root: this.root, log: (m) => this.log(m), server: this.profile.isServer });
     // And what is carried in the next act on your identity, where this device holds it, while its key is held for it.
     this.holderCarries ??= whileIdentityHeld(async (p) => {
-      if (p.id === (await this.keys.readPerson().catch(() => null))?.id) await carryHolder({ person: p, log: (m) => this.log(m), server: !!this.o.server });
+      if (p.id === (await this.keys.readPerson().catch(() => null))?.id) await carryHolder({ person: p, log: (m) => this.log(m), server: this.profile.isServer });
     });
     // The environments loaded, so that a setting naming one no longer there is passed over.
     if (this.o.settings || this.renderPage) await this.components.loadComponents();
@@ -514,7 +518,7 @@ export class Hub implements HubServed {
     this.services.startWake();
     // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
     const serverDeviceYou = this.o.you?.serverDevice;
-    if (this.o.you && serverDeviceYou && !this.o.server) {
+    if (this.o.you && serverDeviceYou && !this.profile.isServer) {
       // A server device's (0384): your settings alone. Nothing sealed for your computers is opened here, your identity is not
       // here to name, and the workspaces you are in are listed by your computers (0376), not by a server device: it asks them,
       // as you confirm in your browser (0467).
@@ -534,7 +538,7 @@ export class Hub implements HubServed {
       });
       // Not where a newer Kuraa wrote this device's data (0644): nothing of it opened.
       if (!this.newerData) void this.you.start().catch((e: Error) => this.youFailed(e));
-    } else if (this.o.you && this.owner && !this.o.server) {
+    } else if (this.o.you && this.profile.managesPerson) {
       this.you = new YouKeeper({
         // A server device of yours asking for your workspaces (0467): answered by this computer, which can open their list.
         dir: this.o.you.dir, keys: this.keys, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerServerDevice(asker, ask) }), types: this.o.hosts?.types ?? [], device: this.deviceState,
@@ -645,7 +649,7 @@ export class Hub implements HubServed {
       this.yoursTimer = setInterval(() => void this.yours?.note(), 5 * 60_000);
       this.yoursTimer.unref?.();
       // The server keeping your identity (0697): a minute after your settings open, its workspaces open by then; hourly after.
-      if (!this.o.server) {
+      if (this.profile.asksYourServers) {
         this.accountTimer = setInterval(() => {
           void this.giving.accountServer.run();
           void this.giving.givenLinks.topUp();
@@ -657,7 +661,7 @@ export class Hub implements HubServed {
         void this.you.start().then(() => {
           this.person.nameIdentity();
           // The server keeping your identity (0697), once your workspaces have had a minute to open and sync.
-          if (!this.o.server) {
+          if (this.profile.asksYourServers) {
             setTimeout(() => {
               void this.giving.accountServer.run();
               void this.giving.givenLinks.topUp();
@@ -773,7 +777,7 @@ export class Hub implements HubServed {
   /** Syncing: the settings (servers to find computers through), else `peers`. */
   private peerOptions(): PeerOptions {
     // A server has no person (0099), whatever this computer keeps.
-    const server = this.o.server ? { person: null } : {};
+    const server = this.profile.hasPerson ? {} : { person: null };
     // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
     const fromHub = { wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
@@ -871,7 +875,7 @@ export class Hub implements HubServed {
 
   /** A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known. */
   private rootFollowsPerson(): void {
-    if (!this.o.folder && typeof this.o.defaultRoot === 'function') {
+    if (!this.profile.oneFolder && typeof this.o.defaultRoot === 'function') {
       const root = this.rootFor();
       if (root !== this.rootDir) {
         this.rootDir = root;
@@ -894,7 +898,7 @@ export class Hub implements HubServed {
 
   /** A page's own workspace, its file list asked for: kept, to be opened first the next time (openShownFirst). */
   private noteShown(id: string): void {
-    if (id === this.shownLast || this.o.server) return;
+    if (id === this.shownLast || this.profile.headless) return;
     this.shownLast = id;
     void writeAtomic(this.shownFile, `${id}\n`).catch((e: Error) => this.log(`which workspace was shown could not be kept: ${e.message}`));
   }
@@ -955,14 +959,14 @@ export class Hub implements HubServed {
         // What the person may want to hear of while Kuraa is not in front (0391, 0628), of this workspace.
         notice: (event) => void this.notices.tell({ ...event, workspace: e.id }).catch((err: Error) => this.log(`[${e.id}] a notice could not be said: ${err.message}`)),
         // A server's (0099): nothing edits its folders.
-        ...(this.o.server ? { watchFiles: false } : {}),
+        ...(this.profile.watchesFiles ? {} : { watchFiles: false }),
         // A server's (0099): an access code of its own, told to no one (nothing is passed to it: headless).
-        token: this.o.server ? undefined : this.token, requests: this.gate,
+        token: this.profile.headless ? undefined : this.token, requests: this.gate,
         // Handed what is asked of it by the hub, in this process: on no port of its own (0497).
         listens: false, peers, log: (m) => this.log(`[${e.id}] ${m}`),
         // What is read from disk answered as it starts to sync (hub-pass's EARLY): a page draws it before then. Not a
         // server's, whose answers wait for the workspace's policy (who may read what).
-        ...(this.o.server ? {} : { answersEarly: (host: Host) => void (this.closing ? undefined : this.table.answersEarly(e.id, host)) }),
+        ...(!this.profile.answersEarly ? {} : { answersEarly: (host: Host) => void (this.closing ? undefined : this.table.answersEarly(e.id, host)) }),
         // The list says what the workspace calls itself (0061), and keeps it for when it is not open.
         onName: (name) => this.named(e, name),
         // People may invite others to a hub's workspaces from the app (every member has the same say, 0038);
@@ -970,19 +974,19 @@ export class Hub implements HubServed {
         invites: { peers: peerOptions },
         // The owner's own features: only while the hub listens on this computer alone (0047).
         // A server has no identity to manage (0099).
-        managePerson: this.owner && !this.o.server,
+        managePerson: this.profile.managesPerson,
         // Opened in their apps only where a program starts (0321: not a phone's, whose page downloads them).
-        opensFiles: this.owner && !this.o.server && programsHere(),
+        opensFiles: this.profile.managesPerson && programsHere(),
         // Backups: the owner's, with their git sign-in; a server device's person's, with tokens they give it (0382). Kept in your
         // settings (0422), so none where this hub keeps none of yours (a server's own).
-        manageOnline: (this.owner && !this.o.server) || !!this.o.deviceBackups,
+        manageOnline: this.profile.managesPerson || !!this.o.deviceBackups,
         ...(this.o.deviceBackups ? { deviceBackups: this.o.deviceBackups } : {}),
         // Only while the store is open: before (no identity yet, or opening), none may be added (canManage says so).
         yourBackups: () => (this.you?.host ? this.you : null),
         // The export styles of the person's other workspaces here (0471, step 4): never a server's, whose are other people's.
         // The person's workspaces here, for the parts for them (0629: `kuraa.workspaces`), and the device's own services
         // for the host's side (the system's search): the same.
-        ...(this.owner && !this.o.server ? {
+        ...(this.profile.managesPerson ? {
           otherStyles: otherStylesOver(this.here, e.id, { host: () => this.you?.host?.host ?? null, kept: () => this.you?.told() }),
           workspacesHere: this.here,
           devicePlatform: (name: string, feature: string) => this.services.devicePlatform(name, feature),
@@ -992,12 +996,12 @@ export class Hub implements HubServed {
         // A server device's person's devices, paired in it (0385).
         ...(this.o.deviceCredentials ? { deviceCredentials: this.o.deviceCredentials } : {}),
         // A server device's person's credentials on their computers, by name (0539): said not here, none opened.
-        ...(this.o.you?.serverDevice ? { serverDeviceSees: async () => (await this.you?.seen()) ?? null } : {}),
+        ...(this.profile.isServerDevice ? { serverDeviceSees: async () => (await this.you?.seen()) ?? null } : {}),
         // Your identity's acts in every workspace here and your settings' store (0613 2G).
         person: this.person.personScope,
         // Never a server device's (0384): it has no key for what is sealed, and the server's own must never open it.
         // Shared only where your settings are kept, not read (0582): sealing one in changes them.
-        youCredentials: () => (this.o.you?.serverDevice || !this.you?.host ? null : this.you),
+        youCredentials: () => (this.profile.isServerDevice || !this.you?.host ? null : this.you),
         // The key to seal them with (0660): the one your store says, never one of this computer's own while it waits.
         youSealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         // Your settings, for the features' parts for you (0417 §4).
@@ -1005,18 +1009,18 @@ export class Hub implements HubServed {
         yourSettings: () => this.yoursSet(),
         settingsHeld: () => this.you?.held.list() ?? [],
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
-        ...(this.o.settings && this.owner && !this.o.server ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
+        ...(this.o.settings && this.profile.managesPerson ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
       });
       steps.done();
       // What your other computers share (0206), taken in as the workspace opens.
       void takeShared(h.host).catch((err: Error) => this.log(`your shared credentials: ${err.message}`));
       // Those still in their files moved into the system's key store (0391, step 4), as the workspace opens.
-      if (this.owner && !this.o.server && this.platform.has('keyStore')) void readEveryKept(h.host).catch((err: Error) => this.log(`[${e.id}] credentials: ${err.message}`));
+      if (this.profile.managesPerson && this.platform.has('keyStore')) void readEveryKept(h.host).catch((err: Error) => this.log(`[${e.id}] credentials: ${err.message}`));
       // Told as open (0629): the comments on its imports sent back from now on (across.ts), parts for you told. What was
       // said of it not opening forgotten.
       this.table.opened(e.id, h);
       // What carries it to how this version has it (0754), in each workspace as it opens; said in its Health.
-      void carryWorkspace({ id: e.id, dir: e.dir, host: h.host, log: (m) => this.log(`[${e.id}] ${m}`), server: !!this.o.server });
+      void carryWorkspace({ id: e.id, dir: e.dir, host: h.host, log: (m) => this.log(`[${e.id}] ${m}`), server: this.profile.isServer });
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
       if (this.services.wakeAt) h.host.peers?.node.sayWake(this.services.wakeAt);
       void this.places.notePlace(e);
@@ -1141,7 +1145,7 @@ export class Hub implements HubServed {
   }
 
   private async syncMadeBefore(e: Entry, host: Host): Promise<void> {
-    if (host.peers || !this.yours || !this.you?.host || this.o.server || this.o.you?.serverDevice) return;
+    if (host.peers || !this.yours || !this.you?.host || this.profile.isServer || this.profile.isServerDevice) return;
     if (dirname(resolve(e.dir)) !== resolve(this.root)) return;
     try {
       await host.peersForInvites();
@@ -1203,7 +1207,7 @@ export class Hub implements HubServed {
    * made and your settings kept, of the features on for you, on each site whose token is kept (here or shared, 0440).
    */
   async backupOffers(): Promise<BackupOffer[]> {
-    if (!this.owner || this.o.server || this.o.create === false || !this.yours) return [];
+    if (!this.owner || !this.profile.mayCreate || !this.yours) return [];
     return backupOffers(await this.backupMakersHere(), (site) => this.backupToken(site));
   }
 
@@ -1253,9 +1257,9 @@ export class Hub implements HubServed {
 
   private createNow(name: string): Promise<HubWorkspace> {
     // A server holds what people share with it, and founds nothing (0099: no person to be its owner).
-    if (this.o.server) return Promise.reject(new HttpError(403, 'A server holds workspaces shared with it: it makes none of its own'));
+    if (this.profile.isServer) return Promise.reject(new HttpError(403, 'A server holds workspaces shared with it: it makes none of its own'));
     // A server device (0170): a workspace made here would be on the server alone, held by no device of its own.
-    if (this.o.create === false) return Promise.reject(new HttpError(403, 'New workspaces are made in the Kuraa app on your own computer: a server holds the workspaces shared with it'));
+    if (!this.profile.mayCreate) return Promise.reject(new HttpError(403, 'New workspaces are made in the Kuraa app on your own computer: a server holds the workspaces shared with it'));
     return this.serial(async () => {
       this.mayAdd();
       let label: string;
@@ -1448,7 +1452,7 @@ export class Hub implements HubServed {
     try {
       const running = this.table.takeHosts();
       await Promise.all(running.map(([id, h]) => h.close().catch((e: Error) => this.log(`[${id}] stopping failed: ${e.message}`))));
-      if (!this.o.folder) {
+      if (!this.profile.oneFolder) {
         const root = this.rootFor();
         if (root !== this.rootDir) {
           await mkdir(root, { recursive: true });

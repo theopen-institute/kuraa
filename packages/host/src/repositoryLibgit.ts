@@ -1682,27 +1682,33 @@ export class LibgitRepository implements Repository {
     }
     const r = await this.fetchUnchecked(remote, refspecs, o);
     if (!into.length) return r;
-    const checked = await this.checkFetched(remote, into, before, r);
-    await rm(note, { force: true });
+    const { checked, putBack } = await this.checkFetched(remote, into, before, r);
+    // Kept where its refs could not be put back (0832): the next fetch checks from where this one began, not from refs
+    // that reach what was refused.
+    if (putBack) await rm(note, { force: true });
     return checked;
   }
 
-  /** What a fetch brought checked (fetch), from the refs it began with: put back where it is not sound. */
-  private async checkFetched(remote: string, into: string[], before: { name: string; oid: string }[], r: NetworkResult): Promise<NetworkResult> {
+  /**
+   * What a fetch brought checked (fetch), from the refs it began with: put back where it is not sound. Whether its refs
+   * are as they should be now (`putBack`: sound, or put back), so that what it began from need be noted no longer.
+   */
+  private async checkFetched(remote: string, into: string[], before: { name: string; oid: string }[], r: NetworkResult): Promise<{ checked: NetworkResult; putBack: boolean }> {
     const after = await this.refs(...into);
     const was = new Map(before.map((x) => [x.name, x.oid]));
     // A fetch that failed may have set some of its refs before it did: checked all the same.
     const tips = [...new Set(after.filter((x) => was.get(x.name) !== x.oid).map((x) => x.oid))];
-    if (!tips.length) return r;
+    if (!tips.length) return { checked: r, putBack: true };
     const problem = await checkReached(this, tips, before.map((x) => x.oid), { blobs: unaccountedFor(await this.gitDir()) })
       .catch((e: Error) => e.message);
-    if (!problem) return r;
+    if (!problem) return { checked: r, putBack: true };
     const now = new Map(after.map((x) => [x.name, x.oid]));
-    await this.setRefs([
+    const putBack = await this.setRefs([
       ...after.filter((x) => was.get(x.name) !== x.oid).map((x) => ({ name: x.name, oid: was.get(x.name) ?? null })),
       ...before.filter((x) => !now.has(x.name)).map((x) => ({ name: x.name, oid: x.oid })),
     ], { mayFail: true });
-    return { ok: false, out: r.out, said: `refused what ${remote} sent: ${problem}` };
+    const said = `refused what ${remote} sent: ${problem}${putBack ? '' : ' (its refs not yet put back: put back at the next fetch)'}`;
+    return { checked: { ok: false, out: r.out, said }, putBack };
   }
 
   private async fetchUnchecked(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean }): Promise<NetworkResult> {

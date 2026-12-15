@@ -878,6 +878,19 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(after.ok).toBe(false);
     expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe(was[1]);
     expect(existsSync(note)).toBe(false);
+    // Its refs not to be put back (one held by another's lock): its note kept, and they are put back by the next (0832).
+    git(nd, 'fetch', '-q', nb, '+refs/heads/*:refs/remotes/copy/*');
+    writeFileSync(note, JSON.stringify(begun));
+    const lock = join(nd, '.git', 'refs', 'remotes', 'copy', 'odd.lock');
+    writeFileSync(lock, '');
+    const held = await n.fetch('copy', spec);
+    expect(held.ok).toBe(false);
+    expect(held.said).toMatch(/not yet put back/);
+    expect(existsSync(note)).toBe(true);
+    rmSync(lock);
+    expect((await n.fetch('copy', spec)).ok).toBe(false);
+    expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe(was[1]);
+    expect(existsSync(note)).toBe(false);
   });
 
   it('offers a remote over https the token the person gave Kuraa for its site, and only there (0285)', () => {

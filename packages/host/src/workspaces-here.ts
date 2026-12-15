@@ -23,8 +23,10 @@ const MOST_READ = 4 * 1024 * 1024;
 
 /** What the hub gives it: its list, the hosts it has open, which are opening, and its log. */
 export interface WorkspacesHerePort {
-  /** The list, in its order. One a server marked removed is not on it. */
-  entries(): readonly { id: string; name: string; removedAt?: string }[];
+  /** The list, in its order. */
+  entries(): readonly { id: string; name: string }[];
+  /** A server's workspace its owner took it out of (0121): not among them. */
+  removed?(id: string): boolean;
   /** An open workspace's host. */
   host(id: string): HereHost | undefined;
   /** Still opening. */
@@ -46,7 +48,7 @@ export class WorkspacesHere {
   constructor(private readonly port: WorkspacesHerePort) {}
 
   private listed() {
-    return this.port.entries().filter((e) => !e.removedAt);
+    return this.port.entries().filter((e) => !this.port.removed?.(e.id));
   }
 
   /** A workspace of the list, open here; null where it is not. */

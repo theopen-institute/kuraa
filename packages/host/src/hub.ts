@@ -161,6 +161,7 @@ export class Hub implements HubServed {
    */
   readonly here = new WorkspacesHere({
     entries: () => this.table.entries(),
+    removed: (id) => this.removed(id),
     host: (id) => this.hosts.get(id)?.host,
     opening: (id) => !!this.openingWait(id),
     log: (m) => this.log(m),
@@ -433,6 +434,11 @@ export class Hub implements HubServed {
    */
   workUnderWay(): boolean {
     return this.joining.underWay.size > 0 || [...this.hosts.values()].some((h) => h.host.workUnderWay());
+  }
+
+  /** A server's workspace its owner took it out of (0121), as its part keeps them. */
+  private removed(id: string): boolean {
+    return this.o.server?.removed(id) ?? false;
   }
 
   private log(m: string): void {
@@ -818,7 +824,7 @@ export class Hub implements HubServed {
   }
 
   /** What the workspaces here take on the disk (0742), for Settings › Host. */
-  private readonly diskReader = new DiskUseReader({ root: () => this.root, entries: () => this.table.entries() });
+  private readonly diskReader = new DiskUseReader({ root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id) });
   diskUse(): Promise<DiskUse> {
     return this.diskReader.read();
   }
@@ -1319,7 +1325,7 @@ export class Hub implements HubServed {
   }
 
   /** What the workspaces here say of themselves, asked across them (hub-nodes.ts). */
-  private readonly nodes = new HubNodes({ entries: () => this.table.entries(), hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
+  private readonly nodes = new HubNodes({ entries: () => this.table.entries(), removed: (id) => this.removed(id), hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
 
   /**
    * Its devices at their workspaces' meeting places (0828: hub-meeting.ts), for someone in one with only their recovery
@@ -1650,9 +1656,8 @@ export class Hub implements HubServed {
     waiting: (id, until) => void this.table.openingUntil(id, until),
     open: (e) => this.open(e),
     error: (id) => this.table.errorOf(id),
-    add: (e) => void this.table.entriesWithoutSaving([...this.table.entries(), e]),
+    add: (e) => this.table.add(e),
     remove: async (id) => void (await this.remove(id)),
-    save: () => this.table.save(),
     closing: () => this.closing,
     log: (m) => this.log(m),
   };

@@ -19,6 +19,8 @@ export interface HubNodesPort {
   entries(): Entry[];
   /** Their hosts, while open. */
   readonly hosts: ReadonlyMap<string, KeptHost>;
+  /** A server's workspace its owner took it out of (0121: ServerRole.removed), passed over as not held. */
+  removed?(id: string): boolean;
   /** Once every workspace that was opening has opened (or could not). */
   opened(): Promise<void>;
   log(m: string): void;
@@ -49,7 +51,7 @@ export class HubNodes {
     const out: { id: string; workspace: string; name: string }[] = [];
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt) continue;
+      if (!node || this.p.removed?.(e.id)) continue;
       const { policy } = await node.policy();
       if (!policy.role(person)) continue;
       out.push({ id: e.id, workspace: node.ws.id, name: e.name });
@@ -67,7 +69,7 @@ export class HubNodes {
     const out = new Map<string, string>();
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt) continue;
+      if (!node || this.p.removed?.(e.id)) continue;
       const s = await node.identity.sealing().catch(() => null);
       if (!s) continue;
       for (const [key, p] of s.personOfKey) {
@@ -90,7 +92,7 @@ export class HubNodes {
     let longest: import('./peers/kel.js').KeyEvent[] | null = null;
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt) continue;
+      if (!node || this.p.removed?.(e.id)) continue;
       const state = await node.identity.identityState(person).catch(() => null);
       if (state && !state.disputed && state.events.length > (longest?.length ?? 0)) longest = state.events;
     }
@@ -108,7 +110,7 @@ export class HubNodes {
     const out = new Map<string, { workspace: string; backup: string }>();
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt || !node.ws.secret) continue;
+      if (!node || this.p.removed?.(e.id) || !node.ws.secret) continue;
       const { policy } = await node.policy();
       for (const p of await node.identity.people().catch(() => [])) {
         if (!policy.role(p.key)) continue;
@@ -132,7 +134,7 @@ export class HubNodes {
     let found: { person: string; name: string } | null = null;
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt || found) continue;
+      if (!node || this.p.removed?.(e.id) || found) continue;
       for (const p of await node.identity.people().catch(() => [])) {
         const state = await node.identity.identityState(p.key).catch(() => null);
         if (state && !state.disputed && backupNamed(state.events) === backup) {
@@ -171,7 +173,7 @@ export class HubNodes {
     await this.p.opened();
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt) continue;
+      if (!node || this.p.removed?.(e.id)) continue;
       const s = await node.identity.backupXwingSaid(person, backup).catch(() => null);
       if (s) return s.xwing;
     }
@@ -206,7 +208,7 @@ export class HubNodes {
       const kept = this.p.hosts.get(e.id);
       const host = kept?.host;
       const node = host?.peers?.node;
-      if (!kept || !host || !node || e.removedAt || looked.has(kept)) continue;
+      if (!kept || !host || !node || this.p.removed?.(e.id) || looked.has(kept)) continue;
       looked.add(kept);
       const { policy } = await node.policy();
       const pub = policy.publications.get(id);
@@ -232,7 +234,7 @@ export class HubNodes {
     const out: { workspace: string; server: string; release: string | null }[] = [];
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt) continue;
+      if (!node || this.p.removed?.(e.id)) continue;
       for (const s of await node.serversLeftBehind(release).catch(() => [])) out.push({ workspace: e.name, server: s.name, release: s.release });
     }
     return out;
@@ -247,7 +249,7 @@ export class HubNodes {
     const out: WorkspaceHeld[] = [];
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
-      if (!node || e.removedAt) continue;
+      if (!node || this.p.removed?.(e.id)) continue;
       try {
         const [{ policy }, ws] = await Promise.all([node.policy(), node.identity.workspace()]);
         if (!ws) continue;

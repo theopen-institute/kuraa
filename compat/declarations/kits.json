@@ -148,5 +148,135 @@
       "kuraa.run.renderers": "1.0"
     },
     "served": {}
+  },
+  "text-type": {
+    "points": {},
+    "served": {}
+  },
+  "editor": {
+    "points": {
+      "editor.plugins": "1.2",
+      "editor.overTitle": "1.1",
+      "editor.underTitle": "1.0",
+      "editor.embed": "1.0"
+    },
+    "served": {}
+  },
+  "annotations": {
+    "points": {
+      "annotations.kinds": "1.0"
+    },
+    "served": {}
+  },
+  "coding": {
+    "points": {
+      "coding.codebook": "1.2",
+      "coding.scopes": "1.0",
+      "coding.links": "1.0"
+    },
+    "served": {}
+  },
+  "compile": {
+    "points": {},
+    "served": {}
+  },
+  "details": {
+    "points": {},
+    "served": {}
+  },
+  "devices": {
+    "points": {
+      "devices.kinds": "1.2",
+      "devices.connections": "1.0",
+      "devices.devices": "1.2",
+      "devices.pdf-links": "1.0"
+    },
+    "served": {}
+  },
+  "files": {
+    "points": {
+      "files.rows": "1.0"
+    },
+    "served": {}
+  },
+  "format-pandoc": {
+    "points": {
+      "format-pandoc.extension": "1.0",
+      "format-pandoc.page": "1.0"
+    },
+    "served": {}
+  },
+  "import": {
+    "points": {
+      "import.sources": "1.0",
+      "import.plans": "1.0"
+    },
+    "served": {}
+  },
+  "inspector": {
+    "points": {
+      "inspector.sections": "1.0"
+    },
+    "served": {}
+  },
+  "graph": {
+    "points": {
+      "graph.groups": "1.0"
+    },
+    "served": {}
+  },
+  "library": {
+    "points": {
+      "library.references": "1.0",
+      "library.citing": "1.0",
+      "library.drafts": "1.0"
+    },
+    "served": {}
+  },
+  "links": {
+    "points": {},
+    "served": {}
+  },
+  "onetext": {
+    "points": {
+      "onetext.seams": "1.0"
+    },
+    "served": {}
+  },
+  "read-aloud": {
+    "points": {
+      "read-aloud.voices": "1.0",
+      "read-aloud.speech": "1.0"
+    },
+    "served": {}
+  },
+  "references": {
+    "points": {
+      "references.sources": "1.0",
+      "references.libraries": "1.0"
+    },
+    "served": {}
+  },
+  "search": {
+    "points": {
+      "search.properties": "1.0"
+    },
+    "served": {}
+  },
+  "sets": {
+    "points": {},
+    "served": {}
+  },
+  "shapes": {
+    "points": {
+      "shapes.definitions": "1.1",
+      "shapes.workspace": "1.1",
+      "shapes.set-aside": "1.0"
+    },
+    "served": {}
+  },
+  "feature-ui": {
+    "points": {},
+    "served": {}
   }
 }

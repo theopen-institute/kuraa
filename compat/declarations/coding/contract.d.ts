@@ -1,0 +1,136 @@
+import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
+
+/** A code, as the service gives it: one in use (not deleted, not merged into another). */
+interface CodebookCode {
+    id: string;
+    label: string;
+    /** The code it is under, if any. */
+    broader?: string;
+    definition?: string;
+    color?: string;
+    /** Its synonyms: the names of the codes merged into it (0609), by which a tag or a name typed finds it. @since coding.codebook 1.2 */
+    synonyms?: string[];
+}
+/** `coding.codebook` 1.x: the workspace's codebook, as the page has it, kept up to date. @since coding.codebook 1.0 */
+interface CodebookService {
+    /** Its codes in use, in the codebook's order; [] until it is read (`ready`). */
+    codes(): CodebookCode[];
+    /** Once it has been read. */
+    ready(): Promise<void>;
+    /** The code in use an id names now: itself, or the one it was merged into; null for none (deleted, never one). */
+    resolve(id: string): CodebookCode | null;
+    /** Be told when the codebook changes. Returns how to stop. */
+    onChange(fn: () => void): () => void;
+    /** How many passages (and points, and documents) are coded with each code, by its id, everyone's. */
+    counts(): Promise<Record<string, number>>;
+    /** A code made, by its name, under another (`broader`) if given: its id, or null where it was not made (said why). */
+    add(label: string, o?: {
+        broader?: string;
+    }): Promise<string | null>;
+    /** Everything coded with a code (and those under it) shown in the Retrieve panel. */
+    retrieve(id: string): void;
+    /**
+     * Every document coded, with everyone's codings this device holds: each one's code (a merged code's as what replaces
+     * it; a deleted code's left out), where its passage is in the document's text (null: a point, or not found), and
+     * whether it codes the document as a whole. In the order of their paths. @since coding.codebook 1.1
+     */
+    coded(): Promise<CodedDocument[]>;
+    /**
+     * A code changed (0609: the codes' page): its name, and what it is under (null: the codebook's top). Whether it was
+     * changed (said why where not). @since coding.codebook 1.2
+     */
+    change(id: string, o: {
+        label?: string;
+        broader?: string | null;
+    }): Promise<boolean>;
+    /**
+     * A code merged into another (0609): its codings, everyone's, count as the other's, its name the other's synonym, the
+     * codes under it moved under the other. Whether it was merged (said why where not). @since coding.codebook 1.2
+     */
+    merge(id: string, into: string): Promise<boolean>;
+    /** Every passage (and point, and document) coded with a code itself, not those under it: as Retrieve lists them. @since coding.codebook 1.2 */
+    passages(id: string): Promise<CodedPassage[]>;
+    /**
+     * Codings of yours given another code (0609: a code split), in documents not open here (those open keep them in their
+     * rooms as they are edited: `open`, to recode there). @since coding.codebook 1.2
+     */
+    recode(items: {
+        path: string;
+        id: string;
+    }[], into: string): Promise<{
+        recoded: number;
+        open: string[];
+    }>;
+}
+/** A coding, as `CodebookService.passages` gives it. @since coding.codebook 1.2 */
+interface CodedPassage {
+    path: string;
+    /** The coding's id, in its maker's file. */
+    id: string;
+    /** Its maker's name. */
+    by: string;
+    /** The passage's words; null for a document coded as a whole, or a point. */
+    quote: string | null;
+    /** Where it is in the document's text (null: a point, the whole, or not found). */
+    at: {
+        from: number;
+        to: number;
+    } | null;
+    whole: boolean;
+    /** Yours: one you may give another code. */
+    mine: boolean;
+}
+/** A document coded, as `CodebookService.coded` gives it. @since coding.codebook 1.1 */
+interface CodedDocument {
+    path: string;
+    codings: {
+        code: string;
+        at: {
+            from: number;
+            to: number;
+        } | null;
+        whole: boolean;
+    }[];
+}
+/** `coding.codebook` 1.x, a service point: the workspace's codebook, as a feature asks for it (`ctx.service(CODEBOOK_SERVICE)`). */
+declare const CODEBOOK_SERVICE: _kuraa_writer_feature_kit.ServicePoint<CodebookService>;
+/** `coding.scopes` 1.x: where a document's codes are kept. @since coding.scopes 1.0 */
+interface CodeScope {
+    /**
+     * The code a document's codes are kept under (its path), or null to say nothing of it: the code box then offers the
+     * codes under that one alone (not it), and a code made there is made under it. The first component to name one is
+     * followed.
+     */
+    within(path: string): string | null;
+}
+/** `coding.scopes` 1.x, a contribution point: `contribute(CODE_SCOPES, { within })`. */
+declare const CODE_SCOPES: _kuraa_writer_feature_kit.ContributionPoint<CodeScope>;
+/** What a link in a document stands for, as `CodeLinks.linked` says: a code, by name, perhaps one there already. @since coding.links 1.0 */
+interface CodeLink {
+    /** The name the code box opens with (a concept map's title): the code of that name is offered first, or made. */
+    label: string;
+    /** The code it is already, where it says one (a concept map's `code:`): its id, its name then offered first instead. */
+    code?: string | null;
+    /** Told once a code is given for the link (made, perhaps, first): its id. A concept map naming none is made to name it. */
+    given?(code: string): void;
+}
+/** `coding.links` 1.x: links in a document that stand for codes (0589). @since coding.links 1.0 */
+interface CodeLinks {
+    /**
+     * What a link in a document (its path) stands for, by its address as written (`doc:k7f3q2`), or null to say nothing
+     * of it. Asked as the text is drawn, so answered from what is known now; `onChange` says when that is more.
+     */
+    linked(path: string, href: string): CodeLink | null;
+    /** Be told when what it says may have changed: the text is drawn again. Returns how to stop. */
+    onChange?(fn: () => void): () => void;
+}
+/** `coding.links` 1.x, a contribution point: `contribute(CODE_LINKS, { linked, onChange })`. */
+declare const CODE_LINKS: _kuraa_writer_feature_kit.ContributionPoint<CodeLinks>;
+/** The codes under a code, all through (not it), in the order given; [] where it is not among them. */
+declare function codesUnder<C extends {
+    id: string;
+    broader?: string;
+}>(codes: readonly C[], root: string): C[];
+
+export { CODEBOOK_SERVICE, CODE_LINKS, CODE_SCOPES, codesUnder };
+export type { CodeLink, CodeLinks, CodeScope, CodebookCode, CodebookService, CodedDocument, CodedPassage };

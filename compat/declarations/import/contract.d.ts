@@ -1,0 +1,150 @@
+import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
+import { FolderCompile } from '../compile/contract.js';
+
+/** A document's details (0094), as its header keeps them. */
+interface Details {
+    synopsis?: string;
+    label?: string;
+    status?: string;
+    keywords?: string[];
+}
+interface PlannedDocument {
+    kind: 'document';
+    /** Its title, in its header and the tree; null: none (its folder's heading is its heading in a book), named by `name`. */
+    title: string | null;
+    /** What its file is named from where it has no title. */
+    name?: string;
+    details?: Details;
+    /**
+     * Other fields of its header (a set's properties, `kuraa-document-id`), after its title and details: plain
+     * values (text, numbers, booleans, lists of them). `title` and the details' own are not taken from here.
+     */
+    header?: Record<string, unknown>;
+    /** Its text (pandoc's Markdown), naming its images and other files by the names in `media`. */
+    body: string;
+    /** Files its text names (an image, an attachment), kept in its own files folder (0109): by the name its text uses. */
+    media: {
+        name: string;
+        bytes: Uint8Array;
+    }[];
+    /** Comments on it (Scrivener's, imported). */
+    comments?: ImportedComment[];
+    /** Left out of Compile. */
+    leftOut?: boolean;
+}
+/** A comment to make on a document: on a passage (the words it quotes, and a little of what is around them), or on the whole document. */
+interface ImportedComment {
+    /** Its text (Markdown). */
+    body: string;
+    /** Who wrote it, and when, as the project says (Scrivener 3 keeps them). */
+    author: string | null;
+    date: string | null;
+    quote: {
+        exact: string;
+        prefix: string;
+        suffix: string;
+    } | null;
+    /** What it was written in, said with it where its author is someone else (`— Ada, in Word`): 'Scrivener' where unsaid. */
+    source?: string;
+}
+interface PlannedFile {
+    kind: 'file';
+    title: string;
+    /** With its dot: '.pdf'. */
+    extension: string;
+    bytes: Uint8Array;
+    leftOut?: boolean;
+}
+interface PlannedFolder {
+    kind: 'folder';
+    title: string;
+    items: Planned[];
+    /** Its own text (0147: a document with documents in it), written as its `index.md`; its title is the folder's heading. */
+    text?: PlannedDocument;
+    /**
+     * Kuraa's own files of the folder, by name: `.kuraa-set.yml` (0142), say. Only names that begin
+     * `.kuraa-`; never its order or Compile's file, which are the plan's.
+     */
+    own?: {
+        name: string;
+        text: string;
+    }[];
+    /** What Compile keeps for it (its title, author, target, numbering…), besides what is left out. */
+    compile?: Partial<FolderCompile>;
+    leftOut?: boolean;
+}
+type Planned = PlannedDocument | PlannedFile | PlannedFolder;
+/** A file among what was dropped or chosen: its path within it ('/'-separated), its size, and its bytes when asked. */
+interface SourceEntry {
+    path: string;
+    size: number;
+    bytes(): Promise<Uint8Array>;
+}
+/** What was dropped or chosen, as a source is shown it. */
+interface Offered {
+    /** Its name: the folder's or the file's, without its extension. */
+    name: string;
+    /** How it came: a folder (dropped or chosen), a .zip (unpacked), or one file. */
+    from: 'folder' | 'zip' | 'file';
+    entries: SourceEntry[];
+}
+/** A source's answer: what to send, and the name the import's folder starts from; or why it cannot be imported as it is. */
+type Recognized = {
+    name: string;
+    files: SourceEntry[];
+} | {
+    problem: string;
+};
+/** A kind of thing to import, on the page (`contribute(SOURCES, …)`). */
+interface ImportSource {
+    /** What one is called, after "a" or "an" is said: 'a Notion export'. */
+    label: string;
+    /** Its name in the dialog's list of kinds: 'Notion'. Where unsaid, its label without "a" or "an". */
+    name?: string;
+    /** No longer shown: the dialog lists the kinds, not what each becomes. */
+    about?: string;
+    /** How to give one, beside its name in the dialog's list of kinds: 'An export, as HTML or Markdown & CSV'. */
+    hint: string;
+    /** Extensions of one file it takes, for the file chooser ('.zip'). */
+    accept?: string[];
+    /** Whether what was dropped or chosen is one of its own: what to send of it; null if it is not. */
+    recognize(offered: Offered): Promise<Recognized | null> | Recognized | null;
+}
+/** What a source's host half is given to plan from. */
+interface PlanInput {
+    /** What was sent, by its path. */
+    files: ReadonlyMap<string, Uint8Array>;
+    /** The name it was chosen by, for the folder where it says none of its own. */
+    name: string;
+    /** A file converted into pandoc's Markdown by the host (0116: Word, OpenDocument, RTF, EPUB, HTML). */
+    convert(name: string, bytes: Uint8Array): Promise<{
+        ok: true;
+        markdown: string;
+        media: {
+            name: string;
+            bytes: Uint8Array;
+        }[];
+    } | {
+        ok: false;
+        message: string;
+    }>;
+}
+type PlanResult = {
+    ok: true;
+    folder: PlannedFolder;
+    left: string[];
+} | {
+    ok: false;
+    message: string;
+};
+/** A kind of thing to import, on the host (`contribute(PLANS, …)`): the folder what was sent makes. */
+interface ImportPlanner {
+    plan(input: PlanInput): Promise<PlanResult>;
+}
+/** `import.sources` 1.x, a contribution point: the page's point: kinds of things to import, recognised among what is dropped or chosen. */
+declare const SOURCES: _kuraa_writer_feature_kit.ContributionPoint<ImportSource>;
+/** `import.plans` 1.x, a contribution point: the host's point: the folder what was sent makes. */
+declare const PLANS: _kuraa_writer_feature_kit.ContributionPoint<ImportPlanner>;
+
+export { PLANS, SOURCES };
+export type { Details, ImportPlanner, ImportSource, ImportedComment, Offered, PlanInput, PlanResult, Planned, PlannedDocument, PlannedFile, PlannedFolder, Recognized, SourceEntry };

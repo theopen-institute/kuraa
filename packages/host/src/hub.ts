@@ -289,7 +289,7 @@ export class Hub implements HubServed, HubParts {
     this.giving = new HubServers({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, budget: this.budget, nodes: this.nodes,
       entries: () => this.table.entries(), servers: () => this.servers, you: () => this.you, closing: () => this.closing, opened: () => this.opened(),
-      join: (link) => this.join(link), joinName: () => this.joinName(), deviceName: () => this.device.deviceName(), log: (m) => this.log(m),
+      join: (link) => this.joining.join(link), joinName: () => this.joinName(), deviceName: () => this.device.deviceName(), log: (m) => this.log(m),
     });
     this.components = new HubComponents({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.settingsView(), log: (m) => this.log(m),
@@ -1212,28 +1212,8 @@ export class Hub implements HubServed, HubParts {
   /** Its workspaces' folders and their histories (hub-folders.ts): the routes' and the app's (a folder added as it is). */
   readonly places: HubFolders;
 
-  /** Joining and copying (hub-joins.ts). */
-  private readonly joining: HubJoins;
-
-  /** A workspace joined from an invite link, or a pairing code's words, into a new folder in the hub's folder (hub-joins.ts). */
-  join(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
-    return this.joining.join(invitation, progress, goOn, replaces);
-  }
-
-  /** A workspace from a git repository, by its address (0788): one of your workspaces' backups, or any other, copied here. */
-  fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }> {
-    return this.joining.fromRepository(raw, progress);
-  }
-
-  /** A workspace copied from a device of it (0170, 0376), into a new folder here. Held already: that one. */
-  copyFrom(src: DeviceSource, also: { key: string; name: string }[] = []): Promise<HubWorkspace> {
-    return this.joining.copyFrom(src, also);
-  }
-
-  /** How a join from the app is going, by the id it gave; null once it is over, or if there is none. */
-  joinStatus(progress: string): JoinStatus | null {
-    return this.joining.joinStatus(progress);
-  }
+  /** Joining and copying (hub-joins.ts): the routes', a server's and a server device's (a workspace copied from a device of it). */
+  readonly joining: HubJoins;
 
   /** What the workspaces here say of themselves, asked across them (hub-nodes.ts). */
   private readonly nodes = new HubNodes({ entries: () => this.table.entries(), removed: (id) => this.removed(id), hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });

@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path';
 import { Server as BlindRelay } from 'blind-relay';
 import HyperDHT, { type DhtServer } from 'hyperdht';
 import { isHexKey } from './shapes.js';
-import type { SecretPair } from '../keys.js';
+import type { SecretPair } from './base/keys.js';
 
 /** A relay key as members tell it: 32 bytes, hex. */
 export const isRelayKey = (s: unknown): s is string => isHexKey(s);

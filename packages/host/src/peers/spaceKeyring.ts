@@ -24,7 +24,7 @@
 //   opened here, in memory.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { writePrivate } from '../keys.js';
+import { writePrivate } from './base/keys.js';
 import { serialQueue } from './base/serial.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';

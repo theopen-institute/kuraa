@@ -12,7 +12,7 @@ import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import { foundedMessage, joinedMessage, sign, type MemberRecord } from './records.js';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair } from './base/keys.js';
 import { xwingMake } from '../signerCore.js';
 import { withHistoryKey } from './invite.js';
 import { carryOverSpaces, continuing, mayGivePlace, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';

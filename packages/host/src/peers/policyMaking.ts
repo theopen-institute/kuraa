@@ -8,7 +8,7 @@ import type { MemberRecord, RecordKind } from './records.js';
 import { WORKSPACE, type Policy, type Role } from './policy.js';
 import { spaceIdFor, makeOp, type PolicyOp, type StartState } from './policyOps.js';
 import { firstState } from './start.js';
-import type { KeyPair } from '../keys.js';
+import type { KeyPair } from './base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Who } from './who.js';
 

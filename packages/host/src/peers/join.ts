@@ -20,7 +20,7 @@ import { decodeLink, linkSigned } from './invite.js';
 import { PeerNode } from './node.js';
 import { deviceFor, type DeviceFor } from './person.js';
 import type { PeerOptions } from './peers.js';
-import { createOnly, keyJson, type SecretPair } from '../keys.js';
+import { createOnly, keyJson, type SecretPair } from './base/keys.js';
 import { gate } from './gate.js';
 import { Identity } from './identity.js';
 import { NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';

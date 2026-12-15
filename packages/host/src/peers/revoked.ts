@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { revokeKeyMessage } from './records.js';
 import { verifyHex } from './keyKinds.js';
-import { writePrivate } from '../keys.js';
+import { writePrivate } from './base/keys.js';
 import { isHexKey, isSignature } from './shapes.js';
 import { identityKey, personFile, readPerson, signingFile, signingKey } from './person.js';
 import { signHex } from '../signer.js';

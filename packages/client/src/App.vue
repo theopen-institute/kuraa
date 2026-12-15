@@ -346,7 +346,7 @@ const claiming = shallowRef<{ id: string; name: string } | null>(null);
 const person = () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color });
 // The window's shared state (0635: shellState.ts), provided here at the root: what composables took one option line
 // each, and what later ones give (the file list asked again, a file opened, drafts, renames, the tabs following one).
-// New composables take it; older ones switch over one at a time, as a chat edits them.
+// New composables take it; older ones are switched over as a series (0635, 0831 R9).
 const shellState = provideShellState(makeShellState({
   hubApi,
   hub,

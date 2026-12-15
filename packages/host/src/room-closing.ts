@@ -56,7 +56,7 @@ export class RoomClosing {
         if (tries >= CLOSING_TRIES) {
           this.tellGone(rec, to);
           told = true;
-          rec.dirty = true;
+          rec.edited();
         }
       }
       this.closeGone(rec, to, told);
@@ -99,7 +99,7 @@ export class RoomClosing {
     if (rec.session) this.host.peerRooms?.left(roomKey(rec), rec.baseCommit, this.port.relay().stateVector(rec.room));
     if (!told) this.port.relay().closeRoom(rec.room);
     // Whatever was set going for it before (a save on its people leaving) finds it closed, and writes nothing.
-    rec.gone = true;
+    rec.closedForGood();
     this.port.rooms().forget(rec);
     this.port.relay().release(rec.room);
   }
@@ -118,7 +118,7 @@ export class RoomClosing {
     }
     rec.companions.clear();
     // Nothing of it left to keep for the next start (a room let go of keeps what it holds dirty: drop).
-    rec.dirty = rec.uncommitted = false;
+    rec.nothingToKeep();
     await this.port.unmarkWritten(rec);
     await this.port.removeUnsaved(rec.key);
     this.host.log(`the branch ${rec.branch} is gone: what ${rec.path}'s room held on it is kept as ${aside}, and the room is closed`);
@@ -146,7 +146,7 @@ export class RoomClosing {
       } else to = await this.keepBeside(rec.openedIn, text, to ?? rec.path, 'unsaved');
     }
     // Nothing of it left to keep for the next start: it is where it went, or beside.
-    rec.dirty = rec.uncommitted = false;
+    rec.nothingToKeep();
     await this.port.unmarkWritten(rec);
     await this.port.removeUnsaved(rec.key);
     this.host.log(`${rec.path} is gone (moved, or with its folder): its room is closed${to ? `, what it held at ${to}` : ''}`);

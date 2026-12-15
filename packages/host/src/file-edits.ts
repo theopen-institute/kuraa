@@ -8,7 +8,7 @@ import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { present, unportablePath, writeAtomic, writeAtomicOver } from './files.js';
 import type { HostPorts } from './host-ports.js';
-import { fileSeen, leads, type RoomRecord } from './room-records.js';
+import { leads, type RoomRecord } from './room-records.js';
 
 /** What changing files is given of the host's own: its rooms, their documents, and how a room takes a change. */
 export interface FileEditsPort {
@@ -187,10 +187,10 @@ export class FileEdits {
     } catch {
       return this.port.applyOutside(rec, next, true);
     }
-    fileSeen(rec, next);
+    rec.fileSeen(next);
     if (ours !== live) this.port.applyDoc(rec, rec.type.parse(ours).doc, ours);
     // The room holds more than the file: written from it by the device that leads it.
-    rec.dirty = true;
+    rec.edited();
     if (leads(rec)) await this.host.flushNow(rec);
   }
 

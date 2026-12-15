@@ -12,7 +12,7 @@ import { readText, renameOver, writeAtomic } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
-import { fileSeen, leads, noteBase, type RoomRecord, type RoomTable } from './room-records.js';
+import { leads, type RoomRecord, type RoomTable } from './room-records.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 import type { KeptAside } from './incoming-deletions.js';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
@@ -117,14 +117,12 @@ export class Integrator {
       for (const rec of kept) {
         // Its edits are in its file, and in nothing else where it is out of its session (its state let go of once
         // written): kept as its state before the file is put back, so they are merged with what comes, not lost (0809).
-        if (!rec.session && !rec.state) rec.state = encodeDoc(rec.previous.doc);
+        if (!rec.session && !rec.state) rec.stateKept(encodeDoc(rec.previous.doc));
         const before = await this.host.textAt('HEAD', rec.path);
         if (before !== null) await writeAtomic(this.host.resolvePath(rec.path), before);
         else await rm(this.host.resolvePath(rec.path), { force: true });
         const text = before ?? '';
-        fileSeen(rec, text);
-        rec.dirty = true;
-        rec.uncommitted = false;
+        rec.fileRestored(text);
       }
       // What it deletes, linked aside first (0822): put away once the files are updated, never removed outright; as
       // they were where they could not be. A file moved is not deleted (renames).
@@ -143,8 +141,8 @@ export class Integrator {
         const abs = this.host.resolvePath(rec.path);
         const now = existsSync(abs) ? await readText(abs, rec.path).catch(() => null) : '';
         if (now === null) continue;
-        fileSeen(rec, now);
-        rec.committedHash = null;
+        rec.fileSeen(now);
+        rec.notKnownCommitted();
       }
       for (const rec of kept) this.host.commitSoon(rec.room);
       this.host.log(`${outcome.kind === 'merge' ? 'merged' : 'moved to'} ${outcome.commit.slice(0, 7)}${outcome.conflicts.length ? ` (conflicts kept in ${outcome.conflicts.map((c) => c.path).join(', ')})` : ''}`);
@@ -152,7 +150,7 @@ export class Integrator {
       // The rooms this device leads hold the commit now: the others in their sessions build on it.
       for (const rec of here) {
         if (members.includes(rec) || this.port.rooms().get(rec.key) !== rec) continue;
-        noteBase(rec, outcome.commit);
+        rec.noteBase(outcome.commit);
         if (rec.session) this.host.peerRooms?.committed(rec.room);
       }
       this.host.refsChanged();

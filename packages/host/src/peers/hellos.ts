@@ -11,7 +11,6 @@ import { decodeLink, holderProofFor, linkProofFor, withoutSecret } from './invit
 import { minProtocolFor, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
-import { hasGitProgram } from '../repositoryLibgit.js';
 import { isRelayKey } from './relay.js';
 import { belongsFor } from './topics.js';
 import { kuraaVersion, updatesItself } from './versions.js';
@@ -102,8 +101,9 @@ export class Hellos {
       ...(paired ? { heads: this.ctx.withholdsBranches(link.key) ? {} : (same?.heads ?? (await this.ctx.heads())) } : {}),
       // That it serves packs of its own (packs.ts, 0227).
       ...(paired ? { packs: 1 } : {}),
-      // That it serves no git protocol, where it has no git program (a phone): fetched from by packs alone (0263).
-      ...(paired && !hasGitProgram(this.ctx.git()) ? { servesGit: false } : {}),
+      // That it serves no git protocol (0263; none does since 0790): fetched from by packs alone, by a device of an older
+      // version too, whatever it fetches by otherwise. TRANSITION(0790, until 0.33): said for those alone.
+      ...(paired ? { servesGit: false } : {}),
       // What it offers to do, and for whom (0368): to a device it is paired with, as it stands now.
       ...(paired ? { offers: this.ctx.offers() } : {}),
       // Where it can be woken (0400): a phone's, to a device it is paired with.

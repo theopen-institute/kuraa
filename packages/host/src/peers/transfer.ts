@@ -1,13 +1,11 @@
-// Git between this device and the others (0028, 0066, 0112, 0121): letting a paired device fetch (`git upload-pack`,
-// nothing that writes, no space its person may not read, a few at once), fetching from one (its branches and the
+// Git between this device and the others (0028, 0066, 0112, 0121): letting a paired device fetch (Kuraa's packs,
+// packs.ts, 0790: nothing that writes, no space its person may not read, a few at once), fetching from one (its branches and the
 // spaces it lets this one read; its device data, beside them), and the room on the disk a fetch leaves: below it,
 // nothing fetched; when short, one fetch at a time in the process. A server says to its members how it stands.
 // Part of a workspace's node (node.ts), which it reaches through TransferContext.
 import { statfs } from 'node:fs/promises';
 import type { Duplex } from 'node:stream';
-import { gitPath } from '../git.js';
-import { NotHere, type Repository } from '../repository.js';
-import { hasGitProgram } from '../repositoryLibgit.js';
+import type { Repository } from '../repository.js';
 import { fetchPack, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
 import { SPACES } from '../spaces.js';
 import type { Capability } from './policy.js';
@@ -46,8 +44,6 @@ export interface TransferContext {
   closing(): boolean;
   links(): Map<string, PeerLink>;
   myKey(): string;
-  /** Where git finds kuraa:// (bridge.ts). */
-  binDir(): string;
   isOut(device: string): boolean;
   can(device: string, cap: Capability): boolean;
   hintsFrom(device: string): boolean;
@@ -64,8 +60,6 @@ export interface TransferContext {
   fullHistory?(): boolean;
   /** Whether another device may be a whole copy: a server that reads, or a person's device, whose mode it alone knows. */
   mayBeWholeCopy?(device: string): boolean;
-  /** Whether another device said it let past versions go (0771, its offer `letGo`): it serves git's fetch no more. */
-  letGoBy?(device: string): boolean;
   /** Whether this device is withheld the workspace's branches (0757: a server of a sealed workspace), and fetches none. */
   branchesWithheld(): boolean;
   /** Whether this device reads no space (0073, step 4: a server of a sealed workspace), and fetches none. */
@@ -100,22 +94,19 @@ export class GitTransfer {
     this.maxFetchBytes = maxFetchBytes;
   }
 
-  /** As much as a fetch may bring, but never past the room on the disk less what is kept free (0121): the bridge's limit. */
+  /** As much as a fetch may bring, but never past the room on the disk less what is kept free (0121). */
   maxBytes(): number {
     return Math.max(0, Math.min(this.maxFetchBytes, this.freeBytes - MIN_FREE_BYTES));
   }
 
   /**
-   * Let a paired device fetch: `git upload-pack`, or a pack of Kuraa's own (packs.ts, 0227); nothing that writes; no
-   * space its person may not read (0066).
+   * Let a paired device fetch: a pack of Kuraa's own (packs.ts, 0227), or past versions (0756); nothing that writes; no
+   * space its person may not read (0066). Git's own fetch (`git-upload-pack`) refused at once since 0790, as every
+   * device a link is made with fetches by packs, so the asking git ends.
    */
   serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
     // Not for a device out since it was let in (isOut), while it is let go of.
-    const ours = service === PACK_SERVICE || service === VERSIONS_SERVICE;
-    if (!link.accepted || this.ctx.isOut(link.key) || (service !== 'git-upload-pack' && !ours)) return void stream.destroy();
-    // Git's protocol where there is no git program to serve it (a phone, 0263): refused at once, so the asking git ends
-    // (and its device, told by this one's hello that it serves no git, asks for packs).
-    if (!ours && !hasGitProgram(this.ctx.git())) return void stream.destroy();
+    if (!link.accepted || this.ctx.isOut(link.key) || (service !== PACK_SERVICE && service !== VERSIONS_SERVICE)) return void stream.destroy();
     // Past versions only from a whole copy (0756): a server that reads, or a device of full history (0073 step 6) for
     // what it reads, with nothing let go of (it would fetch them for another). A carrier answers for the blocks of the
     // logs it keeps (step 8), and nothing else. Asked only of a stream for versions: a fetch needs none of it.
@@ -126,17 +117,14 @@ export class GitTransfer {
     // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
     const running = this.uploads.get(link.key) ?? 0;
     if (running >= MAX_UPLOADS) return void stream.destroy();
-    // Protocol v0 whatever the device asks for (uploadPackArgs): its GIT_PROTOCOL is not passed on.
+    // The version asked of each (PACK_VERSION, VERSIONS_VERSION) is the one each speaks.
     void protocol;
     this.uploads.set(link.key, running + 1);
-    // A pack of Kuraa's own (packs.ts): the refs it may not fetch hidden as git hides them, nothing they alone reach
-    // sent. Else git's: protocol v0, the refs hidden, fetching by id refused (gitProgram.ts, uploadPackArgs).
+    // The refs it may not fetch hidden as git hides them, nothing they alone reach sent.
     const hidden = this.ctx.hiddenRefs(link.key);
     const serving = service === PACK_SERVICE
       ? servePack(this.ctx.git(), stream, { hidden })
-      : service === VERSIONS_SERVICE
-        ? this.serveVersionsNow(stream, hidden, whole, carried?.carries() ? carried : null)
-        : this.serveByGit(stream, hidden);
+      : this.serveVersionsNow(stream, hidden, whole, carried?.carries() ? carried : null);
     void serving.catch((e: Error) => {
       if (!this.ctx.closing()) this.ctx.log(`peers: ${e.message}`);
       // Whatever went wrong, the asking end is told by the stream's end, never left waiting for what will not come.
@@ -153,16 +141,6 @@ export class GitTransfer {
     const git = this.ctx.git();
     const letGo = existsSync(letGoFile(await git.gitDir()));
     return serveVersions(git, stream, { hidden, whole: whole && !letGo, ...(carried ? { blocks: (log, first, last, word) => carried.proveBlocks(log, first, last, word) } : {}) });
-  }
-
-  /**
-   * git's upload-pack, but not from a device that let go of past versions (0756): it would stop at the first a fetch
-   * needs. Such a device serves its own packs alone (which send a file whole where they must).
-   */
-  private async serveByGit(stream: Duplex, hidden: string[]): Promise<void> {
-    const git = this.ctx.git();
-    if (existsSync(letGoFile(await git.gitDir()))) throw new Error('not serving git\'s fetch: this device let go of past versions (0756), and serves its own packs');
-    return git.serveFetch(stream, { hidden });
   }
 
   /**
@@ -376,23 +354,22 @@ export class GitTransfer {
     }
     this.lowOnSpace = false;
     const timing = progress ? { idleMs: 5 * 60_000, onProgress: progress } : { timeoutMs: 10 * 60_000 };
-    const link = await this.packLink(remote);
-    // Every object checked as git checks what it is handed where asked (0136): by git (gitProgram.ts,
-    // CHECK_OBJECTS), or by Kuraa where it takes the pack itself (objectCheck.ts).
+    // By Kuraa's packs (packs.ts), from a device let in: every object checked as git checks what it is handed where
+    // asked (0136), by Kuraa as it takes the pack (objectCheck.ts).
+    const link = await this.ctx.linkTo(remote);
+    if (!link?.accepted) {
+      if (!this.ctx.closing()) this.ctx.log(`peers: not fetching from ${remote}: not connected`);
+      return false;
+    }
     // A device that lets past versions go asks for them left out (0769), where a whole copy can be reached to ask of them.
     const copies = this.ctx.fullHistory?.() === false ? this.versionSource() : null;
     const packs = {
-      refspecs, maxBytes: Math.max(0, Math.min(this.maxFetchBytes, free - MIN_FREE_BYTES)), ...timing,
+      refspecs, maxBytes: Math.max(0, Math.min(this.maxFetchBytes, free - MIN_FREE_BYTES)), maxObjectBytes: Math.max(0, free - MIN_FREE_BYTES), ...timing,
       ...(copies ? { leaveOut: { minBytes: LARGE_FILE_BYTES, copies } } : {}),
     };
-    let r = link
-      ? await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), packs)
-      : await this.ctx.git().fetch(remote, refspecs, { checkObjects: true, env: { PATH: gitPath(this.ctx.binDir()) }, ...timing }).catch((e: Error) => {
-        if (e instanceof NotHere) return { ok: false, said: `this device fetches only by packs, which ${remote} does not serve: update kuraa there` };
-        throw e;
-      });
+    let r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), packs);
     // A thin pack naming a version this device let go of (0756): asked again, once, for one that names none.
-    if (link && 'thinRefused' in r && r.thinRefused && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { ...packs, thin: false });
+    if (r.thinRefused && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { ...packs, thin: false });
     if (!r.ok && !this.ctx.closing()) this.ctx.log(`peers: fetching from ${remote} failed: ${r.said}`);
     // A fetch asked before the workspace was sealed, or under way as it was: what it brought of spaces let go of too.
     if (refspecs.some((s) => s.includes(PEER_SPACES)) && this.ctx.readsNoSpace()) this.ctx.letGoOfSpaces();
@@ -402,27 +379,6 @@ export class GitTransfer {
       if (!this.ctx.closing() && this.ctx.can(this.ctx.myKey(), 'exposed')) void this.sayHealth().catch(() => undefined);
     }
     return r.ok;
-  }
-
-  /**
-   * The link to fetch from a device over by packs of Kuraa's own (packs.ts), or null for git's fetch: where the device
-   * serves them (every device since 0.20 says so in its hello), unless this one is told to fetch by git's
-   * (KURAA_PEER_PACKS=0: packs the default since 0283); or must (its git cannot fetch: a phone's).
-   */
-  private async packLink(remote: string): Promise<PeerLink | null> {
-    const link = await this.ctx.linkTo(remote);
-    if (!link?.accepted) return null;
-    // A device whose git fetches no other way asks for packs of any device it has let in, whatever its hello said:
-    // that hello may have gone before that device let this one in, and said nothing of packs then (joining, a server device's
-    // copy, a link made again). One too old to serve them refuses, and that is said.
-    if (!hasGitProgram(this.ctx.git())) return link;
-    // Nor a device that let go of past versions (0756): git's fetch checks all a ref reaches, and stops at one.
-    if (existsSync(letGoFile(await this.ctx.git().gitDir()))) return link;
-    // Nor of one that let them go, which refuses git's fetch for that reason (serveByGit) and serves its packs alone.
-    if (this.ctx.letGoBy?.(link.key)) return link;
-    // And of one that serves no git (it has no git program: a phone), whatever this one fetches by (0263).
-    if (link.hello?.servesGit === false) return link;
-    return process.env.KURAA_PEER_PACKS !== '0' && link.hello?.packs === 1 ? link : null;
   }
 
   /** The node is closing: no more saying how it stands. */

@@ -839,8 +839,25 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     const none = await n.fetch('gone', spec, { timeoutMs: 30_000 });
     expect(none.ok).toBe(false);
     expect(none.said).not.toBe('');
-    // Every object checked as git checks a device's: only by the program (devices fetch by packs without one).
-    await expect(n.fetch('copy', spec, { checkObjects: true })).rejects.toThrow('not something this device\'s git does');
+    // What a fetch brings checked as a device's pack is (0790): a commit git itself would refuse (an author with no
+    // email) refused, by either git, and the refs left where they were.
+    inBoth([pb, nb], (b) => {
+      const tree = execFileSync('git', ['-C', b, 'mktree'], { input: '', encoding: 'utf8' }).trim();
+      const odd = execFileSync('git', ['-C', b, 'hash-object', '-t', 'commit', '--literally', '-w', '--stdin'], {
+        input: `tree ${tree}\nauthor nobody 1700000000 +0000\ncommitter Bo <bo@example.org> 1700000000 +0000\n\nOdd\n`, encoding: 'utf8',
+      }).trim();
+      git(b, 'update-ref', 'refs/heads/odd', odd);
+    });
+    const was = [git(pd, 'for-each-ref', 'refs/remotes'), git(nd, 'for-each-ref', 'refs/remotes')];
+    // Libgit2's repository, fetching by the git program where there is one, and by libgit2 where not.
+    const withProgram = new LibgitRepository(lg!, pd, {}, GitProgram.at(pd));
+    opened.push(withProgram);
+    for (const r of [await withProgram.fetch('copy', spec), await n.fetch('copy', spec)]) {
+      expect(r.ok).toBe(false);
+      // Said by Kuraa's reading of the commit, or by libgit2's own, which may read it first (fetching, or walking it).
+      expect(r.said).toMatch(/e-?mail/);
+    }
+    expect([git(pd, 'for-each-ref', 'refs/remotes'), git(nd, 'for-each-ref', 'refs/remotes')]).toEqual(was);
   });
 
   it('offers a remote over https the token the person gave Kuraa for its site, and only there (0285)', () => {

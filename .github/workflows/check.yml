@@ -78,10 +78,9 @@ jobs:
 
   # The tests, with the host asking libgit2 in its own process (its only git since 0346), the pinned es-git with Kuraa's
   # additions where it is this checkout's, else built here (packages/git-native/build/build-es-git.mjs), its build kept
-  # between runs. Three times: with the git program beside libgit2, as computers and servers have it (0248), and devices
-  # fetching from each other by packs of Kuraa's own (peers/packs.ts, the default); the same, devices fetching by git's
-  # protocol (KURAA_PEER_PACKS=0, kept for `git fetch <device>`); and with libgit2 alone, as a phone has it (0260: what
-  # needs the program says NotHere, and the tests of serving /git to git are skipped). The tests across devices wait
+  # between runs. Twice: with the git program beside libgit2, as computers and servers have it (0248); and with libgit2
+  # alone, as a phone has it (0260: what needs the program says NotHere, and the tests of serving /git to git are
+  # skipped). Devices fetch from each other by packs of Kuraa's own alone (peers/packs.ts, 0790). The tests across devices wait
   # twice as long here: a runner shared with others is slower than a laptop. Each in two parts, on runners of their own
   # (vitest's --shard, by file): whole, each took 22 minutes.
   libgit2:
@@ -93,13 +92,8 @@ jobs:
         variant:
           - name: libgit2
             git: libgit2
-            packs: '1'
-          - name: libgit2, by git's protocol
-            git: libgit2
-            packs: '0'
           - name: libgit2 alone
             git: libgit2-alone
-            packs: '1'
         shard: [1, 2]
     name: ${{ matrix.variant.name }} (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
@@ -136,7 +130,6 @@ jobs:
         shell: bash
         env:
           KURAA_GIT: ${{ matrix.variant.git }}
-          KURAA_PEER_PACKS: ${{ matrix.variant.packs }}
           KURAA_TEST_SLOW: '2'
       - if: failure()
         name: Native stacks of a test process that crashed
@@ -234,7 +227,6 @@ jobs:
       - run: pnpm exec vitest run ${{ env.PLATFORM_TESTS }}
         env:
           KURAA_GIT: libgit2
-          KURAA_PEER_PACKS: '1'
           KURAA_TEST_SLOW: '2'
       # The host under Bare (0265) on a Mac too, as on Linux in the libgit2 job (0221's step 7, 0323): where an iPhone's
       # host is built, and where the desktop app would run it. And on Windows (0358: the desktop's runtime is decided once

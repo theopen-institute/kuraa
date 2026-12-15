@@ -4,6 +4,10 @@ area: sync
 ---
 # 0263 · Devices sync with a host under Bare, as on a phone
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0790](0790-git-audited.md).
+<!-- /made -->
+
 [0221](0221-a-host-on-phones.md)'s spike ran the host in the iOS Simulator, in a Bare worklet with libgit2 alone
 ([0260](0260-a-host-with-libgit2-alone.md)). Asked to join a workspace on a computer by an invite link, over the public
 DHT, it found the computer and was let in, and then waited for ever with the workspace's first copy in hand. Run so

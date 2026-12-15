@@ -130,7 +130,6 @@ jobs:
         run: pnpm exec vitest run packages/host/test/repository-libgit.test.ts packages/host/test/packs.test.ts packages/host/test/housekeeping.test.ts
         env:
           KURAA_GIT: libgit2
-          KURAA_PEER_PACKS: '1'
           KURAA_TEST_SLOW: '2'
 
   publish:
@@ -140,6 +139,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # The builds' provenance attested (0790): which workflow, commit and run made each.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -161,6 +163,11 @@ jobs:
             git diff --stat "$sha" HEAD -- packages/git-native/build
             exit 1
           fi
+      # Each build said to be this workflow's, from this commit (0790): `gh attestation verify <file> --repo <this>` checks
+      # one, as the pin's sha256 (use-pin.mjs) checks it is the one pinned.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: packed/*
       - name: The release
         env:
           GH_TOKEN: ${{ github.token }}

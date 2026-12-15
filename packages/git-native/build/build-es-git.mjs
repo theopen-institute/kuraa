@@ -75,16 +75,11 @@ function visualStudioGenerator() {
   return { CMAKE_GENERATOR: name };
 }
 /**
- * libgit2 for MSVC with one way of comparing paths that ignore case (0290). In a repository that ignores case
- * (core.ignorecase, Windows' default) libgit2 sorts the index with strcasecmp, which it makes the C runtime's _stricmp
- * on MSVC, and walks the working tree with its own git__strcasecmp. On Windows on Arm the two order a name with a
- * letter beyond ASCII differently (the runtime's before `a`, libgit2's after `z`), and status then has such a file
- * deleted and new at once, and a checkout refuses to overwrite it. Made libgit2's own, both: libgit2-sys (the crate
- * that builds libgit2) taken from crates.io as es-git's Cargo.lock pins it, its checksum checked, that one header
- * changed, and given es-git's build in its place ([patch.crates-io] in es-git's .cargo/config.toml, which the
- * checkout above resets each build).
+ * libgit2-sys (the crate that builds libgit2), taken from crates.io as es-git's Cargo.lock pins it, its checksum
+ * checked, and unpacked in the work folder: the libgit2 the build is made of, to look at and change before it is built.
+ * Its folder.
  */
-async function libgit2OneCaseCompare() {
+async function libgit2Crate() {
   const sha256 = (b) => createHash('sha256').update(b).digest('hex');
   const lock = readFileSync(join(SRC, 'Cargo.lock'), 'utf8');
   const pinned = /name = "libgit2-sys"\r?\nversion = "([^"]+)"\r?\nsource = "registry\+[^"]+"\r?\nchecksum = "([0-9a-f]{64})"/.exec(lock);
@@ -102,7 +97,39 @@ async function libgit2OneCaseCompare() {
   rmSync(join(WORK, name), { recursive: true, force: true });
   // By a relative name: Git for Windows' tar takes the `C:` of a whole path for a host.
   run('tar', ['-xzf', `${name}.crate`], { cwd: WORK });
-  const header = join(WORK, name, 'libgit2', 'src', 'util', 'win32', 'msvc-compat.h');
+  return { dir: join(WORK, name), name };
+}
+
+/**
+ * libgit2's own delta functions, which Kuraa's thin packs call (es-git.patch, src/thinpack.rs, 0724), declared in
+ * libgit2 as thinpack.rs declares them: they are libgit2's insides, not its API, and a libgit2 that changed one would
+ * still link, and be called wrongly. Refused here rather than built.
+ */
+function checkDeltaPrototypes(crate) {
+  const header = join(crate.dir, 'libgit2', 'src', 'libgit2', 'delta.h');
+  const text = readFileSync(header, 'utf8').replace(/\s+/g, ' ');
+  const wanted = [
+    'extern int git_delta_index_init( git_delta_index **out, const void *buf, size_t bufsize);',
+    'extern void git_delta_index_free(git_delta_index *index);',
+    'extern int git_delta_create_from_index( void **out, size_t *out_size, const struct git_delta_index *index, const void *buf, size_t bufsize, size_t max_delta_size);',
+  ];
+  const missing = wanted.filter((w) => !text.includes(w));
+  if (missing.length) throw new Error(`${header} declares libgit2's delta functions otherwise than thinpack.rs calls them: ${missing.join(' ')}`);
+  say(`libgit2: ${crate.name}, its delta functions as thin packs call them (0724)`);
+}
+
+/**
+ * libgit2 for MSVC with one way of comparing paths that ignore case (0290). In a repository that ignores case
+ * (core.ignorecase, Windows' default) libgit2 sorts the index with strcasecmp, which it makes the C runtime's _stricmp
+ * on MSVC, and walks the working tree with its own git__strcasecmp. On Windows on Arm the two order a name with a
+ * letter beyond ASCII differently (the runtime's before `a`, libgit2's after `z`), and status then has such a file
+ * deleted and new at once, and a checkout refuses to overwrite it. Made libgit2's own, both: that one header of the
+ * crate changed, and given es-git's build in its place ([patch.crates-io] in es-git's .cargo/config.toml, which the
+ * checkout above resets each build).
+ */
+function libgit2OneCaseCompare(crate) {
+  const name = crate.name;
+  const header = join(crate.dir, 'libgit2', 'src', 'util', 'win32', 'msvc-compat.h');
   const changed = readFileSync(header, 'utf8')
     .replace('#define strcasecmp(s1, s2) _stricmp(s1, s2)', '#define strcasecmp(s1, s2) git__strcasecmp(s1, s2)')
     .replace('#define strncasecmp(s1, s2, c) _strnicmp(s1, s2, c)', '#define strncasecmp(s1, s2, c) git__strncasecmp(s1, s2, c)');
@@ -156,7 +183,9 @@ run('git', ['-C', SRC, 'checkout', '--force', '--detach', esGit.commit]);
 // Left by a build before: the patch's new files, and es-git's generated loader and types.
 run('git', ['-C', SRC, 'clean', '-fdq', '--', 'src', 'tests']);
 run('git', ['-C', SRC, 'apply', '--whitespace=nowarn', PATCH]);
-if (platform === 'win32') await libgit2OneCaseCompare();
+const crate = await libgit2Crate();
+checkDeltaPrototypes(crate);
+if (platform === 'win32') libgit2OneCaseCompare(crate);
 
 // Rust as es-git's rust-toolchain.toml says, called directly: on a Mac with Apple silicon, rustup's own
 // launcher may be an Intel one, and what it starts then runs as Intel too, which the Command Line Tools'
@@ -209,8 +238,12 @@ if (target?.includes('-apple-ios')) {
 run('corepack', ['yarn', 'install', '--immutable'], { cwd: SRC, env: buildEnv });
 // For iOS, only the library (made a framework below): napi's own build knows no iOS names to copy it by, and the
 // loader and types it writes are a Node module's.
-if (target?.includes('-apple-ios')) run('cargo', ['build', '--release', '--target', target], { cwd: SRC, env: buildEnv });
+// Built from the crates its Cargo.lock names, and no others (as cargo's --locked, which napi's build does not pass on):
+// a lock cargo had to change, the patch's and the build's crates no longer agreeing, is refused, not built from.
+const locked = readFileSync(join(SRC, 'Cargo.lock'), 'utf8');
+if (target?.includes('-apple-ios')) run('cargo', ['build', '--release', '--locked', '--target', target], { cwd: SRC, env: buildEnv });
 else run('corepack', ['yarn', 'build', ...(target ? ['--target', target] : [])], { cwd: SRC, env: buildEnv });
+if (readFileSync(join(SRC, 'Cargo.lock'), 'utf8') !== locked) throw new Error("es-git's Cargo.lock changed as it was built: es-git.patch's Cargo.lock is not the one its crates need");
 
 mkdirSync(NATIVE, { recursive: true });
 if (target?.includes('-apple-ios')) {

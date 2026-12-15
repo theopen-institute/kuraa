@@ -6,13 +6,14 @@
 // are packed once there are many, and packs gathered into one once there are many; an object nothing reaches is
 // kept as it is (git's prune, with its grace periods, is not done here).
 //
-// The new pack is taken in as any pack is (libgit2's indexer), which reads every object in it, works out each
-// one's id from what it holds, and writes the pack's index only once all are sound. So an id in that index is an
-// object the pack holds, whole: only those are taken away, a loose object's file or a pack every one of whose
-// objects it holds. The new pack is written to disk (fsync) before anything is taken away.
+// The new pack is written by libgit2's pack builder straight into the pack folder (never whole in memory), through its
+// indexer, which reads every object in it, works out each one's id from what it holds, and writes the pack's index
+// only once all are sound. So an id in that index is an object the pack holds, whole: only those are taken away, a
+// loose object's file or a pack every one of whose objects it holds. The new pack is written to disk (fsync) before
+// anything is taken away.
 import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { packIndex } from './quarantine.js';
+import { packIndexIds } from './pack-index.js';
 
 /** git's defaults: `gc.auto` (loose objects, about), `gc.autoPackLimit` (packs). */
 export const LOOSE_LIMIT = 6700;
@@ -25,10 +26,8 @@ export interface Gathering {
   looseLimit?: number;
   /** Packs past which they are gathered into one; 0: never (as `gc.autoPackLimit` 0). */
   packLimit?: number;
-  /** A pack of these objects, as git writes one (deltas found); an id it cannot read, left out. */
-  build(ids: string[]): Buffer;
-  /** A pack taken in: checked and indexed, as a fetched one is. */
-  take(pack: Buffer): void;
+  /** A pack of these objects (deltas found; an id it cannot read, left out), written with its index into the pack folder: its name (`pack-<id>`), or null where none was. */
+  write(ids: string[]): string | null;
 }
 
 export interface Gathered {
@@ -46,7 +45,7 @@ const HEX2 = /^[0-9a-f]{2}$/;
 const HEX38 = /^[0-9a-f]{38}$/;
 
 /** The loose objects there are, about, as git counts them: those in one of the 256 folders, times 256. */
-export function looseEstimate(objects: string): number {
+function looseEstimate(objects: string): number {
   try {
     return readdirSync(join(objects, '17')).filter((f) => HEX38.test(f)).length * 256;
   } catch {
@@ -83,9 +82,14 @@ export function packsIn(objects: string): Pack[] {
   return out.sort((a, b) => a.size - b.size);
 }
 
-/** The ids a pack's index lists (quarantine.ts's packIndex). */
+/** The ids a pack's index lists. */
 export function indexIds(file: string): string[] {
-  return packIndex(readFileSync(file), 20, file);
+  return packIndexIds(readFileSync(file), file);
+}
+
+/** The pack `write` made, where it is one here with its index (else none: nothing is taken away for it). */
+function written(objects: string, name: string | null): Pack | null {
+  return name ? (packsIn(objects).find((p) => p.name === name) ?? null) : null;
 }
 
 /**
@@ -108,18 +112,16 @@ export function gather(o: Gathering): Gathered | null {
   const loose = looseIds(o.objects);
   const ids = [...new Set([...loose, ...[...fromPacks.values()].flat()])];
   if (!ids.length) return null;
+  // A pack's file left by an earlier round whose index went (held open on Windows then): taken away now.
+  leftWithoutIndex(packDir);
 
-  o.take(o.build(ids));
-  // The new pack: the one not there before (or, made of exactly what one there held, that one).
-  const named = new Set(before.map((p) => p.name));
-  const made = packsIn(o.objects).find((p) => !named.has(p.name)) ?? null;
+  // The new pack, by the name its writer gives it: never one another writer added meanwhile (a fetch kept). Made of
+  // exactly what one here held, it is that one, and holds what it holds.
+  const made = written(o.objects, o.write(ids));
   const holds = new Set(made ? indexIds(join(packDir, `${made.name}.idx`)) : []);
   if (made) {
     for (const ext of ['pack', 'idx']) durable(join(packDir, `${made.name}.${ext}`));
     durable(packDir);
-  } else {
-    // What the build made is a pack already here: what is in it is whatever that pack holds.
-    for (const p of before) for (const id of indexIds(join(packDir, `${p.name}.idx`))) holds.add(id);
   }
 
   let looseRemoved = 0;
@@ -154,10 +156,8 @@ export interface Dropping {
   objects: string;
   /** The objects to take away: past versions a whole copy has confirmed it holds, in the device's list (0756). */
   drop: ReadonlySet<string>;
-  /** A pack of these objects, as git writes one (deltas found); an id it cannot read, left out. */
-  build(ids: string[]): Buffer;
-  /** A pack taken in: checked and indexed, as a fetched one is. */
-  take(pack: Buffer): void;
+  /** As Gathering's: a pack of these objects written into the pack folder, its name, or null. */
+  write(ids: string[]): string | null;
 }
 
 /**
@@ -186,7 +186,7 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
   let packsRewritten = 0;
   const stillIn = new Set<string>();
   const held: { name: string; ids: string[] }[] = [];
-  /** What the other packs, those holding none of `drop`, hold. */
+  /** What the other packs, those holding none of `drop`, hold: read once a pack asks, not once for each of its ids. */
   const elsewhere = (name: string): Set<string> => {
     const out = new Set<string>();
     for (const x of packsIn(o.objects)) {
@@ -207,11 +207,12 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
     const keep = ids.filter((id) => !o.drop.has(id));
     // Already written again by an earlier round whose old pack was held open (Windows): not written once more, so
     // packs do not pile up round by round; only taken away.
-    if (keep.length && keep.every((id) => elsewhere(p.name).has(id))) keep.length = 0;
     if (keep.length) {
-      const named = new Set(packsIn(o.objects).map((x) => x.name));
-      o.take(o.build(keep));
-      const made = packsIn(o.objects).find((x) => !named.has(x.name));
+      const others = elsewhere(p.name);
+      if (keep.every((id) => others.has(id))) keep.length = 0;
+    }
+    if (keep.length) {
+      const made = written(o.objects, o.write(keep));
       const holds = new Set(made ? indexIds(join(packDir, `${made.name}.idx`)) : []);
       // Not all of the rest in it (one not to be read): the old pack left as it is.
       if (!made || !keep.every((id) => holds.has(id))) {
@@ -238,7 +239,7 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
  * so neither git nor libgit2 reads it again (both find packs by their indexes). On Windows the pack's own file, held
  * open by a repository that read it, is left: taken away by a later round (`leftWithoutIndex`).
  */
-export function takePackAway(packDir: string, name: string): boolean {
+function takePackAway(packDir: string, name: string): boolean {
   for (const ext of ['idx', 'pack', 'rev', 'bitmap', 'mtimes']) {
     try {
       rmSync(join(packDir, `${name}.${ext}`), { force: true });
@@ -251,7 +252,7 @@ export function takePackAway(packDir: string, name: string): boolean {
  * has its index written after it, within moments. */
 const LEFT_MS = 60 * 60 * 1000;
 
-/** A pack's files whose index went (`takePackAway`, its file held open then) taken away, once an hour old. */
+/** A pack's files whose index went (`takePackAway` or `gather`, its file held open then) taken away, once an hour old. */
 function leftWithoutIndex(packDir: string): void {
   const files = new Set(safeList(packDir));
   for (const f of files) {
@@ -267,7 +268,7 @@ function leftWithoutIndex(packDir: string): void {
 }
 
 /** A file or folder written to the disk itself, not only to the system's cache. */
-function durable(path: string): void {
+export function durable(path: string): void {
   let fd: number | null = null;
   try {
     fd = openSync(path, 'r');

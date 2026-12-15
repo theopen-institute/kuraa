@@ -1,7 +1,7 @@
 // Devices fetching from each other with packs Kuraa makes and takes itself (0227), over the git streams their
 // link already has (`kuraa-pack`, beside `git-upload-pack`): no git started on either side, no helper, no local
 // socket. A phone's only way (iOS starts no programs); every device's way since 0283, from a device that serves
-// them (since 0.20), git's fetch kept for an older one and where a computer says so (KURAA_PEER_PACKS=0).
+// them (since 0.20), and alone since 0790: git's own fetch between devices is gone.
 //
 //   asking:   a frame { want: ref prefixes, have: commits it has, thin?: false, leaveOut?: bytes }; it keeps its end
 //             open until it has read all, then closes the stream (closed first by the serving end, what was not yet
@@ -25,8 +25,8 @@ import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { PackLeaving, Ref, RefUpdate, Repository } from '../repository.js';
-import { challengesFor, letGoListFor, type LetGoItem, type WholeCopies } from '../letGo.js';
-import { SPACES } from '../spaces.js';
+import { challengesFor, letGoListFor, unaccountedFor, type LetGoItem, type WholeCopies } from '../letGo.js';
+import { spaceOfRef } from '../spaces.js';
 import { checkReached } from './objectCheck.js';
 
 export const PACK_SERVICE = 'kuraa-pack';
@@ -158,6 +158,23 @@ export function isHidden(name: string, hidden: string[]): boolean {
   return false;
 }
 
+/**
+ * Whether git takes this as a ref's name (git check-ref-format's rules): none of its parts empty, `.` or `..`, nor
+ * starting with a dot or ending `.lock`; no control character, space, `~^:?*[\`, `@{`, nor a dot at its end. A name
+ * it would refuse, left out, not the whole fetch failed when its refs are set.
+ */
+export function refNameOk(name: string): boolean {
+  if (!name.startsWith('refs/') || name.length > 1024 || name.endsWith('.') || name.endsWith('/') || name.includes('@{')) return false;
+  if (/[\x00-\x20\x7f~^:?*[\\]/.test(name)) return false;
+  return name.split('/').every((part) => part !== '' && !part.startsWith('.') && !part.endsWith('.lock'));
+}
+
+/**
+ * The largest object a delta in a pack taken in may make, or be (0790): libgit2's pack builder makes none of an object
+ * larger than 512 MiB (its big-file threshold), nor git's (core.bigFileThreshold); Kuraa's thin packs fewer (thinpack.rs).
+ */
+const MAX_DELTA_BYTES = 512 * 1024 ** 2;
+
 /** A refspec as fetch takes it (`+refs/heads/*:refs/remotes/laptop/*`), as two prefixes. */
 export function prefixesOf(refspec: string): { from: string; to: string } {
   const m = /^\+?(refs\/[^:*]*)\*:(refs\/[^:*]*)\*$/.exec(refspec);
@@ -174,7 +191,7 @@ export async function servePack(repo: Repository, stream: Duplex, o: { hidden: s
   let file: string | null = null;
   try {
     const ask = (await reader.frame()) as { want?: unknown; have?: unknown; thin?: unknown; leaveOut?: unknown };
-    const want = Array.isArray(ask.want) ? ask.want.filter((w): w is string => typeof w === 'string' && /^refs\/[A-Za-z0-9._/-]*\/$/.test(w)).slice(0, MAX_WANTS) : [];
+    const want = Array.isArray(ask.want) ? ask.want.filter((w): w is string => typeof w === 'string' && /^refs\/[A-Za-z0-9._/-]*\/$/.test(w) && refNameOk(`${w}x`)).slice(0, MAX_WANTS) : [];
     const have = Array.isArray(ask.have) ? [...new Set(ask.have.filter((h): h is string => typeof h === 'string' && ID.test(h)))].slice(0, MAX_HAVES) : [];
     const refs: Ref[] = want.length ? (await repo.refs(...want)).filter((r) => !isHidden(r.name, o.hidden)) : [];
     const tips = [...new Set(refs.map((r) => r.oid))];
@@ -240,7 +257,7 @@ async function sayLeft(repo: Repository, refs: Ref[], left: PackLeaving['left'])
   const list = letGoListFor(await repo.gitDir());
   const bySpace = new Map<string, string[]>();
   for (const r of refs) {
-    const space = r.name.startsWith('refs/heads/') ? '' : new RegExp(`^${SPACES}([0-9a-f]{32})/heads/`).exec(r.name)?.[1];
+    const space = spaceOfRef(r.name);
     if (space !== undefined) bySpace.set(space, [...(bySpace.get(space) ?? []), r.oid]);
   }
   const spaceOf = new Map<string, string>();
@@ -335,6 +352,8 @@ export interface PackFetch {
   refspecs: string[];
   /** The most it may bring, in bytes (0121: never past the room on the disk). */
   maxBytes: number;
+  /** The most one object it brings may be once inflated (0790: the room on the disk), where said. */
+  maxObjectBytes?: number;
   /** Stopped after this long, whatever it is doing; or once nothing has come for `idleMs`. */
   timeoutMs?: number;
   idleMs?: number;
@@ -378,13 +397,14 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
     const size = typeof said.size === 'number' && Number.isSafeInteger(said.size) && said.size >= 0 ? said.size : -1;
     if (size < 0 || !said.refs || typeof said.refs !== 'object') return { ok: false, said: 'the other device answered with no pack' };
     // Only refs of what was asked, each to a commit.
-    const theirs = Object.entries(said.refs as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string' && ID.test(e[1]) && specs.some((s) => e[0].startsWith(s.from)) && !/(^|\/)\.\.?(\/|$)|\/\//.test(e[0]));
+    const theirs = Object.entries(said.refs as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string' && ID.test(e[1]) && specs.some((s) => e[0].startsWith(s.from)) && refNameOk(e[0]));
     if (size > o.maxBytes) {
       stream.destroy();
       return { ok: false, said: `the pack is ${size} bytes, more than the ${o.maxBytes} there is room for` };
     }
     const tips = [...new Set(theirs.map(([, oid]) => oid))];
     const known = have.filter((h) => !tips.includes(h));
+    const gitDir = await repo.gitDir();
     if (size) {
       let got = 0;
       const progress = async function* (chunks: AsyncIterable<Buffer>) {
@@ -399,26 +419,32 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
       const held = await repo.quarantine();
       try {
         try {
-          await held.repo.takePack(progress(reader.bytes(size)));
+          // Each object no larger once inflated than there is room for, and each delta no larger than a pack builder
+          // makes one (0790): a pack of a few bytes that says it makes gigabytes is refused as it comes.
+          await held.repo.takePack(progress(reader.bytes(size)), { maxDeltaBytes: MAX_DELTA_BYTES, ...(o.maxObjectBytes !== undefined && Number.isFinite(o.maxObjectBytes) ? { maxInflatedBytes: o.maxObjectBytes } : {}) });
         } catch (e) {
           // A thin pack whose delta names a version this device let go of (0756): refused whole, and to be asked again
           // with none (fetchPack's caller does, once).
           if (have.length && o.thin !== false && /delta|base/i.test((e as Error).message)) return { ok: false, said: (e as Error).message, thinRefused: true };
           throw e;
         }
-        const problem = await checkReached(held.repo, tips, known);
+        // Each file there, but those left out (had below) and those let go of here; nothing sent that nothing reaches.
+        const problem = await checkReached(held.repo, tips, known, {
+          blobs: unaccountedFor(gitDir, new Set(left.map((l) => l.oid))),
+          sent: { ids: await held.ids(), here: repo },
+        });
         if (problem) return { ok: false, said: `refused what the other device sent: ${problem}` };
         const listed = left.length ? await takeLeft(held.repo, repo, left, o.leaveOut!.copies) : new Map<string, LetGoItem>();
         if (!listed) return { ok: false, said: 'past versions the other device left out could not be had from a device that keeps the whole history' };
         await held.keep();
         // Listed only once the commits that have them are kept (one listed and never come would be fetched for nothing).
-        if (listed.size) await letGoListFor(await repo.gitDir()).add(listed);
+        if (listed.size) await letGoListFor(gitDir).add(listed);
       } finally {
         await held.drop();
       }
     } else {
       // Nothing new came: what they name is here already, and checked as anything new would be.
-      const problem = tips.length ? await checkReached(repo, tips, known) : null;
+      const problem = tips.length ? await checkReached(repo, tips, known, { blobs: unaccountedFor(gitDir) }) : null;
       if (problem) return { ok: false, said: `refused what the other device sent: ${problem}` };
     }
     // Each of theirs where it goes here, and none left there that they no longer have.

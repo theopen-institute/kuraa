@@ -380,6 +380,7 @@ export class Peers {
     this.node = opts.node ?? new PeerNode({
       dir: host.dir,
       stateDir,
+      serial: (fn) => host.serial(fn),
       bootstrap: opts.bootstrap,
       // A server's larger limit is for its first copy of a workspace (hub.ts, joining): each fetch after, the usual (0112).
       maxPeers: opts.maxPeers,

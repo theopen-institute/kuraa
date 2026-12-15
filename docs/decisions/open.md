@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-266 not decided and 389 left for later, in 296 records.
+266 not decided and 389 left for later, in 297 records.
 
 - [Writing in the editor](#writing-in-the-editor): 32
 - [Formats and files](#formats-and-files): 67
@@ -1234,7 +1234,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0283-libgit2-and-packs-the-default.md#not-yet)):
 
-- Git's fetch between devices taken out: now kept only for `KURAA_PEER_PACKS=0` and the command line; the helper (`git-remote-kuraa`) and serving `upload-pack` to devices could go, with the code for protocols before 15.
 - 0248's remaining gaps without a git program: credentials for online copies, GPG signing, serving `/git`, pruning.
 
 ### [0286](0286-kuraa-serving-clones.md) Kuraa serving clones without the git program
@@ -1435,6 +1434,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0789-one-of-your-workspaces-from-its-server.md#not-decided)):
 
 - Offering a workspace in your list that no computer of yours holds any more and no backup keeps, where a server may hold it: the list does not know which servers hold what without opening the entry's records, and an…
+
+### [0790](0790-git-audited.md) Git, audited
+
+*Later* ([Later](0790-git-audited.md#later)):
+
+- Sealed packs (`sealedPacks.ts`) checked for their files and for objects nothing reaches, as devices' packs now are.
 
 ## Identity, keys and permissions
 

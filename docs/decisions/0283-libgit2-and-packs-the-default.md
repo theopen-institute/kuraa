@@ -4,6 +4,10 @@ area: sync
 ---
 # 0283 · libgit2 and packs the default; devices from 0.20 on
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0790](0790-git-audited.md).
+<!-- /made -->
+
 [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s item 5: libgit2 the host's git, and packs of Kuraa's own
 the way devices fetch from each other, by default; and, by the owner's choice, the oldest devices a release syncs with
 raised to those that serve packs.
@@ -61,6 +65,6 @@ the program beside libgit2 and without it.
 ## Not yet
 
 - **Git's fetch between devices taken out**: now kept only for `KURAA_PEER_PACKS=0` and the command line; the helper
-  (`git-remote-kuraa`) and serving `upload-pack` to devices could go, with the code for protocols before 15.
+  (`git-remote-kuraa`) and serving `upload-pack` to devices could go, with the code for protocols before 15. *Done in [0790](0790-git-audited.md).*
 - **A pinned libgit2** (0281): until then no build carries it, and every shipped host asks the git program alone. *Done in [0288](0288-the-desktop-app-brings-no-git-program.md).*
 - 0248's remaining gaps without a git program: credentials for online copies, GPG signing, serving `/git`, pruning.

@@ -568,38 +568,6 @@ export declare class Commit {
    */
   treeId(): string
   /**
-   * Get the ids of this commit's parents, in order.
-   *
-   * No attempts are made to fetch an object from the ODB.
-   *
-   * @category Commit/Methods
-   *
-   * @signature
-   * ```ts
-   * class Commit {
-   *   parentIds(): string[];
-   * }
-   * ```
-   *
-   * @returns IDs of the parents: none for a root commit, two or more for a merge.
-   */
-  parentIds(): Array<string>
-  /**
-   * Get the number of parents of this commit.
-   *
-   * @category Commit/Methods
-   *
-   * @signature
-   * ```ts
-   * class Commit {
-   *   parentCount(): number;
-   * }
-   * ```
-   *
-   * @returns Number of parents.
-   */
-  parentCount(): number
-  /**
    * Get the tree pointed to by a commit.
    *
    * @category Commit/Methods
@@ -2119,6 +2087,7 @@ export declare class Odb {
    *
    * @param {string} oid - Git object ID(SHA1) to read.
    * @returns The object's type and raw content, or `null` if it does not exist.
+   * @throws Throws error where it cannot be read for another reason (a pack cut short, too many files open).
    */
   find(oid: string): OdbObject | null
   /**
@@ -2172,19 +2141,25 @@ export declare class Odb {
    * Make a writer that takes in a pack, as it comes, into the database.
    *
    * Append the pack's bytes to it, then commit it: the pack is indexed and
-   * stored, its objects then readable.
+   * stored, its objects then readable. Or abort it: nothing of it is kept.
+   *
+   * Given bounds, each object is held to them as its bytes come, before the
+   * indexer makes it: a delta may make at most `maxDeltaBytes` (the indexer
+   * holds what it makes whole in memory), and every object together at most
+   * `maxInflatedBytes`. A pack that says more is refused, and aborted.
    *
    * @category Odb/Methods
    * @signature
    * ```ts
    * class Odb {
-   *   packwriter(): OdbPackwriter;
+   *   packwriter(options?: PackwriterOptions | null): OdbPackwriter;
    * }
    * ```
    *
+   * @param {PackwriterOptions} [options] - What the pack's objects may make.
    * @returns A writer of a pack into this database.
    */
-  packwriter(): OdbPackwriter
+  packwriter(options?: PackwriterOptions | undefined | null): OdbPackwriter
 }
 
 /** A writer that takes a pack into an object database (`Odb.packwriter()`). */
@@ -2201,8 +2176,23 @@ export declare class OdbPackwriter {
    * ```
    *
    * @param {Buffer} data - The next bytes of the pack.
+   * @throws Throws error where the pack says more than its bounds let it make (it is aborted then).
    */
   append(data: Buffer): void
+  /**
+   * Give the pack up: what was written of it is taken away, and its file let
+   * go of, now (not when its database is collected). Nothing where it was
+   * committed or aborted already.
+   *
+   * @category OdbPackwriter/Methods
+   * @signature
+   * ```ts
+   * class OdbPackwriter {
+   *   abort(): void;
+   * }
+   * ```
+   */
+  abort(): void
   /**
    * Finish the pack: index it and store it in the database.
    *
@@ -2225,6 +2215,10 @@ export declare class OdbPackwriter {
  * Objects are added, then the pack is written: its objects stored as deltas
  * against each other where that is smaller. Give an object's path where it is
  * known (`insert(oid, path)`): objects of like names are compared for deltas.
+ *
+ * A builder is written once: writing it lets go of what it holds (its list of
+ * objects, its window of deltas) at once, not when its repository is collected,
+ * as a wrapped value otherwise is.
  */
 export declare class PackBuilder {
   /**
@@ -2243,49 +2237,6 @@ export declare class PackBuilder {
    */
   insert(oid: string, name?: string | undefined | null): void
   /**
-   * Add a commit, its tree and everything in it, to the pack.
-   *
-   * @category PackBuilder/Methods
-   * @signature
-   * ```ts
-   * class PackBuilder {
-   *   insertCommit(oid: string): void;
-   * }
-   * ```
-   *
-   * @param {string} oid - ID(SHA1) of the commit.
-   */
-  insertCommit(oid: string): void
-  /**
-   * Add a tree and everything in it to the pack.
-   *
-   * @category PackBuilder/Methods
-   * @signature
-   * ```ts
-   * class PackBuilder {
-   *   insertTree(oid: string): void;
-   * }
-   * ```
-   *
-   * @param {string} oid - ID(SHA1) of the tree.
-   */
-  insertTree(oid: string): void
-  /**
-   * Add an object and, for a commit or a tree, everything it refers to.
-   *
-   * @category PackBuilder/Methods
-   * @signature
-   * ```ts
-   * class PackBuilder {
-   *   insertRecursive(oid: string, name?: string | null): void;
-   * }
-   * ```
-   *
-   * @param {string} oid - Git object ID(SHA1) to add.
-   * @param {string} [name] - The object's path, used to find objects to make deltas against.
-   */
-  insertRecursive(oid: string, name?: string | undefined | null): void
-  /**
    * Add the commits a revwalk walks, and everything they refer to that the
    * walk's hidden commits do not: what a fetch of those commits needs.
    *
@@ -2301,46 +2252,7 @@ export declare class PackBuilder {
    */
   insertWalk(revwalk: Revwalk): void
   /**
-   * Set the number of threads used to look for deltas (0: as many as the computer has).
-   *
-   * @category PackBuilder/Methods
-   * @signature
-   * ```ts
-   * class PackBuilder {
-   *   setThreads(threads: number): number;
-   * }
-   * ```
-   *
-   * @param {number} threads - Number of threads.
-   * @returns The number of threads that will be used.
-   */
-  setThreads(threads: number): number
-  /**
-   * How many objects the pack holds.
-   *
-   * @category PackBuilder/Methods
-   * @signature
-   * ```ts
-   * class PackBuilder {
-   *   objectCount(): number;
-   * }
-   * ```
-   */
-  objectCount(): number
-  /**
-   * How many objects have been written.
-   *
-   * @category PackBuilder/Methods
-   * @signature
-   * ```ts
-   * class PackBuilder {
-   *   written(): number;
-   * }
-   * ```
-   */
-  written(): number
-  /**
-   * Write the pack, and return it.
+   * Write the pack, and return it. The builder is done with after.
    *
    * @category PackBuilder/Methods
    * @signature
@@ -2354,7 +2266,8 @@ export declare class PackBuilder {
    */
   writeBuffer(): Buffer
   /**
-   * Write the pack to a file, as it is made: never whole in memory.
+   * Write the pack to a file, as it is made: never whole in memory. The
+   * builder is done with after.
    *
    * The file is made (or emptied) and written in the pieces the builder gives.
    *
@@ -2368,8 +2281,26 @@ export declare class PackBuilder {
    *
    * @param {string} path - Where to write the pack.
    * @returns How many bytes the pack has.
+   * @throws Throws the file's own error (the disk full, say) where writing it failed.
    */
   writeFile(path: string): number
+  /**
+   * Write the pack and its index into a folder (a repository's
+   * `objects/pack`), as it is made: never whole in memory. The builder is done
+   * with after.
+   *
+   * @category PackBuilder/Methods
+   * @signature
+   * ```ts
+   * class PackBuilder {
+   *   writeInto(folder: string): string | null;
+   * }
+   * ```
+   *
+   * @param {string} folder - Where the pack and its index go.
+   * @returns The pack's name (`pack-<name>.pack`), or `null` where it holds no object.
+   */
+  writeInto(folder: string): string | null
 }
 
 /**
@@ -3855,39 +3786,27 @@ export declare class Repository {
    */
   graphDescendantOf(commit: string, ancestor: string): boolean
   /**
-   * How many commits each of two commits has that the other does not.
-   *
-   * @category Repository/Methods
-   * @signature
-   * ```ts
-   * class Repository {
-   *   graphAheadBehind(local: string, upstream: string): AheadBehind;
-   * }
-   * ```
-   *
-   * @param {string} local - ID(SHA1) of one commit.
-   * @param {string} upstream - ID(SHA1) of the other.
-   * @returns How far `local` is ahead of `upstream`, and behind it.
-   */
-  graphAheadBehind(local: string, upstream: string): AheadBehind
-  /**
    * Create a reference pointing to an object, or move one.
    *
+   * Returns the id it now points to, not a `Reference`: a wrapped reference
+   * lives as long as its repository (napi-rs frees it only with its owner),
+   * and a host that moves refs all day would keep every one.
+   *
    * @category Repository/Methods
    * @signature
    * ```ts
    * class Repository {
-   *   createReference(name: string, oid: string, options?: CreateReferenceOptions | null): Reference;
+   *   createReference(name: string, oid: string, options?: CreateReferenceOptions | null): string;
    * }
    * ```
    *
    * @param {string} name - Full name of the reference (`refs/heads/main`).
    * @param {string} oid - ID(SHA1) it is to point to.
    * @param {CreateReferenceOptions} [options] - Whether to overwrite, and only where it points where expected.
-   * @returns The reference.
+   * @returns ID(SHA1) the reference points to.
    * @throws Throws error if it is there already (without `force`), or does not point to `currentId`.
    */
-  createReference(name: string, oid: string, options?: CreateReferenceOptions | undefined | null): Reference
+  createReference(name: string, oid: string, options?: CreateReferenceOptions | undefined | null): string
   /**
    * Add ignore rules for a repository.
    *
@@ -5340,15 +5259,13 @@ export declare class Repository {
    * @signature
    * ```ts
    * class Repository {
-   *   statuses(options?: StatusOptions | null | undefined): Statuses;
+   *   statuses(): Statuses;
    * }
    * ```
    *
-   * @param {StatusOptions} [options] - What to gather. Left out: libgit2's defaults (untracked
-   * and ignored files, untracked folders looked into).
    * @returns A container for a list of status information about a repository.
    */
-  statuses(options?: StatusOptions | undefined | null): Statuses
+  statuses(): Statuses
   /**
    * Gather file status information, as `statuses` does, and return each
    * file's path and status as plain values.
@@ -5366,7 +5283,8 @@ export declare class Repository {
    * }
    * ```
    *
-   * @param {StatusOptions} [options] - What to gather, as for `statuses`.
+   * @param {StatusOptions} [options] - What to gather. Left out: libgit2's defaults (untracked
+   * and ignored files, untracked folders looked into).
    * @returns Each file's path and status, in libgit2's order.
    */
   statusList(options?: StatusOptions | undefined | null): Array<StatusListEntry>
@@ -6905,7 +6823,9 @@ export declare class Tag {
  *
  * Each reference is locked first (`lockRef`), then given its new target or
  * removed; nothing changes until the transaction is committed, and the locks
- * are let go of then, or when the transaction is dropped uncommitted.
+ * are let go of then, or when it is aborted. Abort one given up: a wrapped
+ * value is freed only with its repository, so one left uncommitted would hold
+ * its locks until the repository is collected.
  */
 export declare class Transaction {
   /**
@@ -7369,14 +7289,6 @@ export interface AddMailmapEntryData {
   realEmail?: string
   replaceName?: string
   replaceEmail: string
-}
-
-/** How many commits each of two commits has that the other does not. */
-export interface AheadBehind {
-  /** Commits `local` has that `upstream` does not. */
-  ahead: number
-  /** Commits `upstream` has that `local` does not. */
-  behind: number
 }
 
 export interface AmendOptions {
@@ -9166,6 +9078,14 @@ export declare function openWorktreeFromRepository(repo: Repository): Worktree
 export type PackBuilderStage =  'adding_objects'|
 'deltafication';
 
+/** What the objects of a pack taken in may make (`Odb.packwriter`). */
+export interface PackwriterOptions {
+  /** The most one delta may make, in bytes. */
+  maxDeltaBytes?: number
+  /** The most one whole object of the pack may make, in bytes. */
+  maxInflatedBytes?: number
+}
+
 /**
  * Parse a string as a bool.
  *
@@ -9750,6 +9670,23 @@ export declare enum RevwalkSort {
   Time = 2,
   Reverse = 4
 }
+
+/**
+ * Set how long libgit2 waits to connect to a server, and then for each read or
+ * write of the connection, before it gives up (for every repository of this
+ * process). A fetch or push that stalls then fails by itself, where nothing can
+ * stop it from outside (no `AbortSignal`), rather than holding its thread for good.
+ *
+ * @category Utility
+ * @signature
+ * ```ts
+ * function setServerTimeouts(connectMs: number, ioMs: number): void;
+ * ```
+ *
+ * @param {number} connectMs - How long to wait to connect, in milliseconds (0: the system's own).
+ * @param {number} ioMs - How long to wait for each read or write, in milliseconds (0: for ever).
+ */
+export declare function setServerTimeouts(connectMs: number, ioMs: number): void
 
 /**
  * A Signature is used to indicate authorship of various actions throughout the

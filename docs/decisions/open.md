@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-279 not decided and 378 left for later, in 311 records.
+280 not decided and 379 left for later, in 312 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 89
+- [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 58
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 45
@@ -1506,6 +1506,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0832-no-step-taken-on-a-guess.md#not-decided)):
 
 - Whether a folder set aside by a server's start is said anywhere but its log (`server list`, the status page).
+
+### [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) What differs between two trees, by libgit2's diff
+
+*Not decided* ([Not decided](0834-what-differs-between-two-trees-by-libgit2s-diff.md#not-decided)):
+
+- Whether the zero before a mode (What changes) is worth `MERGE_VERSION` 11, so that devices on each side of it do not make each other's merges again; or left, as no history Kuraa made can hold one.
+
+*Later* ([Later](0834-what-differs-between-two-trees-by-libgit2s-diff.md#later)):
+
+- libgit2's cache of trees (`GIT_OPT_SET_CACHE_OBJECT_LIMIT`, 4 KiB for trees by default) raised, so that a large folder is not inflated again at each read: what both ways of reading spent most of their time on.
 
 ## Identity, keys and permissions
 

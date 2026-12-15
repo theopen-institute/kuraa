@@ -1,6 +1,7 @@
 // What the app says (App.vue's): what went wrong last, in a banner; a note, in the toast; and the open document's own
 // note beside the app's, one shown at a time.
-import { computed, ref, shallowRef, watch, type Ref } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
+import { useShellState } from './shellState.js';
 import type { Notice, RoomStatus } from './types.js';
 
 export function useNotices() {
@@ -17,21 +18,18 @@ export function useNotices() {
   return { error, notice, fail, notify };
 }
 
+/** The window's shared state (0635) gives the rest: the app's note (useNotices), and the open document. */
 export interface DocumentNoticesContext {
-  /** The app's note (useNotices). */
-  notice: Ref<Notice | null>;
   /** How the open document's room stands (rooms.ts): its own note among it. */
   status: () => RoomStatus | null;
-  /** The open document. */
-  path: () => string | null;
 }
 
 /** The open document's own note beside the app's: which of them is shown, and dismissing either. */
 export function useDocumentNotices(ctx: DocumentNoticesContext) {
-  const { notice } = ctx;
+  const { notice, path } = useShellState();
   // A note about the document being left goes with it; one about anything else (an update ready
   // to install, a folder kept in a cloud service's, how a sync went) stays until dismissed (0136).
-  watch(ctx.path, () => {
+  watch(path, () => {
     if (notice.value?.document) notice.value = null;
   });
   // One note is shown at a time: the app's or the open document's own (an outside edit merged, saving

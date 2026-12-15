@@ -24,7 +24,9 @@ import { lstat, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { HttpError } from './base/errors.js';
-import type { Context, Route } from './http-core.js';
+import { SENT, servedBy, type Context, type Route } from './http-core.js';
+import { OPENING, type OpenHow } from '@kuraa-writer/core-routes';
+import type { HostPorts } from './host-ports.js';
 import { given, query } from './input.js';
 import { appsFor, openWith } from './open-with.js';
 import { runProgram } from './programs.js';
@@ -56,111 +58,91 @@ export function runsWhenOpened(name: string, mode: number): boolean {
 }
 
 /** How the file at a workspace path would be opened: in its app, or its folder shown. */
-async function howToOpen(c: Context): Promise<{ abs: string; rel: string; how: 'app' | 'folder' }> {
+async function howToOpen(c: Pick<Context, 'host' | 'q'>): Promise<{ abs: string; rel: string; how: OpenHow }> {
   if (!c.host.options.opensFiles) throw new HttpError(404, NOT_HERE);
   const { abs, rel } = workspaceFile(c.host, query(z.object({ path: given('path') }), c.q).path);
   return { abs, rel, how: runsWhenOpened(rel, (await stat(abs)).mode) ? 'folder' : 'app' };
 }
 
 /** The system's opener, given the file (or, for its folder, told to show it chosen there): no shell between. */
-function opener(abs: string, how: 'app' | 'folder'): [string, string[]] {
+function opener(abs: string, how: OpenHow): [string, string[]] {
   if (process.platform === 'darwin') return ['open', how === 'app' ? [abs] : ['-R', abs]];
   if (process.platform === 'win32') return ['explorer.exe', how === 'app' ? [abs] : [`/select,${abs}`]];
   return ['xdg-open', [how === 'app' ? abs : dirname(abs)]];
 }
 
+/** A core route served from its definition (0831 R10e), answering through the host's ports. */
+const served = servedBy<HostPorts>();
+
 export const openFileRoutes: Route[] = [
-  {
-    method: 'GET',
-    path: '/api/open-file',
-    handle: async (c) => {
-      const { abs, how } = await howToOpen(c);
-      const listed = how === 'app' && c.q.get('apps') === '1' ? await appsFor(abs) : null;
-      c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      c.res.end(JSON.stringify(listed ? { how, ...listed } : { how }));
-    },
-  },
-  {
-    method: 'POST',
-    path: '/api/open-file',
-    handle: async (c) => {
-      const { abs, rel, how } = await howToOpen(c);
-      const app = c.q.get('app');
-      // What another app reads is the file: a text open here written to it first.
-      if (how === 'app') await c.host.writeOpen(rel);
-      if (app && how === 'app') {
-        await openWith(abs, app).catch((err: Error) => {
-          throw err.message === 'No such app' ? new HttpError(400, 'That app does not open this file.') : new HttpError(500, `The file could not be opened: ${err.message}`);
-        });
-        c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-        c.res.end(JSON.stringify({ how }));
-        return;
-      }
-      const [program, args] = opener(abs, how);
-      await runProgram(program, args, { timeout: 15_000, windowsHide: true }).catch((err: NodeJS.ErrnoException | (Error & { code?: number })) => {
-        // Explorer says 1 when it has done what it was asked; the others 0.
-        if (!(process.platform === 'win32' && err.code === 1)) throw new HttpError(500, `The file could not be opened: ${err.message}`);
+  served(OPENING.how, async (c) => {
+    const { abs, how } = await howToOpen(c);
+    const listed = how === 'app' && c.q.get('apps') === '1' ? await appsFor(abs) : null;
+    return listed ? { how, ...listed } : { how };
+  }),
+  served(OPENING.open, async (c) => {
+    const { abs, rel, how } = await howToOpen(c);
+    const app = c.q.get('app');
+    // What another app reads is the file: a text open here written to it first.
+    if (how === 'app') await c.host.writeOpen(rel);
+    if (app && how === 'app') {
+      await openWith(abs, app).catch((err: Error) => {
+        throw err.message === 'No such app' ? new HttpError(400, 'That app does not open this file.') : new HttpError(500, `The file could not be opened: ${err.message}`);
       });
-      c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      c.res.end(JSON.stringify({ how }));
-    },
-  },
-  {
-    method: 'POST',
-    path: '/api/write-open',
-    handle: async (c) => {
-      const { rel } = workspaceFile(c.host, query(z.object({ path: given('path') }), c.q).path);
-      await c.host.writeOpen(rel);
-      c.res.writeHead(204, { 'cache-control': 'no-store' });
-      c.res.end();
-    },
-  },
-  {
-    method: 'POST',
-    path: '/api/drag-out',
-    handle: async (c) => {
-      if (!c.host.options.opensFiles) throw new HttpError(404, NOT_HERE);
-      const path = query(z.object({ path: given('path') }), c.q).path.replace(/\/+$/, '');
-      if (!path) throw new HttpError(400, 'The whole workspace is not dragged out.');
-      const abs = c.host.resolvePath(path);
-      let st;
-      try {
-        st = await lstat(abs);
-        // eslint-disable-next-line kuraa/read-not-absent -- 404
-      } catch {
-        throw new HttpError(404, 'No such file');
-      }
-      if (!st.isFile() && !st.isDirectory()) throw new HttpError(st.isSymbolicLink() ? 403 : 404, 'No such file');
-      await c.host.writeOpen(path);
-      c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      c.res.end(JSON.stringify({ path: abs }));
-    },
-  },
-  {
-    method: 'POST',
-    path: '/api/reveal',
-    handle: async (c) => {
-      if (!c.host.options.opensFiles) throw new HttpError(404, NOT_HERE);
-      // '' the workspace's folder itself, shown in the folder that holds it.
-      const path = query(z.object({ path: z.string({ error: 'Missing path' }) }), c.q).path.replace(/\/+$/, '');
-      const abs = c.host.resolvePath(path);
-      let st;
-      try {
-        st = await lstat(abs);
-        // eslint-disable-next-line kuraa/read-not-absent -- 404
-      } catch {
-        throw new HttpError(404, 'No such file');
-      }
-      if (!st.isFile() && !st.isDirectory()) throw new HttpError(st.isSymbolicLink() ? 403 : 404, 'No such file');
-      // What another app finds there is the file: a text open here written to it first.
-      await c.host.writeOpen(path);
-      const [program, args] = opener(abs, 'folder');
-      await runProgram(program, args, { timeout: 15_000, windowsHide: true }).catch((err: NodeJS.ErrnoException | (Error & { code?: number })) => {
-        // Explorer says 1 when it has done what it was asked; the others 0.
-        if (!(process.platform === 'win32' && err.code === 1)) throw new HttpError(500, `It could not be shown: ${err.message}`);
-      });
-      c.res.writeHead(204, { 'cache-control': 'no-store' });
-      c.res.end();
-    },
-  },
+      return { how };
+    }
+    const [program, args] = opener(abs, how);
+    await runProgram(program, args, { timeout: 15_000, windowsHide: true }).catch((err: NodeJS.ErrnoException | (Error & { code?: number })) => {
+      // Explorer says 1 when it has done what it was asked; the others 0.
+      if (!(process.platform === 'win32' && err.code === 1)) throw new HttpError(500, `The file could not be opened: ${err.message}`);
+    });
+    return { how };
+  }),
+  served(OPENING.writeOpen, async (c) => {
+    const { rel } = workspaceFile(c.host, c.query(z.object({ path: given('path') })).path);
+    await c.host.writeOpen(rel);
+    c.res.writeHead(204, { 'cache-control': 'no-store' });
+    c.res.end();
+    return SENT;
+  }),
+  served(OPENING.dragOut, async (c) => {
+    if (!c.host.options.opensFiles) throw new HttpError(404, NOT_HERE);
+    const path = c.query(z.object({ path: given('path') })).path.replace(/\/+$/, '');
+    if (!path) throw new HttpError(400, 'The whole workspace is not dragged out.');
+    const abs = c.host.resolvePath(path);
+    let st;
+    try {
+      st = await lstat(abs);
+      // eslint-disable-next-line kuraa/read-not-absent -- 404
+    } catch {
+      throw new HttpError(404, 'No such file');
+    }
+    if (!st.isFile() && !st.isDirectory()) throw new HttpError(st.isSymbolicLink() ? 403 : 404, 'No such file');
+    await c.host.writeOpen(path);
+    return { path: abs };
+  }),
+  served(OPENING.reveal, async (c) => {
+    if (!c.host.options.opensFiles) throw new HttpError(404, NOT_HERE);
+    // '' the workspace's folder itself, shown in the folder that holds it.
+    const path = c.query(z.object({ path: z.string({ error: 'Missing path' }) })).path.replace(/\/+$/, '');
+    const abs = c.host.resolvePath(path);
+    let st;
+    try {
+      st = await lstat(abs);
+      // eslint-disable-next-line kuraa/read-not-absent -- 404
+    } catch {
+      throw new HttpError(404, 'No such file');
+    }
+    if (!st.isFile() && !st.isDirectory()) throw new HttpError(st.isSymbolicLink() ? 403 : 404, 'No such file');
+    // What another app finds there is the file: a text open here written to it first.
+    await c.host.writeOpen(path);
+    const [program, args] = opener(abs, 'folder');
+    await runProgram(program, args, { timeout: 15_000, windowsHide: true }).catch((err: NodeJS.ErrnoException | (Error & { code?: number })) => {
+      // Explorer says 1 when it has done what it was asked; the others 0.
+      if (!(process.platform === 'win32' && err.code === 1)) throw new HttpError(500, `It could not be shown: ${err.message}`);
+    });
+    c.res.writeHead(204, { 'cache-control': 'no-store' });
+    c.res.end();
+    return SENT;
+  }),
 ];

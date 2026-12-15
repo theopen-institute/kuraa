@@ -1323,9 +1323,6 @@ importers:
 
   packages/format-epub:
     dependencies:
-      '@kuraa-writer/editor':
-        specifier: workspace:*
-        version: link:../editor
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
@@ -1348,9 +1345,6 @@ importers:
 
   packages/format-image:
     dependencies:
-      '@kuraa-writer/editor':
-        specifier: workspace:*
-        version: link:../editor
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
@@ -1379,9 +1373,6 @@ importers:
 
   packages/format-office:
     dependencies:
-      '@kuraa-writer/editor':
-        specifier: workspace:*
-        version: link:../editor
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
@@ -1522,9 +1513,6 @@ importers:
 
   packages/format-pdf:
     dependencies:
-      '@kuraa-writer/editor':
-        specifier: workspace:*
-        version: link:../editor
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit

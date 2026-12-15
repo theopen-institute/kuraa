@@ -52,8 +52,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 50 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 46 records
-- [How Kuraa is made](#how-kuraa-is-made): 49 records
-- [Open](#open): 40 records proposed, decided or in progress
+- [How Kuraa is made](#how-kuraa-is-made): 50 records
+- [Open](#open): 41 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -971,6 +971,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0725](0725-a-release-on-main-not-tested-again.md) | A release on main not tested again | done |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
 | [0758](0758-testflight-after-the-release.md) | TestFlight after the release | done |
+| [0792](0792-what-the-architecture-review-of-15-december-found.md) | What the architecture review of 15 December found | in progress |
 
 ## Open
 
@@ -1018,3 +1019,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress |
 | [0756](0756-past-versions-of-large-files-fetched-when-opened.md) | Past versions of large files fetched when opened | in progress; changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md) |
 | [0778](0778-every-workspace-sealed-without-asking.md) | Every workspace sealed without asking: new ones from their start, the others by their owner's device | in progress |
+| [0792](0792-what-the-architecture-review-of-15-december-found.md) | What the architecture review of 15 December found | in progress |

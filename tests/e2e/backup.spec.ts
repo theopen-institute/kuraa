@@ -98,13 +98,18 @@ test('removing a backup whose repository Kuraa made asks first, its repository k
     const tick = confirm.getByTestId('sync-delete-repository');
     await expect(row).toBeVisible();
     await expect(confirm).toBeHidden();
-    // Asked first, the box unticked; still asked once the backups are read again.
+    // Asked first, the box unticked; still asked once the backups are read again: a file saved meanwhile is pushed to
+    // the backup, and the change feed says they changed (0622; the page reads them only as it says, not every few seconds).
     await row.getByTestId('sync-remove').click();
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText('Also delete its repository on github.com');
     await expect(tick).not.toBeChecked();
-    await page.waitForResponse((r) => r.url().endsWith('/api/backups') && r.request().method() === 'GET');
+    const readAgain = page.waitForResponse((r) => r.url().endsWith('/api/backups') && r.request().method() === 'GET');
+    writeFileSync(join(dir, 'more.md'), '# More\n');
+    await readAgain;
+    await expect.poll(() => git(bare, 'ls-tree', '--name-only', 'main'), { timeout: 15_000 }).toContain('more.md');
     await expect(confirm).toBeVisible();
+    await expect(tick).not.toBeChecked();
     // Cancelled: kept.
     await confirm.getByRole('button', { name: 'Cancel' }).click();
     await expect(confirm).toBeHidden();

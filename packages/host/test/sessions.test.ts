@@ -597,7 +597,7 @@ function sessionState(devices: Device[], holder: Device, x: Device): string {
   const short = (k: string | null) => k?.slice(0, 6) ?? null;
   return 'devices: ' + JSON.stringify(devices.map((d) => ({
     me: short(d.key), role: d === holder ? 'holder' : d === x ? 'x' : 'y', session: session(d), named: short(named(d)), leading: leading(d),
-    links: [...d.node.links.keys()].map(short), held: [...(d.node as unknown as { held: Set<string> }).held].map(short),
+    links: [...d.node.links.keys()].map(short), held: [...(d.node as unknown as { membership: { held: Set<string> } }).membership.held].map(short),
     ...roomState(d, short),
   })));
 }

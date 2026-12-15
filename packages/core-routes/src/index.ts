@@ -9,6 +9,7 @@ export * from './credentials.js';
 export * from './features.js';
 export * from './files.js';
 export * from './history.js';
+export * from './hub-device.js';
 export * from './hub-people.js';
 export * from './hub-workspaces.js';
 export * from './looks.js';

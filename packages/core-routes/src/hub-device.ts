@@ -1,0 +1,74 @@
+// A hub's own device (0831 R10e, L8; 0332, 0389, 0417, 0742, 0756): its name and the release it runs, what it saves
+// and takes on the disk, past versions of large files, the features for you and for it with no workspace open, and its
+// own features and slots. The host's hub-routes.ts answers them (changed by the owner alone), the page's hubDevice.ts
+// asks them.
+import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
+import { coreRoute, wire } from './route.js';
+
+/** What a folder takes on the disk (0742): bytes, and how many files. */
+export interface DiskTaken {
+  bytes: number;
+  files: number;
+}
+
+/** What one workspace here takes on the disk (0742); a part null where it is not to be found. */
+export interface WorkspaceDiskUse {
+  id: string;
+  name: string;
+  /** Its folder: your files. */
+  folder: DiskTaken | null;
+  /** Its history (its git folder, without Kuraa's records); `versions`: those its history holds. */
+  history: (DiskTaken & { versions: number | null }) | null;
+  /** Kuraa's records for it; `records`: how many this device holds. */
+  records: (DiskTaken & { records: number | null }) | null;
+}
+
+/** What the workspaces here take on the disk, and what is free on the disk new ones go to (0742). */
+export interface DiskUse {
+  workspaces: WorkspaceDiskUse[];
+  disk: { free: number; size: number } | null;
+}
+
+/** Past versions of large files on this device (0756): kept here, or fetched when opened; each workspace open, as it stands. */
+export interface PastVersions {
+  fetched: boolean;
+  /** `versions`, `bytes`: what this device let go of; `opened`: what it fetched when opened and keeps, as in a cache (0769). */
+  workspaces: { id: string; name: string; versions: number; bytes: number; opened: { versions: number; bytes: number } }[];
+}
+
+/** This device's features as switched here (0417 §10), by id. */
+const FEATURES = wire<{ features: Record<string, boolean> }>();
+/** What this device chose for its slots (0417 §7), by slot. */
+const SLOTS = wire<{ slots: Record<string, string> }>();
+
+export const HUB_DEVICE = {
+  /**
+   * This device's name (0332): as its person gave it (`chosen`), else what its workspaces call it; and the release the
+   * hub runs (null from the repository).
+   */
+  name: coreRoute({ method: 'GET', path: '/hub/api/device', reply: wire<{ name: string; chosen: boolean; release?: string | null }>() }),
+  /** This device named (0332): in every workspace, at once for those open. */
+  setName: coreRoute({ method: 'PUT', path: '/hub/api/device', body: wire<{ name: string }>(), reply: wire<{ name: string; chosen: boolean }>() }),
+  /** What this device saves (0389): its person's choices. */
+  saving: coreRoute({ method: 'GET', path: '/hub/api/saving', reply: wire<SaveChoices>() }),
+  /** What this device saves changed (0389): kept at once. */
+  setSaving: coreRoute({ method: 'PUT', path: '/hub/api/saving', body: wire<Partial<SaveChoices>>(), reply: wire<SaveChoices>() }),
+  /** What the workspaces here take on the disk (0742): the owner's, as their folders are (0047). */
+  disk: coreRoute({ method: 'GET', path: '/hub/api/disk', reply: wire<DiskUse>() }),
+  /** Past versions of large files here (0756). */
+  pastVersions: coreRoute({ method: 'GET', path: '/hub/api/past-versions', reply: wire<PastVersions>() }),
+  /** Fetched when opened, or kept on this device (0756): kept at once. */
+  setPastVersions: coreRoute({ method: 'PUT', path: '/hub/api/past-versions', body: wire<{ fetched: boolean }>(), reply: wire<PastVersions>() }),
+  /** A workspace's versions fetched when opened let go of now (0769). */
+  letGoOpened: coreRoute({ method: 'POST', path: '/hub/api/past-versions/let-go-opened', body: wire<{ workspace: string }>(), reply: wire<PastVersions>() }),
+  /** How the features for you and for this device stand with no workspace open (0417 §10). */
+  features: coreRoute({ method: 'GET', path: '/hub/api/features', reply: wire<{ features: FeatureStatus[] }>() }),
+  /** This device's features as switched here (0417 §10); 404 where the hub keeps no settings of its own. */
+  deviceFeatures: coreRoute({ method: 'GET', path: '/hub/api/device-features', reply: FEATURES }),
+  /** One of this device's features switched on or off (0417 §10): kept at once; the choices as they are then. */
+  setDeviceFeature: coreRoute({ method: 'PUT', path: '/hub/api/device-features', body: wire<{ id: string; on: boolean }>(), reply: FEATURES }),
+  /** What this device chose for its slots (0417 §7); 404 where the hub keeps no settings of its own. */
+  deviceSlots: coreRoute({ method: 'GET', path: '/hub/api/device-slots', reply: SLOTS }),
+  /** What one of this device's slots takes chosen (0417 §7), or (null) Kuraa's own: kept at once; the choices as they are then. */
+  setDeviceSlot: coreRoute({ method: 'PUT', path: '/hub/api/device-slots', body: wire<{ slot: string; chosen: string | null }>(), reply: SLOTS }),
+} as const;

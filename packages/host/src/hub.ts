@@ -36,7 +36,6 @@ import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, join, resolve } from 'node:path';
-import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { CloseOptions, CloseStep, Host, HostOptions } from './host.js';
 import { HttpError } from './base/errors.js';
 import { repositoryAt } from './repositoryAt.js';
@@ -80,7 +79,7 @@ import { startHost, type KeptHost } from './host-start.js';
 import { RenderPage, renderPagePrograms } from './render-page.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import { loadComponents, loadedIds, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
-import { fromSettings, type SettingsView } from './settings.js';
+import { fromSettings } from './settings.js';
 import { DeviceBudget } from './budget.js';
 import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { thisDevice, type Device } from './device.js';
@@ -350,8 +349,8 @@ export class Hub implements HubServed, HubParts {
   /** Its person across their workspaces (hub-person.ts): PersonScope, their identity named, their keys. */
   private readonly person: HubPerson;
 
-  /** The components it has (hub-components.ts): what runs code here, adding and taking them out, those an author is making. */
-  private readonly components: HubComponents;
+  /** The components it has (hub-components.ts): what runs code here, adding and taking them out, those an author is making; the routes'. */
+  readonly components: HubComponents;
 
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, its features and slots; the routes' and the app's. */
   readonly device: DeviceSettings;
@@ -1261,21 +1260,6 @@ export class Hub implements HubServed, HubParts {
   /** The hub's settings as Preferences shows and keeps them (hub-settings.ts): the routes'. */
   readonly preferences: HubSettings;
 
-  /** The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments (hub-components.ts). */
-  acknowledgments(): Promise<Acknowledgment[]> {
-    return this.components.acknowledgments();
-  }
-
-  /** Add a component from a folder (0196, step 8: Add from a folder…), its owner's alone. */
-  addComponent(from: unknown): Promise<SettingsView> {
-    return this.components.addComponent(from);
-  }
-
-  /** Take a component out of the Components folder (0196, step 8): in use until the app starts again. */
-  removeComponent(id: string): Promise<SettingsView> {
-    return this.components.removeComponent(id);
-  }
-
   /** Close every workspace (each writes and commits first) and open them again with the options as they now are. */
   private async reconfigure(): Promise<void> {
     await this.opened();
@@ -1510,17 +1494,6 @@ export class Hub implements HubServed, HubParts {
     return { host: h.host, name: e.name };
   }
 
-  /** Stop every workspace; `saved` once all of them have written and committed their open edits (0131). */
-  /** Watch each component an author is making (0196, step 11), and load it again when its built files change. */
-  watchComponents(dev: Map<string, LoadedComponents>): void {
-    this.components.watchComponents(dev);
-  }
-
-  /** A component an author is making, loaded again, every workspace opened again. */
-  reloadComponent(dir: string): Promise<void> {
-    return this.components.reloadComponent(dir);
-  }
-
   /**
    * Its person leaving the device (0402: signing out, or another signing in), before the hub closes: their devices told
    * not to wake it any more, the system's notifications and search cleared of theirs, and with `remove`, their
@@ -1638,6 +1611,6 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
     hosts = withLoaded(hosts ?? {}, loaded);
   }
   const hub = new Hub(hosts ? { ...options, hosts } : options);
-  hub.watchComponents(dev);
+  hub.components.watchComponents(dev);
   return { hub, url: localUrl(await hub.start()), token: hub.token, close: (o) => hub.close(o) };
 }

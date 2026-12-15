@@ -2,7 +2,7 @@
 // them by `serve`) and its page asks (packages/client's hostApi.ts, by `call`), by area; and a hub's own, under
 // /hub/api/ (hub-routes.ts serves them, hubApi.ts and its areas ask them: hub-*.ts). Each area's answers' types are
 // here, the page's and the host's alike.
-export { addressOf, BYTES, coreQuery, coreRoute, matcherOf, paramNames, wire, type CoreRoute, type Wire } from './route.js';
+export { addressOf, BYTES, coreQuery, coreRoute, matcherOf, paramNames, wire, type CoreInput, type CoreInputOptional, type CoreMethod, type CoreReply, type CoreRoute, type Wire } from './route.js';
 export * from './access.js';
 export * from './account.js';
 export * from './credentials.js';

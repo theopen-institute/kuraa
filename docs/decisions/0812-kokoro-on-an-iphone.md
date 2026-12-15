@@ -175,9 +175,10 @@ says a tenth of its runs twice and fails on a few: see *Not decided*.
 - ~~**B or A′**~~: B; A′ tried and given up (above), 15 December 2026.
 - ~~**q8f16 or fp16**~~: q8f16; the owner hears no difference (15 December 2026).
 - **Other languages on an iPhone**: a pronouncer that is not GPL, or the system's voices for them as now.
-- **The computer's model**: fp16 on four threads gives a tenth of runs as NaN, said again on one (itself NaN for a
-  tenth), so a few passages still fail. q8f16 on four gave none, is no slower, half the download, and sounds the same
-  to the owner: the computer could run it too.
+- ~~**The computer's model**~~: q8f16 there too (the owner, 15 December 2026). fp16 on four threads gave a tenth of
+  runs as NaN, said again on one (itself NaN for a tenth), so a few passages failed; q8f16 on four gave none, is faster,
+  and half the download (123 MB, not 200). On four threads, two on a retry; the fp16 folder a computer fetched removed
+  once q8f16's is there.
 - **The same renderer on a Mac**: Kokoro read in the background with no page, which the Mac does not need today.
 
 ## Later

@@ -18,7 +18,7 @@
 // What it hands to the git program, where the computer has it (`program`), and says it cannot do (NotHere)
 // where not: serving git itself by its protocol (`/git`, http-backend: servers' own, 0248).
 import { type Zippable, zipSync } from 'fflate';
-import { existsSync, lstatSync, statSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, openSync, readSync, statSync } from 'node:fs';
 import { chmod, mkdir, realpath, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
@@ -32,7 +32,7 @@ import type { GitProgram } from './gitProgram.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './base/crypto.js';
 import { absent, readIfThere, writeAtomic } from './base/files.js';
-import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
+import { dropObjects, gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn, packsWithoutIndex } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
@@ -505,6 +505,10 @@ export class LibgitRepository implements Repository {
     const repo = await this.repo();
     const tx = repo.transaction();
     try {
+      // A ref never names what is not here (0832): setRef's createReference asks this of libgit2; a transaction's
+      // setTarget does not.
+      const gone = await this.missing(updates.flatMap((u) => (u.oid ? [u.oid] : [])));
+      if (gone.length) throw new Error(`${gone.join(', ')} not in this history`);
       const named = await Promise.all(updates.map(async (u) => ({ ...u, ref: await this.refName(u.name) })));
       for (const u of named) tx.lockRef(u.ref);
       // Each as expected, now that nothing else may change it.
@@ -1560,6 +1564,8 @@ export class LibgitRepository implements Repository {
     // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256),
     // nor where this device let go of past versions (0756: git's repack stops at the first it lacks).
     await this.boundPacks();
+    // A pack whose index was lost, indexed again (0832): read from now on.
+    if (packsWithoutIndex(join(await this.gitDir(), 'objects'), (await this.packing()).index)) this.reopen();
     if (this.program && !existsSync(letGoFile(await this.gitDir()))) {
       // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).
       const gone = await this.program.tidy();
@@ -1596,10 +1602,24 @@ export class LibgitRepository implements Repository {
    * Housekeeping's pack made of objects (0256), written with its index straight into the pack folder, as it is made:
    * never whole in memory (a folder of recordings packed was gigabytes in one buffer). Its name, by its writer.
    */
-  private async packing(): Promise<{ write(ids: string[]): string | null }> {
+  private async packing(): Promise<{ write(ids: string[]): string | null; index(packFile: string): boolean }> {
     const repo = await this.repo();
     const folder = join(await this.gitDir(), 'objects', 'pack');
     return {
+      // A pack whose index was lost (0832): read through libgit2's indexer, as a fetched one is, a piece at a time, so
+      // its index is written beside it (the same name: a pack is named by what it holds). Thrown where one is damaged.
+      index: (packFile) => {
+        const writer = this.odbOf(repo).packwriter();
+        const fd = openSync(packFile, 'r');
+        try {
+          const piece = Buffer.alloc(8 * 1024 * 1024);
+          for (let n; (n = readSync(fd, piece, 0, piece.length, null)) > 0;) writer.append(Buffer.from(piece.subarray(0, n)));
+        } finally {
+          closeSync(fd);
+        }
+        writer.commit();
+        return true;
+      },
       write: (ids) => {
         const builder = repo.packBuilder();
         for (const id of ids) {
@@ -1662,27 +1682,33 @@ export class LibgitRepository implements Repository {
     }
     const r = await this.fetchUnchecked(remote, refspecs, o);
     if (!into.length) return r;
-    const checked = await this.checkFetched(remote, into, before, r);
-    await rm(note, { force: true });
+    const { checked, putBack } = await this.checkFetched(remote, into, before, r);
+    // Kept where its refs could not be put back (0832): the next fetch checks from where this one began, not from refs
+    // that reach what was refused.
+    if (putBack) await rm(note, { force: true });
     return checked;
   }
 
-  /** What a fetch brought checked (fetch), from the refs it began with: put back where it is not sound. */
-  private async checkFetched(remote: string, into: string[], before: { name: string; oid: string }[], r: NetworkResult): Promise<NetworkResult> {
+  /**
+   * What a fetch brought checked (fetch), from the refs it began with: put back where it is not sound. Whether its refs
+   * are as they should be now (`putBack`: sound, or put back), so that what it began from need be noted no longer.
+   */
+  private async checkFetched(remote: string, into: string[], before: { name: string; oid: string }[], r: NetworkResult): Promise<{ checked: NetworkResult; putBack: boolean }> {
     const after = await this.refs(...into);
     const was = new Map(before.map((x) => [x.name, x.oid]));
     // A fetch that failed may have set some of its refs before it did: checked all the same.
     const tips = [...new Set(after.filter((x) => was.get(x.name) !== x.oid).map((x) => x.oid))];
-    if (!tips.length) return r;
+    if (!tips.length) return { checked: r, putBack: true };
     const problem = await checkReached(this, tips, before.map((x) => x.oid), { blobs: unaccountedFor(await this.gitDir()) })
       .catch((e: Error) => e.message);
-    if (!problem) return r;
+    if (!problem) return { checked: r, putBack: true };
     const now = new Map(after.map((x) => [x.name, x.oid]));
-    await this.setRefs([
+    const putBack = await this.setRefs([
       ...after.filter((x) => was.get(x.name) !== x.oid).map((x) => ({ name: x.name, oid: was.get(x.name) ?? null })),
       ...before.filter((x) => !now.has(x.name)).map((x) => ({ name: x.name, oid: x.oid })),
     ], { mayFail: true });
-    return { ok: false, out: r.out, said: `refused what ${remote} sent: ${problem}` };
+    const said = `refused what ${remote} sent: ${problem}${putBack ? '' : ' (its refs not yet put back: put back at the next fetch)'}`;
+    return { checked: { ok: false, out: r.out, said }, putBack };
   }
 
   private async fetchUnchecked(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean }): Promise<NetworkResult> {

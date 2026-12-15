@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import { startHub, type RunningHub } from './kuraa-host.js';
-import { repositoryState } from '../src/repositoryHome.js';
+import { removeWithHistory, repositoryState } from '../src/repositoryHome.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
@@ -217,6 +217,42 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
       else process.env.KURAA_PERSON = was;
     }
   }, 90_000);
+
+  it('removes a folder with its history only where no other folder points to it (0832)', async () => {
+    const base = temp();
+    const made = (name: string) => {
+      const folder = join(base, 'Workspaces', name);
+      const history = join(base, 'repositories', `${name}.git`);
+      mkdirSync(folder, { recursive: true });
+      git(folder, 'init', '-q');
+      mkdirSync(dirname(history), { recursive: true });
+      renameSync(join(folder, '.git'), history);
+      writeFileSync(join(folder, '.git'), `gitdir: ${history}\n`);
+      git(folder, 'config', 'kuraa.folder', folder);
+      return { folder, history };
+    };
+    // A copy made in Finder beside it, never opened in Kuraa: its pointer the same.
+    const one = made('Field notes');
+    cpSync(one.folder, join(base, 'Workspaces', 'Field notes copy'), { recursive: true });
+    await removeWithHistory(one.folder, { others: [] });
+    expect(existsSync(one.folder)).toBe(false);
+    expect(existsSync(one.history)).toBe(true);
+    // One another workspace listed here points to, wherever it is.
+    const two = made('Letters');
+    const elsewhere = join(temp(), 'Letters again');
+    cpSync(two.folder, elsewhere, { recursive: true });
+    await removeWithHistory(two.folder, { others: [elsewhere] });
+    expect(existsSync(two.history)).toBe(true);
+    // A list that could not be read: kept.
+    const three = made('Drafts');
+    await removeWithHistory(three.folder, { others: null });
+    expect(existsSync(three.history)).toBe(true);
+    // None other: it goes with its folder.
+    const four = made('Essays');
+    await removeWithHistory(four.folder, { others: [elsewhere] });
+    expect(existsSync(four.folder)).toBe(false);
+    expect(existsSync(four.history)).toBe(false);
+  });
 
   it('finds a history again where the Kuraa home it was kept in moved, as an iPhone app’s container does at each update (0716)', async () => {
     const base = temp();

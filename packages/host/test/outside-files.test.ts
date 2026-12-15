@@ -124,6 +124,42 @@ describe('files changed outside the app (0373)', () => {
     expect(committed(dir)).toEqual(expect.arrayContaining(['notes.md', 'chapter-5.md']));
   });
 
+  it('counts deletions made outside the app over minutes: a few at a time, many are held all the same (0832)', async () => {
+    const dir = repo();
+    for (let i = 1; i <= 5; i++) writeFileSync(join(dir, `chapter-${i}.md`), `# ${i}\n`);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Chapters');
+    const h = await start(dir);
+    const held = async () => ((await (await fetch(`${h.url}/api/outside/held`, { headers: { authorization: `Bearer ${h.token}` } })).json()) as { held?: string[] }).held ?? [];
+    await until(() => committed(dir).includes('.kuraa/format.json'), 15_000, 'the workspace’s format committed');
+    // One at a time, each committed before the next goes: few, each alone.
+    for (const i of [1, 2, 3]) {
+      unlinkSync(join(dir, `chapter-${i}.md`));
+      await until(() => !committed(dir).includes(`chapter-${i}.md`), 15_000, `deletion ${i} committed`);
+    }
+    // The fourth in minutes: four of seven, many; held, not deleted for everyone.
+    unlinkSync(join(dir, 'chapter-4.md'));
+    await until(async () => (await held()).includes('chapter-4.md'), 15_000, 'the fourth held');
+    expect(committed(dir)).toContain('chapter-4.md');
+  });
+
+  it('never takes a file iCloud Drive keeps in the cloud alone, its placeholder in its place, for deleted (0832)', async () => {
+    const dir = repo();
+    writeFileSync(join(dir, 'chapter.md'), '# Chapter\n');
+    writeFileSync(join(dir, 'aside.md'), '# Aside\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'More');
+    await start(dir);
+    await until(() => committed(dir).includes('.kuraa/format.json'), 15_000, 'the workspace’s format committed');
+    // Made room for: the file's placeholder in its place. And another deleted indeed, at once.
+    writeFileSync(join(dir, '.chapter.md.icloud'), 'bplist00');
+    unlinkSync(join(dir, 'chapter.md'));
+    unlinkSync(join(dir, 'aside.md'));
+    await until(() => !committed(dir).includes('aside.md'), 15_000, 'the deletion committed');
+    expect(committed(dir)).toContain('chapter.md');
+    expect(committed(dir)).not.toContain('.chapter.md.icloud');
+  });
+
   it('commits nothing while the workspace folder is taken away, and goes on once it is back (0821; the other disk left in its place: workspace-folder.test.ts)', async () => {
     const dir = repo();
     await start(dir);

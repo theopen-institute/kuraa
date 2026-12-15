@@ -19,9 +19,19 @@ import type { Spaces } from './spaces.js';
 /**
  * Files the computer or a program makes for itself, never committed: Finder's folder settings and its copies of a
  * file's details on other disks, Windows' thumbnails and folder settings, the lock files Office, LibreOffice and
- * Emacs keep while a file is open, editors' swap and backup files, and downloads not finished.
+ * Emacs keep while a file is open, editors' swap and backup files, downloads not finished, and iCloud Drive's
+ * placeholders for files it keeps only in the cloud (`.name.icloud`, 0832).
  */
-export const SYSTEM_FILE = /(^|\/)(\.DS_Store|Thumbs\.db|ehthumbs\.db|desktop\.ini|Icon\r|\._[^/]*|~\$[^/]*|\.~lock\.[^/]*#|\.#[^/]*|[^/]*\.(swp|swo|crdownload|part|download)|[^/]*~)$/i;
+export const SYSTEM_FILE = /(^|\/)(\.DS_Store|Thumbs\.db|ehthumbs\.db|desktop\.ini|Icon\r|\._[^/]*|~\$[^/]*|\.~lock\.[^/]*#|\.#[^/]*|\.[^/]+\.icloud|[^/]*\.(swp|swo|crdownload|part|download)|[^/]*~)$/i;
+
+/**
+ * iCloud Drive's placeholder for a file it keeps in the cloud alone (0832), which it puts in the file's place when it
+ * makes room on the disk ("Optimize Mac Storage"): `.name.icloud` beside where `name` was. The file is not deleted.
+ */
+export const cloudPlaceholderOf = (path: string): string => {
+  const at = path.lastIndexOf('/') + 1;
+  return `${path.slice(0, at)}.${path.slice(at)}.icloud`;
+};
 
 /** How long, at most, a sweep waits for git to finish an operation run outside the app before it looks again. */
 const PAUSED_RETRY_MS = 5000;
@@ -45,6 +55,12 @@ export function manyGone(n: number, files: number): boolean {
  * folder emptied, which the watcher tells a few at a time) are judged together, never a few committed before the rest.
  */
 const GONE_SETTLE_MS = 2000;
+
+/**
+ * How long deletions made outside the app are counted together, to tell many (0832): a script or a sync program taking
+ * files away a few at a time, slower than GONE_SETTLE_MS, is many all the same.
+ */
+const GONE_WINDOW_MS = 10 * 60 * 1000;
 
 /** Why a new file is not committed where a space keeps one at its path on another branch (0613 H2). */
 const KEPT_ELSEWHERE = 'Not synced: fewer people read a file of this name on another branch. Rename it to sync it';
@@ -116,6 +132,8 @@ export class OutsideFiles {
   private readonly confirmed = new Set<string>();
   /** When each file found gone was first found so (GONE_SETTLE_MS). */
   private readonly goneSince = new Map<string, number>();
+  /** When each deletion made outside the app and not asked of the person was committed (GONE_WINDOW_MS). */
+  private readonly goneLately: number[] = [];
 
   constructor(private readonly host: OutsideFilesHost, private readonly port: OutsideFilesPort) {}
 
@@ -219,6 +237,9 @@ export class OutsideFiles {
       }
       if (st && !st.isFile()) continue;
       if (!st && f.kind === 'new') continue;
+      // Kept in the cloud alone, its placeholder in its place (iCloud Drive): not deleted (0832). Committed as it is once
+      // it is back on the disk.
+      if (!st && f.kind === 'gone' && (await exists(this.host.resolvePath(cloudPlaceholderOf(f.path), { link: 'self' })))) continue;
       // When it was first found gone: deletions are judged once none has come for a while (GONE_SETTLE_MS, below).
       if (!st && f.kind === 'gone' && !this.confirmed.has(f.path) && !this.goneSince.has(f.path)) this.goneSince.set(f.path, Date.now());
       // Still being written (a large copy): looked at again once it has settled.
@@ -264,7 +285,11 @@ export class OutsideFiles {
     if (own.length) {
       const message = await this.message(own);
       // The pages were told of them as the watcher saw them change (outside.ts).
-      if (await this.host.commitPaths(own.map((f) => f.path), message, [], [], { told: true })) this.host.log(`committed what changed outside the app: ${message}`);
+      if (await this.host.commitPaths(own.map((f) => f.path), message, [], [], { told: true })) {
+        this.host.log(`committed what changed outside the app: ${message}`);
+        // Counted with those to come (GONE_WINDOW_MS); not those the person said go.
+        for (const f of own) if (f.kind === 'gone' && !this.confirmed.has(f.path)) this.goneLately.push(Date.now());
+      }
       for (const f of own) this.goneSince.delete(f.path);
       made.push(...own.filter((f) => f.kind === 'new').map((f) => f.path));
     }
@@ -320,17 +345,23 @@ export class OutsideFiles {
     }
     for (const p of [...this.confirmed]) if (inScope(p) && !now.has(p)) this.confirmed.delete(p);
     const asked = gone.filter((p) => !this.confirmed.has(p) && !this.heldGone.has(p));
-    if (this.port.asks && asked.length && (this.heldGone.size || (await this.many(asked.length)))) {
+    // With those deleted outside the app in the last minutes (0832): taken away a few at a time, many are many.
+    while (this.goneLately.length && Date.now() - this.goneLately[0]! > GONE_WINDOW_MS) this.goneLately.shift();
+    if (this.port.asks && asked.length && (this.heldGone.size || (await this.many(asked.length, this.goneLately.length)))) {
       for (const p of asked) this.heldGone.add(p);
       this.host.log(`${asked.length} files deleted outside the app: held, not deleted for anyone else, until you say whether they go (${this.heldGone.size} held)`);
     }
   }
 
-  /** Whether this many files gone at once are many (MANY_GONE), of the workspace's files as last committed. */
-  private async many(n: number): Promise<boolean> {
-    if (n > MANY_GONE) return true;
-    if (n < 3) return false;
-    return manyGone(n, (await this.host.git.list('HEAD', { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length);
+  /**
+   * Whether `n` files gone now, with `before` deleted outside the app in the last minutes, are many (MANY_GONE), of the
+   * workspace's files as they were before those.
+   */
+  private async many(n: number, before = 0): Promise<boolean> {
+    const all = n + before;
+    if (all > MANY_GONE) return true;
+    if (all < 3) return false;
+    return manyGone(all, (await this.host.git.list('HEAD', { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length + before);
   }
 
   /** The files deleted outside the app held for the person's answer (0821), in order. */

@@ -206,20 +206,43 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     void repo;
   });
 
-  it('takes away the file of a pack whose index went, once left an hour (0756: held open on Windows)', () => {
+  it('takes away the file of a pack it let go of, held open then (0756: Windows), and no other without its index (0832)', () => {
     const { objects } = repository();
     const packDir = join(objects, 'pack');
     mkdirSync(packDir, { recursive: true });
-    const left = join(packDir, 'pack-0123456789abcdef0123456789abcdef01234567.pack');
-    const fresh = join(packDir, 'pack-89abcdef0123456789abcdef0123456789abcdef.pack');
-    writeFileSync(left, 'PACK');
-    writeFileSync(fresh, 'PACK');
+    const letGo = join(packDir, 'pack-0123456789abcdef0123456789abcdef01234567');
+    const lost = join(packDir, 'pack-89abcdef0123456789abcdef0123456789abcdef.pack');
+    writeFileSync(`${letGo}.pack`, 'PACK');
+    writeFileSync(`${letGo}.let-go`, '');
+    writeFileSync(lost, 'PACK');
     const hourAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-    utimesSync(left, hourAgo, hourAgo);
+    utimesSync(lost, hourAgo, hourAgo);
     expect(dropObjects({ objects, drop: new Set(['0'.repeat(40)]), write: () => null }).dropped).toBe(0);
-    expect(existsSync(left)).toBe(false);
-    // One being written now (its index comes after it) left as it is.
-    expect(existsSync(fresh)).toBe(true);
+    expect(existsSync(`${letGo}.pack`)).toBe(false);
+    expect(existsSync(`${letGo}.let-go`)).toBe(false);
+    // One whose index was lost, which nothing here let go of: left, however old (none here to index it again).
+    expect(existsSync(lost)).toBe(true);
+  });
+
+  it('indexes again a pack whose index was lost, an hour on, so what it holds is read again (0832)', async () => {
+    const { dir, objects, repo } = repository();
+    git(dir, 'repack', '-q', '-a', '-d');
+    const [pack] = packsIn(objects);
+    const before = everything(dir);
+    const head = git(dir, 'rev-parse', 'HEAD');
+    const packFile = join(objects, 'pack', `${pack!.name}.pack`);
+    rmSync(join(objects, 'pack', `${pack!.name}.idx`));
+    // Just now: as one being written, its index to come.
+    await repo.tidy();
+    expect(existsSync(join(objects, 'pack', `${pack!.name}.idx`))).toBe(false);
+    const hourAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(packFile, hourAgo, hourAgo);
+    await repo.tidy();
+    expect(existsSync(packFile)).toBe(true);
+    expect(packsIn(objects).map((p) => p.name)).toEqual([pack!.name]);
+    expect(everything(dir)).toEqual(before);
+    expect(await repo.commitAt('HEAD~2')).toBe(git(dir, 'rev-parse', `${head}~2`));
+    git(dir, 'fsck', '--full', '--strict', '--no-dangling');
   });
 
   it('leaves a kept pack as it is, and says that what it holds is still here (0756)', async () => {

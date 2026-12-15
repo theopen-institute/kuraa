@@ -1429,7 +1429,7 @@ button.device-tag:disabled { cursor: progress; }
 /* Over it, what features draw (0202): placed from its top left, taking the pointer only where something is. */
 .shown-file > .shown-file-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
 .shown-file > .shown-file-layer > * { pointer-events: auto; }
-/* On a touch screen, at its foot (0792): what features offer for the passage selected, by name, as a document's are in
+/* On a touch screen, at its foot (0794): what features offer for the passage selected, by name, as a document's are in
    its formatting bar there (0343). On a computer they are in the file's right-click menu. */
 .shown-selection-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); padding: var(--sp-3); padding-bottom: calc(var(--sp-3) + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); font-size: var(--fs-13); z-index: 3; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .shown-selection-foot button { border: 0; background: none; min-height: var(--sp-44); padding: 0 var(--sp-12); border-radius: var(--r-6); cursor: pointer; color: inherit; font: inherit; }

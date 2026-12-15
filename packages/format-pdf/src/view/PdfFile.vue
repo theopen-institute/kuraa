@@ -80,7 +80,7 @@ function ready(text: PdfText) {
       pointListeners.add(fn);
       return () => pointListeners.delete(fn);
     },
-    // Its right-click menu (0792): Copy, the system's own where it draws the menu, the page's otherwise.
+    // Its right-click menu (0794): Copy, the system's own where it draws the menu, the page's otherwise.
     onMenu(fn) {
       menuListeners.add(fn);
       return () => menuListeners.delete(fn);

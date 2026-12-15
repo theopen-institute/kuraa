@@ -1,7 +1,7 @@
 // A file shown as it is (0198, 0202, 0215; 0474 §4: the frame for files shown as they are), out of featureHost.ts: the
 // features in use started on it by their contributions to `shown.places`, each guarded and started again as the features
 // in use change, and what every feature offers for a passage selected: in the file's right-click menu on a computer,
-// after the view's own Copy (0792), and in a bar at the file's foot on a touch screen, no longer in a bar over the
+// after the view's own Copy (0794), and in a bar at the file's foot on a touch screen, no longer in a bar over the
 // passage. A shown file's pane calls `shownFile`; what is drawn is the features'.
 import { watch, type Ref } from 'vue';
 import type { FilePlaces, FileSelection } from '@kuraa-writer/format-kit';
@@ -17,7 +17,7 @@ export interface ShownFrameOptions {
   api: Readonly<Ref<HostApi>>;
   /** The page parts in use. */
   features: Readonly<Ref<ActiveFeature[]>>;
-  /** The window's menu (0417), at a point: the file's right-click menu (0792). */
+  /** The window's menu (0417), at a point: the file's right-click menu (0794). */
   menu: (at: { x: number; y: number }, items: WindowMenuItem[]) => Promise<void>;
 }
 
@@ -56,7 +56,7 @@ export function useShownFrame(o: ShownFrameOptions) {
     };
 
     /**
-     * The file's right-click menu (0792), on a computer: the view's own (Copy; Cut and Paste in an office document),
+     * The file's right-click menu (0794), on a computer: the view's own (Copy; Cut and Paste in an office document),
      * then what every feature offers for the passage selected; none where there is nothing.
      */
     const openMenu = (at: { x: number; y: number }) => {
@@ -79,7 +79,7 @@ export function useShownFrame(o: ShownFrameOptions) {
     };
 
     /**
-     * On a touch screen, what features offer for the passage selected, by name, in a bar at the file's foot (0792, as a
+     * On a touch screen, what features offer for the passage selected, by name, in a bar at the file's foot (0794, as a
      * document's in its formatting bar, 0343): not over the passage, where the system's own bar for a selection is.
      * An action chosen hides it.
      */

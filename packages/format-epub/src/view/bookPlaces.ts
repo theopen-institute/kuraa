@@ -177,7 +177,7 @@ export class BookPlaces {
       const r = sel.getRangeAt(0);
       const from = offsetAt(d.pieces, r.startContainer, r.startOffset);
       const to = offsetAt(d.pieces, r.endContainer, r.endOffset);
-      // Its page: the book's, as it is read (a column of it), for what goes beside the passage (0792).
+      // Its page: the book's, as it is read (a column of it), for what goes beside the passage (0794).
       const page = (this.view as unknown as HTMLElement).getBoundingClientRect?.();
       if (from !== null && to !== null && to > from) next = { from, to, rect: this.rectOf(d.doc, r), ...(page ? { page } : {}) };
     }
@@ -187,7 +187,7 @@ export class BookPlaces {
   }
 
   /**
-   * A right-click in a chapter (0792), not a finger's (a touch screen's long press is the system's) nor with ⇧ (the
+   * A right-click in a chapter (0794), not a finger's (a touch screen's long press is the system's) nor with ⇧ (the
    * browser's own menu), where one listens: the passage selected said at once, as the right-click left it (a word
    * selected on a Mac), then the right-click, at its place in the page (its frame's added), for the file's menu.
    */
@@ -294,7 +294,7 @@ export class BookPlaces {
         this.pointListeners.add(fn);
         return () => this.pointListeners.delete(fn);
       },
-      // Its right-click menu (0792): Copy, the system's own where it draws the menu.
+      // Its right-click menu (0794): Copy, the system's own where it draws the menu.
       onMenu: (fn) => {
         this.menuListeners.add(fn);
         return () => this.menuListeners.delete(fn);

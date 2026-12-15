@@ -3,7 +3,7 @@ status: done
 area: research
 changes: [0202, 0215, 0511, 0693, 0791]
 ---
-# 0792 · A shown file's right-click menu, and no bar over its selection
+# 0794 · A shown file's right-click menu, and no bar over its selection
 
 Does for a PDF, a book and an Office document what [0791](0791-the-texts-right-click-menu.md) did for a document's
 text, settling what 0791 left for another record. Changes where [0202](0202-highlights-and-comments-on-pdfs.md)'s

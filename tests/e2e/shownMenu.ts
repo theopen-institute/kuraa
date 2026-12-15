@@ -1,4 +1,4 @@
-// A file shown as it is (a PDF, a book), its passage selected right-clicked (0792): its menu, with what the view does
+// A file shown as it is (a PDF, a book), its passage selected right-clicked (0794): its menu, with what the view does
 // (Copy) and what features do with the passage (Highlight, Comment, Quote, Code, Read Aloud).
 import { expect, type Frame, type Page } from '@playwright/test';
 

@@ -29,7 +29,7 @@ export interface OfficePlacesContext {
   /** What scrolls the pages, and the pages' element in it. */
   scroller(): HTMLElement | null;
   sizer(): HTMLElement | null;
-  /** What the view itself does in its right-click menu (0792): Cut, Copy and Paste. */
+  /** What the view itself does in its right-click menu (0794): Cut, Copy and Paste. */
   menuItems(): FileMenuItem[];
 }
 
@@ -163,7 +163,7 @@ export class OfficePlaces {
   }
 
   /**
-   * A right-click on the pages (0792), at a point of the page, where one listens: once the selection has settled (one
+   * A right-click on the pages (0794), at a point of the page, where one listens: once the selection has settled (one
    * just made, its place asked for at once), for the file's menu, which is for it.
    */
   async menu(at: { x: number; y: number }): Promise<void> {
@@ -273,7 +273,7 @@ export class OfficePlaces {
         this.pointListeners.add(fn);
         return () => this.pointListeners.delete(fn);
       },
-      // Its right-click menu (0792): the view's Cut, Copy and Paste.
+      // Its right-click menu (0794): the view's Cut, Copy and Paste.
       onMenu: (fn) => {
         this.menuListeners.add(fn);
         return () => this.menuListeners.delete(fn);

@@ -103,7 +103,7 @@ const at = { getBoundingClientRect: () => new DOMRect(props.x, props.y, 0, 0) };
 /** What had focus when it opened: it gets it back. */
 const opener = document.activeElement as HTMLElement | null;
 const giveBack = () => {
-  // Not scrolled to it: a scroll closes what the item chosen opens (a code box, 0792), and the place has not moved.
+  // Not scrolled to it: a scroll closes what the item chosen opens (a code box, 0794), and the place has not moved.
   if (opener?.isConnected) opener.focus({ preventScroll: true });
 };
 

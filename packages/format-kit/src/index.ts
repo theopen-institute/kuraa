@@ -370,7 +370,7 @@ export interface FilePlaces {
    */
   live?: boolean;
   /**
-   * Be told of a right-click on the file (0792), at a point of the page (CSS pixels), the passage selected now as the
+   * Be told of a right-click on the file (0794), at a point of the page (CSS pixels), the passage selected now as the
    * right-click left it (`selection()`): the shell opens the file's menu there, `menuItems()` first, then what features
    * do with the passage. While one listens, the view takes the right-click (the browser's own menu not shown); with ⇧
    * held, not. Returns how to stop.
@@ -378,7 +378,7 @@ export interface FilePlaces {
    */
   onMenu?(fn: (at: { x: number; y: number }) => void): () => void;
   /**
-   * What the view itself does in that menu (0792): Copy the passage selected; Cut and Paste where the file is edited
+   * What the view itself does in that menu (0794): Copy the passage selected; Cut and Paste where the file is edited
    * (an office document).
    * @since kuraa.format 4.11
    */
@@ -386,7 +386,7 @@ export interface FilePlaces {
 }
 
 /**
- * An item of a shown file's own in its right-click menu (0792: `FilePlaces.menuItems`): its words and what it does,
+ * An item of a shown file's own in its right-click menu (0794: `FilePlaces.menuItems`): its words and what it does,
  * its keys shown beside it, whether it can be now, and, for Cut, Copy or Paste that the system can do on the page as it
  * is (a PDF's text selected), which: the system's menu draws its own item then, and does it (`run` not called).
  * @since kuraa.format 4.11
@@ -406,7 +406,7 @@ export interface FileSelection {
   to: number;
   rect: DOMRect;
   /**
-   * The page it ends on, on the screen (a PDF's page, a book's column): what goes beside the passage is put by it (0792:
+   * The page it ends on, on the screen (a PDF's page, a book's column): what goes beside the passage is put by it (0794:
    * a comment's ＋ in its margin). Absent where the view does not say.
    * @since kuraa.format 4.11
    */

@@ -79,7 +79,7 @@ export interface PdfSelection {
   from: number;
   to: number;
   rect: DOMRect;
-  /** The page it ends on, on the screen (0792: a comment's ＋ beside it). */
+  /** The page it ends on, on the screen (0794: a comment's ＋ beside it). */
   page?: DOMRect;
 }
 

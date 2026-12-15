@@ -5,7 +5,7 @@ area: research
 # 0693 · Books and Office documents read aloud
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0792](0792-a-shown-files-right-click-menu.md).
+> Changed by [0794](0794-a-shown-files-right-click-menu.md).
 <!-- /made -->
 
 **Status: built.** Step 1: EPUBs' places, so read aloud, highlights, comments, coding and quoting on books. Step 2:

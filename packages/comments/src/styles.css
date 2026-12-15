@@ -59,7 +59,7 @@
 .comments-inline-passage { background: color-mix(in srgb, var(--accent, #2f6f5e) 16%, transparent); border-radius: 2px; }
 @media (prefers-reduced-motion: reduce) { .comments-inline-tools { transition: none; } }
 
-/* A file shown as it is (0202: a PDF): what is done with a selection is in the core's right-click menu (0792), the card
+/* A file shown as it is (0202: a PDF): what is done with a selection is in the core's right-click menu (0794), the card
    the inline comments' own; a ＋ beside the page to comment on the passage selected. */
 .comments-shown-new { position: absolute; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted, #666); cursor: pointer; }
 .comments-shown-new:hover, .comments-shown-new:focus-visible { color: inherit; background: var(--accent-soft, rgb(0 0 0 / 0.06)); }

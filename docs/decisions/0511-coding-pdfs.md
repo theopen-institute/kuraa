@@ -5,7 +5,7 @@ area: research
 # 0511 · Coding PDFs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0792](0792-a-shown-files-right-click-menu.md).
+> Changed by [0794](0794-a-shown-files-right-click-menu.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-08): *"what would it take to let the coding component do full-featured coding on pdfs

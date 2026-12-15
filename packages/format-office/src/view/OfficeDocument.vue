@@ -789,7 +789,7 @@ function onPaste(e: ClipboardEvent) {
 }
 
 /**
- * Its own in its right-click menu (0792): Cut and Copy of what LibreOffice has selected, as ⌘X and ⌘C do here; Paste,
+ * Its own in its right-click menu (0794): Cut and Copy of what LibreOffice has selected, as ⌘X and ⌘C do here; Paste,
  * the system's own where it draws the menu (a paste, as ⌘V's, into what is typed in), else read from the clipboard
  * where the browser lets the page. Cut and Paste only where it may be changed.
  */
@@ -807,7 +807,7 @@ function menuItems(): FileMenuItem[] {
   ];
 }
 
-/** A right-click on the pages: the file's menu (0792), LibreOffice not told of it, so what it has selected stays. */
+/** A right-click on the pages: the file's menu (0794), LibreOffice not told of it, so what it has selected stays. */
 function onContextMenu(e: MouseEvent) {
   e.preventDefault();
   if ('pointerType' in e && (e as PointerEvent).pointerType === 'touch') return;
@@ -848,7 +848,7 @@ function onMouseDown(e: MouseEvent) {
   if (!sizer.value || e.button > 2) return;
   e.preventDefault();
   input.value?.focus({ preventScroll: true });
-  // A right-click is the file's menu's (0792), for what is selected: LibreOffice's cursor not moved by it.
+  // A right-click is the file's menu's (0794), for what is selected: LibreOffice's cursor not moved by it.
   if (e.button === 2) return;
   // ⌥-click while the document is read aloud: the reading moved there, the cursor left where it is (0692), so
   // LibreOffice is not told of it.

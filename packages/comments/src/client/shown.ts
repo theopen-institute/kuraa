@@ -6,7 +6,7 @@
 // The file has no room: what is shown is read from everyone's files (the core's companions), and what you do is
 // written to yours through the host half's `shown` route, one change at a time. Its view (FilePlaces) says what is
 // selected and draws the marks; this draws the rest: what it offers for a passage selected (Highlight, Comment: in the
-// file's right-click menu, 0792), a ＋ in the page's margin to comment on it, and a card at a mark with its thread (the
+// file's right-click menu, 0794), a ＋ in the page's margin to comment on it, and a card at a mark with its thread (the
 // comment and its replies, as an inline comment's), or a highlight's maker, and Remove.
 import type { FeatureMenuItem, FileSelection, Json, PassageMark } from '@kuraa-writer/page-kit';
 import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type AnnotatedFile, type ClientKind, type Item } from '@kuraa-writer/annotations/contract';
@@ -56,7 +56,7 @@ const T = {
 };
 
 const COLOUR = /^#[0-9a-f]{6}$/i;
-/** A new comment (0792): the comment's bubble with ＋ in it. */
+/** A new comment (0794): the comment's bubble with ＋ in it. */
 const NEW_COMMENT_ICON = `${COMMENT_ICON} M8 5.25v4.5M5.75 7.5h4.5`;
 /** A highlight with no colour of its maker's kept. */
 const DEFAULT_COLOUR = '#e0b000';
@@ -182,7 +182,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
 
   const box = (r: DOMRect) => ({ left: r.left, top: r.top, bottom: r.bottom });
 
-  /** What it offers for a passage selected (0215; in the file's right-click menu, 0792): Highlight, Comment. */
+  /** What it offers for a passage selected (0215; in the file's right-click menu, 0794): Highlight, Comment. */
   const selectionActions = (sel: FileSelection): FeatureMenuItem[] => (!passage(sel) ? [] : [
     { label: T.highlight, testid: 'pdf-highlight', run: () => void highlight(sel) },
     { label: T.comment, testid: 'pdf-comment', run: () => beginComment(sel) },
@@ -332,7 +332,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   }
 
   /**
-   * A ＋ to comment on the passage selected (0792, as a document's, 0791): a speech bubble with ＋, beside the page it
+   * A ＋ to comment on the passage selected (0794, as a document's, 0791): a speech bubble with ＋, beside the page it
    * ends on, at its first line; just inside the page where the pane has no room beside it. Not on a file edited as it is
    * shown, which keeps no annotations; gone as the file is scrolled, which would leave it behind.
    */

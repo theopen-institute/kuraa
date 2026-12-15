@@ -80,7 +80,7 @@ const emit = defineEmits<{
   place: [place: PdfPlace];
   /** A click on its text that selected nothing: where in the text (with `places`; 0254, a click moving the reading). */
   point: [offset: number];
-  /** A right-click on its pages (with `places`; 0792), the passage selected said first, as the right-click left it. */
+  /** A right-click on its pages (with `places`; 0794), the passage selected said first, as the right-click left it. */
   menu: [event: MouseEvent];
 }>();
 
@@ -437,7 +437,7 @@ function sayNow(): boolean {
 }
 
 /**
- * A right-click on the pages (0792), not a finger's (a touch screen's long press is the system's) nor with ⇧ (the
+ * A right-click on the pages (0794), not a finger's (a touch screen's long press is the system's) nor with ⇧ (the
  * browser's own menu): the passage selected said at once, as the right-click left it (a word selected on a Mac), then
  * the right-click, for the file's menu.
  */

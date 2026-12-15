@@ -5,7 +5,7 @@ area: formats
 # 0215 · Quoting a PDF
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0792](0792-a-shown-files-right-click-menu.md).
+> Changed by [0794](0794-a-shown-files-right-click-menu.md).
 <!-- /made -->
 
 **Status: built.** Select a passage in a PDF of the workspace, and the bar above it has **Quote**, beside Highlight

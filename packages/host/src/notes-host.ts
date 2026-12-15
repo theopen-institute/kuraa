@@ -366,7 +366,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
       await aside?.drop();
       throw new Error(`Could not update the notes to ${outcome.commit.slice(0, 7)}: ${r.said}`);
     }
-    await aside?.done({ by: [], files: 0 }).catch((e) => this.log(`could not keep what another device deleted: ${(e as Error).message}`));
+    if (head) await aside?.done({ by: [], files: 0, from: head }).catch((e) => this.log(`could not keep what another device deleted: ${(e as Error).message}`));
     this.log(`${outcome.kind === 'merge' ? 'merged' : 'moved to'} ${outcome.commit.slice(0, 7)}${outcome.conflicts.length ? ` (conflicts kept in ${outcome.conflicts.map((c) => c.path).join(', ')})` : ''}`);
     this.commits.refsChanged();
     // What came, told to the app, which reads those notes again.

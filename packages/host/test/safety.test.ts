@@ -554,6 +554,25 @@ describe('host safety', () => {
     expect(b.read().textContent).toContain('Kept, its file still there: Light rain');
   });
 
+  it('a document open while its workspace folder is taken away stays open, saves nothing, and saves what was typed once it is back (0821)', async () => {
+    await start();
+    const a = await connect('notes.md');
+    // Its disk taken away: the folder is not there.
+    const away = `${dir}-away`;
+    dirs.push(away);
+    renameSync(dir, away);
+    a.write(insertAt(a.read(), 'Light rain', 'Typed while away: '));
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(existsSync(dir)).toBe(false);
+    expect(a.messages.some((m) => m.type === 'gone')).toBe(false);
+    // The saving bar says why (the empty folder a disk on Linux leaves is told apart in workspace-folder.test.ts).
+    expect(a.messages.some((m) => m.type === 'save-status' && /folder is not there/.test(String((m as { message?: string }).message)))).toBe(true);
+    // Back: what was typed is saved into it, the room open all along.
+    renameSync(away, dir);
+    await until(() => file().includes('Typed while away: Light rain'), 20_000, 'saved once the folder is back');
+    expect(a.messages.some((m) => m.type === 'gone')).toBe(false);
+  });
+
   it('a file not in UTF-8 is not opened, keeps its bytes, and merges as binary', async () => {
     const latin1 = Buffer.from('@book{caf\xe9,\n  title = {Caf\xe9 society},\n}\n', 'latin1');
     writeFileSync(join(dir, 'refs.bib'), latin1);

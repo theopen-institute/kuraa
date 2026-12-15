@@ -1,0 +1,48 @@
+--- a/libgit2/src/util/unix/posix.h
++++ b/libgit2/src/util/unix/posix.h
+@@ -14,6 +14,9 @@
+ #include <sys/param.h>
+ #include <sys/time.h>
+ #include <sys/stat.h>
++#ifdef __APPLE__
++# include <fcntl.h>
++#endif
+ 
+ typedef int GIT_SOCKET;
+ #define INVALID_SOCKET -1
+@@ -44,9 +47,22 @@
+ #define p_mkdir(p,m) mkdir(p, m)
+ extern char *p_realpath(const char *, char *);
+ 
++/*
++ * Kuraa (0832): on Apple's systems, fsync() reaches only the drive's cache, which may write it later and in any
++ * order; F_FULLFSYNC reaches the disk itself, as Node's fsync (libuv) does. Where a file system takes neither
++ * (a network share), F_BARRIERFSYNC, then fsync(), as libuv falls back.
++ */
+ GIT_INLINE(int) p_fsync(int fd)
+ {
+ 	p_fsync__cnt++;
++#ifdef __APPLE__
++	if (fcntl(fd, F_FULLFSYNC) == 0)
++		return 0;
++# ifdef F_BARRIERFSYNC
++	if (fcntl(fd, F_BARRIERFSYNC) == 0)
++		return 0;
++# endif
++#endif
+ 	return fsync(fd);
+ }
+ 
+--- a/libgit2/src/util/win32/msvc-compat.h
++++ b/libgit2/src/util/win32/msvc-compat.h
+@@ -18,8 +18,8 @@
+ # define SSIZE_MAX LONG_MAX
+ #endif
+ 
+-#define strcasecmp(s1, s2) _stricmp(s1, s2)
+-#define strncasecmp(s1, s2, c) _strnicmp(s1, s2, c)
++#define strcasecmp(s1, s2) git__strcasecmp(s1, s2)
++#define strncasecmp(s1, s2, c) git__strncasecmp(s1, s2, c)
+ 
+ #endif
+ 

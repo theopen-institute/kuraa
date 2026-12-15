@@ -65,7 +65,7 @@ jobs:
             packages/git-native/build/work/es-git/target
             ~/.cargo/registry
           # The image's Xcode in the key: libgit2 built again with a new iOS SDK, not one built with the last.
-          key: es-git-ios-xcode-27-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          key: es-git-ios-xcode-27-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/libgit2.patch', 'packages/git-native/build/build-es-git.mjs') }}
           restore-keys: es-git-ios-xcode-27-
       - name: libgit2 for iOS
         run: |

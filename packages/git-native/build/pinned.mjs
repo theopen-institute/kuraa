@@ -9,6 +9,6 @@ import { builtFrom, readSources, unpinned } from './pins.mjs';
 
 const sources = readSources();
 const p = `${platform}-${arch}`;
-const why = unpinned(sources, builtFrom().patch, [p]);
+const why = unpinned(sources, builtFrom(), [p]);
 stderr.write(`pinned: ${why ? `no: ${why}` : `${sources.release.tag} for ${p}`}\n`);
 stdout.write(`pinned=${why ? 'false' : 'true'}\n`);

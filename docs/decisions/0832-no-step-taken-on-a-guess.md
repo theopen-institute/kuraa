@@ -6,7 +6,7 @@ changes: [0099, 0783, 0809]
 # 0832 · No step taken on a guess
 
 **Status: asked for by the owner (2026-12-15), after an audit of the code itself for data integrity (not of the
-records). Built: steps 1, 2 and 3.**
+records). Built: steps 1 to 4.**
 The audit found Kuraa careful where it was looked at before: files written whole, every branch moved only from where it
 was, what other devices send checked before a ref names it, housekeeping taking nothing away until a new pack holds it,
 merges that never drop a side, deletions put away. What it found left were places that take a step that loses or undoes
@@ -92,10 +92,18 @@ pointed at, then the old let go of**. Steps, the most harmful first, each merged
      it beside its pointer (or alone) finishes it (`repositoryState`). A history separated (`separateRepository`)
      copied in the turn of the host that has the original open, its refs before its objects, under a name of its own,
      the original host's lock left out, put on the disk, and only then named and pointed to.
-4. **libgit2's writes on a Mac's disk itself.** Its `fsync` is plain `fsync`, which on macOS reaches only the drive's
-   cache, in any order; Node's is `F_FULLFSYNC`. The libgit2 Kuraa builds calls `F_FULLFSYNC` on Apple's systems (the
-   build changes libgit2-sys's source already), pinned anew; housekeeping's `durable` through Node. `files.ts`'s word that
-   fsync on macOS never reaches the disk put right.
+4. **libgit2's writes on a Mac's disk itself** (built; its release of libgit2 the owner's to publish). Its `fsync` was
+   plain `fsync`, which on Apple's systems reaches only the drive's cache, written later and in any order: a power cut
+   could leave a ref naming an object that never reached the disk. Node's is `F_FULLFSYNC` (libuv's). Kuraa's changes
+   to libgit2 itself are a patch of their own now (`packages/git-native/build/libgit2.patch`, applied to libgit2-sys's
+   copy on every platform, each change for its own): `p_fsync` asks `F_FULLFSYNC` on Apple's systems (macOS and iOS),
+   then `F_BARRIERFSYNC`, then `fsync`, as libuv does; and 0290's one way of comparing paths on Windows, which the build
+   made by changing the text, moved into it. The pin says which libgit2.patch a release was built with
+   (`release.libgit2Patch`), and CI, packing and a release take only one built with this one; a computer's
+   `pnpm install` (`use-pin.mjs`) takes the one pinned before it all the same, saying so: the module is the same to
+   the host. So until a release of libgit2 is published with it ("Dependency: libgit2", a new `release.tag`, then
+   `release.mjs --pin`), a release of Kuraa refuses, as for a changed es-git.patch, and CI builds libgit2 itself.
+   Housekeeping's `durable` is Node's already. `files.ts`'s word that no sync on macOS reaches the disk put right.
 5. **Merges that keep both of two names one disk takes for one**: two paths the same but for case or Unicode form, the
    later moved beside (a new merge version); a checkout never writes over a file git ignores without keeping it.
 6. **The narrower ones.**

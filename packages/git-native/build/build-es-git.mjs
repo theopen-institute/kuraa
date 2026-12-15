@@ -30,6 +30,8 @@ const { esGit } = JSON.parse(readFileSync(join(HERE, 'sources.json'), 'utf8'));
 const WORK = resolve(env.KURAA_ES_GIT_WORK ?? join(HERE, 'work'));
 const SRC = join(WORK, 'es-git');
 const PATCH = join(HERE, 'es-git.patch');
+/** Kuraa's changes to libgit2 itself, made in libgit2-sys's copy of it (libgit2Changes). */
+const LIBGIT2_PATCH = join(HERE, 'libgit2.patch');
 const NATIVE = join(PKG, 'native');
 /** The oldest iOS the framework runs on (Info.plist's MinimumOSVersion, and what it is built for). */
 const IOS_MIN = '15.0';
@@ -119,24 +121,23 @@ function checkDeltaPrototypes(crate) {
 }
 
 /**
- * libgit2 for MSVC with one way of comparing paths that ignore case (0290). In a repository that ignores case
- * (core.ignorecase, Windows' default) libgit2 sorts the index with strcasecmp, which it makes the C runtime's _stricmp
- * on MSVC, and walks the working tree with its own git__strcasecmp. On Windows on Arm the two order a name with a
- * letter beyond ASCII differently (the runtime's before `a`, libgit2's after `z`), and status then has such a file
- * deleted and new at once, and a checkout refuses to overwrite it. Made libgit2's own, both: that one header of the
- * crate changed, and given es-git's build in its place ([patch.crates-io] in es-git's .cargo/config.toml, which the
- * checkout above resets each build).
+ * Kuraa's changes to libgit2 (libgit2.patch), made in the crate's copy of it and given es-git's build in its place
+ * ([patch.crates-io] in es-git's .cargo/config.toml, which the checkout above resets each build). On every platform
+ * (each change is for its own: the C compiler leaves the others out), and pinned with the release (pins.mjs):
+ * - one way of comparing paths that ignore case on MSVC (0290). In a repository that ignores case (core.ignorecase,
+ *   Windows' default) libgit2 sorts the index with strcasecmp, which it makes the C runtime's _stricmp on MSVC, and
+ *   walks the working tree with its own git__strcasecmp. On Windows on Arm the two order a name with a letter beyond
+ *   ASCII differently (the runtime's before `a`, libgit2's after `z`), and status then has such a file deleted and new
+ *   at once, and a checkout refuses to overwrite it. Made libgit2's own, both.
+ * - its fsync on Apple's systems F_FULLFSYNC (0832): plain fsync reaches the drive's cache alone, which writes it
+ *   later and in any order, and a power cut could leave a ref naming an object that never reached the disk.
+ * A patch that no longer applies (libgit2 changed there) is refused, not built without it.
  */
-function libgit2OneCaseCompare(crate) {
-  const name = crate.name;
-  const header = join(crate.dir, 'libgit2', 'src', 'util', 'win32', 'msvc-compat.h');
-  const changed = readFileSync(header, 'utf8')
-    .replace('#define strcasecmp(s1, s2) _stricmp(s1, s2)', '#define strcasecmp(s1, s2) git__strcasecmp(s1, s2)')
-    .replace('#define strncasecmp(s1, s2, c) _strnicmp(s1, s2, c)', '#define strncasecmp(s1, s2, c) git__strncasecmp(s1, s2, c)');
-  if ((changed.match(/ git__strn?casecmp\(s1, s2/g) ?? []).length !== 2) throw new Error(`${header} is not as 0290 found it: see whether the change is still wanted`);
-  writeFileSync(header, changed);
-  appendFileSync(join(SRC, '.cargo', 'config.toml'), `\n[patch.crates-io]\nlibgit2-sys = { path = "${join(WORK, name).replace(/\\/g, '/')}" }\n`);
-  say(`libgit2: ${name}, paths compared ignoring case by libgit2's own comparison alone (0290)`);
+function libgit2Changes(crate) {
+  // Applied as files of no repository (the work folder is in Kuraa's): its paths from the crate's folder.
+  run('git', ['apply', '--whitespace=nowarn', LIBGIT2_PATCH], { cwd: crate.dir, env: { ...env, GIT_CEILING_DIRECTORIES: dirname(crate.dir) } });
+  appendFileSync(join(SRC, '.cargo', 'config.toml'), `\n[patch.crates-io]\nlibgit2-sys = { path = "${join(WORK, crate.name).replace(/\\/g, '/')}" }\n`);
+  say(`libgit2: ${crate.name}, with Kuraa's changes (libgit2.patch: 0290, 0832)`);
 }
 
 // corepack is a .cmd on Windows, which Node starts only through the shell (its arguments here need no quoting).
@@ -185,7 +186,7 @@ run('git', ['-C', SRC, 'clean', '-fdq', '--', 'src', 'tests']);
 run('git', ['-C', SRC, 'apply', '--whitespace=nowarn', PATCH]);
 const crate = await libgit2Crate();
 checkDeltaPrototypes(crate);
-if (platform === 'win32') libgit2OneCaseCompare(crate);
+libgit2Changes(crate);
 
 // Rust as es-git's rust-toolchain.toml says, called directly: on a Mac with Apple silicon, rustup's own
 // launcher may be an Intel one, and what it starts then runs as Intel too, which the Command Line Tools'
@@ -240,12 +241,9 @@ run('corepack', ['yarn', 'install', '--immutable'], { cwd: SRC, env: buildEnv })
 // loader and types it writes are a Node module's.
 // Built from the crates its Cargo.lock names, and no others (as cargo's --locked, which napi's build does not pass on):
 // a lock cargo had to change, the patch's and the build's crates no longer agreeing, is refused, not built from.
-// On Windows libgit2-sys is given from a folder of the build's (libgit2OneCaseCompare: [patch.crates-io]), which cargo
-// writes into the lock as a crate of no source and no checksum: those two lines of that one crate are not compared there.
-const patchedLibgit2 = platform === 'win32';
-const lockAsBuilt = (text) => (patchedLibgit2
-  ? text.split('\n\n').map((block) => (/^\[\[package\]\]\nname = "libgit2-sys"\n/.test(block) ? block.split('\n').filter((l) => !/^(source|checksum) = /.test(l)).join('\n') : block)).join('\n\n')
-  : text);
+// libgit2-sys is given from a folder of the build's (libgit2Changes: [patch.crates-io]), which cargo writes into the
+// lock as a crate of no source and no checksum: those two lines of that one crate are not compared.
+const lockAsBuilt = (text) => text.split('\n\n').map((block) => (/^\[\[package\]\]\nname = "libgit2-sys"\n/.test(block) ? block.split('\n').filter((l) => !/^(source|checksum) = /.test(l)).join('\n') : block)).join('\n\n');
 const locked = lockAsBuilt(readFileSync(join(SRC, 'Cargo.lock'), 'utf8'));
 if (target?.includes('-apple-ios')) run('cargo', ['build', '--release', '--locked', '--target', target], { cwd: SRC, env: buildEnv });
 else run('corepack', ['yarn', 'build', ...(target ? ['--target', target] : [])], { cwd: SRC, env: buildEnv });

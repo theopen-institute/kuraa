@@ -4,7 +4,7 @@
 import type { ParsedDocument } from '@kuraa-writer/kernel';
 import { vectorOf, type FeatureView, type PresenceUser, type Relay, type RoomSeed } from '@kuraa-writer/session/server';
 import { decodeDoc, encodeDoc, featuresOfState, roomContent } from '@kuraa-writer/session-prosemirror/server';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import type { RoomCache } from './room-cache.js';
 import { clearTimers, joinSession, leads, leaveSession, roomKey, startSession, type RoomRecord, type RoomTable } from './room-records.js';
 
@@ -24,7 +24,7 @@ export interface RoomLifePort {
 
 /** Rooms in the relay, from their first client to their session left. */
 export class RoomLife {
-  constructor(private readonly host: Pick<Host, 'log' | 'serial' | 'flushNow' | 'features' | 'peers' | 'peerRooms' | 'timings' | 'commitNow' | 'commitRoom' | 'seedOpenRooms' | 'workspace' | 'room'>, private readonly port: RoomLifePort) {}
+  constructor(private readonly host: Pick<HostPorts, 'log' | 'serial' | 'flushNow' | 'features' | 'peers' | 'peerRooms' | 'timings' | 'commitNow' | 'commitRoom' | 'seedOpenRooms' | 'workspace' | 'room'>, private readonly port: RoomLifePort) {}
 
   /**
    * A room's first client here: the room's session. One another device has

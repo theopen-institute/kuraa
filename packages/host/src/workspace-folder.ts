@@ -1,4 +1,4 @@
-// Whether a workspace's folder is still the one it opened (0820): there, a folder, and on the disk it was on, or, on
+// Whether a workspace's folder is still the one it opened (0821): there, a folder, and on the disk it was on, or, on
 // another, holding its history's pointer (a network drive mounted again). A disk taken away leaves the folder gone,
 // or, on Linux, an empty folder in its place (the mount point) on the computer's own disk: neither is the workspace, and
 // nothing is saved into it or taken from it as deleted until it is back.
@@ -24,5 +24,5 @@ export class WorkspaceFolder {
   }
 }
 
-/** Why nothing is saved into, or committed from, a folder that is not the workspace's now (0820). */
+/** Why nothing is saved into, or committed from, a folder that is not the workspace's now (0821). */
 export const FOLDER_AWAY = 'the workspace’s folder is not there: its disk may have been taken away, or the folder moved';

@@ -282,7 +282,7 @@ export class Host implements HostPorts, HostServed {
   spaces!: Spaces;
   readonly dir: string;
   private folderSeen: WorkspaceFolder | null = null;
-  /** Whether its folder is the workspace's now (0820): asked before a save, and before what changed outside is committed. */
+  /** Whether its folder is the workspace's now (0821): asked before a save, and before what changed outside is committed. */
   get folder(): WorkspaceFolder {
     return (this.folderSeen ??= new WorkspaceFolder(this.dir));
   }
@@ -396,7 +396,7 @@ export class Host implements HostPorts, HostServed {
     },
     // A move made in the file browser, done as the app does one (0800).
     moves: new OutsideMoves(this),
-    // Many deleted at once asked of the person first (0820).
+    // Many deleted at once asked of the person first (0821).
     asks: true,
   });
   /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */
@@ -1815,12 +1815,12 @@ export class Host implements HostPorts, HostServed {
     this.desk.saving.commitSoon(name, ms);
   }
 
-  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0820). */
+  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821). */
   heldDeletions(): string[] {
     return this.outsideFiles.held();
   }
 
-  /** The person's answer to the deletions held (0820): they go for everyone, or are put back as last committed. */
+  /** The person's answer to the deletions held (0821): they go for everyone, or are put back as last committed. */
   answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]> {
     return this.serial(() => this.outsideFiles.answerHeld(answer));
   }

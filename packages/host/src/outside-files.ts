@@ -26,17 +26,17 @@ export const SYSTEM_FILE = /(^|\/)(\.DS_Store|Thumbs\.db|ehthumbs\.db|desktop\.i
 /** How long, at most, a sweep waits for git to finish an operation run outside the app before it looks again. */
 const PAUSED_RETRY_MS = 5000;
 
-/** How long a sweep waits, the workspace's folder not there (its disk taken away: 0820), before it looks again. */
+/** How long a sweep waits, the workspace's folder not there (its disk taken away: 0821), before it looks again. */
 const AWAY_RETRY_MS = 30_000;
 
 /**
- * Deletions made outside the app many enough to be asked of the person before they are everyone's (0820): more than
+ * Deletions made outside the app many enough to be asked of the person before they are everyone's (0821): more than
  * this many files at once, or (three or more) half of the workspace's files.
  */
 const MANY_GONE = 10;
 
 /**
- * How long a file deleted outside the app is gone before its deletion is taken (0820): deletions made in a burst (a
+ * How long a file deleted outside the app is gone before its deletion is taken (0821): deletions made in a burst (a
  * folder emptied, which the watcher tells a few at a time) are judged together, never a few committed before the rest.
  */
 const GONE_SETTLE_MS = 2000;
@@ -51,7 +51,7 @@ const KEPT_ELSEWHERE = 'Not synced: fewer people read a file of this name on ano
 export interface OutsideFilesHost {
   log(msg: string): void;
   readonly git: Pick<Repository, 'status' | 'list' | 'hashFiles' | 'fileAt'>;
-  /** Whether its folder is the workspace's now (0820: not where its disk was taken away). */
+  /** Whether its folder is the workspace's now (0821: not where its disk was taken away). */
   readonly folder: { here(): Promise<boolean> };
   readonly spaces: Pick<Spaces, 'spaceOf' | 'entries' | 'refOf' | 'ids' | 'readFor' | 'historyOf' | 'keptElsewhere'>;
   readonly peers: Pick<Peers, 'spaceForNew' | 'access'> | null;
@@ -76,7 +76,7 @@ export interface OutsideFilesHost {
 export interface OutsideFilesPort {
   held(path: string): boolean;
   /**
-   * Whether deletions made outside the app, many at once, are asked of the person before they are committed (0820);
+   * Whether deletions made outside the app, many at once, are asked of the person before they are committed (0821);
    * not where there is no one to ask (the notes app's host): committed as any.
    */
   asks?: boolean;
@@ -103,9 +103,9 @@ export class OutsideFiles {
   private closed = false;
   /** What a turn's moves left to follow once it is done (0800): permissions, folders' orders, components told. */
   private afterTurn: (() => Promise<void>)[] = [];
-  /** Whether the workspace's folder was not there at the last sweep (0820), said once for as long as it is not. */
+  /** Whether the workspace's folder was not there at the last sweep (0821), said once for as long as it is not. */
   private away = false;
-  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0820). */
+  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821). */
   private readonly heldGone = new Set<string>();
   /** Those of them the person said go for everyone: committed as any, from now on. */
   private readonly confirmed = new Set<string>();
@@ -174,7 +174,7 @@ export class OutsideFiles {
       this.again(scope, PAUSED_RETRY_MS);
       return [];
     }
-    // Nor from a folder that is not the workspace's now (0820): its disk taken away leaves it gone, or an empty folder in
+    // Nor from a folder that is not the workspace's now (0821): its disk taken away leaves it gone, or an empty folder in
     // its place, where every file would read as deleted.
     if (!(await this.host.folder.here())) {
       if (!this.away) this.host.log('the workspace’s folder is not there (its disk taken away, or the folder moved): nothing changed outside the app is committed until it is back');
@@ -305,7 +305,7 @@ export class OutsideFiles {
   }
 
   /**
-   * Hold deletions made outside the app where they are many (0820): a folder emptied by no one's choice (a sync program
+   * Hold deletions made outside the app where they are many (0821): a folder emptied by no one's choice (a sync program
    * clearing it a moment, a script, a folder deleted by mistake) would otherwise be deleted on every device. Held, not
    * committed, until the person says (answerHeld); those gone while some are held join them. Those back are let go.
    */
@@ -328,13 +328,13 @@ export class OutsideFiles {
     return n * 2 >= files;
   }
 
-  /** The files deleted outside the app held for the person's answer (0820), in order. */
+  /** The files deleted outside the app held for the person's answer (0821), in order. */
   held(): string[] {
     return [...this.heldGone].sort();
   }
 
   /**
-   * The person's answer to the deletions held (0820): `delete`, they go for everyone, committed as any deletion made
+   * The person's answer to the deletions held (0821): `delete`, they go for everyone, committed as any deletion made
    * outside the app; `restore`, each put back as its last commit has it. Call inside serial(). What it did it to.
    */
   async answerHeld(answer: 'delete' | 'restore'): Promise<string[]> {

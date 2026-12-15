@@ -65,7 +65,7 @@ const SAVED_SIDES: [MergeSide, MergeSide] = [{ by: 'This device' }, { by: 'Anoth
 export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   readonly dir: string;
   private folderSeen: WorkspaceFolder | null = null;
-  /** Whether its folder is the notes' now (0820). */
+  /** Whether its folder is the notes' now (0821). */
   get folder(): WorkspaceFolder {
     return (this.folderSeen ??= new WorkspaceFolder(this.dir));
   }

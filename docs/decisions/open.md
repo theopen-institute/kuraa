@@ -1510,13 +1510,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Components write their own files (caches, mostly: the reMarkable library's list, Zotero's, read-aloud's passages) with no `writeAtomic` to hand, as the host's is not in their kits.
 
-### [0820](0820-deletions-made-outside-asked.md) Deletions made outside the app asked, and a folder taken away paused
+### [0821](0821-deletions-made-outside-asked.md) Deletions made outside the app asked, and a folder taken away paused
 
-*Later* ([Later](0820-deletions-made-outside-asked.md#later)):
+*Later* ([Later](0821-deletions-made-outside-asked.md#later)):
 
 - Deletions brought in from another device put away, as one made in the app is (0814: the system's Trash, or kept for thirty days), so that a file another device deleted can be found again without the history.
 
-*Not decided* ([Not decided](0820-deletions-made-outside-asked.md#not-decided)):
+*Not decided* ([Not decided](0821-deletions-made-outside-asked.md#not-decided)):
 
 - Whether a deletion as large as step 1's, brought in from another device, should wait for the person too, or only be put away and told (above).
 

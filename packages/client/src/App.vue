@@ -1285,7 +1285,7 @@ const openSync = computed(() => (path.value && type.value && !viewing.value ? { 
 
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
-/** Your answer to files deleted outside the app, many at once, held (0820): they go for everyone, or are put back. */
+/** Your answer to files deleted outside the app, many at once, held (0821): they go for everyone, or are put back. */
 async function answerHeld(answer: 'delete' | 'restore') {
   try {
     await api.value.answerHeldDeletions(answer);
@@ -1645,7 +1645,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       <strong>{{ status.saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ status.saving.message }}
       <template v-if="status.saving.state === 'failing'"> {{ S.saving.retrying }}</template>
     </div>
-    <!-- Files deleted outside the app, many at once, held until you say whether they go for everyone (0820). -->
+    <!-- Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). -->
     <div v-if="link?.heldDeletions?.length" class="banner warn" role="alert" data-testid="held-deletions-banner">
       <strong :title="S.heldDeletions.which(link.heldDeletions)">{{ S.heldDeletions.title(link.heldDeletions.length) }}</strong> {{ S.heldDeletions.body }}
       <button type="button" data-testid="held-deletions-delete" @click="answerHeld('delete')">{{ S.heldDeletions.delete }}</button>

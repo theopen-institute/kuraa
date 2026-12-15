@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0373, 0723, 0818]
 ---
-# 0820 · Deletions made outside the app asked, and a folder taken away paused
+# 0821 · Deletions made outside the app asked, and a folder taken away paused
 
 **Status: asked for by the owner (2026-12-15); built.** Files deleted outside the app are committed, and so deleted on
 every device (0373). 0818 stopped that where the whole folder emptied, told by `.kuraa/format.json` gone with the rest.

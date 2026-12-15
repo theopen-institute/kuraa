@@ -79,7 +79,7 @@ export interface WorkspaceLink {
   trouble: string[];
   /** How its syncing stands, as its light shows it (0662), read from `state`: none where there is nothing to sync with. */
   health?: SyncHealth | null;
-  /** Files deleted outside the app, many at once, held until you say whether they go for everyone (0820). */
+  /** Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). */
   heldDeletions?: string[];
 }
 

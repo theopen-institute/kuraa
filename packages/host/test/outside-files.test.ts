@@ -83,7 +83,7 @@ describe('files changed outside the app (0373)', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
-  it('holds many files deleted at once, until the person says: back, nothing changed; deleted for everyone; or put back (0820)', async () => {
+  it('holds many files deleted at once, until the person says: back, nothing changed; deleted for everyone; or put back (0821)', async () => {
     const dir = repo();
     for (let i = 1; i <= 5; i++) writeFileSync(join(dir, `chapter-${i}.md`), `# ${i}\n`);
     git(dir, 'add', '-A');
@@ -122,7 +122,7 @@ describe('files changed outside the app (0373)', () => {
     expect(committed(dir)).toEqual(expect.arrayContaining(['notes.md', 'chapter-5.md']));
   });
 
-  it('commits nothing while the workspace folder is taken away, and goes on once it is back (0820; the other disk left in its place: workspace-folder.test.ts)', async () => {
+  it('commits nothing while the workspace folder is taken away, and goes on once it is back (0821; the other disk left in its place: workspace-folder.test.ts)', async () => {
     const dir = repo();
     await start(dir);
     await until(() => committed(dir).includes('.kuraa/format.json'), 15_000, 'the workspace’s format committed');

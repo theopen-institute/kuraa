@@ -258,7 +258,7 @@ export const shellStrings = {
     retrying: 'Kuraa keeps trying. Your edits are kept in the meantime.',
   }, 'saving'),
 
-  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0820). */
+  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821). */
   heldDeletions: messages('core', {
     title: (n: number) => `${count(n, 'file', 'files')} deleted outside Kuraa.`,
     body: 'They are not deleted for anyone else yet, in case it was a mistake (a folder emptied by another program, say).',

@@ -1,4 +1,4 @@
-// Whether a workspace's folder is still the one it opened (0820): gone, or in its place an empty folder on another
+// Whether a workspace's folder is still the one it opened (0821): gone, or in its place an empty folder on another
 // disk (the mount point a disk taken away leaves on Linux), it is not; back, or mounted again with its history's
 // pointer in it, it is. Another disk stood for by /dev (devfs on macOS, devtmpfs on Linux): a link to it in the
 // folder's place, which stat follows.
@@ -13,7 +13,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-describe.skipIf(process.platform === 'win32')('a workspace folder taken away (0820)', () => {
+describe.skipIf(process.platform === 'win32')('a workspace folder taken away (0821)', () => {
   it('is not the workspace’s while gone, or while a folder on another disk is in its place; is again once back', async () => {
     const top = mkdtempSync(join(tmpdir(), 'kuraa-folder-'));
     dirs.push(top);

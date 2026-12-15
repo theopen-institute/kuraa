@@ -72,7 +72,7 @@ export class Saving {
       if (st.branch !== this.port.gitState().branch || st.operation !== this.port.gitState().operation || st.format !== this.port.gitState().format) void this.host.checkGit();
       return;
     }
-    // The workspace's folder not there (its disk taken away, 0820): nothing written into what is in its place, nor its
+    // The workspace's folder not there (its disk taken away, 0821): nothing written into what is in its place, nor its
     // room taken for one whose folder was deleted; kept (its journal, or the room cache), and tried again.
     if (!(await this.host.folder.here())) {
       const e = new HttpError(503, FOLDER_AWAY);

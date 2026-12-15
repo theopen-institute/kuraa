@@ -29,7 +29,7 @@
 // @serenity-kit/opaque is WebAssembly, which an iPhone's host has none of (Bare, V8 without a JIT): there OPAQUE's
 // steps run in the app's render page (0300), whose WebKit compiles it, by the `opaque` option. The steps are the same
 // either way, so the two sides need not run them alike.
-import { hkdf, keyedHashing, openWith, randomBytes, sameSecret, sealWith } from '../crypto.js';
+import { hkdf, keyedHashing, openWith, randomBytes, sameSecret, sealWith } from './base/crypto.js';
 import { opaqueSteps, type OpaqueRunner } from './opaque.js';
 import c from 'compact-encoding';
 import Hyperswarm, { type SwarmConnection } from 'hyperswarm';

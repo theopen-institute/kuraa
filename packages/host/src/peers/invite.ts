@@ -5,7 +5,7 @@
 // (identity.ts).
 import { signedList, signedText } from '@kuraa-writer/kernel/signed';
 import c, { type Encoder, type State } from 'compact-encoding';
-import { hashing } from '../crypto.js';
+import { hashing } from './base/crypto.js';
 import crypto from 'hypercore-crypto';
 import { linkHolderMessage, linkProofMessage, type JoinRole } from './policyOps.js';
 import type { Member } from './config.js';

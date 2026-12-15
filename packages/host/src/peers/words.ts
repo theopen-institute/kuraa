@@ -4,7 +4,7 @@
 // commas, each word by its first four letters if wished (no two words in the
 // list share them). Pairing words (pairing.ts, beside this since 0632) and the
 // code a server's sign-in page shows (the server's web.ts) are both such codes.
-import { randomInt } from '../crypto.js';
+import { randomInt } from './base/crypto.js';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
 
 /**

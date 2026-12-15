@@ -15,8 +15,8 @@
 //   POST   /api/credentials/share  { name, on?, allow? }: on all your computers, or taken off them (0206); where its
 //                                  component asks first, allowed or not
 import { z } from 'zod';
-import type { Context, Route } from './http.js';
-import { readChecked, send } from './http.js';
+import type { Context, Route } from './http-core.js';
+import { readChecked, send } from './http-core.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { HostPorts } from './host-ports.js';

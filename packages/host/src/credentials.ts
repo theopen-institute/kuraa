@@ -16,18 +16,10 @@ import { dirname, join } from 'node:path';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { writePrivate } from './keys.js';
-import { keyStorePlace } from './peers/person.js';
-import { folderStoreOf } from './folderStores.js';
+import { personStore } from './peers/base/personStore.js';
 
-/** The system's key store, where this device's app offers it (0391): set once by the hub that keeps the person. */
-let keyStore: KeyStoreService | null = null;
-/** Whether the store holds X-Wing keys in the app's signer (platform.keyStore 1.3, 0755); else they are kept as before 0743. */
-let holdsXwing = false;
-/** Said where the store fails: the hub's log; a person's own hub's for theirs (keyStorePlace, 0479). */
-let storeLog: (m: string) => void = () => undefined;
-
-/** Where what the key store does with something kept at `path` is said: its person's hub's log, else the device's. */
-const logFor = (path: string): ((m: string) => void) => keyStorePlace(path)?.log ?? storeLog;
+// The system's key store this device's app offers, and where what it does is said, are this process's PersonStore's
+// (0792 R3: peers/base/personStore.ts), with the device's people whose names it keeps.
 
 /** What a person's credentials are named by in the key store, on a device several people use (0402): by their folder. */
 export const keyStorePrefix = (folder: string): string => (folder ? `people/${folder}/` : '');
@@ -37,27 +29,23 @@ export const keyStorePrefix = (folder: string): string => (folder ? `people/${fo
  * name is, is said by where the credential is kept (person.ts, personHere: each person's folder and prefix, 0479).
  */
 export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => void, xwing = false): void {
-  keyStore = store;
-  holdsXwing = !!store && xwing;
-  if (log) storeLog = log;
+  personStore().useKeyStore(store, log, xwing);
 }
+
+/** Whether the system's key store holds X-Wing keys in the app's signer (0755: platform.keyStore 1.3). */
+export const keyStoreHoldsXwing = (): boolean => personStore().keyStoreHoldsXwing();
 
 /**
  * The system's key store as useKeyStore was given it, and where it fails, said (for something kept at `path`: its
  * person's hub's log); null where there is none.
  */
-/** Whether the system's key store holds X-Wing keys in the app's signer (0755: platform.keyStore 1.3). */
-export const keyStoreHoldsXwing = (): boolean => holdsXwing;
-
-export const systemKeyStore = (path?: string): { store: KeyStoreService; log: (m: string) => void } | null => {
-  // A folder given a store of its own (0709: a server device, its keys sealed by its person's passkeys): that one.
-  const folder = path ? folderStoreOf(path) : null;
-  if (folder) return { store: folder.store, log: folder.log };
-  return keyStore ? { store: keyStore, log: path ? logFor(path) : storeLog } : null;
-};
+export const systemKeyStore = (path?: string): { store: KeyStoreService; log: (m: string) => void } | null => personStore().systemKeyStore(path);
 
 /** The store a credential kept at `file` goes in: its folder's own (0709), else the device's. */
-const storeFor = (file: string): KeyStoreService | null => folderStoreOf(file)?.store ?? keyStore;
+const storeFor = (file: string): KeyStoreService | null => personStore().storeFor(file);
+
+/** Where what the key store does with something kept at `path` is said: its person's hub's log, else the device's. */
+const logFor = (path: string): ((m: string) => void) => personStore().logFor(path);
 
 /**
  * A credential's name in the key store: its file's path from the person's folder, without `.json`, `/` between parts;
@@ -66,7 +54,7 @@ const storeFor = (file: string): KeyStoreService | null => folderStoreOf(file)?.
  */
 export function keyStoreName(file: string): string {
   const base = file.replace(/\.json$/, '');
-  const place = keyStorePlace(base);
+  const place = personStore().keyStorePlace(base);
   return place ? place.prefix + place.rel.split(/[\\/]/).join('/') : base.split(/[\\/]/).join('/');
 }
 

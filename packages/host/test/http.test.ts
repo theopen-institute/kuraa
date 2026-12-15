@@ -5,7 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { localUrl, sameToken, serveStaticFrom } from '../src/http.js';
+import { localUrl, sameToken } from '../src/http-core.js';
+import { StaticFiles } from '../src/static-files.js';
 
 describe('sameToken', () => {
   it('matches only the same token', () => {
@@ -28,11 +29,11 @@ describe('localUrl', () => {
   });
 });
 
-describe('serveStaticFrom', () => {
+describe('StaticFiles', () => {
   it('answers a path that does not decode with 400, not an error', () => {
     let status = 0;
     const res = { writeHead: (s: number) => (status = s), end: () => undefined } as unknown as ServerResponse;
-    expect(serveStaticFrom('/nonexistent', { url: '/%E0%A4%A', headers: {} } as IncomingMessage, res)).toBe(true);
+    expect(new StaticFiles('/nonexistent').serve({ url: '/%E0%A4%A', headers: {} } as IncomingMessage, res)).toBe(true);
     expect(status).toBe(400);
   });
 
@@ -40,7 +41,8 @@ describe('serveStaticFrom', () => {
   let server: Server | null = null;
   afterEach(() => server?.close());
   async function serving(root: string): Promise<(path: string) => Promise<Response>> {
-    server = createServer((req, res) => void serveStaticFrom(root, req, res));
+    const page = new StaticFiles(root);
+    server = createServer((req, res) => void page.serve(req, res));
     await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
     const url = localUrl(server.address() as AddressInfo);
     // Raw, so the path is sent as written (fetch would take out `..`).

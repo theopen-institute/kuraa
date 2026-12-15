@@ -148,6 +148,7 @@ test('a cloud voice: its key added under Components, then its text sent only onc
   // Listed under its provider, beside the browser's.
   await expect(voice.getByTestId('read-aloud-voices:Acme Voices').locator('option')).toHaveText(['Nova · Premium · en-US · sends to Acme Voices']);
   await expect(voice.getByTestId('read-aloud-voices:Browser').locator('option')).toContainText(['Stand-in · en-US']);
+  await player.getByTestId('read-aloud-voices-button').click();
   await voice.selectOption({ label: 'Nova · Premium · en-US · sends to Acme Voices' });
   const ask = page.getByTestId('read-aloud-ask');
   await expect(ask).toContainText('Send this workspace’s text to Acme Voices?');

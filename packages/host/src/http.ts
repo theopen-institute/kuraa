@@ -5,16 +5,18 @@
 // a pattern whose groups the handler reads), and a handler given the request in
 // a context.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import { hashing, randomBytes, sameSecret } from './crypto.js';
-import { constants, existsSync, lstatSync, readFileSync, statSync } from 'node:fs';
+import { randomBytes } from './crypto.js';
+import { constants, existsSync, lstatSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import sirv from 'sirv';
-import type { ChunkRef } from '@kuraa-writer/run-kit';
-import type { Host } from './host.js';
+import { join } from 'node:path';
+import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
+import type { HostPorts } from './host-ports.js';
+import type { RequestGate } from './origins.js';
+import type { RoomRecord } from './room-records.js';
+import type { TreeEntry } from './file-list.js';
+import type { WorkRun } from './peers/work.js';
+import type { Peers } from './peers/peers.js';
+import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { PersonHere } from './person-scope.js';
 import type { RunDescription } from './runner.js';
 import { isoTime } from './repository.js';
@@ -23,9 +25,12 @@ import { hexKey } from './peers/shapes.js';
 import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
 import { readFileFields, writeFileFields } from './file-fields.js';
 import { MERGE_AUTHOR } from './merging.js';
-import { signer } from './signer.js';
-import { oneLine } from './messages.js';
 import { HttpError, NotAllowed } from './errors.js';
+import { secretsAnew, settingsKeyAnew } from './person-acts.js';
+import { pairingRoutes } from './pairing-routes.js';
+import { findRoute, readBody, readChecked, requestUrl, sameToken, send, send204, sendFeatureFile, tokenOf, type Route as RouteOf } from './http-core.js';
+import { StaticFiles } from './static-files.js';
+import { personRoutes } from './person-routes.js';
 import { hasGitProgram } from './repositoryLibgit.js';
 import { renameOver } from './files.js';
 import { checkPortable, commitRestored, deleteFile, lexists, renameFile } from './file-moves.js';
@@ -34,23 +39,16 @@ import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
 import { accountRoutes } from './account-routes.js';
-import { accountAct, callAccount, forgetAccount, handYouAgain, readAccount, tellDeviceGone } from './serverAccount.js';
-import { boxKeys, keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
 import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
 import { openFileRoutes } from './open-files.js';
 import { FormatServices } from './format-services.js';
-import { isPairCode } from './peers/words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile, type ComponentClient } from './component-packages.js';
 import { COMPONENT_FILE, DOWNLOAD_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
 import type { Downloads } from './downloads.js';
-import { forServerDevice } from './youStore.js';
-import { recoveryChoice } from './recoveryChoice.js';
-import { recoverIdentity, type Recovering } from './recovery.js';
-import type { BytesReply } from '@kuraa-writer/feature-kit';
 import { ownerOf } from '@kuraa-writer/host-kit';
 import { fontType } from '@kuraa-writer/theme-kit';
 import { ORDER_FILE, followOrders, ordersAfterRestore, readOrders, writeOrders } from './order.js';
@@ -61,119 +59,41 @@ import { create as contentDisposition } from 'content-disposition';
 import { SLOW_MS } from './serial.js';
 import { workspaceHealth } from './health.js';
 
-/** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
-export const MAX_BODY = 64 * 1024 * 1024;
-
-/** Nothing there (204): asked where there may be none, and there is none. */
-function send204(res: ServerResponse): void {
-  res.writeHead(204, { 'cache-control': 'no-store' });
-  res.end();
+/** What the host's own routes reach of it beyond its ports (0792 R4): its access, and the workspace's name, runs, syncing and devices as the page asks for them. Host implements it. */
+export interface HostServed {
+  readonly token: string;
+  readonly requests: RequestGate;
+  readonly formatServices: Pick<FormatServices, 'route'>;
+  readonly sharedName: string | null;
+  readonly syncNotYet: boolean;
+  components(): Promise<object>;
+  describe(rec: RoomRecord): object;
+  ensureName(): Promise<void>;
+  rename(raw: unknown, by?: PresenceUser): Promise<string>;
+  fork(o?: { reclaims?: boolean; offer?: boolean }): Promise<void>;
+  whoRuns(languages: string[]): Promise<string | null>;
+  runElsewhere(run: WorkRun, by?: { name: string; color: string }): Promise<{ record: RunRecord } | { why: string | null }>;
+  runsOf(path: string): Promise<RunRecord[]>;
+  pendingOf(path: string): Promise<RunRecord[]>;
+  clearRuns(path: string, chunk?: ChunkRef): Promise<void>;
+  askedOf(path: string): string[];
+  treeEntries(paths: string[], branch: string): Promise<TreeEntry[]>;
+  setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null>;
+  notKept(path: string): Promise<{ commit: string; merge: string }[]>;
+  syncNow(): Promise<{ ok: boolean; message: string; head?: string | null; brought?: number; conflicts?: number }>;
+  peersForInvites(): Promise<Peers>;
 }
 
-export function send(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(body));
-}
-
-/** A media type as a response names one: type/subtype, and parameters; anything else is sent as bytes. */
-const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}(?:\s*;\s*[a-z0-9-]+=[a-z0-9._-]+)*$/i;
-
-/**
- * A file a feature's route answers with (0196, step 10): its bytes, or streamed. Sent so that, opened alone on the
- * host's address, it runs nothing and reaches nothing, whatever its type says (as a rendered page is sent), and is
- * never read as another type than it says.
- */
-export async function sendFeatureFile(res: ServerResponse, status: number, file: BytesReply): Promise<void> {
-  const type = MEDIA_TYPE.test(file.type) ? file.type : 'application/octet-stream';
-  const name = file.name?.replace(/[\u0000-\u001f\u007f/\\]/g, '').slice(0, 200);
-  res.writeHead(status, {
-    'content-type': type,
-    'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff',
-    'content-security-policy': "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:",
-    ...(file.size !== undefined ? { 'content-length': file.size } : {}),
-    // Its name as RFC 6266 says (the content-disposition library: a plain name where one will do, else one encoded
-    // with a plain fallback; by hand, a name with an apostrophe was not one a browser could read).
-    ...(file.download || name ? { 'content-disposition': contentDisposition(name || undefined, { type: file.download ? 'attachment' : 'inline' }) } : {}),
-  });
-  if (file.data instanceof Uint8Array) {
-    res.end(file.data);
-    return;
-  }
-  // The page gone stops it; one failing midway ends the answer short, which the page takes for a failure.
-  try {
-    await pipeline(Readable.from(file.data), res);
-  } catch (e) {
-    if (!res.destroyed) res.destroy(e as Error);
-  }
-}
-
-/**
- * A request's body, as JSON. Only one that says it is JSON (0136): a page anywhere can send a body as
- * a form's or as plain text without the browser asking this host first, and one that is JSON only
- * when it says so is never such a request. A request with no body need not say what it is.
- */
-export async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
-  if ((req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') {
-    const none = req.headers['transfer-encoding'] === undefined && (req.headers['content-length'] === undefined || Number(req.headers['content-length']) === 0);
-    if (none) return {};
-    throw new HttpError(415, 'A request with a body says it is JSON (content-type: application/json)');
-  }
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const c of req) {
-    size += (c as Buffer).length;
-    if (size > MAX_BODY) throw new HttpError(413, 'Request too large');
-    chunks.push(c as Buffer);
-  }
-  const text = Buffer.concat(chunks).toString('utf8');
-  if (!text) return {};
-  try {
-    return JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    throw new HttpError(400, 'Invalid JSON');
-  }
-}
-
-/** A request's body, as JSON, checked against a schema (input.ts): refused (400) with what is wrong first. */
-export async function readChecked<S extends z.ZodType>(req: IncomingMessage, schema: S): Promise<z.output<S>> {
-  return checked(schema, await readBody(req));
-}
-
-/** The URL to reach a server listening at an address, from this computer. */
-export function localUrl(addr: AddressInfo): string {
-  const hostname = addr.address.includes(':') ? `[${addr.address}]` : addr.address;
-  return `http://${hostname === '0.0.0.0' ? '127.0.0.1' : hostname}:${addr.port}`;
-}
-
-/**
- * The token a request gives. As a password (`git`: HTTP basic auth) only where git's clients ask,
- * under /git (0136): a browser keeps a name and password once given and sends them by itself, with
- * requests a page elsewhere makes too, so the API takes the token only as a header a page must set.
- */
-export function tokenOf(req: IncomingMessage, o: { git?: boolean } = {}): string | null {
-  const auth = req.headers.authorization ?? '';
-  if (auth.startsWith('Bearer ')) return auth.slice(7);
-  if (o.git && auth.startsWith('Basic ')) {
-    // git sends the token as the password of HTTP basic auth.
-    const decoded = Buffer.from(auth.slice(6), 'base64').toString('utf8');
-    return decoded.slice(decoded.indexOf(':') + 1);
-  }
-  return null;
-}
-
-/** Whether a token given matches, in time that does not depend on where they differ. Nothing matches an empty one. */
-export function sameToken(given: string | null | undefined, token: string): boolean {
-  if (typeof given !== 'string' || !token) return false;
-  const digest = (s: string) => hashing('sha256').update(s).digest();
-  return sameSecret(digest(given), digest(token));
-}
+/** The host as its routes have it: its ports, what acts for its person (PersonHere), and what they alone reach. */
+type ServedHost = HostPorts & PersonHere & HostServed;
+/** A route of the host's own, answering through ServedHost unless it says otherwise. */
+type Route<H = ServedHost> = RouteOf<H>;
 
 /**
  * What this host runs, for the page: as the runner describes it, and where code cannot run here (off, or where it runs
  * not there), which other device could (0368), in words.
  */
-async function runInfo(host: Host): Promise<RunDescription & { elsewhere?: string; runsFor?: RunsFor[] }> {
+async function runInfo(host: ServedHost): Promise<RunDescription & { elsewhere?: string; runsFor?: RunsFor[] }> {
   const run = await host.runner.describe();
   // The devices that would run code for this one (0368): chunks they run get controls here too, sent to them.
   const runsFor = (await host.peers?.runningFor().catch(() => []) ?? []).map((d) => ({
@@ -222,27 +142,10 @@ const whom = (message: string) => z.array(z.string({ error: message }), { error:
 // ---------------------------------------------------------------------------
 // Routes
 
-/** What a route is given; `H`, what it answers through: a workspace's host, or for your identity's routes, PersonHere. */
-export interface Context<H = Host> {
-  host: H;
-  req: IncomingMessage;
-  res: ServerResponse;
-  url: URL;
-  q: URLSearchParams;
-  /** The groups of a pattern path. */
-  params: string[];
-}
-
-export interface Route<H = Host> {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
-  path: string | RegExp;
-  handle(c: Context<H>): Promise<void> | void;
-}
-
-const route = <H = Host>(method: Route['method'], path: Route['path'], handle: Route<H>['handle']): Route<H> => ({ method, path, handle });
+const route = <H = ServedHost>(method: Route['method'], path: Route['path'], handle: Route<H>['handle']): Route<H> => ({ method, path, handle });
 
 /** Whether a workspace path is a file that is there (itself, not a link to one) and of a kind this host opens. */
-function isDocument(host: Host, path: string): boolean {
+function isDocument(host: ServedHost, path: string): boolean {
   try {
     return lstatSync(host.resolvePath(path)).isFile() && host.typeFor(path) !== undefined;
   } catch {
@@ -255,7 +158,7 @@ export function copyName(name: string): string {
   return name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 100) || 'Workspace';
 }
 
-function requireRunning(host: Host, hint = ''): void {
+function requireRunning(host: ServedHost, hint = ''): void {
   if (!host.runner.enabled) throw new HttpError(403, `Running code is turned off on this host.${hint}`);
 }
 
@@ -678,437 +581,11 @@ const historyRoutes: Route[] = [
   }),
 ];
 
-// The workspace's devices, as the app shows them: who this device is, and which are
-// paired and connected. Where invites are on (canInvite: every hub's workspace, 0047), people using
-// the app make and revoke invite links, remove devices and rename this one: every
-// member has the same say (0038).
-// You on this computer (peers/person.ts, 0035), where the one running the host uses it
-// (managePerson: a hub on loopback, 0047): this computer's signing key, your identity if it is here, and your keys
-// the workspace knows of.
-/** person.ts and holder.ts, their acts on keys bound to the host’s person (PersonKeys, 0479): never a default, which would be the first person's. */
-export const personKeys = async (host: Pick<PersonHere, 'keys'>) => {
-  const m = await import('./peers/person.js');
-  const holder = await import('./peers/holder.js');
-  return { ...m, ...holder, ...host.keys };
-};
-export const hostPerson = async (host: PersonHere) => {
-  if (!host.options.managePerson) throw new HttpError(404, 'Your identity is managed only on the computer running this host, while it is not open to the network');
-  const keys = await personKeys(host);
-  const p = await keys.readPerson();
-  const info = await keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);
-  // Said with the ask to renew (0736): where a lost identity is succeeded only by founding again (0738).
-  if (p && info.identity?.renew) {
-    const alone = (await host.person.ownedAlone?.(p.id)) ?? [];
-    if (alone.length) info.identity.ownedAlone = alone;
-  }
-  return info;
-};
-/** What workspaces know of this identity's keys (0433): every workspace on a hub, else this one (PersonScope). */
-const keysSeen = (host: PersonHere, id: string) => host.person.keysSeen(id);
-/** Your settings key made anew (0454: a device removed as lost or stolen, or a recovery), where a hub keeps your store. */
-export const settingsKeyAnew = async (host: PersonHere, except: string[]) => {
-  await host.person.settingsKeyAnew(except).catch((e: Error) => host.log(`your settings' key: ${e.message}`));
-};
-/**
- * The secret made anew where a device that signs with `key` is (0433: one removed that may be in someone else's
- * hands): every workspace on a hub, else this one (PersonScope).
- */
-export const secretsAnew = async (host: PersonHere, key: string, o: { besides?: boolean } = {}) => {
-  // `besides`: in the others only, this one's made anew already (removeDevice).
-  await host.person.secretsAnew(key, o.besides ? host : undefined);
-};
-/** The signing keys workspaces know to be this identity's: every workspace on a hub, else this one (PersonScope). */
-const knownKeys = (host: PersonHere, id: string): Promise<string[]> => host.person.knownKeys(id);
-/**
- * Made, imported or revoked: said now by every workspace that syncs (the hub tells
- * them all), or by this one alone if the host is on its own (PersonScope).
- */
-export const personChanged = (host: PersonHere): Promise<void> => host.person.personChanged();
-/** Your signing keys a move of your identity keeps (0454): those workspaces know to be yours and this device's, and `more`, but those revoked. */
-export const keysKept = async (host: PersonHere, id: string, more: string[] = []): Promise<string[]> => {
-  const keys = await personKeys(host);
-  const gone = new Set((await keys.revokedKeys()).map((r) => r.key));
-  const own = (await keys.signingKey()).publicKey.toString('hex');
-  return [...new Set([...(await knownKeys(host, id)), own, ...more])].filter((k) => !gone.has(k));
-};
-/** Your settings' workspace as a device of it here knows it (0205), for the identity's line; none where not kept here. */
-export const youSource = async (host: PersonHere) => (await host.person.youSource().catch(() => null)) ?? undefined;
-/**
- * Where a server kept your identity, in an account (0611), and this device holds it now (recovered by
- * your recovery key): the account, worth nothing since, deleted by the server on the log that shows it, and
- * this device no longer its. Where the server cannot be told, said in the log (what it kept acts as no one now).
- */
-async function serverLeft(host: PersonHere): Promise<void> {
-  const file = host.keys.file;
-  const account = await readAccount(file);
-  const p = await (await personKeys(host)).readPerson();
-  if (!account || !p) return;
-  try {
-    await callAccount(account.server, '/remove', { email: account.email, person: p.id, events: p.events });
-  } catch (e) {
-    host.log(`your account on ${account.server} was not deleted: ${(e as Error).message}`);
-  }
-  await forgetAccount(file);
-}
-
-/** What recovering your identity reaches on this host (recovery.ts): its keys, and what follows on it (0753). */
-export const recoveringHere = async (host: PersonHere): Promise<Recovering> => {
-  const keys = await personKeys(host);
-  return {
-    from: { scope: host.person, recoveryJudged: keys.recoveryJudged, readPerson: keys.readPerson },
-    recoverPerson: keys.recoverPerson,
-    forgetRevoked: keys.forgetRevoked,
-    restart: async () => {
-      await host.person.comeBack();
-      await personChanged(host);
-    },
-    settingsKeyAnew: (except) => settingsKeyAnew(host, except),
-    serversTold: () => host.person.recovered(),
-    accountLeft: () => serverLeft(host),
-    spacesReopened: (backups) => host.person.spacesReopened(backups),
-    log: (m) => host.log(m),
-  };
-};
-
-export const keysDo = async (fn: () => Promise<unknown>) => {
-  try {
-    await fn();
-  } catch (e) {
-    // The identity's key asked for (0454) stays a 428, for the page to say where it is (or ask the server keeping it, 0702).
-    throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
-  }
-};
-
-/** A server's address as the system's dialog says it (0578): its host name. */
-const serverName = (address: string): string => {
-  try {
-    return new URL(/^[a-z]+:\/\//i.test(address.trim()) ? address.trim() : `https://${address.trim()}`).hostname || address.trim();
-  } catch {
-    return address.trim();
-  }
-};
-
-/** A body with a line of keys (an identity's, or its recovery key). */
-const LineIn = body({ line: given('line') });
-
-const personRoutes: Route<PersonHere>[] = [
-  // Asked by every page as it opens: where the identity is not this host's to manage, none (null), not a refusal (an
-  // error in the page's console each time); what is done to it is refused there as before.
-  route('GET', '/api/person', async ({ host, res }) => send(res, 200, { person: host.options.managePerson ? await hostPerson(host) : null })),
-  // What this device signed (0743, step 5): the signer's log, of this device's signing key and your identity's alone
-  // (another person's on the same device is theirs to see); null where its signer keeps none (an app from before).
-  route('GET', '/api/person/signed', async ({ host, res }) => {
-    const info = await hostPerson(host);
-    const yours = new Set([info.signing, ...(info.identity ? [info.identity.key] : [])]);
-    const log = signer().signed();
-    send(res, 200, { signed: log && { since: log.since, counts: log.counts.filter((c) => yours.has(c.key)), recent: log.recent.filter((e) => yours.has(e.key)) } });
-  }),
-  route('POST', '/api/person', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const { name } = await readChecked(req, body({ name: given('name') }));
-    await keysDo(async () => (await personKeys(host)).createPerson(name));
-    await personChanged(host);
-    send(res, 201, { person: await hostPerson(host) });
-  }),
-  route('POST', '/api/person/devices/add', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const { line: typed } = await readChecked(req, LineIn);
-    if (!isPairCode(typed)) throw new HttpError(400, 'The words your new device shows');
-    const keys = await personKeys(host);
-    const p = await keys.readPerson();
-    if (!p) throw new HttpError(404, 'Your identity is not on this device');
-    // Where a server keeps your identity (0702): the new device signs in with your passkey there, and is vouched for.
-    if (!keys.holdsIdentity(p) && (await readAccount(host.keys.file))) throw new HttpError(409, 'Your identity is kept on your server: sign in on the new device with your account there, and it is added to your devices');
-    // Asked for (pasted, 428) before the words are spent, where this device has not its key.
-    if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
-    await askByWords(host, res, typed, 'device', {
-      read: (line) => keys.readDeviceRequest(line),
-      // Once its person says it is theirs: the identity's key read for this, asking for their presence (0578).
-      reply: (r) => keys.identityAct(`add ${r.name} to your devices`, async () => {
-        const you = await youSource(host);
-        const held = await keys.unlocked(p);
-        // Its X-Wing key named with it (0755), where it asked with one and its word.
-        const xwing = r.xwing ? keys.nameXwing(held, r.signing, r.xwing.xwing, r.xwing.proof) : undefined;
-        return JSON.stringify({ vouched: keys.vouchFor(held, r.signing, p.name, { box: r.box }), ...(xwing ? { xwing } : {}), ...(you ? { you } : {}) });
-      }, { t: 'add', name: r.name, key: r.signing }),
-      finish: async (r) => {
-        await personChanged(host);
-        return { key: r.signing, name: r.name };
-      },
-    });
-  }),
-  // Moving your identity to another device of yours (0454: Move…): the words it shows, typed here, on the device
-  // keeping it. What asks comes back first, as for Add a device… (0473 W4); once its person says it is theirs, the move
-  // to the key it made, signed here; signed there too, it comes back, and this device lets the key go, going on as a
-  // device vouched for. Which device keeps it now comes back.
-  route('POST', '/api/person/move', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const { line: typed } = await readChecked(req, LineIn);
-    if (!isPairCode(typed)) throw new HttpError(400, 'The words the device to keep your identity shows');
-    const keys = await personKeys(host);
-    const p = await keys.readPerson();
-    if (!p) throw new HttpError(404, 'Your identity is not on this device');
-    if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
-    await askByWords(host, res, typed, 'move', {
-      read: (line) => keys.readMoveRequest(line),
-      reply: (r) => keys.identityAct(`move your identity to ${r.name}`, async () => JSON.stringify(await keys.moveOffer(await keys.unlocked(p), r.key, await keysKept(host, p.id, [r.signing]))), { t: 'move', name: r.name, key: r.key }),
-      finish: async (to, last) => {
-        if (last === undefined) throw new HttpError(400, wrongPlace('device', 'move'));
-        await keysDo(async () => void (await keys.movedAway((JSON.parse(last) as { event?: unknown }).event, to.key)));
-        await personChanged(host);
-        host.log(`your identity was moved to ${to.name} (0454)`);
-        return { key: to.signing, name: to.name, person: await hostPerson(host) };
-      },
-    });
-  }),
-  // A device's request answered by its person (0473 W4): yes, and it is vouched for (or the identity moved to it), and
-  // what Add a device… or Move… gives comes back; no, and nothing is signed for it (`declined`).
-  route('POST', '/api/person/asking', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const { asking, yes } = await readChecked(req, body({ asking: given('asking'), yes: z.boolean({ error: 'Yes or no' }) }));
-    const a = askings.get(asking);
-    if (!a) throw new HttpError(404, 'Nothing is asking now (or it was answered, or waited too long): type the words again');
-    askings.delete(asking);
-    a.answer(yes);
-    if (!yes) {
-      await a.result.catch(() => undefined);
-      return send(res, 200, { declined: true });
-    }
-    send(res, 200, await a.result);
-  }),
-  // The credentials kept here (0454: a recovery's list to end with): each travels to your devices (0440), so a device
-  // lost had them too. By the component that keeps each (its name for people, and what it says to do where the
-  // credential was made: its declaration's `revoke`, 0474), and its account; never the credential itself.
-  route('GET', '/api/person/credentials', async ({ host, res }) => {
-    await hostPerson(host);
-    const { credentialsIn } = await import('./credentials.js');
-    const { askers } = await import('./credentialed.js');
-    const list = await credentialsIn(dirname((await personKeys(host)).personFile()));
-    const by = askers(host);
-    const askerOf = (name: string) => {
-      const [folder = '', id = ''] = name.split('/');
-      return by.find((a) => a.folder === folder && (a.declared.perSite || a.id === id));
-    };
-    send(res, 200, {
-      credentials: list.map((c) => {
-        const a = askerOf(c.name);
-        const site = a?.declared.perSite ? c.name.slice(a.folder.length + 1) : undefined;
-        return { name: c.name, account: c.account, ...(a ? { label: a.label } : {}), ...(site ? { site } : {}), ...(a?.declared.revoke ? { revoke: a.declared.revoke } : {}) };
-      }),
-    });
-  }),
-  // A move of your identity this device never made, from the key it holds (0702, M6): stopped by a move of its own at
-  // the same place, a dispute, so the one who took the key acts as no one until you recover it with your recovery key.
-  route('POST', '/api/person/stop-move', async ({ host, res }) => {
-    const before = await hostPerson(host);
-    if (!before.identity?.movedWithout) throw new HttpError(404, 'No move of your identity was made without this device');
-    const keys = await personKeys(host);
-    const keep = await keysKept(host, before.identity.id);
-    await keys.identityAct('stop a move of your identity this device never made', () => keysDo(async () => void (await keys.stopMove(keep))));
-    await personChanged(host);
-    host.log('a move of your identity this device never made, stopped by one of its own: in dispute until it is recovered (0702)');
-    send(res, 200, { person: await hostPerson(host) });
-  }),
-  route('POST', '/api/person/revoke', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const { key, elsewhere } = await readChecked(req, body({ key: given('key'), elsewhere: z.boolean().optional() }));
-    const keys = await personKeys(host);
-    const held = await keys.readPerson();
-    // Where a server keeps your identity (0702: the server as holder, wholly): the removal signed there, after your
-    // passkey on its page, which names the device; its key never lent.
-    if (held && !keys.holdsIdentity(held) && (await readAccount(host.keys.file))) {
-      const name = (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0] ?? null;
-      const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true });
-      if (!r?.revoked || r.revoked.key !== key) throw new HttpError(502, 'Your server did not sign the removal');
-      await keysDo(async () => keys.keepRevoked(r.revoked!));
-    } else {
-      // The device as your workspaces name it, for the dialog (0743, step 5), its key with it.
-      const name = (held && (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0]) || 'a device of yours';
-      await keys.identityAct('remove a device from yours', () => keysDo(async () => {
-        await keys.revokeKey(key, { lost: elsewhere === true });
-        // The server keeping your identity told too (0611), by the key in hand for this act.
-        const p = await keys.readPerson();
-        if (p) await tellDeviceGone(host.keys.file, p.id, key, await keys.identityKey(p), (m) => host.log(m));
-      }), { t: 'remove', name, key });
-    }
-    // Said first (the device is out, and so never sent the secret), then, if it may be in someone else's hands
-    // (0433), each workspace it is in made a secret anew, so it can no longer find the others.
-    await personChanged(host);
-    if (elsewhere) {
-      await secretsAnew(host, key);
-      // What your other devices share, sealed with a key it does not have (0454; 0453, M2).
-      await settingsKeyAnew(host, [key]);
-      // And the server keeping your identity given the new secret, for the devices that sign in after (0702, M11).
-      await handYouAgain({ personFile: host.keys.file, source: () => youSource(host).then((y) => y ?? null), signing: () => keys.signingKey(), log: (m) => host.log(m) });
-    }
-    send(res, 200, { person: await hostPerson(host) });
-  }),
-  // What one of your keys is among your devices (0550): a browser approved before its name was signed with its vouch,
-  // named now by your identity here, in each workspace with that vouch, for every device of yours to read.
-  route('POST', '/api/person/keys/name', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const { key, name, server } = await readChecked(req, body({ key: given('key'), name: given('name').transform(oneLine), server: z.string().nullable().optional() }));
-    const keys = await personKeys(host);
-    const p = await keys.readPerson();
-    // Asked as Settings › You opens, not by the person: only where the key is in hand, never read from the key store (0578).
-    const inHand = p && keys.identityInHand(p);
-    if (!p || !inHand) throw new HttpError(409, p?.inStore ? 'Your identity’s key is read only for something you do yourself' : 'Your identity is not kept on this device');
-    const unlocked = p;
-    let proof: string;
-    try {
-      proof = keys.keyNameFor(unlocked, key, name.trim(), server ?? null);
-    } catch (e) {
-      throw new HttpError(400, (e as Error).message);
-    }
-    const pk = p.publicKey.toString('hex');
-    // Named in a statement anew where the key's names its box key (0713), signed here; else by the key name's own proof.
-    const said = await host.person.nameKey(p.id, pk, key, name.trim(), server ?? null, {
-      statement: (named, box, after) => {
-        const v = keys.vouchFor(unlocked, key, named, { box, keyName: name.trim(), ...(server ? { server } : {}), after });
-        return { proof: v.proof, n: v.n! };
-      },
-      keyNameProof: () => proof,
-    });
-    send(res, 200, { said });
-  }),
-  // TRANSITION(0727, until 0.31): signing in again for a device added before 0.29
-  // Signing in again where your identity is kept on this device and this device was added before Kuraa 0.29 (0727):
-  // nothing revoked its key; your identity states it as a device of yours now (vouchOwn), asking for your presence, and
-  // every copy starts again with it. Where a server keeps your identity, its sign-in does this (account-routes.ts).
-  route('POST', '/api/person/again/here', async ({ host, res }) => {
-    const before = await hostPerson(host);
-    if (!before.removed || !before.addedBefore) throw new HttpError(409, 'This device was not added before Kuraa 0.29: there is nothing to state again');
-    const keys = await personKeys(host);
-    const p = await keys.readPerson();
-    if (!p || !keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is not kept on this device: sign in again from the device or server keeping it');
-    await keys.identityAct('sign in again on this device', async () => {
-      await keysDo(() => keys.sayName());
-      await host.person.comeBack();
-      await personChanged(host);
-    });
-    host.log('signed in again on this device, stated as a device of yours (0727)');
-    send(res, 200, { person: await hostPerson(host) });
-  }),
-  // The recovery key (0066): shown until the person says it is saved elsewhere, then removed from this computer.
-  route('GET', '/api/person/recovery', async ({ host, res }) => {
-    await hostPerson(host);
-    const line = await (await personKeys(host)).recoveryLine();
-    if (!line) throw new HttpError(404, 'Your recovery key is not on this computer');
-    send(res, 200, { line });
-  }),
-  // The lost identity this one took the place of on this device (0752): what was carried over, and its workspaces.
-  route('GET', '/api/person/succeeds', async ({ host, res }) => {
-    await hostPerson(host);
-    send(res, 200, { succeeds: (await host.person.succeeds?.()) ?? null });
-  }),
-  // Not having the recovery key to renew your identity with (0736): Settings › You asks no more, until a recovery.
-  // Your backup key's X-Wing half named once (0806, step 4), for an identity made before it was: with the recovery key
-  // pasted (`line`), or, none given, the one still on this computer. Said in your workspaces as they sync.
-  route('POST', '/api/person/backup-xwing', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const { line } = await readChecked(req, body({ line: z.string().trim().min(1).optional() }));
-    const keys = await personKeys(host);
-    await keysDo(async () => {
-      const given = line ?? (await keys.recoveryLine());
-      if (!given) throw new HttpError(400, 'Your recovery key is not on this computer: paste it');
-      await keys.nameBackupXwingWith(given).catch((e: Error) => {
-        throw new HttpError(400, e.message);
-      });
-    });
-    await personChanged(host);
-    send(res, 200, { person: await hostPerson(host) });
-  }),
-  route('POST', '/api/person/renew/declined', async ({ host, res }) => {
-    await hostPerson(host);
-    await keysDo(async () => (await personKeys(host)).renewDeclined());
-    send(res, 200, { person: await hostPerson(host) });
-  }),
-  route('POST', '/api/person/recovery/saved', async ({ host, res }) => {
-    await hostPerson(host);
-    await keysDo(async () => (await personKeys(host)).recoverySaved());
-    send(res, 200, { person: await hostPerson(host) });
-  }),
-  // Whose a recovery key is, and the keys to choose from to stay theirs (0702, H3; 0708: recoveryChoice.ts): every key
-  // the identity's keys vouched for along its log, as the workspaces have it, each with the key that vouched and when;
-  // suggested only those that count now and were vouched for by a key known to be the identity's (as this device
-  // followed it, or as the recovery key's own log has it), as whoever had the key may have vouched for their own.
-  // Refused first where the log gathered shows the recovery key used (H2).
-  route('POST', '/api/person/recover/preview', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const { line } = await readChecked(req, LineIn);
-    const keys = await personKeys(host);
-    let choice: Awaited<ReturnType<typeof recoveryChoice>> | undefined;
-    await keysDo(async () => { choice = await recoveryChoice({ scope: host.person, ...keys }, line); });
-    const { heard: _heard, ...shown } = choice!;
-    send(res, 200, shown);
-  }),
-  // Recovering your identity with its recovery key (0753: recovery.ts, the same at every door). `keep`: the keys to keep
-  // as yours, among those offered (preview); none given, those suggested (0708: never every key offered, which may hold
-  // whoever had the identity's key's own). `undo`: keys the identity's replaced key revoked, kept as yours again (0454).
-  // On a device removed from your workspaces (0433), it is how this one signs in again with the recovery key.
-  route('POST', '/api/person/recover', async ({ host, req, res }) => {
-    const before = await hostPerson(host);
-    const { line, keep, undo } = await readChecked(req, body({ line: given('line'), keep: z.array(z.string().regex(/^[0-9a-f]{64}$/)).optional(), undo: passOver(z.string().regex(/^[0-9a-f]{64}$/)) }));
-    // Words are shown here (0454): the device holding your identity types them.
-    if (isPairCode(line)) throw new HttpError(400, WORDS_SHOWN_HERE);
-    const as = before.identity ? { id: before.identity.id, name: before.identity.name } : null;
-    await keysDo(async () => recoverIdentity(await recoveringHere(host), { line, ...(keep ? { keep } : {}), undo, as }));
-    host.log('your identity recovered with its recovery key (0753)');
-    send(res, 200, { person: await hostPerson(host) });
-  }),
-  // A server made one of your devices by its address (0702, serverDevice.ts): for one you have no role on, so no
-  // pairing (Your servers makes it one for its owner and admins). Its key vouched for as a device of yours, by your
-  // identity on this device alone, after confirm it is you (0578); a one-time link for a passkey there, for a browser.
-  route('POST', '/api/person/server/device', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const { address } = await readChecked(req, body({ address: given('address') }));
-    const keys = await personKeys(host);
-    const p = await keys.readPerson();
-    if (!p) throw new HttpError(409, 'Your identity is not on this computer: make it here first, or sign in from another device of yours');
-    if (!keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is kept on another device of yours: make the server one of your devices there');
-    const { serverAt, makeServerDevice } = await import('./serverDevice.js');
-    const line = await serverAt(address);
-    // Your settings' store (0384), for the server to take from this computer: never what is sealed.
-    const you = forServerDevice(await youSource(host));
-    const made = await keys.identityAct(`make ${line.name} (${serverName(address)}) one of your devices`, async () => makeServerDevice(line, await keys.unlocked(p), you, bootstrapOf(host)), { t: 'server-device', server: `${line.name} (${serverName(address)})` });
-    host.log(`${line.name} made one of your devices (0702)`);
-    // Kept among your servers, for each computer of yours to ask it to open while you are away (0073, step 4b).
-    await host.person.keepServerDevice?.(line).catch((e: Error) => host.log(`${line.name} not kept among your servers: ${e.message}`));
-    send(res, 201, { ...made, name: line.name });
-  }),
-  // Your new name said by your identity (0578: renamed while its key is in the key store, 0292): asked for your presence.
-  route('POST', '/api/person/name', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const keys = await personKeys(host);
-    const p = await keys.readPerson();
-    if (!p) throw new HttpError(404, 'Your identity is not on this computer');
-    // Where a server keeps your identity (0702): your name kept there, and this device's vouch signed anew under it.
-    if (!keys.holdsIdentity(p) && (await readAccount(host.keys.file))) {
-      const signing = await keys.signingKey();
-      const box = (await boxKeys(host.keys.file)).publicKey.toString('hex');
-      const r = await accountAct(req.headers, host.keys.file, { kind: 'name', name: p.name, key: signing.publicKey.toString('hex'), box });
-      if (!r?.vouched) throw new HttpError(502, 'Your server did not sign your name');
-      await keysDo(async () => void (await keys.keepVouched(r.vouched, { key: signing, pending: false, box })));
-      await personChanged(host);
-      return send(res, 200, { person: await hostPerson(host) });
-    }
-    await keys.identityAct(`say your name, ${p.name}, in your workspaces`, async () => {
-      await keysDo(() => keys.sayName());
-      await personChanged(host);
-    });
-    send(res, 200, { person: await hostPerson(host) });
-  }),
-];
-
-// Personal backups (0422; the online copy before it, 0059, 0115): the person's copies of this workspace, kept in their
-// settings and copied to by the core. Everyone sees how they stand (Sync syncs with them); adding and removing them is
-// for the host's own person (manageOnline): the one running it, with their git sign-in, or a server device's person, with tokens
-// they give it (0382). The kinds offered are those the features on for them describe (`kuraa.backup-kinds`).
-const backupsOf = (host: Host) => {
+const backupsOf = (host: ServedHost) => {
   if (!host.backups) throw new HttpError(403, 'Personal backups are kept by the computer of yours running this host, while it is not open to the network, or by your device on a server');
   return host.backups;
 };
-const backupsInfo = async (host: Host) => {
+const backupsInfo = async (host: ServedHost) => {
   const b = host.backups;
   if (!b) return { canManage: false, kinds: [], backups: [] };
   const kinds = (await b.kinds()).map(({ key, kind }) => ({ key, label: kind.label, description: kind.description ?? '', placeholder: kind.placeholder ?? '', help: kind.help ?? '', ...(kind.credential ? { credential: true } : {}) }));
@@ -1151,190 +628,10 @@ async function allowed<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-// Pairing words (0171): a line shown as a code of four words for another computer to type, while both are online,
-// instead of copied. Offered here (an invite link made here, or this computer's identity) and watched by the app until
-// taken; typed where the line would be pasted (Add workspace, the hub's join; Sign in here, on the identity's holder).
-const pairing = () => import('./peers/pairing.js');
-/** The DHT bootstrap servers this host's devices use (none: the public network), for the process's one DHT node. */
-const bootstrapOf = (host: Pick<PersonHere, 'options'>) => (typeof host.options.peers === 'object' ? host.options.peers.bootstrap : undefined) ?? host.options.invites?.peers?.bootstrap;
-
-/**
- * A device's request, opened by the words typed here, waiting for its person to say it is theirs (0473 W4), by id: what
- * it is called is said to them first, and nothing is signed for it before. Its answer, and what follows it.
- */
-interface Asking { answer: (yes: boolean) => void; result: Promise<Record<string, unknown>> }
-const askings = new Map<string, Asking>();
-
-/**
- * Redeem `typed`, a request of `kind`, as far as its person's answer (0473 W4): what asks is sent now (202: `asking`,
- * its `name` and signing `key`), and once /api/person/asking says yes, `reply` answers it and `finish` gives what
- * comes back there. Refused (400, 404) where the words are wrong, of another kind, or no one shows them.
- */
-async function askByWords<R extends { signing: string; name: string }>(host: PersonHere, res: ServerResponse, typed: string, kind: 'device' | 'move', o: {
-  read: (line: string) => R;
-  reply: (r: R) => Promise<string>;
-  finish: (r: R, last: string | undefined) => Promise<Record<string, unknown>>;
-}): Promise<void> {
-  const { ASK_MS, PairError, redeemPairing } = await pairing();
-  const said = (e: unknown) => e instanceof HttpError ? e : e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message) : new HttpError(400, (e as Error).message);
-  const id = randomBytes(12).toString('base64url');
-  let shown!: (r: R) => void;
-  const asked = new Promise<R>((resolve) => (shown = resolve));
-  let answer!: (how: 'yes' | 'no' | 'late') => void;
-  const answered = new Promise<'yes' | 'no' | 'late'>((resolve) => (answer = resolve));
-  // Set as the request is read: a box, as a closure's assignment is not followed by the checker.
-  const request: { r: R | null } = { r: null };
-  const result = redeemPairing(typed, {
-    bootstrap: bootstrapOf(host),
-    opaque: host.options.opaque,
-    respond: async (got, line) => {
-      if (got !== kind) throw new HttpError(400, wrongPlace(got, kind));
-      const r = o.read(line);
-      request.r = r;
-      shown(r);
-      const late = setTimeout(() => answer('late'), ASK_MS);
-      late.unref?.();
-      const how = await answered;
-      clearTimeout(late);
-      askings.delete(id);
-      if (how === 'late') throw new HttpError(408, 'Not answered in time: show the words again on the other device, and type them here');
-      if (how === 'no') throw new HttpError(409, 'Not added: nothing was signed for it');
-      return o.reply(r);
-    },
-  }).then(async (got) => {
-    if (got.kind !== kind || !request.r) throw new HttpError(400, wrongPlace(got.kind, kind));
-    return o.finish(request.r, got.last);
-  }).catch((e: unknown) => {
-    throw said(e);
-  });
-  // Answered or not, never left unheard.
-  result.catch(() => undefined);
-  const r = await Promise.race([asked, result.then(() => null)]);
-  if (!r) throw new HttpError(400, wrongPlace(kind === 'device' ? 'move' : 'device', kind));
-  askings.set(id, { answer: (yes) => answer(yes ? 'yes' : 'no'), result });
-  // Kept no longer than the other device waits for it.
-  setTimeout(() => askings.delete(id), ASK_MS + 10_000).unref?.();
-  send(res, 202, { asking: id, name: r.name, key: r.signing });
-}
-
-interface Offered { offer: import('./peers/pairing.js').PairOffer; state: 'waiting' | import('./peers/pairing.js').OfferEnd; at: number }
-/** Offers standing or just ended, by id: ended ones kept a while for the app to hear how. */
-const offers = new Map<string, Offered>();
-const OFFER_KEPT_MS = 15 * 60_000;
-/** How long making an offer may take before it is given up (0748): announced on the network, from scratch on a computer new to it. */
-const OFFER_READY_MS = 60_000;
-
-/** The line a pairing code carries, fetched: refused if it is not of the kind wanted (the code is spent then). */
-export async function redeemed(host: Pick<PersonHere, 'options'> | import('./peers/pairing.js').PairOptions, typed: string, kind: import('./peers/pairing.js').PairKind): Promise<string> {
-  const { PairError, redeemPairing } = await pairing();
-  let got;
-  try {
-    got = await redeemPairing(typed, 'options' in host ? { bootstrap: bootstrapOf(host), opaque: host.options.opaque } : host);
-  } catch (e) {
-    throw e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message) : e;
-  }
-  if (got.kind !== kind) throw new HttpError(400, wrongPlace(got.kind, kind));
-  return got.line;
-}
-
-/** Words typed where a device's own are shown now (0454): where they go instead. */
-export const WORDS_SHOWN_HERE = 'Words are shown here now: on the device holding your identity, type them under Settings › You › Add a device…';
-
-/** Words typed where another kind of code was wanted (the code is spent then): where to type them instead. */
-function wrongPlace(got: import('./peers/pairing.js').PairKind, wanted: import('./peers/pairing.js').PairKind): string {
-  if (got === 'server') return 'Those words carried a server, to pair with you: type them under Settings › You › Your servers › Pair a server…';
-  if (wanted === 'server') return 'Those words did not come from a server: on the server, run kuraa server pair, and type the words it shows';
-  if (got === 'device') return 'Those words come from a device asking to be yours: type them under Settings › You › Add a device…, on the device that holds your identity';
-  if (got === 'move') return 'Those words come from a device asking to hold your identity: type them under Settings › You › Move…, on the device that holds it now';
-  return 'Those words carried an invite link: type a code for a link in Add workspace › Join';
-}
-
-const pairingRoutes: Route<PersonHere>[] = [
-  route('POST', '/api/pair', async ({ host, req, res }) => {
-    const { kind, line } = await readChecked(req, body({ kind: z.enum(['invite', 'device', 'move'], { error: 'An invite link, this device asking to be yours, or asking to keep your identity' }), line: z.string().optional() }));
-    let shown: string;
-    let answer: ((reply: string) => Promise<string>) | undefined;
-    if (kind === 'device') {
-      // This device asking your identity's holder to vouch for its key (0454): it shows the words, the holder types them.
-      await hostPerson(host);
-      const keys = await personKeys(host);
-      const asked = await keys.requestKey();
-      shown = keys.deviceRequest(asked.key.publicKey.toString('hex'), await host.person.deviceName(), asked.box, asked.xwing);
-      answer = async (reply) => {
-        const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown; you?: unknown };
-        await keysDo(async () => void (await keys.keepVouched(r.vouched, asked)));
-        // TRANSITION(0755, until 0.32): a holder from before 0755 answers no X-Wing statement
-        // Its X-Wing key as your identity named it in the same act (0755); none from a holder from before.
-        await keys.keepXwingAnswered(r.xwing, asked).catch((e: Error) => host.log(`this device’s X-Wing key: ${e.message}`));
-        // A new signing key (another identity's was here): each copy starts again with it, as signing in again does.
-        if (asked.pending) {
-          await host.person.comeBack();
-        }
-        // Your settings' workspace, and the key they are sealed with, as the holder has them (0205, 0454).
-        const you = keys.youOf(r.you);
-        if (you?.seal) await keepSealKey(you.seal, host.keys.file);
-        if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
-        await personChanged(host);
-        host.log('this device was vouched for by your identity’s holder (0454)');
-        return JSON.stringify({ ok: true });
-      };
-    } else if (kind === 'move') {
-      // This device asking to keep your identity (0454: Move…): a key made for it, which the holder moves it to.
-      await hostPerson(host);
-      const keys = await personKeys(host);
-      let here: Awaited<ReturnType<typeof keys.moveHere>> | undefined;
-      await keysDo(async () => void (here = await keys.moveHere()));
-      // Its file pinned (as requestKey's): the answer comes later, to this person's keys (0479).
-      const { key, file } = here!;
-      const signing = (await keys.signingKey()).publicKey.toString('hex');
-      shown = keys.moveRequest({ key: key.publicKey.toString('hex'), signing, name: await host.person.deviceName() });
-      answer = async (reply) => {
-        let event: unknown;
-        await keysDo(async () => void (event = await keys.takeMove(JSON.parse(reply), key, file)));
-        await personChanged(host);
-        host.log('your identity is kept on this device now, moved here by the device that had it (0454)');
-        return JSON.stringify({ event });
-      };
-    } else {
-      // A link made here, by whoever may make them.
-      if (!host.options.invites) throw new HttpError(403, 'Making invitations from the app is turned off on this host');
-      if (!line?.startsWith('kuraa-invite:')) throw new HttpError(400, 'The invite link to show as a code (kuraa-invite:…)');
-      shown = line;
-    }
-    const now = Date.now();
-    for (const [id, o] of offers) if (o.state !== 'waiting' && now - o.at > OFFER_KEPT_MS) offers.delete(id);
-    const { OFFER_MS, offerPairing } = await pairing();
-    const offer = offerPairing(kind, shown, { bootstrap: bootstrapOf(host), opaque: host.options.opaque, ...(answer ? { answer } : {}) });
-    // Shown only once it can be found by them (0748): words typed before the offer was announced found no one. Until
-    // then the page says it is making a code.
-    let late: NodeJS.Timeout | undefined;
-    const standing = await Promise.race([
-      offer.ready.then(() => 'ready' as const, (e: Error) => e),
-      offer.done.then(() => new Error('The code was called off')),
-      new Promise<Error>((resolve) => (late = setTimeout(() => resolve(new Error('This computer could not reach the network in time to offer a code: check that it is online, and try again')), OFFER_READY_MS))),
-    ]);
-    clearTimeout(late);
-    if (standing !== 'ready') {
-      await offer.cancel();
-      throw new HttpError(503, standing.message);
-    }
-    const id = randomBytes(16).toString('base64url');
-    const entry: Offered = { offer, state: 'waiting', at: now };
-    offers.set(id, entry);
-    void offer.done.then((end) => Object.assign(entry, { state: end, at: Date.now() }));
-    send(res, 201, { id, code: offer.code, expires: now + OFFER_MS });
-  }),
-  route('GET', /^\/api\/pair\/([A-Za-z0-9_-]{22})$/, async ({ res, params }) => {
-    const o = offers.get(params[0]!);
-    if (!o) throw new HttpError(404, 'No such code here');
-    send(res, 200, { state: o.state });
-  }),
-  route('DELETE', /^\/api\/pair\/([A-Za-z0-9_-]{22})$/, async ({ res, params }) => {
-    await offers.get(params[0]!)?.offer.cancel();
-    send(res, 200, { ok: true });
-  }),
-];
-
+// The workspace's devices, as the app shows them: who this device is, and which are
+// paired and connected. Where invites are on (canInvite: every hub's workspace, 0047), people using
+// the app make and revoke invite links, remove devices and rename this one: every
+// member has the same say (0038).
 const peerRoutes: Route[] = [
   route('GET', '/api/peers', async ({ host, res }) => {
     const canInvite = !!host.options.invites;
@@ -1734,57 +1031,10 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
 
 const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...accountRoutes, ...pairingRoutes, ...backupRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
 
-/** The route for a request, and the groups of its path. */
-function findRoute<H = Host>(method: string, path: string, routes: Route<H>[] = ROUTES as Route<H>[]): { route: Route<H>; params: string[] } | null {
-  for (const r of routes) {
-    if (r.method !== method) continue;
-    if (typeof r.path === 'string') {
-      if (r.path === path) return { route: r, params: [] };
-      continue;
-    }
-    const m = r.path.exec(path);
-    if (m) return { route: r, params: m.slice(1) };
-  }
-  return null;
-}
-
-/** Your identity's routes and pairing's: what a hub serves itself, with no workspace open (personRequest). */
-const PERSON_ROUTES: Route<PersonHere>[] = [...personRoutes, ...accountRoutes, ...pairingRoutes];
-
-/**
- * Your identity, on a hub with no workspace open (0386, 0402): its routes (`/api/person…`, `/api/pair…`) answered by
- * the hub, through `host`, which is no workspace's: whose identity it is, the hub's PersonScope, and its log. The access
- * code is the caller's to have checked. Whether it was one of them.
- */
-export async function personRequest(host: PersonHere, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
-  const found = findRoute(req.method ?? 'GET', url.pathname, PERSON_ROUTES);
-  if (!found) return false;
-  try {
-    await found.route.handle({ host, req, res, url, q: url.searchParams, params: found.params });
-  } catch (err) {
-    const status = err instanceof HttpError ? err.status : err instanceof NotAllowed ? 403 : 500;
-    if (status === 500) host.log(`error: ${(err as Error).stack ?? err}`);
-    if (!res.headersSent) send(res, status, errorBody(err));
-    else res.end();
-  }
-  return true;
-}
-
-/**
- * What a request asks for, or null if it is no address (`//`, `//[`: 0136). Read before anything
- * else, token or not, so one that cannot be read must be an answer (400), never an error nobody caught.
- */
-export function requestUrl(req: IncomingMessage): URL | null {
-  try {
-    return new URL(req.url ?? '/', 'http://localhost');
-  } catch {
-    return null;
-  }
-}
-
 /** What an open path of a host's is given: the request, and what it serves files from. */
 export interface HostAsked extends OpenAsked {
-  staticDir?: string | undefined;
+  /** The page's files, where the host serves the page (a host on its own: under a hub, the hub does). */
+  page?: StaticFiles | undefined;
   clients?: readonly ComponentClient[] | undefined;
   /** Its downloads; none where the host is not open yet (a hub holding a request for it: hub-pass.ts). */
   downloads?: Downloads | undefined;
@@ -1798,8 +1048,8 @@ export const HOST_OPEN: readonly OpenPath<HostAsked>[] = [
   preflight(),
   {
     why: 'The page’s own files (the app’s code, the same for everyone, nothing of anyone’s), where the host serves the page: loaded before the page has the code',
-    is: (method, path, { staticDir }) => READS.has(method) && pageFile(staticDir, path),
-    serve: ({ staticDir, req, res }) => void serveStaticFrom(staticDir, req, res),
+    is: (method, path, { page }) => READS.has(method) && pageFile(page?.root, path),
+    serve: ({ page, req, res }) => void (page ?? NO_PAGE).serve(req, res),
   },
   {
     why: 'Components’ client halves (0196, step 6): their code as published, loaded by the page as modules, which send no code',
@@ -1813,7 +1063,11 @@ export const HOST_OPEN: readonly OpenPath<HostAsked>[] = [
   },
 ];
 
-export function createRequestHandler(host: Host) {
+/** No page's files: what a host says where it serves none (one under a hub, whose page the hub serves). */
+const NO_PAGE = new StaticFiles(undefined);
+
+export function createRequestHandler(host: ServedHost) {
+  const page = new StaticFiles(host.options.staticDir);
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => handle(req, res).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     return true;
@@ -1836,7 +1090,7 @@ export function createRequestHandler(host: Host) {
     }
     corsHeaders(req, res, host.requests);
     // What needs no access code (HOST_OPEN), answered by what it names; then the code, of everything else.
-    const asked: HostAsked = { req, res, staticDir: host.options.staticDir, clients: host.options.clients, downloads: host.downloads };
+    const asked: HostAsked = { req, res, page, clients: host.options.clients, downloads: host.downloads };
     const open = openPathOf(HOST_OPEN, req.method ?? 'GET', path, asked);
     if (open) {
       await open.serve(asked);
@@ -1854,14 +1108,14 @@ export function createRequestHandler(host: Host) {
       return true;
     }
     // Anything else, with the code: the page, as it answers a path that names none of its files (index.html).
-    if (!isApi && !isGit) return serveStaticFrom(host.options.staticDir, req, res);
+    if (!isApi && !isGit) return page.serve(req, res);
 
     try {
       if (isGit) {
         await gitBackend(host, req, res, url);
         return true;
       }
-      const found = findRoute(req.method ?? 'GET', path);
+      const found = findRoute(req.method ?? 'GET', path, ROUTES);
       if (!found) throw new HttpError(404, `No route: ${req.method} ${path}`);
       // A request a second or more in the answering: said, as the queue says what held it (serial.ts).
       const started = Date.now();
@@ -1902,7 +1156,7 @@ exit 0
  * time, so it is always there and this version, and moved into place, so a push
  * at the same moment never runs half of it.
  */
-async function pushHooks(host: Host): Promise<string> {
+async function pushHooks(host: ServedHost): Promise<string> {
   const dir = join(await host.git.gitDir(), 'kuraa', 'hooks');
   await mkdir(dir, { recursive: true });
   const tmp = join(dir, `.pre-receive-${randomBytes(6).toString('hex')}`);
@@ -1916,7 +1170,7 @@ const GIT_HTTP_QUIET_MS = 5 * 60_000;
 const GIT_HTTP_MOST_MS = 2 * 60 * 60_000;
 
 /** The repository over git's smart HTTP protocol, through `git http-backend`. */
-async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+async function gitBackend(host: ServedHost, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   // Served by the git program alone (0248, 0285): a host with libgit2 alone (a phone, a computer with no git program, or
   // its owner's setting) serves no git to git, and says so (git shows the status: 501).
   if (!hasGitProgram(host.git)) throw new HttpError(501, 'This host serves no git to git: it has no git program (Kuraa 0285). Clone the workspace from a computer that has one.');
@@ -2022,85 +1276,6 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
     // And the branch: the other devices and the online copies hear of what was pushed now, not at the next save (0136).
     host.refsChanged();
   }
-}
-
-/** How long a file of the web client is kept by the browser: those Vite names by their content (assets/) for good, the rest asked again. */
-function cacheFor(res: ServerResponse, pathname: string): void {
-  res.setHeader('cache-control', pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
-  // The render page and its worker (0300), which a worker takes from its own headers, not from the page.
-  if (pathname === '/render.html' || /^\/assets\/render-worker-[\w-]+\.js$/.test(pathname)) res.setHeader('content-security-policy', RENDER_PAGE_CSP);
-}
-
-/**
- * The render page's policy (0300; render.html says the same): WebAssembly compiled, workers of its own, its host to
- * connect to and nothing else.
- */
-export const RENDER_PAGE_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-
-/** sirv's server for each folder, made from its files as they were when its index.html was last written. */
-const statics = new Map<string, { serve: ReturnType<typeof sirv>; index: number }>();
-
-/** index.html with a tag in its head (`serveStaticFrom`'s `head`), by folder, made again when index.html changes. */
-const headed = new Map<string, { index: number; head: string; html: Buffer }>();
-
-/**
- * A file of the built web client (sirv), index.html for any path that names no file and has no extension. Only
- * the files in the folder when it was listed are served (sirv's production mode), never one outside it, nor a
- * dotfile; listed again when index.html changes (the client built again while the host runs). `head`, where given,
- * goes into index.html's head wherever it is served (0402: whose page it is, on a device several people use).
- */
-export function serveStaticFrom(root: string | undefined, req: IncomingMessage, res: ServerResponse, head?: string): boolean {
-  if (!root) {
-    res.writeHead(200, { 'content-type': 'text/plain' });
-    res.end('Kuraa host. Open the web client and point it at this URL.');
-    return true;
-  }
-  try {
-    decodeURIComponent(requestUrl(req)?.pathname ?? '');
-  } catch {
-    res.writeHead(400);
-    res.end('Bad path');
-    return true;
-  }
-  const base = resolve(root);
-  const index = statSync(join(base, 'index.html'), { throwIfNoEntry: false });
-  if (!index?.isFile()) {
-    res.writeHead(404);
-    res.end('Not found');
-    return true;
-  }
-  if (head && servesIndex(base, req)) {
-    let h = headed.get(base);
-    if (h?.index !== index.mtimeMs || h.head !== head) {
-      const html = readFileSync(join(base, 'index.html'), 'utf8');
-      const at = html.indexOf('</head>');
-      h = { index: index.mtimeMs, head, html: Buffer.from(at < 0 ? head + html : html.slice(0, at) + head + html.slice(at)) };
-      headed.set(base, h);
-    }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-length': h.html.length });
-    res.end(req.method === 'HEAD' ? undefined : h.html);
-    return true;
-  }
-  let s = statics.get(base);
-  if (s?.index !== index.mtimeMs) {
-    s = { serve: sirv(base, { single: true, etag: true, setHeaders: cacheFor }), index: index.mtimeMs };
-    statics.set(base, s);
-  }
-  s.serve(req, res, () => {
-    res.writeHead(404);
-    res.end('Not found');
-  });
-  return true;
-}
-
-/** Whether sirv would answer with index.html: a GET or HEAD for no file of the folder's, with no extension (single mode). */
-function servesIndex(base: string, req: IncomingMessage): boolean {
-  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-  const path = decodeURIComponent(requestUrl(req)?.pathname ?? '/');
-  if (path === '/' || path === '/index.html') return true;
-  if (extname(path)) return false;
-  const file = resolve(base, `.${path}`);
-  return !(file.startsWith(base + sep) && statSync(file, { throwIfNoEntry: false })?.isFile());
 }
 
 /** A commit message's subject (its first paragraph, on one line, as git's %s) and the rest (as %b). */

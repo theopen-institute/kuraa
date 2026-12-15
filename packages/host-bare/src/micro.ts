@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { Worker } from 'node:worker_threads';
-import { hashing } from '../../host/src/crypto.js';
+import { hashing } from '@kuraa-writer/host/sync/crypto';
 import { initWorkspace, repositoryAt } from '@kuraa-writer/host';
 import { libgit } from '@kuraa-writer/git-native';
 

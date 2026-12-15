@@ -10,8 +10,8 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { BACKUP_XWING_INFO, backupXwingText } from '@kuraa-writer/kernel/signed';
-import { hkdf } from '../crypto.js';
-import { writePrivate } from '../keys.js';
+import { hkdf } from './base/crypto.js';
+import { writePrivate } from './base/keys.js';
 import { xwingPublicOf } from '../signerCore.js';
 import { xeddsaSign, xeddsaVerify } from '../xeddsa.js';
 import { backupKeyOf, type BackupKeys } from './backupKey.js';

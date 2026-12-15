@@ -17,12 +17,10 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Repository } from './repository.js';
 import { writeAtomic } from './files.js';
+import { SPACES, spaceRef } from './peers/base/spaceRefs.js';
 
-export const SPACES = 'refs/spaces/';
-export const spaceRef = (id: string, branch: string) => `${SPACES}${id}/heads/${branch}`;
-/** Whose a branch is: '' the workspace's (refs/heads/), a space's id (refs/spaces/<id>/heads/), else undefined. */
-export const spaceOfRef = (name: string): string | undefined =>
-  name.startsWith('refs/heads/') ? '' : /^refs\/spaces\/([0-9a-f]{32})\/heads\//.exec(name)?.[1];
+/** A space's refs, named in the sync core's leaf (0792 R2). */
+export { SPACES, spaceOfRef, spaceRef } from './peers/base/spaceRefs.js';
 /** The workspace's own history on a branch (HEAD where none is named). */
 const ownRef = (branch: string | null) => (branch ? `refs/heads/${branch}` : 'HEAD');
 const BEGIN = '# kuraa: the files of spaces this device holds (written by kuraa; do not edit)';

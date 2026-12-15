@@ -9,9 +9,9 @@ import { useKeyStore } from '../src/credentials.js';
 import { errorBody } from '../src/error-kinds.js';
 import {
   createPerson, holdsIdentity, identityAct, identityInHand, identityKey, IdentityNotAsked, IdentityNotConfirmed, identityUnderApp, keepOwnVouch, personHere, personInfo,
-  readPerson, renamePerson, sayName, signingFile, signingKey, unlocked, vouchedHere, vouchFor,
+  readPerson, renamePerson, revokeKey, sayName, signingFile, signingKey, unlocked, vouchedHere, vouchFor,
 } from '../src/peers/person.js';
-import { revokedFile, revokeKey } from '../src/peers/revoked.js';
+import { revokedFile } from '../src/peers/revoked.js';
 import { adoptLog } from '../src/peers/holder.js';
 import { SignRefused } from '../src/signer.js';
 

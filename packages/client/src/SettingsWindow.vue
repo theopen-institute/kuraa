@@ -201,7 +201,10 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
 /** The people this device keeps (0402), where it keeps them: Sign out… beside You's name then (0772). */
 const people = shallowRef<PeopleHere | null>(null);
 const signingOut = ref(false);
+/** The release the host runs, quietly at the foot of the list: null from the repository; undefined not said (an older hub). */
+const release = ref<string | null | undefined>(undefined);
 onMounted(async () => {
+  void props.hub.thisDevice.device().then((d) => (release.value = d?.release), () => undefined);
   if (!props.shell.signedIn) people.value = await props.hub.peopleHere.people().catch(() => null);
 });
 
@@ -343,6 +346,7 @@ function onEscape() {
               <option v-for="w in workspaceChoices" :key="w.id" :value="w.id">{{ w.label }}</option>
             </select>
           </label>
+          <p v-if="release !== undefined" class="settings-release" data-testid="settings-release">{{ S.sections.release(release) }}</p>
         </nav>
         <div ref="content" class="settings-content">
           <header class="settings-head">

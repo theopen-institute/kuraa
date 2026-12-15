@@ -2,8 +2,8 @@
 // topics they announce, the keys its members are under on the DHT each week, the key of their announcements on the
 // local network, and what a device says in its hello to show it knows the secret. Every device derives these alike: nothing here changes what is derived, or how.
 import crypto from 'hypercore-crypto';
-import { hashing, keyedHashing, sameSecret } from '../crypto.js';
-import type { SecretPair } from '../keys.js';
+import { hashing, keyedHashing, sameSecret } from './base/crypto.js';
+import type { SecretPair } from './base/keys.js';
 import { isHexKey } from './shapes.js';
 
 /** How long a workspace's topic lasts before the next (topicsFor). */

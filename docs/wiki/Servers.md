@@ -198,6 +198,12 @@ workspace the server holds says so or a recovery left it out. Such a device pair
 people and leaves; making admins, taking them off and handing on the owner's role need the device keeping your
 identity. No secret for a role is kept, so taking someone off ends what all their devices can do at once. The server keeps its owner and admins in `people.json`.
 
+A server also waits on the DHT for its owner, its admins and whoever has a server device on it, at a *meeting point*
+made from each one's backup key ([0806](../decisions/0806-the-recovery-key-opens-and-finds.md)), so that a device with
+nothing but their recovery key finds it. It answers only whoever signs with that key, and seals the answer to it: their
+identity's log, the workspaces of theirs it holds, and what their settings are taken by. Its web side says the key it
+waits under in `/auth/api/info` (`meet`), for a device given its address instead.
+
 Before running one for others, read [Running a server](../running-a-server.md): what it holds
 (everything, every space too, but in a sealed workspace nothing it can read), who can read it, what to back up, and what to do when its key or its
 disk is lost.

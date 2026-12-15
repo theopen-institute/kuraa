@@ -5,8 +5,8 @@
 // the old name says nothing of it, as its people were never misled by it.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { makeFolderIn } from '../files.js';
-import { writePrivate } from '../keys.js';
+import { makeFolderIn } from './base/files.js';
+import { writePrivate } from './base/keys.js';
 
 /** A person's name as this device saw it: now, and, where it changed, what it was and when this device first saw it so. */
 export interface SeenName {

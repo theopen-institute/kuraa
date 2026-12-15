@@ -21,11 +21,12 @@ import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { keyStoreHoldsXwing, systemKeyStore } from './credentials.js';
 import { createOnly, damagedKey, keyFromSecret, keyJson, writePrivate, type SecretPair } from './keys.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
-import { deviceKeysInStore, IdentityNotConfirmed, keyStorePlace } from './peers/person.js';
+import { IdentityNotConfirmed } from './peers/base/errors.js';
+import { personStore } from './peers/base/personStore.js';
 import { hold, signer, type HeldKey, type KeyKind, type SignerBackend } from './signer.js';
 
 /** The name in the key store of a key kept in `file` (beside its person's): `<prefix><kind>/<id>`, or `<prefix><kind>`. */
-export const storeName = (file: string, kind: string, id?: string): string => `${keyStorePlace(file)?.prefix ?? ''}${kind}${id ? `/${storeId(id)}` : ''}`;
+export const storeName = (file: string, kind: string, id?: string): string => `${personStore().keyStorePlace(file)?.prefix ?? ''}${kind}${id ? `/${storeId(id)}` : ''}`;
 
 /** A public key as a store names it: an X-Wing one (0755) by its first 64 hex digits, as the whole is longer than some stores take. */
 const storeId = (pub: string): string => pub.slice(0, 64);
@@ -109,7 +110,7 @@ export async function outOfStore(name: string, file: string): Promise<void> {
 }
 
 /** Whether the secret of a key file goes in the store: the device's own under its app, or where its file names one already. */
-export const goesInStore = (file: string, named: boolean): boolean => deviceKeysInStore(dirname(file)) || (named && !!systemKeyStore(file));
+export const goesInStore = (file: string, named: boolean): boolean => personStore().deviceKeysInStore(dirname(file)) || (named && !!systemKeyStore(file));
 
 /**
  * Said where a key file names its secret in the key store and the store answers that it has none, for a key that is

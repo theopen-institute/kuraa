@@ -2,9 +2,9 @@
 // change taking the value as the last change left it and writing it whole (writeAtomic, or writePrivate for a file
 // readable by its owner alone). Two changes at once (two invite links made, two sources allowed) both kept; by hand,
 // each read the file before the other wrote it, and the second write lost the first's change.
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { writeAtomic } from './files.js';
+import { readIfThere, writeAtomic } from './files.js';
 import { writePrivate } from './keys.js';
 
 /** Each file's changes in this process, in the order asked: the last of them, settled. */
@@ -60,6 +60,7 @@ export class JsonStore<T> {
   }
 
   private async readNow(file: string): Promise<T> {
-    return this.o.read(await readFile(file, 'utf8').catch(() => null));
+    // No file is none; one that cannot be read now is not (0809): taken for none, it would be written over.
+    return this.o.read(await readIfThere(file));
   }
 }

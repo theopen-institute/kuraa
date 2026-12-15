@@ -2,33 +2,33 @@
 // the workspace syncs with other devices: together, whether a pane's document is shown or edited (0136). Who may change
 // each file and its link are asked of the host as queries (hostQueries.ts), one for each file shown.
 import { computed, ref, watch, type Ref } from 'vue';
-import type { HostApi, ImportStanding } from './api.js';
+import type { ImportStanding } from './api.js';
 import { useFileQueries } from './hostQueries.js';
 import * as L from './layout.js';
+import { useShellState } from './shellState.js';
 
+/**
+ * The window's shared state (0635) gives the rest: the host, whether the workspace is open, the panes, you, whether the
+ * device saves its battery (0389: rules asked again less often), and the new documents with no file yet (0097), yours
+ * to write in before the host has said.
+ */
 export interface PaneAccessContext {
-  api: Readonly<Ref<HostApi>>;
-  /** The device saves its battery (0389): rules asked again less often. */
-  savingBattery: () => boolean;
-  /** Whether the workspace is open. */
-  ready: Readonly<Ref<boolean>>;
-  layout: Readonly<Ref<L.Layout>>;
   pathOf: (group: string) => string | null;
   /** Goes up as the history moves: asked again. */
   historyKey: Readonly<Ref<number>>;
-  person: () => { name: string; email: string };
   /** How an import stands against the workspace it is from, and updating it (0415, step 2): where the page has a hub that may hold that workspace. */
   imports?: {
     standing(path: string): Promise<ImportStanding | null>;
     update(path: string): Promise<void>;
   };
-  /** A new document with no file yet (0097), and one made in this page: this person's to write in before the host has said. */
-  isDraft: (p: string) => boolean;
+  /** A document made in this page: this person's to write in before the host has said. */
   madeHere: (p: string) => boolean;
 }
 
 export function usePaneAccess(ctx: PaneAccessContext) {
-  const { api, layout, pathOf } = ctx;
+  const state = useShellState();
+  const { api, layout, ready } = state;
+  const { pathOf } = ctx;
 
   /**
    * The workspace syncs with other devices (so it has people, and who reads what:
@@ -69,7 +69,7 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   const files = useFileQueries({
     api,
     paths: () => L.groupsShown(layout.value).map(pathOf).filter((p): p is string => !!p),
-    savingBattery: ctx.savingBattery,
+    savingBattery: state.savingBattery,
     ...(ctx.imports ? { standing: (p: string) => ctx.imports!.standing(p) } : {}),
   });
   watch(ctx.historyKey, () => files.load());
@@ -83,8 +83,8 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   async function linkAct(p: string, what: 'take-over' | 'unlink' | 'update') {
     try {
       if (what === 'update') await ctx.imports?.update(p);
-      else if (what === 'take-over') await api.value.takeOverOutside(p, ctx.person());
-      else await api.value.unlinkOutside(p, ctx.person());
+      else if (what === 'take-over') await api.value.takeOverOutside(p, state.person());
+      else await api.value.unlinkOutside(p, state.person());
     } finally {
       await files.loadLink(p);
     }
@@ -100,19 +100,19 @@ export function usePaneAccess(ctx: PaneAccessContext) {
     if (p && linkOf(p)?.both === false) return true;
     const access = accessOf(p);
     if (access && p) return access.canWrite === false;
-    if (!p || access !== undefined || ctx.isDraft(p) || ctx.madeHere(p)) return false;
+    if (!p || access !== undefined || state.drafts().has(p) || ctx.madeHere(p)) return false;
     return !(sharedKnown.value && !sharedWithDevices.value);
   }
   /** Whether the open document is shown, not edited. */
   const readOnly = computed(() => readOnlyIn(layout.value.active));
 
   // Whether it syncs with other devices: asked of each workspace as it opens.
-  watch([api, ctx.ready], () => {
+  watch([api, ready], () => {
     sharedWithDevices.value = false;
     youOwn.value = false;
     sealed.value = null;
     sharedKnown.value = false;
-    if (ctx.ready.value) void checkShared();
+    if (ready.value) void checkShared();
   }, { immediate: true });
 
   return { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, accessOf, linkAct, readOnlyIn, readOnly };

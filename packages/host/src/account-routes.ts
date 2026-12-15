@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import type { Context, Route } from './http-core.js';
 import { readChecked, send } from './http-core.js';
-import { hostPerson, keysDo, keysKept, personChanged, personKeys, youSource } from './http.js';
+import { hostPerson, keysDo, keysKept, personChanged, personKeys, youSource } from './person-acts.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { PersonHere } from './person-scope.js';

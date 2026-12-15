@@ -694,7 +694,7 @@ export class Hub implements HubServed, HubParts {
   async saveAll(): Promise<void> {
     await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
       try {
-        await h.host.serial(() => h.host.commitAll());
+        await h.host.serial((turn) => h.host.commitAll(turn));
       } catch (e) {
         this.log(`[${id}] could not save everything: ${(e as Error).message}`);
       }

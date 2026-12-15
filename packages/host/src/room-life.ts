@@ -4,6 +4,7 @@
 import type { ParsedDocument } from '@kuraa-writer/kernel';
 import { vectorOf, type FeatureView, type PresenceUser, type Relay, type RoomSeed } from '@kuraa-writer/session/server';
 import { decodeDoc, encodeDoc, featuresOfState, roomContent } from '@kuraa-writer/session-prosemirror/server';
+import type { Turn } from './base/serial.js';
 import type { HostPorts } from './host-ports.js';
 import type { RoomCache } from './room-cache.js';
 import { clearTimers, leads, roomKey, type RoomRecord, type RoomTable } from './room-records.js';
@@ -17,7 +18,7 @@ export interface RoomLifePort {
   rooms(): RoomTable;
   relay(): Relay;
   roomCache(): RoomCache;
-  writeOwn(rec: RoomRecord, leaving?: boolean): Promise<void>;
+  writeOwn(turn: Turn, rec: RoomRecord, leaving?: boolean): Promise<void>;
   saveUnsaved(rec: RoomRecord): Promise<void>;
   keepRecord(rec: RoomRecord): void;
 }
@@ -100,7 +101,7 @@ export class RoomLife {
     if (this.port.closed()) return;
     // Written and committed by the device that leads the session (0077); this person's own annotations, by their device (0082).
     if (!leads(rec)) {
-      if (this.host.features.keepsRoomState() && !rec.timers.own) rec.timers.own = setTimeout(() => void this.host.serial(() => this.port.writeOwn(rec)).catch((e) => this.host.log(`could not write your own beside ${rec.path}: ${e}`)), this.host.timings.flushMs);
+      if (this.host.features.keepsRoomState() && !rec.timers.own) rec.timers.own = setTimeout(() => void this.host.serial((turn) => this.port.writeOwn(turn, rec)).catch((e) => this.host.log(`could not write your own beside ${rec.path}: ${e}`)), this.host.timings.flushMs);
       return;
     }
     const t = rec.timers;
@@ -148,7 +149,7 @@ export class RoomLife {
     rec.leaveSession();
     rec.stateLeft(state);
     if (!leading) rec.editsLeftToLeader();
-    void this.host.serial(async () => {
+    void this.host.serial(async (turn) => {
       if (leading) {
         try {
           await this.host.flushNow(rec);
@@ -158,7 +159,7 @@ export class RoomLife {
         }
       } else {
         // Not led here: this person's own, from the session as it was left (0082).
-        await this.port.writeOwn(rec, true).catch((e) => this.host.log(`could not save your own beside ${rec.path} on leaving it: ${(e as Error).message}`));
+        await this.port.writeOwn(turn, rec, true).catch((e) => this.host.log(`could not save your own beside ${rec.path} on leaving it: ${(e as Error).message}`));
       }
       if (!rec.dirty) rec.stateWritten();
       this.host.peerRooms?.left(key, rec.baseCommit, vectorOf(state));

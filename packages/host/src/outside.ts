@@ -7,6 +7,7 @@ import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { encodeDoc, roomContent } from '@kuraa-writer/session-prosemirror/server';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { exists, isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './base/files.js';
+import type { Turn } from './base/serial.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
 import type { HostPorts } from './host-ports.js';
@@ -131,7 +132,7 @@ export class OutsideChanges {
   }
 
   /** Re-check every open room against its file, e.g. after a git operation: each of them, even if one fails. */
-  async checkAll(): Promise<void> {
+  async checkAll(_turn: Turn): Promise<void> {
     for (const rec of [...this.port.rooms().values()]) {
       await this.checkOutside(rec).catch((e) => this.host.log(`could not check ${rec.path} against its file: ${(e as Error).message}`));
     }

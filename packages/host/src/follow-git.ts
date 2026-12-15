@@ -20,7 +20,7 @@ export interface FollowGitPort {
   relay(): Relay;
   broadcast(rec: RoomRecord, message: RoomMessage): void;
   checkOutside(rec: RoomRecord): Promise<void>;
-  ensureRecord(path: string): Promise<RoomRecord>;
+  ensureRecord(turn: Turn, path: string): Promise<RoomRecord>;
   /** Commit files of a space as the folder has them onto a branch's history of it (Committer.commitSpaceOn). */
   commitSpaceOn(id: string, branch: string, paths: string[], message: string): Promise<string | null>;
 }
@@ -363,7 +363,7 @@ export class FollowGit {
    * holds the other branch), and whoever has a file open moves to the new
    * branch's room for it.
    */
-  private async branchMoved(_turn: Turn, from: string, to: string): Promise<void> {
+  private async branchMoved(turn: Turn, from: string, to: string): Promise<void> {
     this.host.log(`the branch checked out changed from ${from} to ${to}`);
     const at = new Date().toISOString();
     for (const rec of [...this.port.rooms().values()]) {
@@ -376,7 +376,7 @@ export class FollowGit {
       if (!this.port.relay().isOpen(rec.room)) continue;
       let next: RoomRecord | null = null;
       try {
-        next = await this.port.ensureRecord(rec.path);
+        next = await this.port.ensureRecord(turn, rec.path);
       } catch {
         // Not on the new branch (or not openable there): the room stays, its edits on its own branch.
       }

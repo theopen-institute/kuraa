@@ -216,7 +216,7 @@ export interface HostGit {
   refsChanged(): void;
   checkGit(): Promise<void>;
   checkPath(path: string): Promise<void>;
-  checkAll(): Promise<void>;
+  checkAll(turn: Turn): Promise<void>;
   heardOnDisk(rel: string): void;
   readonly mergeSignature: string;
   readonly tmpDir: string;
@@ -236,7 +236,7 @@ export interface HostCommits {
   commitRoom(rec: RoomRecord, message?: string): Promise<string | null>;
   commitNow(rec: RoomRecord, message?: string, at?: GitState): Promise<string | null>;
   commitSoon(name: string, ms?: number): void;
-  commitAll(message?: string): Promise<void>;
+  commitAll(turn: Turn, message?: string): Promise<void>;
   commitOpenRoom(path: string): Promise<void>;
   commitPaths(paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { told?: boolean; at?: GitState }): Promise<string | null>;
   commitIntoSpace(id: string, paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { at?: GitState }): Promise<string | null>;

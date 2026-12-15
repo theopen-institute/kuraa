@@ -1,5 +1,6 @@
 // What a hub asks across the workspaces it holds (hub-nodes.ts, 0831 R3): a server's sweep asks of all its devices'
-// keys in one pass over them.
+// keys in one pass over them, and a page published is answered from the workspaces open, waiting for those still
+// opening only where none of them has it.
 import { describe, expect, it } from 'vitest';
 import { HubNodes, type HubNodesPort } from '../src/hub-nodes.js';
 import type { KeptHost } from '../src/host-start.js';
@@ -77,5 +78,31 @@ describe('a server’s devices’ keys, asked of its workspaces (0831 R3)', () =
     // As keyRevoked says too.
     expect(await nodes.keyRevoked('k3')).toBe(true);
     expect(await nodes.keyRevoked('k4')).toBe(false);
+  });
+});
+
+describe('a page published, asked of a hub (0831 R3)', () => {
+  const page = 'ab'.repeat(16);
+
+  it('is answered from a workspace open, not waiting for one still opening', async () => {
+    const { nodes, waited } = hub({ a: {}, b: { pages: [page] } }, { c: {} });
+    expect(await nodes.publishedPage(page)).toEqual({ waiting: expect.stringContaining('on its way') });
+    expect(waited()).toBe(0);
+  });
+
+  it('where none open has it, waits for those still opening, and answers from them (right after a start)', async () => {
+    const { nodes, finish, waited } = hub({ a: {} }, { c: { pages: [page] } });
+    const asking = nodes.publishedPage(page);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    finish();
+    expect(await asking).toEqual({ waiting: expect.stringContaining('on its way') });
+    expect(waited()).toBe(1);
+  });
+
+  it('none: not found; a sealed workspace’s: said to wait for a reader; an id not one: nothing asked', async () => {
+    const { nodes } = hub({ a: {}, b: { pages: [page], sealed: true } });
+    expect(await nodes.publishedPage('cd'.repeat(16))).toBeNull();
+    expect(await nodes.publishedPage(page)).toEqual({ waiting: expect.stringContaining('signed in') });
+    expect(await nodes.publishedPage('not-an-id')).toBeNull();
   });
 });

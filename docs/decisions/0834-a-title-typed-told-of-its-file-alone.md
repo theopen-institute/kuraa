@@ -22,7 +22,9 @@ conflicts as they are typed, in a pane of the window, or no longer kept there on
 as it is now, to its listener (`onChange((file) => …)`); `files()` and `list()` have it so too. Nothing else changed with
 it: a view may draw that file again and nothing else, and ask nothing of the host. Every other change (the host's list,
 a new document's row coming or going, folders, orders, marks, the open file, the workspace) is told as before, without
-a file. The core no longer gives the list again for each character, nor builds its index of it.
+a file. The core no longer gives the list again for each character, nor builds its index of it. The same 20
+characters now: the list given none, made none, the tree built none, its one row drawn 20 times; then once, as before,
+the host's list with the title saved.
 
 **Outside components keep working as they were.** The listener is the same; a component built before ignores the file
 and does what it did for any change, so it is told as often as before and finds the list as it was. A component that
@@ -39,3 +41,5 @@ component needs to name the new minors.
 3. The other views take the file: those that show titles from the list (the corkboard, one text, a set) change that
    one; those that ask the host on a change (a graph, the Library, Khaani, a saved search, the codings and comments over
    a PDF, the inspector's notes) wait for the host's list. *Built.*
+4. What is done to files (fileOps.ts) and a document's way back (its crumbs, folderViews.ts) follow the list as
+   listed (its paths, its folders) and a title as it is typed, not the list made again for each character. *Built.*

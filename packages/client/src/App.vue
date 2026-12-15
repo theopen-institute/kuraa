@@ -651,6 +651,8 @@ const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAcce
 const fileOps = useFileOps({
   api: () => filesApi.value,
   files: () => shownFiles.value,
+  listed: () => listed.value,
+  fileOf: (p) => shownFileAt(p),
   shown: () => shownPaths.value,
   registry: () => hostRegistry.value,
   shared: () => sharedWithDevices.value,
@@ -949,7 +951,7 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
   openFolderTab: (target, how) => openFolderTab(target, how),
   navApp,
   navEvents,
-  files: () => shownFiles.value,
+  files: () => listed.value,
   nameOf: (p) => nameOf(p),
   folderText: (folder, names) => fh.folderText(folder, names),
   openFile: (p) => void openAtText(p),
@@ -1141,7 +1143,7 @@ watch(() => api.value.baseUrl, () => {
 
 // The files as the page lists them, the open documents' live titles and conflicts ahead of the host's; a file's name,
 // and the window's title (listedFiles.ts).
-const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, treeFiles, treeListed, fileAt, nameOf, fileName } = useListedFiles({
+const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, listed, shownFiles, shownFileAt, treeFiles, treeListed, fileAt, nameOf, fileName } = useListedFiles({
   shown: shownPaths,
   askedDrafts,
   draftType: (p) => hostRegistry.value.resolve(p)?.id ?? null,

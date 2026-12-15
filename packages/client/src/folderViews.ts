@@ -21,7 +21,11 @@ export interface FolderViewsContext {
   /** Navigation as components are given it, with its events, for a view's or a page's context. */
   navApp: NavigationApp;
   navEvents: NavigationEvents;
-  /** The workspace's files as shown, and what one is called (its title), for the way back from a document (0574). */
+  /**
+   * The workspace's files as listed, and what one is called (its title as typed), for the way back from a document
+   * (0574): the folders' names from the list, a folder's text's title from `nameOf` (0834: the list not made again for
+   * each character).
+   */
   files: () => readonly TreeFile[];
   nameOf: (p: string) => string;
   /** The name of a folder's own text among what is directly in it, as the core says (0147); null for none. */

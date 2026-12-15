@@ -129,7 +129,9 @@ export const CONTROL = 'kuraa/control/1';
  * a link a newer device made, nor takes one to give; it is told a newer Kuraa is out, and syncs as before); 29: 0802
  * (what is sealed to an X-Wing key bound to what it is for and to whom, `xwing-2`: an older device opens no lockbox, nor
  * settings key, nor server device's vault so sealed, and carries no such lockbox; it waits for its key, is told a
- * newer Kuraa is out, and syncs as before).
+ * newer Kuraa is out, and syncs as before), and, not yet released then, 0806's step 4 (a backup key's X-Wing half, said
+ * by a record of a kind an older device drops: it seals for your backup to its X25519 half alone, and makes a new epoch
+ * where a newer device sealed one to the X-Wing half).
  */
 export const PROTOCOL = 29;
 /**

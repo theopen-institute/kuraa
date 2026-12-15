@@ -616,6 +616,19 @@ async function renewDeclined() {
   const alone = me.value?.identity?.ownedAlone ?? [];
   await done(await person.value.renewDeclined(), S.account.renewDeclined(alone));
 }
+/** Your backup key's X-Wing half named once (0806): the recovery key pasted, or the one still on this device. */
+const backupXwingLine = ref('');
+const namingBackup = ref(false);
+async function nameBackupXwing() {
+  if (!person.value || namingBackup.value) return;
+  namingBackup.value = true;
+  try {
+    const line = backupXwingLine.value.trim();
+    if (await done(await person.value.nameBackupXwing(line || undefined), S.account.backupXwingDone)) backupXwingLine.value = '';
+  } finally {
+    namingBackup.value = false;
+  }
+}
 async function renewStart() {
   openRecovery(person.value ? await person.value.recoveryLine() : null);
 }
@@ -881,6 +894,17 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
                 <button type="button" data-testid="renew-start" @click="renewStart">{{ S.account.renewStart }}</button>
                 <button type="button" data-testid="renew-no-key" @click="renewDeclined">{{ S.account.renewNoKey }}</button>
               </div>
+            </div>
+            <!-- Its backup key's X-Wing half not yet named (0806, step 4): the recovery key used once, pasted or the one here. -->
+            <div v-if="me.identity.backupXwing === 'asked' && !me.identity.renew && !me.identity.movedWithout" class="account-warning" data-testid="backup-xwing">
+              <p class="menu-facts">{{ S.account.backupXwing }}</p>
+              <div v-if="me.identity.recovery === 'here'" class="menu-actions">
+                <button type="button" :disabled="namingBackup" data-testid="backup-xwing-here" @click="nameBackupXwing">{{ S.account.backupXwingHere }}</button>
+              </div>
+              <form v-else class="menu-actions" @submit.prevent="nameBackupXwing">
+                <input v-model="backupXwingLine" :aria-label="S.account.backupXwingPaste" :placeholder="S.account.backupXwingPaste" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" data-testid="backup-xwing-line">
+                <button type="submit" :disabled="namingBackup || !backupXwingLine.trim()" data-testid="backup-xwing-use">{{ S.account.backupXwingUse }}</button>
+              </form>
             </div>
             <!-- Moved from this device's key by a move it never made (0702, M6): its key kept, the move to stop. -->
             <div v-if="me.identity.movedWithout" class="account-warning" data-testid="moved-without">

@@ -530,6 +530,6 @@ export function hashText(text: string): string {
   return (h >>> 0).toString(16).padStart(8, '0') + ':' + text.length.toString(36);
 }
 // What an identity's log and its vouches sign, as text: the host's and the browser's (0339).
-export { BACKUP_KEY_INFO, bindingText, eventBody, eventHashText, identityIdText, keyNameText, nextDigestText, signedList, signedText, statementText, vouchText, type Inception, type KeyEvent, type Move, type Rotation, type UnsignedEvent } from './signed.js';
+export { BACKUP_KEY_INFO, BACKUP_XWING_INFO, backupXwingText, bindingText, eventBody, eventHashText, identityIdText, keyNameText, nextDigestText, signedList, signedText, statementText, vouchText, type Inception, type KeyEvent, type Move, type Rotation, type UnsignedEvent } from './signed.js';
 // A recovery key as the line a person keeps, of fixed length (0761): the host's and the browser's.
 export { readRecoveryKeyLine, RECOVERY_PREFIX, recoveryKeyLine, type RecoveryKeyLine } from './recoveryKey.js';

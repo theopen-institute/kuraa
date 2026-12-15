@@ -310,6 +310,12 @@ describe('a server in a workspace (0099)', () => {
       const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
       return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(space, b, s));
     }, 30_000, 'Bo’s pack log carried whole by the server, and its keys');
+    // Bo's backup key named its X-Wing half as his identity was made (0806, step 4): what is sealed for his backup is
+    // sealed to it, and carried by the server, so a recovery with nothing else opens the space from there.
+    await until(async () => {
+      const x = (await b.host.peers!.node.identity.sealing()).people.get(bo.id)?.backupXwing;
+      return !!x && (await s.host.peers!.node.spaceKeys.records(space)).some((r) => r.kind === 'lockbox' && r.for === lockboxFor(x));
+    }, 20_000, 'Bo’s backup sealed to its X-Wing half, carried by the server (0806)');
     expect(spacesIn(dirS)).toBe('');
     expect(read(dirS, 'plan.md')).toBeNull();
     // Nothing of it in the clear where the server keeps it.

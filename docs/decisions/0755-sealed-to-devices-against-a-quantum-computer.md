@@ -131,7 +131,8 @@ In 0.30, with 0073's steps 5 and 6: PROTOCOL 26 is not released yet, so the new 
   change to its events that a Kuraa from before refuses; it needs a statement of its own, signed as the recovery key is
   in hand (an inception, a recovery), and a rule in both signers for it. Only new identities and recoveries would have
   one, and a Kuraa that does not know the statement ignores it, so it can come after 0.30 with no break. Until then
-  lockboxes for backup keys are X25519, kept with readers as before.
+  lockboxes for backup keys are X25519, kept with readers as before. *Done in [0806](0806-the-recovery-key-opens-and-finds.md):
+  named by the backup key itself (XEdDSA), with no signer rule and nothing in the log.*
 
 ## Not decided
 

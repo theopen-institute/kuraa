@@ -12,7 +12,9 @@ import { judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, 
 import { nameXwing, readXwingStatement, xwingWord } from '../src/peers/xwingNamed.js';
 import { identitiesOf, whoOf } from '../src/peers/who.js';
 import { xwingMake } from '../src/signerCore.js';
-import { createPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
+import { backupXwingFile, backupXwingHere, nameBackupXwing, readBackupXwing } from '../src/peers/backupXwing.js';
+import { backupNamed } from '../src/peers/backupKey.js';
+import { backupsOfLine, createPerson, nameBackupXwingWith, personInfo, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
 import { eventHash, identityId, incept, move, moveText, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { adoptLog, moveOffer } from '../src/peers/holder.js';
 import { vouchedDevice } from './vouchedDevice.js';
@@ -272,6 +274,60 @@ describe('records a device makes about itself', () => {
     await id.xwingNamed(nameXwing({ ...mallory, id: made.id }, k, xwing, xwingWord(key, xwing), named.n + 10));
     const third = await id.records();
     expect(whoOf(third, identitiesOf(third)).xwings.get(k)).toBe(xwing2);
+  });
+
+  it('a backup key’s X-Wing half named by the backup key itself, made from the recovery key, kept once, and only so (0806)', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json');
+    const made = await createPerson('Ada', file);
+    // Named as the identity was made, for the backup key its log names, by what the recovery key makes again.
+    const named = (await backupXwingHere(made.id, backupNamed(made.events), file))!;
+    expect(named).not.toBeNull();
+    const [backup, xwing] = backupsOfLine((await recoveryLine(file))!);
+    expect(named.backup).toBe(hex(backup!));
+    expect(named.xwing).toBe(hex(xwing!));
+    expect(readBackupXwing(named)).toEqual(named);
+    const { id } = repo();
+    await id.found();
+    const key = crypto.keyPair();
+    await id.signsWith(key);
+    await id.vouch(made, key, { box: BOX });
+    await id.backupXwingNamed(named);
+    await id.backupXwingNamed(named);
+    const records = await id.records();
+    const said = records.filter((r) => r.kind === 'backup-xwing');
+    expect(said).toHaveLength(1);
+    expect(readRecord(said[0])).not.toBeNull();
+    expect(await id.backupXwingSaid(made.id, named.backup)).toEqual(named);
+    expect((await id.sealing()).people.get(made.id)?.backupXwing).toBe(named.xwing);
+    // Another X-Wing key under the backup key's signature does not hold; nor is one any device signed taken.
+    const { sig: _sig, by: _by, v: _v, at: _at, ...body } = said[0]!;
+    expect(readRecord(signRecord({ ...body, xwing: xwingMake().publicKey.toString('hex') }, bo))).toBeNull();
+    expect(readBackupXwing({ ...named, xwing: xwingMake().publicKey.toString('hex') })).toBeNull();
+    // A backup key anyone made, naming an X-Wing half for Ada: its word holds, but her log names another backup key.
+    await id.backupXwingNamed(nameBackupXwing(made.id, crypto.keyPair()));
+    expect((await id.sealing()).people.get(made.id)?.backupXwing).toBe(named.xwing);
+  });
+
+  it('an identity from before its backup key’s X-Wing half asks for the recovery key once, and takes only the one it commits to now (0806)', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json');
+    const made = await createPerson('Ada', file);
+    const line = (await recoveryLine(file))!;
+    await recoverySaved(file);
+    rmSync(backupXwingFile(file));
+    expect((await personInfo([], undefined, file)).identity?.backupXwing).toBe('asked');
+    // Another identity's key, refused.
+    const other = join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json');
+    await createPerson('Bo', other);
+    await expect(nameBackupXwingWith((await recoveryLine(other))!, file)).rejects.toThrow('another identity');
+    // Its own: named, kept, and asked no more; nothing rotated.
+    const named = await nameBackupXwingWith(line, file);
+    expect(named.backup).toBe(backupNamed(made.events));
+    expect(await backupXwingHere(made.id, named.backup, file)).toEqual(named);
+    expect((await personInfo([], undefined, file)).identity?.backupXwing).toBeUndefined();
+    expect((await readPerson(file))!.events).toEqual(made.events);
+    // Used in a recovery since: the log commits to another, and the old key names nothing.
+    await recoverPerson(line, [], file, [], made.events);
+    await expect(nameBackupXwingWith(line, file)).rejects.toThrow('not the one your identity commits to now');
   });
 
   it('an identity renamed (0292): its file keeps its keys, and every key of theirs goes by the latest name said for any', async () => {

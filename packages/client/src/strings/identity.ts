@@ -78,6 +78,12 @@ export const identityStrings = {
     // 0736: no recovery key to renew with; asked no more. `alone`: workspaces you own with no one else in them.
     renewNoKey: 'I don’t have it',
     renewDeclined: (alone: string[]) => `Kuraa won’t ask again. Your identity key works as before, but without your recovery key it can’t be taken back if this device is lost: your other devices would go on as you, and no new one could be added. A server keeping your identity key would let you sign in with your passkey on any device.${alone.length ? ` No one else is in ${listOf(alone.map(quote))}: if your identity key is lost, a new one of yours founds it again from its folder.` : ''}`,
+    // 0806, step 4: an identity from before its backup key had an X-Wing half, asked for its recovery key once.
+    backupXwing: 'Use your recovery key once more, so that with every device of yours lost, a new one opens your sealed spaces from what your servers keep.',
+    backupXwingHere: 'Confirm…',
+    backupXwingPaste: 'Your recovery key',
+    backupXwingUse: 'Use it',
+    backupXwingDone: 'Your recovery key now opens your sealed spaces from what your servers keep.',
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
     recoveryMissing: 'Your recovery key is not on this device. Without it, a lost device cannot be recovered from.',
     recoveryHaveIt: 'I have it saved',

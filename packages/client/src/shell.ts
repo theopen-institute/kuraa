@@ -143,6 +143,11 @@ export interface PersonInfo {
     movedWithout?: number;
     /** From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key; not once declined (0736). */
     renew?: boolean;
+    /**
+     * Your backup key has no X-Wing half named yet (0806, step 4), from before it was: asked for your recovery key once,
+     * so that a new device opens your sealed spaces from what your servers keep.
+     */
+    backupXwing?: 'asked';
     /** With `renew`: the workspaces you own with no one else in them, by name (0736), which a lost identity's successor founds again (0738). */
     ownedAlone?: string[];
   } | null;
@@ -304,6 +309,8 @@ export interface PersonShell {
   recoverySaved(): Promise<string | null>;
   /** You do not have the recovery key to renew your identity with (0736): asked no more; an error message, or null. */
   renewDeclined(): Promise<string | null>;
+  /** Your backup key's X-Wing half named once (0806), with the recovery key pasted, or the one on this device; an error message, or null. */
+  nameBackupXwing(line?: string): Promise<string | null>;
   /** Whose a recovery key is, and the signing keys workspaces know to be theirs; or an error message. */
   /**
    * Whose a recovery key is, and the keys to keep (0702, H3): every key vouched for along the identity's log, `suggested`

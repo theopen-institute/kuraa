@@ -5,7 +5,8 @@
 // - **Who reads, for sealing:** a space's audience alone (Policy.audienceReaders: its readers; never a server; the
 //   owner only where named, or by their rule that they read everything, as readers agreed: 0073 step 5). A reader's
 //   device seals each epoch's key for every device of every reader, to the X-Wing key each person's identity named for
-//   it (0755) or else its box key, and for each reader's backup key.
+//   it (0755) or else its box key, and for each reader's backup key: its X-Wing half where the backup key named it
+//   (0806, step 4), so that carriers keep it and a recovery with nothing else opens it; else the backup key itself.
 // - **Made as a space is sealed:** before sealedPacks.ts appends a pack of a space this device's person reads (the
 //   everyone-space's too, in a sealed workspace: 0757), it asks for the epoch to seal under (prepare): a new one where a
 //   key the latest was sealed for reads no more, so nothing written after someone stops reading is sealed under a key
@@ -125,14 +126,29 @@ export class SpaceKeyring {
 
   /**
    * The keys a space's key is sealed for, by what their lockboxes name them by (lockboxFor): each reader's devices' (an
-   * X-Wing key where named, 0755, else a box key), and each reader's backup key.
+   * X-Wing key where named, 0755, else a box key), and each reader's backup key (its X-Wing half where named, 0806).
    */
   private sealFor(r: Readers, space: string): Map<string, string> {
     const out = new Map<string, string>();
     for (const person of r.policy.audienceReaders(space)) {
       const p = r.people.get(person);
       for (const s of p?.seals ?? []) out.set(lockboxFor(s), s);
-      if (p?.backup) out.set(p.backup, p.backup);
+      if (p?.backupXwing) out.set(lockboxFor(p.backupXwing), p.backupXwing);
+      else if (p?.backup) out.set(p.backup, p.backup);
+    }
+    return out;
+  }
+
+  /**
+   * The backup keys of a space's readers whose X-Wing half is named (0806): sealed to no more, but what was sealed to
+   * them still reads, so an epoch sealed to one is not made anew for it (as for a key that reads no more), only sealed
+   * to the X-Wing half too (sealToNamed).
+   */
+  private backupsStill(r: Readers, space: string): Set<string> {
+    const out = new Set<string>();
+    for (const person of r.policy.audienceReaders(space)) {
+      const p = r.people.get(person);
+      if (p?.backupXwing && p.backup) out.add(p.backup);
     }
     return out;
   }
@@ -182,7 +198,8 @@ export class SpaceKeyring {
       // Its lockbox not come yet: waited for, not a new start that would leave the history behind.
       if (heads.length && !opened.length) return null;
       if (!heads.length && tips.length && !openedTips.length) return null;
-      const fresh = opened.filter((h) => [...keys.sealedFor(h.id)].every((b) => want.has(b)));
+      const still = this.backupsStill(r, space);
+      const fresh = opened.filter((h) => [...keys.sealedFor(h.id)].every((b) => want.has(b) || still.has(b)));
       const made: SpaceKeyRecord[] = [];
       let chosen: { id: string; key: EpochKey; sealed: Set<string> };
       if (!heads.length || !fresh.length || (heads.length > 1 && opened.length === heads.length)) {
@@ -217,12 +234,14 @@ export class SpaceKeyring {
       const me = await this.ctx.signingKeyNow();
       const mine = r.personOfKey.get(me.publicKey.toString('hex'));
       if (!mine) return 0;
-      // The devices sealed to an X-Wing key now: what each was sealed to before, and what now.
+      // The devices sealed to an X-Wing key now: what each was sealed to before, and what now. And each backup key whose
+      // X-Wing half is named (0806), likewise.
       const named: { before: string; now: string }[] = [];
       for (const [device, seal] of r.sealOfKey) {
         const box = r.boxOfKey.get(device);
         if (box && seal !== box) named.push({ before: lockboxFor(box), now: seal });
       }
+      for (const p of r.people.values()) if (p.backup && p.backupXwing) named.push({ before: p.backup, now: p.backupXwing });
       if (!named.length) return 0;
       const boxes = await this.mine();
       const made: SpaceKeyRecord[] = [];
@@ -299,10 +318,11 @@ export class SpaceKeyring {
   }
 
   /**
-   * After a recovery (0073: the backup key): each space's heads opened with the backup key in hand, and sealed for this
-   * device's box key where its person reads, so that it opens them, and all before them, from then on. How many spaces.
+   * After a recovery (0073: the backup key): each space's heads opened with the backup key in hand (`backups`: the key and
+   * its X-Wing half, 0806), and sealed for this device's box key where its person reads, so that it opens them, and all
+   * before them, from then on. How many spaces.
    */
-  recover(backup: BoxPair): Promise<number> {
+  recover(backups: BoxPair[]): Promise<number> {
     return this.serial(async () => {
       const r = await this.readers();
       const me = await this.ctx.signingKeyNow();
@@ -317,7 +337,7 @@ export class SpaceKeyring {
         const keys = this.keysOf(r, space, await this.records(space));
         let any = false;
         for (const h of new Map([...keys.heads(), ...keys.tips()].map((e) => [e.id, e])).values()) {
-          const key = this.keyOf(keys, h.id, [...boxes, backup]);
+          const key = this.keyOf(keys, h.id, [...boxes, ...backups]);
           if (!key) continue;
           any = true;
           if (!keys.sealedFor(h.id).has(lockboxFor(mySeal))) made.push(makeLockbox(this.ctx.workspace(), space, h.id, key, mySeal, me));

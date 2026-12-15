@@ -5,7 +5,8 @@ changes: [0702, 0753, 0755, 0761]
 ---
 # 0806 · The recovery key: it rotates, it opens, and it finds
 
-**Status: decided by the owner (2026-12-15); step 0 built.** Asked to advise on recovering with the recovery key alone
+**Status: decided by the owner (2026-12-15); steps 0 and 4 built (step 4 before step 1, by the owner's word: step 1
+seals to the backup key's X-Wing half, as 0755 has everything carriers keep).** Asked to advise on recovering with the recovery key alone
 (a lost computer, a new one, only the saved key), and then whether shortening the key (0761) had been a mistake: *"Do we
 need to reconceptualize the recovery key more broadly? … Having it be 3000 bytes long isn't ideal, but it's better that
 it work correctly."* The owner took both recommendations below: the key's three parts, and finding by a meeting point.
@@ -67,11 +68,40 @@ door asks for one by address, or for a link from someone in one of your workspac
    against its ID; the identity recovered by the one `recoverIdentity` (0753); this device vouched for; your store
    taken and opened; your workspaces offered as on any computer of yours (0376) and copied from a server (0789) or from
    members.
-4. **The backup key's X-Wing half** (0755, *Later*): named by a statement of its own, signed as the log's events are
-   (an older Kuraa refuses a changed event), so that carriers keep its lockboxes and a sealed space you alone read
-   comes back from a server.
+4. **The backup key's X-Wing half** (0755, *Later*), so that carriers keep its lockboxes and a sealed space you alone
+   read comes back from a server. *Built*, as follows.
+   - **Made from the recovery key**, as the backup key is: HKDF over its seed with its own label (`BACKUP_XWING_INFO`),
+     taken as an X-Wing seed (backupXwing.ts). Nothing more to save.
+   - **Named by the backup key itself**: an XEdDSA signature (Signal's, xeddsa.ts) by the backup key over the identity,
+     the backup key and the X-Wing key. Not by the identity's key, which a thief holding it could use to name a key of
+     their own and read every lockbox sealed after; and not in the log, which an older Kuraa reads event by event. Only
+     the recovery key's holder can make it; anyone can check it against the backup key the log names. Nothing is
+     revealed early and nothing rotates. No maintained package does XEdDSA: @noble/curves does the arithmetic, the check
+     is noble's own Ed25519 (strict) on the Edwards form of the backup key, so only the signing is ours, and a mistake in
+     it fails the check. Deterministic (XEdDSA's `Z` fixed), so every device that makes it makes the same.
+   - **Made where the recovery key is in hand**: an identity made, recovered (the next key's), taken back from a server
+     (0611); and whenever the key is read here anyway (*Save it…*). Kept beside the person's file (`backup-xwing.json`),
+     said in each workspace as a record, `backup-xwing` (its subject the identity, its `box` the backup key), its word
+     wholly its signature, passed on by anyone (selfProven), kept once whoever made it, and counted in its identity's
+     share (0793), the one for the backup key the log names now first.
+   - **Used**: `Identity.sealing` gives each reader's `backupXwing` where the record names it for the backup key their
+     log names now. A reader's device seals for that reader's backup to it (no longer to the X25519 half), and seals the
+     epochs it opens that were sealed to the X25519 half to it too (`sealToNamed`, as 0777 does for a device's key); an
+     epoch sealed to the X25519 half is not made anew for it. A recovery opens with both halves (`recover`).
+   - **An identity made before**: Settings › You says once *Use your recovery key once more…*: **Confirm…** where the
+     key is still on the device, else a field to paste it. Checked against the backup key the log names now (a key used
+     in a recovery since names nothing); nothing rotated. Another device of yours takes the statement from a workspace
+     and keeps it, and stops asking.
+   - **Older devices** (under PROTOCOL 29, not yet released): they drop the record's kind, seal for your backup to its
+     X25519 half alone, and make a new epoch where a newer device sealed one to the X-Wing half, until they update.
 
 ## Not decided
+
+- **A carrier's records made by a key no longer yours.** A device takes from a carrier only what a reader's key made
+  (spaceKeyring.ts, `take`). A recovery that lets go of the lost devices' keys (revoked, as a stolen device's are) then
+  refuses, from carriers, the epochs and lockboxes those devices made: on a blank device, with no other reader, a space
+  you alone read stays shut. Before step 3: take what a key made while it was yours (as 0792's `once` does for
+  revocations), or open what the backup key opens before the keys are let go of.
 
 - Whether members' devices wait at your meeting point too, for someone with no server: one topic more on each device
   for each member, against a link asked of a colleague.

@@ -50,8 +50,9 @@ import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 import { signHex, type Role, type SigningKey } from '../signer.js';
+import { backupXwingHolds } from './backupXwing.js';
 
-export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'base' | 'rekey' | 'continues' | 'founded' | 'joined' | 'xwing';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'base' | 'rekey' | 'continues' | 'founded' | 'joined' | 'xwing' | 'backup-xwing';
 
 export interface MemberRecord {
   v: 1;
@@ -106,6 +107,8 @@ export interface MemberRecord {
    * xwing (0755): the device's X-Wing key (ML-KEM-768 with X25519, hex), as its identity named it (`proof`:
    * xwingStatementMessage, numbered `n`) and the device said it (`keyProof`: xwingKeyMessage, by the key, `subject`).
    * Where to seal to it against a quantum computer; an older device knows no such kind, and seals as before.
+   * backup-xwing (0806): a person's backup key's X-Wing half (backupXwing.ts), the identity its `subject`, the backup key
+   * (X25519) its `box`, and the backup key's own XEdDSA signature its `proof`.
    */
   xwing?: string;
   /**
@@ -262,6 +265,8 @@ export function signRecord(r: Omit<MemberRecord, 'v' | 'sig' | 'by' | 'at'> & { 
 export function recordKey(r: MemberRecord): string {
   if (r.kind === 'key-event' && r.event) return `e:${eventHash(r.event)}`;
   if (r.kind === 'policy') return `p:${r.subject}`;
+  // A backup key's word (0806), the same whoever makes it (xeddsa.ts: deterministic), once.
+  if (r.kind === 'backup-xwing') return `b:${r.subject}:${r.proof}`;
   return `s:${r.sig}`;
 }
 
@@ -311,6 +316,8 @@ const memberRecord = z.discriminatedUnion('kind', [
       && (r.n !== undefined ? r.box !== undefined && r.keyNameProof === undefined : (r.keyName === undefined) === (r.keyNameProof === undefined))),
   // A device's X-Wing key named by its identity (0755), with the device's own word for it.
   anyRecord.extend({ kind: z.literal('xwing'), person: hexKey, personKey: identityKey, proof: signature, keyProof: signature, xwing: xwingKey, n: z.int().positive() }),
+  // A person's backup key's X-Wing half (0806), named by the backup key itself: whose (`subject`), the backup key (`box`).
+  anyRecord.extend({ kind: z.literal('backup-xwing'), box: hexKey, xwing: xwingKey, proof: z.string().regex(/^[0-9a-f]{128}$/) }),
   anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional() }),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
@@ -349,6 +356,8 @@ export function readRecord(v: unknown): MemberRecord | null {
   }
   // Named by the identity, said by the key itself (0755).
   if (kind === 'xwing' && (!proven(xwingStatementMessage(rec.subject, rec.person!, rec.xwing!, rec.n!, rec.keyProof!), rec.personKey!) || !proven(xwingKeyMessage(rec.subject, rec.xwing!), rec.subject, rec.keyProof))) return null;
+  // Its backup key's word alone (whether the identity's log names that backup key is for whoever reads it with the log).
+  if (kind === 'backup-xwing' && !backupXwingHolds({ person: rec.subject, backup: rec.box!, xwing: rec.xwing!, proof: rec.proof! })) return null;
   if (kind === 'continues' && !proven(continuesMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
   if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!, rec.contests === true), rec.signer!)) return null;
   if (kind === 'joined' && !proven(joinedMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
@@ -392,10 +401,10 @@ export interface Standing {
 const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
 
 /** Records whose word is wholly their makers' signatures, whoever passes them on: taken from a device out too (judge). */
-const OWN_WORD = new Set<RecordKind>(['key-event', 'vouch', 'xwing', 'policy']);
+const OWN_WORD = new Set<RecordKind>(['key-event', 'vouch', 'xwing', 'backup-xwing', 'policy']);
 
 /** Records whose word is in their own signatures, by people and keys, not in the device that made them (0072): taken from whoever passes them on. */
-export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'continues' || k === 'founded' || k === 'joined' || k === 'xwing';
+export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'continues' || k === 'founded' || k === 'joined' || k === 'xwing' || k === 'backup-xwing';
 
 /**
  * Whether to take a record now: 'take', 'wait' (its maker is not known to be in

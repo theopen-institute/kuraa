@@ -160,7 +160,7 @@ export class HubPerson {
     },
     comeBack: () => this.comeBack(),
     // In every workspace here (0806, step 0): your settings' store seals with your settings key, not by spaces.
-    spacesReopened: async (backup) => (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.spaceKeys.recover(backup).catch((e: Error) => {
+    spacesReopened: async (backups) => (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.spaceKeys.recover(backups).catch((e: Error) => {
       this.p.log(`your sealed spaces: ${e.message}`);
       return 0;
     })) ?? 0))).reduce((a, b) => a + b, 0),

@@ -17,7 +17,7 @@ import { HttpError } from './base/errors.js';
 import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
-import { HUB_PEOPLE, HUB_WORKSPACES, type CoreRoute } from '@kuraa-writer/core-routes';
+import { HUB_DEVICE, HUB_PEOPLE, HUB_WORKSPACES, type CoreRoute } from '@kuraa-writer/core-routes';
 import { dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, sendError, SENT, serve, tokenOf, withStatus, type Asked, type CoreAnswer, type RouteIn, type ServedIn } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
@@ -370,34 +370,34 @@ const peopleRoutes: HubRoute[] = [
 const deviceRoutes: HubRoute[] = [
   // This device's name (0332): what it is called in every workspace, the owner's to give.
   // Its name, and the release it runs (null from the repository): shown quietly at the foot of Settings' list.
-  route('GET', '/hub/api/device', 'token', async ({ parts, res }) => send(res, 200, { ...(await parts.device.deviceName()), release: kuraaVersion() })),
-  route('PUT', '/hub/api/device', 'owner', async ({ parts, req, res }) => send(res, 200, await parts.device.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name))),
-  route('GET', '/hub/api/saving', 'token', ({ parts, res }) => send(res, 200, parts.device.saveChoices())),
+  served(HUB_DEVICE.name, 'token', async ({ parts }) => ({ ...(await parts.device.deviceName()), release: kuraaVersion() })),
+  served(HUB_DEVICE.setName, 'owner', async ({ parts, body: read }) => parts.device.setDeviceName((await read(z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name)),
+  served(HUB_DEVICE.saving, 'token', async ({ parts }) => parts.device.saveChoices()),
   // What the workspaces here take on the disk (0742): the owner's, as their folders are (0047).
-  route('GET', '/hub/api/disk', 'owner', async ({ parts, res }) => send(res, 200, await parts.diskReader.read())),
-  route('PUT', '/hub/api/saving', 'owner', async ({ parts, req, res }) => send(res, 200, await parts.device.setSaveChoices(await readChecked(req, z.unknown())))),
+  served(HUB_DEVICE.disk, 'owner', async ({ parts }) => parts.diskReader.read()),
+  served(HUB_DEVICE.setSaving, 'owner', async ({ parts, body: read }) => parts.device.setSaveChoices(await read(z.unknown()))),
   // Past versions of large files (0756): kept here or fetched when opened, the owner's, as the folders are.
-  route('GET', '/hub/api/past-versions', 'owner', async ({ parts, res }) => send(res, 200, await parts.device.pastVersions())),
-  route('PUT', '/hub/api/past-versions', 'owner', async ({ parts, req, res }) => send(res, 200, await parts.device.setPastVersions(await readChecked(req, z.unknown())))),
-  route('POST', '/hub/api/past-versions/let-go-opened', 'owner', async ({ parts, req, res }) => send(res, 200, await parts.device.letGoOpened(await readChecked(req, z.unknown())))),
+  served(HUB_DEVICE.pastVersions, 'owner', async ({ parts }) => parts.device.pastVersions()),
+  served(HUB_DEVICE.setPastVersions, 'owner', async ({ parts, body: read }) => parts.device.setPastVersions(await read(z.unknown()))),
+  served(HUB_DEVICE.letGoOpened, 'owner', async ({ parts, body: read }) => parts.device.letGoOpened(await read(z.unknown()))),
   // The features for you and for this device, with no workspace open (0417 §10); this device's choices of its own.
-  route('GET', '/hub/api/features', 'token', ({ parts, res }) => send(res, 200, { features: parts.device.scopedFeatures() })),
-  route('GET', '/hub/api/device-features', 'token', ({ parts, res }) => {
+  served(HUB_DEVICE.features, 'token', async ({ parts }) => ({ features: parts.device.scopedFeatures() })),
+  served(HUB_DEVICE.deviceFeatures, 'token', async ({ parts, res }) => {
     const chosen = parts.device.deviceFeatures();
-    return chosen ? send(res, 200, { features: chosen }) : send(res, 404, { error: 'This host keeps no settings of its own' });
+    return chosen ? { features: chosen } : refused(res, 404, 'This host keeps no settings of its own');
   }),
-  route('PUT', '/hub/api/device-features', 'owner', async ({ parts, req, res }) => {
-    const b = await readChecked(req, z.object({ id: z.string().regex(FEATURE_ID), on: z.boolean() }, { error: 'A device’s feature (id) and whether it is on (on)' }));
-    return send(res, 200, { features: await parts.device.setDeviceFeature(b.id, b.on) });
+  served(HUB_DEVICE.setDeviceFeature, 'owner', async ({ parts, body: read }) => {
+    const b = await read(z.object({ id: z.string().regex(FEATURE_ID), on: z.boolean() }, { error: 'A device’s feature (id) and whether it is on (on)' }));
+    return { features: await parts.device.setDeviceFeature(b.id, b.on) };
   }),
   // What this device chose for its slots (0417 §7: which navigation, which pop-up menus).
-  route('GET', '/hub/api/device-slots', 'token', ({ parts, res }) => {
+  served(HUB_DEVICE.deviceSlots, 'token', async ({ parts, res }) => {
     const chosen = parts.device.deviceSlots();
-    return chosen ? send(res, 200, { slots: chosen }) : send(res, 404, { error: 'This host keeps no settings of its own' });
+    return chosen ? { slots: chosen } : refused(res, 404, 'This host keeps no settings of its own');
   }),
-  route('PUT', '/hub/api/device-slots', 'owner', async ({ parts, req, res }) => {
-    const b = await readChecked(req, z.object({ slot: z.string().max(40), chosen: z.string().min(1).max(200).nullable() }, { error: 'A device’s slot (slot) and what is chosen for it (chosen), or null for Kuraa’s own' }));
-    return send(res, 200, { slots: await parts.device.setDeviceSlot(b.slot, b.chosen) });
+  served(HUB_DEVICE.setDeviceSlot, 'owner', async ({ parts, body: read }) => {
+    const b = await read(z.object({ slot: z.string().max(40), chosen: z.string().min(1).max(200).nullable() }, { error: 'A device’s slot (slot) and what is chosen for it (chosen), or null for Kuraa’s own' }));
+    return { slots: await parts.device.setDeviceSlot(b.slot, b.chosen) };
   }),
 ];
 

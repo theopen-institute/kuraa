@@ -5,10 +5,10 @@
 // joining one by a link, letting one go) and gives this what it needs of it (ServerHub).
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { lstat, readdir, rm, statfs } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rename, rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join, resolve } from 'node:path';
-import { gitInUse, readWorkspaceName, repositoryAt, sharedWorkspace, type HubEntry, type ServerHub, type ServerRole } from '@kuraa-writer/host';
+import { JOINING_MARK, gitInUse, readWorkspaceName, repositoryAt, sharedWorkspace, type HubEntry, type ServerHub, type ServerRole } from '@kuraa-writer/host';
 import pLimit from 'p-limit';
 
 export interface ServerPartOptions {
@@ -19,6 +19,9 @@ export interface ServerPartOptions {
    */
   keepRemovedMs?: number;
 }
+
+/** Where its start moves a folder it cannot tell for a workspace of its own (0831), beside its workspaces. */
+const SET_ASIDE = '.set-aside';
 
 type Listed = { id: string; name: string; path: string; in: boolean; out?: 'removed' | 'blocked' | 'retired'; opening?: boolean; error?: string };
 
@@ -95,40 +98,64 @@ export class ServerPart implements ServerRole {
   }
 
   /**
-   * Its folder after a stop at any moment (0099): folders the list does not name (a join cut short) taken up where the
-   * join got as far as a copy checked out and its link noted, else taken away; and in every workspace, git's locks a
+   * Its folder after a stop at any moment (0099, 0831). A folder the list does not name is taken up where it is a
+   * workspace joined (its link noted, which a join does last, its workspace and secret set: branch or none, as a sealed
+   * copy has none), taken away only where a join under way marked it (`.joining-<id>`: a join cut short), and set aside
+   * otherwise, never removed on a guess. So a list lost (a copy of the data folder that left out the names beginning
+   * with a dot) is made again, not taken for an empty one and every copy with it. And in every workspace, git's locks a
    * stop mid-write left (no other process holds them: the server holds its folder alone), which would otherwise stop it
    * opening, or merging.
    */
   private async recover(): Promise<void> {
     const root = this.hub.root();
     const listed = new Set(this.hub.entries().map((e) => resolve(e.dir)));
-    // The workspaces its list holds (0783): a folder a join cut short, of one of them, is not taken up beside it.
+    // The workspaces its list holds (0783): a folder of one of them is not taken up beside it.
     let held: Set<string> | null = null;
     const heldIds = async () => (held ??= new Set((await Promise.all(this.hub.entries().map((e) => this.workspaceOf(e)))).filter((x): x is string => !!x)));
+    const names = await readdir(root).catch(() => [] as string[]);
+    const marks = names.filter((n) => n.startsWith(JOINING_MARK));
+    const joining = new Set(marks.map((n) => n.slice(JOINING_MARK.length)));
     let changed = false;
-    for (const name of await readdir(root).catch(() => [] as string[])) {
+    for (const name of names) {
       const dir = join(root, name);
       if (name.startsWith('.') || listed.has(resolve(dir)) || !(await lstat(dir).catch(() => null))?.isDirectory()) continue;
       await this.clearLocks(dir);
-      const head = ((await repositoryAt(dir).commitAt('HEAD')) ?? '');
-      const workspace = head ? await repositoryAt(dir).setting('kuraa.workspace').catch(() => null) : null;
-      if (workspace && (await heldIds()).has(workspace)) {
+      if (joining.has(name)) {
         await rm(dir, { recursive: true, force: true }).catch((e: Error) => this.hub.log(`[${name}] could not remove what a join cut short left: ${e.message}`));
-        this.hub.log(`[${name}] a join cut short, of a workspace held here already: taken away`);
+        this.hub.log(`[${name}] a join cut short: taken away`);
         continue;
       }
-      if (head && existsSync(join(dir, '.git', 'kuraa', 'joined-link')) && /^[a-z0-9-]+$/.test(name) && (await sharedWorkspace(dir))) {
-        this.hub.add({ id: name, name: (await readWorkspaceName(dir)) ?? 'Shared workspace', dir, added: new Date().toISOString() });
-        this.hub.log(`[${name}] a join cut short after its copy: taken up`);
-        changed = true;
-      } else {
-        await rm(dir, { recursive: true, force: true }).catch((e: Error) => this.hub.log(`[${name}] could not remove what a join cut short left: ${e.message}`));
-        this.hub.log(`[${name}] a join cut short before its copy: taken away`);
+      const workspace = await repositoryAt(dir).setting('kuraa.workspace').catch(() => null);
+      if (workspace && (await heldIds()).has(workspace)) {
+        await this.setAside(dir, name, 'a copy of a workspace held here already, not on the list');
+        continue;
       }
+      if (workspace && existsSync(join(dir, '.git', 'kuraa', 'joined-link')) && /^[a-z0-9-]+$/.test(name) && (await sharedWorkspace(dir).catch(() => false))) {
+        this.hub.add({ id: name, name: (await readWorkspaceName(dir)) ?? 'Shared workspace', dir, added: new Date().toISOString() });
+        this.hub.log(`[${name}] a workspace joined, not on the list: taken up`);
+        (await heldIds()).add(workspace);
+        changed = true;
+        continue;
+      }
+      await this.setAside(dir, name, 'not on the list, and not a workspace joined');
     }
+    // Each join under way is over now: its folder listed, taken away, or never made.
+    for (const m of marks) await rm(join(root, m), { force: true }).catch(() => undefined);
     for (const e of this.hub.entries()) await this.clearLocks(e.dir);
     if (changed) await this.hub.save();
+  }
+
+  /** A folder its start cannot tell for a workspace of its own, moved aside whole into `.set-aside/` and said, never removed (0831). */
+  private async setAside(dir: string, name: string, why: string): Promise<void> {
+    const into = join(this.hub.root(), SET_ASIDE);
+    const to = join(into, `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+    try {
+      await mkdir(into, { recursive: true });
+      await rename(dir, to);
+      this.hub.log(`[${name}] ${why}: set aside, as it was, in ${to}`);
+    } catch (e) {
+      this.hub.log(`[${name}] ${why}: left where it is (it could not be set aside: ${(e as Error).message})`);
+    }
   }
 
   /** Git's locks in a repository, a stop mid-write left (index, config, HEAD, packed-refs, any ref's): taken away. */

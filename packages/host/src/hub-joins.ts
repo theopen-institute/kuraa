@@ -3,9 +3,10 @@
 // taking the place of one out of it (0730); a workspace copied from a device of it (0170, 0376) or from a git repository
 // (0788); each listed as opening while it is under way, said how it is going (joinStatus), and stopped and waited for
 // as the hub closes (0613 M7).
-import { rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { HttpError } from './errors.js';
+import { writeAtomic } from './files.js';
 import { isPairCode } from './peers/words.js';
 import { decodeLink } from './peers/invite.js';
 import { redeemed } from './pairing-routes.js';
@@ -26,6 +27,22 @@ import type { OpaqueRunner } from './peers/pairing.js';
 import type { YouKeeper } from './youStore.js';
 import type { HubNodes } from './hub-nodes.js';
 import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, HubWorkspace, JoinStatus } from './hub-types.js';
+
+/** What begins the name of the mark a server's join under way leaves beside its folder (0831): `.joining-<id>`. */
+export const JOINING_MARK = '.joining-';
+
+/**
+ * A server's join under way, marked beside its folder until it is listed or its folder taken away (0831): a server's
+ * start removes a folder its list does not name only where this mark says it is a join cut short. Written before the
+ * folder is made; where the mark could not be written, the join does not go on.
+ */
+async function markJoining(o: { server?: unknown }, root: string, id: string): Promise<() => Promise<void>> {
+  if (!o.server) return async () => undefined;
+  const mark = join(root, `${JOINING_MARK}${id}`);
+  await mkdir(root, { recursive: true });
+  await writeAtomic(mark, `${new Date().toISOString()}\n`);
+  return () => rm(mark, { force: true }).then(() => undefined, () => undefined);
+}
 
 /**
  * A link for a workspace this hub holds a copy of, a claim of ownership of it (0688, 0753): the page asks whether that
@@ -209,7 +226,9 @@ export class HubJoins {
         }
       }
       const { id, dir, workspace, old } = prep;
+      let unmark = async (): Promise<void> => undefined;
       try {
+        unmark = await markJoining(this.p.o, this.p.root(), id);
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
@@ -245,6 +264,8 @@ export class HubJoins {
           }
         });
       } finally {
+        // Listed, or its folder taken away: no longer a join under way.
+        await unmark();
         this.reserved.delete(id);
         this.joiningWorkspaces.delete(workspace);
       }
@@ -381,11 +402,13 @@ export class HubJoins {
     });
     if ('held' in prep) return { added: prep.held, backup: null };
     const { id, dir } = prep;
+    let unmark = async (): Promise<void> => undefined;
     const tell = (p: JoinStatus) => {
       const c = this.copying.get(id);
       if (c) c.status = p;
     };
     try {
+      unmark = await markJoining(this.p.o, this.p.root(), id);
       let copied: Copied;
       try {
         copied = await copy(dir, id, tell);
@@ -409,6 +432,8 @@ export class HubJoins {
       });
       return { added, backup: copied.backup ?? null, ...(copied.waiting ? { waiting: true as const } : {}) };
     } finally {
+      // Listed, or its folder taken away: no longer a copy under way.
+      await unmark();
       this.reserved.delete(id);
       this.copying.delete(id);
       this.joiningWorkspaces.delete(workspace.id);

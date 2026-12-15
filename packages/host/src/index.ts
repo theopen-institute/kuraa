@@ -31,6 +31,7 @@ export { StaticFiles } from './static-files.js';
 export { syncTree, writeAtomic } from './files.js';
 export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
+export { JOINING_MARK } from './hub-joins.js';
 export { Hub, startHub, shared as sharedWorkspace, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SERVER_DEVICE_OWNER_OFF, type HubOptions, type DeviceServer, type DeviceServers, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
 export { DeviceBudget, SAVING_BATTERY } from './budget.js';
 export { DeviceMemory } from './memory.js';

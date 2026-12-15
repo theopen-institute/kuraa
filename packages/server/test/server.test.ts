@@ -274,7 +274,7 @@ describe('a server, run from its folder (0099)', () => {
     await server(data);
   });
 
-  it('takes up a join cut short after its copy, takes away one cut short before, and lets go of git’s locks', async () => {
+  it('takes up a join cut short after its copy, takes away one cut short before, sets aside a folder it cannot tell, and lets go of git’s locks (0831)', async () => {
     const a = await owner();
     const data = tmp('data');
     const s = await server(data);
@@ -282,15 +282,45 @@ describe('a server, run from its folder (0099)', () => {
     await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'in');
     await s.close();
     running.splice(running.indexOf(s), 1);
-    // As if stopped hard: the list without it (the join had not got to listing it), a half-made folder beside it,
-    // and a lock git left in it.
-    writeFileSync(join(data, 'workspaces', '.kuraa-workspaces.json'), '[]');
-    mkdirSync(join(data, 'workspaces', 'shared-workspace-9', '.git'), { recursive: true });
+    // As if stopped hard: the list without it (the join had not got to listing it), a half-made folder beside it marked
+    // as a join under way, a folder no join marked, and a lock git left in it.
+    const root = join(data, 'workspaces');
+    writeFileSync(join(root, '.kuraa-workspaces.json'), '[]');
+    mkdirSync(join(root, 'shared-workspace-9', '.git'), { recursive: true });
+    writeFileSync(join(root, '.joining-shared-workspace-9'), '');
+    mkdirSync(join(root, 'stray', 'notes'), { recursive: true });
+    writeFileSync(join(root, 'stray', 'notes', 'kept.md'), 'Not to be lost\n');
     writeFileSync(join(w.path, '.git', 'index.lock'), '');
     await server(data);
     await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'taken up, and in');
-    expect(existsSync(join(data, 'workspaces', 'shared-workspace-9'))).toBe(false);
+    expect(existsSync(join(root, 'shared-workspace-9'))).toBe(false);
+    expect(existsSync(join(root, '.joining-shared-workspace-9'))).toBe(false);
+    expect(existsSync(join(root, 'stray'))).toBe(false);
+    const aside = readdirSync(join(root, '.set-aside'));
+    expect(aside).toEqual([expect.stringMatching(/^stray-/)]);
+    expect(readFileSync(join(root, '.set-aside', aside[0]!, 'notes', 'kept.md'), 'utf8')).toBe('Not to be lost\n');
     expect(existsSync(join(w.path, '.git', 'index.lock'))).toBe(false);
+  });
+
+  it('makes its list again where it is gone, taking up a copy with no branch, as a sealed one has none (0831)', async () => {
+    const a = await owner();
+    const data = tmp('data');
+    const s = await server(data);
+    const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
+    await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'in');
+    await s.close();
+    running.splice(running.indexOf(s), 1);
+    // The join's mark taken away once it was listed.
+    expect(readdirSync(join(data, 'workspaces')).filter((n) => n.startsWith('.joining-'))).toEqual([]);
+    // The data folder copied back by a tool that left out the names beginning with a dot: no list. And the copy's
+    // branch gone, as a server's copy of a sealed workspace holds none (0757).
+    rmSync(join(data, 'workspaces', '.kuraa-workspaces.json'));
+    const branch = git(w.path, 'symbolic-ref', 'HEAD');
+    git(w.path, 'update-ref', '-d', branch);
+    await server(data);
+    expect((await listServer(data)).map((x) => x.id)).toEqual([w.id]);
+    expect(existsSync(join(w.path, '.git', 'kuraa', 'joined-link'))).toBe(true);
+    expect(existsSync(join(data, 'workspaces', '.set-aside'))).toBe(false);
   });
 
   it('says in its log each workspace as it opens, each member device as it connects and goes, and how it stands (0506)', async () => {
@@ -326,7 +356,7 @@ describe('a server, run from its folder (0099)', () => {
     expect(devices.length).toBe(1);
   });
 
-  it('takes away a join cut short of a workspace it holds already, not taking it up beside it (0783)', async () => {
+  it('sets aside a copy of a workspace it holds already, not taking it up beside it (0783, 0831)', async () => {
     const a = await owner();
     const data = tmp('data');
     const s = await server(data);
@@ -334,11 +364,12 @@ describe('a server, run from its folder (0099)', () => {
     await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'in');
     await s.close();
     running.splice(running.indexOf(s), 1);
-    // A copy of the same workspace the list does not name, its link noted: as a second join of it cut short leaves.
+    // A copy of the same workspace the list does not name, its link noted, no join marking it: set aside, not removed.
     execFileSync('cp', ['-R', w.path, join(data, 'workspaces', 'shared-workspace-9')]);
     await server(data);
     await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'in again');
     expect(existsSync(join(data, 'workspaces', 'shared-workspace-9'))).toBe(false);
+    expect(readdirSync(join(data, 'workspaces', '.set-aside'))).toEqual([expect.stringMatching(/^shared-workspace-9-/)]);
     expect((await listServer(data)).map((x) => x.id)).toEqual([w.id]);
   });
 

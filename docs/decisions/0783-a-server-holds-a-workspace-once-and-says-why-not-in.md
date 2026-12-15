@@ -5,6 +5,10 @@ changes: [0099, 0112, 0638]
 ---
 # 0783 · A server holds a workspace once, and says why one is not in
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0831](0831-no-step-taken-on-a-guess.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-14), from a tester's report; built.** Once he had added his server, a tester's
 Mac app showed its four workspaces twice under *How it stands*: one set *Joining*, the other in, with its devices
 connected. The server could not be reached from here to say which copies the four extra were, so this puts right each

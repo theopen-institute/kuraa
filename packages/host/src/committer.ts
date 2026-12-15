@@ -3,10 +3,10 @@
 // and whoever listens told when a branch moved. Each commit made by the repository's one builder (commitFiles, 0613
 // 2B); what follows it the same for every one (committed).
 import type { PresenceUser } from '@kuraa-writer/session/server';
-import { existsSync } from 'node:fs';
 import type { HostFeatures } from './features.js';
 import type { Peers } from './peers/peers.js';
 import { POLICY_TRAILER } from './peers/gate.js';
+import { exists } from './files.js';
 import type { Repository } from './repository.js';
 import { signCommitObject } from './signing.js';
 import type { GitState } from './git-state.js';
@@ -111,13 +111,19 @@ export class Committer {
     if (!paths.length) return spaced.commit;
     // A path neither here nor in git (a merge took it away while its room was open) has nothing to commit, and git would refuse it.
     // Git is asked only about paths gone from the working tree (a move's old path, a deleted file): most commits have none.
-    const here = (p: string) => existsSync(this.host.resolvePath(p, { link: 'self' }));
-    const gone = paths.filter((p) => !here(p));
+    // Each looked at without stopping the host: resolved first, in order (as a refused one is said), then looked at together.
+    const here = async (ps: string[]) => {
+      const there = await Promise.all(ps.map((p) => this.host.resolvePath(p, { link: 'self' })).map((abs) => exists(abs)));
+      return new Set(ps.filter((_, i) => there[i]));
+    };
+    const hereFirst = await here(paths);
+    const gone = paths.filter((p) => !hereFirst.has(p));
     // A folder (a folder moved) is known by the files in it.
     const known = (p: string, set: Set<string>) => set.has(p) || [...set].some((x) => x.startsWith(`${p}/`));
     const inHead = new Set(gone.length ? (await this.host.git.list('HEAD', { recursive: true, paths: gone, mayFail: true })).map((e) => e.path) : []);
     const inIndex = new Set(gone.length ? await this.host.git.files({ paths: gone }) : []);
-    paths = paths.filter((p) => here(p) || known(p, inIndex) || known(p, inHead));
+    const hereNow = await here(paths);
+    paths = paths.filter((p) => hereNow.has(p) || known(p, inIndex) || known(p, inHead));
     if (!paths.length) return spaced.commit;
     // As `git commit -- <paths>`: these as the working tree has them, staged once (the index brought up to date with
     // them), the rest as HEAD has it; none where nothing changed. Made as a tree (0136): `git commit` would run this

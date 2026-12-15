@@ -1,6 +1,6 @@
 // The host: relay, bridge, committer and git peer for one workspace.
 import type { ComponentInfo } from './component-packages.js';
-import { existsSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -20,7 +20,7 @@ import { syncGitOf } from './syncGit.js';
 import { BACKUP_TOKENS, featureCredential, siteSignIn } from './credentialed.js';
 import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError } from './errors.js';
-import { TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
+import { exists, TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
@@ -1905,7 +1905,7 @@ export class Host implements HostPorts, HostServed {
       const back: string[] = [];
       for (const p of told.paths) {
         const abs = this.resolvePath(p, { link: 'self' });
-        if (existsSync(abs)) continue;
+        if (await exists(abs)) continue;
         if (this.peers && !(await this.peers.access(p)).canWrite) continue;
         const bytes = await this.git.fileAt(told.from, p);
         if (!bytes) continue;
@@ -2068,13 +2068,16 @@ export class Host implements HostPorts, HostServed {
    */
   async placeNew(paths: readonly string[]): Promise<void> {
     // Only what is there still (a draft renamed meanwhile is followed by the rename).
-    paths = paths.filter((p) => existsSync(this.resolvePath(p)));
+    const there = await Promise.all(paths.map((p) => this.resolvePath(p)).map((abs) => exists(abs)));
+    paths = paths.filter((_, i) => there[i]);
     if (!paths.length) return;
     // Only the folders above what was made can take it in their orders: where none of them is arranged (most
     // workspaces, most of the time), nothing to do, and the workspace is not listed (a listing reads the whole index:
     // half of each new file's time in a workspace of 5000 notes, 0327).
     const above = new Set(paths.flatMap((p) => p.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/')).concat('')));
-    if (![...above].some((folder) => existsSync(this.resolvePath(orderFileOf(folder))))) return;
+    let arranged = false;
+    for (const folder of above) if ((arranged = await exists(this.resolvePath(orderFileOf(folder))))) break;
+    if (!arranged) return;
     const all = await this.listFiles();
     const made = (p: string) => paths.some((m) => p === m || p.startsWith(`${m}/`));
     // A folder made with them: nothing in it but what was made now.

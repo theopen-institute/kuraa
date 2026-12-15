@@ -1,12 +1,12 @@
 // Files changed by the app (0096, 0109, 0123, 0177, 0196): a document's title and header fields, a file changed or made as
 // this host's person may, and references written again after files moved; open or not, the room taking the change
 // where the document is open (takeEdit), never taking back what was typed meanwhile.
-import { existsSync, lstatSync } from 'node:fs';
 import { movedBy, rewriteReferences } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
+import { lstat } from 'node:fs/promises';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { present, unportablePath, writeAtomic, writeAtomicOver } from './files.js';
+import { exists, unportablePath, writeAtomic, writeAtomicOver } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import type { Turn } from './serial.js';
 import { leads, type RoomRecord } from './room-records.js';
@@ -130,7 +130,7 @@ export class FileEdits {
     if (this.host.peers && !(await this.host.peers.access(rel)).canWrite) throw new NotAllowed(`You may not change ${rel}`);
     const abs = this.host.resolvePath(rel);
     const coAuthors = creditFor(o.by);
-    if (existsSync(abs)) {
+    if (await exists(abs)) {
       return this.host.serial(async (turn) => {
         await this.host.requireWritable();
         // Its own files first (a linked notebook's drawings), the text after, one commit for both.
@@ -146,7 +146,7 @@ export class FileEdits {
     const space = this.host.peers ? await this.host.peers.spaceForNew(rel) : null;
     await this.host.serial(async (turn) => {
       await this.host.requireWritable();
-      if (existsSync(abs)) throw new HttpError(409, `${rel} was made meanwhile: try again`);
+      if (await exists(abs)) throw new HttpError(409, `${rel} was made meanwhile: try again`);
       await this.host.makeFiles(turn, [{ path: rel, abs, data: text }], () => (space ? this.host.commitIntoSpace(space, [rel], o.message, coAuthors) : this.host.commitPaths([rel], o.message, coAuthors)));
     });
     // At the top of an arranged folder (0306).
@@ -221,7 +221,8 @@ export class FileEdits {
       const refs = known.get(path);
       if (was === path && refs && !refs.some((r) => moved(r) !== null)) continue;
       const abs = this.host.resolvePath(path, { link: 'self' });
-      if (!present(abs) || lstatSync(abs).isSymbolicLink()) continue;
+      const st = await lstat(abs).catch(() => null);
+      if (!st || st.isSymbolicLink()) continue;
       const rec = this.port.roomAt(branch, path);
       let text: string;
       try {

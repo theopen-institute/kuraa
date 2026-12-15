@@ -2,12 +2,11 @@
 // title and the conflicts it keeps, read from its room where it is open, else from the file, a few at a time), and
 // which document a file belongs to (0082, 0109).
 import { isUtf8 } from 'node:buffer';
-import { existsSync } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { documentOfFiles, filesFolderOf, shownTypeFor, type DocumentType } from '@kuraa-writer/kernel';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel/icons';
-import { present, TEMPORARY_NAME, TREE_READ_MOST } from './files.js';
+import { exists, TEMPORARY_NAME, TREE_READ_MOST } from './files.js';
 import type { HostPorts } from './host-ports.js';
 import { conflictsIn } from './merging.js';
 import type { RoomRecord } from './room-records.js';
@@ -71,14 +70,16 @@ export class FileList {
    */
   async listFiles(): Promise<string[]> {
     const listed = (await this.host.git.files({ others: true })).filter((p) => !TEMPORARY_NAME.test(p));
-    const spaced = this.host.spaces.entries().map(([p]) => p).filter((p) => existsSync(join(this.host.dir, p)));
+    const held = this.host.spaces.entries().map(([p]) => p);
+    const there = await Promise.all(held.map((p) => exists(join(this.host.dir, p))));
+    const spaced = held.filter((_, i) => there[i]);
     return [...new Set([...listed, ...spaced])].sort();
   }
 
   /** Whether `listFiles` lists a path (0613 2H): git asked of it alone, not of the whole workspace. */
   async isListed(path: string): Promise<boolean> {
     if (!path || TEMPORARY_NAME.test(path)) return false;
-    if (this.host.spaces.spaceOf(path) !== null && existsSync(join(this.host.dir, path))) return true;
+    if (this.host.spaces.spaceOf(path) !== null && (await exists(join(this.host.dir, path)))) return true;
     return (await this.host.git.files({ others: true, paths: [path] })).includes(path);
   }
 
@@ -163,6 +164,8 @@ export class FileList {
   /** A document's own files (0109): those in its `.files` folder this device holds. */
   async filesOfDocument(doc: string): Promise<string[]> {
     const folder = `${filesFolderOf(doc)}/`;
-    return (await this.host.listFiles()).filter((p) => p.startsWith(folder) && present(this.host.resolvePath(p, { link: 'self' })));
+    const inside = (await this.host.listFiles()).filter((p) => p.startsWith(folder));
+    const there = await Promise.all(inside.map((p) => this.host.resolvePath(p, { link: 'self' })).map((abs) => lstat(abs).then(() => true, () => false)));
+    return inside.filter((_, i) => there[i]);
   }
 }

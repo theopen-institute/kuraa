@@ -128,12 +128,17 @@ export class WorkspaceConfig {
     await chmod(join(this.stateDir, '..', 'config'), 0o600).catch(() => undefined);
   }
 
-  /** The workspace's identity, or null if this repository is not yet a peer workspace. */
+  /**
+   * The workspace's identity, or null if this repository is not yet a peer workspace. From one look at the config (asked
+   * at every policy question, 0831 R3: one stat of its file, not one for each setting).
+   */
   async workspace(): Promise<WorkspaceIdentity | null> {
-    const id = await this.get('kuraa.workspace');
-    const secret = await this.get('kuraa.secret');
+    const config = await this.config();
+    const get = (key: string) => config.get(key)?.at(-1) ?? null;
+    const id = get('kuraa.workspace');
+    const secret = get('kuraa.secret');
     if (!id || !secret) return null;
-    return { id, secret, forkedFrom: await this.get('kuraa.forkedfrom') };
+    return { id, secret, forkedFrom: get('kuraa.forkedfrom') };
   }
 
   /** Make this repository a workspace of its own (the first device): a new id and secret. */

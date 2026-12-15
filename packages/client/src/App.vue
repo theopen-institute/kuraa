@@ -1397,7 +1397,6 @@ useBrowserTrail({
 });
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
 const { coreCommands, commandList } = useAppCommands({
-  layout,
   activeTab: () => tabOf(layout.value.active),
   stillThere,
   newDocumentKeys: () => APP_KEYS.newDocument || undefined,
@@ -1415,7 +1414,6 @@ const { coreCommands, commandList } = useAppCommands({
   navigationDrawn: () => !!layoutMount.value,
   navHidden,
   setNavHidden,
-  path: () => path.value,
   type: () => type.value,
   viewing: () => viewing.value,
   fileShown: () => !!(path.value && !type.value && shownAt(path.value)),

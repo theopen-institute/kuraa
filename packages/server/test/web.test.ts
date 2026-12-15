@@ -559,7 +559,7 @@ describe('a server keeping accounts (0611, 0643)', () => {
     const s = await server(tmp('data'), { accounts: { mailer: async (m) => void mails.push(m) } });
     await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
     const { h: c, person: cy, file: cyFile } = await desktop('Cy', await a.host.peers!.inviteLink({ hours: 24, once: true }));
-    await until(async () => (await s.hub.hub.workspacesOf(cy.id)).length, 30_000, 'Cy in a workspace on the server');
+    await until(async () => (await s.hub.hub.nodes.workspacesOf(cy.id)).length, 30_000, 'Cy in a workspace on the server');
     const api = (h: RunningHost, path: string, body?: unknown) => fetch(h.url + path, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
 
     // Cy's app moves her identity to an account on the server (the bridge from her control to the server's): its ask

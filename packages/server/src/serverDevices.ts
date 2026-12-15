@@ -30,7 +30,7 @@ import crypto from 'hypercore-crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { boxKeys, checkVouched, forgetHeld, readIfThere, forServerDevice, keepBoxKeys, keepXwingKeys, keepXwingNamed, logGoesOn, moveCredentialsToStore, newBoxKeys, newXwingKeys, readVouched, readXwingStatement, xwingKeys, xwingWord, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type SecretPair, type PeerOptions, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
+import { boxKeys, checkVouched, forgetHeld, readIfThere, forServerDevice, keepBoxKeys, keepXwingKeys, keepXwingNamed, logGoesOn, moveCredentialsToStore, newBoxKeys, newXwingKeys, readVouched, readXwingStatement, xwingKeys, xwingWord, useFolderKeyStore, writePrivate, type BoxKeys, type HubQueries, type SecretPair, type PeerOptions, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
 import { serverDeviceKey, ServerDeviceProcess, stopStale, storePrefix } from './serverDeviceProcess.js';
@@ -117,8 +117,8 @@ const LOOK_MS = 5 * 60_000;
 export interface ServerDevicesOptions {
   /** The server's folder: server devices go in `server-devices/` there. */
   data: string;
-  /** The server's hub: the workspaces server devices copy from. */
-  server: Hub;
+  /** What the server's hub's workspaces say (HubQueries): those server devices copy from. */
+  server: HubQueries;
   /** The web client, served by each server device's hub. */
   staticDir?: string;
   /** This server as a server device's person's Your servers shows it (0539): its name and key, and what it counts them as. */

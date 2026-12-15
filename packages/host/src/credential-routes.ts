@@ -19,15 +19,18 @@ import type { Context, Route } from './http.js';
 import { readChecked, send } from './http.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { askers, credentialChanged, everyNamed, featureFolder, inServerDevice, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';
+
+/** What the credentials' routes need of the host (0792 R1: its port). */
+type CredentialsHost = Pick<HostPorts, 'features' | 'keys' | 'log' | 'options'>;
 
 const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network, or in your device on a server for what a server device keeps.';
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
 
 /** Only where it is kept (keepsHere): a server device keeps its backups' tokens and its devices' pairings (0382, 0385). */
-function personal(host: Host, n: Named): void {
+function personal(host: CredentialsHost, n: Named): void {
   if (!keepsHere(host, n.asker)) throw new HttpError(404, NOT_HERE);
 }
 
@@ -36,7 +39,7 @@ function personal(host: Host, n: Named): void {
  * in a server device (0539, `shared`: the names your computers share), whether it is kept here and whether your computers share
  * one, sealed where the server cannot read it.
  */
-async function viewOf(host: Host, n: Named, shared: readonly string[] | null = null) {
+async function viewOf(host: CredentialsHost, n: Named, shared: readonly string[] | null = null) {
   const manage = keepsHere(host, n.asker);
   const d = n.asker.declared;
   const k = manage ? await keptOf(n) : null;
@@ -63,7 +66,7 @@ async function viewOf(host: Host, n: Named, shared: readonly string[] | null = n
  * Header art's Unsplash key is), shown as any other with nothing to add: said not here, and whether your computers
  * share one, which stays sealed for them. One by site has no name until a site is given: none such is listed.
  */
-function notInServerDevice(host: Host, shared: readonly string[]) {
+function notInServerDevice(host: CredentialsHost, shared: readonly string[]) {
   const kept = new Set(askers(host).map((a) => nameOf(a)));
   const out = [];
   for (const f of host.features?.loaded.values() ?? []) {

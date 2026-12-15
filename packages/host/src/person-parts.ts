@@ -17,7 +17,7 @@ import type { Contribution, HostFeature, PartRoute, PersonContext, PersonPart } 
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import { DOCUMENT_TYPES_SERVICE, WORKSPACES_SERVICE } from '@kuraa-writer/host-kit';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { formatsService } from './formats-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { strayServices } from './features.js';
@@ -28,6 +28,9 @@ import { partScheduler, type PartScheduler } from './scheduler.js';
 import { featureCredential, onFeatureCredentialChanged } from './credentialed.js';
 import { stable } from './featureFiles.js';
 import { mayOf } from './workspaces-here.js';
+
+/** What a person's parts are given by each of their hosts (0792 R1: its port). */
+type PartsHost = Pick<HostPorts, 'budget' | 'changes' | 'coreServices' | 'features' | 'keys' | 'log' | 'notice' | 'onBudget' | 'onMemoryLow' | 'options' | 'registry' | 'shown'>;
 
 /** A feature's settings for the person (0205, part 4), as their settings keep them: none where they keep none. */
 function settingsIn(yours: { features?: { [id: string]: unknown } } | null, id: string): FeatureSettings {
@@ -52,7 +55,7 @@ interface ServedPart {
  * none. The person's workspaces on this device (0629) and the device's own services for the host's side, where the hub
  * gives them.
  */
-const SERVICES: Record<string, (host: Host, part: ServedPart) => object | null> = {
+const SERVICES: Record<string, (host: PartsHost, part: ServedPart) => object | null> = {
   [DOCUMENT_TYPES_SERVICE.id]: (host) => (host.coreServices.get(DOCUMENT_TYPES_SERVICE.id)?.() ? formatsService(host) : null),
   [WORKSPACES_SERVICE.id]: (host, { feature, stops }) => host.options.workspacesHere?.serviceFor(mayOf(feature.id, host.features.pointsOf(feature.id).may), stops) ?? null,
   'platform.searchIndex': (host, { feature }) => host.options.devicePlatform?.('searchIndex', feature.id) ?? null,
@@ -63,7 +66,7 @@ const SERVICES: Record<string, (host: Host, part: ServedPart) => object | null> 
  * parts' services and contributions). A core service only where the host gives it, and in a server device its own cache, in its
  * folder.
  */
-function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonParts, sched: PartScheduler, stops: (() => void)[], settings: PartSettings): PersonContext {
+function contextFor(host: PartsHost, folder: string, f: HostFeature, parts: PersonParts, sched: PartScheduler, stops: (() => void)[], settings: PartSettings): PersonContext {
   const serverDevice = !host.options.managePerson;
   return {
     // What a workspace part is given too (0613 2G): services, contributions, downloads, credentials, the network,
@@ -91,7 +94,7 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
  * part: a core service only where the host gives it; another's only from a person part (0427 §5: `references.libraries`), never a
  * workspace's; the contributions of the features in use for the person, and their person parts'.
  */
-function basePort(host: Host, parts: PersonParts, part: ServedPart): ComponentPort {
+function basePort(host: PartsHost, parts: PersonParts, part: ServedPart): ComponentPort {
   return {
     features: host.features,
     log: (m) => host.log(m),
@@ -118,9 +121,9 @@ function basePort(host: Host, parts: PersonParts, part: ServedPart): ComponentPo
 
 class PersonParts {
   /** The hosts that manage the person here, in the order they joined. */
-  private hosts: Host[] = [];
+  private hosts: PartsHost[] = [];
   /** The host the parts were started through, while they run. */
-  private through: Host | null = null;
+  private through: PartsHost | null = null;
   /** The parts running, by feature id, with their clocks and queues, and their settings for the person. */
   private readonly running = new Map<string, { part: PersonPart; sched: PartScheduler; stops: (() => void)[]; settings: PartSettings }>();
   /** Starting and closing, one at a time. */
@@ -136,7 +139,7 @@ class PersonParts {
   }
 
   /** The hosts that manage the person here now. */
-  joinedHosts(): readonly Host[] {
+  joinedHosts(): readonly PartsHost[] {
     return this.hosts;
   }
 
@@ -172,14 +175,14 @@ class PersonParts {
     for (const h of this.hosts) h.features.personPartsChanged();
   }
 
-  join(host: Host): Promise<void> {
+  join(host: PartsHost): Promise<void> {
     this.hosts.push(host);
     return this.inTurn(async () => {
       if (!this.through && this.hosts.includes(host)) await this.start(host);
     });
   }
 
-  leave(host: Host): Promise<void> {
+  leave(host: PartsHost): Promise<void> {
     this.hosts = this.hosts.filter((h) => h !== host);
     return this.inTurn(async () => {
       if (this.through !== host) return;
@@ -225,7 +228,7 @@ class PersonParts {
     return this.turn;
   }
 
-  private async start(host: Host): Promise<void> {
+  private async start(host: PartsHost): Promise<void> {
     this.through = host;
     // The person's settings, where the hub keeps them (0205), for each part's own (`settings`).
     const yours = await host.options.yourSettings?.().catch(() => null) ?? null;
@@ -293,7 +296,7 @@ function partsOf(folder: string): PersonParts {
  * A host that keeps its person's things (it manages its person, or is a server device that keeps its person's devices: 0385)
  * joins its person's parts as it starts: they start with the first. Returns how it leaves, as it closes.
  */
-export async function joinPersonParts(host: Host): Promise<() => Promise<void>> {
+export async function joinPersonParts(host: PartsHost): Promise<() => Promise<void>> {
   const folder = personFolderOf(host);
   if (folder === null) return async () => undefined;
   const parts = partsOf(folder);
@@ -305,31 +308,31 @@ export async function joinPersonParts(host: Host): Promise<() => Promise<void>> 
 }
 
 /** A host's person's settings changed (0205: here, or on another computer of theirs): their parts told, each of its own. */
-export function yourSettingsChanged(host: Host): Promise<void> {
+export function yourSettingsChanged(host: PartsHost): Promise<void> {
   const folder = personFolderOf(host);
   return (folder === null ? undefined : people.get(folder)?.settingsChanged()) ?? Promise.resolve();
 }
 
 /** A person part's route, for a host that keeps its person's things; undefined where none answers it. */
-export function personRoute(host: Host, id: string, method: Method, path: string): FoundRoute | undefined {
+export function personRoute(host: PartsHost, id: string, method: Method, path: string): FoundRoute | undefined {
   const folder = personFolderOf(host);
   return folder === null ? undefined : people.get(folder)?.route(id, method, path);
 }
 
 /** A service a person part of a host's person provides (0427 §5), from the first of `from` whose part provides it. */
-export function personServiceOf(host: Host, name: string, from: readonly string[]): object | undefined {
+export function personServiceOf(host: PartsHost, name: string, from: readonly string[]): object | undefined {
   const folder = personFolderOf(host);
   return folder === null ? undefined : people.get(folder)?.service(name, from);
 }
 
 /** What a feature's person part for a host's person contributes to points (0427 §5), where it runs. */
-export function personContributesOf(host: Host, id: string): readonly Contribution[] {
+export function personContributesOf(host: PartsHost, id: string): readonly Contribution[] {
   const folder = personFolderOf(host);
   return (folder === null ? undefined : people.get(folder)?.contributesOf(id)) ?? [];
 }
 
 /** A feature's person part's routes for a host's person, where it runs. */
-export function personRoutesOf(host: Host, id: string): readonly PartRoute[] | undefined {
+export function personRoutesOf(host: PartsHost, id: string): readonly PartRoute[] | undefined {
   const folder = personFolderOf(host);
   return folder === null ? undefined : people.get(folder)?.routes(id);
 }

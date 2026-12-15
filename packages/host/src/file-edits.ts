@@ -7,7 +7,7 @@ import type { PresenceUser } from '@kuraa-writer/session/server';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { present, unportablePath, writeAtomic } from './files.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { fileSeen, leads, type RoomRecord } from './room-records.js';
 
 /** What changing files is given of the host's own: its rooms, their documents, and how a room takes a change. */
@@ -21,7 +21,7 @@ export interface FileEditsPort {
 
 /** Files changed by the app. */
 export class FileEdits {
-  constructor(private readonly host: Pick<Host, 'typeFor' | 'resolvePath' | 'readPathText' | 'flushNow' | 'relPath' | 'peers' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo' | 'placeNew' | 'workspaceIndex'>, private readonly port: FileEditsPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'typeFor' | 'resolvePath' | 'readPathText' | 'flushNow' | 'relPath' | 'peers' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo' | 'placeNew' | 'workspaceIndex'>, private readonly port: FileEditsPort) {}
 
   /**
    * Check that a document can take this title: it has titles, the title is not

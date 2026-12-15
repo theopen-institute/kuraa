@@ -5,14 +5,17 @@ import { hashing } from './crypto.js';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { writePrivate } from './keys.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
+
+/** What the person's kept files are found by (0792 R1: its port). */
+type KeptHost = Pick<HostPorts, 'keys' | 'options'>;
 
 /**
  * The folder a host keeps its person's things in (their pairings, what features keep for them): beside their key where
  * it manages its person; a server device's own where the server device keeps its person's credentials (0385, 0427), apart from the server's own
  * person's and every other server device's; null where it keeps nobody's.
  */
-export function personFolderOf(host: Host): string | null {
+export function personFolderOf(host: KeptHost): string | null {
   if (host.options.managePerson) return dirname(host.keys.file);
   return host.options.deviceCredentials?.folder ?? null;
 }

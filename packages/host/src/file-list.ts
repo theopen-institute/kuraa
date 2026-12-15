@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { documentOfFiles, filesFolderOf, shownTypeFor, type DocumentType } from '@kuraa-writer/kernel';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel/icons';
 import { present, TEMPORARY_NAME, TREE_READ_MOST } from './files.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { conflictsIn } from './merging.js';
 import type { RoomRecord } from './room-records.js';
 
@@ -62,7 +62,7 @@ export interface FileListPort {
 
 /** The workspace's files, as the file list shows them. */
 export class FileList {
-  constructor(private readonly host: Pick<Host, 'dir' | 'git' | 'spaces' | 'shown' | 'features' | 'typeFor' | 'resolvePath' | 'listFiles' | 'treeEntry'>, private readonly port: FileListPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'dir' | 'git' | 'spaces' | 'shown' | 'features' | 'typeFor' | 'resolvePath' | 'listFiles'> & { treeEntry(path: string, branch: string): Promise<TreeEntry | null> }, private readonly port: FileListPort) {}
 
   /**
    * The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it

@@ -18,9 +18,12 @@ import type { Context, Route } from './http.js';
 import { readChecked, send } from './http.js';
 import { body, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
-import type { Host } from './host.js';
+import type { HostPorts } from './host-ports.js';
 import { personFolderOf } from './kept-files.js';
 import type { ShownOutsideLink } from './features.js';
+
+/** What outside links are read from (0792 R1: its port). */
+type LinksHost = Pick<HostPorts, 'features' | 'relPath'>;
 
 export type { OutsideLinkView } from '@kuraa-writer/host-kit';
 export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, UNLINKED, whose, type Linker } from '@kuraa-writer/kernel/linked';
@@ -29,7 +32,7 @@ export { linkedBy } from './linked-documents.js';
 // ---------------------------------------------------------------------------
 // Every kind, together
 
-async function allStatuses(host: Host): Promise<ShownOutsideLink[]> {
+async function allStatuses(host: LinksHost): Promise<ShownOutsideLink[]> {
   const out: ShownOutsideLink[] = [];
   for (const l of host.features.outsideLinks()) out.push(...(await l.statuses()));
   return out;

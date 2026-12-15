@@ -422,6 +422,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.43.15
         version: 6.43.15
+      '@kuraa-writer/core-routes':
+        specifier: workspace:*
+        version: link:../core-routes
       '@kuraa-writer/drawing-check':
         specifier: workspace:*
         version: link:../drawing-check
@@ -825,6 +828,15 @@ importers:
       prosemirror-view:
         specifier: ^1.42.9
         version: 1.42.9
+
+  packages/core-routes:
+    dependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
 
   packages/corkboard:
     dependencies:
@@ -1715,6 +1727,9 @@ importers:
       '@hyperswarm/secret-stream':
         specifier: ^6.9.2
         version: 6.9.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      '@kuraa-writer/core-routes':
+        specifier: workspace:*
+        version: link:../core-routes
       '@kuraa-writer/drawing-check':
         specifier: workspace:*
         version: link:../drawing-check

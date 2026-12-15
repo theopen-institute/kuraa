@@ -141,7 +141,6 @@ export interface RunSessionInfo {
   /** What the live session has run, in order: none without one. */
   steps: RunStep[];
 }
-/** A file in the workspace. A document has a title (null if it has none yet); other files have no `title`. */
 /** How a document imported from another workspace stands against it (0415, step 2), as the hub says. */
 export interface ImportStanding {
   /** The workspace it is from, by the hub's id, and where the document is in it now. */
@@ -156,29 +155,6 @@ export interface ImportStanding {
   mayUpdate: boolean;
 }
 
-export interface TreeFile {
-  path: string;
-  type: string | null;
-  title?: string | null;
-  /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name), where it has one. */
-  icon?: string;
-  /** Conflicts a merge kept in it, to choose between: absent if none. */
-  conflicts?: number;
-  /** Why the app does not open it (a link, a file not in UTF-8): its type is then null. */
-  cannotOpen?: string;
-  /** Who reads it, in words, if not everyone in the workspace (a space's file, 0066). */
-  readers?: string;
-  /** Who may change it, in words, if not anyone (a rule, 0069). */
-  writers?: string;
-  /** A companion (0082): the document it is kept beside, which the file list shows it with. */
-  of?: string;
-  /** Why a file changed on this computer is not committed, so not synced (0373), in words; absent where it is. */
-  notSynced?: string;
-  /** Kept beside a document that is not there (0800): its path. */
-  besideGone?: string;
-  /** The owner's (0687): a file whose readers leave them out, held (0110) but kept from their list; opened from Settings › Workspace. */
-  unlisted?: true;
-}
 /** The workspace's devices, as the host reports them: every member has the same say. */
 export type PeersInfo =
   | { enabled: false; canInvite: boolean }
@@ -288,17 +264,6 @@ export interface FileAccess {
   onlyReading?: string[];
 }
 
-/** A file's fields wherever it keeps them (0766), for Document settings (the host's file-fields.ts). */
-export interface FileFieldsInfo {
-  /** In its header (its format's form shows them), in the file (an Office file's properties), or beside it. */
-  place: 'header' | 'properties' | 'beside';
-  /** Where they are kept, in a phrase for people; null for a header's. */
-  where: string | null;
-  /** The fields, by name; null where they cannot be read. */
-  fields: Record<string, unknown> | null;
-  /** As YAML, to edit; null for none, and for a header's. */
-  text: string | null;
-}
 
 /** A file's or folder's permissions (0069), for its Permissions… dialog. */
 export interface PermissionsInfo {

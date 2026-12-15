@@ -1,5 +1,6 @@
 // The host's HTTP framework (0792 R4), apart from its routes: answers sent, bodies read and checked, the token a request
-// gives and how it is compared, what a request asks for, and the route table's types and lookup. The routes (http.ts,
+// gives and how it is compared, what a request asks for, the route table's types and lookup, and a core route served
+// from its definition (`serve`: @kuraa-writer/core-routes, 0831 R10e). The routes (http.ts,
 // and each family's *-routes.ts) and the hub's (hub-routes.ts) are written with these; this imports none of them.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -7,11 +8,12 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { z } from 'zod';
 import { create as contentDisposition } from 'content-disposition';
-import type { BytesReply } from '@kuraa-writer/feature-kit';
+import type { Bytes, BytesReply, ParamsOf, StandardSchemaV1 } from '@kuraa-writer/feature-kit';
+import { matcherOf, paramNames, type CoreRoute } from '@kuraa-writer/core-routes';
 import { hashing, sameSecret } from './base/crypto.js';
 import { HttpError } from './base/errors.js';
 import { errorBody, errorStatus } from './error-kinds.js';
-import { checked } from './input.js';
+import { checked, query } from './input.js';
 import type { HostPorts } from './host-ports.js';
 import { SLOW_MS } from './base/serial.js';
 
@@ -189,6 +191,74 @@ export interface RouteIn<C extends Asked, G = never> {
 
 /** A route of a host's table, answering through `H`. */
 export type Route<H = HostPorts, G = never> = RouteIn<Context<H>, G>;
+
+/** A core route's handler answered itself (bytes, text, nothing there): nothing more is sent. */
+export const SENT: unique symbol = Symbol('sent');
+
+/** A core route's reply sent with a status other than 200 (201: made; 202: under way; 409, 422: refused, said as the reply). */
+export class WithStatus<T> {
+  constructor(
+    readonly status: number,
+    readonly value: T,
+  ) {}
+}
+
+/** A reply sent with `status`. */
+export function withStatus<T>(status: number, value: T): WithStatus<T> {
+  return new WithStatus(status, value);
+}
+
+type ShapeOf<D, K extends 'query' | 'body' | 'reply'> = D extends { readonly [P in K]?: infer S } ? S : never;
+/** What a core route's query, body or reply is, as its definition says (its wire type); never for bytes. */
+type WireOf<S> = S extends Bytes ? never : S extends StandardSchemaV1 ? StandardSchemaV1.InferInput<S> : never;
+/** A schema of the host's, for what a route is sent: it takes what the definition says is sent, or says what it does not. */
+type Taking<S extends z.ZodType, T> = [T] extends [never] ? { 'the route says it is sent none': never } : [T] extends [z.input<S>] ? unknown : { 'the route says it is sent what this does not take': T };
+
+/** What a core route's handler gives back: its reply, sent (200), or with a status (withStatus); or SENT. */
+export type CoreAnswer<D> = WireOf<ShapeOf<D, 'reply'>> | WithStatus<WireOf<ShapeOf<D, 'reply'>>> | typeof SENT;
+
+/**
+ * What a core route's handler is given (0831 R10e): what every route is, its path's params by name, and its query and
+ * body read and checked (input.ts) by schemas of the host's, each held by the typechecker to take what the route's
+ * definition says the page sends.
+ */
+export interface Served<H, D extends CoreRoute> extends Omit<Context<H>, 'params'> {
+  params: ParamsOf<D['path']>;
+  query<S extends z.ZodType>(schema: S & Taking<S, WireOf<ShapeOf<D, 'query'>>>): z.output<S>;
+  body<S extends z.ZodType>(schema: S & Taking<S, WireOf<ShapeOf<D, 'body'>>>): Promise<z.output<S>>;
+}
+
+/**
+ * A core route served from its definition (0831 R10e): its method and path the definition's (a param matched by the
+ * pattern it says), and its handler's answer sent as the definition's reply. `o`: its gate and the most its body may be.
+ */
+export function serve<H, G, D extends CoreRoute>(def: D, o: { gate?: G; body?: { max: number } }, handle: (c: Served<H, D>) => Promise<CoreAnswer<D>>): RouteIn<Context<H>, G> {
+  const names = paramNames(def.path);
+  return {
+    method: def.method,
+    path: matcherOf(def),
+    ...o,
+    async handle(c) {
+      const params = Object.fromEntries(names.map((n, i) => [n, c.params[i]!])) as ParamsOf<D['path']>;
+      const answer = await handle({ ...c, params, query: (schema) => query(schema, c.q), body: (schema) => readChecked(c.req, schema) });
+      if (answer === SENT) return;
+      if (answer instanceof WithStatus) send(c.res, answer.status, answer.value);
+      else send(c.res, 200, answer);
+    },
+  };
+}
+
+/** `serve`, for a table whose routes answer through H, behind gates G: `const served = servedBy<H, G>()`. */
+export interface ServeFor<H, G> {
+  <D extends CoreRoute>(def: D, handle: (c: Served<H, D>) => Promise<CoreAnswer<D>>): RouteIn<Context<H>, G>;
+  <D extends CoreRoute>(def: D, o: { gate?: G; body?: { max: number } }, handle: (c: Served<H, D>) => Promise<CoreAnswer<D>>): RouteIn<Context<H>, G>;
+}
+
+/** What a table serves its core routes by (serve), its host's type and its gates' said once. */
+export function servedBy<H, G = never>(): ServeFor<H, G> {
+  return (<D extends CoreRoute>(def: D, a: { gate?: G; body?: { max: number } } | ((c: Served<H, D>) => Promise<CoreAnswer<D>>), b?: (c: Served<H, D>) => Promise<CoreAnswer<D>>) =>
+    typeof a === 'function' ? serve<H, G, D>(def, {}, a) : serve<H, G, D>(def, a, b!)) as ServeFor<H, G>;
+}
 
 /** The route for a request, and the groups of its path. */
 export function findRoute<R extends Pick<RouteIn<never, unknown>, 'method' | 'path'>>(method: string, path: string, routes: readonly R[]): { route: R; params: string[] } | null {

@@ -83,6 +83,30 @@ describe('the entries (0376)', () => {
     expect(Object.keys(noting(other, readWorkspaces(two), [held()])!.workspaces!)).toEqual([ID]);
   });
 
+  it('mark a workspace out only once no other computer of yours holds it: one behind and one in no longer write it by turns', () => {
+    const laptopIn = held({ signer: 'aa'.repeat(32) });
+    const phoneOut = held({ key: PHONE, device: 'Phone', signer: 'bb'.repeat(32), inside: false });
+    let text = mergeYouFile('', apply('', noting(key, readWorkspaces(''), [laptopIn], { now: 1000 }), 1000), apply('', noting(key, readWorkspaces(''), [held({ key: PHONE, device: 'Phone' })], { now: 1001 }), 1001)).text;
+    // The phone's copy has you out (behind, or forked), the laptop's in: each notes after the other's write, until neither writes.
+    let writes = 0;
+    for (let at = 2000; at < 2020; at++) {
+      const change = at % 2 ? noting(key, readWorkspaces(text), [laptopIn], { now: at }) : noting(key, readWorkspaces(text), [phoneOut], { now: at });
+      if (change) writes++;
+      text = apply(text, change, at);
+    }
+    expect(writes).toBe(1);
+    // The phone took itself off; the entry stays, offered from the laptop.
+    expect(offered(key, readWorkspaces(text), new Set())).toEqual([{ id: ID, name: 'Thesis', on: ['Laptop'] }]);
+    // The laptop finds you out too, the last of them: marked out, and off it.
+    const out = apply(text, noting(key, readWorkspaces(text), [held({ inside: false })], { now: 3000 }), 3000);
+    expect(readWorkspaces(out)[ID]!.sealed).toBeNull();
+    // A holder not heard from in a fortnight, or a computer your identity removed, does not keep it listed.
+    const two = readWorkspaces(mergeYouFile('', apply('', noting(key, readWorkspaces(''), [laptopIn], { now: 1000 }), 1000), apply('', noting(key, readWorkspaces(''), [held({ key: PHONE, device: 'Phone', signer: 'bb'.repeat(32) })], { now: 1001 }), 1001)).text);
+    expect(noting(key, two, [{ ...laptopIn, inside: false }], { now: 1001 + HOLDER_STALE_MS })!.workspaces).toEqual({ [ID]: null });
+    expect(noting(key, two, [{ ...laptopIn, inside: false }], { now: 2000, cut: new Set(['bb'.repeat(32)]) })!.workspaces).toEqual({ [ID]: null });
+    expect(noting(key, two, [{ ...laptopIn, inside: false }], { now: 2000 })!.workspaces).toEqual({});
+  });
+
   it('say a workspace was deleted (0545): offered nowhere, never listed again by a computer still holding it, which puts it away', () => {
     const two = mergeYouFile('', apply('', noting(key, readWorkspaces(''), [held()]), 1000), apply('', noting(key, readWorkspaces(''), [held({ key: PHONE, device: 'Phone' })]), 1001)).text;
     expect(deletedHeld(key, readWorkspaces(two), [ID])).toEqual([]);

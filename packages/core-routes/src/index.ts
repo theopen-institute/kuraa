@@ -1,0 +1,6 @@
+// The core's routes, each defined once (0831 R10e): what a workspace's host answers (packages/host's http.ts serves
+// them by `serve`) and its page asks (packages/client's hostApi.ts, by `call`), by area. Each area's answers' types are
+// here, the page's and the host's alike.
+export { addressOf, BYTES, coreQuery, coreRoute, matcherOf, paramNames, wire, type CoreRoute, type Wire } from './route.js';
+export * from './files.js';
+export * from './writing.js';

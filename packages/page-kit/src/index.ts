@@ -4,8 +4,9 @@
 // helpers a page part may use (what was dropped from the computer, a file dragged within the page: `kuraa.page.files`). Framework free, as editor modules are
 // (0016). A page part is `definePage`'s (page.ts); this entry gives it all, with what both halves share
 // (@kuraa-writer/feature-kit and its /storage, re-exported). Its own kit since 0434.
-import type { PackageResult, SentComment } from '@kuraa-writer/kernel';
+import type { PackageInfo, PackageResult, RenderFormat, SentComment } from '@kuraa-writer/kernel';
 import type { Theme } from '@kuraa-writer/theme-kit';
+import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { Anchor, Json } from '@kuraa-writer/feature-kit';
 import type { Room } from './rooms.js';
 export * from '@kuraa-writer/feature-kit';
@@ -161,13 +162,18 @@ export type SettingsPlace =
 /** The system's voices and what they say (0254), now the platform contract's (0369). */
 export type { SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService as SystemSpeech, SpokenPassage, SystemVoice } from '@kuraa-writer/platform-kit';
 
-/** The open document's header fields (0094), as YAML has them. */
-export interface DocumentHeader {
-  /** A field's value (a string, a number, a list, …), or undefined where it has none. */
-  get(key: string): unknown;
-  /** Set fields (undefined or null takes one away), as one edit; the rest of the header, its comments among it, as it is. */
-  set(fields: { [key: string]: unknown }): void;
-}
+/**
+ * The open document's header fields (0094), as panels and menus are given them: format-kit's `OpenDocumentHeader`, its
+ * fields alone (its text is a header form's). Each field set as one edit, the rest of the header, its comments among
+ * it, as it is. Not the kernel's `DocumentHeader` (format-kit gives it), which is a type's header, the one object every
+ * reader of a header uses.
+ */
+export type OpenDocumentFields = Pick<OpenDocumentHeader, 'get' | 'set'>;
+/**
+ * The open document's header fields, under the name a type's header has (the kernel's `DocumentHeader`, format-kit's).
+ * @deprecated Since 0792 R7: `OpenDocumentFields`. Kept until page-kit's next planned major (0434 §2).
+ */
+export type DocumentHeader = OpenDocumentFields;
 
 /** A match to open a file at (0089). */
 export interface MatchTarget {
@@ -181,9 +187,10 @@ export interface MatchTarget {
 
 /**
  * A format a document renders to (the host's renders, 0041), by its id: Kuraa's own ('html', 'docx', 'pdf', 'epub'),
- * or one a renderer on the host describes (0196, step 9: `acme.slides`). What each is, `RenderInfo.described` says.
+ * or one a renderer on the host describes (0196, step 9: `acme.slides`). What each is, `RenderInfo.described` says. The
+ * kernel's, the same as run-kit's (0792 R7).
  */
-export type RenderFormat = string;
+export type { RenderFormat };
 
 /** A format as people see it and as its output is named (0196, step 9). */
 export interface RenderFormatInfo {
@@ -708,16 +715,11 @@ export interface CodeSessionStatus {
   packageNews: { engine: string; message: string; at: number } | null;
 }
 
-/** A package as the workspace has it (0014). */
-export interface PackageInfo {
-  name: string;
-  version: string;
-  /** In the workspace's own library, or the environment's. */
-  source: 'workspace' | 'environment';
-}
-
-/** What installing or removing packages came to: the kernel's, the same as run-kit's (`log` always there, and `restart`). */
-export type { PackageResult };
+/**
+ * A package as the workspace has it (0014), and what installing or removing packages came to (`log` always there, and
+ * `restart`): the kernel's, the same as run-kit's.
+ */
+export type { PackageInfo, PackageResult };
 
 /** The tools this computer has or may download (0045). */
 export interface ToolService {

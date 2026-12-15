@@ -6,7 +6,7 @@
 // credentials and downloads are points of their own (`kuraa.host.person`, `.credentials`, `.downloads`, 0434 §5): the
 // host gives each only to a feature whose manifest names it.
 import type { Node } from 'prosemirror-model';
-import type { DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa-writer/kernel';
+import type { DocumentType, ParsedDocument, ResolvedLinks, ShownText, ShownType, SourceMap } from '@kuraa-writer/kernel';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import { RouteError, checked, contributionPoint, isBytes, servicePoint, type Offer, type ServicePoint, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import type { CredentialAccount, CredentialDeclaration } from './credentials.js';
@@ -960,8 +960,8 @@ export interface RenderOf {
   anchors: { [path: string]: string };
 }
 
-/** Links resolved for a render (run-kit's RenderLinks): by address, where each goes (null: its words alone), and the text an autolink reads as. */
-export type ResolvedLinks = { [href: string]: { to: string | null; text: string | null } };
+/** Links resolved for a render (0182): by address, where each goes (null: its words alone), and the text an autolink reads as. The kernel's, the same as run-kit's (0792 R7). */
+export type { ResolvedLinks };
 
 /**
  * What a feature's person part is given (0298, step 1): the base, what the person's formats read, and its points' contributions.

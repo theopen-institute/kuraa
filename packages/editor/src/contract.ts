@@ -28,7 +28,7 @@
 // (the places a view names, the layer over it) is still the client's, so their point is declared beside
 // the editor's, under its own name, until format 4.0's record gives shown views a contract of their own.
 import { contributionPoint, servicePoint } from '@kuraa-writer/feature-kit';
-import type { DocumentHeader, FeatureMenuEntry, FeatureMenuItem, FeatureState } from '@kuraa-writer/page-kit';
+import type { OpenDocumentFields, FeatureMenuEntry, FeatureMenuItem, FeatureState } from '@kuraa-writer/page-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import type { FilePlaces, FileSelection, PageLayer, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import type { FormatCommands } from '@kuraa-writer/prosemirror-kit';
@@ -190,7 +190,7 @@ export interface TitleDocument {
   /** Its live view, while it is ready. */
   view(): EditorView | null;
   /** Its header (0094), while it is ready; changing it is an edit everyone sees, undone as any. */
-  header(): DocumentHeader | null;
+  header(): OpenDocumentFields | null;
   /** Whether the person may not change it here (what they set is not kept): show, do not offer to change. */
   readOnly(): boolean;
   /** Be told when it is edited, or whether it may be changed changes. Returns how to stop. */
@@ -285,7 +285,7 @@ export interface FooterDocument {
   /** Its live view, while it is ready (its words, counted as the menu opens). */
   view(): EditorView | null;
   /** Its header, while it is ready. */
-  header(): DocumentHeader | null;
+  header(): OpenDocumentFields | null;
 }
 
 /**

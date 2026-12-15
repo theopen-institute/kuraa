@@ -349,8 +349,8 @@ interface HighlightStream {
 /**
  * The open document's header (0428 §2), as whatever shows the document makes it from the type's `header.block`: in
  * ProseMirror's editor, each change one deliberate edit of the block's changed characters, so that someone else's edit
- * elsewhere in the header merges with it. Features' document menus are given its fields (feature-kit's
- * `DocumentHeader`); a header form, its fields and its text.
+ * elsewhere in the header merges with it. Features' document menus are given its fields (page-kit's
+ * `OpenDocumentFields`); a header form, its fields and its text.
  */
 interface OpenDocumentHeader {
     /** A field, as the header reads it; undefined where it has none, or its fields cannot be read. */

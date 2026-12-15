@@ -28,7 +28,7 @@ import { HttpError, NotAllowed } from './base/errors.js';
 import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type Route as RouteOf } from './http-core.js';
-import { BACKUPS, FILES, HISTORY, RUNS, type CommitInfo } from '@kuraa-writer/core-routes';
+import { BACKUPS, FILES, HISTORY, RUNS, WORKSPACE, type CommitInfo, type ComponentsInfo, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
 import type { Backups } from '@kuraa-writer/page-kit';
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
@@ -68,8 +68,8 @@ export interface HostServed {
   readonly formatServices: Pick<FormatServices, 'route'>;
   readonly sharedName: string | null;
   readonly syncNotYet: boolean;
-  components(): Promise<object>;
-  describe(rec: RoomRecord): object;
+  components(): Promise<ComponentsInfo>;
+  describe(rec: RoomRecord): RoomInfo;
   ensureName(): Promise<void>;
   rename(raw: unknown, by?: PresenceUser): Promise<string>;
   fork(o?: { reclaims?: boolean; offer?: boolean }): Promise<void>;
@@ -82,7 +82,7 @@ export interface HostServed {
   treeEntries(paths: string[], branch: string): Promise<TreeEntry[]>;
   setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null>;
   notKept(path: string): Promise<{ commit: string; merge: string }[]>;
-  syncNow(): Promise<{ ok: boolean; message: string; head?: string | null; brought?: number; conflicts?: number }>;
+  syncNow(): Promise<Synced>;
   /** Files deleted outside the app, many at once, held for the person (0821), and their answer. */
   heldDeletions(): string[];
   answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]>;
@@ -182,7 +182,7 @@ function requireRunning(host: ServedHost, hint = ''): void {
 }
 
 const workspaceRoutes: Route[] = [
-  route('GET', '/api/workspace', async ({ host, res }) => send(res, 200, {
+  served(WORKSPACE.info, async ({ host }) => ({
     // Its own name, the same on every device (0061), read again in case it was changed outside the app.
     name: (await host.refreshName()) ?? host.name,
     named: host.sharedName !== null,
@@ -196,15 +196,15 @@ const workspaceRoutes: Route[] = [
   })),
 
   // Rename the workspace for everyone (0061): a commit, synced to every device.
-  route('PATCH', '/api/workspace/name', async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ name: opaque, by: opaque }));
-    send(res, 200, { name: await host.rename(b.name, personOf(b.by) ?? undefined) });
+  served(WORKSPACE.rename, async ({ host, body: read }) => {
+    const b = await read(body({ name: opaque, by: opaque }));
+    return { name: await host.rename(b.name, personOf(b.by) ?? undefined) };
   }),
 
   // A copy to send (0701): its files as everyone in it has them (the branch's last commit, what is open committed
   // first) and its settings (.kuraa/) with them, under a folder of its name, as a zip. Not its history, nor a space's
   // files (on refs of their own, never on a branch: spaces.ts), nor who is in it (.git/kuraa).
-  route('GET', '/api/workspace/copy', async ({ host, res }) => {
+  served(WORKSPACE.copy, async ({ host, res }) => {
     await host.serial(() => host.commitAll());
     const head = await host.git.head();
     const tree = head ? await host.git.treeAt(head) : null;
@@ -216,15 +216,16 @@ const workspaceRoutes: Route[] = [
       'content-disposition': contentDisposition(`${name}.zip`),
     });
     res.end(bytes);
+    return SENT;
   }),
 
   // Components: which engines and formats are on. Set by the host's flags; the app only shows them.
-  route('GET', '/api/components', async ({ host, res }) => send(res, 200, await host.components())),
+  served(WORKSPACE.components, async ({ host }) => host.components()),
 
-  route('GET', '/api/rooms', async ({ host, res, q }) => {
+  served(WORKSPACE.room, async ({ host, query }) => {
     // A new document with no file yet (draft=1, 0097): opened empty, its file made when there is first something
     // in it; only where a file could be made by this person (a name that travels, a folder they may change).
-    const asked = query(z.object({ path: given('path'), draft: z.string().optional() }), q);
+    const asked = query(z.object({ path: given('path'), draft: z.string().optional() }));
     const draft = asked.draft === '1';
     if (draft) {
       const path = host.relPath(asked.path);
@@ -232,7 +233,7 @@ const workspaceRoutes: Route[] = [
       if (host.peers && !(await exists(host.resolvePath(path))) && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not make ${path}`);
     }
     const rec = await host.room(asked.path, { draft });
-    send(res, 200, host.describe(rec));
+    return host.describe(rec);
   }),
 
   served(HISTORY.version, async ({ host, body: read }) => {
@@ -250,30 +251,30 @@ const workspaceRoutes: Route[] = [
   }),
 
   // Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821).
-  route('GET', '/api/outside/held', async ({ host, res }) => send(res, 200, { held: host.heldDeletions() })),
-  route('POST', '/api/outside/held', async ({ host, req, res }) => {
-    const { answer } = await readChecked(req, body({ answer: z.enum(['delete', 'restore']) }));
-    send(res, 200, { done: await host.answerHeldDeletions(answer) });
+  served(WORKSPACE.held, async ({ host }) => ({ held: host.heldDeletions() })),
+  served(WORKSPACE.answerHeld, async ({ host, body: read }) => {
+    const { answer } = await read(body({ answer: z.enum(['delete', 'restore']) }));
+    return { done: await host.answerHeldDeletions(answer) };
   }),
 
   // Many files deleted on other devices, put away here (0822): told once, then seen.
-  route('GET', '/api/deleted-elsewhere', async ({ host, res }) => send(res, 200, { notices: host.deletedElsewhere.notices() })),
+  served(WORKSPACE.deletedElsewhere, async ({ host }) => ({ notices: host.deletedElsewhere.notices() })),
   // Put back for everyone, by whoever could have deleted them (0824).
   // This device's history as last checked, and what could not be mended (0826).
-  route('GET', '/api/history-check', async ({ host, res }) => send(res, 200, { checked: await host.historyChecked() })),
-  route('POST', '/api/deleted-elsewhere/put-back', async ({ host, req, res }) => {
-    const { id } = await readChecked(req, body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
-    send(res, 200, { back: await host.putBackDeletedElsewhere(id) });
+  served(WORKSPACE.historyCheck, async ({ host }) => ({ checked: await host.historyChecked() })),
+  served(WORKSPACE.putBack, async ({ host, body: read }) => {
+    const { id } = await read(body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
+    return { back: await host.putBackDeletedElsewhere(id) };
   }),
-  route('POST', '/api/deleted-elsewhere/seen', async ({ host, req, res }) => {
-    const { id } = await readChecked(req, body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
+  served(WORKSPACE.seen, async ({ host, body: read }) => {
+    const { id } = await read(body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
     host.deletedElsewhere.dismiss(id);
-    send(res, 200, { ok: true });
+    return { ok: true };
   }),
 
-  route('POST', '/api/sync', async ({ host, res }) => {
+  served(WORKSPACE.sync, async ({ host }) => {
     const result = await host.syncNow();
-    send(res, result.ok ? 200 : 409, result);
+    return withStatus(result.ok ? 200 : 409, result);
   }),
 ];
 

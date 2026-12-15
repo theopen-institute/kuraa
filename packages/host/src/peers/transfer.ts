@@ -13,7 +13,7 @@ import type { ControlMessage, PeerLink } from './link.js';
 import { dataRefspec } from './data.js';
 import { askVersions, MAX_ASKED, MAX_PROVED_BLOCKS, serveVersions, VERSIONS_SERVICE, VERSIONS_VERSION, type BlocksAsked, type VersionAnswer, type VersionAsked, type VersionsKind } from './pastVersions.js';
 import { blocksOf, type SealedPlace } from './sealedPacks.js';
-import { LARGE_FILE_BYTES, letGoFile, type LetGoItem, type WholeCopies } from '../letGo.js';
+import { LARGE_FILE_BYTES, letGoFile, type LetGoItem, type WholeCopies } from './letGo.js';
 import { existsSync } from 'node:fs';
 
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */

@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 16 records
 - [Sync, history and backups](#sync-history-and-backups): 119 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 126 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 127 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 52 records, 4 replaced
 - [Components and the core](#components-and-the-core): 63 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 47 records
@@ -725,7 +725,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md) |
 | [0746](0746-where-the-policy-begins-the-records-say.md) | Where the policy begins, the records say | done; changed by [0749](0749-a-base-begun-again-chosen-by-its-key.md) |
 | [0747](0747-left-behind-by-the-break-said-and-mended.md) | What the break left behind, said plainly and mended where it can be | done; changed by [0750](0750-your-settings-started-late-in-place.md), [0813](0813-claimed-on-another-device-joined-by-its-link.md) |
-| [0748](0748-pairing-words-found-when-typed.md) | Pairing words found when typed, and where your identity is said once | done |
+| [0748](0748-pairing-words-found-when-typed.md) | Pairing words found when typed, and where your identity is said once | done; changed by [0836](0836-pairing-failures-say-what-was-seen.md) |
 | [0749](0749-a-base-begun-again-chosen-by-its-key.md) | A base begun again chosen by its key, not a clock | done |
 | [0750](0750-your-settings-started-late-in-place.md) | Your settings, waiting since the break, started in place | done |
 | [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) | A new identity made in the place of a lost one, and the ways back laid out by where you stand | done; changed by [0753](0753-recovery-made-simple.md) |
@@ -753,6 +753,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0817](0817-an-x-wing-key-made-taken-whole.md) | An X-Wing key made, taken whole | done |
 | [0828](0828-one-recovery-pushed-or-pulled.md) | One recovery, pushed or pulled | done; changed by [0830](0830-your-servers-carry-your-settings-sealed.md) |
 | [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done |
+| [0836](0836-pairing-failures-say-what-was-seen.md) | Pairing that failed says what it saw of the network | done |
 
 ## Hosts, hubs and servers
 

@@ -5,7 +5,7 @@ area: components
 # 0338 · One way to write a file whole
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0816](0816-files-written-whole-everywhere.md).
+> Changed by [0818](0818-files-written-whole-everywhere.md).
 <!-- /made -->
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 5 note on

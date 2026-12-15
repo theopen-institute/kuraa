@@ -212,7 +212,7 @@ async function syncFolder(dir: string): Promise<void> {
 }
 
 /**
- * A folder put on the disk itself before what it replaces goes (0809, 0816): each file in it synced, and each folder
+ * A folder put on the disk itself before what it replaces goes (0809, 0818): each file in it synced, and each folder
  * (where the system lets one be), its own too; `within: false`, the folder's names alone (a file or folder renamed into
  * it). On Windows a file is synced only where it opens to be written (FlushFileBuffers refuses one opened to read, and
  * git's objects are read-only there): one that does not is left to the disk, never a reason to fail the move.

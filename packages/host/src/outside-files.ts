@@ -25,7 +25,7 @@ export const SYSTEM_FILE = /(^|\/)(\.DS_Store|Thumbs\.db|ehthumbs\.db|desktop\.i
 /** How long, at most, a sweep waits for git to finish an operation run outside the app before it looks again. */
 const PAUSED_RETRY_MS = 5000;
 
-/** How long files gone from a folder emptied by no one's choice wait before they are looked at again (0816). */
+/** How long files gone from a folder emptied by no one's choice wait before they are looked at again (0818). */
 const HELD_GONE_MS = 30_000;
 
 /** Why a new file is not committed where a space keeps one at its path on another branch (0613 H2). */
@@ -83,7 +83,7 @@ export class OutsideFiles {
   private closed = false;
   /** What a turn's moves left to follow once it is done (0800): permissions, folders' orders, components told. */
   private afterTurn: (() => Promise<void>)[] = [];
-  /** Whether files gone are held now (the folder emptied: 0816), said once for as long as they are. */
+  /** Whether files gone are held now (the folder emptied: 0818), said once for as long as they are. */
   private heldGone = false;
 
   constructor(private readonly host: OutsideFilesHost, private readonly port: OutsideFilesPort) {}
@@ -167,7 +167,7 @@ export class OutsideFiles {
       } catch (e) {
         // Gone, or not to be reached (a folder in its path become a link): as git has it. Not where the disk could not
         // say (a disk's error, a network drive dropped, too many files open): looked at again, never taken for deleted
-        // (0816).
+        // (0818).
         const code = (e as NodeJS.ErrnoException).code;
         if (code && code !== 'ENOENT' && code !== 'ENOTDIR') {
           unsettled.push(f.path);
@@ -183,7 +183,7 @@ export class OutsideFiles {
       }
       settled.push({ f, st });
     }
-    // A folder emptied by no one's choice (0816): its disk taken away (a Linux mount point left empty), a sync program
+    // A folder emptied by no one's choice (0818): its disk taken away (a Linux mount point left empty), a sync program
     // clearing it a moment, the folder itself gone. Every file reads as deleted, and a commit of that would delete them
     // on every device. Told by the file every workspace has (0208) gone with the rest: no deletion committed, looked at
     // again until the files are back, or the folder is put away (0700).

@@ -5,7 +5,7 @@ area: sync
 # 0373 · Files changed outside the app are committed, and so synced
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0800](0800-a-move-made-in-the-file-browser.md) and [0816](0816-files-written-whole-everywhere.md).
+> Changed by [0800](0800-a-move-made-in-the-file-browser.md) and [0818](0818-files-written-whole-everywhere.md).
 <!-- /made -->
 
 **Status: built.** Extends [0037](0037-host-safety.md) (outside edits taken into a room) and

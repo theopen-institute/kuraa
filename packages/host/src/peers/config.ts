@@ -262,7 +262,7 @@ export class WorkspaceConfig {
     const file = join(this.stateDir, 'held-back.json');
     if (!keys.length) return void (await rm(file, { force: true }));
     await makeFolderIn(this.stateDir);
-    // Whole or not at all (0816): one cut short reads as none held back, and this device's own would be given them.
+    // Whole or not at all (0818): one cut short reads as none held back, and this device's own would be given them.
     await writeAtomic(file, JSON.stringify(keys), { mode: 0o600 });
   }
 }

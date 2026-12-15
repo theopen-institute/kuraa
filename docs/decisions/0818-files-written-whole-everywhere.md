@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0338, 0373, 0809]
 ---
-# 0816 · Files written whole everywhere, and a folder emptied deletes nothing
+# 0818 · Files written whole everywhere, and a folder emptied deletes nothing
 
 **Status: asked for by the owner (2026-12-15), the fourth and last phase of the fixes 0809, 0814 and 0815 began; built.**
 The review of where Kuraa could lose or damage work (0809) left upkeep for last:

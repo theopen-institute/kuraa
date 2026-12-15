@@ -204,7 +204,7 @@ export async function openCopy(dir: string, id: string, vault: Buffer): Promise<
     await settledAway(into);
     throw e;
   }
-  // What was unpacked put on the disk itself before the sealed copy goes (0816): a stop after, and a disk that wrote late
+  // What was unpacked put on the disk itself before the sealed copy goes (0818): a stop after, and a disk that wrote late
   // would otherwise come back with its files empty, and nothing sealed left to open again.
   await syncTree(into);
   for (const n of SEALED_NAMES) if (existsSync(join(into, n))) await rename(join(into, n), join(dir, n));

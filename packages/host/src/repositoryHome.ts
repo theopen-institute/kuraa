@@ -120,7 +120,7 @@ export async function repositoriesFor(folder: string, home: string): Promise<{ d
 }
 
 /**
- * A folder's pointer to its git folder, written whole or not at all (0816): one cut short by a stop (a file of no length,
+ * A folder's pointer to its git folder, written whole or not at all (0818): one cut short by a stop (a file of no length,
  * as a disk that writes late leaves it) would leave the folder seeming to have no history.
  */
 async function writePointer(folder: string, gitDir: string): Promise<void> {

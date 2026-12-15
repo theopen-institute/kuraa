@@ -83,7 +83,7 @@ describe('files changed outside the app (0373)', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
-  it('commits no deletion where the folder was emptied by no one’s choice, and loses nothing when its files come back (0816)', async () => {
+  it('commits no deletion where the folder was emptied by no one’s choice, and loses nothing when its files come back (0818)', async () => {
     const dir = repo();
     writeFileSync(join(dir, 'chapter.md'), '# One\n');
     git(dir, 'add', '-A');

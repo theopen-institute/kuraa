@@ -1,4 +1,4 @@
-// Markdown read and written back, over documents made at random (0816): what the corpus (format.test.ts) checks of the
+// Markdown read and written back, over documents made at random (0818): what the corpus (format.test.ts) checks of the
 // files it holds, checked of files nobody wrote down. A file opened and saved with no change must come back byte for
 // byte, an edit must change only its own block, and what is written must read back as itself: else a save, or the
 // next one, would change what the writer never touched. The seeds are fixed (KURAA_FUZZ_SEED changes them), so a

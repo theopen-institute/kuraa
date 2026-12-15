@@ -85,7 +85,7 @@ export async function newAccountsRecoveryKey(data: string, file: string): Promis
   const rel = relative(resolve(data), at);
   if (!rel.startsWith('..') && !isAbsolute(rel)) throw new Error('Keep the recovery key outside the data folder, and outside what backs it up');
   await mkdir(dirname(at), { recursive: true, mode: 0o700 });
-  // Whole or not at all (0816): a key cut short would open nothing it sealed.
+  // Whole or not at all (0818): a key cut short would open nothing it sealed.
   await writeAtomic(at, randomBytes(32).toString('hex'), { exclusive: true, mode: 0o600 }).catch((e: NodeJS.ErrnoException) => {
     throw e.code === 'EEXIST' ? new Error(`${at} is there already: it is not written over`) : e;
   });

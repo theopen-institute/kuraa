@@ -1507,13 +1507,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - When letting past versions go stops being experimental (0803's Not decided).
 
-### [0816](0816-files-written-whole-everywhere.md) Files written whole everywhere, and a folder emptied deletes nothing
+### [0818](0818-files-written-whole-everywhere.md) Files written whole everywhere, and a folder emptied deletes nothing
 
-*Later* ([Later](0816-files-written-whole-everywhere.md#later)):
+*Later* ([Later](0818-files-written-whole-everywhere.md#later)):
 
 - Components write their own files (caches, mostly: the reMarkable library's list, Zotero's, read-aloud's passages) with no `writeAtomic` to hand, as the host's is not in their kits.
 
-*Not decided* ([Not decided](0816-files-written-whole-everywhere.md#not-decided)):
+*Not decided* ([Not decided](0818-files-written-whole-everywhere.md#not-decided)):
 
 - Whether files held as gone (step 3) should be said in the app, not only in the log: a person who deleted `.kuraa/format.json` by hand, with documents, would see those deletions wait until the file is back.
 

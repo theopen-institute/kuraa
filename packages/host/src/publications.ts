@@ -58,7 +58,7 @@ export async function publishedPage(host: PublishedHost, workspace: string, pub:
   if (had) return { html: had, version: pub.version, path };
   const made = await render(host, pub, path, text, dir);
   if (!made) return { waiting: 'This page could not be shown. Whoever published it can publish it again.' };
-  // Whole or not at all (0816): a page cut short would be served as it is from then on.
+  // Whole or not at all (0818): a page cut short would be served as it is from then on.
   await writeAtomic(kept, made);
   return { html: made, version: pub.version, path };
 }

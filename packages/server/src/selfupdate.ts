@@ -141,7 +141,7 @@ function writeWhole(file: string, text: string, o: { mode?: number } = {}): void
   const next = `${file}.next`;
   const fd = openSync(next, 'w', o.mode ?? 0o666);
   try {
-    // The mode it is to have before it takes the name: a launcher is never there unable to run (0816).
+    // The mode it is to have before it takes the name: a launcher is never there unable to run (0818).
     if (o.mode !== undefined && process.platform !== 'win32') fchmodSync(fd, o.mode);
     writeSync(fd, text);
     fsyncSync(fd);
@@ -303,7 +303,7 @@ export async function installArchive(root: string, archive: Buffer, version: str
     const have = Number(process.versions.node.split('.')[0]);
     if (needs !== null && have < needs) throw new Error(`kuraa ${version} needs Node ${needs} or later, and this is Node ${process.versions.node}: update Node, then run kuraa install again`);
     const to = join(root, 'versions', version);
-    // On the disk itself before it is named the one to run (0816): a stop after would otherwise start one with files
+    // On the disk itself before it is named the one to run (0818): a stop after would otherwise start one with files
     // a disk wrote late, empty.
     await syncTree(unpacked);
     await rm(to, { recursive: true, force: true });

@@ -19,7 +19,7 @@ import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
 import { BACKUP_TOKENS, featureCredential, onCredentialChanged, onFeatureCredentialChanged, siteSignIn } from './credentialed.js';
-import type { OtherWorkspacesHere } from './other-styles.js';
+import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';

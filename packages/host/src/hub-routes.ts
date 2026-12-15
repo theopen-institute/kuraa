@@ -431,8 +431,8 @@ const yoursRoutes: HubRoute[] = [
   }),
   // One of them copied here (0376); on a server device, by what your other devices answer (0467).
   route('POST', /^\/hub\/api\/yours\/([0-9a-f]{16,128})$/, ['yours', 'add'], async ({ hub, own, res, params }) => {
-    const { added, backup } = await hub.openYours(params[0]!);
-    return send(res, 201, { workspace: own.shown(added), ...(backup ? { backup } : {}) });
+    const { added, backup, waiting } = await hub.openYours(params[0]!);
+    return send(res, 201, { workspace: own.shown(added), ...(backup ? { backup } : {}), ...(waiting ? { waiting } : {}) });
   }),
 ];
 

@@ -208,7 +208,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       let shown = saying;
       const following = watch(() => hub.value?.find((x) => x.workspace === w.id && x.copy)?.copy, (copy) => {
         if (!copy || notice.value !== shown) return;
-        shown = { kind: 'info', text: S.workspaceSwitcher.copyingStep(w.name, copy.from ?? source, copy.step, S.addWorkspace.howFar(copy.copied), backup) };
+        shown = { kind: 'info', text: S.workspaceSwitcher.copyingStep(w.name, copy.from ?? source, copy.step, S.addWorkspace.howFar(copy.copied), backup, copy.servers) };
         notice.value = shown;
       });
       try {
@@ -220,7 +220,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
         } else {
           await ctx.loadHub();
         }
-        notice.value = { kind: 'info', text: S.workspaceSwitcher.copied(added.name, added.backup) };
+        notice.value = { kind: 'info', text: S.workspaceSwitcher.copied(added.name, added.backup, added.waiting) };
       } catch (e) {
         fail(e);
       }

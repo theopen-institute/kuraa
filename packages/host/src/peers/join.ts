@@ -116,6 +116,8 @@ export interface JoinProgress {
   slowNetwork: boolean;
   /** The device copied from, once there is one. */
   from?: string;
+  /** Looked for among its servers (0789), not your computers: their names, until one is copied from. */
+  servers?: string;
   /** Copying: how far, as git says it (`Receiving objects:  45% (450/1000), 12.30 MiB | 1.20 MiB/s`). */
   copied?: string;
 }
@@ -126,6 +128,11 @@ export interface Joined {
   inviter: string;
   /** With `keep`: the node that joined, still connected. */
   node?: PeerNode;
+  /**
+   * Copied from a server that carries the workspace sealed (0757, 0789): nothing of its history yet, which comes from
+   * the sealed packs once a member's device has sealed its key for this one.
+   */
+  sealedWait?: boolean;
 }
 
 export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
@@ -418,6 +425,16 @@ async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, de
 }
 
 /** Whom the copy is for (DeviceFor), as a join's (JoinOptions). */
+/**
+ * A copy from a workspace's servers (0789): `list`, else the devices its records say are its servers; the first to let
+ * this one in copied from. One sealed to its servers (0757) only where `sealedToo` (nothing else to copy it from), its
+ * history then to come from the sealed packs; else, as where there is no server, Unreached at once.
+ */
+export interface ServersToCopyFrom {
+  sealedToo: boolean;
+  list?: { key: string; name: string }[];
+}
+
 export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<DeviceFor, 'keys'> {
   /** The workspace's branches by sealed packs alone (0757, a test's: NodeOptions.branchesSealedOnly). */
   branchesSealedOnly?: boolean;
@@ -436,6 +453,8 @@ export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
    * and these to let this one in is the one copied from.
    */
   also?: { key: string; name: string }[];
+  /** From its servers instead of `from` and `also` (0789). */
+  servers?: ServersToCopyFrom;
   /** What this device is called. */
   name?: string;
   bootstrap?: PeerOptions['bootstrap'];
@@ -498,14 +517,27 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   await node.identity.adopt({ id, secret, forkedFrom });
   if (genesis) await node.identity.setPin(genesis);
   if (o.name) await node.identity.setDeviceName(o.name);
-  // The devices it may be copied from: `from`, then the others (0376), each a remote of its own.
-  const candidates = [o.from, ...(o.also ?? []).filter((d) => d.key !== o.from.key)];
+  // The devices it may be copied from: `from`, then the others (0376), each a remote of its own; or its servers, as its
+  // records name them (0789).
+  let candidates = [o.from, ...(o.also ?? []).filter((d) => d.key !== o.from.key)];
+  if (o.servers) {
+    await node.identity.takeRecords(records);
+    const policy = await node.identity.policy();
+    const servers = o.servers.list ?? [...(await node.identity.devices()).in].filter(([, d]) => policy.isServer(d.person)).map(([key, d]) => ({ key, name: d.name || 'its server' }));
+    const why = !servers.length ? 'No server holds it, as far as its records say' : policy.sealed && !o.servers.sealedToo ? 'Its servers carry it sealed' : null;
+    if (why) {
+      await node.close();
+      throw new Unreached(why);
+    }
+    candidates = servers;
+  }
   for (const d of candidates) await node.identity.addRemote(d.key, d.name);
-  await node.identity.takeRecords(records);
+  if (!o.servers) await node.identity.takeRecords(records);
   // Where the device copied from takes connections: dialled there, whatever the DHT says.
   await mkdir(stateDir, { recursive: true });
   if (o.from.tcp) await writeFile(join(stateDir, 'hints.json'), JSON.stringify({ tcp: { [o.from.key]: o.from.tcp }, relays: [], seen: {} }), { mode: 0o600 });
   const names = candidates.map((d) => d.name).join(' or ');
+  const asking = o.servers ? { servers: names } : {};
   let said = '';
   const tell = (p: JoinProgress) => {
     const now = JSON.stringify(p);
@@ -516,11 +548,11 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   // While waiting to be let in: whether one of them has connected yet (one of them, not another of the workspace's
   // devices, a server say, which it is not copied from: 0782), and what is known of the network.
   const wanted = new Set(candidates.map((d) => d.key));
-  const watch = setInterval(() => tell({ step: [...node.links.keys()].some((k) => wanted.has(k)) ? 'letting-in' : 'looking', slowNetwork: node.slowNetwork }), 500);
+  const watch = setInterval(() => tell({ step: [...node.links.keys()].some((k) => wanted.has(k)) ? 'letting-in' : 'looking', slowNetwork: node.slowNetwork, ...asking }), 500);
   let kept = false;
   let letGo = () => undefined as void;
   try {
-    tell({ step: 'looking', slowNetwork: false });
+    tell({ step: 'looking', slowNetwork: false, ...asking });
     const waiting = new Set(candidates.map((d) => d.key));
     const accepted = new Promise<{ remote: string; name: string }>((resolveAccepted, reject) => {
       const timer = setTimeout(() => reject(new Unreached(`Could not reach ${names} to copy the workspace from`)), o.timeoutMs ?? COPY_MS);
@@ -575,15 +607,17 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     // From a server of a sealed workspace, which holds none of its history in the clear (0757): no branch fetched. The
     // copy starts empty, on its branch, and its node brings the history in from the everyone-space's sealed packs, the
     // server carrying them, once a member's device has sealed its key for this one (spaceKeyring.ts). Only kept.
+    let sealedWait = false;
     if (o.keep && !(await git.commitAt(`refs/remotes/${remote}/${branch}`)) && (await node.identity.policy()).sealed) {
       log(`copied: ${dir} on ${branch}, from ${fromName}, which carries the workspace sealed: its history comes from the sealed packs`);
+      sealedWait = true;
     } else {
       await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
       log(`copied: ${dir} on ${branch}, from ${fromName}`);
     }
     kept = !!o.keep;
     if (kept) node.setMaxFetchBytes(2 * 1024 ** 3);
-    return { dir, branch, inviter: remote, ...(kept ? { node } : {}) };
+    return { dir, branch, inviter: remote, ...(kept ? { node } : {}), ...(sealedWait ? { sealedWait: true } : {}) };
   } finally {
     clearInterval(watch);
     letGo();

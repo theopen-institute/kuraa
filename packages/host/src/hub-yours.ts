@@ -11,11 +11,11 @@ import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
 import { NON_INTERACTIVE } from './git.js';
 import { repositoryAt } from './repositoryAt.js';
-import { copyFromBackup, Unreached } from './peers/join.js';
+import { copyFromBackup, Unreached, type ServersToCopyFrom } from './peers/join.js';
 import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './peers/yoursAsk.js';
 import { backupSignIn } from './shared-credentials.js';
 import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
-import type { DeviceSource, Entry, HubOptions, HubWorkspace, JoinStatus } from './hub.js';
+import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, JoinStatus } from './hub.js';
 import type { KeptHost } from './index.js';
 import type { PeerNode } from './peers/node.js';
 import type { PeerOptions } from './peers/peers.js';
@@ -30,6 +30,11 @@ const YOURS_REACH_MS = 15_000;
  * backup is not kept waiting for them; a moment still, for one that has only just come online.
  */
 const YOURS_UNSEEN_MS = 5_000;
+/**
+ * How long a copy of one of your workspaces waits for one of its servers to answer (0789), where none of your computers
+ * did: a server is on, so it answers within this or is not there to.
+ */
+const SERVERS_REACH_MS = 20_000;
 /** How old a server device's ask for your workspaces may be when a computer of yours answers it (0467): its passkey waited for too. */
 const SERVER_DEVICE_ASK_MS = 5 * 60_000;
 /** A server device no computer of its person's is connected to now (0467). */
@@ -68,10 +73,15 @@ export interface HubYoursPort {
   copyHere(
     workspace: DeviceSource['workspace'],
     name: string,
-    copy: (dir: string, id: string, tell: (p: JoinStatus) => void) => Promise<{ node?: PeerNode | undefined; backup?: string }>,
-  ): Promise<{ added: HubWorkspace; backup: string | null }>;
-  /** A copy from a device of it, its node kept for the host; `reachMs`: how long to wait for one to answer. */
-  copyFromDevices(dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void): Promise<PeerNode | undefined>;
+    copy: (dir: string, id: string, tell: (p: JoinStatus) => void) => Promise<Copied>,
+  ): Promise<CopiedHere>;
+  /**
+   * A copy from a device of it, its node kept for the host; `reachMs`: how long to wait for one to answer. `servers`: from
+   * the workspace's servers instead (0789).
+   */
+  copyFromDevices(
+    dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void, servers?: ServersToCopyFrom,
+  ): Promise<{ node: PeerNode | undefined; sealedWait: boolean }>;
   log(m: string): void;
 }
 
@@ -91,7 +101,12 @@ export class HubYours {
         if (!src || !node) continue;
         const { policy, me } = await node.policy();
         const signer = (await node.signingKeyNow()).publicKey.toString('hex');
-        out.push({ workspace: src.workspace, name: e.name, key: src.from.key, device: src.from.name, signer, inside: !policy.founded || (!!me && !!policy.role(me)) });
+        // Its servers, for a copy where none of your computers answers (0789).
+        const servers = [...(await node.identity.devices()).in].filter(([, d]) => policy.isServer(d.person)).map(([key, d]) => ({ key, name: d.name || 'its server' }));
+        out.push({
+          workspace: src.workspace, name: e.name, key: src.from.key, device: src.from.name, signer, inside: !policy.founded || (!!me && !!policy.role(me)),
+          ...(servers.length ? { servers } : {}), ...(policy.sealed ? { sealed: true } : {}),
+        });
       } catch (err) {
         this.p.log(`[${e.id}] not listed for your other computers: ${(err as Error).message}`);
       }
@@ -225,7 +240,7 @@ export class HubYours {
    * On a server device (0467): one of the workspaces your computers answered with, copied here from those that hold it, as any
    * device of yours copies one (0376); what it is copied by asked of them, confirmed in your browser first.
    */
-  private async serverDeviceOpenYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
+  private async serverDeviceOpenYours(workspace: string): Promise<CopiedHere> {
     this.p.mayAdd();
     await this.p.opened();
     const offer = (await this.serverDeviceOffers()).find((w) => w.id === workspace);
@@ -234,7 +249,7 @@ export class HubYours {
     const answers = await this.askYourComputers('entry', workspace);
     const entry = answers.map((a) => readServerDeviceEntry(a, workspace)).find((e): e is ServerDeviceEntry => !!e);
     if (!entry) throw new HttpError(409, 'None of your other devices said how to copy that workspace: ask them again');
-    return this.p.copyHere(entry.src.workspace, entry.src.name, async (dir, id, tell) => ({ node: await this.p.copyFromDevices(dir, id, entry.src, entry.also, undefined, tell) }));
+    return this.p.copyHere(entry.src.workspace, entry.src.name, async (dir, id, tell) => ({ node: (await this.p.copyFromDevices(dir, id, entry.src, entry.also, undefined, tell)).node }));
   }
 
   /** Asks of server devices answered here lately (0467), by nonce, with when: each answered once. */
@@ -270,10 +285,12 @@ export class HubYours {
 
   /**
    * One of them copied here (0376), from the computers of yours that hold it, the latest to say so first; where none of
-   * them answers within a while (or none holds it), from its personal backup (0445). Where it came from: a backup's
-   * address, or null (a computer of yours).
+   * them answers within a while (or none holds it), from its servers, as its records name them (0789); where none of
+   * those answers either, or it is sealed to them and a backup is there, from its personal backup (0445). Where it came
+   * from: a backup's address, or null (a computer of yours, a server); `waiting` where its history is still to come, as
+   * it is copied sealed from a server (0757).
    */
-  async openYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
+  async openYours(workspace: string): Promise<CopiedHere> {
     if (this.p.o.you?.serverDevice) return this.serverDeviceOpenYours(workspace);
     this.p.mayAdd();
     await this.p.opened();
@@ -281,14 +298,36 @@ export class HubYours {
     if (!found) throw new HttpError(404, 'That workspace is not on another computer of yours or in a backup of yours, or is here already');
     const { entry, devices, backups } = found;
     return this.p.copyHere(entry.workspace, entry.name, async (dir, id, tell) => {
+      const missed: string[] = [];
+      const instead = async (e: unknown, next: string) => {
+        if (this.p.signal.aborted) throw e;
+        missed.push((e as Error).message);
+        this.p.log(`[${id}] ${(e as Error).message}: copied from ${next} instead`);
+        await rm(dir, { recursive: true, force: true, maxRetries: 5 });
+      };
       if (devices) {
         try {
-          // With a backup to fall back on, your computers are waited for a while only.
-          return { node: await this.p.copyFromDevices(dir, id, devices.src, devices.also, backups.length ? (this.p.o.yoursReachMs ?? (devices.connected ? YOURS_REACH_MS : YOURS_UNSEEN_MS)) : undefined, tell) };
+          // With its servers, and maybe a backup, to fall back on (0789), your computers are waited for a while only where
+          // there is a backup or none of them has been seen lately (0782); else the copy's whole wait, as one is on.
+          const short = backups.length || !devices.connected;
+          return { node: (await this.p.copyFromDevices(dir, id, devices.src, devices.also, short ? (this.p.o.yoursReachMs ?? (devices.connected ? YOURS_REACH_MS : YOURS_UNSEEN_MS)) : undefined, tell)).node };
         } catch (e) {
-          if (!(e instanceof Unreached) || !backups.length) throw e;
-          this.p.log(`[${id}] ${e.message}: copied from its backup instead`);
-          await rm(dir, { recursive: true, force: true, maxRetries: 5 });
+          if (!(e instanceof Unreached)) throw e;
+          await instead(e, 'its servers');
+        }
+      }
+      // From its servers (0789), as its entry names them (else as its records do); one sealed to them only where there
+      // is no backup: its history then comes once a member's device seals its key for this one, where a backup's comes
+      // at once.
+      if (!(entry.sealed && backups.length)) {
+        try {
+          const src = devices?.src ?? { workspace: entry.workspace, from: { key: '', name: '' }, name: entry.name };
+          const list = (Array.isArray(entry.servers) ? entry.servers : []).filter((s) => typeof s?.key === 'string' && typeof s.name === 'string');
+          const copied = await this.p.copyFromDevices(dir, id, src, [], this.p.o.serversReachMs ?? SERVERS_REACH_MS, tell, { sealedToo: !backups.length, ...(list.length ? { list } : {}) });
+          return { node: copied.node, ...(copied.sealedWait ? { waiting: true } : {}) };
+        } catch (e) {
+          if (!backups.length) throw missed.length ? new Error(`${missed.join('. ')}. ${(e as Error).message}`) : e;
+          await instead(e, 'its backup');
         }
       }
       const deviceKey = this.p.o.deviceKeyFor ? await this.p.o.deviceKeyFor(entry.workspace.id) : undefined;

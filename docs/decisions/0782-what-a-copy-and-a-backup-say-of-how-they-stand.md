@@ -5,6 +5,10 @@ changes: [0445, 0666]
 ---
 # 0782 · What a copy and a backup say of how they stand
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0789](0789-one-of-your-workspaces-from-its-server.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-14), from a tester's reports; built.** Two reports from the tester's third
 round, both of the app saying more than it knew: a workspace copied here *"from Mateo's Mac"* while that Mac was off,
 the phone's list saying it was connected to it; and a personal backup on GitHub turning the light red on a sync that

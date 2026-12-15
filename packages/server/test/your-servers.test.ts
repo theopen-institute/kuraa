@@ -3,6 +3,7 @@
 // held by it, with nothing typed on it; another is handed to it from People; removed, she leaves it, and it has no
 // owner.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -286,6 +287,71 @@ describe('your servers (0442)', () => {
     expect(gone.status).toBe(200);
     expect(gone.body).toMatchObject({ reached: false, role: 'admin', why: expect.stringMatching(/not reached/) });
   }, 240_000);
+
+  it('copies one of your workspaces from its server where the computer of yours that holds it is off (0789)', async () => {
+    const ada = await (await personKeys()).createPerson('Ada', join(tmp('person'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    const desktop = await computer(ada, 'Desktop');
+    await desktop.you.join(await laptop.you.source());
+    const s = await server();
+    const offer = await pairServer(s.data);
+    expect((await laptop.call('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) })).status).toBe(201);
+
+    // Made on the laptop with the server ticked; held by the server.
+    const made = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant', servers: [s.key] }) });
+    expect(made.status).toBe(201);
+    type Held = { dir: string; git: { fileAt(rev: string, path: string): Promise<Buffer | null> } };
+    const onLaptop = (laptop.h.hub as unknown as { hosts: Map<string, { host: Held }> }).hosts.get(made.body.workspace.id)!.host;
+    await until(async () => (await listServer(s.data)).some((w) => w.name === 'Grant' && w.in), 90_000, 'the server to hold Grant');
+    // Its entry in Ada's list names the server, once the laptop has heard it joined (written again every five minutes,
+    // asked for here).
+    type ForServer = { id: string; holds: boolean };
+    await until(async () => (await laptop.call<{ workspaces: ForServer[] }>(`/hub/api/servers/${s.key}/workspaces`)).body.workspaces.find((w) => w.id === made.body.workspace.id)?.holds === true, 60_000, 'the laptop to hear the server joined');
+    await (laptop.h.hub as unknown as { yours: { note(): Promise<void> } }).yours.note();
+    // Something written in it, committed on the laptop, and so synced with the server.
+    writeFileSync(join(onLaptop.dir, 'chapter.md'), 'Written on the laptop.\n');
+    await until(async () => !!(await onLaptop.git.fileAt('HEAD', 'chapter.md')), 30_000, 'the laptop to commit the chapter');
+    const onServer = (await listServer(s.data)).find((w) => w.name === 'Grant')!.path;
+    const serverHas = () => {
+      try {
+        return execFileSync('git', ['log', '--all', '--name-only', '--format='], { cwd: onServer, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).includes('chapter.md');
+      } catch {
+        return false;
+      }
+    };
+    await until(serverHas, 60_000, 'the server to take the chapter');
+
+    // Offered on the desktop, from the laptop alone: the server is not a computer of hers.
+    type Offered = { id: string; name: string; on: string[] };
+    let offered: Offered[] = [];
+    await until(async () => {
+      const r = await desktop.call<{ workspaces: Offered[] }>('/hub/api/yours');
+      offered = r.status === 200 ? r.body.workspaces : [];
+      return offered.length === 1;
+    }, 60_000, 'the desktop to be offered Grant');
+    expect(offered[0]).toMatchObject({ name: 'Grant' });
+    expect(offered[0]!.on).toHaveLength(1);
+
+    // The laptop off, long enough to be taken for off (0782).
+    await laptop.h.close();
+    running.splice(running.indexOf(laptop.h), 1);
+    await new Promise((r) => setTimeout(r, 61_000));
+
+    // Copied from the server: no backup, the history in it, syncing.
+    const copied = await desktop.call<{ workspace: { id: string; name: string; peers: boolean }; backup?: string; waiting?: boolean }>(`/hub/api/yours/${offered[0]!.id}`, { method: 'POST' });
+    expect(copied.status, JSON.stringify(copied.body)).toBe(201);
+    expect(copied.body).toMatchObject({ workspace: { name: 'Grant', peers: true } });
+    expect(copied.body.backup).toBeUndefined();
+    expect(copied.body.waiting).toBeUndefined();
+    const onDesktop = (desktop.h.hub as unknown as { hosts: Map<string, { host: { dir: string } }> }).hosts.get(copied.body.workspace.id)!.host;
+    await until(() => {
+      try {
+        return readFileSync(join(onDesktop.dir, 'chapter.md'), 'utf8').includes('Written on the laptop.');
+      } catch {
+        return false;
+      }
+    }, 30_000, 'the laptop’s chapter on the desktop');
+  }, 300_000);
 
   it('takes back only its own link where a hand-off fails, not one an admin made meanwhile', async () => {
     const ada = await (await personKeys()).createPerson('Ada', join(tmp('person'), 'person.json'));

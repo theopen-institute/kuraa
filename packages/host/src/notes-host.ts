@@ -204,7 +204,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     if (this.closed) return;
     this.closed = true;
     await this.watcher?.close();
-    await this.serial(() => this.outside.commit(null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
+    await this.serial((turn) => this.outside.commit(turn, null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
     this.outside.close();
     await this.peers?.close();
     this.peers = null;
@@ -218,7 +218,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   async suspend(): Promise<void> {
     this.away = true;
     const suspending = (async () => {
-      await this.serial(() => this.outside.commit(null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
+      await this.serial((turn) => this.outside.commit(turn, null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
       // Back meanwhile: its devices kept.
       if (!this.away || this.closed) return;
       await this.peers?.node.suspend().catch((e: Error) => this.log(`could not let its devices go: ${e.message}`));

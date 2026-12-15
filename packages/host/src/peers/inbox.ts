@@ -11,7 +11,7 @@ import type { Hearing } from './hearing.js';
 import type { Welcomes } from './welcomes.js';
 import type { ServerWord } from './serverWord.js';
 import type { Saying } from './saying.js';
-import type { NodeEvents } from './node.js';
+import type { NodeEvents } from './nodeTypes.js';
 import { MAX_HAVE, MAX_RECORDS } from './gossip.js';
 import { readHeads, readData, type ControlMessage, type PeerLink } from './link.js';
 import { saidByPeer } from './said.js';

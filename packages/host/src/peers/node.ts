@@ -14,11 +14,11 @@ import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
 import { SPACES } from './base/spaceRefs.js';
 import { isHidden } from './packs.js';
-import type { DeviceFor, Person } from './person.js';
+import type { Person } from './person.js';
 import type { SecretPair } from './base/keys.js';
 import type { Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
-import type { Ref, Repository } from '../repository.js';
+import type { Ref } from '../repository.js';
 import { bootstrapNode, useDht } from './dht.js';
 import { weekOf, weeklyKeyPair } from './topics.js';
 import { isRelayKey, useRelay } from './relay.js';
@@ -27,7 +27,6 @@ import type { Member, WorkspaceIdentity } from './config.js';
 import { addressGroup } from './tcp.js';
 import { LocalTransport, type Transport } from './transport.js';
 import { branchTips } from './tips.js';
-import type { MemberRecord } from './records.js';
 import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
 import { HintsStore, type Hints } from './hints.js';
@@ -44,7 +43,7 @@ import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
 import { SAVING_BATTERY } from './base/paces.js';
-import { BEFORE_LET_IN, CONTROL, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, type ControlMessage, type DataFrame } from './link.js';
+import { BEFORE_LET_IN, CONTROL, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, type ControlMessage } from './link.js';
 import Protomux from 'protomux';
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
@@ -63,108 +62,8 @@ import { stepTimer, type StepTimer } from '../slowSteps.js';
 import { letGoListFor, onPastVersionsChanged, pastVersionsFetched, PastVersionsKeeping, setVersionSource } from './letGo.js';
 import type { SigningKey } from '../signer.js';
 
-export interface NodeOptions extends DeviceFor {
-  /** The repository's working tree. */
-  dir: string;
-  git: Repository;
-  /** .git/kuraa */
-  stateDir: string;
-  /** DHT bootstrap nodes: a private network, or tests. Default: Hyperswarm's public ones. */
-  bootstrap?: unknown[];
-  /** The most one fetch from a device may bring, in bytes. Default 2 GiB. */
-  maxFetchBytes?: number;
-  /** How many connections the swarm keeps (Hyperswarm's maxPeers; 64 by default): more for a server (0112). */
-  maxPeers?: number;
-  /** What this device is called, as its person named it (0332): taken as the node starts, where it differs. */
-  deviceName?: string;
-  /** The branch a joining device should start on. */
-  branch(): Promise<string>;
-  log(m: string): void;
-  /** The host's turn for changing the repository (its commits, the work it brings in), where it has one (0804). */
-  serial?<T>(fn: () => Promise<T>): Promise<T>;
-  /** Joining: the invite link to present to the workspace's devices. */
-  ticket?: string;
-  /** Joining: any device the link's maker vouches for lets this one in. */
-  joining?: boolean;
-  /**
-   * Copying a workspace of yours from another device (copyFromDevice, 0376): no base opened or made (0504) until it
-   * goes on as its host's (becomeMember), by when it holds the workspace's records, the `base` record among them. An
-   * owner's device copying one otherwise made a base of its own before that record came.
-   */
-  copying?: boolean;
-  /**
-   * Joining by a link that does not carry the workspace's secret (0050): the
-   * workspace, the topic to look its members up by, and the devices to dial
-   * (the link's maker, and those it came in through). The secret comes with the
-   * welcome.
-   */
-  joinAs?: { id: string; forkedFrom: string | null; topic: string; dial: string[]; /** `key@host:port`: servers taking TCP connections (the link's hints). */ tcp?: string[] };
-  /** How this device merges, told to the others (merging.ts, mergeSignature). */
-  merges?: string;
-  /**
-   * Whether it edits live with others (Peers given rooms): false, its hello says room protocol 0, so that no device
-   * sends it a room's changes (the notes host's, 0601). Not said: it does.
-   */
-  rooms?: boolean;
-  /**
-   * Spaces between readers' devices by their sealed packs alone (0073 step 3b): plain git fetches a device's branches,
-   * not its spaces. Tried by the tests while plain git still carries them too; the way once carriers keep the packs.
-   */
-  spacesSealedOnly?: boolean;
-  /**
-   * The workspace's branches by the everyone-space's sealed packs alone (0757), as `spacesSealedOnly` has spaces: plain
-   * git fetches none. A test's, to see a copy take its history from the packs a server carries.
-   */
-  branchesSealedOnly?: boolean;
-  /**
-   * A workspace made here founded unsealed, as before 0778, and never sealed by the carry (carries/workspace-sealed):
-   * your settings' store's (whether it is sealed is not decided, 0778), and a test's, trying what an unsealed workspace
-   * still does until the unsealed way goes (0073, *Decided* 15).
-   */
-  unsealed?: boolean;
-  /**
-   * Whether this device keeps the current content alone, not the full history (0073, step 6): it carries nothing for
-   * others in a sealed workspace, and lets go of past versions of large files (0756). Default: as the device's setting
-   * says (Settings › Host, `pastVersions`; unset, the full history, on every device: 0756).
-   */
-  currentContent?: boolean;
-  /** Whether it keeps components' device data (Peers given data): false, it reads and announces none (0601). Not said: it does. */
-  data?: boolean;
-  /** How long a device is dialled for, when there is reason to (dial), in ms. Default a minute. */
-  dialMs?: number;
-  /** When to look the workspace up again while a member is missing, in ms after it went (lookAgain). */
-  lookupsMs?: number[];
-  /** Whether the device saves its battery (0389): looked up again less often (SAVING_BATTERY), unless `lookupsMs` says. */
-  savingBattery?: () => boolean;
-  /** Where this device can be woken (0400) as these peers start: said again by `sayWake` as it changes. */
-  wake?: () => WakeAddress | null;
-  /** Relays run by someone (relay.ts, `kuraa relay`), by key: gone through when no member offers one. */
-  relays?: string[];
-  /** Offer the workspace's other members a relay (relay.ts) when this network allows. Default: yes. */
-  offerRelay?: boolean;
-  /** Find devices on the local network too (lan.ts). Default: yes. */
-  lan?: boolean;
-  /**
-   * A server's: take connections over TCP on this port (tcp.ts), for devices on
-   * networks that block the DHT's UDP. With `publicAddress`, said to the members.
-   */
-  peerPort?: number;
-  /** Where others reach this device over TCP (`host:port`, or `host`, with peerPort): told to the members, and put in invite links. */
-  publicAddress?: string;
-  /** Run this computer's DHT node on this port (dht.ts): with publicAddress, the members can start from it (a server). */
-  dhtPort?: number;
-  /** false: never serve the public DHT (a node with a public address does after a while, by default). */
-  serveDht?: boolean;
-  /** A server's web side (0170: `https://<domain>`), where its pages published are (0268): said to the members. */
-  webOrigin?: string;
-  /** Tests: whether this device can reach a device directly (DHT, local network, TCP); default: every one. Tunnels are not direct. */
-  direct?: (key: string) => boolean;
-  /** How long a device another one reaches is dialled before going through that one instead (tunnels). Default 20 s. */
-  tunnelAfterMs?: number;
-}
-
-/** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'currentContent'> & DeviceFor;
+import type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
+export type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -184,46 +83,6 @@ const MAX_UNACCEPTED = 64;
 const LET_GO_MS = 1000;
 /** How long a copy waits for the records of the device it came from before it may make a base (mayMakeBase). */
 const RECORDS_AWAITED_MS = 60_000;
-
-export interface NodeEvents {
-  /** A device's hello was accepted: it can be fetched from, and talked to. */
-  accepted?(link: PeerLink): void;
-  /** A device held back (0670) shown in still: what was not sent it meanwhile (the rooms open here) is sent now. */
-  heldIn?(link: PeerLink): void;
-  closed?(link: PeerLink): void;
-  /** A device says its branches changed. */
-  refs?(link: PeerLink): void;
-  /** A message about rooms. */
-  room?(link: PeerLink, m: Extract<ControlMessage, { type: 'room' }>): void;
-  /** Work asked of this device, its answer, or a stop (0368, work.ts). */
-  work?(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void;
-  /** A server device's ask for its person's workspaces, or its answer (0467, yoursAsk.ts). */
-  yours?(link: PeerLink, m: Extract<ControlMessage, { type: 'yours' | 'yours-answer' }>): void;
-  /** A device of this workspace said what it offers to do (0368), in a hello. */
-  offers?(link: PeerLink): void;
-  /** Work whose result is a file, asked over a stream (0368: a render). */
-  workStream?(link: PeerLink, ask: Record<string, unknown>, stream: Duplex): void;
-  /** A component's device data as it happens on the device (deviceData.ts, 0319). */
-  data?(link: PeerLink, shelf: string, frame: DataFrame): void;
-  /** The answer of the device that let this one in, when joining; `fromServer`: a server's (0099), its copy to be checked. */
-  welcome?(link: PeerLink, m: Extract<ControlMessage, { type: 'welcome' }>, fromServer?: boolean): void;
-  /** The members changed (a device paired or removed). */
-  members?(): void;
-  /** A key revoked as lost or stolen (0454), the record taken from another device. */
-  lost?(r: MemberRecord): void;
-  /** A device turned this one away, saying why. */
-  refused?(link: PeerLink, reason: string): void;
-  /** Joining, this device is out of the workspace even with its own join counted: why (0099). */
-  out?(why: string): void;
-  /** A device does not hold these policy operations, asked for as its commits name them (gate.ts). */
-  unheld?(link: PeerLink, ids: string[]): void;
-  /** What is only shown of a device changed (0622): a server's health, or which devices one reaches (0121). */
-  shown?(link: PeerLink): void;
-  /** A pack from a device's sealed pack log was taken in, moving its refs of a space (0073 step 3b). */
-  sealed?(by: string, space: string): void;
-  /** This device is a server of a sealed workspace: it reads no space, and lets go of those it held (0073, step 4). */
-  carrying?(): void;
-}
 
 export class PeerNode {
   readonly identity: Identity;

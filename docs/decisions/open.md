@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-276 not decided and 391 left for later, in 305 records.
+276 not decided and 393 left for later, in 306 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 85
+- [Sync, history and backups](#sync-history-and-backups): 87
 - [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1487,6 +1487,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0822-deletions-from-other-devices-put-away.md#later)):
 
 - A button beside the bar, Put them back for everyone: a commit that undoes another person's deletion, for whoever may change those files (the write rules decide), and a word in it that says it is an undo.
+
+### [0826](0826-history-checked-and-mended.md) This device's history checked, and mended from whole copies
+
+*Later* ([Later](0826-history-checked-and-mended.md#later)):
+
+- A commit or tree damaged here, mended too: fetched from a device by a pack that leaves out nothing this device says it has (not how a fetch is asked now, which counts on what is here being whole).
+- A pack damaged where other objects are stored against the damaged one (deltas): taking it out reads them, and fails.
 
 ## Identity, keys and permissions
 

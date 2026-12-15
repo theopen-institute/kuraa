@@ -5,11 +5,10 @@
 // its manifest names their points (0434 §5), the network as its manifest says (0417 §9), notices only where it may
 // (0391), and the device's budget and memory (0389, 0401), clocks and queues.
 import { contributionsAsNewest, contributionsTo, givenAs, serviceMajorProblem, serviceName, versionParts, type Budget, type Notice, type PointVersion, type ServicePoint } from '@kuraa-writer/feature-kit';
-import type { BaseContext, Contribution, Extending, GivenCredential, HostFeature, MemoryLevel, PersonContext } from '@kuraa-writer/host-kit';
+import type { BaseContext, Contribution, Download, Extending, GivenCredential, GivenDownload, HostFeature, MemoryLevel, PersonContext } from '@kuraa-writer/host-kit';
 import { NotAllowed } from './errors.js';
 import type { HostFeatures } from './features.js';
 import { checkedFetch } from './network.js';
-import { givenDownload } from './downloads.js';
 import type { PartScheduler } from './scheduler.js';
 
 /** The points that left `kuraa.host` at 6.0 (0434 §5), each given only to a feature whose manifest names it. */
@@ -46,6 +45,8 @@ export interface ComponentPort {
   credential(feature: string, name: string): Promise<GivenCredential | null>;
   /** Told when one of a feature's credentials changes here. Returns how to stop. */
   onCredentialsChange(feature: string, fn: () => void): () => void;
+  /** One of a feature's downloads as its part has it (downloads.ts, givenDownload): as it stands on the device. */
+  download(f: { id: string; downloads?: Download[] }, id: string): GivenDownload;
 }
 
 /** What a part has of its own: its clocks and queues, and what is stopped as it closes. */
@@ -99,7 +100,7 @@ export function componentBase(f: HostFeature, port: ComponentPort, own: PartOwn)
     // Its downloads and credentials, where its manifest names their points (0434 §5).
     download: (id) => {
       features.refuseUnnamed(f.id, KURAA_HOST_DOWNLOADS, `asks for its download "${id}"`);
-      return givenDownload(f, id, (m) => port.log(m));
+      return port.download(f, id);
     },
     // Its credentials (0417's credentials step), the person's, kept where this host keeps them; told as they change.
     credential: async (name) => {

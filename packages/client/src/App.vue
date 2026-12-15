@@ -1289,7 +1289,7 @@ const type = computed(() => typeAt(path.value));
 /** The file Settings › Document is of: the open document, or a file shown as it is (0766: its fields, its permissions). */
 const settingsPath = computed(() => (path.value && !viewing.value && !drafts.value.has(path.value) && (type.value || shownAt(path.value)) ? path.value : null));
 // The open document's own note beside the app's, one shown at a time; the document's going with it (notices.ts).
-const { shownNotice, dismissNotice } = useDocumentNotices({ notice, status: () => status.value, path: () => path.value });
+const { shownNotice, dismissNotice } = useDocumentNotices({ status: () => status.value });
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
 const openSync = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
 /** The same, as panels are given it: read in them, as it changes at each keystroke (0831 R5). */

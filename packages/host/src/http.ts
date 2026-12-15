@@ -25,7 +25,7 @@ import { body, checked, given, opaque, passOver, personOf, query } from './input
 import { readFileFields, writeFileFields } from './file-fields.js';
 import { MERGE_AUTHOR } from './merging.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { secretsAnew, settingsKeyAnew } from './person-acts.js';
+import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, tokenOf, type Route as RouteOf } from './http-core.js';
 import { StaticFiles } from './static-files.js';
@@ -94,8 +94,8 @@ export interface HostServed {
 
 /** The host as its routes have it: its ports, what acts for its person (PersonHere), and what they alone reach. */
 type ServedHost = HostPorts & PersonHere & HostServed;
-/** A route of the host's own, answering through ServedHost unless it says otherwise. */
-type Route<H = ServedHost> = RouteOf<H>;
+/** A route of the host's own, answering through ServedHost unless it says otherwise; your identity's behind their gate. */
+type Route<H = ServedHost> = RouteOf<H, PersonGate>;
 
 /**
  * What this host runs, for the page: as the runner describes it, and where code cannot run here (off, or where it runs
@@ -1151,7 +1151,7 @@ export function createRequestHandler(host: ServedHost) {
       return true;
     }
     // A request a second or more in the answering: said, as the queue says what held it (serial.ts).
-    return dispatch(ROUTES, { host, req, res, url, q: url.searchParams }, { log, none: `No route: ${req.method} ${path}`, slow: true });
+    return dispatch(ROUTES, { host, req, res, url, q: url.searchParams }, { log, check: personGate, none: `No route: ${req.method} ${path}`, slow: true });
   }
 }
 

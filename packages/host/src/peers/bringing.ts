@@ -624,12 +624,21 @@ export class Bringing {
     const access = devices.map((d) => ({ d, a: this.node.spaceAccess(d, space) }));
     const device = (access.find((x) => x.a === 'read') ?? access.find((x) => x.a === 'unknown') ?? access[0]!).d;
     const mine = this.node.spaceAccess(this.node.myKey, space);
-    const theirs = this.node.spaceAccess(device, space);
+    let theirs = this.node.spaceAccess(device, space);
+    let out = false;
+    // Its key cut since (revoked, or left behind in a recovery) while its person still reads the space (0821, as the
+    // packs were taken: SealedPacks.signerReads): what it wrote while theirs brought in, each commit judged by its cut
+    // (cuts.ts), so that a recovery that let go of every device that wrote it finds their work.
+    if (theirs === 'no') {
+      const once = (await this.node.identity.sealing()).onceOfKey.get(by);
+      if (once && (await this.node.identity.policy()).audienceReaders(space).has(once)) [theirs, out] = ['read', true];
+    }
     if (mine === 'unknown' || theirs === 'unknown') return true;
     if (mine === 'no' || theirs === 'no') return false;
     const link = [...this.node.links.values()].find((l) => l.key === device && l.accepted && !l.closed && l.hello?.workspace === this.node.ws.id) ?? null;
     const from: From = { key: device, name: `${link?.remote ?? `${device.slice(0, 8)}…`}’s sealed packs`, link };
-    const forwardOnly = this.takesMergesOf(device);
+    // Its device out, it merges nothing more: never waited for to merge this one's work (0821).
+    const forwardOnly = !out && this.takesMergesOf(device);
     let retry = false;
     const prefix = `${SEALED_SPACES}${by}/${space}/heads/`;
     // The workspace's own history, sealed as a space (0757): its packs brought into the workspace's branches, as a
@@ -717,6 +726,8 @@ export class Bringing {
         return true;
       }
       this.waitingForPolicy.delete(`${from}/${branch}`);
+      // A copy waiting for its history (0821): some of it come.
+      this.node.historyBrought();
       if (branch === current && outcome.kind !== 'same') {
         this.lastBrought = Date.now();
         this.host.log(`peers: brought in ${branch} from ${from}${describeOutcome(outcome)}`);

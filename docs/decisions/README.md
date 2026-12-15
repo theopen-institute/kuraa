@@ -53,7 +53,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Components and the core](#components-and-the-core): 62 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 46 records
 - [How Kuraa is made](#how-kuraa-is-made): 50 records
-- [Open](#open): 44 records proposed, decided or in progress
+- [Open](#open): 43 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -628,7 +628,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0068](0068-people-and-their-computers.md) | People, with their computers; one's own removed by oneself | done; changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0111](0111-people-first.md) |
 | [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done |
 | [0070](0070-an-owner.md) | An owner, above the admins | done |
-| [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md) |
+| [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md), [0821](0821-your-servers-carry-your-settings-sealed.md) |
 | [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them | done; changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0710](0710-work-on-your-server-runs-to-its-end.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0757](0757-the-workspaces-own-history-sealed.md), [0769](0769-packs-that-leave-past-versions-out.md), [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0778](0778-every-workspace-sealed-without-asking.md), [0820](0820-carrying-apart-from-past-versions.md) |
 | [0078](0078-restrictive-wins.md) | Restrictive wins, clashes shown, workspaces from before founded again, and four features gone | done; changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md) |
 | [0110](0110-the-owner-reads-everything.md) | The owner, and the workspace's servers, read everything | done; changed by [0687](0687-new-private-file.md), [0776](0776-only-you-to-read-and-no-default-row.md) |
@@ -742,7 +742,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0813](0813-claimed-on-another-device-joined-by-its-link.md) | Claimed on another device, joined by its link | done |
 | [0817](0817-an-x-wing-key-made-taken-whole.md) | An X-Wing key made, taken whole | done |
 | [0819](0819-one-recovery-pushed-or-pulled.md) | One recovery, pushed or pulled | done; changed by [0821](0821-your-servers-carry-your-settings-sealed.md) |
-| [0821](0821-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | in progress |
+| [0821](0821-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done |
 
 ## Hosts, hubs and servers
 
@@ -1051,4 +1051,3 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0809](0809-edits-kept-on-the-disk-as-they-come.md) | Edits kept on the disk as they come | in progress; changed by [0814](0814-narrower-losses-closed.md), [0818](0818-files-written-whole-everywhere.md) |
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |
-| [0821](0821-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | in progress |

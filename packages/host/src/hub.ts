@@ -528,7 +528,7 @@ export class Hub implements HubServed {
         // pnpm dev's (0582): only read, as the desktop app keeps it.
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
         // What it writes signed by this computer, and taken only where a key of yours said it (0661, 0673).
-        said: { signing: () => this.keys.signingKey(), mine: () => this.person.yourKeysNow(), cut: () => this.person.yourKeysCut(), person: this.personFile },
+        said: { signing: () => this.keys.signingKey(), mine: () => this.person.yourKeysNow(), cut: () => this.person.yourKeysCut(), leftBehind: () => this.person.leftBehindHere(), person: this.personFile },
         // Every page of every workspace told at once, for it to ask again (0204's feed).
         changed: () => {
           for (const h of this.hosts.values()) {

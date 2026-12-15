@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-283 not decided and 392 left for later, in 310 records.
+282 not decided and 392 left for later, in 310 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 91
-- [Identity, keys and permissions](#identity-keys-and-permissions): 59
+- [Identity, keys and permissions](#identity-keys-and-permissions): 58
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -1756,7 +1756,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0821-your-servers-carry-your-settings-sealed.md#not-decided)):
 
-- Whether a reader takes a pack log made by a key a recovery cut, as far as a carrier holds it (as 0806 step 5 does for key records), should step 4's cause be that: what a lost device wrote while it was yours, and…
 - Whether a server's list shows a settings' store as whose settings it is, rather than as a workspace of no name.
 - A server unpaired keeps carrying your settings, sealed, until you take it out of the store (no way in the app yet).
 

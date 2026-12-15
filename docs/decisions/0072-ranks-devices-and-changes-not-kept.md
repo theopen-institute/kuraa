@@ -6,7 +6,7 @@ changes: [0066, 0068, 0071]
 # 0072 · Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md) and [0670](0670-the-removals-gaps.md).
+> Changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md) and [0821](0821-your-servers-carry-your-settings-sealed.md).
 <!-- /made -->
 
 *Since [0078](0078-restrictive-wins.md):* changes made at the same time are no longer settled by rank: the one that gives less counts, whoever made it, and each clash is shown; with an owner always an admin, the rule keeping an admin (and its disputes) is gone.

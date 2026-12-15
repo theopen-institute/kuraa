@@ -306,7 +306,9 @@ ends on a key made on that device, never the recovery key you typed, and a new r
 recovery key** does it from the key alone: pasted, it asks your servers, which wait for it at a meeting point made from
 it (or the one whose address you give), shows your identity, your servers, your workspaces there and the keys to keep,
 and **Recover** recovers it there; your settings and your workspaces then come as on any computer of yours, copied from
-those servers, your sealed spaces opened with the key ([0806](../decisions/0806-the-recovery-key-opens-and-finds.md)).
+those servers, your sealed spaces opened with the key ([0806](../decisions/0806-the-recovery-key-opens-and-finds.md)),
+with what your lost devices wrote in them while they were yours, as far as the servers hold it
+([0821](../decisions/0821-your-servers-carry-your-settings-sealed.md)).
 With no server of yours, an invite link to one of your workspaces from someone in it does the same in *Where to look*:
 every device in a workspace waits for each person in it at a meeting place made from the workspace's ID and that
 person's recovery key (so a link alone finds no one), and answers the recovery key's holder with their identity and the workspaces there they are in, so you come back as yourself, still in them, with no one

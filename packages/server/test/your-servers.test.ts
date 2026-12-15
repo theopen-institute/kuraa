@@ -56,7 +56,8 @@ async function computer(ada: Person, name: string, o: { sealed?: boolean; person
   const h: RunningHub = await startHub({
     defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name,
     hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 } },
-    peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, signing: crypto.keyPair(), computer: name, ...(o.sealed ? {} : { unsealed: true }) },
+    // With a person file of its own, its device key the one it signs your settings with, as the app's is; else one of its own.
+    peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, ...(o.personFile ? {} : { signing: crypto.keyPair() }), computer: name, ...(o.sealed ? {} : { unsealed: true }) },
     ...(o.personFile ? { personFile: o.personFile } : {}),
     log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
   });
@@ -184,6 +185,8 @@ describe('your servers (0442)', () => {
     const s = await serverWithWeb();
     const offer = await pairServer(s.data);
     expect((await laptop.call('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) })).status).toBe(201);
+    // The pairing's wait for it settled, so nothing asks the server once it is closed.
+    expect(await offer.until).toBe('paired');
 
     // Made one of her devices, from Your servers: a one-time link to its page.
     const made = await laptop.call<{ link: string; expires: number }>(`/hub/api/servers/${s.key}/device`, { method: 'POST' });
@@ -235,6 +238,7 @@ describe('your servers (0442)', () => {
     const offer = await pairServer(s.data);
     const paired = await laptop.call<{ server: WithRole }>('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) });
     expect(paired.status).toBe(201);
+    expect(await offer.until).toBe('paired');
     expect(paired.body.server).toMatchObject({ key: s.key, role: 'owner', newWorkspaces: true });
     const people = await laptop.call<People>(`/hub/api/servers/${s.key}/people`);
     expect(people.body).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner', me: ada.id });
@@ -298,6 +302,7 @@ describe('your servers (0442)', () => {
     const s = await server();
     const offer = await pairServer(s.data);
     expect((await laptop.call('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) })).status).toBe(201);
+    expect(await offer.until).toBe('paired');
 
     // Made on the laptop with the server ticked; held by the server.
     const made = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant', servers: [s.key] }) });
@@ -392,6 +397,7 @@ describe('your servers (0442)', () => {
     // Paired: her settings handed to it at once, carried as its server.
     const offer = await pairServer(s.data);
     expect((await laptop.call('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) })).status).toBe(201);
+    expect(await offer.until).toBe('paired');
     await until(async () => (await storeOf(laptop.you).people()).servers.some((x) => x.key === s.key), 60_000, 'the server carrying Ada’s settings');
     // Kept there as hers once joined.
     const keptNow = () => {
@@ -456,7 +462,8 @@ describe('your servers (0442)', () => {
         return false;
       }
     }, 60_000, 'Ada’s settings’ store copied from the server');
-    // Not yet (0821, step 4): what is in it opened here with her recovery key, every device that wrote it cut by the
-    // recovery. Once built: `(await call('/hub/api/you')).body.settings?.color` is '#a83279'.
+    // What is in it opened here with her recovery key (0821, step 4), the laptop that wrote it cut by the recovery: taken
+    // from the server as far as it carried it, what the laptop wrote while it was hers.
+    await until(async () => (await call<{ settings?: { color?: string } }>('/hub/api/you')).body.settings?.color === '#a83279', 90_000, 'Ada’s settings back on the new computer');
   }, 240_000);
 });

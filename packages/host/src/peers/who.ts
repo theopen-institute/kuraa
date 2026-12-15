@@ -196,9 +196,9 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
 
 /**
  * Signing keys whose word no longer counts (Identity.cutKeys): dropped by the policy, revoked by their person, or no
- * longer theirs since their identity was recovered and then revoked, each its cut (0712, 4.2: cuts.ts): whose it was,
- * and the commits that still count as theirs (every cutoff said of them, together); for judging commits (gate.ts). A key
- * dropped that was no one's is not among them: a server's is judged as a server's. Pure, for the same records.
+ * longer theirs since their identity was recovered, each its cut (0712, 4.2: cuts.ts): whose it was, and the commits
+ * that still count as theirs (every cutoff said of them, together; none said yet, all); for judging commits (gate.ts). A
+ * key dropped that was no one's is not among them: a server's is judged as a server's. Pure, for the same records.
  */
 export function cutKeysOf(list: MemberRecord[], ids: Map<string, IdentityState>, w: Who, policy: Policy): Map<string, Cut> {
   const out = new Map<string, Cut>();
@@ -224,6 +224,12 @@ export function cutKeysOf(list: MemberRecord[], ids: Map<string, IdentityState>,
     const had = out.get(key);
     out.set(key, { person: rs[0]!.person!, commits: together(had?.commits, ...rs.map((r) => r.heads)), ops: w.cut.get(key)?.ops ?? null, why: had?.why ?? 'revoked' });
   }
+  // Left behind when its identity was recovered, and not revoked yet (0821): its person's past word, all of it, until a
+  // device of theirs says a cutoff (self.ts, droppedKeys). Not among them before, its commits were no one's meanwhile,
+  // refused: a recovery on a computer with nothing of yours, whose history came from a carrier, lost what the devices it
+  // let go of wrote. Its device is out meanwhile (devicesFrom): what it wrote comes only by
+  // others, a carrier's copy of its packs or a member's history.
+  for (const [key, c] of w.cut) if (!out.has(key)) out.set(key, c);
   return out;
 }
 

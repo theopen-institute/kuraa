@@ -13,6 +13,8 @@ import { createPerson, readPerson, recoveryLine } from '../src/peers/person.js';
 import { backupNamed } from '../src/peers/backupKey.js';
 import { listenAtMeeting, meetKeyPair, type MeetingPoint, type MetWorkspace } from '../src/peers/meeting.js';
 import { joinWorkspace, startHost, startHub, type RunningHost, type RunningHub } from './kuraa-host.js';
+import { carriable, spaceKeyRecordKey } from '../src/peers/spaceKeys.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 
 const NOTES = '# Notes\n\nThe tide was out.\n';
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
@@ -65,25 +67,33 @@ function repo(): string {
   return dir;
 }
 
-async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }, name: string): Promise<RunningHost> {
-  const h = await startHost({ dir, timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing, person: who, unsealed: true }, log: log(name) ?? (() => undefined) });
+async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }, name: string, sealed = false, file?: string): Promise<RunningHost> {
+  // Her person file given where it is not the one this process keeps: what is kept beside it (her backup key's X-Wing half) said from it.
+  const h = await startHost({ dir, timings: FAST, invites: {}, ...(file ? { keys: new PersonKeys(file) } : {}), peers: { bootstrap: testnet.bootstrap as never, signing, person: who, ...(sealed ? {} : { unsealed: true }) }, log: log(name) ?? (() => undefined) });
   hosts.push(h);
   return h;
 }
 
 describe('the welcome’s "I have my recovery key" (0806, step 3)', () => {
-  it('finds Ada’s server with her recovery key alone, recovers her identity from it, and copies her workspace from it', async () => {
+  it('finds Ada’s server with her recovery key alone, recovers her identity from it, and copies her workspace from it', () => door(false), 120_000);
+  // Sealed (0821, step 4): the server carries her laptop's pack log and reads none of it; the recovery cuts the laptop's
+  // key, and what it wrote while hers is still taken from the server and brought in.
+  it('in a sealed workspace, copies it from her server, which reads none of it, what her lost laptop wrote brought in', () => door(true), 180_000);
+});
+
+async function door(sealed: boolean): Promise<void> {
+  {
     // Ada, her workspace, and a server in it.
     const adaFile = join(tmp('person'), 'person.json');
     const ada = await createPerson('Ada', adaFile);
     const line = (await recoveryLine(adaFile))!;
     const dirA = repo();
-    const a = await start(dirA, ada, crypto.keyPair(), 'ada');
+    const a = await start(dirA, ada, crypto.keyPair(), 'ada', sealed, adaFile);
     const link = await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' });
     const serverKey = crypto.keyPair();
     const dirS = join(tmp('srv'), 'notes');
     await joinWorkspace({ dir: dirS, invitation: link, name: 'srv', person: null, signing: serverKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, log: log('join srv') ?? (() => undefined) });
-    const s = await start(dirS, null, serverKey, 'srv');
+    const s = await start(dirS, null, serverKey, 'srv', sealed);
     const sk = serverKey.publicKey.toString('hex');
     await until(async () => (await a.host.peers!.people()).servers.some((x) => x.key === sk), 20_000, 'the server in Ada’s policy');
 
@@ -109,6 +119,33 @@ describe('the welcome’s "I have my recovery key" (0806, step 3)', () => {
         sealTo: b,
       }),
     }));
+
+    if (sealed) {
+      // Her laptop's pack log of the workspace's own history, and its keys, carried whole by the server, which holds no
+      // branch of it; then the laptop lost.
+      // Her backup key's X-Wing half named in the workspace, so the lockboxes the server keeps open with her recovery key.
+      await until(async () => !!(await a.host.peers!.node.identity.sealing()).people.get(ada.id)?.backupXwing, 20_000, 'her backup key’s X-Wing half named in the workspace');
+      const everyone = (await a.host.peers!.node.identity.policy()).everyone;
+      const gitDir = git(dirA, 'rev-parse', '--absolute-git-dir');
+      const mine = () => {
+        try {
+          return (JSON.parse(readFileSync(join(gitDir, 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string } }> }).mine[everyone];
+        } catch {
+          return undefined;
+        }
+      };
+      await until(() => !!mine(), 20_000, 'the laptop’s pack log of the workspace');
+      await until(async () => {
+        const core = mine()!.binding.core;
+        const held = await a.host.peers!.node.sealedPacks.held(core);
+        const carried = await node.sealedPacks.carriedHeld(core);
+        if (!held || !carried || carried.length !== held.length || carried.held.length !== held.held.length) return false;
+        const keys = new Set((await node.spaceKeys.records(everyone)).map(spaceKeyRecordKey));
+        return (await a.host.peers!.node.spaceKeys.records(everyone)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
+      }, 30_000, 'the laptop’s pack log and its keys carried whole by the server');
+      expect(git(dirS, 'for-each-ref', 'refs/heads')).toBe('');
+      await a.close();
+    }
 
     // Every device of Ada's lost: a new one, with nothing of hers.
     const base = tmp('new');
@@ -139,8 +176,15 @@ describe('the welcome’s "I have my recovery key" (0806, step 3)', () => {
     expect(yours.body.workspaces).toEqual([expect.objectContaining({ id, name: 'Notes' })]);
     const copied = await call<{ workspace: { path: string } }>(`/hub/api/yours/${id}`, {});
     expect([copied.status, copied.body]).toEqual([201, expect.anything()]);
-    expect(readFileSync(join(copied.body.workspace.path, 'notes.md'), 'utf8')).toBe(NOTES);
+    // Sealed, what is in it comes once her recovery key opens it, from the laptop's log the server carried.
+    await until(() => {
+      try {
+        return readFileSync(join(copied.body.workspace.path, 'notes.md'), 'utf8') === NOTES;
+      } catch {
+        return false;
+      }
+    }, 60_000, 'her notes in the copy');
     // No longer offered: it is here.
     expect((await call<{ workspaces: unknown[] }>('/hub/api/yours')).body.workspaces).toEqual([]);
-  }, 120_000);
-});
+  }
+}

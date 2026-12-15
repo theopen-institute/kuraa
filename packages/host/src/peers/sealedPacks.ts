@@ -496,9 +496,20 @@ export class SealedPacks {
    * Who reads a space for sealing (its audience alone, as step 2's keys), and whose each signing key is; and, where the
    * workspace is sealed, the ID its own history is sealed under (0757), else null.
    */
-  private async readers(): Promise<{ reads(person: string | null | undefined, space: string): boolean; personOfKey: Map<string, string>; everyone: string | null }> {
+  private async readers(): Promise<{ reads(person: string | null | undefined, space: string): boolean; personOfKey: Map<string, string>; signerReads(key: string, space: string): boolean; everyone: string | null }> {
     const [policy, sealing] = await Promise.all([this.ctx.identity.policy(), this.ctx.identity.sealing()]);
-    return { reads: (person, space) => !!person && policy.audienceReaders(space).has(person), personOfKey: sealing.personOfKey, everyone: policy.sealed ? policy.everyone : null };
+    const reads = (person: string | null | undefined, space: string) => !!person && policy.audienceReaders(space).has(person);
+    return {
+      reads,
+      personOfKey: sealing.personOfKey,
+      // Whether a log's signer reads its space, as a reader takes it: its key a reader's now, or a reader's once (0821,
+      // as 0806 step 5 for key records), revoked or left behind in a recovery since, whose person reads it still. What it
+      // wrote while theirs reaches this device from carriers and readers, never from its own device, which is out; the
+      // commits in it are judged by its cut (cuts.ts) as they are brought in. So a recovery that let go of every device
+      // that wrote a space, as one on a blank computer does, finds what they wrote in it on a carrier.
+      signerReads: (key, space) => reads(sealing.personOfKey.get(key) ?? sealing.onceOfKey.get(key), space),
+      everyone: policy.sealed ? policy.everyone : null,
+    };
   }
 
   /** Carry the logs over a link let in (Corestore's replication on the link members already have), once the store is open. */
@@ -893,7 +904,7 @@ export class SealedPacks {
         }
         continue;
       }
-      if (!(fromCarrier || r.reads(sender, b.space)) || !r.reads(mine, b.space) || !r.reads(r.personOfKey.get(b.by), b.space)) {
+      if (!(fromCarrier || r.reads(sender, b.space)) || !r.reads(mine, b.space) || !r.signerReads(b.by, b.space)) {
         // Not judged yet where this device does not know the space, or the log's device, yet (its policy operation, or
         // its person's statement, not come): kept aside, and judged again as the members change (sayAll).
         if (this.unjudged.size < 1000) this.unjudged.set(b.core, { link, said: latest === undefined ? b : { ...b, snapshot: latest } });
@@ -1066,9 +1077,10 @@ export class SealedPacks {
     // Its device's person reads its space no more (taken out of it, or out of the workspace): nothing more of it read,
     // as nothing of it would be brought in (bringing.ts, spaceAccess), while a device taken out, sealing under an epoch
     // it still holds, could go on filling this one's repository with packs no one brings in. Read again once they read
-    // it again (said again, taken: retry).
+    // it again (said again, taken: retry). A key cut while its person still reads it is read (0821: signerReads), as
+    // far as carriers and readers hold it: its own device is out, and no link of this one's reaches it.
     const r = await this.readers();
-    if (!r.reads(r.personOfKey.get(entry.binding.by), entry.binding.space)) return;
+    if (!r.signerReads(entry.binding.by, entry.binding.space)) return;
     // What a personal backup holds of it first (step 4c): it may hold what no device met now does.
     const backed = this.backed.get(coreKey);
     if (backed) {
@@ -1168,7 +1180,7 @@ export class SealedPacks {
       }
       const b = readBinding(this.ctx.workspace(), v);
       if (!b || b.space !== m[1] || b.core !== m[2] || b.by === me || Object.values(state.mine).some((x) => x.binding.core === b.core)) continue;
-      if (!r.reads(mine, b.space) || !r.reads(r.personOfKey.get(b.by), b.space)) continue;
+      if (!r.reads(mine, b.space) || !r.signerReads(b.by, b.space)) continue;
       const latest = saidSnapshot(v);
       const known = state.theirs[b.core];
       if (!known) {

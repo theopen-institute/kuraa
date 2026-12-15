@@ -161,7 +161,8 @@ door asks for one by address, or for a link from someone in one of your workspac
    `Identity.sealing`'s `onceOfKey`). Safe as it was: carriers still keep only what a reader's key made, so nothing a key
    makes after it is let go of reaches a reader through them; a lockbox gives its epoch's key or none (the signer checks
    it against the epoch's name); and an epoch by a key no one's now is no head to seal under, the next sealing following
-   it with a new one. *Built.*
+   it with a new one. *Built.* Extended to the pack logs such a key signed, its commits, and your settings, by
+   [0821](0821-your-servers-carry-your-settings-sealed.md) (its point 5).
 
 ## Not decided
 

@@ -1,11 +1,11 @@
 ---
-status: in progress
+status: done
 area: people
-changes: [0778, 0806, 0819]
+changes: [0072, 0778, 0806, 0819]
 ---
 # 0821 · Your servers carry your settings, sealed
 
-**Status: decided by the owner (2026-12-15); steps 1 to 3 built, step 4 not working yet.** Told that after every computer is lost, settings come back only
+**Status: decided by the owner (2026-12-15); built.** Told that after every computer is lost, settings come back only
 from a server device of yours (0806 step 3), which runs only while opened with your passkey, the owner asked: *"Also
 fix the meeting place bug and make servers able to carry sealed settings workspaces."*
 
@@ -40,6 +40,25 @@ like any workspace by every server you pair, and opened by your recovery key alo
    carries none.
 4. **A recovery copies it from the server** (`youJoin`), as any computer of yours copies it, and opens it with the
    backup key it holds for the half hour after (0806 step 3).
+5. **What a device a recovery let go of wrote while it was yours is taken, as far as a carrier holds it.** Asked
+   whether a recovered computer should take it, as 0806 step 5 takes the key records such a device made, the owner said
+   *"Yes, confirm the cause and fix it that way."* A recovery on a computer with nothing of yours lets go of every device
+   that wrote your settings, and of every device that wrote a sealed workspace you alone were in; what they wrote
+   reaches it only from a carrier. So:
+   - A reader takes a pack log signed by a key that was a reader's and was revoked or left behind since, while its
+     person still reads the space, and brings in what it holds (`SealedPacks.signerReads`, `Bringing.bringSealedNow`);
+     a carrier still keeps only what a reader's key signs now.
+   - A device so let go of is never waited for to merge (it merges nothing more): its work is merged here.
+   - A key left behind by a recovery and not revoked yet is its person's past word, all of it, until a device of
+     theirs says its cutoff (`cutKeysOf`): its commits were no one's until then, and refused.
+   - A copy of a sealed workspace from a carrier alone, which starts with none of its history, says its revocations
+     only once what it brings in from the sealed packs has gone quiet for 20 seconds, or ten minutes have passed
+     (`awaitHistory`): their cutoff is what the carrier held, not the empty copy, which voided all the key ever did, nor
+     the first part of a log read (a log is read as its blocks arrive, and the first part brought in alone cut the
+     rest).
+   - Your settings signed by a key the recovery let go of, or that your workspaces here know was yours and is cut, are
+     taken and signed again by the computer the recovery was made on, while it holds your backup key after it (the
+     half hour of 0806 step 3; `Judge.leftBehind`). Elsewhere such settings are taken only where kept before (0673).
 
 ## What the people involved see
 
@@ -57,19 +76,13 @@ like any workspace by every server you pair, and opened by your recovery key alo
    there. *Built*, tried end to end (your-servers.test.ts): paired, the store handed and carried with its pack log and
    keys whole, every computer lost, found by the recovery key alone (`settings: true`, no workspace), recovered, and
    the same store copied from the server.
-4. **What is in it opened on the recovered computer.** *Not working yet.* The copy arrives, and the backup key opens
-   its everyone-space (*1 open here with your backup key*), but none of the lost computer's settings is brought in. Not
-   yet known why. One suspect: a reader takes a pack log only where its signing key is a reader's now
-   (`SealedPacks.take`, `readLog`), and a recovery on a blank computer cuts every lost device's key. 0806 step 5 lets a
-   reader take *key records* a key made while it was a reader's; nothing does so for pack logs. If that is it, sealed
-   workspaces recovered from a carrier alone come back empty as well, which no test tries yet (the recovery tests copy
-   unsealed workspaces, or plain git from a member). Keeping the laptop's key in the recovery did not settle it: the key
-   given was not kept, so it is still open.
+4. **What is in it opened on the recovered computer**, as decided in 5. *Built*: the same test ends with the setting
+   the lost laptop made shown on the new computer; and a sealed workspace recovered from a server alone comes back with
+   what the lost laptop wrote in it (recoveryKeyDoor.test.ts). The cause was as suspected, and four more behind it:
+   the pack logs refused (their key cut), the lost device waited for to merge, its commits refused as no one's, and the
+   copy's revocation cutting them before they came; then the settings judge refused what the cut key signed.
 
 ## Not decided
-
-- Whether a reader takes a pack log made by a key a recovery cut, as far as a carrier holds it (as 0806 step 5 does for
-  key records), should step 4's cause be that: what a lost device wrote while it was yours, and nothing after.
 
 - Whether a server's list shows a settings' store as whose settings it is, rather than as a workspace of no name.
 - A server unpaired keeps carrying your settings, sealed, until you take it out of the store (no way in the app yet).

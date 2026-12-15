@@ -27,8 +27,8 @@
 // (its older snapshot). A reader too reads nothing more of a log whose signer reads its space no more (readLog): what
 // that device writes after, under an epoch it still holds, is not taken in.
 //
-// **Any device a carrier** (step 6): in a sealed workspace a device that keeps the full history (any device, unless its
-// person chose past versions fetched when opened, experimental: 0756, 0803) carries, in the same way, every log of the spaces its person does not read, as it reads
+// **Any device a carrier** (step 6): in a sealed workspace every device carries, in the same way, every log of the spaces
+// its person does not read, whole, whatever it keeps of its own past versions (0820), as it reads
 // those they do: a whole copy of the workspace, in plain of what it reads, sealed of what it does not. So every device
 // there is told every log, and takes a log passed on by any device of the workspace, each judged by its signer.
 //
@@ -274,7 +274,7 @@ export interface SealedPacksContext {
   sealed(): boolean;
   /**
    * Whether this device, a person's, carries the logs of the spaces its person does not read (0073, step 6): in a
-   * sealed workspace, where it keeps the full history, not past versions fetched when opened (the device's setting, 0756).
+   * sealed workspace, any; whole, past versions fetched when opened or not (the device's setting, 0756: 0820).
    */
   carriesForOthers(): boolean;
   /** The signing key a device signs with here: whether a log is its own. */
@@ -1435,7 +1435,7 @@ export class SealedPacks {
     return true;
   }
 
-  /** Whether this device carries others' logs (0073, steps 4 and 6): a server of a sealed workspace, or a person's device of full history. */
+  /** Whether this device carries others' logs (0073, steps 4 and 6): any device of a sealed workspace, a server's or a person's (0820). */
   carries(): boolean {
     return this.ctx.carrier() || this.ctx.carriesForOthers();
   }
@@ -1476,7 +1476,7 @@ export class SealedPacks {
 
   /**
    * A carrier's answer to a challenge about blocks of a log it keeps (0756, step 8): SHA-256 of the word and the blocks,
-   * as sealed, one after another. A log it carries, reads or wrote (a device of full history keeps them all). Only from
+   * as sealed, one after another. A log it carries, reads or wrote (every device keeps those it carries whole). Only from
    * blocks held here: null where one is not, or it keeps no such log.
    */
   async proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null> {

@@ -69,8 +69,8 @@ export interface NodeOptions extends DeviceFor {
    */
   unsealed?: boolean;
   /**
-   * Whether this device keeps the current content alone, not the full history (0073, step 6): it carries nothing for
-   * others in a sealed workspace, and lets go of past versions of large files (0756). Default: as the device's setting
+   * Whether this device keeps the current content alone, not the full history: it lets go of past versions of large
+   * files (0756), and still carries for others in a sealed workspace, whole (0820). Default: as the device's setting
    * says (Settings › Host, `pastVersions`; unset, the full history, on every device: 0756).
    */
   currentContent?: boolean;

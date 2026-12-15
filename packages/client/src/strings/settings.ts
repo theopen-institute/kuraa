@@ -275,7 +275,7 @@ export const settingsStrings = {
   /** Settings › Host, beside Disk use (0756): past versions of large files kept on this device, or fetched when opened (experimental: 0803). */
   pastVersions: messages('core', {
     legend: 'Past versions of large files',
-    hint: 'Earlier versions of files of 1 MB or more, such as PDFs and pictures. Kept on this device, it keeps the whole history, and in a sealed workspace carries, sealed, what others read. Fetched when opened, it lets go of those a device that keeps the whole history (a server, or someone’s computer) has shown it holds, fetches one back when you open it, keeps it for 30 days after you last opened it, and carries nothing for others. Your files as they are now, and the history itself, always stay here. Fetched when opened is experimental: changed back to Kept on this device, it fetches every past version back.',
+    hint: 'Earlier versions of files of 1 MB or more, such as PDFs and pictures. Kept on this device, it keeps the whole history. Fetched when opened, it lets go of those a device that keeps the whole history (a server, or someone’s computer) has shown it holds, fetches one back when you open it, and keeps it for 30 days after you last opened it. Either way, in a sealed workspace it carries, sealed and whole, what others read. Your files as they are now, and the history itself, always stay here. Fetched when opened is experimental: changed back to Kept on this device, it fetches every past version back.',
     kept: 'Kept on this device',
     fetched: 'Fetched when opened (experimental)',
     experimental: 'Experimental: this device relies on another that keeps the whole history for past versions it let go of. Changed back to Kept on this device, it fetches them all back.',

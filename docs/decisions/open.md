@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-280 not decided and 392 left for later, in 309 records.
+281 not decided and 392 left for later, in 310 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 90
+- [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 57
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1513,6 +1513,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0818-files-written-whole-everywhere.md#not-decided)):
 
 - Whether files held as gone (step 3) should be said in the app, not only in the log: a person who deleted `.kuraa/format.json` by hand, with documents, would see those deletions wait until the file is back.
+
+### [0820](0820-carrying-apart-from-past-versions.md) Carrying apart from past versions
+
+*Not decided* ([Not decided](0820-carrying-apart-from-past-versions.md#not-decided)):
+
+- Whether a person may still choose that a device carry nothing for others (a phone short of room), as a setting of its own, named for what it does, and shown to the workspace's owner in Health as a device that carries…
 
 ## Identity, keys and permissions
 

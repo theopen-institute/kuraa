@@ -840,6 +840,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      '@kuraa-writer/run-kit':
+        specifier: workspace:*
+        version: link:../run-kit
 
   packages/corkboard:
     dependencies:

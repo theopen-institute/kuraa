@@ -28,7 +28,7 @@ import { HttpError, NotAllowed } from './base/errors.js';
 import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type Route as RouteOf } from './http-core.js';
-import { BACKUPS, FILES, HISTORY, type CommitInfo } from '@kuraa-writer/core-routes';
+import { BACKUPS, FILES, HISTORY, RUNS, type CommitInfo } from '@kuraa-writer/core-routes';
 import type { Backups } from '@kuraa-writer/page-kit';
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
@@ -280,31 +280,31 @@ const workspaceRoutes: Route[] = [
 // Running chunks (see runner.ts): progress and outputs reach clients as room
 // messages. Packages for an engine (R): declared per workspace, stored once per host.
 const runRoutes: Route[] = [
-  route('GET', '/api/packages', async ({ host, res, q }) => {
+  served(RUNS.packages, async ({ host, query }) => {
     requireRunning(host);
-    send(res, 200, { packages: await host.runner.listPackages(query(z.object({ engine: given('engine') }), q).engine) });
+    return { packages: await host.runner.listPackages(query(z.object({ engine: given('engine') })).engine) };
   }),
 
-  ...(['install', 'remove'] as const).map((op) => route('POST', `/api/packages/${op}`, async ({ host, req, res }) => {
+  ...(['install', 'remove'] as const).map((op) => served(RUNS[op], async ({ host, body: read }) => {
     requireRunning(host);
     // Packages by `refs` (or `names`, as older clients say), each a name or reference under 200 characters; others passed over.
     const ref = z.string().min(1).max(199);
-    const b = await readChecked(req, body({ engine: given('engine'), refs: z.array(z.unknown()).optional().catch(undefined), names: opaque, by: opaque }));
+    const b = await read(body({ engine: given('engine'), refs: z.array(z.unknown()).optional().catch(undefined), names: opaque, by: opaque }));
     const engine = b.engine;
     const names = checked(passOver(ref), b.refs ?? b.names);
     const user = personOf(b.by);
     const result = op === 'install' ? await host.runner.installPackages(engine, names, user) : await host.runner.removePackages(engine, names, user);
-    send(res, result.ok ? 200 : 422, result);
+    return withStatus(result.ok ? 200 : 422, result);
   })),
 
-  route('GET', '/api/runs', async ({ host, res, q }) => {
-    const path = host.relPath(query(PathIn, q).path);
+  served(RUNS.list, async ({ host, query }) => {
+    const path = host.relPath(query(PathIn).path);
     // With the runs this host asked other devices for (0368): the page's to stop, though it was loaded since.
-    send(res, 200, { runs: await host.runsOf(path), pending: await host.pendingOf(path), session: host.runner.session(path), asked: host.askedOf(path) });
+    return { runs: await host.runsOf(path), pending: await host.pendingOf(path), session: host.runner.session(path), asked: host.askedOf(path) };
   }),
 
-  route('POST', '/api/runs', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ path: given('path'), engine: opaque, chunk: opaque, code: z.string().catch(''), header: z.string().catch('r'), by: opaque }));
+  served(RUNS.run, { body: { max: PART_BODY } }, async ({ host, body: read }) => {
+    const b = await read(body({ path: given('path'), engine: opaque, chunk: opaque, code: z.string().catch(''), header: z.string().catch('r'), by: opaque }));
     const path = host.relPath(b.path);
     // Only for a document that is there (0136): every path code is run for gets a session of its own,
     // a process with the memory a session may use, so a name alone must not start one.
@@ -317,38 +317,29 @@ const runRoutes: Route[] = [
     // Saving battery (0389): a device of the workspace that offers to run it asked first; where none does, run here.
     if (engine && environment?.available && host.budget.budget().battery === 'save' && host.peers) {
       const there = await host.runElsewhere({ path, language, code: b.code, chunk, color: by.color }, { name: by.name, color: by.color });
-      if ('record' in there) {
-        send(res, 202, there.record);
-        return;
-      }
+      if ('record' in there) return withStatus(202, there.record);
     }
-    if (engine && environment?.available) {
-      send(res, 202, host.runner.run(path, { engine, code: b.code, header: b.header, chunk, by }));
-      return;
-    }
+    if (engine && environment?.available) return withStatus(202, host.runner.run(path, { engine, code: b.code, header: b.header, chunk, by }));
     // Not here: a device of the workspace that offers to run it, asked (0368). Its run comes back as that device's.
     const there = await host.runElsewhere({ path, language, code: b.code, chunk, color: by.color }, { name: by.name, color: by.color });
-    if ('record' in there) {
-      send(res, 202, there.record);
-      return;
-    }
+    if ('record' in there) return withStatus(202, there.record);
     // Nowhere: why not here, and why not there (or who could, once online).
     const here = !host.runner.enabled ? 'Running code is off on this host.' : !engine ? `Nothing on this host runs ${language} chunks.` : environment?.message ?? 'No environment to run code in.';
     throw new HttpError(host.runner.enabled && engine ? 503 : 403, [here, there.why].filter(Boolean).join(' '));
   }),
 
-  ...(['interrupt', 'restart', 'clear'] as const).map((op) => route('POST', `/api/runs/${op}`, async ({ host, req, res }) => {
+  ...(['interrupt', 'restart', 'clear'] as const).map((op) => served(RUNS[op], async ({ host, body: read }) => {
     // Clearing outputs runs nothing: those another device published can be cleared on a device that runs no code. And
     // an interrupt reaches the devices this one asked to run code for the document (0368), code running here or not.
     if (op === 'restart') requireRunning(host, ' Whoever runs the host can turn it on.');
-    const b = await readChecked(req, body({ path: given('path'), chunk: ChunkRefIn }));
+    const b = await read(body({ path: given('path'), chunk: ChunkRefIn }));
     const path = host.relPath(b.path);
     if (op === 'interrupt') {
       if (host.runner.enabled) host.runner.interrupt(path);
       host.peers?.stopElsewhere(path);
     } else if (op === 'restart') await host.runner.restart(path);
     else await host.clearRuns(path, b.chunk);
-    send(res, 200, { ok: true });
+    return { ok: true };
   })),
 ];
 

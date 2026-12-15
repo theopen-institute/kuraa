@@ -6,7 +6,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Relay } from '@kuraa-writer/session/server';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 import { HttpError } from './errors.js';
-import { readText, spelledOnDisk } from './files.js';
+import { spelledOnDisk } from './files.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
 import type { Host } from './host.js';
@@ -26,7 +26,7 @@ export interface RoomOpeningPort {
 
 /** Rooms opened. */
 export class RoomOpening {
-  constructor(private readonly host: Pick<Host, 'relPath' | 'dir' | 'readGitState' | 'branchName' | 'resolvePath' | 'serial' | 'typeFor' | 'git' | 'features' | 'spaces' | 'workspace'>, private readonly port: RoomOpeningPort) {}
+  constructor(private readonly host: Pick<Host, 'relPath' | 'dir' | 'readGitState' | 'branchName' | 'resolvePath' | 'readPathText' | 'serial' | 'typeFor' | 'git' | 'features' | 'spaces' | 'workspace'>, private readonly port: RoomOpeningPort) {}
 
   /** Rooms being opened apart from the queue, by path: two asking at once share one. */
   private readonly opening = new Map<string, Promise<RoomRecord>>();
@@ -88,7 +88,7 @@ export class RoomOpening {
       const existing = this.port.rooms().get(prep.key);
       if (existing) return existing;
       // Taken only if the branch and the file are as they were read: else made in the queue, read again.
-      const text = prep.draft ? (existsSync(this.host.resolvePath(path)) ? null : '') : now.branch === prep.branch ? await readText(this.host.resolvePath(path), path).catch(() => null) : null;
+      const text = prep.draft ? (existsSync(this.host.resolvePath(path)) ? null : '') : now.branch === prep.branch ? await this.host.readPathText(path).catch(() => null) : null;
       if (text !== null && text === prep.text && !this.port.rooms().has(prep.key)) {
         const rec = this.installRecord(prep);
         this.noteCommitted(rec, prep.text);
@@ -145,7 +145,7 @@ export class RoomOpening {
         baseCommit: head, lastHash: blobId(''), dirty: !!kept, needsOutsideCheck: false, keptCompanions: null, draft: true,
       };
     }
-    const text = await readText(abs, path);
+    const text = await this.host.readPathText(path);
     const head = await this.host.git.head();
     const kept = await this.port.roomCache().readUnsaved(key, type);
     if (kept) {

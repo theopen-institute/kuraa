@@ -2,7 +2,7 @@
 import type { Held } from './selfWrites.js';
 import type { ComponentClient, ComponentInfo, HostLanguage, HostStyle, HostTheme } from './component-packages.js';
 import { existsSync, realpathSync } from 'node:fs';
-import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -21,7 +21,7 @@ import { syncGitOf } from './syncGit.js';
 import { BACKUP_TOKENS, featureCredential, onCredentialChanged, onFeatureCredentialChanged, siteSignIn } from './credentialed.js';
 import type { OtherWorkspacesHere } from './other-styles.js';
 import { HttpError } from './errors.js';
-import { TEMPORARY_NAME, writeAtomic } from './files.js';
+import { TEMPORARY_NAME, utf8Text, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
@@ -876,7 +876,7 @@ export class Host {
         formats: async (path) => (this.peers ? this.peers.renderFormatsFor(extensionOf(path), path) : []),
         render: async (path, format, comments, progress, signal) => {
           if (!this.peers) return { why: null };
-          const text = await readFile(this.resolvePath(path));
+          const text = await this.readPathBytes(path);
           const ask = { path, format, hash: hashing('sha256').update(text).digest('hex'), ...(comments.length ? { comments: [...comments] } : {}) };
           const got = await this.peers.renderElsewhere(extensionOf(path), ask, progress, signal);
           return 'why' in got ? got : { device: got.device, ...got.answer };
@@ -1103,6 +1103,26 @@ export class Host {
     return this.paths.relPath(path, o);
   }
 
+  /** A workspace file opened, never through a link put in its path since it was checked (workspace-paths.ts, 0792 F6). */
+  openPath(path: string, flags?: number): Promise<FileHandle> {
+    return this.paths.open(path, flags);
+  }
+
+  /** A workspace file's bytes where it is a plain file, read as openPath opens it; else null. */
+  readPlainPath(path: string, maxBytes?: number): Promise<Buffer | null> {
+    return this.paths.readPlainBytes(path, maxBytes);
+  }
+
+  /** A workspace file's bytes, read as openPath opens it: its errors thrown. */
+  readPathBytes(path: string): Promise<Buffer> {
+    return this.paths.readBytes(path);
+  }
+
+  /** A workspace file's text, read as openPath opens it; refused if it is not UTF-8 (files.ts, readText). */
+  async readPathText(path: string): Promise<string> {
+    return utf8Text(await this.paths.readBytes(path), path);
+  }
+
   /**
    * A file shown as it is (0198), as text, where its format reads one (0213): read by the format, bounded, and kept on
    * this device (shown-text.ts). Null where a document type claims the file, no shown type does, or it has no text.
@@ -1111,7 +1131,8 @@ export class Host {
     if (this.typeFor(path)) return null;
     const type = shownTypeFor(this.shown, path);
     if (!type?.text) return null;
-    return this.shownTexts.textOf(this.resolvePath(path), relative(this.dir, this.resolvePath(path)).split(sep).join('/'), type);
+    const rel = relative(this.dir, this.resolvePath(path)).split(sep).join('/');
+    return this.shownTexts.textOf(() => this.paths.open(rel), rel, type);
   }
 
   typeFor(path: string): DocumentType | undefined {
@@ -2272,6 +2293,7 @@ export class Host {
       requireWritable: () => this.requireWritable(),
       ensureFormat: () => this.following.ensureFormat(),
       resolvePath: (p) => this.resolvePath(p),
+      readPlainPath: (p, maxBytes) => this.readPlainPath(p, maxBytes),
       writeAtomic: async (abs, text) => {
         await mkdir(dirname(abs), { recursive: true });
         await writeAtomic(abs, text);

@@ -65,6 +65,8 @@ interface Device {
   carries: boolean;
   ring: SpaceKeyring;
   links: FakeLink[];
+  /** Devices this one holds back (0670): told nothing until they are shown in. */
+  held: Set<string>;
 }
 
 /** What every device knows of the workspace: one policy and one set of devices, changed by the test; whether it is sealed. */
@@ -122,14 +124,15 @@ async function settle() {
 function device(of: ReturnType<typeof person> | null, o: { xwing?: boolean; carries?: boolean } = {}): Device {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-space-keys-'));
   dirs.push(dir);
-  const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing ? xwingMake() : null, carries: !!o.carries, links: [] as FakeLink[] } as unknown as Device;
+  const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing ? xwingMake() : null, carries: !!o.carries, links: [] as FakeLink[], held: new Set<string>() } as unknown as Device;
   const identity = { policy: async () => world.policy, sealing: async () => sealing() } as unknown as Identity;
   d.ring = new SpaceKeyring({
     stateDir: () => dir,
     workspace: () => WS,
     identity,
     personOfDevice: (k) => world.devices.find((x) => hex(x.signing) === k)?.of?.id ?? null,
-    links: () => d.links as unknown as PeerLink[],
+    links: () => d.links.filter((l) => !d.held.has(l.key)) as unknown as PeerLink[],
+    heldBack: (k) => d.held.has(k),
     signingKeyNow: async () => d.signing,
     box: async () => d.box,
     xwing: async () => d.xwing,
@@ -212,6 +215,30 @@ describe('a space’s keys', () => {
     const fromCy = laptop.links.find((l) => l.to === cys)!;
     await laptop.ring.take(fromCy as unknown as PeerLink, { type: 'space-keys', records: [theirs.epoch] });
     expect((await laptop.ring.records()).length).toBe(held);
+  });
+
+  it('give a device held back nothing (0670): no lockbox said or answered, until it is shown in', async () => {
+    world.devices = [];
+    world.sealed = true;
+    world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
+    const phone = device(ada);
+    const bos = device(bo);
+    // Bo's device let Ada's phone in by a link it did not make: held back there.
+    phone.held.add(hex(bos.signing));
+    await join2(phone, bos);
+    const made = await phone.ring.prepare(SPACE);
+    expect(made).not.toBeNull();
+    await settle();
+    expect(await bos.ring.open(SPACE, made!.epoch)).toBeNull();
+    // Bo's device says what it holds: answered nothing.
+    await bos.ring.say(bos.links[0] as unknown as PeerLink);
+    await settle();
+    expect(await bos.ring.open(SPACE, made!.epoch)).toBeNull();
+    // Shown in: what the phone holds is said, and Bo's device opens the key.
+    phone.held.clear();
+    await phone.ring.say(phone.links[0] as unknown as PeerLink);
+    await settle();
+    expect(await bos.ring.open(SPACE, made!.epoch)).toEqual(made!.key);
   });
 
   it('make a new epoch before sealing once a reader is gone, which opens those before it, and not for them', async () => {

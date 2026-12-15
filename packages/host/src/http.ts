@@ -10,7 +10,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { hashing, randomBytes, sameSecret } from './crypto.js';
 import { constants, existsSync, lstatSync, readFileSync, statSync } from 'node:fs';
-import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import sirv from 'sirv';
 import type { ChunkRef } from '@kuraa-writer/run-kit';
@@ -44,7 +44,9 @@ import { openFileRoutes } from './open-files.js';
 import { FormatServices } from './format-services.js';
 import { isPairCode } from './peers/words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
-import { clientUrl, serveComponentFile } from './component-packages.js';
+import { clientUrl, serveComponentFile, type ComponentClient } from './component-packages.js';
+import { COMPONENT_FILE, DOWNLOAD_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
+import type { Downloads } from './downloads.js';
 import { forServerDevice } from './youStore.js';
 import { recoveryChoice } from './recoveryChoice.js';
 import { recoverIdentity, type Recovering } from './recovery.js';
@@ -491,17 +493,17 @@ const fileRoutes: Route[] = [
 
   route('GET', '/api/files', async ({ host, res, q }) => {
     const path = host.relPath(query(PathIn, q).path);
-    const abs = host.resolvePath(path);
     // A read that may find nothing (a workspace's bibliography, not made yet): `if-any=1` has none answered as nothing
     // there (204), not as a failure, which a page's console shows as an error each time it reads.
     const none = () => {
       if (q.get('if-any') === '1') return void send204(res);
       throw new HttpError(404, 'No such file');
     };
-    // Opened refusing a link, then read from what was opened: a link put there since it was checked is not followed (0037).
+    // Opened refusing a link, then read from what was opened: a link put anywhere in its path since it was checked is
+    // not followed (0037, 0792 F6).
     let fh;
     try {
-      fh = await open(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+      fh = await host.openPath(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
       if (code === 'ELOOP') throw new HttpError(403, `${path} is a link to somewhere else: the app does not open or follow links`);
@@ -1763,6 +1765,37 @@ export function requestUrl(req: IncomingMessage): URL | null {
   }
 }
 
+/** What an open path of a host's is given: the request, and what it serves files from. */
+export interface HostAsked extends OpenAsked {
+  staticDir?: string | undefined;
+  clients?: readonly ComponentClient[] | undefined;
+  /** Its downloads; none where the host is not open yet (a hub holding a request for it: hub-pass.ts). */
+  downloads?: Downloads | undefined;
+}
+
+/**
+ * What a workspace's host answers without its access code (0792 A5), and why; everything else (its API, git, and any
+ * other path) asks it, before any route is chosen. Under a hub, the hub hands these on as it hands on the rest.
+ */
+export const HOST_OPEN: readonly OpenPath<HostAsked>[] = [
+  preflight(),
+  {
+    why: 'The page’s own files (the app’s code, the same for everyone, nothing of anyone’s), where the host serves the page: loaded before the page has the code',
+    is: (method, path, { staticDir }) => READS.has(method) && pageFile(staticDir, path),
+    serve: ({ staticDir, req, res }) => void serveStaticFrom(staticDir, req, res),
+  },
+  {
+    why: 'Components’ client halves (0196, step 6): their code as published, loaded by the page as modules, which send no code',
+    is: (method, path) => READS.has(method) && COMPONENT_FILE.test(path),
+    serve: async ({ clients, req, res }) => void ((await serveComponentFile(clients, req, res)) || notFound(res)),
+  },
+  {
+    why: 'A download’s files pages load (0475): a block renderer’s library as published, fetched at the person’s asking, loaded as a module or script, which sends no code',
+    is: (method, path) => READS.has(method) && DOWNLOAD_FILE.test(path),
+    serve: async ({ downloads, req, res }) => void ((downloads && (await downloads.serve(req, res))) || notFound(res)),
+  },
+];
+
 export function createRequestHandler(host: Host) {
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => handle(req, res).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
@@ -1785,9 +1818,16 @@ export function createRequestHandler(host: Host) {
       return true;
     }
     corsHeaders(req, res, host.requests);
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204);
-      res.end();
+    // What needs no access code (HOST_OPEN), answered by what it names; then the code, of everything else.
+    const asked: HostAsked = { req, res, staticDir: host.options.staticDir, clients: host.options.clients, downloads: host.downloads };
+    const open = openPathOf(HOST_OPEN, req.method ?? 'GET', path, asked);
+    if (open) {
+      await open.serve(asked);
+      return true;
+    }
+    if (!sameToken(tokenOf(req, { git: isGit }), host.token)) {
+      if (isGit) res.setHeader('www-authenticate', 'Basic realm="kuraa"');
+      send(res, 401, { error: 'Unauthorized' });
       return true;
     }
 
@@ -1796,18 +1836,8 @@ export function createRequestHandler(host: Host) {
       send(res, 404, { error: 'This is a host of one workspace, not a hub' });
       return true;
     }
-    if (!isApi && !isGit) {
-      return (await serveComponentFile(host.options.clients, req, res))
-        // A download's files pages may load (0475): a block renderer's library, fetched at the person's asking.
-        || (await host.downloads.serve(req, res))
-        || serveStaticFrom(host.options.staticDir, req, res);
-    }
-
-    if (!sameToken(tokenOf(req, { git: isGit }), host.token)) {
-      if (isGit) res.setHeader('www-authenticate', 'Basic realm="kuraa"');
-      send(res, 401, { error: 'Unauthorized' });
-      return true;
-    }
+    // Anything else, with the code: the page, as it answers a path that names none of its files (index.html).
+    if (!isApi && !isGit) return serveStaticFrom(host.options.staticDir, req, res);
 
     try {
       if (isGit) {

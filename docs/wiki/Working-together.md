@@ -223,8 +223,10 @@ settings, **Leave this workspace…** takes you out (everyone is told, and the f
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
 blocked from here, as it signs with the same key. A computer removed from its workspace, or one waiting for its owner
-to begin it again, has **Join again…** beside the message in People (not where the start it waits on was yours, as
-there People says Kuraa no longer counts you its owner and offers **Claim ownership…** alone): the new invite link it is sent goes there, a link
+to begin it again, has **Join again…** beside the message in People (where the start it waits on was yours, People says
+Kuraa no longer counts you its owner and offers **Claim ownership…** too; if you claimed it on another device already, take
+an invite link from there instead, as a claim made here would be a second beginning of it,
+[0809](../decisions/0809-claimed-on-another-device-joined-by-its-link.md)): the new invite link it is sent goes there, a link
 for that workspace alone. It joins into a new folder, which takes the removed copy's place in the list, the old folder
 left where it is; a link for the workspace begun again goes on in the same folder, unless this copy was removed, which
 joins into a new folder all the same ([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way

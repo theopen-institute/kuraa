@@ -4,6 +4,7 @@
 // (node packages/git-native/build/build-es-git.mjs).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -858,6 +859,18 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       expect(r.said).toMatch(/e-?mail/);
     }
     expect([git(pd, 'for-each-ref', 'refs/remotes'), git(nd, 'for-each-ref', 'refs/remotes')]).toEqual(was);
+    // A host stopped between a fetch setting its refs and their check (0809): the refs it set, as plain git sets them,
+    // and its note of where it began. The next fetch checks from there, and puts back what is not sound.
+    const begun = (await n.refs('refs/remotes/copy/')).map((x) => ({ name: x.name, oid: x.oid }));
+    git(nd, 'fetch', '-q', nb, '+refs/heads/*:refs/remotes/copy/*');
+    expect(git(nd, 'for-each-ref', '--format=%(refname)', 'refs/remotes/copy/odd')).toBe('refs/remotes/copy/odd');
+    const note = join(nd, '.git', 'kuraa', `fetch-checking-${createHash('sha1').update('copy\0refs/remotes/copy/').digest('hex').slice(0, 16)}.json`);
+    mkdirSync(join(note, '..'), { recursive: true });
+    writeFileSync(note, JSON.stringify(begun));
+    const after = await n.fetch('copy', spec);
+    expect(after.ok).toBe(false);
+    expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe(was[1]);
+    expect(existsSync(note)).toBe(false);
   });
 
   it('offers a remote over https the token the person gave Kuraa for its site, and only there (0285)', () => {

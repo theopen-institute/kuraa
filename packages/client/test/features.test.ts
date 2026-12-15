@@ -271,6 +271,41 @@ describe('features in the client', () => {
     expect(inBrowser[0]!.ctx.platform('speech')).toBeNull();
   });
 
+  it("give the app's player the address of their own route to ask, never the page, and only where the app asks it (0811)", async () => {
+    const said: unknown[][] = [];
+    const call = async (service: string, method: string, args: unknown[]) => {
+      said.push([service, method, ...args]);
+      return null;
+    };
+    const listen = () => () => undefined;
+    const api = { featureRouteAddress: (id: string, def: { path: string }, _input: unknown, by: { name: string }) => ({ url: `http://127.0.0.1:47213/api/features/${id}/${def.path}`, headers: { authorization: 'Bearer secret', asked: by.name } }) };
+    const reading = { id: 'r1', passages: ['One.', 'Two.'], passage: 0, at: 0, rate: 1, title: 'Notes' };
+    const ask = { route: { method: 'POST', path: 'say' }, bodies: [{ text: 'One.' }, { text: 'Two.' }] };
+    const reader = (version: string) => {
+      const device = makePlatform({ speech: version }, call, {}, listen);
+      const all = [named('reader', true, { uses: { 'platform.speech': '1.1' } })];
+      return activeFeatures({ reader: page('reader') }, all, new FeatureContexts({ ...app, api: () => api as never, platform: () => device }, new FeatureMessages(), () => all))[0]!.ctx;
+    };
+    // An app at 1.2: the route's address and headers, made here, a body of JSON for each passage.
+    const ctx = reader('1.2');
+    const player = ctx.platform('speech')!.player!;
+    expect(ctx.platform('speech')).toBe(ctx.platform('speech'));
+    await player.read({ ...reading, ask });
+    expect(said.at(-1)).toEqual([
+      'speech',
+      'read',
+      { ...reading, host: { url: 'http://127.0.0.1:47213/api/features/reader/say', headers: { authorization: 'Bearer secret', asked: 'Ada', 'content-type': 'application/json' }, bodies: ['{"text":"One."}', '{"text":"Two."}'] } },
+    ]);
+    // What a page passes in its place, and a path out of its own routes: never given.
+    await player.read({ ...reading, host: { url: 'http://elsewhere/', headers: {}, bodies: [] } } as never);
+    expect(said.at(-1)).toEqual(['speech', 'read', reading]);
+    await player.read({ ...reading, ask: { ...ask, route: { method: 'POST', path: '../../api/settings' } } });
+    expect(said.at(-1)).toEqual(['speech', 'read', reading]);
+    // An app at 1.1: nothing to ask; the page answers `want`.
+    await reader('1.1').platform('speech')!.player!.read({ ...reading, ask });
+    expect(said.at(-1)).toEqual(['speech', 'read', reading]);
+  });
+
   it('say of a feature whose manifest requires a kuraa.page this page does not serve that it is not used (0189, 0403)', () => {
     const part = page('x');
     const relation = (requires: { [point: string]: string }) => featureRelations([{ ...named('x', true, { requires }), label: 'X' }], { x: part }).get('x')!.otherVersion;

@@ -3,8 +3,8 @@
 // server that kept it; a log your devices say goes on from the one kept here, taken in, and whatever this device had
 // of the key let go of; a move this device never made, stopped. The holder keeps it alone (0702). person.ts keeps the
 // identity itself (personOwn: its writing, the recovery key's next file), the vouch kept here (vouchedFile,
-// vouchedHere), and PersonKeys' acts, which call these.
-// Split out of person.ts (0613).
+// vouchedHere) and the mark of a move this device never made (movedWithout); PersonKeys (personKeys.ts) binds these to a
+// person's file. Split out of person.ts (0613).
 import { copyFile, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -23,9 +23,11 @@ import { lineOf, readLine } from './lines.js';
 import { signHex, type SigningKey } from '../signer.js';
 import { keepBackupXwing, nameBackupXwing } from './backupXwing.js';
 import {
-  declareAct, holdsIdentity, identityHome, sameLog, identityInHand, identityKey, identityKeyOf, personFile, personOwn as own, readPerson, recoveryFile, signingFile, signingKey,
-  vouchedFile, vouchedHere, vouchFor, type Person,
+  declareAct, holdsIdentity, identityHome, sameLog, identityInHand, identityKey, identityKeyOf, movedWithout, movedWithoutFile, personFile, personOwn as own, readPerson, recoveryFile,
+  signingFile, signingKey, vouchedFile, vouchedHere, vouchFor, type Person,
 } from './person.js';
+/** A move this device never made, kept beside the identity (person.ts, as personInfo says it): for self.ts, which reaches it here. */
+export { movedWithout, movedWithoutFile };
 
 // A device vouched for by your identity's holder (0454) ---------------------------
 //
@@ -165,11 +167,6 @@ export function movesMadeFile(person = personFile()): string {
   return join(dirname(person), 'moves-made.json');
 }
 
-/** A move from this device's key it never made, seen in a workspace and not followed: until it is stopped, or a recovery. */
-export function movedWithoutFile(person = personFile()): string {
-  return join(dirname(person), 'moved-without.json');
-}
-
 /**
  * A move to a server's account begun and not known finished (0702, M9): the server's move, this device's offer and where
  * it goes, kept before the server is asked to finish it, so that an answer lost is asked for again (the server gives the
@@ -219,12 +216,6 @@ export async function moveNotMadeHere(events: KeyEvent[], file = personFile()): 
   const after = events.filter((e): e is Move => e.t === 'mov' && e.id === id && e.from === own && e.prior === from);
   const made = await movesMade(file);
   return after.find((m) => !made.some((x) => x.prior === m.prior && x.key === m.key)) ?? null;
-}
-
-/** When a move this device never made was seen (ms), and the key it went to; null: none. */
-export async function movedWithout(file = personFile()): Promise<{ seen: number; to: string } | null> {
-  const v = await readFile(movedWithoutFile(file), 'utf8').then((t) => JSON.parse(t) as { seen?: unknown; to?: unknown }, () => null);
-  return v && typeof v.seen === 'number' && typeof v.to === 'string' ? { seen: v.seen, to: v.to } : null;
 }
 
 /**

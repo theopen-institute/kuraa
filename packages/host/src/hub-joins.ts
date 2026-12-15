@@ -16,7 +16,7 @@ import { bringRepositoryIn } from './repositoryHome.js';
 import { backupSignIn } from './shared-credentials.js';
 import { shownBackup, type YourWorkspaces } from './yourWorkspaces.js';
 import { NON_INTERACTIVE } from './git.js';
-import { deviceFor, type PersonKeys } from './peers/person.js';
+import { deviceFor, type PersonKeys } from './peers/personKeys.js';
 import type { SerialQueue } from './serial.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { ClaimShown } from './peers/members.js';

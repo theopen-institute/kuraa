@@ -3,7 +3,7 @@ import { AnyTranslation, PointVersion, Json } from '../feature-kit/index.js';
 /** platform-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'platform.spelling': "1.0";
-    readonly 'platform.speech': "1.1";
+    readonly 'platform.speech': "1.2";
     readonly 'platform.save': "1.0";
     readonly 'platform.share': "1.0";
     readonly 'platform.open': "1.0";
@@ -91,6 +91,32 @@ interface SpeechReading {
     rate: number;
     /** What the lock screen and Control Center call it: the document's title. */
     title: string;
+    /**
+     * Where the player asks for each passage itself (0811), a voice the app does not render: one of the page's feature's
+     * own routes (a POST taking JSON), with a body for each passage, in order. So it reads on where the page cannot
+     * answer `want` (suspended on a phone). The page goes on answering `want` too: an app before 1.2 asks it, and one
+     * that cannot reach the host. @since platform.speech 1.2
+     */
+    ask?: SpeechAsk;
+}
+/** A feature's own route, and a body for each passage, which the app's player asks the host. @since platform.speech 1.2 */
+interface SpeechAsk {
+    route: {
+        method: string;
+        path: string;
+    };
+    bodies: unknown[];
+}
+/**
+ * What the core gives the app of a reading's `ask` (0811): the route's address and headers, made for the feature whose
+ * page asked, a body for each passage. Never a page's to give: the core drops one a page passes.
+ */
+interface SpeechHostAsk {
+    url: string;
+    headers: {
+        [name: string]: string;
+    };
+    bodies: string[];
 }
 /**
  * What the player tells of a reading (0695): a passage begun, a word said (a range of the passage's text), a passage
@@ -688,4 +714,4 @@ declare function makePlatform(report?: PlatformReport, call?: PlatformCall, web?
 declare const NO_PLATFORM: Platform;
 
 export { NO_PLATFORM, PLATFORM_SERVICES, POINTS, PresenceDeclined, SERVED, TRANSLATIONS, base64, bytesOf, deviceFacts, isPlatformService, makePlatform, notificationJson, openedOf, platformLacks, platformServiceLabel, platformServiceOf, platformVersion, reportFor, reportedVersion, searchItemJson };
-export type { BookmarkFound, BookmarksService, DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, TrashService, WakeRegistration, WakeService };
+export type { BookmarkFound, BookmarksService, DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechAsk, SpeechHostAsk, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, TrashService, WakeRegistration, WakeService };

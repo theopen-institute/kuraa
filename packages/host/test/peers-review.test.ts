@@ -34,7 +34,8 @@ import { gate, type GateContext } from '../src/peers/gate.js';
 import { lanTag, saidBy } from '../src/peers/lan.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { roomEditText, roomLeadText } from '@kuraa-writer/kernel/signed';
-import { PersonKeys, personFile } from '../src/peers/person.js';
+import { personFile } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 
 const WS = 'ab'.repeat(16);
 

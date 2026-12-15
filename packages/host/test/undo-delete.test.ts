@@ -3,7 +3,7 @@
 // held or something is there again.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseOrder } from '../src/order.js';
@@ -89,11 +89,25 @@ describe('a delete undone', () => {
     expect((await restore('../../etc')).status).toBe(400);
   });
 
-  it('is held no longer once the host opens the workspace again', async () => {
-    const undo = await remove('novel/b.md');
+  it('is held no longer once the host opens the workspace again: what it held put away, never deleted (0809)', async () => {
+    const undo = await remove('novel');
     await running.close();
     running = await startHost({ dir, timings: FAST });
     expect((await restore(undo)).status).toBe(410);
     expect(there('novel/b.md')).toBe(false);
+    // What git never had is not lost: kept by Kuraa a while, where the device gives no Trash.
+    const kept = join(dir, '.git', 'kuraa', 'deleted-kept');
+    const [folder] = readdirSync(kept);
+    expect(folder).toMatch(/^novel \(deleted \d{4}-\d{2}-\d{2}\)$/);
+    expect(readFileSync(join(kept, folder!, 'novel', 'scratch.log'), 'utf8')).toBe('mine alone\n');
+  });
+
+  it('puts what it held in the system\'s Trash where the device gives one (0809)', async () => {
+    await remove('novel');
+    await running.close();
+    const trashed: string[] = [];
+    running = await startHost({ dir, timings: FAST, trash: () => ({ put: async (p: string) => void trashed.push(p) }) });
+    expect(trashed).toHaveLength(1);
+    expect(trashed[0]).toMatch(/novel$/);
   });
 });

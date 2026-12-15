@@ -88,7 +88,8 @@ import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf, whileIdentityHeld } from './peers/person.js';
+import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
+import { PersonKeys, personOf } from './peers/personKeys.js';
 import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
@@ -996,6 +997,8 @@ export class Hub implements HubServed {
           workspacesHere: this.here,
           devicePlatform: (name: string, feature: string) => this.services.devicePlatform(name, feature),
         } : {}),
+        // The system's Trash, for what deletes held once let go of (0809).
+        trash: () => this.platform.get('trash') ?? null,
         // A server device's person's devices, paired in it (0385).
         ...(this.o.deviceCredentials ? { deviceCredentials: this.o.deviceCredentials } : {}),
         // A server device's person's credentials on their computers, by name (0539): said not here, none opened.

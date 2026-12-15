@@ -14,6 +14,7 @@ import { BACKUP_SPACES } from './backups.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
 import { fileSeen, leads, noteBase, type RoomRecord, type RoomTable } from './room-records.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
+import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 
 /** What bringing work in is given of the host's own: the types it merges by, its rooms, and what it does about them. */
 export interface IntegratorPort {
@@ -103,6 +104,9 @@ export class Integrator {
       // edits merged with what comes, as an outside change.
       const kept = here.filter((r) => leads(r) && r.uncommitted);
       for (const rec of kept) {
+        // Its edits are in its file, and in nothing else where it is out of its session (its state let go of once
+        // written): kept as its state before the file is put back, so they are merged with what comes, not lost (0809).
+        if (!rec.session && !rec.state) rec.state = encodeDoc(rec.previous.doc);
         const before = await this.host.textAt('HEAD', rec.path);
         if (before !== null) await writeAtomic(this.host.resolvePath(rec.path), before);
         else await rm(this.host.resolvePath(rec.path), { force: true });

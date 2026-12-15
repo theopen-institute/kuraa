@@ -45,7 +45,7 @@ import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile, type ComponentClient } from './component-packages.js';
 import { COMPONENT_FILE, DOWNLOAD_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
 import type { Downloads } from './downloads.js';
-import { forServerDevice } from './youStore.js';
+import { forServerDevice } from './you-source.js';
 import { recoveryChoice } from './recoveryChoice.js';
 import { recoverIdentity, type Recovering } from './recovery.js';
 import { ownerOf } from '@kuraa-writer/host-kit';

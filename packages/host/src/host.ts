@@ -813,7 +813,7 @@ export class Host implements HostPorts, HostServed {
     await this.deleted.clear();
     await this.ensureIdentity();
     // What a Kuraa must know to change it (0208), said before anything here writes what an older one would misread.
-    await this.serial(() => this.following.ensureFormat());
+    await this.serial((turn) => this.following.ensureFormat(turn));
     // Pushes from other clones update the working tree, so open rooms see them.
     await this.git.setSetting('receive.denyCurrentBranch', 'updateInstead');
     // A link that comes in a commit (from a push, a device or the online copy) is
@@ -903,7 +903,7 @@ export class Host implements HostPorts, HostServed {
   /** What was left from before committed: files of spaces laid out for another branch, rooms written, changes outside the app. */
   private async commitLeftFromBefore(laidOut: string | undefined): Promise<void> {
     // Before what rooms wrote is written again: a branch switched while no host ran, its files of spaces made its own.
-    if (laidOut !== undefined) await this.serial(() => this.following.followSpacesLaidOutFor(laidOut));
+    if (laidOut !== undefined) await this.serial((turn) => this.following.followSpacesLaidOutFor(turn, laidOut));
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.desk.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
     // Edits kept for a file renamed or deleted while no host ran, or on a branch gone (0823): written where they can be
@@ -2264,7 +2264,7 @@ export class Host implements HostPorts, HostServed {
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),
-      ensureFormat: () => this.following.ensureFormat(),
+      ensureFormat: (turn) => this.following.ensureFormat(turn),
       resolvePath: (p) => this.resolvePath(p),
       readPlainPath: (p, maxBytes) => this.readPlainPath(p, maxBytes),
       writeAtomic: async (abs, text) => {

@@ -45,6 +45,7 @@ import { keptFormatFile, readPlain, utf8OrNull } from './feature-disk.js';
 import { contextFor } from './workspace-context.js';
 import { SLOT_WORDS, entriesOf, isObject, readRaw, readRecorded, type Entry } from './workspace-choices.js';
 import { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
+import type { Turn } from './serial.js';
 
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
@@ -73,10 +74,10 @@ export interface FeaturePort {
   keptYours?(feature: string, name: string): Kept | null;
   /** Whether this is a notes workspace, opened as one (0601 §2): then this host knows, and writes, its kind's name. */
   notes?(): boolean;
-  serial<T>(fn: () => Promise<T>): Promise<T>;
+  serial<T>(fn: (turn: Turn) => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
-  /** `.kuraa/format.json` made to require what the features on now write (0208). Inside serial(). */
-  ensureFormat(): Promise<void>;
+  /** `.kuraa/format.json` made to require what the features on now write (0208). */
+  ensureFormat(turn: Turn): Promise<void>;
   resolvePath(path: string): string;
   /** A workspace file's bytes where it is a plain file no larger than `maxBytes`, never through a link put in its path since it was checked (0792 F6); else null. */
   readPlainPath(path: string, maxBytes?: number): Promise<Buffer | null>;
@@ -775,7 +776,7 @@ export class HostFeatures {
     });
     await this.refresh();
     // A feature turned on may write what its versions from before would misread (0208).
-    if (change.on) await this.port.serial(() => this.port.ensureFormat());
+    if (change.on) await this.port.serial((turn) => this.port.ensureFormat(turn));
     return (await this.status()).find((s) => s.id === id)!;
   }
 

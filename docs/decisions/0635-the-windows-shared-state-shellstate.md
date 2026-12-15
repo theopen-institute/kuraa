@@ -6,7 +6,7 @@ area: components
 
 > Begins what [0613](0613-what-the-core-review-of-10-december-found.md) §5 left of `App.vue` ("the one `ShellState`
 > provided at the root"), the simpler way the owner chose: the state and its rule now, the four composables that needed
-> each other switched to it, the rest as chats edit them. Carries on the split of App.vue into composables (0613 §2–§5,
+> each other switched to it, the rest one at a time after it. Carries on the split of App.vue into composables (0613 §2–§5,
 > [0629](0629-the-persons-workspaces-a-service.md), [0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md)).
 
 **Status: accepted; begun. The switch-over is ongoing work (below: what is left).**
@@ -48,9 +48,10 @@ before, only after the composable that gives it was made.
 
 - **A new composable takes `ShellState`** (`useShellState()`) for what it holds, and options only for what is its own.
   What a later composable gives that an earlier one needs becomes a late-bound member, not a lambda threaded by App.vue.
-- **An older composable switches over when a chat is already editing it** for another reason: one at a time, each in
-  its own merge, its test (if it has one) given `withShellState`. **Never a sweep** through them all: other chats work in
-  these files, and a sweep would touch every one at once for nothing a person sees.
+- **The older composables are switched over**, one at a time, each in its own merge, its test (if it has one) given
+  `withShellState`. (At first they were to switch only when a chat was already editing one for another reason, never
+  in a sweep: that held for the moment this record was written, while other chats worked in these files. The owner
+  lifted it on 2026-12-15: the switch-over is work of its own, done as a series.)
 - A switched composable is crossed off the list below, in this record.
 
 ## What is left (as of this record)

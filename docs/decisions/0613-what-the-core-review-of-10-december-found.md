@@ -149,7 +149,7 @@ and why, for a later round:
   (not a move): the shared refs (hub and api, ready, the workspace, files, layout, settings, notices, the person) in
   one place, with late-bound members for what later composables give (`refreshTree`, `select`, drafts), as tree, new
   files, renames and tab places need each other; then each composable taking it, one a merge. *Begun ([0635](0635-the-windows-shared-state-shellstate.md), shell-state): the state provided, the four of the cycle
-  switched; the rest as chats edit them, listed there.*
+  switched; the rest one a merge, listed there.*
 - **`featureHost.ts`** (754): navigation with the starting of parts (`navFeatures`, `startable`, the activation watch,
   `navigationSurfaces`, `navigation`, `fallback`, `slotOffers`). The options, `coreHost` and the `app` object hold the
   file together and stay.

@@ -7,8 +7,8 @@
 // threads between them.
 //
 // The rule (0635): a new composable takes `ShellState` (`useShellState()`) for these, and options only for what is its
-// own. An older one switches over when a chat is already editing it for another reason, one at a time, each in its own
-// merge; never a sweep through them all. The record lists those still taking them by hand.
+// own. The older ones are switched over too, each in a merge of its own; the record lists those still taking them by
+// hand.
 //
 // Late-bound members are functions, called where they are needed: called before the composable that gives them is made,
 // they throw, naming which. A composable gives its own (`state.give({ ... })`) as it is made.

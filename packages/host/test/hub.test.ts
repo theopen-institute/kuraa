@@ -218,7 +218,7 @@ describe('a hub', () => {
 
   it('has the formats its program gives it, none of its own: Kuraa’s, with what their manifests acknowledge (0634)', async () => {
     const root = temp('kuraa-hub-formats-');
-    const names = async (hub: Hub) => (await hub.acknowledgments()).map((a) => a.name);
+    const names = async (hub: Hub) => (await hub.components.acknowledgments()).map((a) => a.name);
     // Given none: no format's service, no format's manifest.
     expect(await names(new Hub({ root }))).toEqual([]);
     // Given Kuraa's, as its programs give them: office's service (LibreOffice) and format-pdf's manifest (PDF.js).

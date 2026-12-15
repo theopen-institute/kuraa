@@ -36,6 +36,8 @@ export interface SavingPort {
   widened(rec: RoomRecord): string | null;
   keepAside(rec: RoomRecord, space: string): Promise<void>;
   folderGone(rec: RoomRecord): Promise<void>;
+  /** Where a room's file went in the file browser, where that can be told (room-closing.ts, 0799). */
+  movedOutside(rec: RoomRecord): Promise<string | null>;
   branchGone(rec: RoomRecord, text: string): Promise<void>;
   saveBeside(rec: RoomRecord, content: string | Buffer): Promise<string>;
   applyOutside(rec: RoomRecord, text: string, quiet?: boolean): Promise<void>;
@@ -81,8 +83,9 @@ export class Saving {
       this.saveFailed(rec, e);
       throw e;
     }
-    // Its folder renamed or deleted outside the app: the file is gone, not to be made again there (folderGone).
-    if (!disk && !rec.draft && !isFolder(dirname(abs))) return this.port.folderGone(rec);
+    // Its folder renamed or deleted outside the app, or the file moved in the file browser to where it is found (0799):
+    // gone, not to be made again there (folderGone).
+    if (!disk && !rec.draft && (!isFolder(dirname(abs)) || (await this.port.movedOutside(rec)))) return this.port.folderGone(rec);
     const notText = !!disk && !isUtf8(disk);
     if (disk && !notText && blobId(disk.toString('utf8')) !== rec.lastHash) {
       // Changed by git, writing the folder now (a branch switched outside the app, HEAD not moved with the file yet):

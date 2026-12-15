@@ -118,6 +118,12 @@ export interface NavigationFile {
   writers?: string;
   /** Why a file changed on this computer is not committed, so not synced (0373), in words; absent where it is. */
   notSynced?: string;
+  /**
+   * A file kept beside a document (a companion's, 0082; one of its own files, 0109) whose document is not there: that
+   * document's path (0799). Absent for every other file.
+   * @since kuraa.page.files 1.3
+   */
+  besideGone?: string;
 }
 
 /**

@@ -77,6 +77,7 @@ import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
 import { OutsideFiles } from './outside-files.js';
+import { OutsideMoves } from './outside-moves.js';
 import { FollowGit } from './follow-git.js';
 import { Saving } from './saving.js';
 import { RoomOpening } from './room-opening.js';
@@ -519,6 +520,7 @@ export class Host {
     widened: (rec) => this.reads.widened(rec),
     keepAside: (rec, space) => this.closing.keepAside(rec, space),
     folderGone: (rec) => this.closing.folderGone(rec),
+    movedOutside: (rec) => this.closing.movedOutside(rec),
     branchGone: (rec, text) => this.closing.branchGone(rec, text),
     saveBeside: (rec, content) => this.outside.saveBeside(rec, content),
     applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
@@ -557,6 +559,8 @@ export class Host {
       const doc = this.features.documentOf(path);
       return !!doc && this.records.hasPath(doc);
     },
+    // A move made in the file browser, done as the app does one (0799).
+    moves: new OutsideMoves(this),
   });
   /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */
   private readonly outside: OutsideChanges = new OutsideChanges(this, {
@@ -566,6 +570,7 @@ export class Host {
     broadcast: (rec, message) => this.broadcast(rec, message),
     roomHere: (path) => this.opener.roomHere(path),
     folderGone: (rec) => this.closing.folderGone(rec),
+    movedOutside: (rec) => this.closing.movedOutside(rec),
     closeGone: (rec, to) => this.closing.closeGone(rec, to),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
     commitSoon: (path) => this.outsideFiles.soon(path),

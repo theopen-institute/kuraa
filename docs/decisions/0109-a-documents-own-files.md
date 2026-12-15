@@ -5,6 +5,10 @@ changes: [0108]
 ---
 # 0109 · A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0799](0799-a-move-made-in-the-file-browser.md).
+<!-- /made -->
+
 **Status: built** (the folder, its permissions and spaces, references written again on a rename or
 move). **`PROTOCOL` 11.** Changes [0108](0108-images-in-git.md)'s `images/` beside a document; adds to
 [0069](0069-permissions-on-files-and-folders.md) (permissions) and [0082](0082-annotations.md) (what is

@@ -4,6 +4,10 @@ area: sync
 ---
 # 0373 · Files changed outside the app are committed, and so synced
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0799](0799-a-move-made-in-the-file-browser.md).
+<!-- /made -->
+
 **Status: built.** Extends [0037](0037-host-safety.md) (outside edits taken into a room) and
 [0136](0136-what-a-review-of-the-whole-application-found.md) (`commitInTheWay`, which left alone the
 files incoming work does not touch).

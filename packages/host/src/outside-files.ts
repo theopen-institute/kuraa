@@ -10,6 +10,7 @@ import { pausedBecause, type GitState } from './git-state.js';
 import { MAX_FILE_BYTES, readNoFollow, TREE_READ_MOST, unportablePath } from './files.js';
 import { describeEdit } from './messages.js';
 import type { Peers } from './peers/peers.js';
+import type { OutsideMove } from './outside-moves.js';
 import type { Repository } from './repository.js';
 import type { Spaces } from './spaces.js';
 
@@ -48,13 +49,21 @@ export interface OutsideFilesHost {
   placeNew(paths: readonly string[]): Promise<void>;
 }
 
-/** What committing outside changes is given of the host's own: whether a room holds a file (its room commits it). */
+/**
+ * What committing outside changes is given of the host's own: whether a room holds a file (its room commits it); and,
+ * Kuraa's alone, moves made in the file browser found among what changed and done as the app does one (0799,
+ * outside-moves.ts): `commit` returns what is to follow once the turn is done.
+ */
 export interface OutsideFilesPort {
   held(path: string): boolean;
+  moves?: {
+    find(changed: readonly Found[]): Promise<OutsideMove[]>;
+    commit(moves: readonly OutsideMove[]): Promise<() => Promise<void>>;
+  };
 }
 
 /** A file to commit: its path, and whether it is new (in no commit), changed or gone. */
-interface Found {
+export interface Found {
   path: string;
   kind: 'new' | 'changed' | 'gone';
 }
@@ -68,6 +77,8 @@ export class OutsideFiles {
   private everything = false;
   private timer: NodeJS.Timeout | null = null;
   private closed = false;
+  /** What a turn's moves left to follow once it is done (0799): permissions, folders' orders, components told. */
+  private afterTurn: (() => Promise<void>)[] = [];
 
   constructor(private readonly host: OutsideFilesHost, private readonly port: OutsideFilesPort) {}
 
@@ -95,6 +106,11 @@ export class OutsideFiles {
     void this.host.serial(() => this.commit(scope))
       // At the top of an arranged folder (0306), as a file added in the app is: after, in a turn of its own.
       .then((made) => (made.length ? this.host.placeNew(made) : undefined))
+      // And what moves leave to follow (0799), each in turns of its own.
+      .then(async () => {
+        const after = this.afterTurn.splice(0);
+        for (const fn of after) await fn();
+      })
       .catch((e) => this.host.log(`could not commit what changed outside the app: ${(e as Error).message}`));
   }
 
@@ -136,6 +152,7 @@ export class OutsideFiles {
     const own: Found[] = [];
     const intoSpace = new Map<string, Found[]>();
     const unsettled: string[] = [];
+    const settled: { f: Found; st: Stats | null }[] = [];
     for (const f of found) {
       if (SYSTEM_FILE.test(f.path) || this.port.held(f.path)) continue;
       let st: Stats | null = null;
@@ -151,6 +168,15 @@ export class OutsideFiles {
         unsettled.push(f.path);
         continue;
       }
+      settled.push({ f, st });
+    }
+    // Moves made in the file browser (0799): done as the app does one, what is kept beside a document with it; the rest
+    // as before. Only where something went and something came.
+    const moves = this.port.moves && settled.some(({ f }) => f.kind === 'gone') && settled.some(({ f }) => f.kind === 'new') ? await this.port.moves.find(settled.map(({ f }) => f)) : [];
+    const moved = new Set(moves.flatMap((m) => [m.from, m.to, ...m.files]));
+    if (moves.length) this.afterTurn.push(await this.port.moves!.commit(moves));
+    for (const { f, st } of settled) {
+      if (moved.has(f.path)) continue;
       const why = await this.whyNot(f, st);
       if (why) {
         this.notSynced.set(f.path, why);

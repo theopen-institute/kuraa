@@ -2253,7 +2253,7 @@ type RoomsService1 = RoomsService;
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.0";
-    readonly 'kuraa.page.files': "1.2";
+    readonly 'kuraa.page.files': "1.3";
     readonly 'kuraa.page.window': "1.1";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.5";
@@ -2770,6 +2770,12 @@ interface NavigationFile {
     writers?: string;
     /** Why a file changed on this computer is not committed, so not synced (0373), in words; absent where it is. */
     notSynced?: string;
+    /**
+     * A file kept beside a document (a companion's, 0082; one of its own files, 0109) whose document is not there: that
+     * document's path (0799). Absent for every other file.
+     * @since kuraa.page.files 1.3
+     */
+    besideGone?: string;
 }
 /**
  * Other workspaces this device holds, as a link may import a document of theirs (0415).

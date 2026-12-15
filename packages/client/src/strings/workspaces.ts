@@ -36,10 +36,10 @@ export const workspacesStrings = {
     copyButton: 'Copy',
     copyingButton: 'Copying…',
     /** A link for a workspace this computer has a copy of, founded again (0688): whether that copy continues there. */
-    goOnAsk: (name: string) => `This link is for a claim of ownership of ${name}: a new beginning of it, usually because its owner lost their identity key. Join it? Your copy here leaves the old workspace for good and becomes part of the claim, with your place offered back. Do this only if you trust who sent you the link.`,
+    goOnAsk: (name: string) => `This link is for a new beginning of ${name}, started by someone who claimed ownership of it, usually because its owner lost their identity key. Move your copy over to it? Your copy here leaves the old workspace for good and syncs with the new beginning from then on, with your place offered back. Do this only if you trust who sent you the link.`,
     /** 0753: the claim's notice is here, so it is named. */
-    joinClaimAsk: (claimant: string, claim: string) => `Join ${claimant}’s claim? ${claim} Your copy here leaves the old workspace for good and becomes part of the claim, with your place offered back. Do this only if you trust who sent you the link.`,
-    goOnButton: 'Join the claim',
+    joinClaimAsk: (claimant: string, claim: string) => `${claim} Move your copy over to ${claimant}’s new beginning of it? Your copy here leaves the old workspace for good and syncs with ${claimant}’s from then on, with your place offered back. Do this only if you trust who sent you the link.`,
+    goOnButton: 'Move my copy over',
     link: 'Invite link, or four words',
     linkPlaceholder: 'kuraa-invite:…  or  maple guitar sunset ocean',
     name: 'Name',

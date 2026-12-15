@@ -1583,7 +1583,7 @@ export class Host implements HostPorts, HostServed {
    */
   async goOnIn(invitation: string): Promise<void> {
     const peers = this.peers;
-    if (!peers) throw new HttpError(409, 'Turn syncing on to join a claim of ownership');
+    if (!peers) throw new HttpError(409, 'Turn syncing on to move your copy over to a claim of ownership');
     const { decodeLink } = await import('./peers/invite.js');
     const link = decodeLink(invitation.trim());
     const genesis = link.grant?.genesis ?? null;

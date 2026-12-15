@@ -2,7 +2,7 @@
 // of the hub's workspaces, or to several (0442, 0718), a workspace given by a server to its accounts' people and taken
 // back (0698), the server keeping your identity handed the workspaces you own and asked what it gives you (0697), and,
 // on a server device, the server it is on as its person's page is told it (0539).
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { decodeLink } from './peers/invite.js';
 import { givenFrom } from './serverAccount.js';
 import { AccountServer, type GivenToYou } from './hub-accountServer.js';

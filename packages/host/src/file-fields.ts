@@ -8,9 +8,9 @@ import { fieldsFileOf, shownTypeFor, type ShownProperties } from '@kuraa-writer/
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { isMap, parseDocument, stringify } from 'yaml';
 import { creditFor } from './committer.js';
-import { HttpError, NotAllowed } from './errors.js';
+import { HttpError, NotAllowed } from './base/errors.js';
 import { deleteFile, type MovesHost } from './file-moves.js';
-import { exists, writeAtomic } from './files.js';
+import { exists, writeAtomic } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 
 /** What a file's fields need of the host (0792 R1: its port): a file of them taken away as deleteFile takes it. */

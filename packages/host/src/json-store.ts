@@ -4,8 +4,8 @@
 // each read the file before the other wrote it, and the second write lost the first's change.
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { readIfThere, writeAtomic } from './files.js';
-import { writePrivate } from './keys.js';
+import { readIfThere, writeAtomic } from './base/files.js';
+import { writePrivate } from './base/keys.js';
 
 /** Each file's changes in this process, in the order asked: the last of them, settled. */
 const turns = new Map<string, Promise<unknown>>();

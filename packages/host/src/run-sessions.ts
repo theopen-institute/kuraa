@@ -6,7 +6,7 @@
 // A session may be interrupted, restarted or left idle at any point, also while
 // it is still starting (restoring packages, building an image): a run waiting
 // for it is then cancelled, and a session dropped before it opened never opens.
-import { hashing, randomBytes } from './crypto.js';
+import { hashing, randomBytes } from './base/crypto.js';
 import { lstat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import type { ChunkOutput, Engine, EngineSession, Environment, RunResult, SandboxProcess } from '@kuraa-writer/run-kit';

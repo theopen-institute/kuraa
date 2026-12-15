@@ -2,7 +2,7 @@
 // that opens only what it sealed.
 import { createCipheriv, createHash, hkdfSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { hashing, hkdf, keyedHashing, openWith, randomBytes, randomInt, sameSecret, sealWith } from '../src/crypto.js';
+import { hashing, hkdf, keyedHashing, openWith, randomBytes, randomInt, sameSecret, sealWith } from '../src/base/crypto.js';
 
 describe('the host\'s crypto (0321)', () => {
   it('hashes and keys as Node does', () => {

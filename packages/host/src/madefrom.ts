@@ -8,7 +8,7 @@
 // into one tree (never kept on a ref: it holds every space it was made from).
 import { join } from 'node:path';
 import { MADE_FROM_NAMED as NAMED, type MadeFrom } from '@kuraa-writer/run-kit';
-import { exists } from './files.js';
+import { exists } from './base/files.js';
 import type { Entry, Repository } from './repository.js';
 
 export type { MadeFrom };

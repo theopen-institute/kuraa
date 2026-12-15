@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { isOwnFileName } from '@kuraa-writer/kernel';
 import { FileMaking } from '../src/file-making.js';
 import { RoomTable, type RoomRecord } from '../src/room-records.js';
-import type { Turn } from '../src/serial.js';
+import type { Turn } from '../src/base/serial.js';
 import { Bringing } from '../src/peers/bringing.js';
 import { Connections, mayDialHint, type ConnectionsContext } from '../src/peers/connections.js';
 

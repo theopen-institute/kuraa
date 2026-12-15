@@ -10,7 +10,7 @@ import { recordKey, type MemberRecord, type RecordKind } from './peers/records.j
 import type { BaseOrder } from './peers/recordStore.js';
 import type { Repository } from './repository.js';
 import { carriedIn, type Carried } from './carries/index.js';
-import { pastVersionsHealth, type PastVersionsHealth } from './letGo.js';
+import { pastVersionsHealth, type PastVersionsHealth } from './peers/letGo.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 

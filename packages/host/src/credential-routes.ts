@@ -18,7 +18,7 @@ import { z } from 'zod';
 import type { Context, Route } from './http-core.js';
 import { readChecked, send } from './http-core.js';
 import { body, given } from './input.js';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import type { HostPorts } from './host-ports.js';
 import { askers, everyNamed, featureFolder, inServerDevice, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';

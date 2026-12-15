@@ -4,7 +4,7 @@
 // leniently (a default for anything else), its schema says so with `.catch`.
 import { z } from 'zod';
 import type { PresenceUser } from '@kuraa-writer/session/server';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { oneLine } from './messages.js';
 
 /** A value checked against a schema: what it parses to, or refused (HttpError 400) with the message of its first problem. */

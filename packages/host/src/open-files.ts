@@ -23,7 +23,7 @@
 import { lstat, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import type { Context, Route } from './http-core.js';
 import { given, query } from './input.js';
 import { appsFor, openWith } from './open-with.js';

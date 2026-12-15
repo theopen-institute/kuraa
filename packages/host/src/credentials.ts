@@ -15,7 +15,7 @@
 import { dirname, join } from 'node:path';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
-import { writePrivate } from './keys.js';
+import { writePrivate } from './base/keys.js';
 import { personStore } from './base/personStore.js';
 
 // The system's key store this device's app offers, and where what it does is said, are this process's PersonStore's

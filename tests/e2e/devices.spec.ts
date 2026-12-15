@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import createTestnet from 'hyperdht/testnet.js';
 import { joinWorkspace, startHost } from '../../packages/host/test/kuraa-host.js';
 import { createPerson, identityKeyOf } from '../../packages/host/src/peers/person.js';
-import { keptKey } from '../../packages/host/src/keys.js';
+import { keptKey } from '../../packages/host/src/base/keys.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../../packages/host/src/peers/records.js';
 import { claimOwnership, openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';

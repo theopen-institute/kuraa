@@ -9,7 +9,7 @@ import { basename, dirname, join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { pastVersionsFetched } from '../src/letGo.js';
+import { pastVersionsFetched } from '../src/peers/letGo.js';
 import { connectHeadless } from '@kuraa-writer/session-prosemirror/testing';
 import { DeviceBudget } from '../src/budget.js';
 import { EMPTY_TOKEN, Hub, OWNER_OFF, SettingsStore, slugOf, startHost, startHub, withFormats, type RunningHost, type RunningHub } from './kuraa-host.js';

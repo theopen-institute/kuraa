@@ -7,7 +7,7 @@ import { useKeyStore } from '../src/credentials.js';
 import crypto from 'hypercore-crypto';
 import { move, moveText, resolve, rotate, vouchCounts, type Move } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
-import { keyFromSecret } from '../src/keys.js';
+import { keyFromSecret } from '../src/base/keys.js';
 import { createPerson, vouchFor, identityKeyOf, identityUnderApp, personInfo, readPerson, recoveryFile, signingFile, signingKey, vouchedFile } from '../src/peers/person.js';
 import { nameXwing, xwingNamedHere } from '../src/peers/xwingNamed.js';
 import { xwingKeyMessage } from '../src/peers/records.js';

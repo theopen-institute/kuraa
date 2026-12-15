@@ -16,7 +16,7 @@ import { keepVouched, keysToTakeBack, moveOffer, movedAway, requestKey, takeFrom
 import { move, rotate } from '../../host/src/peers/kel.js';
 import { edSigner } from '../../host/src/peers/keyKinds.js';
 import { accountsKey, accountsKeyFile, sealSecret } from '../src/accountsKey.js';
-import type { KeyPair } from '../../host/src/keys.js';
+import type { KeyPair } from '../../host/src/base/keys.js';
 import { Accounts, AccountRefused, PASSKEY_WAIT_MS, emailOf, type Account, type AccountAct, type AccountsOptions, type AskFor } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 import type { Passkey } from '../src/serverDevices.js';

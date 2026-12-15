@@ -8,14 +8,14 @@ import { cp, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promise
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import type { Platform } from '@kuraa-writer/platform-kit';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
 import { dropPointer, followMove, moveHistoryHome, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import { cloudService } from './cloud.js';
 import type { PersonKeys } from './peers/person.js';
 import type { PeerOptions } from './peers/peers.js';
-import type { SerialQueue } from './serial.js';
+import type { SerialQueue } from './base/serial.js';
 import type { HubNodes } from './hub-nodes.js';
 import type { WorkspaceTable } from './hub-workspaces.js';
 import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';

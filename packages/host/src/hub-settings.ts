@@ -5,11 +5,11 @@
 import { resolve } from 'node:path';
 import { DEFAULT_POLICY } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type HostOptions } from './host.js';
-import { HttpError } from './errors.js';
+import { HttpError } from './base/errors.js';
 import { knownFeatures } from './feature-shape.js';
 import { gitInUse, libgitHere } from './repositoryAt.js';
 import type { SettingsView } from './settings.js';
-import type { SerialQueue } from './serial.js';
+import type { SerialQueue } from './base/serial.js';
 import type { HubComponents } from './hub-components.js';
 import type { HubOptions } from './hub-types.js';
 

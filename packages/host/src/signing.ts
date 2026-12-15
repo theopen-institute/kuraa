@@ -10,13 +10,13 @@
 // Merge commits are not signed: every device must make the same merge commit for
 // the same two commits (merging.ts), and a signature would differ by device.
 // A device checks each merge it is brought by making it again (peers.ts).
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { Repository } from './repository.js';
-import { writeAtomic } from './files.js';
-import type { KeyPair } from './keys.js';
+import { writeAtomic } from './base/files.js';
+import type { KeyPair } from './base/keys.js';
 import { sign } from './signer.js';
 
 const NAMESPACE = 'git';

@@ -11,8 +11,8 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { ORDER_FILE, orderedFolder, orderFileOf, parseOrder } from '@kuraa-writer/feature-kit';
-import { NotAllowed } from './errors.js';
-import { exists, writeAtomic } from './files.js';
+import { NotAllowed } from './base/errors.js';
+import { exists, writeAtomic } from './base/files.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 
 // The file's name and how it is read are the contract's (0126), for components to read it as the core does.

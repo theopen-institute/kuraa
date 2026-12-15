@@ -10,7 +10,7 @@
 import { p256 } from '@noble/curves/nist.js';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 import { ml_kem768_x25519 as xwing } from '@noble/post-quantum/hybrid.js';
 import rules from './signerRoles.json' with { type: 'json' };
 

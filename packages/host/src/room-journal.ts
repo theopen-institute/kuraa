@@ -9,9 +9,9 @@
 // A file cut short by a stop reads as far as its last whole update.
 import { open as openFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { hashing } from './crypto.js';
-import { readBytesIfThere, setAsideUnreadable, writeAtomic } from './files.js';
-import { serialQueue, type SerialQueue } from './serial.js';
+import { hashing } from './base/crypto.js';
+import { readBytesIfThere, setAsideUnreadable, writeAtomic } from './base/files.js';
+import { serialQueue, type SerialQueue } from './base/serial.js';
 
 /** How long an update waits, at most, to be on the disk: the edits of that long are all a stop can take. */
 export const APPEND_MS = 100;

@@ -8,7 +8,7 @@
 // own is, so the same backup key says the same thing in the same words on every device that makes it (records.ts keeps
 // it once).
 import { ed25519 } from '@noble/curves/ed25519.js';
-import { hashing } from './crypto.js';
+import { hashing } from './base/crypto.js';
 
 const Point = ed25519.Point;
 const Fp = Point.Fp;

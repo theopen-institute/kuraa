@@ -123,12 +123,12 @@ export class PastVersionsFacts {
   }
 }
 
-/** A history's past versions, for its workspace's Health: the device's facts of it (`facts`). */
-export async function pastVersionsHealth(repo: Repository, facts: PastVersionsFacts): Promise<PastVersionsHealth> {
+/** A history's past versions, for its workspace's Health: the device's facts of it (`facts`), and its setting (`fetched`). */
+export async function pastVersionsHealth(repo: Repository, facts: PastVersionsFacts, fetched: boolean): Promise<PastVersionsHealth> {
   const gitDir = await repo.gitDir();
   const all = await letGoListFor(gitDir).entries().catch(() => [] as [string, LetGoItem][]);
   return {
-    fetched: fetchedWhenOpened,
+    fetched,
     letGo: { versions: all.length, bytes: all.reduce((n, [, item]) => n + item.size, 0) },
     checked: facts.checked(gitDir),
     lacking: facts.lacking(gitDir),
@@ -770,28 +770,42 @@ export async function letGoRound(
   return { versions, bytes };
 }
 
-let fetchedWhenOpened = false;
-const told = new Set<() => void>();
-
 /**
  * The device's setting (Settings › Host, 0756): past versions of large files fetched when opened (let go of where a
- * whole copy proves it has them), or kept on this device (and any let go of fetched back). One for all its workspaces.
+ * whole copy proves it has them), or kept on this device (and any let go of fetched back). One for all the workspaces
+ * of the hub that keeps it: given to each workspace's host and node, which read it and follow it as it changes.
  */
-export function setPastVersionsFetched(on: boolean): void {
-  if (on === fetchedWhenOpened) return;
-  fetchedWhenOpened = on;
-  for (const t of told) t();
+export class PastVersionsSetting {
+  private on: boolean;
+  private readonly told = new Set<() => void>();
+
+  constructor(fetched = false) {
+    this.on = fetched;
+  }
+
+  /** Whether past versions are fetched when opened; else kept on this device. */
+  get fetched(): boolean {
+    return this.on;
+  }
+
+  /** Changed: everyone following it told. The same again, no one. */
+  set(on: boolean): void {
+    if (on === this.on) return;
+    this.on = on;
+    for (const t of [...this.told]) t();
+  }
+
+  /** `fn` told each time it changes (a node says again what it offers: `keep`, 0756); the returned function stops it. */
+  onChange(fn: () => void): () => void {
+    this.told.add(fn);
+    return () => void this.told.delete(fn);
+  }
 }
 
-export function pastVersionsFetched(): boolean {
-  return fetchedWhenOpened;
-}
-
-/** `fn` told each time the device's setting changes (a node says again what it offers: `keep`, 0756); the returned function stops it. */
-export function onPastVersionsChanged(fn: () => void): () => void {
-  told.add(fn);
-  return () => void told.delete(fn);
-}
+/**
+ * The process's setting: what every hub here sets, and what a host or node given none reads.
+ */
+export const processPastVersions = new PastVersionsSetting();
 
 /** Fetched back at a time, about: what a whole copy sends is held whole until it is written. */
 const BACK_BYTES = 64 << 20;
@@ -857,12 +871,18 @@ export async function audit(repo: Repository, copies: WholeCopies, o: { count?: 
 export class PastVersionsKeeping {
   private timer: NodeJS.Timeout | undefined;
   private busy: Promise<void> | null = null;
-  private readonly changed = () => this.soon(60_000);
-
-  /** `facts`: the device's, as it is when a round asks, where how the whole copies answered and what could not come back is kept for Health. */
-  constructor(private readonly o: { repo: () => Repository; copies: () => WholeCopies | null; log(said: string): void; facts?: () => PastVersionsFacts | undefined; everyMs?: number; turn?: <T>(fn: () => Promise<T>) => Promise<T> }) {
-    told.add(this.changed);
+  /**
+   * `setting`: the device's (its hub's), as it is when a round asks; its node tells it as it changes (`settingChanged`).
+   * Default: the process's. `facts`: the device's, where how the whole copies answered and what could not come back is
+   * kept for Health.
+   */
+  constructor(private readonly o: { repo: () => Repository; copies: () => WholeCopies | null; log(said: string): void; setting?: () => PastVersionsSetting; facts?: () => PastVersionsFacts | undefined; everyMs?: number; turn?: <T>(fn: () => Promise<T>) => Promise<T> }) {
     this.soon(10 * 60_000);
+  }
+
+  /** The device's setting changed: a round soon, to let go or fetch back. */
+  settingChanged(): void {
+    this.soon(60_000);
   }
 
   private soon(ms: number): void {
@@ -882,6 +902,7 @@ export class PastVersionsKeeping {
     const repo = this.o.repo();
     const list = letGoListFor(await repo.gitDir());
     const facts = this.o.facts?.();
+    const fetchedWhenOpened = (this.o.setting?.() ?? processPastVersions).fetched;
     // The versions let go of, and the blocks lent (step 8), asked again; how they were answered kept for Health.
     const versionsRight = fetchedWhenOpened ? await audit(repo, copies, facts ? { facts } : {}) : false;
     const lent = fetchedWhenOpened && copies.auditLent ? await copies.auditLent() : null;
@@ -926,6 +947,5 @@ export class PastVersionsKeeping {
 
   close(): void {
     clearTimeout(this.timer);
-    told.delete(this.changed);
   }
 }

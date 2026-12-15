@@ -8,7 +8,7 @@ import type { Policy } from './policy.js';
 import type { PolicyEntry } from './policyOps.js';
 import { evaluateInOrder, type PolicyContext } from './judging.js';
 import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
-import type { Cut } from './cuts.js';
+import { together, type Cut } from './cuts.js';
 import { add, latestBy, latestEach, saidLater } from './recordIndex.js';
 
 /** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
@@ -50,12 +50,15 @@ export interface Who {
 
 /**
  * Whether a revocation was said by a device of the revoked key's own person (0708): one that signs with a key their
- * identity vouched for, now or before. Only such a device's view of the policy and commits (its heads) is the person's
- * word on what the key did; one passed on by someone else's device (an admin's: records.ts, judge) cuts by the order alone.
+ * identity vouched for, now or before, other than the key revoked. Only such a device's view of the policy and commits
+ * (its heads) is the person's word on what the key did; one passed on by someone else's device (an admin's: records.ts,
+ * judge) cuts by the order alone. Never the revoked key's own device's: the identity signs the key alone, so whoever
+ * holds the device (a thief) could pass the person's revocation on with heads naming all they did, and every cutoff
+ * said is taken together (0792, A2).
  */
 export function ownWrapped(r: MemberRecord, w: Pick<Who, 'signsWith' | 'personOf' | 'cut'>): boolean {
   const key = w.signsWith.get(r.by);
-  return !!key && personOfKey(w, key) === r.person;
+  return !!key && key !== r.subject && personOfKey(w, key) === r.person;
 }
 
 /** Whose a key's word is, now or before (its cut: 0072); null, no one's. */
@@ -189,6 +192,39 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     c.ops = heads;
   }
   return { signsWith, names, personOf, cut, keyNames, boxes, xwings };
+}
+
+/**
+ * Signing keys whose word no longer counts (Identity.cutKeys): dropped by the policy, revoked by their person, or no
+ * longer theirs since their identity was recovered and then revoked, each its cut (0712, 4.2: cuts.ts): whose it was,
+ * and the commits that still count as theirs (every cutoff said of them, together); for judging commits (gate.ts). A key
+ * dropped that was no one's is not among them: a server's is judged as a server's. Pure, for the same records.
+ */
+export function cutKeysOf(list: MemberRecord[], ids: Map<string, IdentityState>, w: Who, policy: Policy): Map<string, Cut> {
+  const out = new Map<string, Cut>();
+  // Dropped here (0072): its cutoff the commits the dropper had.
+  for (const [key, dropped] of policy.out.keys) {
+    const person = personOfKey(w, key);
+    if (person) out.set(key, { ...dropped, person, commits: together(dropped.commits) });
+  }
+  // Revoked: the commits its revokers had, together. Where a device of its own person said so, theirs alone (0708): a
+  // revocation passed on by someone else's device (an admin's, where the person has none in) cuts as an admin's drop
+  // does, by that device's commits, only where no device of the person's said otherwise.
+  const own = new Map<string, MemberRecord[]>();
+  const others = new Map<string, MemberRecord[]>();
+  for (const r of revocationsCounting(list, ids)) {
+    if (w.personOf.has(r.subject)) continue;
+    // Only its own person's word on a key that was someone's (0792, A2): any identity's key now "revokes" any key, and
+    // another member's, wrapped by a device of theirs, named commits of their choosing as the key's.
+    const whose = personOfKey(w, r.subject);
+    if (whose && whose !== r.person) continue;
+    add(ownWrapped(r, w) ? own : others, r.subject, r);
+  }
+  for (const [key, rs] of [...others].filter(([k]) => !own.has(k)).concat([...own])) {
+    const had = out.get(key);
+    out.set(key, { person: rs[0]!.person!, commits: together(had?.commits, ...rs.map((r) => r.heads)), ops: w.cut.get(key)?.ops ?? null, why: had?.why ?? 'revoked' });
+  }
+  return out;
 }
 
 /** Which devices are in, and which out (devicesFrom). */

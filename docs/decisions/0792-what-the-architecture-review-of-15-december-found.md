@@ -34,7 +34,8 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
   members in the five days before), four holes found on 13 December (0708). Property tests (fast-check) that play
   forks, rotations, revocations, recoveries and concurrent policy operations against each other, on several devices
   taking them in different orders, asserting that every device comes to the same people, keys and policy, and that
-  nothing revoked or cut signs or changes anything after its cut. Fix what they find.
+  nothing revoked or cut signs or changes anything after its cut. Fix what they find. *Done (identity-properties):
+  [0801](0801-the-identity-played-on-several-devices.md).*
   - **F1.** `peers/intake.ts:20-27, 183-189`: one cap of 50,000 records of who people are for the whole workspace
     (`PEOPLE_RECORDS_MOST`), no quota per maker, counted before the maker is shown to be in. A member or a stolen
     device can fill it; then every batch with a vouch, a new device's key or a key event throws `PeopleTooMany` on

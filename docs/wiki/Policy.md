@@ -147,8 +147,9 @@ is in the order. Going through it, every device does the same:
    of them, the same on every device; one whose parents never come is left out. A key revoked cuts off only
    what comes after that in the order; a dropped key's operations after its drop count for nothing. A key
    revoked by its own person (lost or stolen) is cut wherever its revocation
-   falls: whatever the key made that the revoking device had not seen counts for nothing, before the revocation
-   in the order too, settled or not ([0708](../decisions/0708-four-holes-in-the-identity-closed.md)).
+   falls: whatever the key made that the revoking device (another of the person's, never the revoked key's own) had
+   not seen counts for nothing, before the revocation in the order too, settled or not
+   ([0708](../decisions/0708-four-holes-in-the-identity-closed.md), [0801](../decisions/0801-the-identity-played-on-several-devices.md)).
 2. **Each judged by all before it.** An operation counts if its maker may make it in the policy that
    everything before it in the order makes ([the table](../policy.md#operations)). Not by its own past, and
    not by what was made at the same time: nothing is "at the same time" in one order. What anyone was ever

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-269 not decided and 391 left for later, in 301 records.
+269 not decided and 390 left for later, in 301 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 85
+- [Sync, history and backups](#sync-history-and-backups): 84
 - [Identity, keys and permissions](#identity-keys-and-permissions): 56
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1246,7 +1246,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0283-libgit2-and-packs-the-default.md#not-yet)):
 
-- Git's fetch between devices taken out: now kept only for `KURAA_PEER_PACKS=0` and the command line; the helper (`git-remote-kuraa`) and serving `upload-pack` to devices could go, with the code for protocols before 15.
 - 0248's remaining gaps without a git program: credentials for online copies, GPG signing, serving `/git`, pruning.
 
 ### [0286](0286-kuraa-serving-clones.md) Kuraa serving clones without the git program

@@ -14,7 +14,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { hashing, randomBytes } from './crypto.js';
 import type { Repository, TreeEntry } from './repository.js';
-import { SPACES } from './spaces.js';
+import { spaceOfRef } from './spaces.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 
@@ -148,6 +148,21 @@ function folderItself(gitDir: string): string {
 }
 
 /** The one list of a history, shared by everything that opens it (housekeeping adds to the list readers use). */
+/**
+ * For checkReached's `blobs` (0804): of the files not here, those neither in `also` (a pack's left out) nor let go of on
+ * this device.
+ */
+export function unaccountedFor(gitDir: string, also: ReadonlySet<string> = new Set()): (absent: string[]) => Promise<string[]> {
+  return async (absent) => {
+    const rest = absent.filter((a) => !also.has(a));
+    if (!rest.length || !existsSync(letGoFile(gitDir))) return rest;
+    const list = letGoListFor(gitDir);
+    const out: string[] = [];
+    for (const a of rest) if (!(await list.get(a))) out.push(a);
+    return out;
+  };
+}
+
 export function letGoListFor(gitDir: string): LetGoList {
   // By the folder itself, however it was named (on a Mac, /var is /private/var).
   const dir = folderItself(gitDir);
@@ -592,17 +607,40 @@ export function fetchingFirst(repo: Repository, fetch: () => FetchVersions | nul
  * a sealed space (step 8), a version held whole in a pack of this device's own log is asked of its carriers by the
  * blocks that hold it.
  */
-export async function letGoRound(repo: Repository, copies: WholeCopies, o: { minBytes?: number; now?: number } = {}): Promise<{ versions: number; bytes: number }> {
+export async function letGoRound(
+  repo: Repository, copies: WholeCopies, o: { minBytes?: number; now?: number; turn?: <T>(fn: () => Promise<T>) => Promise<T> } = {},
+): Promise<{ versions: number; bytes: number }> {
   const min = o.minBytes ?? LARGE_FILE_BYTES;
   const list = letGoListFor(await repo.gitDir());
   const refs = await repo.refs();
   // What any ref's tree has now: never let go of.
   const held = new Set<string>();
-  for (const tip of new Set(refs.map((r) => r.oid))) for (const e of await repo.list(tip, { recursive: true, mayFail: true })) if (e.type === 'blob') held.add(e.oid);
+  const seen = new Map<string, string>();
+  const holding = async () => {
+    for (const r of await repo.refs()) {
+      if (seen.get(r.name) === r.oid) continue;
+      seen.set(r.name, r.oid);
+      for (const e of await repo.list(r.oid, { recursive: true, mayFail: true })) if (e.type === 'blob') held.add(e.oid);
+    }
+  };
+  await holding();
+  // Taken out in the host's turn, what a ref's tree holds read again first (0804): a commit made, or work brought in,
+  // while the whole copies were asked (a file put back as it was) holds a version this round found no tree had.
+  const turn = o.turn ?? (<T>(fn: () => Promise<T>) => fn());
+  const drop = (oids: string[], listed?: Map<string, LetGoItem>) => turn(async () => {
+    await holding();
+    const go = oids.filter((oid) => !held.has(oid));
+    if (listed) {
+      for (const oid of oids) if (held.has(oid)) listed.delete(oid);
+      if (listed.size) await list.add(listed);
+    }
+    if (go.length) await repo.dropVersions(go);
+    return go.length;
+  });
   // The workspace's branches ('') and each space's: where a whole copy is asked for them.
   const spaces = new Map<string, string[]>();
   for (const r of refs) {
-    const space = r.name.startsWith('refs/heads/') ? '' : new RegExp(`^${SPACES}([^/]+)/heads/`).exec(r.name)?.[1];
+    const space = spaceOfRef(r.name);
     if (space !== undefined) spaces.set(space, [...(spaces.get(space) ?? []), r.oid]);
   }
   const found = new Map<string, Omit<LetGoItem, 'size' | 'type'>>();
@@ -634,7 +672,7 @@ export async function letGoRound(repo: Repository, copies: WholeCopies, o: { min
   // Listed, and here again whole (0769: a snapshot of another's log taken in holds what it held): taken out again, as
   // listed, unless a branch has it now. dropVersions takes out only those it finds.
   const again = (await list.entries()).map(([oid]) => oid).filter((oid) => !held.has(oid));
-  if (again.length) await repo.dropVersions(again);
+  if (again.length) await drop(again);
   let versions = 0;
   let bytes = 0;
   const all = [...large];
@@ -657,8 +695,7 @@ export async function letGoRound(repo: Repository, copies: WholeCopies, o: { min
     if (!confirmed.size) continue;
     // Listed first: a version gone and not listed would be lost to the device's reads; one listed and still here is
     // only read from here (fetchingFirst fetches none it has).
-    await list.add(confirmed);
-    await repo.dropVersions([...confirmed.keys()]);
+    await drop([...confirmed.keys()], confirmed);
     versions += confirmed.size;
     for (const item of confirmed.values()) bytes += item.size;
   }
@@ -752,7 +789,7 @@ export class PastVersionsKeeping {
   private busy: Promise<void> | null = null;
   private readonly changed = () => this.soon(60_000);
 
-  constructor(private readonly o: { repo: () => Repository; copies: () => WholeCopies | null; log(said: string): void; everyMs?: number }) {
+  constructor(private readonly o: { repo: () => Repository; copies: () => WholeCopies | null; log(said: string): void; everyMs?: number; turn?: <T>(fn: () => Promise<T>) => Promise<T> }) {
     told.add(this.changed);
     this.soon(10 * 60_000);
   }
@@ -782,7 +819,7 @@ export class PastVersionsKeeping {
       noteChecked(await repo.gitDir(), { asked: fresh.asked + lent.asked, wrong: fresh.wrong + lent.wrong, unanswered: fresh.unanswered + lent.unanswered });
     }
     if (fetchedWhenOpened && versionsRight && !lent?.wrong && !lent?.unanswered) {
-      const r = await letGoRound(repo, copies);
+      const r = await letGoRound(repo, copies, this.o.turn ? { turn: this.o.turn } : {});
       if (r.versions) this.o.log(`past versions: let go of ${r.versions} (${Math.round(r.bytes / 1048576)} MB), a whole copy has them`);
       const lent = (await copies.lend?.()) ?? 0;
       if (lent) this.o.log(`past versions: ${lent} blocks of this device's sealed logs let go of, a carrier has them`);

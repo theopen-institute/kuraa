@@ -44,7 +44,7 @@
 // (step 4) keeps the blocks as they are, padding and all, and opens none.
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import { challengesFor, LARGE_FILE_BYTES, letGoFile, letGoListFor, type LetGoItem } from '../letGo.js';
+import { challengesFor, LARGE_FILE_BYTES, letGoFile, letGoListFor, unaccountedFor, type LetGoItem, type WholeCopies } from '../letGo.js';
 import { fileFromEntry, largeEntries } from './packEntries.js';
 import { MAX_PROVED_BLOCKS, type BlocksAsked } from './pastVersions.js';
 import { join } from 'node:path';
@@ -60,7 +60,7 @@ import { SPACES } from '../spaces.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { CHANNEL_NAME, dataRefs } from './data.js';
-import { checkReached } from './objectCheck.js';
+import { checkReached, type FoundAt } from './objectCheck.js';
 import { everyoneSpace } from './policy.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import { openBlock, sealBlock, signHex, type EpochKey, type SigningKey } from '../signer.js';
@@ -283,6 +283,8 @@ export interface SealedPacksContext {
   myKey(): string;
   /** Past versions were listed as let go of as a snapshot named them (0769): a round of keeping them, soon. */
   versionsListed?(): void;
+  /** The whole copies this device reaches now (transfer.ts): a file a pack's snapshots hold, missing here, fetched from them (0804). */
+  wholeCopies?(): WholeCopies | null;
 }
 
 type LogsMessage = Extract<ControlMessage, { type: 'pack-logs' }>;
@@ -1485,6 +1487,40 @@ export class SealedPacks {
     return h.digest('hex');
   }
 
+  /**
+   * The files a sealed pack's snapshots hold that are not here, as a fetched pack's are (0804): those left out (its
+   * `away`, listed before it is taken) or let go of here allowed; any other fetched now, from where a log of the space
+   * holds it whole, else from a whole copy, and written in. Those none can give, said: the pack is refused.
+   */
+  private async filesMissing(space: string): Promise<(absent: string[], where: (oid: string) => FoundAt | undefined) => Promise<string[]>> {
+    const git = this.ctx.git();
+    const allowed = unaccountedFor(await git.gitDir());
+    return async (absent, where) => {
+      const need = await allowed(absent);
+      const got = new Map<string, Buffer>();
+      for (const oid of need) {
+        const place = await this.whereIs(space, oid);
+        const bytes = place ? await this.versionFrom(place, oid) : null;
+        if (bytes) got.set(oid, bytes);
+      }
+      const rest = need.filter((oid) => !got.has(oid));
+      const copies = rest.length ? this.ctx.wholeCopies?.() : null;
+      if (copies) {
+        // A whole copy is asked by where the version is: the space (the workspace's own history, the everyone-space's,
+        // as letGo names it: ''), the commit and the path.
+        const named = space === everyoneSpace(this.ctx.workspace()) ? '' : space;
+        const wanted = rest.flatMap((oid) => {
+          const at = where(oid);
+          return at ? [{ oid, item: { type: 'blob' as const, size: 0, space: named, commit: at.commit, path: at.path } }] : [];
+        });
+        for (const [oid, bytes] of wanted.length ? await copies.get(wanted).catch(() => new Map<string, Buffer>()) : []) got.set(oid, bytes);
+      }
+      for (const [oid, bytes] of got) if ((await git.writeBlob(bytes)) !== oid) got.delete(oid);
+      if (got.size) this.ctx.log(`peers: ${got.size} ${got.size === 1 ? 'file' : 'files'} a sealed pack of ${space.slice(0, 8)}… holds, missing here, fetched`);
+      return need.filter((oid) => !got.has(oid));
+    };
+  }
+
   /** A pack taken in as a fetched one is (packs.ts, fetchPack): apart, checked, kept; then its branches set on the log's refs. */
   private async takePack(binding: PackLogBinding, envelope: Envelope, data: Buffer): Promise<void> {
     const git = this.ctx.git();
@@ -1495,14 +1531,14 @@ export class SealedPacks {
         await held.repo.takePack((async function* () {
           yield data;
         })());
-        const problem = await checkReached(held.repo, tips, envelope.builds);
+        const problem = await checkReached(held.repo, tips, envelope.builds, { blobs: await this.filesMissing(binding.space) });
         if (problem) throw new Error(`a sealed pack refused: ${problem}`);
         await held.keep();
       } finally {
         await held.drop();
       }
     } else {
-      const problem = tips.length ? await checkReached(git, tips, envelope.builds) : null;
+      const problem = tips.length ? await checkReached(git, tips, envelope.builds, { blobs: await this.filesMissing(binding.space) }) : null;
       if (problem) throw new Error(`a sealed pack refused: ${problem}`);
     }
     // Its branches under `heads/`, and its shelves (the everyone-space's: 0757) under `data/`, as the pack has them now.

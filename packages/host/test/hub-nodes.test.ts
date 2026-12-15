@@ -7,7 +7,7 @@ import type { KeptHost } from '../src/host-start.js';
 import type { Entry } from '../src/hub-types.js';
 
 /** A workspace as the hub holds it: its policy's dropped keys and publications, its cut keys, and each person's keys left out. */
-interface Held { out?: string[]; cut?: string[]; left?: Record<string, string[]>; pages?: string[]; sealed?: boolean }
+interface Held { out?: string[]; cut?: string[]; left?: Record<string, string[]>; pages?: string[]; sealed?: boolean; broken?: boolean }
 
 function hub(held: Record<string, Held>, opening: Record<string, Held> = {}) {
   const asked = { policy: 0, cut: 0, dropped: 0 };
@@ -20,6 +20,7 @@ function hub(held: Record<string, Held>, opening: Record<string, Held> = {}) {
       identity: {
         policy: async () => {
           asked.policy++;
+          if (h.broken) throw new Error('its records could not be read');
           return policy;
         },
         cutKeys: async () => {
@@ -40,6 +41,7 @@ function hub(held: Record<string, Held>, opening: Record<string, Held> = {}) {
   let open!: () => void;
   const done = new Promise<void>((resolve) => (open = resolve));
   let waited = 0;
+  const logged: string[] = [];
   const port: HubNodesPort = {
     entries: () => entries,
     hosts,
@@ -47,13 +49,13 @@ function hub(held: Record<string, Held>, opening: Record<string, Held> = {}) {
       waited++;
       if (Object.keys(opening).length) await done;
     },
-    log: () => undefined,
+    log: (m) => logged.push(m),
   };
   const finish = () => {
     for (const [id, h] of Object.entries(opening)) hosts.set(id, hostOf(h));
     open();
   };
-  return { nodes: new HubNodes(port), asked, finish, waited: () => waited };
+  return { nodes: new HubNodes(port), asked, finish, waited: () => waited, logged };
 }
 
 describe('a server’s devices’ keys, asked of its workspaces (0831 R3)', () => {
@@ -78,6 +80,12 @@ describe('a server’s devices’ keys, asked of its workspaces (0831 R3)', () =
     // As keyRevoked says too.
     expect(await nodes.keyRevoked('k3')).toBe(true);
     expect(await nodes.keyRevoked('k4')).toBe(false);
+  });
+
+  it('a workspace that cannot be asked is said in the log and passed over: the others are asked all the same', async () => {
+    const { nodes, logged } = hub({ a: { broken: true, out: ['k1'] }, b: { out: ['k2'] }, c: { left: { p: ['k3'] } } });
+    expect(await nodes.keysEnded([{ person: 'p', key: 'k1' }, { person: 'p', key: 'k2' }, { person: 'p', key: 'k3' }])).toEqual([null, 'dropped', 'left out']);
+    expect(logged).toEqual([expect.stringMatching(/^\[a\] not asked .*its records could not be read/)]);
   });
 });
 

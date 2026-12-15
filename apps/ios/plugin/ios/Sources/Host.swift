@@ -58,7 +58,7 @@ final class KuraaHost {
   /** Whether the app is in the background, as the plugin last said. */
   private var inBackground = false
   /**
-   * Whether the app's player reads with a voice of the host's, which it asks the host for (0809): while it does, the
+   * Whether the app's player reads with a voice of the host's, which it asks the host for (0811): while it does, the
    * host is not suspended in the background, so that it can say the passages; once it stops or pauses, it is.
    */
   private var readingHolds = false
@@ -263,7 +263,7 @@ final class KuraaHost {
 
   /**
    * Going to the background: the host told (Bare's suspend), and given the time it needs to save; but not while the
-   * app's player reads with the host's voice (0809), which keeps the app running (the `audio` background mode) and the
+   * app's player reads with the host's voice (0811), which keeps the app running (the `audio` background mode) and the
    * host with it, until it stops or pauses.
    */
   func toBackground() {
@@ -351,7 +351,7 @@ final class KuraaHost {
     guard let worklet else { return }
     // In front (the person opened it as the round came): nothing to wake.
     guard UIApplication.shared.applicationState != .active else { return }
-    // Kept running for a reading aloud (0809): it syncs as it would in front, and is not suspended under the reading.
+    // Kept running for a reading aloud (0811): it syncs as it would in front, and is not suspended under the reading.
     guard !(readingHolds && !suspended) else {
       appLog.info("woken to sync while reading aloud: the host is running already")
       return
@@ -384,7 +384,7 @@ final class KuraaHost {
   }
 
   /**
-   * The app's player reading with the host's voice, or no longer (0809, told by the crate's player.rs). In the
+   * The app's player reading with the host's voice, or no longer (0811, told by the crate's player.rs). In the
    * background, the host is suspended once the reading stops or pauses, and resumed where it goes on (from the lock
    * screen: the system had left the app running for its audio session, or woken it for the command).
    */
@@ -407,7 +407,7 @@ final class KuraaHost {
   /** Back: the host resumed (Bare's resume), and started anew if its page no longer answers. */
   func toForeground() {
     inBackground = false
-    // Kept running for a reading (0809): nothing to resume, but its page looked at, which iOS may have ended meanwhile.
+    // Kept running for a reading (0811): nothing to resume, but its page looked at, which iOS may have ended meanwhile.
     if keptForReading, !suspended {
       keptForReading = false
       onBack?()

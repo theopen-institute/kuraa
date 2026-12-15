@@ -9,7 +9,7 @@ import type { PointVersion } from '@kuraa-writer/feature-kit';
 export const POINTS = Object.freeze({
   // What the device offers (0369), each service a point of its own; their minors are 0403's step 5.
   'platform.spelling': '1.0', // service point
-  'platform.speech': '1.2', // service point (1.1: its player, 0695; 1.2: it asks the host itself, 0809)
+  'platform.speech': '1.2', // service point (1.1: its player, 0695; 1.2: it asks the host itself, 0811)
   'platform.save': '1.0', // service point
   'platform.share': '1.0', // service point
   'platform.open': '1.0', // service point

@@ -8,7 +8,7 @@
 //
 // Sealed (0426 §3): it imports only what the host shares, and its own files. It runs under Node and Bare (`runtimes`):
 // the programs that start a host under Node pass it (@kuraa-writer/run-components), and the phone's passes it on its own
-// (0809).
+// (0811).
 import { contribute, defineHost, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
 import { VOICES } from '@kuraa-writer/read-aloud/contract';
 import { cloudCredential, cloudVoices } from './cloud.js';

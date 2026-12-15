@@ -27,7 +27,7 @@ impl<R: Runtime> KuraaIos<R> {
         self.call("openUrl", serde_json::json!({ "url": url.as_str() }));
     }
 
-    /// Whether the app's player needs the host (0809): reading, with a voice of the host's, which it asks the host for.
+    /// Whether the app's player needs the host (0811): reading, with a voice of the host's, which it asks the host for.
     /// The host is kept from idling in the background while it does.
     pub fn host_needed(&self, needed: bool) {
         self.call("hostNeeded", serde_json::json!({ "needed": needed }));

@@ -53,14 +53,14 @@ const words = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((w):
 
 /** Each service made from calls to the app: its methods, said once here for every app. */
 /**
- * The app's player (0695, speech 1.1; asking the host itself, 1.2: 0809) from calls to it (`read`, `give`, `control`) and its `reading` event. What it
+ * The app's player (0695, speech 1.1; asking the host itself, 1.2: 0811) from calls to it (`read`, `give`, `control`) and its `reading` event. What it
  * is told is not waited on: a failure comes back as the reading's `error`.
  */
 function speechPlayer(call: (method: string, ...args: Json[]) => Promise<unknown>, listen: (event: string, fn: (value: unknown) => void) => () => void): SpeechPlayer {
   const control = (reading: string, what: string, value: Json = null) => void call('control', String(reading), what, value).catch(() => undefined);
   return {
     read: async (r) => {
-      // Where the player asks the host itself (0809): as the core made it of the page's `ask`, never the page's own.
+      // Where the player asks the host itself (0811): as the core made it of the page's `ask`, never the page's own.
       const host = (r as SpeechReading & { host?: SpeechHostAsk }).host;
       await call('read', {
         id: String(r.id),

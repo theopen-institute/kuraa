@@ -513,7 +513,7 @@ export function partsOf(status: readonly FeatureStatus[]): Map<string, string> {
   return out;
 }
 
-/** A path of a feature's own route the app's player may be given (0809): plain segments only. */
+/** A path of a feature's own route the app's player may be given (0811): plain segments only. */
 const OWN_ROUTE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/;
 
 /**
@@ -538,7 +538,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
     const given = device.get(service);
     return service === 'speech' && given ? speechFor(given as SpeechService, device.serves('speech', '1.2')) : given;
   };
-  // The app's player asking this feature's own route itself (0809, speech 1.2): the page's `ask` made into its address
+  // The app's player asking this feature's own route itself (0811, speech 1.2): the page's `ask` made into its address
   // and headers here, as the page's own `route` asks it, so the page never holds the host's token; an app before 1.2
   // not given it (the page answers `want`), nor anything a page passed in its place. The same object each time.
   let wrapped: { from: SpeechService; to: SpeechService } | null = null;

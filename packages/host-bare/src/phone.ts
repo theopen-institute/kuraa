@@ -178,7 +178,7 @@ async function main(): Promise<void> {
         // Of the features that run code (0427 §6), the one a phone can use: Markdown rendered, and documents imported
         // (0300), by render-pandoc. Your personal backup (0383) is a feature now (0422), among Kuraa's own: over https,
         // with a token you give it or one your other computers share with it (0206); libgit2 signs in with it, and a phone
-        // has no SSH key. Cloud voices (0809): a service's voices, with the person's own key, read aloud as on a computer.
+        // has no SSH key. Cloud voices (0811): a service's voices, with the person's own key, read aloud as on a computer.
         hosts: {
           // Kuraa's formats (0634: the host has none of its own), their services and manifests.
           types: standardTypes,

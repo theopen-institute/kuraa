@@ -24,7 +24,7 @@
 //                       its model downloaded on request: a provider of read aloud (0254, 0427)
 //   @kuraa-writer/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
 //                       key, the text sent only once they say yes: a provider of read aloud (0254, 0427); it runs
-//                       under Bare too, and a phone passes it on its own (0809)
+//                       under Bare too, and a phone passes it on its own (0811)
 //   @kuraa-writer/device-remarkable  a reMarkable people send documents to, paired with their
 //                       own account (0181): a provider of Devices (0427 §4), and a server device's too (0385)
 //   @kuraa-writer/blocks-dagitty  DAGitty's library, downloaded on request (GPL, never shipped), which

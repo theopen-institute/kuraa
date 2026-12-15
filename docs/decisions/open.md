@@ -590,21 +590,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A coding naming its code's name and colour too, so a coding copied anywhere (by git, by Finder, by an import) can make its code again with no other workspace at hand.
 
-### [0809](0809-cloud-voices-on-an-iphone.md) Cloud voices on an iPhone
+### [0811](0811-cloud-voices-on-an-iphone.md) Cloud voices on an iPhone
 
-*Not decided* ([Not decided](0809-cloud-voices-on-an-iphone.md#not-decided)):
+*Not decided* ([Not decided](0811-cloud-voices-on-an-iphone.md#not-decided)):
 
 - A reading gone on from the lock screen after a long pause, the app suspended by the system meanwhile: iOS may have taken the host's listening socket (TN2277).
 
-### [0810](0810-kokoro-on-an-iphone.md) Kokoro on an iPhone
+### [0812](0812-kokoro-on-an-iphone.md) Kokoro on an iPhone
 
-*Not decided* ([Not decided](0810-kokoro-on-an-iphone.md#not-decided)):
+*Not decided* ([Not decided](0812-kokoro-on-an-iphone.md#not-decided)):
 
 - Whether to go on after the spike: the owner's, on its figures (speed, memory on a 4 GB phone, battery).
 - Other languages on an iPhone: a pronouncer that is not GPL, or the system's voices for them as now.
 - The same renderer on a Mac: Kokoro read in the background with no page, which the Mac does not need today.
 
-*Later* ([Later](0810-kokoro-on-an-iphone.md#later)):
+*Later* ([Later](0812-kokoro-on-an-iphone.md#later)):
 
 - A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
 - The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.

@@ -92,7 +92,7 @@ interface SpeechReading {
     /** What the lock screen and Control Center call it: the document's title. */
     title: string;
     /**
-     * Where the player asks for each passage itself (0809), a voice the app does not render: one of the page's feature's
+     * Where the player asks for each passage itself (0811), a voice the app does not render: one of the page's feature's
      * own routes (a POST taking JSON), with a body for each passage, in order. So it reads on where the page cannot
      * answer `want` (suspended on a phone). The page goes on answering `want` too: an app before 1.2 asks it, and one
      * that cannot reach the host. @since platform.speech 1.2
@@ -108,7 +108,7 @@ interface SpeechAsk {
     bodies: unknown[];
 }
 /**
- * What the core gives the app of a reading's `ask` (0809): the route's address and headers, made for the feature whose
+ * What the core gives the app of a reading's `ask` (0811): the route's address and headers, made for the feature whose
  * page asked, a body for each passage. Never a page's to give: the core drops one a page passes.
  */
 interface SpeechHostAsk {

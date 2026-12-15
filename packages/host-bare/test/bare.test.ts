@@ -324,7 +324,7 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     expect(await listed(again)).toEqual([]);
   });
 
-  it('offers the cloud voices from the phone’s hub, as a computer does: each service listed, none ready without its key (0809)', async () => {
+  it('offers the cloud voices from the phone’s hub, as a computer does: each service listed, none ready without its key (0811)', async () => {
     const home = temp('kuraa-phone-voices-');
     const h = await startBare({ KURAA_APP_DIR: join(home, 'Library', 'Kuraa'), KURAA_WORKSPACES_DIR: join(home, 'Documents'), KURAA_HOST_TOKEN: 'phone-test' }, 30_000, PHONE);
     expect((await api(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Voices' }) })).status).toBe(201);

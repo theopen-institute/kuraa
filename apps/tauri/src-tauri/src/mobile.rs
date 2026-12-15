@@ -182,7 +182,7 @@ pub fn run() {
             if crate::speech::offered() {
                 report["speech"] = json!(if crate::player::offered() { "1.2" } else { "1.0" });
             }
-            // While the player reads with the host's voice (0809), the host kept from idling in the background, as it
+            // While the player reads with the host's voice (0811), the host kept from idling in the background, as it
             // asks the host for each passage (Host.swift's `readingNeedsHost`).
             let holder = app.handle().clone();
             crate::player::on_host_needed(Arc::new(move |needed| holder.kuraa_ios().host_needed(needed)));

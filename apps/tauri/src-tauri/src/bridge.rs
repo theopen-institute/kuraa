@@ -30,7 +30,7 @@ pub fn platform_report() -> Value {
     if spelling::offered() {
         report.insert("spelling".into(), json!("1.0"));
     }
-    // 1.1: the app's own player too (0695), where it has one; 1.2: it asks the host for its voices itself (0809).
+    // 1.1: the app's own player too (0695), where it has one; 1.2: it asks the host for its voices itself (0811).
     if speech::offered() {
         report.insert("speech".into(), json!(if crate::player::offered() { "1.2" } else { "1.0" }));
     }

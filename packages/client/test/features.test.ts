@@ -271,7 +271,7 @@ describe('features in the client', () => {
     expect(inBrowser[0]!.ctx.platform('speech')).toBeNull();
   });
 
-  it("give the app's player the address of their own route to ask, never the page, and only where the app asks it (0809)", async () => {
+  it("give the app's player the address of their own route to ask, never the page, and only where the app asks it (0811)", async () => {
     const said: unknown[][] = [];
     const call = async (service: string, method: string, args: unknown[]) => {
       said.push([service, method, ...args]);

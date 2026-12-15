@@ -3,7 +3,7 @@ status: in progress
 area: research
 changes: [0427, 0695]
 ---
-# 0809 · Cloud voices on an iPhone
+# 0811 · Cloud voices on an iPhone
 
 > Takes 0254's step 5 on to the cloud voices: the iPhone reads with ElevenLabs and Speechify as a computer does, and
 > goes on in the background. Changes [0427](0427-run-kits-kinds-become-brokers-points.md) §4 (*Kokoro and Cloud voices

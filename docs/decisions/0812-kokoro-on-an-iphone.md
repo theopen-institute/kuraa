@@ -3,11 +3,11 @@ status: proposed
 area: research
 changes: [0254, 0271]
 ---
-# 0810 · Kokoro on an iPhone
+# 0812 · Kokoro on an iPhone
 
 > What it would take to bring Kokoro's voices to the iPhone app, which [0254](0254-read-aloud-and-voices.md)'s step 5
 > and [0695](0695-reading-on-in-the-background.md) left for later (*Kokoro on an iPhone*). Beside
-> [0809](0809-cloud-voices-on-an-iphone.md), which brought the cloud voices there.
+> [0811](0811-cloud-voices-on-an-iphone.md), which brought the cloud voices there.
 
 **Status: proposed, for the owner to decide.** The owner, 15 December 2026: *"Evaluate what it would take to bring
 kokoro there. It's an important feature."* Researched that day; nothing built.
@@ -38,7 +38,7 @@ was tried on a Mac (0367).
 
 | | What | Days | Added to the app | Against it |
 |---|---|---|---|---|
-| **A** | ONNX Runtime built as a Bare addon for iOS; Kokoro in the phone's host, as on a computer | 8–12 | ~8–10 MB | an addon built by hand; misaki-js without a JIT; the host kept running while it reads (0809 built that) |
+| **A** | ONNX Runtime built as a Bare addon for iOS; Kokoro in the phone's host, as on a computer | 8–12 | ~8–10 MB | an addon built by hand; misaki-js without a JIT; the host kept running while it reads (0811 built that) |
 | **B** | ONNX Runtime linked into the app's Rust; Kokoro rendered by the app's player, as it renders the system's voices | 12–16 | ~8–10 MB (25–40 installed) | the most new code; the CPU busy for a third to half of the listening |
 | **C** | A public Core ML port (FluidAudio, kokoro-coreml, KokoroANE), in Swift | 8–15, and a fork | 1–3 MB | none gives the words' places (durations); iOS 18 (the app is 17); their GPU parts must be off in the background; young packages; a voice not quite the computer's |
 | **D** | Said by the person's Mac or server and sent (0368) | 5–8 | none | only while that device is reached; 0254: a server reads aloud for nobody else |

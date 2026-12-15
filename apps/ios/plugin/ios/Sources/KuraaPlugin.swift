@@ -279,7 +279,7 @@ class KuraaPlugin: Plugin {
     }
   }
 
-  /** Whether the app's player needs the host (0809, the crate's player.rs): reading with a voice it asks the host for. */
+  /** Whether the app's player needs the host (0811, the crate's player.rs): reading with a voice it asks the host for. */
   @objc public func hostNeeded(_ invoke: Invoke) throws {
     let args = try invoke.parseArgs(NeededArgs.self)
     DispatchQueue.main.async {

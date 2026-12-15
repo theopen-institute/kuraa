@@ -6,7 +6,7 @@
 //
 // - The system's voices it renders itself (speech.rs), a few passages ahead, so that a reading needs nothing of the
 //   page once given. Other voices (Kokoro, a cloud service: the host's) it asks the host for itself, a few ahead, at
-//   the route the reading names (`host`, 0809: made by the core, with its token, never by the page), so that the
+//   the route the reading names (`host`, 0811: made by the core, with its token, never by the page), so that the
 //   reading goes on where the page is suspended (an iPhone in the background); and while it reads with one, it says
 //   it needs the host (`on_host_needed`: the iPhone's keeps its host from idling). Where none is named, or the host
 //   does not answer, it asks the page (`want`), which renders the passage and gives it.
@@ -47,7 +47,7 @@ pub struct Start {
     pub host: Option<HostAsk>,
 }
 
-/// Where the player asks the host for each passage itself (0809): the route's address, on this device; its headers;
+/// Where the player asks the host for each passage itself (0811): the route's address, on this device; its headers;
 /// a body (JSON) for each passage.
 #[derive(Clone)]
 pub struct HostAsk {
@@ -119,7 +119,7 @@ pub use apple::{control, give, offered, read};
 #[cfg(target_os = "ios")]
 pub use apple::on_host_needed;
 
-/// Told whether the player needs the host (0809): true while it reads, not paused, with a voice it asks the host for.
+/// Told whether the player needs the host (0811): true while it reads, not paused, with a voice it asks the host for.
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 pub type HostNeeded = Arc<dyn Fn(bool) + Send + Sync>;
 
@@ -168,7 +168,7 @@ mod apple {
     /// Who is told whether the player needs the host (an iPhone's, Host.swift): set once, as the app starts.
     static HOST_NEEDED: OnceLock<HostNeeded> = OnceLock::new();
 
-    /// Tell `needed` whether the player needs the host: whenever that changes (0809).
+    /// Tell `needed` whether the player needs the host: whenever that changes (0811).
     #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
     pub fn on_host_needed(needed: HostNeeded) {
         let _ = HOST_NEEDED.set(needed);
@@ -296,7 +296,7 @@ mod apple {
         Ok(Passage { rate, samples, words })
     }
 
-    /// The host asked for a passage (0809), as the page would ask it: given to the player, else the page asked.
+    /// The host asked for a passage (0811), as the page would ask it: given to the player, else the page asked.
     fn ask_host(id: String, passage: usize, host: Arc<HostAsk>) {
         static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
         let client = CLIENT.get_or_init(|| reqwest::Client::builder().timeout(HOST_WAIT).build().unwrap_or_default()).clone();
@@ -345,7 +345,7 @@ mod apple {
     struct Reading {
         id: String,
         voice: Option<String>,
-        /// Where the host is asked for each passage, where the voice is the host's (0809).
+        /// Where the host is asked for each passage, where the voice is the host's (0811).
         host: Option<Arc<HostAsk>>,
         texts: Vec<String>,
         title: String,
@@ -493,7 +493,7 @@ mod apple {
         rendering_for: &'static Mutex<String>,
         /// Passages rendered lately: the voice, the text, the passage.
         kept: VecDeque<(String, String, Arc<Passage>)>,
-        /// Whether the host was last told needed (0809).
+        /// Whether the host was last told needed (0811).
         host_needed: bool,
     }
 

@@ -34,17 +34,15 @@ export const previewPage = definePage('preview', (ctx) => ({
     }),
     contribute(SHELL_MENUS_2, {
       group: S.helpGroup,
-      commands: [{
-        id: 'export',
+      // Export… on the ⋯ menu only: the palette has the panel once, as Export (⇧⌘R), not a second command opening it.
+      documentMenu: (document) => (document.type.lines ? [] : [{
         label: S.exportMenu,
-        about: 'document',
-        help: false,
+        testid: 'menu-export',
         run() {
           askExport();
           ctx.window.open(SURFACE);
         },
-      }],
-      documentMenu: (document) => (document.type.lines ? [] : [{ command: 'export', testid: 'menu-export' }]),
+      }]),
     }),
   ],
   styles: STYLES,

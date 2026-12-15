@@ -132,6 +132,26 @@ const DEVICE_LINK_MS = 60 * 60_000;
 /** The app's icon as the web client's build carries it (0141), shown before anyone is signed in. */
 const APP_ICONS = new Set(['/favicon.ico', '/apple-touch-icon.png']);
 
+/**
+ * What the sign-in page's API answers with no session (0170, 0702): what the server is, a passkey made by the link a
+ * device of yours gave, and a passkey used to sign in. Every other call of /auth/api asks a session first.
+ */
+export const AUTH_API_OPEN: ReadonlySet<string> = new Set(['GET /info', 'POST /device', 'POST /device/finish', 'POST /signin', 'POST /signin/finish']);
+
+/** A page published (0268), by its id. */
+const PUBLISHED = /^\/p\/([0-9a-f]{32})\/?$/;
+
+/** A request the web side answers with no session (Web.opens, 0792 A5). */
+export interface WebOpen {
+  /** Why it needs none. */
+  why: string;
+  /** Asked before the checks of where a request comes from: it reads no cookie. */
+  anyOrigin?: true;
+  /** Whether a request is this one, by its path (as the URL reads it) and method. */
+  is(path: string, method: string): boolean;
+  answer(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> | void;
+}
+
 export class Web {
   private server: Server | null = null;
   /** One-time links for a passkey on a server device made its person's device (0702), by the token the link carries. */
@@ -153,6 +173,10 @@ export class Web {
 
   constructor(private readonly o: WebOptions) {
     o.serverDevices.onSessionsEnded((serverDevice) => this.endSockets(serverDevice));
+    // A server device's process gone unasked (0795): its rooms' WebSockets closed, so its pages open them again, which starts it again.
+    o.serverDevices.onDied((serverDevice) => {
+      for (const [socket, k] of this.sockets) if (k.serverDevice === serverDevice) socket.destroy();
+    });
     this.proxy.on('proxyRes', (up, req, res) => this.answered(up, req, res));
     // Each request's own is answered by its callback (pass, upgrade); a browser gone mid-request, by none.
     this.proxy.on('error', () => undefined);
@@ -486,6 +510,78 @@ export class Web {
     return req.headers.origin === this.o.origin;
   }
 
+  /**
+   * What this server's web side answers with no session (0792 A5), in the order asked, each saying why; everything else
+   * is a signed-in person's server device's, by their session (pass). `anyOrigin`: asked before the checks of where a
+   * request comes from, as it reads no cookie (so a page elsewhere gains nothing by asking it); the rest after them.
+   */
+  readonly opens: readonly WebOpen[] = [
+    {
+      why: 'Accounts (0611): asked by a person’s app, and by this server’s own pages, by a passkey or a code mailed to an address; no cookie read, and a page elsewhere refused by its Origin, which a browser always sends with what it posts',
+      anyOrigin: true,
+      is: (path) => path === '/auth/api/account' || path.startsWith('/auth/api/account/'),
+      answer: (req, res, url) => {
+        if (req.headers.origin !== undefined && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });
+        if (!this.o.accounts) return send(res, 404, { error: 'This server keeps no accounts' });
+        if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
+        return this.account(req, res, this.o.accounts, url.pathname.slice('/auth/api/account'.length), req.method ?? 'GET');
+      },
+    },
+    {
+      why: 'The wake relay (0400): asked by phones and the devices they sync with, by the wake token they were told, never a page; no cookie read',
+      anyOrigin: true,
+      is: (path) => !!this.o.push && path.startsWith('/push/'),
+      answer: (req, res, url) => {
+        if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
+        return this.pushed(req, res, this.o.push!, url.pathname.slice('/push/'.length), req.method ?? 'GET');
+      },
+    },
+    {
+      why: 'Pages published (0268), for anyone with the link: made from the server’s own copy, never passed to a server device; in a sealed workspace, which it holds nothing of, made by a reader’s server device while one runs (0757)',
+      anyOrigin: true,
+      is: (path, method) => PUBLISHED.test(path) && (method === 'GET' || method === 'HEAD'),
+      answer: (req, res, url) => this.published(res, PUBLISHED.exec(url.pathname)![1]!, req.method ?? 'GET'),
+    },
+    {
+      why: 'What search engines are told: to leave published pages out',
+      anyOrigin: true,
+      is: (path, method) => path === '/robots.txt' && method === 'GET',
+      answer: (_req, res) => {
+        res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end('User-agent: *\nDisallow: /p/\n');
+      },
+    },
+    {
+      why: 'Signing in (0170, 0702): what the server is (info), a passkey made by a device’s link, and a passkey used; the rest of /auth/api asks a session (api)',
+      is: (path) => path.startsWith('/auth/api/'),
+      answer: (req, res, url) => {
+        const api = url.pathname.slice('/auth/api'.length);
+        if (counted(api) && this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
+        return this.api(req, res, api, req.method ?? 'GET', url);
+      },
+    },
+    {
+      // The build's paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/, the
+      // modules the page shares (0196, step 6) under /auth/shared/, and the app's icon (0141) as /auth/favicon.ico.
+      why: 'The sign-in page’s files: the app’s code, nothing of anyone’s',
+      is: (path) => path.startsWith('/auth/assets/') || path.startsWith('/auth/shared/') || (path.startsWith('/auth/') && APP_ICONS.has(path.slice('/auth'.length))),
+      answer: (req, res) => {
+        req.url = (req.url ?? '').slice('/auth'.length);
+        serveStaticFrom(this.o.staticDir, req, res);
+      },
+    },
+    {
+      why: 'The sign-in page, under a policy of its own, at whatever /auth/ path a link names (an invitation, a device’s link)',
+      is: (path) => path === '/auth' || path.startsWith('/auth/'),
+      answer: (req, res) => this.page(req, res, '/auth.html'),
+    },
+    {
+      why: 'The app’s own files and its icons: its code, nothing of anyone’s',
+      is: (path) => path.startsWith('/assets/') || APP_ICONS.has(path),
+      answer: (req, res) => void serveStaticFrom(this.o.staticDir, req, res),
+    },
+  ];
+
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     this.headers(res);
     const url = new URL(req.url ?? '/', this.o.origin);
@@ -493,55 +589,16 @@ export class Web {
     const method = req.method ?? 'GET';
     const changes = !['GET', 'HEAD', 'OPTIONS'].includes(method);
 
-    // Accounts (0611): asked by a person's app, and by this server's own pages; no cookie read. A page elsewhere is
-    // refused by its Origin, which a browser always sends with what it posts.
-    if (path === '/auth/api/account' || path.startsWith('/auth/api/account/')) {
-      if (req.headers.origin !== undefined && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });
-      if (!this.o.accounts) return send(res, 404, { error: 'This server keeps no accounts' });
-      if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
-      return this.account(req, res, this.o.accounts, path.slice('/auth/api/account'.length), method);
+    const open = this.opens.find((o) => o.is(path, method));
+    if (!open?.anyOrigin) {
+      // Anything that changes something, from this server's own pages alone.
+      if (changes && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });
+      // And by the browser's own word for where a request comes from (0709, Fetch Metadata): from another site, or a
+      // sibling of this one (a page published on its own origin), nothing but its person's own navigation to it.
+      const site = req.headers['sec-fetch-site'];
+      if ((site === 'cross-site' || site === 'same-site') && (changes || req.headers['sec-fetch-mode'] !== 'navigate')) return send(res, 403, { error: 'Not from this server’s page' });
     }
-
-    // The wake relay (0400): asked by phones and the devices they sync with, never a page; no cookie read.
-    if (this.o.push && path.startsWith('/push/')) {
-      if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
-      return this.pushed(req, res, this.o.push, path.slice('/push/'.length), method);
-    }
-
-    // Pages published (0268), for anyone with the link: made from the server's own copy, never passed to a server device;
-    // in a sealed workspace, which it holds nothing of, made by a reader's server device while one runs (0757).
-    const published = /^\/p\/([0-9a-f]{32})\/?$/.exec(path);
-    if (published && (method === 'GET' || method === 'HEAD')) return this.published(res, published[1]!, method);
-    if (path === '/robots.txt' && method === 'GET') {
-      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-      return void res.end('User-agent: *\nDisallow: /p/\n');
-    }
-
-    // Anything that changes something, from this server's own pages alone.
-    if (changes && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });
-    // And by the browser's own word for where a request comes from (0709, Fetch Metadata): from another site, or a
-    // sibling of this one (a page published on its own origin), nothing but its person's own navigation to it.
-    const site = req.headers['sec-fetch-site'];
-    if ((site === 'cross-site' || site === 'same-site') && (changes || req.headers['sec-fetch-mode'] !== 'navigate')) return send(res, 403, { error: 'Not from this server’s page' });
-
-    if (path.startsWith('/auth/api/')) {
-      const api = path.slice('/auth/api'.length);
-      if (counted(api) && this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
-      return this.api(req, res, api, method, url);
-    }
-    // The sign-in page, and the app's own files it uses (the client's code: nothing private), for anyone. The build's
-    // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/, the modules the
-    // page shares (0196, step 6) under /auth/shared/, and the app's icon (0141) as /auth/favicon.ico and so on.
-    if (path.startsWith('/auth/assets/') || path.startsWith('/auth/shared/') || (path.startsWith('/auth/') && APP_ICONS.has(path.slice('/auth'.length)))) {
-      req.url = (req.url ?? '').slice('/auth'.length);
-      serveStaticFrom(this.o.staticDir, req, res);
-      return;
-    }
-    if (path === '/auth' || path.startsWith('/auth/')) return this.page(req, res, '/auth.html');
-    if (path.startsWith('/assets/') || APP_ICONS.has(path)) {
-      serveStaticFrom(this.o.staticDir, req, res);
-      return;
-    }
+    if (open) return open.answer(req, res, url);
 
     const signedIn = await this.o.serverDevices.sessionOf(cookieOf(req));
     if (!signedIn) {
@@ -667,6 +724,11 @@ export class Web {
 
   private async api(req: IncomingMessage, res: ServerResponse, path: string, method: string, url: URL): Promise<void> {
     try {
+      // With no session, AUTH_API_OPEN alone (0792 A5): every other call is asked one before it is chosen.
+      const cookie = cookieOf(req);
+      const open = AUTH_API_OPEN.has(`${method} ${path}`);
+      const signedIn = open ? null : await this.o.serverDevices.sessionOf(cookie);
+      if (!open && !signedIn) return send(res, 401, { error: 'Sign in first' });
       if (path === '/info' && method === 'GET') {
         // Signed by its key (0709): its origin, its key and where it listens, which no page of another's can say as its own.
         const proof = this.o.sign?.(serverInfoMessage(this.o.origin, this.o.serverKey, this.o.listenAt ?? ''));
@@ -745,8 +807,6 @@ export class Web {
       }
 
       // Signed in: who, their passkeys, another passkey, signing out.
-      const cookie = cookieOf(req);
-      const signedIn = await this.o.serverDevices.sessionOf(cookie);
       if (!signedIn) return send(res, 401, { error: 'Sign in first' });
       const { serverDevice, session } = signedIn;
       if (path === '/me' && method === 'GET') {

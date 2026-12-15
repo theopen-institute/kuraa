@@ -24,6 +24,11 @@
 .coding-code { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; border-bottom: 1px solid var(--border, #ddd); }
 .coding-code-head { display: flex; align-items: center; gap: 6px; }
 .coding-code-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A code brought from another workspace (0798), for now: said so beside its name, until kept. */
+.coding-code-from { flex: none; color: var(--muted, #666); font-size: 11px; font-style: italic; }
+/* Codes used here that the codebook does not hold (0798). */
+.coding-missing { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; padding: 8px; border: 1px dashed var(--border, #ddd); border-radius: 6px; }
+.coding-missing-title { color: var(--muted, #666); font-size: 12px; font-weight: 600; }
 .coding-code-list { display: flex; flex-direction: column; max-height: 220px; overflow: auto; }
 .coding-code-choice { all: unset; cursor: pointer; display: flex; align-items: center; padding: 3px 6px; border-radius: 4px; }
 .coding-code-choice:hover, .coding-code-choice:focus-visible { background: var(--accent-soft, #eee); }

@@ -8,16 +8,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-267 not decided and 389 left for later, in 297 records.
+267 not decided and 391 left for later, in 299 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 92
+- [Reading and research](#reading-and-research): 93
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 82
-- [Identity, keys and permissions](#identity-keys-and-permissions): 56
+- [Sync, history and backups](#sync-history-and-backups): 84
+- [Identity, keys and permissions](#identity-keys-and-permissions): 55
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 29
@@ -582,6 +582,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0720-files-dropped-on-a-tablets-folder.md#later)):
 
 - Larger files: sent in parts, as Import sends a large file, were 64 MB too little.
+
+### [0798](0798-codes-that-come-with-a-move.md) Codes that come with a move, and codes found elsewhere
+
+*Later* ([Later](0798-codes-that-come-with-a-move.md#later)):
+
+- A coding naming its code's name and colour too, so a coding copied anywhere (by git, by Finder, by an import) can make its code again with no other workspace at hand.
 
 ## The window
 
@@ -1442,6 +1448,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Offering a workspace in your list that no computer of yours holds any more and no backup keeps, where a server may hold it: the list does not know which servers hold what without opening the entry's records, and an…
 
+### [0800](0800-a-move-made-in-the-file-browser.md) A move made in the file browser is a move: what is kept beside a document goes with it
+
+*Not decided* ([Not decided](0800-a-move-made-in-the-file-browser.md#not-decided)):
+
+- Putting what was left with a document, by hand: A person may rename their own annotation file and a document's own files' folder in the app; others' annotation files are taken by the gate only with their document's…
+
+*Later* ([Later](0800-a-move-made-in-the-file-browser.md#later)):
+
+- By a document's id (0182's `kuraa-document-id`): a document edited and renamed at once, matched by the id in its header where it has one.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -1661,7 +1677,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0778-every-workspace-sealed-without-asking.md#not-decided)):
 
-- 0670 under load: Whether anything else of a device held back's work reaches it in a sealed workspace when devices are slow: the test that failed once, above, to be run under load with the peers' log before 0.33.
 - Your settings' store: It is founded unsealed still (`YouStore`, `unsealed`), as before: it has one reader, you, and no Permissions to seal it from, and servers that keep it for a browser may read it.
 
 ### [0781](0781-a-server-devices-own-keys.md) A server device's own keys

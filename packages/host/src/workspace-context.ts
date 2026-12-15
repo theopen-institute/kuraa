@@ -10,7 +10,7 @@ import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { featureCacheDir } from './computer-cache.js';
 import { CORE_STORED, asStored, editablePath, featurePath, nameMatches, pathMatches } from './feature-paths.js';
-import { keptInWorkspace, present, readPlain, readPlainBytes } from './feature-disk.js';
+import { keptInWorkspace, present, readPlain, utf8OrNull } from './feature-disk.js';
 import type { KnownFeature } from './feature-shape.js';
 import { componentBase, type ComponentPort } from './component-base.js';
 import type { PartScheduler } from './scheduler.js';
@@ -86,7 +86,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0213: its text is shownText's).
       if (port.isShown(path)) return null;
       try {
-        return await readPlain(port.resolvePath(path), o?.maxBytes);
+        return utf8OrNull(await port.readPlainPath(path, o?.maxBytes));
       } catch {
         return null;
       }
@@ -94,7 +94,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
     // Null for whatever is not a file here (a link, a folder), as read's.
     readBytes: async (path, o) => {
       try {
-        const bytes = await readPlainBytes(port.resolvePath(path), o?.maxBytes);
+        const bytes = await port.readPlainPath(path, o?.maxBytes);
         return bytes ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
       } catch {
         return null;
@@ -114,6 +114,10 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       keepsYours: async () => {
         may('workspaces.styles', 'reads the export styles of your other workspaces');
         return (await port.otherStyles?.keepsYours()) ?? false;
+      },
+      ownFiles: async () => {
+        may('workspaces.own', 'reads its own files in your other workspaces');
+        return (await port.otherStyles?.ownFiles(f.id)) ?? [];
       },
       keepYours: async (style) => {
         may('you.styles', 'keeps an export style as one of yours');
@@ -196,7 +200,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       await port.serial(async () => {
         await check();
         await port.requireWritable();
-        const text = await readPlain(port.resolvePath(from));
+        const text = utf8OrNull(await port.readPlainPath(from));
         if (text === null) throw new HttpError(404, `No ${from} to move`);
         // Anything there at all, text or not (a picture, a folder): never written over.
         if (await present(port.resolvePath(to))) throw new HttpError(409, `${to} is there already: ${from} not moved`);
@@ -278,7 +282,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       for (const p of await features.filesOf(doc)) {
         if (wanted && !p.startsWith(`${companionFolder(doc, wanted)}/`)) continue;
         if (!(f.companions ?? []).some((s) => p.startsWith(`${companionFolder(doc, s)}/`))) continue;
-        const text = await readPlain(port.resolvePath(p));
+        const text = utf8OrNull(await port.readPlainPath(p));
         if (text !== null) out.push({ person: ownerOf(p)!, path: p, text });
       }
       return out;

@@ -754,6 +754,17 @@ paragraph** the link is in. Enter gives the code there and takes the link out of
 a concept map that named no code is made to name the one given. Undo puts the link back
 ([0589](../decisions/0589-links-to-concept-maps-made-codes.md)).
 
+Codings that come into a workspace from another, by **Move to…** another workspace, bring their codes with them: each
+code they use that this workspace's codebook lacks is added, with the codes it is under, from the codebook of the
+workspace they came from, and the move's note says how many. Those codes are there for now: Codes shows them *from
+Fieldwork*, say, with **Keep**, and as any code they can be merged into one of this codebook's or deleted. A code the
+codebook does not hold for some other reason (Coding was off where they landed, or the codebook could not be changed)
+is shown by its name where another workspace on this computer has it, *Distrust (from Fieldwork)*, and clicking it
+offers **Add to this codebook**, or adding every code from there used here; Codes lists them too, under *Used here, not
+in this codebook*. One no codebook on the computer holds says *A code not in this codebook*, and **Name this code…**
+gives it a name, or makes it one with a code you choose, so that every coding of it comes back at once
+([0798](../decisions/0798-codes-that-come-with-a-move.md)).
+
 ## The sidebar and files
 
 With one tab open, the page runs to the window's top: along it, ‹ and ›, the formatting bar and the document's **⋯**,
@@ -835,7 +846,7 @@ folder are added to it as they are, a folder with everything in it; or copy them
 paste them (⌘V, Ctrl+V) on a folder or file of the list, to add them to that folder, or anywhere outside the text, to
 add them where **＋** would make a new document ([decision 0482](../decisions/0482-files-and-folders-pasted.md)). Right-click a file for
 **Document settings…** (any file's: its fields and, shared, its permissions), **Rename…** and **Delete**, or a folder
-for a new file or folder in it, **Rename…** (everything in it goes with it) and, shared, **Permissions…**. On a computer whose Kuraa keeps the workspace itself (not a server reached in a browser), **Show in Finder** (**Show in File Explorer** on Windows) on a file's, a folder's or the list's own menu shows where it is on the computer, chosen in its folder ([decision 0768](../decisions/0768-show-in-finder.md)). A file renamed or moved there is taken in as any change made outside, but links to it are not changed to follow it, as **Rename…** and **Move to…** change them. The list works from the keyboard as a tree: arrows move and open folders,
+for a new file or folder in it, **Rename…** (everything in it goes with it) and, shared, **Permissions…**. On a computer whose Kuraa keeps the workspace itself (not a server reached in a browser), **Show in Finder** (**Show in File Explorer** on Windows) on a file's, a folder's or the list's own menu shows where it is on the computer, chosen in its folder ([decision 0768](../decisions/0768-show-in-finder.md)). A file renamed or moved there is taken in as a move, as **Rename…** and **Move to…** make one, where Kuraa can tell it is the same file (the same contents, or the same name and much the same text): a document's comments, codings and pictures go with it, and links to it follow ([decision 0800](../decisions/0800-a-move-made-in-the-file-browser.md)). Where it cannot tell (a document renamed and edited at once, or deleted), what was kept beside it stays where it was, its name greyed, its tip saying *Kept beside report.md, which is no longer here*. The list works from the keyboard as a tree: arrows move and open folders,
 typing a name's first letters goes to it, Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu
 ([decision 0512](../decisions/0512-the-file-tree-on-reka-ui.md)). A file is deleted at once, with **Undo** in the
 note that says so; where no text is typed, ⌘Z (Ctrl+Z) undoes the last delete, rename, move, new folder or order

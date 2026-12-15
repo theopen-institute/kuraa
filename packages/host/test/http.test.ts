@@ -5,7 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { localUrl, sameToken } from '../src/http-core.js';
+import { dispatch, localUrl, sameToken, type Route } from '../src/http-core.js';
+import { HttpError, NotAllowed } from '../src/errors.js';
 import { StaticFiles } from '../src/static-files.js';
 
 describe('sameToken', () => {
@@ -98,5 +99,61 @@ describe('StaticFiles', () => {
     writeFileSync(join(root, 'index.html'), '<!doctype html><title>Kuraa again</title>');
     utimesSync(join(root, 'index.html'), new Date(), new Date(Date.now() + 5000));
     expect((await get('/assets/index-def456.js')).status).toBe(200);
+  });
+});
+
+describe('dispatch', () => {
+  // One table, answered as every table is (0831 R4): its route found and run, what it threw answered by its kind.
+  let server: Server | null = null;
+  afterEach(() => server?.close());
+  async function table(routes: Route<string>[], o: { none?: string } = {}): Promise<{ url: string; logged: string[]; passed: string[] }> {
+    const logged: string[] = [];
+    const passed: string[] = [];
+    server = createServer((req, res) => void (async () => {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      if (!(await dispatch(routes, { host: 'the host', req, res, url, q: url.searchParams }, { log: (m) => logged.push(m), ...o }))) {
+        passed.push(url.pathname);
+        res.writeHead(418).end();
+      }
+    })());
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+    return { url: localUrl(server.address() as AddressInfo), logged, passed };
+  }
+  const routes: Route<string>[] = [
+    { method: 'GET', path: '/api/here', handle: ({ host, res }) => void res.writeHead(200).end(host) },
+    { method: 'GET', path: /^\/api\/items\/([a-z]+)$/, handle: ({ res, params }) => void res.writeHead(200).end(params[0]) },
+    { method: 'POST', path: '/api/refused', handle: () => { throw new HttpError(409, 'Not now'); } },
+    { method: 'POST', path: '/api/policy', handle: () => { throw new NotAllowed('Not yours'); } },
+    { method: 'POST', path: '/api/broken', handle: () => { throw new Error('went wrong'); } },
+  ];
+
+  it('runs the route a request names, its groups given', async () => {
+    const t = await table(routes);
+    expect(await (await fetch(`${t.url}/api/here`)).text()).toBe('the host');
+    expect(await (await fetch(`${t.url}/api/items/abc`)).text()).toBe('abc');
+  });
+
+  it('answers what a route throws by its kind, logging only what went wrong', async () => {
+    const t = await table(routes);
+    const r1 = await fetch(`${t.url}/api/refused`, { method: 'POST' });
+    expect([r1.status, await r1.json()]).toEqual([409, { error: 'Not now' }]);
+    expect((await fetch(`${t.url}/api/policy`, { method: 'POST' })).status).toBe(403);
+    expect(t.logged).toEqual([]);
+    const r3 = await fetch(`${t.url}/api/broken`, { method: 'POST' });
+    expect([r3.status, await r3.json()]).toEqual([500, { error: 'went wrong' }]);
+    expect(t.logged).toHaveLength(1);
+    expect(t.logged[0]).toMatch(/^error: Error: went wrong/);
+  });
+
+  it('answers a request no route takes with its words, or leaves it to the caller', async () => {
+    const said = await table(routes, { none: 'No route here' });
+    const r = await fetch(`${said.url}/api/elsewhere`);
+    expect([r.status, await r.json()]).toEqual([404, { error: 'No route here' }]);
+    // The same path by another method is no route either.
+    expect((await fetch(`${said.url}/api/here`, { method: 'POST' })).status).toBe(404);
+    server!.close();
+    const left = await table(routes);
+    expect((await fetch(`${left.url}/api/elsewhere`)).status).toBe(418);
+    expect(left.passed).toEqual(['/api/elsewhere']);
   });
 });

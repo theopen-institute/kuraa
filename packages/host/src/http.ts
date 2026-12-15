@@ -27,7 +27,7 @@ import { MERGE_AUTHOR } from './merging.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { secretsAnew, settingsKeyAnew } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
-import { findRoute, readBody, readChecked, requestUrl, sameToken, send, send204, sendFeatureFile, tokenOf, type Route as RouteOf } from './http-core.js';
+import { dispatch, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, tokenOf, type Route as RouteOf } from './http-core.js';
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
 import { hasGitProgram } from './repositoryLibgit.js';
@@ -54,10 +54,9 @@ import { ownerOf } from '@kuraa-writer/host-kit';
 import { fontType } from '@kuraa-writer/theme-kit';
 import { ORDER_FILE, followOrders, ordersAfterRestore, readOrders, writeOrders } from './order.js';
 import { HELD_ID } from './deleted-files.js';
-import { errorBody, errorStatus } from './error-kinds.js';
+import { errorBody } from './error-kinds.js';
 import { RepositoryNotDeleted } from './backups.js';
 import { create as contentDisposition } from 'content-disposition';
-import { SLOW_MS } from './serial.js';
 import { workspaceHealth } from './health.js';
 
 /** What the host's own routes reach of it beyond its ports (0792 R4): its access, and the workspace's name, runs, syncing and devices as the page asks for them. Host implements it. */
@@ -1099,6 +1098,7 @@ const NO_PAGE = new StaticFiles(undefined);
 
 export function createRequestHandler(host: ServedHost) {
   const page = new StaticFiles(host.options.staticDir);
+  const log = (m: string) => host.log(m);
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => handle(req, res).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     return true;
@@ -1141,26 +1141,12 @@ export function createRequestHandler(host: ServedHost) {
     // Anything else, with the code: the page, as it answers a path that names none of its files (index.html).
     if (!isApi && !isGit) return page.serve(req, res);
 
-    try {
-      if (isGit) {
-        await gitBackend(host, req, res, url);
-        return true;
-      }
-      const found = findRoute(req.method ?? 'GET', path, ROUTES);
-      if (!found) throw new HttpError(404, `No route: ${req.method} ${path}`);
-      // A request a second or more in the answering: said, as the queue says what held it (serial.ts).
-      const started = Date.now();
-      await found.route.handle({ host, req, res, url, q: url.searchParams, params: found.params });
-      const took = Date.now() - started;
-      if (took >= SLOW_MS) host.log(`slow: ${req.method} ${path} took ${took} ms`);
-    } catch (err) {
-      // Refused by the policy, wherever (a server's page, say, asking for a new document: 0099): 403, not an error.
-      const status = errorStatus(err);
-      if (status === 500) host.log(`error: ${(err as Error).stack ?? err}`);
-      if (!res.headersSent) send(res, status, errorBody(err));
-      else res.end();
+    if (isGit) {
+      await gitBackend(host, req, res, url).catch((err: unknown) => sendError(res, err, log));
+      return true;
     }
-    return true;
+    // A request a second or more in the answering: said, as the queue says what held it (serial.ts).
+    return dispatch(ROUTES, { host, req, res, url, q: url.searchParams }, { log, none: `No route: ${req.method} ${path}`, slow: true });
   }
 }
 

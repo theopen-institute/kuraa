@@ -5,9 +5,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { accountRoutes } from './account-routes.js';
-import { errorBody, errorStatus } from './error-kinds.js';
 import { HttpError } from './errors.js';
-import { findRoute, readChecked, send, type Route } from './http-core.js';
+import { dispatch, readChecked, send, type Route } from './http-core.js';
 import { body, given, passOver } from './input.js';
 import { oneLine } from './messages.js';
 import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
@@ -357,15 +356,5 @@ const PERSON_ROUTES: Route<PersonHere>[] = [...personRoutes, ...accountRoutes, .
  * code is the caller's to have checked. Whether it was one of them.
  */
 export async function personRequest(host: PersonHere, req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
-  const found = findRoute(req.method ?? 'GET', url.pathname, PERSON_ROUTES);
-  if (!found) return false;
-  try {
-    await found.route.handle({ host, req, res, url, q: url.searchParams, params: found.params });
-  } catch (err) {
-    const status = errorStatus(err);
-    if (status === 500) host.log(`error: ${(err as Error).stack ?? err}`);
-    if (!res.headersSent) send(res, status, errorBody(err));
-    else res.end();
-  }
-  return true;
+  return dispatch(PERSON_ROUTES, { host, req, res, url, q: url.searchParams }, { log: (m) => host.log(m) });
 }

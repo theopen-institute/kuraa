@@ -34,11 +34,11 @@ export interface SavingPort {
   featureView(rec: RoomRecord): FeatureView | null;
   parsedOf(rec: RoomRecord, doc: ReturnType<RoomRecord['type']['parse']>['doc']): ParsedDocument;
   widened(rec: RoomRecord): string | null;
-  keepAside(rec: RoomRecord, space: string): Promise<void>;
-  folderGone(rec: RoomRecord): Promise<void>;
+  keepAside(turn: Turn, rec: RoomRecord, space: string): Promise<void>;
+  folderGone(turn: Turn, rec: RoomRecord): Promise<void>;
   /** Where a room's file went in the file browser, where that can be told (room-closing.ts, 0800). */
   movedOutside(rec: RoomRecord): Promise<string | null>;
-  branchGone(rec: RoomRecord, text: string): Promise<void>;
+  branchGone(turn: Turn, rec: RoomRecord, text: string): Promise<void>;
   saveBeside(rec: RoomRecord, content: string | Buffer): Promise<string>;
   applyOutside(turn: Turn, rec: RoomRecord, text: string, quiet?: boolean): Promise<void>;
   roomCache(): RoomCache;
@@ -79,7 +79,7 @@ export class Saving {
     }
     // Opened for a space's readers, its file read by others now: what it holds is kept in that space, never written here.
     const space = this.port.widened(rec);
-    if (space) return this.port.keepAside(rec, space);
+    if (space) return this.port.keepAside(turn, rec, space);
     let abs: string;
     let disk: Buffer | null;
     try {
@@ -91,7 +91,7 @@ export class Saving {
     }
     // Its folder renamed or deleted outside the app, or the file moved in the file browser to where it is found (0800):
     // gone, not to be made again there (folderGone).
-    if (!disk && !rec.draft && (!isFolder(dirname(abs)) || (await this.port.movedOutside(rec)))) return this.port.folderGone(rec);
+    if (!disk && !rec.draft && (!isFolder(dirname(abs)) || (await this.port.movedOutside(rec)))) return this.port.folderGone(turn, rec);
     const notText = !!disk && !isUtf8(disk);
     if (disk && !notText && blobId(disk.toString('utf8')) !== rec.lastHash) {
       // Changed by git, writing the folder now (a branch switched outside the app, HEAD not moved with the file yet):
@@ -165,7 +165,7 @@ export class Saving {
     // What features keep in the room, beside the document (0082): from the same document, into the same commit.
     if (view) {
       try {
-        const written = await this.host.features.writeRoom(rec.path, rec.type, doc, rec.previous, view, rec.mine);
+        const written = await this.host.features.writeRoom(turn, rec.path, rec.type, doc, rec.previous, view, rec.mine);
         for (const c of written) rec.companions.add(c);
         if (written.length) {
           rec.toCommit();
@@ -204,7 +204,7 @@ export class Saving {
    * onto that branch by its ref alone (commitToBranch), never onto another's.
    * Nothing is committed while git is in the middle of an operation. `at`: where git is, as its caller has just read it.
    */
-  async commitNow(_turn: Turn, rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
+  async commitNow(turn: Turn, rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
     // Committed by the device that leads the room's session (0077); a named version is asked of it (commitRoom).
     if (!leads(rec) || rec.gone) return null;
     const st = at ?? (await this.host.readGitState());
@@ -212,7 +212,7 @@ export class Saving {
     // Opened for a space's readers, its file read by others now: never committed for them (keepAside).
     const space = st.branch === rec.branch ? this.port.widened(rec) : null;
     if (space) {
-      await this.port.keepAside(rec, space);
+      await this.port.keepAside(turn, rec, space);
       return null;
     }
     stopTimers(rec, ['commit', 'max', 'retry']);
@@ -235,7 +235,7 @@ export class Saving {
     try {
       // Written and not committed, its folder since renamed or deleted outside the app: no commit of its file taken away.
       if (st.branch === rec.branch && rec.uncommitted && !rec.draft && !isFolder(dirname(this.host.resolvePath(rec.path)))) {
-        await this.port.folderGone(rec);
+        await this.port.folderGone(turn, rec);
         return null;
       }
       if (st.branch === rec.branch) {
@@ -264,7 +264,7 @@ export class Saving {
             rec.editsTaken();
             return null;
           }
-          await this.port.branchGone(rec, now);
+          await this.port.branchGone(turn, rec, now);
           return null;
         }
         if (text === undefined) {
@@ -371,7 +371,7 @@ export class Saving {
    * (0082): the leader writes the document, and its own person's files; each
    * person's are their own device's to write, and to commit, as their own.
    */
-  async writeOwn(_turn: Turn, rec: RoomRecord, leaving = false): Promise<void> {
+  async writeOwn(turn: Turn, rec: RoomRecord, leaving = false): Promise<void> {
     stopTimers(rec, ['own']);
     // (Leaving a session another device led: this device no longer in it, so it "leads" its room, but wrote nothing of it.)
     if ((leads(rec) && !leaving) || !this.host.features.keepsRoomState()) return;
@@ -384,7 +384,7 @@ export class Saving {
     const before = new Map<string, string | null>();
     // eslint-disable-next-line kuraa/read-not-absent -- commit message only
     for (const c of await this.host.features.ownFilesOf(rec.path)) before.set(c, await readFile(this.host.resolvePath(c), 'utf8').catch(() => null));
-    const written = await this.host.features.writeRoom(rec.path, rec.type, doc, parsed, view, rec.mine);
+    const written = await this.host.features.writeRoom(turn, rec.path, rec.type, doc, parsed, view, rec.mine);
     if (!written.length) return;
     const beside = this.host.features.describe(await Promise.all(written.map(async (c) => ({ path: c, before: before.get(c) ?? null, after: (await exists(this.host.resolvePath(c))) ? await readFile(this.host.resolvePath(c), 'utf8') : null }))));
     await this.host.commitPaths(written, describeEdit(rec.type, rec.path, parsed.text, parsed.text, [], beside.length ? beside : this.host.features.labelsOf(written)));

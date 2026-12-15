@@ -295,7 +295,7 @@ export class SpaceMoves {
     if (shown) this.host.filesChanged(null, { rooms: true });
   }
 
-  async makeWayForOwn(_turn: Turn, head: string | null, next: string): Promise<void> {
+  async makeWayForOwn(turn: Turn, head: string | null, next: string): Promise<void> {
     if (!this.host.spaces?.entries().length) return;
     const from = head ? await this.host.git.treeAt(head) : null;
     const to = await this.host.git.treeAt(next);
@@ -318,7 +318,7 @@ export class SpaceMoves {
         bytes = was;
       }
       const by = (await this.addedBy(next, path)) ?? next;
-      const aside = await this.setAsideInSpace(path, space, bytes, by, { executable: st?.isFile() ? (st.mode & 0o100) !== 0 : undefined, next });
+      const aside = await this.setAsideInSpace(turn, path, space, bytes, by, { executable: st?.isFile() ? (st.mode & 0o100) !== 0 : undefined, next });
       // Where the workspace's file goes, nothing of the space's is left for git to write over.
       if (st && !st.isDirectory()) await rm(abs, { force: true });
       if (rec) {
@@ -334,9 +334,9 @@ export class SpaceMoves {
    * (`name.conflict-<commit>.md`, `by` the commit that put the workspace's own file at its path): `bytes` there, in
    * the working tree and the space's history, and taken away at its path in that history. Every device that does so
    * names it alike, so their commits meet as one. Its name, free in the working tree, the spaces, the branch checked
-   * out and `next` (what is coming). Call inside serial().
+   * out and `next` (what is coming).
    */
-  async setAsideInSpace(path: string, space: string, bytes: Buffer, by: string, o: { executable?: boolean; next?: string } = {}): Promise<string> {
+  async setAsideInSpace(_turn: Turn, path: string, space: string, bytes: Buffer, by: string, o: { executable?: boolean; next?: string } = {}): Promise<string> {
     const branch = await this.host.branchName();
     if (!branch) throw new Error('No branch is checked out');
     const inGit = async (ref: string, p: string) => (await this.host.git.objectAt(ref, p)) !== null;

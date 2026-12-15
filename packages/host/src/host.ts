@@ -364,7 +364,7 @@ export class Host implements HostPorts, HostServed {
     commits: () => this.commits,
     gitState: () => this.following.gitState,
     onBranch: () => this.following.onBranch,
-    setAsideInSpace: (path, space, bytes, by) => this.spaceMoves.setAsideInSpace(path, space, bytes, by),
+    setAsideInSpace: (turn, path, space, bytes, by) => this.spaceMoves.setAsideInSpace(turn, path, space, bytes, by),
     addedBy: (rev, path) => this.spaceMoves.addedBy(rev, path),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
   });
@@ -440,7 +440,7 @@ export class Host implements HostPorts, HostServed {
     current: (rec) => this.desk.life.current(rec),
     broadcast: (rec, message) => this.broadcast(rec, message),
     roomHere: (path) => this.desk.opener.roomHere(path),
-    folderGone: (rec) => this.desk.closing.folderGone(rec),
+    folderGone: (turn, rec) => this.desk.closing.folderGone(turn, rec),
     movedOutside: (rec) => this.desk.closing.movedOutside(rec),
     closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
     takenByCommit: (path) => this.integrator.takenByCommit(path),

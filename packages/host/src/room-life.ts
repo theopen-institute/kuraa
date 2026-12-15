@@ -75,7 +75,7 @@ export class RoomLife {
     const state = encodeDoc(doc, seeding?.(rec.type, doc, this.parsedOf(rec, doc)));
     rec.stateOpened();
     // Edits kept from before are now in the room's state, where a feature on seeded from them; else they wait to be written (flushNow).
-    if (seeding) rec.keptCompanions = null;
+    if (seeding) rec.keptCompanionsUsed();
     rec.fileHolds(rec.dirty ? null : vectorOf(state));
     void this.host.features.emit('open', { path: rec.path });
     // Made here, from this person's own files: theirs (0082).
@@ -111,7 +111,7 @@ export class RoomLife {
     if (t.commit) clearTimeout(t.commit);
     t.commit = setTimeout(() => void this.host.commitRoom(rec).catch((e) => this.host.log(`commit failed: ${e}`)), this.host.timings.idleCommitMs);
     if (rec.editingSince === null) {
-      rec.editingSince = Date.now();
+      rec.editingStarted();
       t.max = setTimeout(() => void this.host.commitRoom(rec).catch((e) => this.host.log(`commit failed: ${e}`)), this.host.timings.maxCommitMs);
     }
   }
@@ -126,7 +126,7 @@ export class RoomLife {
         await this.host.commitNow(rec);
       }).catch((e) => this.host.log(`saving on leaving failed: ${e}`));
     }
-    rec.usedAt = Date.now();
+    rec.used();
     this.scheduleDrop(rec);
   }
 
@@ -205,7 +205,7 @@ export class RoomLife {
     if (this.port.relay().clients(rec.room) > 0) return;
     // In a session: it is left first (onRoomUnloaded), then dropped.
     if (this.port.relay().isOpen(rec.room)) {
-      rec.releasing = true;
+      rec.letGo();
       this.port.relay().release(rec.room);
       return;
     }
@@ -238,7 +238,7 @@ export class RoomLife {
   private dropLater(rec: RoomRecord): void {
     if (this.port.closed() || this.port.rooms().get(rec.key) !== rec || this.port.relay().clients(rec.room) > 0) return;
     if (rec.timers.drop) clearTimeout(rec.timers.drop);
-    rec.usedAt = Date.now();
+    rec.used();
     rec.timers.drop = setTimeout(() => this.drop(rec), this.host.timings.dropMs);
   }
 

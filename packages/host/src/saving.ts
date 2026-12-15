@@ -121,7 +121,7 @@ export class Saving {
       // Nothing written in it yet (0682): its id (0182) and a title typed and taken away again are not, nor its folder's
       // template untouched; it stays a draft, no file made, until something is.
       if (making && !notText && nothingWritten(rec.type, text, (await this.host.features.draftText(rec.path)) ?? '')) return;
-      if (making) rec.madeInSpace = rec.openedIn = this.host.peers ? await this.host.peers.spaceForNew(rec.path) : null;
+      if (making) rec.madeIn(this.host.peers ? await this.host.peers.spaceForNew(rec.path) : null);
       try {
         if (making) await mkdir(dirname(abs), { recursive: true });
         // Noted first: a host stopped between this write and its commit leaves the file for the next to commit (0136).
@@ -131,7 +131,7 @@ export class Saving {
         const over = await writeAtomicOver(abs, text);
         if (over && !(disk && over.equals(disk))) await this.port.saveBeside(rec, over);
         if (making) {
-          rec.draft = false;
+          rec.fileMade();
           this.host.filesChanged([rec.path], { rooms: true });
           // Named at the top of an arranged folder (0306), so it stays there when it is given a title. Not waited for:
           // this may be inside serial(), where the order's commit takes its turn after.
@@ -163,7 +163,7 @@ export class Saving {
         rec.companions.add(c);
         rec.toCommit();
       }
-      rec.keptCompanions = null;
+      rec.keptCompanionsUsed();
     }
     // What features keep in the room, beside the document (0082): from the same document, into the same commit.
     if (view) {
@@ -219,7 +219,7 @@ export class Saving {
       return null;
     }
     stopTimers(rec, ['commit', 'max', 'retry']);
-    rec.editingSince = null;
+    rec.editingTaken();
     // Nothing written since the file was last known to be committed: nothing to commit (and no git to run for it). Those
     // who touched the room changed nothing (an edit undone, an update sent as it opened): no longer credited with a change.
     if (message === undefined && st.branch === rec.branch && !rec.dirty && !rec.uncommitted && rec.committedHash === rec.lastHash && !rec.companions.size) {
@@ -256,7 +256,7 @@ export class Saving {
         // failure (git's index locked, the disk full) goes there too, not where a file in no space goes.
         const space = rec.madeInSpace;
         committed = space ? await this.host.commitIntoSpace(space, [rec.path, ...companions], withTrailers(text, people, extra), [], [], { at: st }) : await this.host.commitPaths([rec.path, ...companions], text, people, extra, { at: st });
-        rec.madeInSpace = null;
+        rec.madeCommitted();
         for (const c of companions) rec.companions.delete(c);
       } else {
         const now = rec.type.serialize(this.port.current(rec), rec.previous);
@@ -349,8 +349,7 @@ export class Saving {
    * again after a wait that grows, and people are told.
    */
   private saveFailed(rec: RoomRecord, e: unknown): void {
-    rec.failures++;
-    const wait = Math.min(1000 * 2 ** (rec.failures - 1), 60_000);
+    const wait = Math.min(1000 * 2 ** (rec.saveFailed() - 1), 60_000);
     const msg = e instanceof Error ? e.message : String(e);
     this.host.log(`saving ${rec.path} failed (${msg.split('\n')[0]}); trying again in ${Math.round(wait / 1000)}s`);
     if (this.port.closed()) return;
@@ -366,7 +365,7 @@ export class Saving {
 
   private saveRecovered(rec: RoomRecord): void {
     if (!rec.failures) return;
-    rec.failures = 0;
+    rec.saveRecovered();
     this.port.broadcast(rec, { type: 'save-status', at: new Date().toISOString(), state: 'ok', message: 'Saving again: everything is saved.' });
   }
 

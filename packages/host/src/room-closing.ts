@@ -99,7 +99,7 @@ export class RoomClosing {
     if (rec.session) this.host.peerRooms?.left(roomKey(rec), rec.baseCommit, this.port.relay().stateVector(rec.room));
     if (!told) this.port.relay().closeRoom(rec.room);
     // Whatever was set going for it before (a save on its people leaving) finds it closed, and writes nothing.
-    rec.gone = true;
+    rec.closedForGood();
     this.port.rooms().forget(rec);
     this.port.relay().release(rec.room);
   }

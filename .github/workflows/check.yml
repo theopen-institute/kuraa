@@ -80,7 +80,7 @@ jobs:
   # additions where it is this checkout's, else built here (packages/git-native/build/build-es-git.mjs), its build kept
   # between runs. Twice: with the git program beside libgit2, as computers and servers have it (0248); and with libgit2
   # alone, as a phone has it (0260: what needs the program says NotHere, and the tests of serving /git to git are
-  # skipped). Devices fetch from each other by packs of Kuraa's own alone (peers/packs.ts, 0790). The tests across devices wait
+  # skipped). Devices fetch from each other by packs of Kuraa's own alone (peers/packs.ts, 0804). The tests across devices wait
   # twice as long here: a runner shared with others is slower than a laptop. Each in two parts, on runners of their own
   # (vitest's --shard, by file): whole, each took 22 minutes.
   libgit2:

@@ -149,7 +149,7 @@ function folderItself(gitDir: string): string {
 
 /** The one list of a history, shared by everything that opens it (housekeeping adds to the list readers use). */
 /**
- * For checkReached's `blobs` (0790): of the files not here, those neither in `also` (a pack's left out) nor let go of on
+ * For checkReached's `blobs` (0804): of the files not here, those neither in `also` (a pack's left out) nor let go of on
  * this device.
  */
 export function unaccountedFor(gitDir: string, also: ReadonlySet<string> = new Set()): (absent: string[]) => Promise<string[]> {
@@ -624,7 +624,7 @@ export async function letGoRound(
     }
   };
   await holding();
-  // Taken out in the host's turn, what a ref's tree holds read again first (0790): a commit made, or work brought in,
+  // Taken out in the host's turn, what a ref's tree holds read again first (0804): a commit made, or work brought in,
   // while the whole copies were asked (a file put back as it was) holds a version this round found no tree had.
   const turn = o.turn ?? (<T>(fn: () => Promise<T>) => fn());
   const drop = (oids: string[], listed?: Map<string, LetGoItem>) => turn(async () => {

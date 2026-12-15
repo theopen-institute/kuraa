@@ -123,7 +123,7 @@ describe('devices of one workspace', () => {
     expect(git(dirA, 'status', '--porcelain')).toBe('');
   });
 
-  it('fetch by packs of Kuraa\'s own, the one way devices fetch from each other (0227, 0283, 0790)', async () => {
+  it('fetch by packs of Kuraa\'s own, the one way devices fetch from each other (0227, 0283, 0804)', async () => {
     const packed = [vi.spyOn(LibgitRepository.prototype, 'writePack')];
     try {
       const { a, b, dirA, dirB } = await pair();

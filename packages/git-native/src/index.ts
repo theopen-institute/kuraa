@@ -62,9 +62,9 @@ export function libgit(): Libgit | null {
   }
   if (loaded.module && !timed) {
     timed = true;
-    // A server that takes a connection and then says nothing does not hold a fetch or push for ever (0790): libgit2
+    // A server that takes a connection and then says nothing does not hold a fetch or push for ever (0804): libgit2
     // waits on none by default. Time to connect, and between reads: long enough for a slow link, as git's own is.
-    // TRANSITION(0790, until 0.33): a libgit2 pinned before 0790 has no setServerTimeouts.
+    // TRANSITION(0804, until 0.33): a libgit2 pinned before 0804 has no setServerTimeouts.
     (loaded.module as { setServerTimeouts?: (connectMs: number, ioMs: number) => void }).setServerTimeouts?.(30_000, 120_000);
   }
   return loaded.module;

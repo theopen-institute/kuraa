@@ -1520,7 +1520,7 @@ export class LibgitRepository implements Repository {
       writer.commit();
     } catch (e) {
       // Given up: its file let go of now, not once the repository is collected (on Windows, till then its folder could
-      // not be taken away). TRANSITION(0790, until 0.33): a libgit2 pinned before 0790 has no abort, and leaves it so.
+      // not be taken away). TRANSITION(0804, until 0.33): a libgit2 pinned before 0804 has no abort, and leaves it so.
       (writer as { abort?: () => void }).abort?.();
       throw e;
     }
@@ -1594,7 +1594,7 @@ export class LibgitRepository implements Repository {
             builder.insert(id);
           } catch { /* not to be read (a file cut short): left as it is */ }
         }
-        // TRANSITION(0790, until 0.33): a libgit2 pinned before 0790 has no writeInto: the pack made whole, taken in as a
+        // TRANSITION(0804, until 0.33): a libgit2 pinned before 0804 has no writeInto: the pack made whole, taken in as a
         // fetched one is, and found as the one not there before.
         if (typeof (builder as { writeInto?: unknown }).writeInto !== 'function') {
           const before = new Set(packsIn(join(folder, '..')).map((p) => p.name));
@@ -1625,7 +1625,7 @@ export class LibgitRepository implements Repository {
   }
 
   async fetch(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean } = {}): Promise<NetworkResult> {
-    // What it brings checked as what a device's pack brings is (objectCheck.ts, 0790): the refs it set are those it was
+    // What it brings checked as what a device's pack brings is (objectCheck.ts, 0804): the refs it set are those it was
     // asked for, each where it was where what they reach is not sound, and the fetch said to have failed.
     const into = refspecs.map((s) => s.slice(s.indexOf(':') + 1).replace(/\*$/, '')).filter(Boolean);
     const before = into.length ? await this.refs(...into) : [];

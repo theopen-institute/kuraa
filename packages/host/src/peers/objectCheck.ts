@@ -130,7 +130,7 @@ export function gitmodulesProblem(data: Buffer): string | null {
 /** Where a file was first seen: the commit whose snapshot holds it, and its path there. */
 export interface FoundAt { commit: string; path: string }
 
-/** What more `checkReached` checks, where asked (0790). */
+/** What more `checkReached` checks, where asked (0804). */
 export interface ReachedCheck {
   /**
    * Each file the new snapshots hold is here too: those that are not given to this, with where each was seen, which

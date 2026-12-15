@@ -283,7 +283,7 @@ export interface SealedPacksContext {
   myKey(): string;
   /** Past versions were listed as let go of as a snapshot named them (0769): a round of keeping them, soon. */
   versionsListed?(): void;
-  /** The whole copies this device reaches now (transfer.ts): a file a pack's snapshots hold, missing here, fetched from them (0790). */
+  /** The whole copies this device reaches now (transfer.ts): a file a pack's snapshots hold, missing here, fetched from them (0804). */
   wholeCopies?(): WholeCopies | null;
 }
 
@@ -1488,7 +1488,7 @@ export class SealedPacks {
   }
 
   /**
-   * The files a sealed pack's snapshots hold that are not here, as a fetched pack's are (0790): those left out (its
+   * The files a sealed pack's snapshots hold that are not here, as a fetched pack's are (0804): those left out (its
    * `away`, listed before it is taken) or let go of here allowed; any other fetched now, from where a log of the space
    * holds it whole, else from a whole copy, and written in. Those none can give, said: the pack is refused.
    */

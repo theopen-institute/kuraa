@@ -5,7 +5,7 @@ area: sync
 # 0263 · Devices sync with a host under Bare, as on a phone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0790](0790-git-audited.md).
+> Changed by [0804](0804-git-audited.md).
 <!-- /made -->
 
 [0221](0221-a-host-on-phones.md)'s spike ran the host in the iOS Simulator, in a Bare worklet with libgit2 alone

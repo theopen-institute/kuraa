@@ -839,7 +839,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     const none = await n.fetch('gone', spec, { timeoutMs: 30_000 });
     expect(none.ok).toBe(false);
     expect(none.said).not.toBe('');
-    // What a fetch brings checked as a device's pack is (0790): a commit git itself would refuse (an author with no
+    // What a fetch brings checked as a device's pack is (0804): a commit git itself would refuse (an author with no
     // email) refused, by either git, and the refs left where they were.
     inBoth([pb, nb], (b) => {
       const tree = execFileSync('git', ['-C', b, 'mktree'], { input: '', encoding: 'utf8' }).trim();

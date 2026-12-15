@@ -80,7 +80,7 @@ export interface NodeOptions extends DeviceFor {
   /** The branch a joining device should start on. */
   branch(): Promise<string>;
   log(m: string): void;
-  /** The host's turn for changing the repository (its commits, the work it brings in), where it has one (0790). */
+  /** The host's turn for changing the repository (its commits, the work it brings in), where it has one (0804). */
   serial?<T>(fn: () => Promise<T>): Promise<T>;
   /** Joining: the invite link to present to the workspace's devices. */
   ticket?: string;
@@ -783,7 +783,7 @@ export class PeerNode {
       myKey: () => this.myKey,
       // Versions a snapshot left out listed (0769): fetched back now by a device of full history, as its round does.
       versionsListed: () => void this.pastVersions.round(),
-      // A file a sealed pack's snapshots hold, missing here, fetched from a whole copy before the pack is refused (0790).
+      // A file a sealed pack's snapshots hold, missing here, fetched from a whole copy before the pack is refused (0804).
       wholeCopies: () => this.transfer.versionSource(),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.

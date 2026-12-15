@@ -1,7 +1,7 @@
 // Devices fetching from each other with packs Kuraa makes and takes itself (0227), over the git streams their
 // link already has (`kuraa-pack`, beside `git-upload-pack`): no git started on either side, no helper, no local
 // socket. A phone's only way (iOS starts no programs); every device's way since 0283, from a device that serves
-// them (since 0.20), and alone since 0790: git's own fetch between devices is gone.
+// them (since 0.20), and alone since 0804: git's own fetch between devices is gone.
 //
 //   asking:   a frame { want: ref prefixes, have: commits it has, thin?: false, leaveOut?: bytes }; it keeps its end
 //             open until it has read all, then closes the stream (closed first by the serving end, what was not yet
@@ -170,7 +170,7 @@ export function refNameOk(name: string): boolean {
 }
 
 /**
- * The largest object a delta in a pack taken in may make, or be (0790): libgit2's pack builder makes none of an object
+ * The largest object a delta in a pack taken in may make, or be (0804): libgit2's pack builder makes none of an object
  * larger than 512 MiB (its big-file threshold), nor git's (core.bigFileThreshold); Kuraa's thin packs fewer (thinpack.rs).
  */
 const MAX_DELTA_BYTES = 512 * 1024 ** 2;
@@ -352,7 +352,7 @@ export interface PackFetch {
   refspecs: string[];
   /** The most it may bring, in bytes (0121: never past the room on the disk). */
   maxBytes: number;
-  /** The most one object it brings may be once inflated (0790: the room on the disk), where said. */
+  /** The most one object it brings may be once inflated (0804: the room on the disk), where said. */
   maxObjectBytes?: number;
   /** Stopped after this long, whatever it is doing; or once nothing has come for `idleMs`. */
   timeoutMs?: number;
@@ -420,7 +420,7 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
       try {
         try {
           // Each object no larger once inflated than there is room for, and each delta no larger than a pack builder
-          // makes one (0790): a pack of a few bytes that says it makes gigabytes is refused as it comes.
+          // makes one (0804): a pack of a few bytes that says it makes gigabytes is refused as it comes.
           await held.repo.takePack(progress(reader.bytes(size)), { maxDeltaBytes: MAX_DELTA_BYTES, ...(o.maxObjectBytes !== undefined && Number.isFinite(o.maxObjectBytes) ? { maxInflatedBytes: o.maxObjectBytes } : {}) });
         } catch (e) {
           // A thin pack whose delta names a version this device let go of (0756): refused whole, and to be asked again

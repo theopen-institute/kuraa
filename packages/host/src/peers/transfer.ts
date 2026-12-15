@@ -1,5 +1,5 @@
 // Git between this device and the others (0028, 0066, 0112, 0121): letting a paired device fetch (Kuraa's packs,
-// packs.ts, 0790: nothing that writes, no space its person may not read, a few at once), fetching from one (its branches and the
+// packs.ts, 0804: nothing that writes, no space its person may not read, a few at once), fetching from one (its branches and the
 // spaces it lets this one read; its device data, beside them), and the room on the disk a fetch leaves: below it,
 // nothing fetched; when short, one fetch at a time in the process. A server says to its members how it stands.
 // Part of a workspace's node (node.ts), which it reaches through TransferContext.
@@ -101,7 +101,7 @@ export class GitTransfer {
 
   /**
    * Let a paired device fetch: a pack of Kuraa's own (packs.ts, 0227), or past versions (0756); nothing that writes; no
-   * space its person may not read (0066). Git's own fetch (`git-upload-pack`) refused at once since 0790, as every
+   * space its person may not read (0066). Git's own fetch (`git-upload-pack`) refused at once since 0804, as every
    * device a link is made with fetches by packs, so the asking git ends.
    */
   serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {

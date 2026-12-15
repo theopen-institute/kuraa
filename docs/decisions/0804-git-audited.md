@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0071, 0136, 0263, 0283]
 ---
-# 0790 · Git, audited
+# 0804 · Git, audited
 
 **Status: asked for by the owner (2026-12-15), built.** The owner asked for an audit of Kuraa's git: its use of
 libgit2 and es-git, and Kuraa's own code around them (what is custom, whether it is needed, sound and clean, what is
@@ -99,4 +99,4 @@ es-git.patch changed, so the pinned libgit2 is no longer this checkout's: CI bui
 *Dependency: libgit2* workflow is run and its builds pinned (`node packages/git-native/build/release.mjs --pin`), and a
 release waits for that pin (0408). Until then the host keeps working with the old pinned build where it meets one:
 housekeeping writes its pack whole and takes it in, as before, a pack given up is not let go of early, and libgit2
-waits on servers as before (each marked `TRANSITION(0790, until 0.33)`).
+waits on servers as before (each marked `TRANSITION(0804, until 0.33)`).

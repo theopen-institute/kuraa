@@ -119,7 +119,7 @@ describe('what a pack brings, checked as git checks a fetch', () => {
   });
 
   for (const [kind, make] of kinds) {
-    it(`says each file the new snapshots hold that is not here, with the commit and path it was seen at, and refuses those not accounted for (0790; ${kind})`, async () => {
+    it(`says each file the new snapshots hold that is not here, with the commit and path it was seen at, and refuses those not accounted for (0804; ${kind})`, async () => {
       const dir = repo();
       const had = commitFile(dir, 'a.md', 'kept\n');
       // A file in a folder that was never written here: its id alone, as a pack that lacked it would name it.

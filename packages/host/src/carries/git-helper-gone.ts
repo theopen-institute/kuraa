@@ -1,6 +1,6 @@
-// TRANSITION(0790, until 0.33): the helper git fetched from devices with, left by an older version, taken away.
+// TRANSITION(0804, until 0.33): the helper git fetched from devices with, left by an older version, taken away.
 //
-// Devices fetch from each other by Kuraa's packs alone since 0790: git's own fetch between them (the helper
+// Devices fetch from each other by Kuraa's packs alone since 0804: git's own fetch between them (the helper
 // `git-remote-kuraa`, which the host wrote into the workspace's git folder and git found there) is gone. Needed where
 // that helper is still there; carried once: its folder taken away, and the port file it read, which the host wrote as it
 // started and took away as it stopped (left by a host that did not stop).
@@ -16,7 +16,7 @@ const left = async (git: { gitDir(): Promise<string> }) => {
 
 export default carry({
   id: 'git-helper-gone',
-  record: '0790',
+  record: '0804',
   version: '0.31.2',
   until: '0.33',
   scope: 'workspace',

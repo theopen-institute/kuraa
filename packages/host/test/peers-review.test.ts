@@ -475,7 +475,7 @@ describe('a stream between devices', () => {
   });
 
   // The audit of 2026-12: each git stream a device let in asked for ran a git upload-pack, as many at once as it asked;
-  // and one taken out kept fetching on the link it had. Since 0790 a device serves its packs alone, and git's fetch not.
+  // and one taken out kept fetching on the link it had. Since 0804 a device serves its packs alone, and git's fetch not.
   it('serves a few packs for a device at once, the rest refused; none for one out of the workspace, nor git\'s fetch', async () => {
     const dir = tmp('serve');
     git(dir, 'init', '-q', '-b', 'main');

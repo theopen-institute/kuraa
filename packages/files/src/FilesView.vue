@@ -13,12 +13,13 @@
 // time, Shift-click a range, Shift+↑/↓ from the keyboard; two or more are shown
 // together in the main area (`showFiles`), as one text. A click opens a row in
 // place of what is shown, ⌘-click in a tab of its own, ⌥-click beside (0192). Files and folders copied in the Finder
-// and pasted on a row are added as dropped ones are (0481).
-import { computed, h, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowRef, useTemplateRef, watch, type FunctionalComponent } from 'vue';
+// and pasted on a row are added as dropped ones are (0481). A title typed in an open document (its icon, its
+// conflicts) draws its row alone (0834), the tree built again only where the file's place in its folder changes.
+import { computed, h, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch, type FunctionalComponent } from 'vue';
 import { TreeRoot } from 'reka-ui';
-import { droppedItems, droppedTree, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type FileMark, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
+import { droppedItems, droppedTree, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type FileMark, type NavigationFile, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
 import { buildTree, nudgeName, placeName } from '@kuraa-writer/feature-kit/workspace';
-import { afterLastRow, afterSections, choose, folderOf, lineOf, openFolders, ROWS, rowsOf, sectionsAbove, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
+import { afterLastRow, afterSections, choose, folderOf, lineOf, openFolders, placeKept, ROWS, rowsOf, sectionsAbove, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
 import { S } from './strings.js';
 import { firstShown, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
 import TreeRow from './TreeRow.vue';
@@ -37,7 +38,16 @@ const workspaceName = ref(nav.workspaceName());
 const workspaceId = ref(nav.workspaceId());
 /** Told of a change: what is asked of the core as it is drawn (orders, marks) is asked again. */
 const changes = ref(0);
-const stopChange = nav.onChange(() => {
+/**
+ * The files told edited alone since the tree was built (0834: a title, an icon, conflicts as they are typed in an open
+ * document), by path: a row draws its file from here (`rowNow`), so a title typed draws its own row and no other. Let go
+ * of as the tree is built again.
+ */
+const edited = shallowReactive(new Map<string, NavigationFile>());
+const fileNow = (f: NavigationFile) => edited.get(f.path) ?? f;
+const stopChange = nav.onChange((file) => {
+  if (file && editedInPlace(file)) return;
+  if (edited.size) edited.clear();
   changes.value++;
   files.value = nav.files();
   folders.value = nav.folders();
@@ -128,6 +138,32 @@ function folderAt(path: string): Folder | null {
 }
 /** The names in a folder, in the order shown. */
 const namesIn = (folder: string) => folderAt(folder)?.children.map((c) => c.name) ?? [];
+
+/**
+ * A file told edited alone (0834): drawn in its row where its place in its folder stays (`edited`); else the tree built
+ * again from the files as they are now, nothing asked of the core again (nothing else changed). Not one of the tree's:
+ * false, the list asked again.
+ */
+function editedInPlace(file: NavigationFile): boolean {
+  const i = files.value.findIndex((f) => f.path === file.path);
+  if (i < 0) return false;
+  if (placeKept(tree.value, fileNow(files.value[i]!), file, fileNow)) {
+    edited.set(file.path, file);
+    return true;
+  }
+  files.value = files.value.map((f, j) => (j === i ? file : fileNow(f)));
+  edited.clear();
+  return true;
+}
+/** A row as drawn: with its file (or its folder's text) as last told (`edited`); itself where none of its was. */
+function rowNow(row: Row): Row {
+  if (row.file) {
+    const file = edited.get(row.file.path);
+    return file ? { ...row, file } : row;
+  }
+  const text = row.folder?.text && edited.get(row.folder.text.path);
+  return text ? { ...row, folder: { ...row.folder!, text } } : row;
+}
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 // Folders closed, as they were left in this workspace on any device of yours (folds.ts): kept with your settings a
 // moment after they change (a burst of folding one change), and changed here as they change on another device.
@@ -770,6 +806,7 @@ provide(TREE, {
     return l && beside.value ? { ...l, level: l.level - sectionsAbove(beside.value.path, isSection) } : l;
   }),
   onto,
+  rowNow,
   marksOf: (key) => marks.value.get(key) ?? NO_MARKS,
   wholeFolderOf,
   sectionsAbove: (path) => sectionsAbove(path, isSection),

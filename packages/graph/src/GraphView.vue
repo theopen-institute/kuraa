@@ -135,7 +135,9 @@ watch(graph, (g) => g && renderer?.set(g, colourOf));
 watch(groupsKey, () => renderer?.recolour(colourOf));
 watch(() => JSON.stringify(settings.value.display), () => renderer?.setDisplay(settings.value.display));
 watch(() => JSON.stringify(settings.value.forces), () => renderer?.setForces(settings.value.forces));
-const stopNav = nav.onChange(() => {
+// One file edited alone (0834: its title typed) is not yet the host's: the graph asked again once the files are.
+const stopNav = nav.onChange((file) => {
+  if (file) return;
   renderer?.setCurrent(nav.selected());
   loadSoon();
 });

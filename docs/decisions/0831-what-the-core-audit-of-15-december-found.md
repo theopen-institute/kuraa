@@ -188,7 +188,7 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   fields and own files, and what calls them take it; `assertInTurn` and the queue's `inTurn` gone.*
 - R4: web.ts's `api()` and `account()` as route tables, like the rest (`dispatch`). *Done (worktree-web-tables).*
 - R5: a title typed telling only the navigation view it changes, not the whole file list (a change to the page kit's
-  contract).
+  contract). *Done in [0834](0834-a-title-typed-told-of-its-file-alone.md) (worktree-title-quiet).*
 - R6: `HubOptions` split by kind (the app's, the server's, a server device's). *Done (worktree-hub-options): `HubCommonOptions`, and one kind's alone: `AppHubOptions`, `ServerHubOptions` (`server`), `ServerDeviceHubOptions` (`owner: false`); `HubProfile` said from `hubKind`.*
 - R7: letGo's device setting (past versions fetched when opened) and its health facts in the `Device`. With it: the
   setting is the process's (`setPastVersionsFetched`, peers/letGo.ts), set by each hub as it starts and changes it, so

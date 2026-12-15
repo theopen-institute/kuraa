@@ -29,7 +29,8 @@ const props = defineProps<{ item: FlattenedItem<Row> }>();
 const t = inject(TREE)!;
 const { selected, collapsed, dragging, over, tabStop, line, onto, chosen, naming } = t;
 
-const row = computed(() => props.item.value);
+/** Its row, with its file as last told edited (0834: a title typed draws this row alone). */
+const row = computed(() => t.rowNow(props.item.value));
 /** Its depth, as drawn: 0 at the top, less by the sections it is in (0685), each listing what is in it at its own indent. */
 const depth = computed(() => props.item.level - 1 - t.sectionsAbove(row.value.path));
 // From where the rows start (`--files-tree-start`: further in on a touch screen, 0780), each level a step in.

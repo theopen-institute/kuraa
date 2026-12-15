@@ -37,7 +37,10 @@ const later = () => {
   clearTimeout(timer);
   timer = setTimeout(() => void load(), 500);
 };
-const stopChange = props.tab.navigation.onChange(later);
+// Not for one file edited alone (0834: a title typed, not yet the host's).
+const stopChange = props.tab.navigation.onChange((file) => {
+  if (!file) later();
+});
 const stopMessage = props.ctx.onMessage((m) => {
   if (m && typeof m === 'object' && !Array.isArray(m) && (m as { found?: unknown }).found) later();
 });

@@ -39,9 +39,9 @@ import type { HubFolders } from './hub-folders.js';
 import type { HubJoins } from './hub-joins.js';
 import type { HubServers } from './hub-servers.js';
 import type { NewerData } from './base/newerData.js';
-import type { YoursNow } from './yourWorkspaces.js';
+import type { HubYours } from './hub-yours.js';
 import type { BackupMade, BackupOffer } from './backupMaking.js';
-import type { CopiedHere, Entry, HubList, HubOptions, HubWorkspace, ServerGiven, ShownWorkspace } from './hub-types.js';
+import type { Entry, HubList, HubOptions, HubWorkspace, ServerGiven, ShownWorkspace } from './hub-types.js';
 
 /** What a server answers to anything but its own few routes (0099). */
 export const HEADLESS = 'This is a Kuraa server: it serves no app, and shows nothing of the workspaces it holds (its `server list` command says which)';
@@ -88,9 +88,6 @@ export interface HubServed {
   deleteWorkspace(id: string): Promise<PutAway | null>;
   onlyHereOf(id: string): Promise<boolean>;
   onlyHere(): Promise<{ id: string; name: string }[]>;
-  yoursNow(): Promise<YoursNow | null>;
-  serverDeviceAskYours(): Promise<YoursNow | null>;
-  openYours(workspace: string): Promise<CopiedHere>;
   settingsView(): Promise<SettingsView>;
   saveSettings(v: unknown): Promise<SettingsView>;
   acknowledgments(): Promise<Acknowledgment[]>;
@@ -113,6 +110,8 @@ export interface HubParts {
   readonly joining: Pick<HubJoins, 'join' | 'fromRepository' | 'joinStatus'>;
   /** Your servers and what is given to them (hub-servers.ts); a server device's, as its page may know them. */
   readonly giving: Pick<HubServers, 'yourServers' | 'deviceServers' | 'giveToServer' | 'workspacesForServer' | 'giveWorkspace' | 'ungiveWorkspace'>;
+  /** Your workspaces as this device holds and offers them (hub-yours.ts): listed, asked for by a server device, one copied here. */
+  readonly yourWorkspaces: Pick<HubYours, 'yoursNow' | 'serverDeviceAskYours' | 'openYours'>;
 }
 
 /** What the routes are given of the hub's own, beyond its public face and its parts (Hub.forRoutes). */
@@ -484,18 +483,18 @@ const yoursRoutes: HubRoute[] = [
     if (/^\/[a-z0-9][a-z0-9-]{0,63}(\/font)?$/.test(c.params[0] ?? '')) return send(c.res, 405, { error: 'Not a way to change your themes' });
     return send(c.res, 404, { error: 'No such theme of yours' });
   }),
-  route('GET', '/hub/api/yours', 'yours', async ({ hub, res }) => {
-    const now = await hub.yoursNow();
+  route('GET', '/hub/api/yours', 'yours', async ({ parts, res }) => {
+    const now = await parts.yourWorkspaces.yoursNow();
     return now ? send(res, 200, now) : send(res, 404, { error: NOT_KEPT });
   }),
   // A server device asking your computers for them (0467), as you confirm with your passkey.
-  route('POST', '/hub/api/yours/ask', 'yours', async ({ hub, res }) => {
-    const now = await hub.serverDeviceAskYours();
+  route('POST', '/hub/api/yours/ask', 'yours', async ({ parts, res }) => {
+    const now = await parts.yourWorkspaces.serverDeviceAskYours();
     return now ? send(res, 200, now) : send(res, 404, { error: NOT_KEPT });
   }),
   // One of them copied here (0376); on a server device, by what your other devices answer (0467).
-  route('POST', /^\/hub\/api\/yours\/([0-9a-f]{16,128})$/, ['yours', 'add'], async ({ hub, own, res, params }) => {
-    const { added, backup, waiting } = await hub.openYours(params[0]!);
+  route('POST', /^\/hub\/api\/yours\/([0-9a-f]{16,128})$/, ['yours', 'add'], async ({ parts, own, res, params }) => {
+    const { added, backup, waiting } = await parts.yourWorkspaces.openYours(params[0]!);
     return send(res, 201, { workspace: own.shown(added), ...(backup ? { backup } : {}), ...(waiting ? { waiting } : {}) });
   }),
 ];

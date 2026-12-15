@@ -46,6 +46,7 @@ export class DeviceServices {
   private syncClock: Paced | null = null;
   /** The look a minute after the network is back (0651). */
   private backTimer: ReturnType<typeof setTimeout> | undefined;
+  private stopBudgetWatch: (() => void) | undefined;
 
   constructor(private readonly p: DeviceServicesPort) {
     const o = p.o;
@@ -80,7 +81,8 @@ export class DeviceServices {
       // Back online: looked at again a minute on, its devices reached by then (0651), so that the warning of trouble
       // that ended is taken away then, not at the next look, ten minutes on.
       let online = p.budget.budget().online;
-      p.budget.onBudget((b) => {
+      // Let go of as the hub closes: the budget may be the device's, every person's hub's (0831 B1).
+      this.stopBudgetWatch = p.budget.onBudget((b) => {
         this.syncClock?.again();
         if (b.online && !online) {
           clearTimeout(this.backTimer);
@@ -205,6 +207,7 @@ export class DeviceServices {
 
   /** The hub closing: its clocks stopped. */
   close(): void {
+    this.stopBudgetWatch?.();
     this.syncClock?.stop();
     clearTimeout(this.backTimer);
     clearTimeout(this.wakeTimer);

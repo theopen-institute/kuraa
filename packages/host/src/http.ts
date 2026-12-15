@@ -54,7 +54,7 @@ import { ownerOf } from '@kuraa-writer/host-kit';
 import { fontType } from '@kuraa-writer/theme-kit';
 import { ORDER_FILE, followOrders, ordersAfterRestore, readOrders, writeOrders } from './order.js';
 import { HELD_ID } from './deleted-files.js';
-import { errorBody } from './error-kinds.js';
+import { errorBody, errorStatus } from './error-kinds.js';
 import { RepositoryNotDeleted } from './backups.js';
 import { create as contentDisposition } from 'content-disposition';
 import { SLOW_MS } from './serial.js';
@@ -1155,7 +1155,7 @@ export function createRequestHandler(host: ServedHost) {
       if (took >= SLOW_MS) host.log(`slow: ${req.method} ${path} took ${took} ms`);
     } catch (err) {
       // Refused by the policy, wherever (a server's page, say, asking for a new document: 0099): 403, not an error.
-      const status = err instanceof HttpError ? err.status : err instanceof NotAllowed ? 403 : 500;
+      const status = errorStatus(err);
       if (status === 500) host.log(`error: ${(err as Error).stack ?? err}`);
       if (!res.headersSent) send(res, status, errorBody(err));
       else res.end();

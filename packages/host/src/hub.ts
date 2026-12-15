@@ -28,7 +28,6 @@
 // on its own (0103): one slow to open (its folder kept by a cloud service, say)
 // holds up only itself. The list says which are still opening, and a request to
 // one waits for it.
-import type { PublishedPage } from './publications.js';
 import { randomBytes } from './base/crypto.js';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -105,7 +104,7 @@ import { heardNewerData } from './peers/versions.js';
 import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
-import type { DeviceSource, Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
+import type { Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
 
 export type { Copied, CopiedHere, DeviceServer, DeviceServers, DeviceSource, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerHub, ServerRole, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
@@ -1188,74 +1187,14 @@ export class Hub implements HubServed, HubParts {
   /** Joining and copying (hub-joins.ts): the routes', a server's and a server device's (a workspace copied from a device of it). */
   readonly joining: HubJoins;
 
-  /** What the workspaces here say of themselves, asked across them (hub-nodes.ts). */
-  private readonly nodes = new HubNodes({ entries: () => this.table.entries(), removed: (id) => this.removed(id), hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
+  /** What the workspaces here say of themselves, asked across them (hub-nodes.ts): the routes', the app's and a server's (HubQueries). */
+  readonly nodes = new HubNodes({ entries: () => this.table.entries(), removed: (id) => this.removed(id), hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
 
   /**
    * Its devices at their workspaces' meeting places (0828: hub-meeting.ts), for someone in one with only their recovery
    * key and a link. Not a server's: it answers at its own meeting point (its meeting.ts), with meetingPlaces and meetingFor.
    */
   private readonly meeting: HubMeeting | null;
-
-  /** The workspaces this hub holds whose policy has this person in (0170), each by the hub's id, its own id and its name. */
-  workspacesOf(person: string): Promise<{ id: string; workspace: string; name: string }[]> {
-    return this.nodes.workspacesOf(person);
-  }
-
-  /** The box keys of a person's devices in the workspaces here, each with the key to seal to for it (0702, 0755). */
-  sealsOf(person: string): Promise<Map<string, string>> {
-    return this.nodes.sealsOf(person);
-  }
-
-  /** The X-Wing half of a person's backup key named in a workspace here (0806); null where none names it. */
-  backupXwingOf(person: string, backup: string): Promise<string | null> {
-    return this.nodes.backupXwingOf(person, backup);
-  }
-
-  /** The meeting places of the workspaces it syncs, one for each person in each: a server waits at them too (0828; hub-nodes.ts). */
-  meetingPlaces(): Promise<{ workspace: string; backup: string }[]> {
-    return this.nodes.meetingPlaces();
-  }
-
-  /** What to say at a workspace's meeting place to the holder of a backup key (0828; hub-nodes.ts); null: no one here has it. */
-  meetingFor(backup: string): ReturnType<HubNodes['meetingFor']> {
-    return this.nodes.meetingFor(backup);
-  }
-
-  /** An identity's log as the workspaces here know it, the longest of them (0453); null where none knows it. */
-  identityLog(person: string): Promise<import('./peers/kel.js').KeyEvent[] | null> {
-    return this.nodes.identityLog(person);
-  }
-
-  /** A page published from a workspace this hub holds (0268), by its publication's ID. */
-  publishedPage(id: string): Promise<PublishedPage | null> {
-    return this.nodes.publishedPage(id);
-  }
-
-  /** The servers of this hub's workspaces a release speaking `release` would no longer sync with (0293). */
-  serversLeftBehind(release: { protocol: number; min: number }): Promise<{ workspace: string; server: string; release: string | null }[]> {
-    return this.nodes.serversLeftBehind(release);
-  }
-
-  /** Why each of these signing keys no longer signs for its person, if it does not: dropped, revoked or left out (0072, 0433, 0709; hub-nodes.ts). */
-  keysEnded(asked: readonly { person: string; key: string }[]): Promise<('dropped' | 'revoked' | 'left out' | null)[]> {
-    return this.nodes.keysEnded(asked);
-  }
-
-  /** Whether a signing key is no longer its person's in a workspace here: revoked (0433), or left out (0453). */
-  keyRevoked(key: string): Promise<boolean> {
-    return this.nodes.keyRevoked(key);
-  }
-
-  /** A workspace this hub holds, by its own id, as its device here knows it (0170), for a server device to copy. */
-  source(workspace: string): Promise<DeviceSource | null> {
-    return this.nodes.source(workspace);
-  }
-
-  /** The workspaces with work no other device is known to hold (0402). */
-  onlyHere(): Promise<{ id: string; name: string }[]> {
-    return this.nodes.onlyHere();
-  }
 
   /** The hub's settings as Preferences shows and keeps them (hub-settings.ts): the routes'. */
   readonly preferences: HubSettings;

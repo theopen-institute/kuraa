@@ -36,6 +36,7 @@ import type { DeviceSettings } from './hub-device-settings.js';
 import type { DiskUseReader } from './diskUse.js';
 import type { HubFolders } from './hub-folders.js';
 import type { HubJoins } from './hub-joins.js';
+import type { HubNodes } from './hub-nodes.js';
 import type { HubServers } from './hub-servers.js';
 import type { NewerData } from './base/newerData.js';
 import type { HubYours } from './hub-yours.js';
@@ -87,7 +88,6 @@ export interface HubServed {
   mayDelete(id: string): Promise<string | null>;
   deleteWorkspace(id: string): Promise<PutAway | null>;
   onlyHereOf(id: string): Promise<boolean>;
-  onlyHere(): Promise<{ id: string; name: string }[]>;
 }
 
 /**
@@ -111,6 +111,8 @@ export interface HubParts {
   readonly preferences: Pick<HubSettings, 'settingsView' | 'saveSettings'>;
   /** The components it has (hub-components.ts): what they rest on, one added from a folder, one taken out. */
   readonly components: Pick<HubComponents, 'acknowledgments' | 'addComponent' | 'removeComponent'>;
+  /** What the workspaces here say of themselves (hub-nodes.ts): those with work no other device holds. */
+  readonly nodes: Pick<HubNodes, 'onlyHere'>;
 }
 
 /** What the routes are given of the hub's own, beyond its public face and its parts (Hub.forRoutes). */
@@ -310,7 +312,7 @@ const peopleRoutes: HubRoute[] = [
     return send(c.res, 200, { people: await people.list() });
   }),
   route('POST', '/hub/api/people/switch', 'owner', async (c) => {
-    const { hub, own, req, res } = c;
+    const { parts, own, req, res } = c;
     const people = peopleOr404(c);
     if (!people) return;
     const b = await readChecked(req, z.object({ folder: z.string().nullable(), remove: z.boolean().optional(), force: z.boolean().optional(), deleteKeys: z.boolean().optional(), succeed: z.boolean().optional() }, { error: 'Whose folder to switch to (folder), or null to sign out; whether to remove your workspaces (remove) and your keys (deleteKeys) from this device; or (succeed) to make a new identity in your place, all kept' }));
@@ -319,7 +321,7 @@ const peopleRoutes: HubRoute[] = [
     if (folder !== null && !(await people.list()).some((p) => p.folder === folder)) return send(res, 404, { error: 'No one by that folder is kept on this device' });
     // Your workspaces removed as you go only once their work is held elsewhere, unless you say so again (force).
     if (b.remove && !b.force) {
-      const only = await hub.onlyHere();
+      const only = await parts.nodes.onlyHere();
       if (only.length) return send(res, 409, { error: 'Some of your workspaces have work no other device has yet', onlyHere: only });
     }
     // Your keys deleted: this device's key revoked by your identity first, as you ask, your presence asked where the key

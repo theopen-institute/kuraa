@@ -23,7 +23,7 @@ import { signer } from './signer.js';
 import { oneLine } from './messages.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { hostPerson, keysDo, keysKept, keysSeen, personChanged, personKeys, recoveringHere, secretsAnew, settingsKeyAnew, youSource } from './person-acts.js';
-import { askByWords, askings, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
+import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
 import { findRoute, readBody, readChecked, requestUrl, sameToken, send, send204, sendFeatureFile, tokenOf, type Route } from './http-core.js';
 import { StaticFiles } from './static-files.js';
 import { hasGitProgram } from './repositoryLibgit.js';
@@ -643,9 +643,9 @@ const personRoutes: Route<PersonHere>[] = [
   route('POST', '/api/person/asking', async ({ host, req, res }) => {
     await hostPerson(host);
     const { asking, yes } = await readChecked(req, body({ asking: given('asking'), yes: z.boolean({ error: 'Yes or no' }) }));
-    const a = askings.get(asking);
+    const a = host.person.pairings.askings.get(asking);
     if (!a) throw new HttpError(404, 'Nothing is asking now (or it was answered, or waited too long): type the words again');
-    askings.delete(asking);
+    host.person.pairings.askings.delete(asking);
     a.answer(yes);
     if (!yes) {
       await a.result.catch(() => undefined);

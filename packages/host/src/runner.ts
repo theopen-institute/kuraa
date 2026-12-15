@@ -18,9 +18,9 @@
 // access (writing the workspace, the network); it gets more access only where
 // the operator allows it. If the environment is unavailable, nothing runs.
 import { hashing, randomBytes } from './crypto.js';
-import { lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import {
   DEFAULT_POLICY, parseSize,
   type ChunkOutput, type ComponentContext, type Engine, type EngineSession, type Environment, type EnvironmentStatus,
@@ -34,7 +34,7 @@ import { runsMessage, type RunSessionInfo } from './run-messages.js';
 import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import type { RunProviders } from './run-providers.js';
 import type { OfferedFor } from './peers/offers.js';
-import { writeAtomic } from './files.js';
+import { RunCache } from './run-cache.js';
 import type { ToolEnv, ToolInfo, ToolResult, ToolStore, ToolStores } from './tools.js';
 import { thisDevice } from './device.js';
 
@@ -320,11 +320,15 @@ export class Runner {
     if (o.options?.disk !== undefined && parseSize(o.options.disk) === null) throw new Error(`--disk takes a size such as 2g, not "${o.options.disk}".`);
     const most = o.options?.maxSessions;
     if (most !== undefined && (!Number.isInteger(most) || most < 1)) throw new Error(`--max-sessions takes a whole number of at least 1, not "${most}".`);
+    this.cache = new RunCache({ stateDir: o.stateDir });
     this.dataDir = o.options?.dataDir ?? defaultDataDir();
     this.workspaceKey = hashing('sha1').update(resolve(o.root)).digest('hex').slice(0, 16);
     this.tools = (o.tools ?? thisDevice().tools).at(this.dataDir);
     this.unsubscribeTools = this.tools.subscribe(() => o.broadcastAll({ type: 'tools', at: new Date().toISOString() }));
   }
+
+  /** The latest output of each chunk (run-cache.ts). */
+  private readonly cache: RunCache;
 
   /** Tools, kept once per computer in the data folder (tools.ts), the device's store of it. */
   private readonly tools: ToolStore;
@@ -879,43 +883,29 @@ export class Runner {
     return result;
   }
 
-  private cacheFile(path: string): string {
-    return join(this.o.stateDir, 'outputs', hashing('sha1').update(path).digest('hex') + '.json');
-  }
-
   /** The latest run of each chunk, as cached. */
-  async outputs(path: string): Promise<RunRecord[]> {
-    try {
-      return (JSON.parse(await readFile(this.cacheFile(path), 'utf8')) as { runs: RunRecord[] }).runs;
-    } catch {
-      return [];
-    }
+  outputs(path: string): Promise<RunRecord[]> {
+    return this.cache.outputs(path);
   }
-
-  /** Cache files as last read, by name: read again only once changed (another device's publish asks for all of them). */
-  private readonly parsed = new Map<string, { mtimeMs: number; size: number; path: string; runs: RunRecord[] }>();
 
   /** Every document's cached runs (for sharing them with the workspace's other devices: peers/outputs.ts). */
-  async cached(): Promise<{ path: string; runs: RunRecord[] }[]> {
-    const dir = join(this.o.stateDir, 'outputs');
-    const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => n.endsWith('.json'));
-    const out: { path: string; runs: RunRecord[] }[] = [];
-    for (const name of names) {
-      try {
-        const file = join(dir, name);
-        const { mtimeMs, size } = await stat(file);
-        let c = this.parsed.get(name);
-        if (!c || c.mtimeMs !== mtimeMs || c.size !== size) {
-          const v = JSON.parse(await readFile(file, 'utf8')) as { path?: unknown; runs?: unknown };
-          if (typeof v.path !== 'string' || !Array.isArray(v.runs)) continue;
-          c = { mtimeMs, size, path: v.path, runs: v.runs as RunRecord[] };
-          this.parsed.set(name, c);
-        }
-        out.push({ path: c.path, runs: c.runs });
-      } catch { /* being written, or not one */ }
-    }
-    for (const name of this.parsed.keys()) if (!names.includes(name)) this.parsed.delete(name);
-    return out;
+  cached(): Promise<{ path: string; runs: RunRecord[] }[]> {
+    return this.cache.cached();
+  }
+
+  /** Hear of every change to the cached runs, by document. */
+  onCacheChanged(fn: (path: string) => void): () => void {
+    return this.cache.onCacheChanged(fn);
+  }
+
+  /** Forget one chunk's output, or all of a document's. Returns the runs forgotten, by id. */
+  clear(path: string, chunk?: ChunkRef): Promise<string[]> {
+    return this.cache.clear(path, chunk);
+  }
+
+  /** Forget these runs, wherever they are cached (another device's person cleared them). */
+  forgetRuns(ids: Set<string>): Promise<{ path: string; ids: string[] }[]> {
+    return this.cache.forgetRuns(ids);
   }
 
   private readonly runListeners = new Set<(run: RunRecord) => void>();
@@ -936,44 +926,6 @@ export class Runner {
         this.o.log(`telling of a run failed: ${(e as Error).message}`);
       }
     }
-  }
-
-  private readonly cacheListeners = new Set<(path: string) => void>();
-
-  /** Hear of every change to the cached runs, by document. */
-  onCacheChanged(fn: (path: string) => void): () => void {
-    this.cacheListeners.add(fn);
-    return () => this.cacheListeners.delete(fn);
-  }
-
-  private readonly cacheChanges = new Map<string, Promise<unknown>>();
-
-  /**
-   * Change a document's cached runs. One change at a time per document (a run
-   * finishing and a clear would otherwise each write over the other), each
-   * written whole, so a reader never finds half a file and loses every output.
-   */
-  private changeCache(path: string, change: (runs: RunRecord[]) => RunRecord[]): Promise<void> {
-    const next = (this.cacheChanges.get(path) ?? Promise.resolve()).then(async () => {
-      const before = await this.outputs(path);
-      const runs = change(before);
-      if (runs.length === before.length && runs.every((r, i) => r === before[i])) return;
-      const file = this.cacheFile(path);
-      // Read again next time, whatever its time and size say (a filesystem's times may be coarse).
-      this.parsed.delete(basename(file));
-      if (!runs.length) await rm(file, { force: true });
-      else {
-        await mkdir(dirname(file), { recursive: true });
-        await writeAtomic(file, JSON.stringify({ path, runs }));
-      }
-      for (const fn of this.cacheListeners) fn(path);
-    });
-    const settled = next.catch(() => undefined);
-    this.cacheChanges.set(path, settled);
-    void settled.then(() => {
-      if (this.cacheChanges.get(path) === settled) this.cacheChanges.delete(path);
-    });
-    return next;
   }
 
   private sessionsOf(path: string): Session[] {
@@ -1229,7 +1181,7 @@ export class Runner {
     // not start: an image that would not build, say; or this host had no room for it) ran nothing: the chunk keeps
     // what it last made, here and on the other devices, and the runs queued behind it for that engine fail with it,
     // rather than each starting the session again (Run all on fifty chunks: fifty builds).
-    if (job.reached) await this.remember(record).catch((e) => this.o.log(`could not cache outputs: ${e}`));
+    if (job.reached) await this.cache.remember(record).catch((e) => this.o.log(`could not cache outputs: ${e}`));
     else if (record.state === 'failed') this.failQueued(path, job.engine, record.outputs);
     void this.pump(path);
   }
@@ -1343,50 +1295,6 @@ export class Runner {
       addStep(s.history, { label, index, codeHash, complete: !partial && record.state === 'done' }, !!partial);
       this.setInfo(s, 'ready');
     }
-  }
-
-  /**
-   * Keep the latest run of each chunk: the same label, or without labels the
-   * same position. By its code only where neither says (one has a label, the
-   * other none: a chunk given a label where it stands, or one that lost it),
-   * and then only at the same position: two chunks that read the same are two
-   * chunks, each with its output (0136).
-   */
-  private async remember(record: RunRecord): Promise<void> {
-    if (record.state === 'cancelled') return;
-    const c = record.chunk;
-    const same = (r: RunRecord) =>
-      c.label !== null && r.chunk.label !== null ? r.chunk.label === c.label
-        : r.chunk.index === c.index && (c.label === r.chunk.label || r.chunk.codeHash === c.codeHash);
-    await this.changeCache(record.path, (runs) => [...runs.filter((r) => !same(r)), record]);
-  }
-
-  /** Forget one chunk's output, or all of a document's. Returns the runs forgotten, by id. */
-  async clear(path: string, chunk?: ChunkRef): Promise<string[]> {
-    const gone = (r: RunRecord) => !chunk || (r.chunk.index === chunk.index && r.chunk.label === chunk.label && r.chunk.codeHash === chunk.codeHash);
-    const ids: string[] = [];
-    await this.changeCache(path, (runs) => runs.filter((r) => {
-      if (!gone(r)) return true;
-      ids.push(r.id);
-      return false;
-    }));
-    return ids;
-  }
-
-  /** Forget these runs, wherever they are cached (another device's person cleared them). */
-  async forgetRuns(ids: Set<string>): Promise<{ path: string; ids: string[] }[]> {
-    const out: { path: string; ids: string[] }[] = [];
-    for (const { path, runs } of await this.cached()) {
-      if (!runs.some((r) => ids.has(r.id))) continue;
-      const gone: string[] = [];
-      await this.changeCache(path, (now) => now.filter((r) => {
-        if (!ids.has(r.id)) return true;
-        gone.push(r.id);
-        return false;
-      }));
-      if (gone.length) out.push({ path, ids: gone });
-    }
-    return out;
   }
 
   /** Stop what is running for a document, and drop what is queued. */

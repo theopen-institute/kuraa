@@ -52,7 +52,7 @@ the files by path, so that the two do not import each other), `usePaneAccess`, `
 `useAppCommands`; and the adapters App.vue built inline, made from the state: `makePaneApp` (paneApp.ts),
 `makeNavApp` (navApp.ts), `makeFeatureApp` (featureApp.ts). Then (0831 R9b): what is done to files, out of
 FileActions.vue into fileOps.ts, given through the state (`fileOps`) where it was reached by the component's template ref
-(which did nothing while it was not drawn), the component drawing only its dialogs and menus. Switched then: `useDeviceFeatures`, `useWorkspaceKeys`, `useYou` (your settings, which it reads and applies, still its options), `useThemeKeeper` (not a composable: it sets the module's keeper of your themes, renamed `setThemeKeeper`, given the hub as your settings are kept there or not), and `useYoursOpener` (gone with 0702's openedYours.ts), `useBlockDownloads` (not a composable: it installs the host's downloads for block renderers, module-wide, renamed `installBlockDownloads`; given them as the open host has them), `usePeopleSignedIn`, `useAppKeys` (the last file action undone through `fileOps` too), `useWindowRow`, `useRooms` (a file's type, as the page opens it, still its option). App.vue lost 34 option
+(which did nothing while it was not drawn), the component drawing only its dialogs and menus. Switched then: `useDeviceFeatures`, `useWorkspaceKeys`, `useYou` (your settings, which it reads and applies, still its options), `useThemeKeeper` (not a composable: it sets the module's keeper of your themes, renamed `setThemeKeeper`, given the hub as your settings are kept there or not), and `useYoursOpener` (gone with 0702's openedYours.ts), `useBlockDownloads` (not a composable: it installs the host's downloads for block renderers, module-wide, renamed `installBlockDownloads`; given them as the open host has them), `usePeopleSignedIn`, `useAppKeys` (the last file action undone through `fileOps` too), `useWindowRow`, `useRooms` (a file's type, as the page opens it, still its option), `useShownFiles`. App.vue lost 34 option
 lines and the lambdas of the cycle. Behaviour is the same: each member is the same ref or function as before, and each late one was called, as
 before, only after the composable that gives it was made.
 
@@ -80,7 +80,6 @@ Made after it, to switch over:
   features' `Person` has its colour always); the runtime itself takes options, as its tests make it outside a window.
 - `usePageAlone`: `path`.
 - `useFolderViews`: `layout`; `select` (through `openTarget`).
-- `useShownFiles`: `api`, `fileByPath`, `person`.
 - `usePaneCommands`: `layout`, `files`, `fileByPath`, `notify` (it gives `select`, which App.vue gives the state now).
 - `usePaneViews`: `layout`, `api`, `workspace`; the drafts.
 

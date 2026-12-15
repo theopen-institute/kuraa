@@ -7,7 +7,8 @@
 // recovery's rotation) was taken anywhere. So each maker has a share of its own, sized far past what a person makes:
 //
 // - an identity: its key events (KEY_EVENTS_MOST), and what its keys say of signing keys and X-Wing keys (vouch, xwing:
-//   PERSON_MOST), only its keys can sign;
+//   PERSON_MOST), only its keys can sign, with what a backup key says of its X-Wing half (backup-xwing, 0806: anyone can
+//   make a backup key, so the one its log names now ranks first, the rest last);
 // - a signing key: the devices that say they sign with it (signs) and what it said of where the workspace went on
 //   (continues, founded, joined): KEY_MOST, only it can sign (no identity is needed to make one).
 //
@@ -25,9 +26,10 @@
 import { eventHash, resolveAll, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { saidKey } from './recordIndex.js';
+import { backupNamed } from './backupKey.js';
 
 /** The records of who people are a maker's share counts (revoke-key never: 0793). */
-export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'xwing']);
+export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'xwing', 'backup-xwing']);
 
 /** How much of each a device keeps (0793): each far more than people make. */
 export interface PeopleMost {
@@ -46,6 +48,8 @@ export const PEOPLE_MOST: PeopleMost = { keyEvents: 1_000, person: 2_000, key: 3
 /** Whose share a record counts in: an identity's (`i:`), or a signing key's (`k:`). */
 export function makerOf(r: MemberRecord): string | null {
   if (r.kind === 'key-event' || r.kind === 'vouch' || r.kind === 'xwing') return `i:${r.kind === 'key-event' ? r.subject : r.person}`;
+  // A backup key's word for its X-Wing half (0806): in its identity's share, as what its keys say is.
+  if (r.kind === 'backup-xwing') return `i:${r.subject}`;
   if (r.kind === 'signs') return `k:${r.subject}`;
   if (r.kind === 'continues' || r.kind === 'founded' || r.kind === 'joined') return `k:${r.signer}`;
   return null;
@@ -151,7 +155,10 @@ export function overShares(list: readonly MemberRecord[], most: PeopleMost = PEO
     // replaced ranked with the person's own vouches under it, by the key spoken of, and so pushed out what the recovery kept.
     // A key no event of the identity's kept names, last.
     const counts = (r: MemberRecord) => (state && vouchCounts(state, r.personKey!, r.subject) ? '0' : '1');
-    past(l.map((r) => [`${counts(r)}${ranks.get(r.personKey!) ?? '2'}\0${saidKey(r)}`, r]), most.person, over);
+    // A backup key's word (0806): first where it is the backup key the log names now, else last of all.
+    const backups = new Set(state?.events.map((e) => (e as { backup?: string }).backup).filter(Boolean));
+    const rank = (r: MemberRecord) => (r.kind === 'backup-xwing' ? (r.box === backupNamed(state?.events ?? []) ? '00' : backups.has(r.box) ? '12' : '13') : `${counts(r)}${ranks.get(r.personKey!) ?? '2'}`);
+    past(l.map((r) => [`${rank(r)}\0${r.kind === 'backup-xwing' ? r.sig : saidKey(r)}`, r]), most.person, over);
   }
   // A signing key's: the devices that sign with it (one each: the latest is kept, recordStore.ts), then what it said.
   for (const l of byKey.values()) past(l.map((r) => [r.kind === 'signs' ? `0${r.by}` : `1${r.kind}\0${r.sig}`, r]), most.key, over);

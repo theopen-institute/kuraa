@@ -35,6 +35,11 @@
 //   computer of yours that has the store open, and asked again until it is made: done once the key said now is said
 //   after it. A server device's is taken only where each device it names is known here to be yours no longer, so a server device can ask
 //   for nothing a removal did not.
+//
+// Sealed to your backup too (0806, step 1): to your backup key's X-Wing half, where it is named (backupXwing.ts), as the
+// key said now changes, by any computer of yours that has it, signed as what is sealed to a computer is
+// (`settings-key-backup`). So your recovery key alone opens any copy of your store (openWithBackup): never a key sealed
+// to it by any but a computer of yours.
 import crypto from 'hypercore-crypto';
 import { boxText, sealedForText, settingsKeyAnewText, settingsKeyNowText } from '@kuraa-writer/kernel/signed';
 import { boxKeys, openSealedTo, sealToKey, xwingKeys } from './boxKey.js';
@@ -111,6 +116,26 @@ export function anewToMake(stored: StoredKeys, me: string, mine: Set<string> | n
   return a.except.length > 0 && a.except.every((k) => cut.has(k)) ? a : null;
 }
 
+/** What `settings-key-backup` is signed as (sealedForMessage's `to`): your backup, no computer. */
+const BACKUP = 'backup';
+
+/** Whether what is sealed to your backup is the key `id`, sealed to `xwing`, by a computer of yours (0806). */
+export function backupSealedBy(entry: StoredKeys['backup'], xwing: string, id: string, me: string, mine: Set<string> | null): boolean {
+  if (!entry || entry.id !== id || entry.box !== xwing) return false;
+  return ours(entry.by, me, mine) && verify(sealedForMessage(BACKUP, entry.box, id, entry.sealed), entry.sig, entry.by);
+}
+
+/**
+ * The settings key said now, opened with your backup key's X-Wing half in hand (0806: made again from the recovery key),
+ * where a computer of yours (`mine`) sealed it there; null where none did, or it does not open.
+ */
+export function openWithBackup(stored: StoredKeys, backup: { publicKey: Buffer; secretKey: Buffer }, mine: Set<string>): Buffer | null {
+  const id = stored.current?.id;
+  if (!id || !backupSealedBy(stored.backup, backup.publicKey.toString('hex'), id, '', mine)) return null;
+  const key = openSealedTo(backup, stored.backup!.sealed, 'kuraa-settings-key');
+  return key && keyId(key) === id ? key : null;
+}
+
 /** Your settings' store, as far as the settings key goes (the hub's YouKeeper): null where it is not open here. */
 export interface KeyStore {
   keys(): Promise<StoredKeys | null>;
@@ -144,6 +169,11 @@ export interface SettingsKeysOptions {
    * server (a server device's), cut, revoked (0660: a server device's request for a new key is taken only for these). None: an empty set.
    */
   cut?: () => Promise<Set<string>>;
+  /**
+   * Your backup key's X-Wing half (0806), as your backup key named it for the backup key your identity's log names now:
+   * the settings key is sealed to it too. None, or null: not named (yet), sealed to your computers alone.
+   */
+  backup?: () => Promise<string | null>;
   /** The key changed here: what this computer opens sealed again with it. */
   changed: () => Promise<void>;
   log: (m: string) => void;
@@ -301,7 +331,12 @@ export class SettingsKeys {
       return;
     }
     if (key) Object.assign(change, { sealedFor: await this.sealedFor(stored, key, signing, boxHex, mine, seals) });
-    if (change.boxes || change.current || Object.keys(change.sealedFor ?? {}).length) await store.changeKeys(change);
+    // To your backup's X-Wing half (0806), where this is the key said now, or said here now.
+    if (key && ((current && keyId(key) === current.id && currentSaid(current, me, mine)) || change.current)) {
+      const b = await this.backupEntry(stored, key, signing, mine);
+      if (b) change.backup = b;
+    }
+    if (change.boxes || change.current || change.backup || Object.keys(change.sealedFor ?? {}).length) await store.changeKeys(change);
     if (resealed && change.current) await this.o.changed().catch((e: Error) => this.o.log(`your settings' key: sealing again: ${e.message}`));
   }
 
@@ -319,6 +354,14 @@ export class SettingsKeys {
     const id = keyId(key);
     const sealed = sealToKey(box, key, 'kuraa-settings-key');
     return { id, sealed, box, by: signing.publicKey.toString('hex'), sig: signHex('device', signing, sealedForMessage(to, box, id, sealed)) };
+  }
+
+  /** The key sealed to your backup's X-Wing half (0806), where it is named and the store has not that already; else null. */
+  private async backupEntry(stored: StoredKeys, key: Buffer, signing: SigningKey, mine: Set<string> | null): Promise<Required<SealedFor> | null> {
+    const xwing = await this.o.backup?.().catch((e: Error) => (this.o.log(`your settings' key: your backup key's X-Wing half not read: ${e.message}`), null));
+    if (!xwing || xwing.length !== 2432) return null;
+    if (backupSealedBy(stored.backup, xwing, keyId(key), signing.publicKey.toString('hex'), mine)) return null;
+    return this.sealedEntry(BACKUP, xwing, key, signing);
   }
 
   /** The key the store says is sealed with now, taken here, where a computer of yours sealed it to this one; else null. */
@@ -453,7 +496,9 @@ export class SettingsKeys {
     // And the boxes of the devices removed (0660): no computer seals to them again, whatever its list of yours says.
     const boxes: Record<string, BoxSaid | null> = { [me]: said };
     for (const sig of except) if (sig !== me && stored.boxes[sig]) boxes[sig] = null;
-    await store.changeKeys({ current: this.keyNow(key, signing, stored), sealedFor, boxes });
+    // And to your backup's X-Wing half (0806); where it is not named, what was sealed there with the key before taken away.
+    const backup = (await this.backupEntry({ ...stored, backup: null }, key, signing, mine)) ?? (stored.backup ? null : undefined);
+    await store.changeKeys({ current: this.keyNow(key, signing, stored), sealedFor, boxes, ...(backup !== undefined ? { backup } : {}) });
     this.o.log(`your settings' key: made anew (${id}), sealed to ${Object.values(sealedFor).filter(Boolean).length} computer${Object.values(sealedFor).filter(Boolean).length === 1 ? '' : 's'} of yours`);
     await this.o.changed().catch((e: Error) => this.o.log(`your settings' key: sealing again: ${e.message}`));
     return id;

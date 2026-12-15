@@ -21,6 +21,7 @@ export { nameXwing } from './xwingNamed.js';
 import { isHexKey } from './shapes.js';
 import { lineOf, readLine } from './lines.js';
 import { signHex, type SigningKey } from '../signer.js';
+import { keepBackupXwing, nameBackupXwing } from './backupXwing.js';
 import {
   declareAct, holdsIdentity, identityHome, sameLog, identityInHand, identityKey, identityKeyOf, personFile, personOwn as own, readPerson, recoveryFile, signingFile, signingKey,
   vouchedFile, vouchedHere, vouchFor, type Person,
@@ -353,7 +354,11 @@ export async function takeFromServer(offer: ServerMoveOffer, made: { to: SecretP
   // Held here now: no longer a device vouched for by another.
   await rm(vouchedFile(file), { force: true });
   await own.write(file, p);
-  if (recoveryMade) await own.takeNextRecovery(file);
+  if (recoveryMade) {
+    await own.takeNextRecovery(file);
+    // The next recovery key's backup key's X-Wing half named while it is in hand (0806, step 4).
+    await keepBackupXwing(nameBackupXwing(p.id, made.next), file);
+  }
   return { person: p, events: after.events.slice(now.events.length), recoveryMade };
 }
 

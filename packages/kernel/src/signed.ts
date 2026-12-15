@@ -265,6 +265,18 @@ export const roomEditText = (workspace: string, session: string, room: string, e
 export const BACKUP_KEY_INFO = 'kuraa-backup-key';
 
 /**
+ * The backup key's X-Wing half (0806, step 4), derived as the backup key is but with this label: its seed, 32 bytes, as
+ * X-Wing takes one. What carriers keep for you is sealed to it, safe from a quantum computer (0755).
+ */
+export const BACKUP_XWING_INFO = 'kuraa-backup-xwing';
+
+/**
+ * What a backup key signs (XEdDSA) to say its X-Wing half (0806, step 4): whose identity, the backup key (X25519, hex),
+ * and the X-Wing key (hex). Only the recovery key makes either.
+ */
+export const backupXwingText = (person: string, backup: string, xwing: string) => signedText('kuraa-backup-xwing', person, backup, xwing);
+
+/**
  * What the device making a space's epoch signs (0073, step 2): the workspace, the space, the epoch (named by its key's
  * hash), the epochs it follows, the keys of those it seals (`<epoch>:<sealed>`), and the signing key that made it.
  */

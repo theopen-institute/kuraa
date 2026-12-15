@@ -14,6 +14,7 @@ import type { WorkspaceIdentity } from './config.js';
 import { ownWrapped, person0, type Who } from './who.js';
 import type { SigningKey } from '../signer.js';
 import { readXwingStatement, type XwingStatement } from './xwingNamed.js';
+import { readBackupXwing, type BackupXwing } from './backupXwing.js';
 
 /** What a record of a key made here carries besides its kind and subject (Identity.decide). */
 type Said = { xwing?: string; held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; policyHeads?: string[]; lost?: true; writer?: string };
@@ -185,6 +186,20 @@ export class KeyRecords {
     const theirs = (await this.ctx.records()).filter((r) => r.kind === 'xwing' && r.person === s.person && r.personKey === s.personKey && r.subject === s.key);
     if (theirs.some((r) => r.proof === s.proof || (r.n ?? 0) >= s.n)) return;
     await this.ctx.decide('xwing', s.key, { person: s.person, personKey: s.personKey, proof: s.proof, keyProof: s.keyProof, xwing: s.xwing, n: s.n });
+  }
+
+  /** Say, in this workspace, a person's backup key's X-Wing half as the backup key named it (0806), once. */
+  async backupXwingNamed(s: BackupXwing): Promise<void> {
+    if (!(await this.ctx.workspace())) return;
+    if ((await this.ctx.records()).some((r) => r.kind === 'backup-xwing' && r.subject === s.person && r.proof === s.proof)) return;
+    await this.ctx.decide('backup-xwing', s.person, { box: s.backup, xwing: s.xwing, proof: s.proof });
+  }
+
+  /** What this workspace has of `person`'s backup key `backup` naming its X-Wing half (0806); null where none. */
+  async backupXwingSaid(person: string, backup: string): Promise<BackupXwing | null> {
+    if (!(await this.ctx.workspace())) return null;
+    const r = (await this.ctx.records()).find((x) => x.kind === 'backup-xwing' && x.subject === person && x.box === backup);
+    return r ? readBackupXwing({ person, backup, xwing: r.xwing, proof: r.proof }) : null;
   }
 
   /** The latest statement this workspace has naming `xwing` for `key` (0755), by any identity key; null where none. */

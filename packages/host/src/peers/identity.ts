@@ -15,6 +15,7 @@
 // - Every record, signed by the device that made it: .git/kuraa/records.json
 //   (records.ts). The config above is what the records this device took say, applied.
 import type { XwingStatement } from './xwingNamed.js';
+import type { BackupXwing } from './backupXwing.js';
 import { hashing } from '../crypto.js';
 import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
@@ -65,6 +66,8 @@ export interface Sealing {
   xwings: string[];
   seals: string[];
   backup: string | null;
+  /** The backup key's X-Wing half, where the backup key named it (0806: backupXwing.ts); what is sealed for the backup goes to it then. */
+  backupXwing: string | null;
 }
 
 export class Identity {
@@ -556,9 +559,14 @@ export class Identity {
     const sealOfKey = new Map<string, string>();
     const boxOfKey = new Map<string, string>();
     const personOfKey = new Map<string, string>();
+    // Each backup key's X-Wing half as it named it (0806), for the backup key the person's log names now.
+    const sealingOf = (person: string, backup: string | null): Sealing => ({
+      boxes: [], xwings: [], seals: [], backup,
+      backupXwing: (backup && list.find((r) => r.kind === 'backup-xwing' && r.subject === person && r.box === backup)?.xwing) || null,
+    });
     for (const [key, p] of w.personOf) {
       personOfKey.set(key, p.key);
-      const e = people.get(p.key) ?? { boxes: [], xwings: [], seals: [], backup: backupNamed(ids.get(p.key)?.events ?? []) };
+      const e = people.get(p.key) ?? sealingOf(p.key, backupNamed(ids.get(p.key)?.events ?? []));
       const box = w.boxes.get(key);
       const xwing = w.xwings.get(key);
       if (box) boxOfKey.set(key, box);
@@ -706,6 +714,16 @@ export class Identity {
   /** Say, in this workspace, a device's X-Wing key as its identity named it (0755: keyRecords.ts). */
   xwingNamed(statement: XwingStatement): Promise<void> {
     return this.keyRecords.xwingNamed(statement);
+  }
+
+  /** Say, in this workspace, a person's backup key's X-Wing half as the backup key named it (0806: keyRecords.ts). */
+  backupXwingNamed(statement: BackupXwing): Promise<void> {
+    return this.keyRecords.backupXwingNamed(statement);
+  }
+
+  /** What this workspace has of `person`'s backup key `backup` naming its X-Wing half (0806: keyRecords.ts). */
+  backupXwingSaid(person: string, backup: string): Promise<BackupXwing | null> {
+    return this.keyRecords.backupXwingSaid(person, backup);
   }
 
   /** The latest statement this workspace has naming `xwing` for `key` (0755: keyRecords.ts). */

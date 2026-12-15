@@ -14,7 +14,6 @@
 // and housekeeping or a pack made for another device still never holds the host's thread.
 import * as os from 'node:os';
 import { Worker } from 'node:worker_threads';
-import type { Duplex } from 'node:stream';
 import { NotHere, type Quarantine, type Repository, type Served } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { LibgitRepository } from './repositoryLibgit.js';
@@ -371,8 +370,9 @@ export class ThreadedRepository {
     // Packs housekeeping took away on the long calls' thread are let go of on the other too, which holds them open
     // till its next reopening, some 5,000 calls on (0613 L21).
     if (!long || (method !== 'tidy' && method !== 'dropVersions')) return done;
+    // After letting versions go, whatever it says it dropped: a pack left without its index may have been taken away.
     return done.then(async (gone) => {
-      if (gone) await this.thread.call(this.handle, 'letGo', [], (v) => v).catch(() => undefined);
+      if (gone || method === 'dropVersions') await this.thread.call(this.handle, 'letGo', [], (v) => v).catch(() => undefined);
       return gone;
     });
   }
@@ -385,6 +385,7 @@ export class ThreadedRepository {
       const h = q.__quarantine;
       return {
         repo: ThreadedRepository.made(q.repo, this.program, this.thread),
+        ids: async () => (await this.thread.call(h, 'ids', [], (x) => x)) as string[],
         keep: async () => void (await this.thread.call(h, 'keep', [], (x) => x)),
         drop: async () => void (await this.thread.call(h, 'drop', [], (x) => x)),
       } satisfies Quarantine;
@@ -401,11 +402,6 @@ export class ThreadedRepository {
     this.thread.close(this.handle);
     threads.long.close(this.handle);
     this.program?.close();
-  }
-
-  serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {
-    if (!this.program) return Promise.reject(new NotHere('Serving a fetch'));
-    return this.program.serveFetch(stream, o);
   }
 
   serveHttp(env: Record<string, string>, o: { hooks: string }): Served {

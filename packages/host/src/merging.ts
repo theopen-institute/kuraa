@@ -32,7 +32,7 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
  */
 // 3: files someone may not change keep this side's version (0066, keeps).
 // 4: a merge says which version made it (Kuraa-Merge), so others can make it again to check it (0066).
-// 5: git merges with no settings or attributes of this computer's or repository's (Git.forMerging).
+// 5: merges made with no settings or attributes of this computer's or repository's (Repository.forMerging).
 // 6: .kuraa/features.json and .kuraa/companions.json merged as JSON (featureFiles.ts), not line by line.
 // 7: .kuraa/format.json merged as the union of the names either side requires (workspaceFormat.ts, 0208).
 // 8: Kuraa merges the trees itself (0222): every file both sides changed by its type or the kernel's lines, not git's
@@ -430,9 +430,10 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
 
 /**
  * Merge commits `x` and `y`, without touching the working tree or any branch.
- * Git is run as every device runs it (Git.forMerging): this computer's and
- * this repository's settings and attributes do not change the merge (0025),
- * nor which git it is (0222).
+ * Kuraa merges the trees itself (0222), reading and writing objects through the
+ * repository for merging (Repository.forMerging), which no settings or
+ * attributes of this computer's or repository's reach: the same merge on every
+ * device (0025), whichever git it has.
  */
 export async function mergeCommits(repo: Repository, x: string, y: string, opts: MergeOptions): Promise<MergeOutcome> {
   const none = { conflicts: [], copies: [] };

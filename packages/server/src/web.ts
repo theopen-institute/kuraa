@@ -158,6 +158,16 @@ interface ApiAsked extends Request {
   signedIn(): Promise<SignedIn>;
 }
 
+/** What an account's call is given: the request, and the accounts this server keeps (0611). */
+interface AccountAsked extends Request {
+  accounts: Accounts;
+}
+
+/** An account's call, under the sign-in API's: a POST of JSON, its body read before it is answered. */
+function post(path: string, handle: (body: Record<string, unknown>, c: AccountAsked) => Promise<void> | void): RouteIn<AccountAsked> {
+  return { method: 'POST', path: `${API}/account${path}`, handle: async (c) => handle(await readJson(c.req), c) };
+}
+
 /** A call of the sign-in API, under it: open where AUTH_API_OPEN names it, else behind a session (`session`). */
 function call(method: 'GET' | 'POST' | 'DELETE', path: string | RegExp, handle: RouteIn<ApiAsked>['handle']): RouteIn<ApiAsked, 'session'> {
   const open = typeof path === 'string' && AUTH_API_OPEN.has(`${method} ${path}`);
@@ -302,126 +312,118 @@ export class Web {
   }
 
   /**
-   * An account's calls (0611, 0643), each a POST of JSON: some asked by a person's app (an ask, and what its grant lets
-   * it do), some by this server's own page (a passcode, an invitation, a passkey made or used for an account).
+   * An account's calls (0611, 0643; a table, 0831 R4), each a POST of JSON, its body read before it is answered: some
+   * asked by a person's app (an ask, and what its grant lets it do), some by this server's own page (a passcode, an
+   * invitation, a passkey made or used for an account).
    */
-  private async account(req: IncomingMessage, res: ServerResponse, accounts: Accounts, call: string, method: string): Promise<void> {
-    if (method !== 'POST') return send(res, 405, { error: 'POST' });
-    try {
-      const body = await readJson(req);
-      switch (call) {
-        // The page's (or, for a new address, the app's): a passcode mailed, and typed.
-        case '/passcode':
-          if (this.mailTooOften(req)) return send(res, 429, { error: 'Too many passcodes asked for: wait a while' });
-          return send(res, 202, await accounts.passcode(body.email, body.address === true ? 'address' : 'any'));
-        case '/confirm':
-          return send(res, 200, await accounts.confirm(body.id, body.code));
-        // An invitation's link (0642), on the page: a proof of the address, as a passcode confirmed gives.
-        case '/invitation':
-          return send(res, 200, await accounts.acceptInvitation(body));
-        // An app's ask (0643), and what the page shows of it.
-        case '/ask':
-          return send(res, 201, accounts.ask(body, this.clientOf(req)));
-        // With where and when it was asked (0709), and whether from this page's network: an ask someone else sent you,
-        // to approve as if it were yours, comes from theirs.
-        case '/ask/show': {
-          const shown = accounts.askShown(body.ask);
-          return send(res, 200, { ...shown, sameNetwork: !!shown.from && Web.countedAs(shown.from) === Web.countedAs(this.clientOf(req)) });
-        }
-        // The page: an account's passkey asked for (to approve an app's ask, or sign a browser in), and checked.
-        case '/passkey/use':
-          return send(res, 200, await this.accountAuthentication());
-        case '/passkey/used': {
-          const { account, passkey } = await this.accountPasskey(accounts, body.challenge, body.response);
-          // Passkeys added by mail stopped before they open anything (0805), by one of the account's that opens: all that
-          // wait, or one.
-          if (body.stop !== undefined) {
-            if (body.stop !== 'all' && (typeof body.stop !== 'string' || !/^[A-Za-z0-9_-]{1,512}$/.test(body.stop))) return send(res, 400, { error: 'Which passkey to stop' });
-            return send(res, 200, { stopped: await accounts.stopWaiting(account, passkey.id, body.stop) });
-          }
-          return await this.withAccount(req, res, accounts, account, passkey, prfOf(body.prf), body);
-        }
-        // The page: a passkey made for an account, by an address proved: a new account, a passkey lost, or a move here.
-        case '/passkey/new':
-          return send(res, 200, await this.accountRegistration(accounts, body.proof));
-        case '/passkey/made': {
-          const said = accounts.proofSays(body.proof);
-          if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
-          // Its PRF, which seals the identity for it (0709): without it, refused before anything is made with it, but where
-          // the server keeps a copy by its recovery key, which opens the identity for that passkey then.
-          const prf = prfOf(body.prf);
-          if (!prf && !accounts.recovers) throw new AccountRefused(400, NO_PRF, { prf: false });
-          const { passkey } = await this.registered(typeof body.challenge === 'string' ? body.challenge : '', body.response, req);
-          // Moving an identity here (0643): approved by its new address, the passkey kept with the account once moved.
-          if (said.purpose === 'make' && typeof body.app === 'string' && accounts.askShown(body.app).for === 'move-in') {
-            return send(res, 200, await accounts.approveMoveIn(body.app, body.proof, passkey, prf));
-          }
-          const account = said.purpose === 'make' ? await accounts.create(body, passkey, prf) : await accounts.addPasskey(body.proof, passkey, prf);
-          // One added by mail to an identity its passkeys seal (0709) unlocks nothing: said, and nothing done with it. Nor one
-          // that waits before it opens anything (0805): said with when, the passkey kept (not refused, which would have the
-          // page tell the browser to forget it).
-          if ('locked' in account && account.locked) return send(res, 200, { name: account.name, email: account.email, locked: true });
-          if ('waits' in account && account.waits) return send(res, 200, { name: account.name, email: account.email, waits: account.waits });
-          // A new account's log, for the page to put in the recovery key it made, which it shows its person to save (0702).
-          return await this.withAccount(req, res, accounts, account, passkey, prf, body, said.purpose === 'make' ? { events: account.events } : {});
-        }
-        // An app's, each with its grant.
-        case '/signin':
-          return send(res, 200, await accounts.signIn(body));
-        case '/you':
-          return send(res, 200, await accounts.keepYou(body));
-        // A device of the account's person (0702): its passkeys listed, and a link to add one with.
-        case '/passkeys/list':
-          return send(res, 200, await accounts.passkeysFor(body));
-        case '/passkeys/link':
-          return send(res, 200, await accounts.passkeyLink(body));
-        // A device of the account's person (0698): the workspaces given them, each a link bound to its key, or that they are in.
-        // Asked with `wait` and `since` (the digest of its last answer), held until there is something new for it.
-        case '/given': {
-          const account = await accounts.deviceAsking(body);
-          const given = this.o.given;
-          if (!given) return send(res, 200, { given: [], digest: '' });
-          const of = account.person;
-          const member = async (ws: string) => (await this.o.server.workspacesOf(of)).some((w) => w.workspace === ws);
-          // With what the server sets for them (0699): one answer, held until either changes.
-          const forPeople = this.o.forPeople;
-          // The links its app says were refused (0702, low): replaced as it is first answered, not again as it is held.
-          let failed = Array.isArray(body.failed) ? body.failed.filter((w): w is string => typeof w === 'string').slice(0, 100) : [];
-          const answer = async () => {
-            const said = failed;
-            failed = [];
-            return { given: await given.forPerson(of, account.email, body.key as string, member, said), ...(forPeople ? { sets: await forPeople.forYou() } : {}) };
-          };
-          const ask = (signal?: AbortSignal) => given.heldForPerson(answer, { since: body.since, wait: body.wait, signal }).then((r) => ({ ...r.v, digest: r.digest }));
-          return typeof body.wait === 'number' && body.wait > 0 ? held(res, ask) : send(res, 200, await ask());
-        }
-        case '/move-in/start':
-          return send(res, 200, await accounts.moveInStart(body));
-        case '/move-in/finish':
-          return send(res, 201, await accounts.moveInFinish(body));
-        case '/email':
-          return send(res, 200, await accounts.changeEmail(body));
-        case '/devices/forget':
-          return send(res, 200, await accounts.forgetDevice(body));
-        case '/act':
-          return send(res, 200, await accounts.act(body));
-        case '/move-out/start':
-          return send(res, 200, await accounts.moveOutStart(body));
-        case '/move-out/finish':
-          await accounts.moveOutFinish(body);
-          return send(res, 200, { ok: true });
-        case '/remove':
-          return send(res, 200, await accounts.remove(body));
+  private readonly accountCalls: RouteIn<AccountAsked>[] = [
+    // The page's (or, for a new address, the app's): a passcode mailed, and typed.
+    post('/passcode', async (body, { req, res, accounts }) => {
+      if (this.mailTooOften(req)) return send(res, 429, { error: 'Too many passcodes asked for: wait a while' });
+      send(res, 202, await accounts.passcode(body.email, body.address === true ? 'address' : 'any'));
+    }),
+    post('/confirm', async (body, { res, accounts }) => send(res, 200, await accounts.confirm(body.id, body.code))),
+    // An invitation's link (0642), on the page: a proof of the address, as a passcode confirmed gives.
+    post('/invitation', async (body, { res, accounts }) => send(res, 200, await accounts.acceptInvitation(body))),
+    // An app's ask (0643), and what the page shows of it.
+    post('/ask', (body, { req, res, accounts }) => send(res, 201, accounts.ask(body, this.clientOf(req)))),
+    // With where and when it was asked (0709), and whether from this page's network: an ask someone else sent you,
+    // to approve as if it were yours, comes from theirs.
+    post('/ask/show', (body, { req, res, accounts }) => {
+      const shown = accounts.askShown(body.ask);
+      send(res, 200, { ...shown, sameNetwork: !!shown.from && Web.countedAs(shown.from) === Web.countedAs(this.clientOf(req)) });
+    }),
+    // The page: an account's passkey asked for (to approve an app's ask, or sign a browser in), and checked.
+    post('/passkey/use', async (_body, { res }) => send(res, 200, await this.accountAuthentication())),
+    post('/passkey/used', async (body, { req, res, accounts }) => {
+      const { account, passkey } = await this.accountPasskey(accounts, body.challenge, body.response);
+      // Passkeys added by mail stopped before they open anything (0805), by one of the account's that opens: all that
+      // wait, or one.
+      if (body.stop !== undefined) {
+        if (body.stop !== 'all' && (typeof body.stop !== 'string' || !/^[A-Za-z0-9_-]{1,512}$/.test(body.stop))) return send(res, 400, { error: 'Which passkey to stop' });
+        return send(res, 200, { stopped: await accounts.stopWaiting(account, passkey.id, body.stop) });
       }
-      return send(res, 404, { error: 'No such call' });
-    } catch (e) {
-      if (e instanceof AccountRefused) {
-        if (typeof e.more.retryAfter === 'number') res.setHeader('retry-after', String(e.more.retryAfter));
-        return send(res, e.status, { error: e.message, ...e.more });
+      await this.withAccount(req, res, accounts, account, passkey, prfOf(body.prf), body);
+    }),
+    // The page: a passkey made for an account, by an address proved: a new account, a passkey lost, or a move here.
+    post('/passkey/new', async (body, { res, accounts }) => send(res, 200, await this.accountRegistration(accounts, body.proof))),
+    post('/passkey/made', async (body, { req, res, accounts }) => {
+      const said = accounts.proofSays(body.proof);
+      if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
+      // Its PRF, which seals the identity for it (0709): without it, refused before anything is made with it, but where
+      // the server keeps a copy by its recovery key, which opens the identity for that passkey then.
+      const prf = prfOf(body.prf);
+      if (!prf && !accounts.recovers) throw new AccountRefused(400, NO_PRF, { prf: false });
+      const { passkey } = await this.registered(typeof body.challenge === 'string' ? body.challenge : '', body.response, req);
+      // Moving an identity here (0643): approved by its new address, the passkey kept with the account once moved.
+      if (said.purpose === 'make' && typeof body.app === 'string' && accounts.askShown(body.app).for === 'move-in') {
+        return send(res, 200, await accounts.approveMoveIn(body.app, body.proof, passkey, prf));
       }
-      if (e instanceof Refused) return send(res, e.status, { error: e.message, ...e.more });
-      throw e;
-    }
+      const account = said.purpose === 'make' ? await accounts.create(body, passkey, prf) : await accounts.addPasskey(body.proof, passkey, prf);
+      // One added by mail to an identity its passkeys seal (0709) unlocks nothing: said, and nothing done with it. Nor one
+      // that waits before it opens anything (0805): said with when, the passkey kept (not refused, which would have the
+      // page tell the browser to forget it).
+      if ('locked' in account && account.locked) return send(res, 200, { name: account.name, email: account.email, locked: true });
+      if ('waits' in account && account.waits) return send(res, 200, { name: account.name, email: account.email, waits: account.waits });
+      // A new account's log, for the page to put in the recovery key it made, which it shows its person to save (0702).
+      await this.withAccount(req, res, accounts, account, passkey, prf, body, said.purpose === 'make' ? { events: account.events } : {});
+    }),
+    // An app's, each with its grant.
+    post('/signin', async (body, { res, accounts }) => send(res, 200, await accounts.signIn(body))),
+    post('/you', async (body, { res, accounts }) => send(res, 200, await accounts.keepYou(body))),
+    // A device of the account's person (0702): its passkeys listed, and a link to add one with.
+    post('/passkeys/list', async (body, { res, accounts }) => send(res, 200, await accounts.passkeysFor(body))),
+    post('/passkeys/link', async (body, { res, accounts }) => send(res, 200, await accounts.passkeyLink(body))),
+    // A device of the account's person (0698): the workspaces given them, each a link bound to its key, or that they are in.
+    // Asked with `wait` and `since` (the digest of its last answer), held until there is something new for it.
+    post('/given', async (body, { res, accounts }) => {
+      const account = await accounts.deviceAsking(body);
+      const given = this.o.given;
+      if (!given) return send(res, 200, { given: [], digest: '' });
+      const of = account.person;
+      const member = async (ws: string) => (await this.o.server.workspacesOf(of)).some((w) => w.workspace === ws);
+      // With what the server sets for them (0699): one answer, held until either changes.
+      const forPeople = this.o.forPeople;
+      // The links its app says were refused (0702, low): replaced as it is first answered, not again as it is held.
+      let failed = Array.isArray(body.failed) ? body.failed.filter((w): w is string => typeof w === 'string').slice(0, 100) : [];
+      const answer = async () => {
+        const said = failed;
+        failed = [];
+        return { given: await given.forPerson(of, account.email, body.key as string, member, said), ...(forPeople ? { sets: await forPeople.forYou() } : {}) };
+      };
+      const ask = (signal?: AbortSignal) => given.heldForPerson(answer, { since: body.since, wait: body.wait, signal }).then((r) => ({ ...r.v, digest: r.digest }));
+      if (typeof body.wait === 'number' && body.wait > 0) await held(res, ask);
+      else send(res, 200, await ask());
+    }),
+    post('/move-in/start', async (body, { res, accounts }) => send(res, 200, await accounts.moveInStart(body))),
+    post('/move-in/finish', async (body, { res, accounts }) => send(res, 201, await accounts.moveInFinish(body))),
+    post('/email', async (body, { res, accounts }) => send(res, 200, await accounts.changeEmail(body))),
+    post('/devices/forget', async (body, { res, accounts }) => send(res, 200, await accounts.forgetDevice(body))),
+    post('/act', async (body, { res, accounts }) => send(res, 200, await accounts.act(body))),
+    post('/move-out/start', async (body, { res, accounts }) => send(res, 200, await accounts.moveOutStart(body))),
+    post('/move-out/finish', async (body, { res, accounts }) => {
+      await accounts.moveOutFinish(body);
+      send(res, 200, { ok: true });
+    }),
+    post('/remove', async (body, { res, accounts }) => send(res, 200, await accounts.remove(body))),
+    // Any other: POST alone (asked first, of every call), then no such call, its body read as every call's is.
+    {
+      method: '*',
+      path: /^/,
+      handle: async ({ req, res }) => {
+        if (req.method !== 'POST') return send(res, 405, { error: 'POST' });
+        await readJson(req);
+        send(res, 404, { error: 'No such call' });
+      },
+    },
+  ];
+
+  /** An account's call: its route found (accountCalls), then answered, refused as accounts refuse. */
+  private async account(req: IncomingMessage, res: ServerResponse, url: URL, accounts: Accounts): Promise<void> {
+    await dispatch(this.accountCalls, { req, res, url, q: url.searchParams, accounts }, {
+      log: (m) => this.log(m),
+      error: (e, c) => (e instanceof AccountRefused || e instanceof Refused ? refuse(c.res, e) : this.failed(c.req, c.res, e)),
+    });
   }
 
   /**
@@ -574,7 +576,7 @@ export class Web {
         if (req.headers.origin !== undefined && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });
         if (!this.o.accounts) return send(res, 404, { error: 'This server keeps no accounts' });
         if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
-        return this.account(req, res, this.o.accounts, url.pathname.slice('/auth/api/account'.length), req.method ?? 'GET');
+        return this.account(req, res, url, this.o.accounts);
       },
     },
     {
@@ -1167,8 +1169,9 @@ class Refused extends Error {
   }
 }
 
-/** A refusal answered as it says: its status, its words, and what more it says. */
-function refuse(res: ServerResponse, e: Refused): void {
+/** A refusal answered as it says: its status, its words, and what more it says (an account's, when to try again). */
+function refuse(res: ServerResponse, e: Refused | AccountRefused): void {
+  if (e instanceof AccountRefused && typeof e.more.retryAfter === 'number') res.setHeader('retry-after', String(e.more.retryAfter));
   send(res, e.status, { error: e.message, ...e.more });
 }
 

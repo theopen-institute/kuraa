@@ -368,10 +368,10 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     // Its DHT node as its workspaces make it (node.ts): the listener may make it first.
     dht: { port: o.dhtPort ?? PEER_PORT, ...(o.serveDht === false ? { ephemeral: true } : {}) },
     join: (link) => hub.hub.joining.join(link),
-    keyRevoked: (key) => hub.hub.keyRevoked(key),
+    keyRevoked: (key) => hub.hub.nodes.keyRevoked(key),
     // Made one of its people's devices (0702): their server device, with a one-time link for a passkey on its web side.
     devices: () => serverDevices && site ? {
-      may: async (person) => (await hub.hub.workspacesOf(person)).length > 0,
+      may: async (person) => (await hub.hub.nodes.workspacesOf(person)).length > 0,
       keyFor: async (person) => ({ key: await serverDevices!.deviceKey(person), box: await serverDevices!.deviceBox(person), ...serverDevices!.deviceXwing(person) }),
       make: async (person, vouched, you, xwing) => site!.deviceLink(await serverDevices!.makeDevice(person.id, vouched, you, xwing)),
       vaultFor: (person, box) => serverDevices!.vaultFor(person, box),
@@ -403,7 +403,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (w.behindProxy && !isLoopback(host) && !w.trustProxy?.length) throw new Error('Behind a proxy on another computer, name it with --trust-proxy');
       const origin = webOrigin(w, port);
       const name = w.name ?? w.domain;
-      serverDevices = new ServerDevices({ data, server: hub.hub, ...(o.runCode ? { runCode: o.runCode } : {}), staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, backups: w.deviceBackups !== false, credentials: w.deviceCredentials !== false, ...(w.deviceMemory ? { deviceMemory: w.deviceMemory } : {}),
+      serverDevices = new ServerDevices({ data, server: hub.hub.nodes, ...(o.runCode ? { runCode: o.runCode } : {}), staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, backups: w.deviceBackups !== false, credentials: w.deviceCredentials !== false, ...(w.deviceMemory ? { deviceMemory: w.deviceMemory } : {}),
         // This server, as each server device's person's Your servers shows it (0539): as its pairing words name it, and their role.
         here: (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person) }),
         // An account's person's passkeys are their account's (0713: one store), made below where accounts are on.
@@ -466,14 +466,14 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         given = new GivenWorkspaces({
           file: join(data, 'given.json'), log: o.log,
           // Those with an account here a workspace is newly given, told by mail (0698), unless they are in it already.
-          told: (g) => void kept.tellGiven(g, async (person) => (await hub.hub.workspacesOf(person)).some((w) => w.workspace === g.workspace))
+          told: (g) => void kept.tellGiven(g, async (person) => (await hub.hub.nodes.workspacesOf(person)).some((w) => w.workspace === g.workspace))
             .catch((e: Error) => o.log?.(`accounts: not told of a workspace given: ${e.message}`)),
         });
         const told = given;
         forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed() });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
+      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, serverDevices, web: site };
@@ -493,7 +493,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // The meeting point (0806, step 2): waiting for its people, for a device of theirs with nothing but their recovery key.
   // Not started (no DHT): said, and the server goes on.
   meeting = new ServerMeeting({
-    signing, name: () => pairedName, hub: hub.hub, log: o.log,
+    signing, name: () => pairedName, hub: hub.hub.nodes, log: o.log,
     ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}),
     dht: { port: o.dhtPort ?? PEER_PORT, ...(o.serveDht === false ? { ephemeral: true } : {}) },
     people: () => [...paired.people.everyone(), ...(serverDevices?.list() ?? []).map((e) => ({ id: e.person, name: e.name })), ...settingsKept.people()],

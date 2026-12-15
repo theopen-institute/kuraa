@@ -365,7 +365,7 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
         file: join(DATA, 'update-held.json'),
         leftBehind: async (release) => {
           const h = await device.whenRunning();
-          return h ? h.hub.serversLeftBehind(release) : [];
+          return h ? h.hub.nodes.serversLeftBehind(release) : [];
         },
         log: (line) => console.log(line),
       },

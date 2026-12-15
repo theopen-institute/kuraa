@@ -2,7 +2,7 @@
 // here, by the backup key each one's log names now), and what it answers the holder of that key.
 import crypto from 'hypercore-crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { backupOf, incept, resolveIdentity, type Hub, type MeetingAnswer } from '@kuraa-writer/host';
+import { backupOf, incept, resolveIdentity, type HubQueries, type MeetingAnswer } from '@kuraa-writer/host';
 
 const given: { backups?: () => Promise<string[]>; answer?: (b: string) => Promise<MeetingAnswer | null> } = {};
 
@@ -44,7 +44,7 @@ describe('the server at the meeting point (0806, step 2)', () => {
       // Its workspaces' meeting places (0828): none here, and no one else's key in them.
       meetingPlaces: async () => [],
       meetingFor: async () => null,
-    } as unknown as Hub;
+    } as unknown as HubQueries;
     const you = { workspace: { id: 'd'.repeat(32), secret: 'b'.repeat(64), forkedFrom: null, genesis: null, branch: 'main', records: [] }, from: { key: 'f'.repeat(64), name: 'laptop', tcp: '127.0.0.1:1' }, seal: 'secret' };
     const m = new ServerMeeting({
       signing: signing as never, name: () => 'Home', hub,

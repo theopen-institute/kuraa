@@ -158,7 +158,10 @@ export class HubJoins {
     this.joiningNow++;
     try {
       // The list's turn only for what is quick (0099): which folder, whether held already; the copy, which may be
-      // long, is made outside it, so it holds up no other join, nor taking a workspace off the list.
+      // long, is made outside it, so it holds up no other join, nor taking a workspace off the list. Which holds the
+      // workspace is known once those opening have opened: waited for before the turn (0831 R10d), so that a slow one
+      // holds no one else's turn; in it, only one begun meanwhile.
+      await this.p.opened();
       const prep = await this.p.serial(async (): Promise<{ held: HubWorkspace } | { goOn: Entry; workspace: string } | { id: string; dir: string; workspace: string; old: Entry | null }> => {
         this.p.mayAdd();
         let link: ReturnType<typeof decodeLink>;

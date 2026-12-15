@@ -5,7 +5,7 @@ changes: [0702, 0753, 0755, 0761]
 ---
 # 0806 · The recovery key: it rotates, it opens, and it finds
 
-**Status: decided by the owner (2026-12-15); steps 0, 4 and 1 built (step 4 before step 1, by the owner's word: step 1
+**Status: decided by the owner (2026-12-15); steps 0, 4, 1 and 5 built (step 4 before step 1, by the owner's word: step 1
 seals to the backup key's X-Wing half, as 0755 has everything carriers keep); steps 2 and 3 open.** Asked to advise on recovering with the recovery key alone
 (a lost computer, a new one, only the saved key), and then whether shortening the key (0761) had been a mistake: *"Do we
 need to reconceptualize the recovery key more broadly? … Having it be 3000 bytes long isn't ideal, but it's better that
@@ -102,13 +102,18 @@ door asks for one by address, or for a link from someone in one of your workspac
    - **Older devices** (under PROTOCOL 29, not yet released): they drop the record's kind, seal for your backup to its
      X25519 half alone, and make a new epoch where a newer device sealed one to the X-Wing half, until they update.
 
+5. **What a key made while it was yours, taken from a carrier.** A device took from a carrier only what a reader's
+   key made (spaceKeyring.ts, `take`). A recovery that lets go of the lost devices' keys (revoked, as a stolen device's
+   are, or left behind) then refused the epochs and lockboxes those devices made: on a blank device, with no other
+   reader, a space you alone read stayed shut, its key sealed to your backup on the server and never taken. Now a
+   reader's device also takes, from a carrier, what was made by a key that was once a reader's (who.ts's `cut`, given as
+   `Identity.sealing`'s `onceOfKey`). Safe as it was: carriers still keep only what a reader's key made, so nothing a key
+   makes after it is let go of reaches a reader through them; a lockbox gives its epoch's key or none (the signer checks
+   it against the epoch's name); and an epoch by a key no one's now is no head to seal under, the next sealing following
+   it with a new one. *Built.*
+
 ## Not decided
 
-- **A carrier's records made by a key no longer yours.** A device takes from a carrier only what a reader's key made
-  (spaceKeyring.ts, `take`). A recovery that lets go of the lost devices' keys (revoked, as a stolen device's are) then
-  refuses, from carriers, the epochs and lockboxes those devices made: on a blank device, with no other reader, a space
-  you alone read stays shut. Before step 3: take what a key made while it was yours (as 0792's `once` does for
-  revocations), or open what the backup key opens before the keys are let go of.
 
 - Whether members' devices wait at your meeting point too, for someone with no server: one topic more on each device
   for each member, against a link asked of a colleague.

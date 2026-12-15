@@ -74,6 +74,8 @@ interface Readers {
   sealOfKey: Map<string, string>;
   /** Each device's box key, by its signing key: what it was sealed to before its X-Wing key was named (0755). */
   boxOfKey: Map<string, string>;
+  /** Whose each key was that is no one's now (revoked, or left behind in a recovery: who.ts, cut). None: none known. */
+  onceOfKey?: Map<string, string>;
 }
 
 export class SpaceKeyring {
@@ -408,8 +410,14 @@ export class SpaceKeyring {
       const me = r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
       const reads = (who: string | null | undefined, space: string) => !!who && r.policy.audienceReaders(space).has(who);
       const madeByReader = (x: SpaceKeyRecord) => reads(r.personOfKey.get(x.by), x.space);
+      // Or by a key a reader's once (0806): what a device made while it was theirs, before it was revoked or left behind in
+      // a recovery, which a carrier kept as a reader's then. A reader takes it, so that after a recovery that let go of
+      // every device that read a space, the space opens from a carrier; a key no one's opens nothing that is not its
+      // epoch's (a lockbox's key is checked against its epoch's name), and makes no head to seal under (SpaceKeys).
+      // Carriers keep only what a reader's key made, so nothing it made after reaches a reader through them.
+      const madeByReaderOnce = (x: SpaceKeyRecord) => madeByReader(x) || reads(r.onceOfKey?.get(x.by), x.space);
       const keeps = (x: SpaceKeyRecord) => {
-        if (reads(me, x.space)) return reads(person, x.space) || (sealed && carriable(x) && madeByReader(x));
+        if (reads(me, x.space)) return reads(person, x.space) || (sealed && carriable(x) && madeByReaderOnce(x));
         return sealed && this.ctx.carries() && carriable(x) && madeByReader(x);
       };
       if (m.records?.length) {

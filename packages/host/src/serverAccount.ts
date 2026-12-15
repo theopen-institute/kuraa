@@ -238,7 +238,7 @@ export const accountPasskeys = (personFile: string, signing: SigningKey) => askA
  */
 export async function passkeyLink(personFile: string, signing: SigningKey): Promise<{ url: string; expires: number }> {
   const listed = await askAccount<AccountPasskeys>(personFile, signing, 'passkeys');
-  const vault = listed.vault ? openSealedTo(await boxKeys(personFile), listed.vault) : null;
+  const vault = listed.vault ? openSealedTo(await boxKeys(personFile), listed.vault, 'kuraa-account-vault') : null;
   return askAccount<{ url: string; expires: number }>(personFile, signing, 'passkey-link', vault ? { vault: vault.toString('hex') } : {});
 }
 

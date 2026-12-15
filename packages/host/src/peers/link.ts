@@ -126,9 +126,12 @@ export const CONTROL = 'kuraa/control/1';
  * workspace a server is sent no branches, fetches none and merges nothing, and members merge as people do; an older
  * device would send a server its branches in plain, and wait for its merges: SEALED_PROTOCOL, there alone); 28: 0761
  * (invite links written compactly: an older device cannot read one, in a hello or handed to it, so it lets no one in by
- * a link a newer device made, nor takes one to give; it is told a newer Kuraa is out, and syncs as before).
+ * a link a newer device made, nor takes one to give; it is told a newer Kuraa is out, and syncs as before); 29: 0799
+ * (what is sealed to an X-Wing key bound to what it is for and to whom, `xwing-2`: an older device opens no lockbox, nor
+ * settings key, nor server device's vault so sealed, and carries no such lockbox; it waits for its key, is told a
+ * newer Kuraa is out, and syncs as before).
  */
-export const PROTOCOL = 28;
+export const PROTOCOL = 29;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where

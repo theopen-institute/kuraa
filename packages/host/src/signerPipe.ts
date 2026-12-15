@@ -4,7 +4,7 @@
 // microseconds away. The asks and their frames are apps/signer/src/wire.rs's.
 import { closeSync, openSync, readSync, writeSync } from 'node:fs';
 import { programsHere } from './programs.js';
-import { SignRefused, type BlockSeal, type KeyKind, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
+import { SignRefused, type BlockSeal, type KeyKind, type OpenedFor, type Role, type SignedLog, type SignerBackend } from './signerCore.js';
 
 const OK = 0;
 const REFUSED = 1;
@@ -111,8 +111,8 @@ export class PipeSigner implements SignerBackend {
     return Buffer.from(this.one(OP.sign, [role, key, message]));
   }
 
-  open(box: string, sealed: Buffer): Buffer | null {
-    const out = this.ask(OP.open, [box, sealed]);
+  open(box: string, sealed: Buffer, purpose: OpenedFor): Buffer | null {
+    const out = this.ask(OP.open, [box, sealed, purpose]);
     return out?.[0] ? Buffer.from(out[0]) : null;
   }
 

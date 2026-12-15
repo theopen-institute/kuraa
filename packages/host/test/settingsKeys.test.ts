@@ -76,9 +76,9 @@ describe('the settings key on one computer', () => {
     expect((await boxKeys()).publicKey.equals(box.publicKey)).toBe(true);
     const key = await ensureSealKey();
     const sealed = sealTo(box.publicKey, key);
-    expect(openSealedTo(box, sealed)!.equals(key)).toBe(true);
+    expect(openSealedTo(box, sealed, 'kuraa-settings-key')!.equals(key)).toBe(true);
     as(temp());
-    expect(openSealedTo(await boxKeys(), sealed)).toBeNull();
+    expect(openSealedTo(await boxKeys(), sealed, 'kuraa-settings-key')).toBeNull();
   });
 });
 

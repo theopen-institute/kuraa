@@ -735,7 +735,7 @@ export interface AnewEntry {
 /**
  * The settings key sealed to one computer: its id and what was sealed; since 0655 the box it was sealed to, and the
  * signing key that sealed it with its signature (sealedForText). One from before has none of these three. Since 0755 the
- * "box" may be the computer's X-Wing key (2432 hex), what is sealed `xwing-1`: a Kuraa from before reads none such.
+ * "box" may be the computer's X-Wing key (2432 hex), what is sealed `xwing-2` (0799): a Kuraa from before reads none such.
  */
 export interface SealedFor {
   id: string;

@@ -16,7 +16,7 @@ export { APP_FOLDER, inAppFolder, isAppName, isAppPath, KEEP_FILE } from './app-
 export { arranged, buildTree, byShownName, draftNames, inOrder, nudgeName, placeName, shownName, type Child, type Folder, type FolderTexts, type OrderedFile, type Orders } from './order.js';
 export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
 export { DOC_SCHEME, DOCUMENT_ID, DOCUMENT_ID_FIELD, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, HEADING_ANCHOR, newDocumentId } from './doc-links.js';
-export { commentMarks, drawingText, type PackageResult, type SentComment } from './shared.js';
+export { commentMarks, drawingText, type PackageInfo, type PackageResult, type RenderFormat, type ResolvedLinks, type SentComment } from './shared.js';
 export { runsCode } from './semantics.js';
 import type { SourceMap } from './sourcemap.js';
 import type { Reference } from './references.js';

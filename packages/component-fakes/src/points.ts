@@ -6,7 +6,7 @@ import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { Json } from '@kuraa-writer/feature-kit';
-import type { DocumentHeader, DocumentMenuContext, DocumentTabFrame, DocumentVersion, FeatureState, FileMark, NavigationFile, NavigationRegion, OpenDocument, Reveal, SurfaceDocument, SurfaceFrame, ViewNavigation } from '@kuraa-writer/page-kit';
+import type { OpenDocumentFields, DocumentMenuContext, DocumentTabFrame, DocumentVersion, FeatureState, FileMark, NavigationFile, NavigationRegion, OpenDocument, Reveal, SurfaceDocument, SurfaceFrame, ViewNavigation } from '@kuraa-writer/page-kit';
 import type { EditorDocument, EditorParts, EditorPlugins, FooterDocument } from '@kuraa-writer/editor/contract';
 import { FAKE_ME, listeners } from './base.js';
 import { FAKE_REMOTE } from './rooms.js';
@@ -15,7 +15,7 @@ type DocumentType = EditorDocument['type'];
 type SourceMap = ReturnType<EditorDocument['sourceMap']>;
 
 /** A document's header in memory: its fields read and set. */
-export function fakeHeader(fields: { [key: string]: unknown } = {}): DocumentHeader & { fields: { [key: string]: unknown }; text(): string | null; write(text: string | null): void } {
+export function fakeHeader(fields: { [key: string]: unknown } = {}): OpenDocumentFields & { fields: { [key: string]: unknown }; text(): string | null; write(text: string | null): void } {
   const now = { ...fields };
   return {
     fields: now,

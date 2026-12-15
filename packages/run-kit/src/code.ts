@@ -3,7 +3,7 @@
 // POINTS), contributed to by features: what is added to one is marked `@since run.<its name> 1.n`, and what they share
 // raises all four.
 import type { Readable, Writable } from 'node:stream';
-import { commentMarks, drawingText, type PackageResult, type SentComment } from '@kuraa-writer/kernel';
+import { commentMarks, drawingText, type PackageInfo, type PackageResult, type RenderFormat, type ResolvedLinks, type SentComment } from '@kuraa-writer/kernel';
 import { servicePoint, type Download } from '@kuraa-writer/host-kit';
 
 /** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
@@ -391,9 +391,10 @@ export interface Engine {
 
 /**
  * A format a document is rendered to, by its id: one of Kuraa's own (`STANDARD_FORMATS`: 'html', 'docx', 'pdf',
- * 'epub'), or one a renderer describes (`describes`; 0196, step 9), its id its publisher's (`acme.slides`).
+ * 'epub'), or one a renderer describes (`describes`; 0196, step 9), its id its publisher's (`acme.slides`). The kernel's,
+ * the same as the page's (0792 R7).
  */
-export type RenderFormat = string;
+export type { RenderFormat };
 
 /** A format as people see it and as its output is named and sent (0196, step 9). */
 export interface RenderFormatInfo {
@@ -469,12 +470,14 @@ export type ToolUse =
     canDownload: boolean;
   };
 
+/** Links the host resolved for a render (0182): the kernel's, the same as host-kit's (0792 R7). */
+export type { ResolvedLinks };
 /**
- * Links the host resolved for a render (0182: a document by its id, `doc:k7f3q2`), by their address as
- * written: where each goes (`#…`, a section of a book joined from several), or null for its words alone;
- * and, for one whose text is its address (an autolink), the text it reads as (null: as written).
+ * Links the host resolved for a render (0182): host-kit's `ResolvedLinks` under the name run-kit gave them, which is
+ * host-kit's contribution point's (`RenderLinks`, what resolves them).
+ * @deprecated Since 0792 R7: `ResolvedLinks`. Kept until run-kit's next planned major (0434 §2).
  */
-export type RenderLinks = { [href: string]: { to: string | null; text: string | null } };
+export type RenderLinks = ResolvedLinks;
 
 /**
  * A block's drawing, for a render (0196, step 12): the block's language (its first class, lowercase) and its text, as
@@ -504,7 +507,7 @@ export interface RenderRequest {
    */
   resources?: string[];
   /** Links resolved by the host (0182): a renderer that cannot change them leaves them as they are. */
-  links?: RenderLinks;
+  links?: ResolvedLinks;
   /**
    * Blocks drawn by block renderers (0196, step 12): each fenced block of the language whose text is the one given
    * (renderDrawingText: its lines' ends `\n`, nothing blank at its end) shown as the drawing in place of the block,
@@ -760,15 +763,8 @@ export interface DocumentRenderer {
 // ---------------------------------------------------------------------------
 // Packages: declared per workspace, stored once per host.
 
-export interface PackageInfo {
-  name: string;
-  version: string;
-  /** In the workspace's own library, or part of the environment (its image). */
-  source: 'workspace' | 'environment';
-}
-
-/** What installing or removing packages came to: the kernel's, the same as the feature contract's. */
-export type { PackageResult };
+/** A package as the workspace has it, and what installing or removing packages came to: the kernel's, the same as the feature contract's. */
+export type { PackageInfo, PackageResult };
 
 export interface PackageContext extends ComponentContext {
   /** Commit files the manager changed in the workspace (its manifest), crediting whoever asked. */

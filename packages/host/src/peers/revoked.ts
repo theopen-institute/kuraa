@@ -1,18 +1,17 @@
 // The signing keys a person has revoked (docs/decisions/0035-identities-and-signing-keys.md, 0433, 0453 M5, 0454): a
 // lost computer's, or a browser signed out by its own word, each with its signature, kept beside their identity
 // (revoked.json) and said in each workspace as it syncs. The list read, kept and taken back one change at a time, and a
-// key revoked by the identity. Split out of person.ts (0613).
+// key revoked by the identity (person.ts, revokeKey). Split out of person.ts (0613).
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { revokeKeyMessage } from './records.js';
 import { verifyHex } from './keyKinds.js';
 import { writePrivate } from './base/keys.js';
 import { isHexKey, isSignature } from './shapes.js';
-import { identityKey, personFile, readPerson, signingFile, signingKey } from './person.js';
-import { signHex } from '../signer.js';
+import { personStore } from './base/personStore.js';
 
 /** Signing keys this person has revoked (lost computers), with their signature, kept here and published to each workspace. */
-export function revokedFile(person = personFile()): string {
+export function revokedFile(person = personStore().personFile()): string {
   return join(dirname(person), 'revoked.json');
 }
 
@@ -81,19 +80,4 @@ export async function keepRevoked(entry: Revoked, file = revokedFile()): Promise
   });
   revoking.set(file, turn);
   await turn;
-}
-
-/**
- * Revoke one of this person's signing keys (a lost computer's): what it signs
- * stops counting as theirs on each device as the revocation reaches it; what a
- * device already has stays theirs. Their identity's signature, kept here; each
- * workspace says so as it next syncs.
- */
-export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean } = {}): Promise<void> {
-  if (!isHexKey(key)) throw new Error('Not a key');
-  const p = await readPerson(file);
-  if (!p) throw new Error('Only your identity can revoke your keys, and it is not on this computer');
-  if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
-  // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
-  await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
 }

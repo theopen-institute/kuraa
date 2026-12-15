@@ -1,0 +1,108 @@
+---
+status: in progress
+area: process
+---
+# 0792 · What the architecture review of 15 December found
+
+> Follows [0613](0613-what-the-core-review-of-10-december-found.md).
+
+**Status: accepted; a list being worked through.** The owner asked (2026-12-15): *"Do a high-level review of Kuraa's
+architecture. Evaluate the use of encapsulation into core modules and components. Judging by code and complexity, what
+modules/components are most overdue for a thorough code audit? Where do the greatest risks and vulnerabilities lay?
+Where might significant refactoring be needed?"* Then, of the answer: *"Do everything you suggest, in the order you
+gave."*
+
+The review was read on `main` at 07cd55524, nothing run; its pages are the review section of the *Kuraa core map*
+artifact. What it found is here, so that it is kept in the repository. Each item is struck by the change that does it,
+naming its branch or its own record. The order is the review's: the audits, most exposed first, with the findings
+they hold; then the refactors. An audit is done when the module has been read against its threats, what it finds is
+fixed (each fix with the test that shows it), and the property or adversarial tests it lacked are written.
+
+Where the review left a choice, this record takes one, as the owner's *do everything* asks: said at the item.
+
+## 1. Audits and findings
+
+- **A1. People on one server are kept apart only in software.** Each person's server device is a hub in the server's
+  one Node process (`server/src/serverDevices.ts:8`), its opened vault keys in the same heap; one LibreOffice serves
+  the whole process (`format-office/src/service.ts:87`); Podman runs as the server's user. *Chosen:* each server
+  device's hub runs in a process of its own, started and stopped as the hub is now, reached by the same proxy
+  (`web.ts`), its keys handed to it alone; so each has its own LibreOffice and heap. A separate OS user per person is
+  not taken (it needs the server to run as root); the wiki's server page says what is still shared (the server's OS
+  user, its operator, Podman under that user, the page it serves: 0137).
+- **A2. The identity and policy engine** (`peers/person.ts`, `identity.ts`, `kel.ts`, `members.ts`, `records.ts`,
+  `intake.ts`, `cuts.ts`, `gate.ts`, `judging.ts`): the most changed code (56, 52, 36 commits to person, identity,
+  members in the five days before), four holes found on 13 December (0708). Property tests (fast-check) that play
+  forks, rotations, revocations, recoveries and concurrent policy operations against each other, on several devices
+  taking them in different orders, asserting that every device comes to the same people, keys and policy, and that
+  nothing revoked or cut signs or changes anything after its cut. Fix what they find.
+  - **F1.** `peers/intake.ts:20-27, 183-189`: one cap of 50,000 records of who people are for the whole workspace
+    (`PEOPLE_RECORDS_MOST`), no quota per maker, counted before the maker is shown to be in. A member or a stolen
+    device can fill it; then every batch with a vouch, a new device's key or a key event throws `PeopleTooMany` on
+    every device. Revocations still pass. A quota per maker (identity, or device where there is none yet), so one
+    maker filling its own share blocks only itself; key events of identities already in, and revocations, always
+    taken. *Done (people-quota): [0793](0793-each-makers-share-of-records-of-who-people-are.md).*
+- **A3. Sealed spaces** (`peers/sealedPacks.ts`, 1,522 lines no test imports directly; `spaceKeyring.ts`,
+  `spaceKeys.ts`, `workspaceSecret.ts`, `xwingNamed.ts`): what a carrier that is not a reader learns, keys after a
+  reader is removed, epochs on rejoin, a log replayed or cut short. Tests of `sealedPacks.ts` of its own.
+  - **F2.** `xwing-1`'s associated data is the constant `kuraa-xwing-1` (`signerCore.ts:363`): binds neither the
+    recipient nor the purpose. A sealing that binds both, the old one read until no device needs it (a TRANSITION).
+  - **F3.** `spaceKeyring.ts:17`'s head comment says nothing seals with these keys yet: stale, in a file that matters.
+- **A4. Server accounts and recovery** (`server/src/accounts.ts`, `vault.ts`, the account flows in `web.ts`,
+  `host/src/account-routes.ts`): 3,833 lines changed in five days.
+  - **F4.** `web.ts:281-300`: where the server keeps a recovery copy (`accounts.recovers`), a proven address alone adds
+    a passkey that opens the identity: whoever has the mailbox has the identity. *Chosen:* a passkey added by the
+    address alone waits (three days) before it opens anything, while the account's other passkeys and the address are
+    told and any of its signed-in sessions can stop it; at once only where no other passkey is left to be told.
+  - 0137 (a server serves the page that unlocks your keys) stays open; said again in the wiki.
+- **A5. The hub's HTTP surface** (`hub-routes.ts:704` `hubRequest`): the token is checked once per path prefix in an
+  if-chain, and what falls past the chain is served without one (component files, render tools, the page's own files);
+  a prefix added in the wrong place is open. Turned round: a short list of what needs no token, the token checked for
+  all else, on the hub and on each host's routes alike.
+  - **F5.** `peers/wake.ts:121` compares wake tokens with `===`: compared in constant time.
+  - **F6.** `workspace-paths.ts:44-70` checks with `lstat` and opens later: opened so that a link put there meanwhile
+    is refused (no-follow, or checked on the handle opened).
+- **A6. The page as an attack surface:** one bearer token unlocks everything, code runs included.
+  - **F7.** The desktop app sets `"csp": null` (`apps/tauri/src-tauri/tauri.conf.json:16`): a CSP of its own, at least
+    the page's.
+  - Read the sanitizers member content passes through: EPUB chapters in a same-origin frame (`format-epub`), KaTeX
+    through `innerHTML` (`text-editor/src/nodeviews.ts:55`), imported SVG (`drawing-check`), and any other `innerHTML`
+    or `v-html` of what a workspace holds.
+- **A7. Rooms and links from other devices.**
+  - **F8.** `peers/rooms.ts:316-327` `takes()`: the maker of a room's feature edits is the origin the relaying link
+    claims, so a writer can put annotations under another writer's name.
+  - **F9.** A room's `base` message's state vector has no size limit (0136).
+  - **F10.** `peers/link.ts:216, 252`: 256 MiB of backlog and 256 MiB waiting per link, across 64 links; and a joining
+    device takes without limit before it lets the other end in (`node.ts:1625`, `beforeLetIn: Infinity`). A budget
+    across links, and a bound while joining.
+
+## 2. Refactors
+
+Each one module per merge, as 0613's splits were:
+pure moves and narrowed types, behaviour unchanged.
+
+- **R1. The Host class: ports, not the whole object.** `host.ts:392`: 1,930 lines, 219 members, imported by 41;
+  34 modules take `import type { Host }`, a 62-file type cycle. Give the split-off modules narrow ports; move live
+  rooms and commits (`roomView` … `commitSoon`) into one object the host owns; sort HostOptions' 54 members by who
+  needs them.
+- **R2. Close the sync core's boundary.** 74 of 98 peers files import host modules (134 run-time imports, 35 modules).
+  A leaf inside peers for `SPACES`, `keyStorePlace`, `personFile` and the crypto and signer helpers it uses;
+  `hasGitProgram`, `gitPath` and past versions (`letGo.ts`'s process-wide Maps) given through SyncHost; `rooms.ts`
+  given a `RoomsHost` port, not `Host`; `host-bare`'s deep imports of `host/src` gone; a lint rule that keeps peers to
+  its boundary.
+- **R3. person.ts's process-wide state.** 61 exports, 42 importers; `several`, `underApp`, `development`,
+  `peopleHere`, `heldHere` at module level, and the run-time cycle credentials/storedKeys/boxKey ↔ person. A
+  `PersonStore` owned per hub.
+- **R4. http.ts: the framework apart from the routes.** An `http-core.ts` (`send`, `readChecked`, `requestUrl`,
+  `tokenOf`, Context, Route), breaking the 14-file run-time cycle; pairing's Maps (`askings`, `offers`) in an object
+  the hub owns.
+- **R5. The Hub class by what it does.** `hub.ts:533`: 2,555 lines, 204 members, 69 imports. A registry (open, list,
+  add, found), joining and copying, servers and giving, device settings and components; the hub-*.ts files given ports
+  in place of HubOptions and KeptHost.
+- **R6. PeerNode in three.** `node.ts:227`, constructor 406 lines, 50 imports: transport, membership and policy,
+  history.
+- **R7. The kits before third parties.** A file per point in host-kit, page-kit, platform-kit; one `PointVersion` (copied
+  in 5 kits); one `DocumentHeader` (two shapes, kernel and page-kit); duplicate `PackageInfo`, `RenderFormat`,
+  `RenderLinks` made one; the kernel, `editor/contract` and `feature-ui` declared in compat; stale `@kuraa-writer/editor`
+  dependencies of format-epub, -image, -office, -pdf and the empty `packages/editor-kit` removed.
+- **R8. The page's three hubs.** `HubApi` (89 members, 28 importers, in a 7-file cycle) by area; `useFeatureHost`, one
+  556-line function, by what it hosts; App.vue (99 imports) as ShellState takes over.

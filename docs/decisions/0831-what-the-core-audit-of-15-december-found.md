@@ -173,9 +173,13 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
 - Your account's passkey routes (`account-routes.ts`: `/api/person/account/passkeys`, `…/link`, `…/remove`,
   `…/email-passkeys`) were never behind `managePerson`, and R4 kept them so: where a host does not manage its person (a
   server device), they act with its keys file and signing key. Whether they should be behind the `person` gate depends on
-  what a server-held identity's page is to do there (0611): the owner's to say.
+  what a server-held identity's page is to do there (0611): the owner's to say. *Settled (owner, 2026-12-15): behind it,
+  as the rest of your account; the page shows them only where the account is answered, and a server-held identity's
+  passkeys are its server page's (0643), so nothing used them elsewhere, while the link that adds a passkey was answered by
+  every host, a server's too.*
 - Whether the client's `checkShared` becomes a query (R9b left it): as one, a workspace opened again shows its last
-  answer at once, where now a document stays read-only until it is asked again.
+  answer at once, where now a document stays read-only until it is asked again. *Decided against (owner, 2026-12-15): an
+  answer kept would let a document be typed in before its rules come (0136), for a wait of moments on opening again.*
 
 ## Later
 

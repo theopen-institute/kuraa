@@ -239,13 +239,15 @@ if (target?.includes('-apple-ios')) {
 run('corepack', ['yarn', 'install', '--immutable'], { cwd: SRC, env: buildEnv });
 // For iOS, only the library (made a framework below): napi's own build knows no iOS names to copy it by, and the
 // loader and types it writes are a Node module's.
-// Built from the crates its Cargo.lock names, and no others (as cargo's --locked, which napi's build does not pass on):
+// Built from the crates its Cargo.lock names, and no others (as cargo's --locked would, were it not for libgit2-sys):
 // a lock cargo had to change, the patch's and the build's crates no longer agreeing, is refused, not built from.
 // libgit2-sys is given from a folder of the build's (libgit2Changes: [patch.crates-io]), which cargo writes into the
-// lock as a crate of no source and no checksum: those two lines of that one crate are not compared.
+// lock as a crate of no source and no checksum: those two lines of that one crate are not compared. So no build passes
+// cargo --locked, which refuses that change too (the iOS build did, once libgit2.patch was applied on every platform:
+// 0832): the comparison below stands for it.
 const lockAsBuilt = (text) => text.split('\n\n').map((block) => (/^\[\[package\]\]\nname = "libgit2-sys"\n/.test(block) ? block.split('\n').filter((l) => !/^(source|checksum) = /.test(l)).join('\n') : block)).join('\n\n');
 const locked = lockAsBuilt(readFileSync(join(SRC, 'Cargo.lock'), 'utf8'));
-if (target?.includes('-apple-ios')) run('cargo', ['build', '--release', '--locked', '--target', target], { cwd: SRC, env: buildEnv });
+if (target?.includes('-apple-ios')) run('cargo', ['build', '--release', '--target', target], { cwd: SRC, env: buildEnv });
 else run('corepack', ['yarn', 'build', ...(target ? ['--target', target] : [])], { cwd: SRC, env: buildEnv });
 if (lockAsBuilt(readFileSync(join(SRC, 'Cargo.lock'), 'utf8')) !== locked) throw new Error("es-git's Cargo.lock changed as it was built: es-git.patch's Cargo.lock is not the one its crates need");
 

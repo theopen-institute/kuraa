@@ -7,7 +7,7 @@
 import type { ComputedRef, InjectionKey, Ref } from 'vue';
 import type { FileIcon } from '@kuraa-writer/feature-kit';
 import type { FileMark, NavigationFile, OpenIn } from '@kuraa-writer/page-kit';
-import { shownName, type Folder as WorkspaceFolder } from '@kuraa-writer/feature-kit/workspace';
+import { byShownName, shownName, type Folder as WorkspaceFolder } from '@kuraa-writer/feature-kit/workspace';
 
 export * from './contract.js';
 
@@ -18,6 +18,27 @@ export type Folder = WorkspaceFolder<TreeFile>;
 
 /** A folder's own path, of a file or folder's ('' the top). */
 export const folderOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+
+/**
+ * Whether a file told edited alone (0834: its title typed) stays where `root` draws it: its title the same, or still
+ * between those beside it in its folder's order by title (an arranged folder, 0093, keeps to that order those it does not
+ * name), and still with a title or still without (0270: those without one first, a new one at the top, 0273). A
+ * folder's own text (0147) is drawn as its folder, kept by the folder's name. `now` gives a file as last told, for those
+ * beside it.
+ */
+export function placeKept(root: Folder, was: TreeFile, file: TreeFile, now: (f: TreeFile) => TreeFile = (f) => f): boolean {
+  if (was.title === file.title) return true;
+  if (!was.title !== !file.title) return false;
+  let dir: Folder | undefined = root;
+  const folder = folderOf(file.path);
+  for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
+  if (dir?.text?.path === file.path) return true;
+  const at = dir ? dir.files.findIndex((f) => f.path === file.path) : -1;
+  if (at < 0) return false;
+  const before = dir!.files[at - 1];
+  const after = dir!.files[at + 1];
+  return (!before || byShownName(now(before), file) < 0) && (!after || byShownName(file, now(after)) < 0);
+}
 
 /** A row of the tree as the keyboard moves through it: a folder or a file, at its depth (1 at the top). */
 export interface TreeItem {
@@ -207,6 +228,8 @@ export interface TreeContext {
   line: ComputedRef<{ path: string; side: 'before' | 'after'; level: number } | null>;
   /** A document's row it would be dropped onto, for a component to take (0146). */
   onto: Ref<string | null>;
+  /** A row as drawn: its file, or its folder's text, as last told edited (0834: a title typed), where it was since the tree was built. */
+  rowNow(row: Row): Row;
   /** Features' marks on a file or folder (its path ending in `/`). */
   marksOf(path: string): FileMark[];
   /** The whole folder (0149: a document set, never opened in the tree) a path is in, if it is in one. */

@@ -53,7 +53,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Components and the core](#components-and-the-core): 63 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 47 records
 - [How Kuraa is made](#how-kuraa-is-made): 51 records
-- [Open](#open): 44 records proposed, decided or in progress
+- [Open](#open): 43 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -899,7 +899,7 @@ and [0586](0586-shapes.md).
 | [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) | A person's feature set otherwise on its page; Settings' explanations behind (?) | done; changed by [0772](0772-your-identity-says-where-it-is-kept.md) |
 | [0669](0669-your-component-settings-set-otherwise.md) | A component's settings for you set otherwise in a workspace or on this device | done |
 | [0808](0808-every-published-contract-held-to-the-last-release.md) | Every published contract held to the last release | done |
-| [0834](0834-a-title-typed-told-of-its-file-alone.md) | A title typed told of its file alone | in progress |
+| [0834](0834-a-title-typed-told-of-its-file-alone.md) | A title typed told of its file alone | done |
 
 ## The desktop and phone apps
 
@@ -1064,4 +1064,3 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | proposed |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | in progress |
-| [0834](0834-a-title-typed-told-of-its-file-alone.md) | A title typed told of its file alone | in progress |

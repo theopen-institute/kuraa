@@ -1,11 +1,11 @@
 ---
-status: in progress
+status: done
 area: components
 changes: [0424, 0417]
 ---
 # 0834 · A title typed told of its file alone
 
-**Status: in progress.** From [0831](0831-what-the-core-audit-of-15-december-found.md)'s R5, put off there for a change
+**Status: done.** From [0831](0831-what-the-core-audit-of-15-december-found.md)'s R5, put off there for a change
 to the page kit's contract.
 
 A document's title, as it is typed, is shown in the file tree at once (0178: every pane's). Until now each character
@@ -38,4 +38,4 @@ component needs to name the new minors.
    folder changes (its title now before or after another's, or it has a title now, or none). *Built.*
 3. The other views take the file: those that show titles from the list (the corkboard, one text, a set) change that
    one; those that ask the host on a change (a graph, the Library, Khaani, a saved search, the codings and comments over
-   a PDF, the inspector's notes) wait for the host's list.
+   a PDF, the inspector's notes) wait for the host's list. *Built.*

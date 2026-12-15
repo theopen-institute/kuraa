@@ -5,8 +5,8 @@
 // a pattern whose groups the handler reads), and a handler given the request in
 // a context.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { constants, existsSync, lstatSync } from 'node:fs';
-import { mkdir, readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts } from './host-ports.js';
@@ -31,7 +31,7 @@ import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, reques
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
 import { hasGitProgram } from './repositoryLibgit.js';
-import { writeAtomic } from './files.js';
+import { exists, writeAtomic } from './files.js';
 import { checkPortable, commitRestored, deleteFile, lexists, renameFile } from './file-moves.js';
 import { nothingWritten } from './nothing-written.js';
 import { renderRoutes } from './render-routes.js';
@@ -158,9 +158,9 @@ function route<H>(method: Route['method'], path: Route['path'], a: Pick<Route, '
 }
 
 /** Whether a workspace path is a file that is there (itself, not a link to one) and of a kind this host opens. */
-function isDocument(host: ServedHost, path: string): boolean {
+async function isDocument(host: ServedHost, path: string): Promise<boolean> {
   try {
-    return lstatSync(host.resolvePath(path)).isFile() && host.typeFor(path) !== undefined;
+    return (await lstat(host.resolvePath(path))).isFile() && host.typeFor(path) !== undefined;
   } catch {
     return false;
   }
@@ -223,7 +223,7 @@ const workspaceRoutes: Route[] = [
     if (draft) {
       const path = host.relPath(asked.path);
       checkPortable(path);
-      if (host.peers && !existsSync(host.resolvePath(path)) && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not make ${path}`);
+      if (host.peers && !(await exists(host.resolvePath(path))) && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not make ${path}`);
     }
     const rec = await host.room(asked.path, { draft });
     send(res, 200, host.describe(rec));
@@ -302,7 +302,7 @@ const runRoutes: Route[] = [
     const path = host.relPath(b.path);
     // Only for a document that is there (0136): every path code is run for gets a session of its own,
     // a process with the memory a session may use, so a name alone must not start one.
-    if (!isDocument(host, path)) throw new HttpError(404, `There is no document ${path} to run code for.`);
+    if (!(await isDocument(host, path))) throw new HttpError(404, `There is no document ${path} to run code for.`);
     const language = String(b.engine ?? '');
     const engine = host.runner.enabled ? host.runner.engineFor(language) : undefined;
     const { environment } = await host.runner.describe();
@@ -392,7 +392,7 @@ const fileRoutes: Route[] = [
     }));
     const path = host.relPath(b.path);
     const fields = b.fields;
-    if (!existsSync(host.resolvePath(path))) throw new HttpError(404, 'No such file');
+    if (!(await exists(host.resolvePath(path)))) throw new HttpError(404, 'No such file');
     if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not change ${path}`);
     // Committed with the header changes asked for while it waited its turn (0540): boxes ticked one after another.
     const commit = await host.setHeaderCommitted(path, fields, personOf(b.by));
@@ -422,7 +422,7 @@ const fileRoutes: Route[] = [
       names: z.array(z.string(namesAre).regex(/^[^/]+$/, namesAre), namesAre),
     }));
     const folder = b.folder ? host.relPath(b.folder) : '';
-    if (folder && !existsSync(host.resolvePath(folder))) throw new HttpError(404, 'No such folder');
+    if (folder && !(await exists(host.resolvePath(folder)))) throw new HttpError(404, 'No such folder');
     // Only what is there, each once.
     const names = [...new Set(b.names)].filter((n) => n !== ORDER_FILE && lexists(host.resolvePath(folder ? `${folder}/${n}` : n, { link: 'self' })));
     const commit = await writeOrders(host, new Map([[folder, names]]), `Order ${folder ? `${folder}/` : 'the top level'}`, { check: true });
@@ -462,7 +462,7 @@ const fileRoutes: Route[] = [
     const path = host.relPath(b.path);
     checkPortable(path);
     const abs = host.resolvePath(path);
-    if (existsSync(abs)) throw new HttpError(409, 'File exists');
+    if (await exists(abs)) throw new HttpError(409, 'File exists');
     const content = b.content;
     // Private (0687): into a space of its own that its maker alone reads, made first, so nothing of it, not even its
     // name, is on the workspace's own branch. Else made in a folder fewer read: into their space, never onto the
@@ -486,7 +486,7 @@ const fileRoutes: Route[] = [
     if (!path) throw new HttpError(400, 'Missing path');
     checkPortable(path);
     const abs = host.resolvePath(path);
-    if (existsSync(abs)) throw new HttpError(409, 'A file or folder with that name exists');
+    if (await exists(abs)) throw new HttpError(409, 'A file or folder with that name exists');
     const space = host.peers ? await host.peers.spaceForNew(`${path}/.gitkeep`) : null;
     const commit = await host.serial(async (turn) => {
       await host.requireWritable();

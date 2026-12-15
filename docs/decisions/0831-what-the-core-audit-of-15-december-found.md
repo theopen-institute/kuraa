@@ -114,3 +114,15 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   `apiTypes.ts`'s copy and the client's three kinds of error; the hub's 54 one-line forwarders replaced by the parts
   the routes and the server need; `Runner` split into its environments, tools, packages, sessions and cache; host
   opens out of the hub's one queue; `peers/base/` moved to `src/base/` and its eight re-exporting modules gone.
+
+## 3. Met while building
+
+- **B4. The server's metrics answered 200 and nothing when they could not be made** (`hub-server.ts`: the head sent
+  before `metrics()` was awaited). Made first, then sent. *Done (metrics-order).*
+
+## Not decided
+
+- Your account's passkey routes (`account-routes.ts`: `/api/person/account/passkeys`, `…/link`, `…/remove`,
+  `…/email-passkeys`) were never behind `managePerson`, and R4 kept them so: where a host does not manage its person (a
+  server device), they act with its keys file and signing key. Whether they should be behind the `person` gate depends on
+  what a server-held identity's page is to do there (0611): the owner's to say.

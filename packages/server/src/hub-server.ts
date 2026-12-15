@@ -183,8 +183,10 @@ export class ServerPart implements ServerRole {
       method: 'GET',
       path: '/hub/api/server/metrics',
       handle: async ({ res }) => {
+        // Made before anything is sent: one that fails is answered as a failure (dispatch's 500), not an empty 200.
+        const text = await this.metrics();
         res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' });
-        res.end(await this.metrics());
+        res.end(text);
       },
     },
   ];

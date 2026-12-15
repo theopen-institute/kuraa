@@ -1,0 +1,176 @@
+{"app_name":"KokoroSpike","timestamp":"2026-12-15 13:25:04.00 +0545","app_version":"0.1","slice_uuid":"2B1DF5A0-5E13-3D7F-BD27-F84BD9E949A6","build_version":"1","bundleID":"org.kuraa.spike.kokoro","duration_ms":"2097002","share_with_app_devs":1,"is_first_party":0,"bug_type":"145","os_version":"iPhone OS 27.0 (24A437)","roots_installed":0,"name":"KokoroSpike","incident_id":"82EEFEBB-055F-4C75-AC5E-E12AC66555F5"}
+Date/Time:        2026-12-15 12:50:04.718 +0545
+End time:         2026-12-15 13:25:01.720 +0545
+OS Version:       iPhone OS 27.0 (Build 24A437)
+Architecture:     arm64e
+Report Version:   73
+Incident Identifier: 82EEFEBB-055F-4C75-AC5E-E12AC66555F5
+Share With Devs:  Yes
+
+Data Source:      Microstackshots
+Shared Cache:     69E1B6F0-943E-380F-A79D-B1E557A37760 slid base address 0x1878f8000
+
+Command:          KokoroSpike
+Path:             /private/var/containers/Bundle/Application/9FC61C13-ABD2-4D16-AA0A-408E2B90125A/KokoroSpike.app/KokoroSpike
+Identifier:       org.kuraa.spike.kokoro
+Version:          0.1 (1)
+Is First Party:   No
+Beta Identifier:  DAF4D0EF-5C0D-43DA-87D9-20E03FC05E38
+Resource Coalition: "org.kuraa.spike.kokoro"(4677)
+Architecture:     arm64
+Parent:           UNKNOWN [1]
+PID:              26470
+
+Event:            disk writes
+Action taken:     none
+Writes:           1073.75 MB of file backed memory dirtied over 2097 seconds (512.04 KB per second average), exceeding limit of 12.43 KB per second over 86400 seconds
+Writes limit:     1073.74 MB
+Limit duration:   86400s
+Writes caused:    1073.75 MB
+Writes duration:  2097s
+Duration:         2097.00s
+Duration Sampled: 1.99s (event starts 2091.96s before samples, event ends 3.05s after samples)
+Steps:            2 (10.49 MB/step)
+
+Hardware model:   iPhone17,4
+Active cpus:      6
+Memory size:      7.48 GB
+HW page size:     16384
+VM page size:     16384
+Shared cache residency: 12.80% (875.59 MB / 6842.45 MB)
+
+Time Since Boot:  499588s
+Time Awake Since Boot: 356046s
+Time Since Wake:  18s
+
+Total CPU Time:   0.539s
+Advisory levels:  Battery -> 2, User -> 3, ThermalPressure -> 0, Combined -> 2
+Free disk space:  2666.48 MB/118.67 GB, low space threshold 150 MB
+Vnodes Available: 57.25% (16030/28000, 14000 allocated, 14000 soft limit)
+Models:           none
+
+Preferred User Language: en-US
+Country Code:     US
+Keyboards:        en_US USQWERTY, hi Devanagari-QWERTYDevanagari-Hindi
+OS Cryptex File Extents: 25492
+
+Heaviest stack for the target process:
+  2  ??? (libswift_Concurrency.dylib + 30860) [0x18951488c]
+  2  ??? (KokoroSpike + 32300) [0x10466fe2c]
+  2  ??? (KokoroSpike + 37960) [0x104671448]
+  2  ??? (KokoroSpike + 41876) [0x104672394]
+  2  ??? (KokoroSpike + 29812) [0x10466f474]
+  2  ??? (KokoroSpike + 92856) [0x10467eab8]
+  2  ??? (KokoroSpike + 80532) [0x10467ba94]
+  2  ??? (KokoroSpike + 101748) [0x104680d74]
+  2  ??? (KokoroSpike + 190616) [0x104696898]
+  2  ??? (KokoroSpike + 14929280) [0x1054a4d80]
+  2  ??? (KokoroSpike + 15144784) [0x1054d9750]
+  2  ??? (KokoroSpike + 14586784) [0x1054513a0]
+  2  ??? (KokoroSpike + 14596440) [0x105453958]
+  2  ??? (KokoroSpike + 14574464) [0x10544e380]
+  2  ??? (KokoroSpike + 2239152) [0x10488aab0]
+  2  ??? (KokoroSpike + 2272128) [0x104892b80]
+  2  ??? (KokoroSpike + 13809536) [0x105393780]
+  1  ??? (KokoroSpike + 13947792) [0x1053b5390]
+  1  ??? (KokoroSpike + 13946120) [0x1053b4d08]
+  1  ??? (KokoroSpike + 13893260) [0x1053a7e8c]
+  1  ??? (KokoroSpike + 13890328) [0x1053a7318]
+  1  ??? (CoreML + 4414080) [0x19d83da80]
+  1  ??? (CoreML + 4413764) [0x19d83d944]
+  1  ??? (CoreML + 4412912) [0x19d83d5f0]
+  1  ??? (CoreML + 3909752) [0x19d7c2878]
+  1  ??? (CoreML + 3892764) [0x19d7be61c]
+  1  ??? (CoreML + 3343168) [0x19d738340]
+  1  ??? (CoreML + 3343192) [0x19d738358]
+  1  ??? (CoreML + 261108) [0x19d447bf4]
+  1  ??? (CoreML + 3344076) [0x19d7386cc]
+  1  ??? (CoreML + 261108) [0x19d447bf4]
+  1  ??? (CoreML + 3439584) [0x19d74fbe0]
+  1  ??? (libc++.1.dylib + 265652) [0x19f017db4]
+  1  ??? (libc++.1.dylib + 31868) [0x19efdec7c]
+  1  ??? (libc++.1.dylib + 32084) [0x19efded54]
+  1  ??? (libc++.1.dylib + 32432) [0x19efdeeb0]
+  1  ??? (libsystem_c.dylib + 56272) [0x18f804bd0]
+  1  ??? (libsystem_c.dylib + 34636) [0x18f7ff74c]
+  1  ??? (libsystem_c.dylib + 56076) [0x18f804b0c]
+  1  ??? (libsystem_kernel.dylib + 29624) [0x23f7f63b8]
+
+
+Powerstats for:   KokoroSpike [26470]
+UUID:             2B1DF5A0-5E13-3D7F-BD27-F84BD9E949A6
+Path:             /private/var/containers/Bundle/Application/9FC61C13-ABD2-4D16-AA0A-408E2B90125A/KokoroSpike.app/KokoroSpike
+Identifier:       org.kuraa.spike.kokoro
+Version:          0.1 (1)
+Is First Party:   No
+Beta Identifier:  DAF4D0EF-5C0D-43DA-87D9-20E03FC05E38
+Resource Coalition: 2 samples "org.kuraa.spike.kokoro"(4677)
+Architecture:     arm64
+Parent:           UNKNOWN [1]
+UID:              501
+Footprint:        166.84 MB
+Pageins:          3 pages
+Start time:       2026-12-15 13:24:56.676 +0545
+End time:         2026-12-15 13:24:58.666 +0545
+Num samples:      2 (100%)
+Energy:           604.87 uWh
+Num threads:      1
+Primary state:    2 samples Frontmost App, Non-Suppressed, Kernel mode, Effective Thread QoS User Initiated, Requested Thread QoS Default, Override Thread QoS User Initiated, p-core
+User Activity:    0 samples Idle, 2 samples Active
+Power Source:     2 samples on Battery, 0 samples on AC
+  2  ??? (libswift_Concurrency.dylib + 30860) [0x18951488c]
+    2  ??? (KokoroSpike + 32300) [0x10466fe2c]
+      2  ??? (KokoroSpike + 37960) [0x104671448]
+        2  ??? (KokoroSpike + 41876) [0x104672394]
+          2  ??? (KokoroSpike + 29812) [0x10466f474]
+            2  ??? (KokoroSpike + 92856) [0x10467eab8]
+              2  ??? (KokoroSpike + 80532) [0x10467ba94]
+                2  ??? (KokoroSpike + 101748) [0x104680d74]
+                  2  ??? (KokoroSpike + 190616) [0x104696898]
+                    2  ??? (KokoroSpike + 14929280) [0x1054a4d80]
+                      2  ??? (KokoroSpike + 15144784) [0x1054d9750]
+                        2  ??? (KokoroSpike + 14586784) [0x1054513a0]
+                          2  ??? (KokoroSpike + 14596440) [0x105453958]
+                            2  ??? (KokoroSpike + 14574464) [0x10544e380]
+                              2  ??? (KokoroSpike + 2239152) [0x10488aab0]
+                                2  ??? (KokoroSpike + 2272128) [0x104892b80]
+                                  2  ??? (KokoroSpike + 13809536) [0x105393780]
+                                    1  ??? (KokoroSpike + 13947792) [0x1053b5390]
+                                      1  ??? (KokoroSpike + 13946120) [0x1053b4d08]
+                                        1  ??? (KokoroSpike + 13893260) [0x1053a7e8c]
+                                          1  ??? (KokoroSpike + 13890328) [0x1053a7318]
+                                            1  ??? (CoreML + 4414080) [0x19d83da80]
+                                              1  ??? (CoreML + 4413764) [0x19d83d944]
+                                                1  ??? (CoreML + 4412912) [0x19d83d5f0]
+                                                  1  ??? (CoreML + 3909752) [0x19d7c2878]
+                                                    1  ??? (CoreML + 3892764) [0x19d7be61c]
+                                                      1  ??? (CoreML + 3343168) [0x19d738340]
+                                                        1  ??? (CoreML + 3343192) [0x19d738358]
+                                                          1  ??? (CoreML + 261108) [0x19d447bf4]
+                                                            1  ??? (CoreML + 3344076) [0x19d7386cc]
+                                                              1  ??? (CoreML + 261108) [0x19d447bf4]
+                                                                1  ??? (CoreML + 3439584) [0x19d74fbe0]
+                                                                  1  ??? (libc++.1.dylib + 265652) [0x19f017db4]
+                                                                    1  ??? (libc++.1.dylib + 31868) [0x19efdec7c]
+                                                                      1  ??? (libc++.1.dylib + 32084) [0x19efded54]
+                                                                        1  ??? (libc++.1.dylib + 32432) [0x19efdeeb0]
+                                                                          1  ??? (libsystem_c.dylib + 56272) [0x18f804bd0]
+                                                                            1  ??? (libsystem_c.dylib + 34636) [0x18f7ff74c]
+                                                                              1  ??? (libsystem_c.dylib + 56076) [0x18f804b0c]
+                                                                                1  ??? (libsystem_kernel.dylib + 29624) [0x23f7f63b8]
+                                    1  ??? (KokoroSpike + 13947576) [0x1053b52b8]
+                                      1  ??? (KokoroSpike + 13944400) [0x1053b4650]
+                                        1  ??? (KokoroSpike + 1296152) [0x1047a4718]
+                                          1  ??? (KokoroSpike + 1297648) [0x1047a4cf0]
+                                            1  ??? (libsystem_c.dylib + 56272) [0x18f804bd0]
+                                              1  ??? (libsystem_c.dylib + 34636) [0x18f7ff74c]
+                                                1  ??? (libsystem_c.dylib + 56076) [0x18f804b0c]
+                                                  1  ??? (libsystem_kernel.dylib + 29624) [0x23f7f63b8]
+
+  Binary Images:
+           0x104668000 -                ???  org.kuraa.spike.kokoro 0.1 (1) <2B1DF5A0-5E13-3D7F-BD27-F84BD9E949A6>  /private/var/containers/Bundle/Application/9FC61C13-ABD2-4D16-AA0A-408E2B90125A/KokoroSpike.app/KokoroSpike
+           0x18950d000 -        0x1895993b7  libswift_Concurrency.dylib     <1672554C-5C48-3600-AEF8-97F330B62C02>  /usr/lib/swift/libswift_Concurrency.dylib
+           0x18f7f7000 -        0x18f877feb  libsystem_c.dylib              <28AF3269-1C11-3E0E-A0DE-3C428D05CEE6>  /usr/lib/system/libsystem_c.dylib
+           0x19d408000 -        0x19dc03a3b  CoreML                         <6593B144-12A4-3A5A-89F7-F6203EBD9D32>  /System/Library/Frameworks/CoreML.framework/CoreML
+           0x19efd7000 -        0x19f06cf97  libc++.1.dylib                 <E550C41E-55F6-358A-98B6-18F51CA72123>  /usr/lib/libc++.1.dylib
+           0x23f7ef000 -        0x23f82c21b  libsystem_kernel.dylib         <5A7DC6BE-551B-3B29-A928-A4079A90D4D2>  /usr/lib/system/libsystem_kernel.dylib

@@ -8,11 +8,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-277 not decided and 391 left for later, in 306 records.
+278 not decided and 391 left for later, in 306 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
-- [Reading and research](#reading-and-research): 99
+- [Reading and research](#reading-and-research): 100
 - [The window](#the-window): 139
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
@@ -599,13 +599,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0812-kokoro-on-an-iphone.md#not-decided)):
 
-- Whether to go on after the spike: the owner's, on its figures (speed, memory on a 4 GB phone, battery).
+- Whether to go on after the spike: the owner's, on its figures above.
+- q8f16 or fp16: q8f16 is what reads on locked; fp16 only in front, if q8f16's voice falls short to the ear.
 - Other languages on an iPhone: a pronouncer that is not GPL, or the system's voices for them as now.
 - The same renderer on a Mac: Kokoro read in the background with no page, which the Mac does not need today.
 
 *Later* ([Later](0812-kokoro-on-an-iphone.md#later)):
 
-- A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
+- A build of ONNX Runtime with only Kokoro's operators (about 3–6 MB, against the 23.5 MB the whole of it adds), which needs the model in ONNX Runtime's own format, hosted by Kuraa.
 - The Neural Engine (Core ML provider, or a Core ML port in place of the engine) if the battery asks for it.
 
 ## The window

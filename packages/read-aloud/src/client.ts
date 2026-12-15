@@ -108,7 +108,6 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
         place: { region: 'foot' },
         about: 'document',
         shown: true,
-        opens: { help: false },
         mount(element, frame) {
           header = () => frame.document?.header() ?? null;
           path = () => frame.document?.path() ?? null;

@@ -45,35 +45,6 @@ export interface YouSettings {
   theme?: { from: 'host' | 'own' | 'kuraa'; id: string; theme: Theme } | { from: 'app' };
 }
 
-
-/**
- * What this device signed (0743, step 5: GET /api/person/signed): its signer's log since it started, of this device's
- * key and your identity's: counted by role, kind and key, and the last few hundred asks.
- */
-export interface SignedLogInfo {
-  since: number;
-  counts: { role: 'identity' | 'device'; kind: string; key: string; signed: number; refused: number }[];
-  recent: { at: number; role: 'identity' | 'device'; kind: string; key: string; refused?: string }[];
-}
-
-
-
-
-
-
-
-/**
- * The lost identity this one took the place of on this device (0752): what was carried over from it, and its workspaces
- * here, each with its place there (owner: to found again; in: to be invited back; yours: done; out, or null: nothing).
- */
-export interface SucceedsInfo {
-  name: string;
-  carried: { at: number; settings: number; themes: number; credentials: number } | null;
-  /** `admins`, where it was in one otherwise (0753): whom to ask to invite you back in your place. */
-  workspaces: { id: string; name: string; dir: string; place: 'owner' | 'in' | 'out' | 'yours' | null; admins?: string[] }[];
-}
-
-
 /** How a personal backup of this workspace stands (0422; an online copy's git server before it, 0059): what the warning reads. */
 export interface SyncTargetInfo {
   name: string;

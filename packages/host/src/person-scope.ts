@@ -10,6 +10,7 @@ import type { MemberRecord } from './peers/records.js';
 import type { KeyEvent } from './peers/kel.js';
 import type { KeyNaming } from './peers/keyRecords.js';
 import type { BoxPair } from './peers/spaceKeys.js';
+import { Pairings } from './pairings.js';
 
 /** Your settings' workspace, as a line or a device of yours hands it on (0205), with the key it is sealed with (0206). */
 export interface YouSource {
@@ -19,6 +20,8 @@ export interface YouSource {
 }
 
 export interface PersonScope {
+  /** Pairing words standing for this person (0171, 0473 W4): offers made, and devices' requests waiting for their answer. */
+  readonly pairings: Pairings;
   /** Your identity changed (made, imported, a key revoked): said by every workspace that syncs now. */
   personChanged(): Promise<void>;
   /** The signing keys the workspaces know to be this identity's. */
@@ -107,6 +110,7 @@ interface OneHost {
 /** A host on its own (no hub): in its own workspace alone, and nothing of your settings' store, which a hub keeps. */
 export function hostScope(host: OneHost): PersonScope {
   return {
+    pairings: new Pairings(),
     personChanged: async () => void (await host.peers?.node.signingKey()),
     knownKeys: async (id) => (host.peers ? (await host.peers.node.identity.people()).find((x) => x.key === id)?.keys ?? [] : []),
     keysSeen: async (id) => (host.peers ? host.peers.keysOf(id) : { keys: [], cut: [] }),

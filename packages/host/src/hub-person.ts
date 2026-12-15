@@ -22,6 +22,7 @@ import type { KeptHost } from './index.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import type { PersonHere, PersonScope } from './person-scope.js';
+import { Pairings } from './pairings.js';
 import type { SettingsKeys } from './settingsKeys.js';
 import type { ComputersKnown } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
@@ -146,6 +147,7 @@ export class HubPerson {
    * settings' store. Given each workspace's host (HostOptions.person), and your identity's routes on the hub itself.
    */
   readonly personScope: PersonScope = {
+    pairings: new Pairings(),
     personChanged: () => this.personChanged(),
     knownKeys: (id) => this.knownKeys(id),
     keysSeen: (id) => this.keysSeen(id),

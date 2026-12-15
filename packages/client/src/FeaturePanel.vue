@@ -20,8 +20,8 @@ const props = defineProps<{
   panel: SurfacePanel;
   /** The open document, if any. */
   path: string | null;
-  /** Goes up whenever the open document, or the feature's state in it, changes. */
-  documentTick: number;
+  /** Goes up whenever the open document, or the feature's state in it, changes: read here, not in whoever draws the panel. */
+  documentTick: () => number;
   /** The open document, as its surface gave it to the shell (0423 §3: `OpenDocument`), once it is open. */
   open: () => OpenDocument | null;
   /** A version of it is shown in its place (0317): no view, no header, until it goes. */
@@ -89,7 +89,7 @@ const tell = (set: Set<() => void>, what: string) => {
     }
   }
 };
-watch(() => [props.path, props.documentTick, props.document?.writtenAt, props.document?.unsynced, props.shownVersion], () => tell(listeners, 'a change'));
+watch(() => [props.path, props.documentTick(), props.document?.writtenAt, props.document?.unsynced, props.shownVersion], () => tell(listeners, 'a change'));
 watch(() => props.asks, () => tell(askers, 'being asked for'));
 let first: ReturnType<typeof setTimeout> | undefined;
 onBeforeUnmount(() => clearTimeout(first));

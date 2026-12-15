@@ -2,7 +2,7 @@ export { startHost, joinWorkspace, copyFromDevice, type KeptHost, type RunningHo
 export { Host, DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
 export { HttpError } from './base/errors.js';
 /** One way to answer a request (0831 R4): a table of routes, answered by dispatch; JSON sent, and read within a limit. */
-export { BODY_MAX, bodyLimit, dispatch, readJson, send, type Asked, type RouteIn } from './http-core.js';
+export { BODY_MAX, bodyLimit, dispatch, readJson, send, SENT, serve, withStatus, type Asked, type RouteIn } from './http-core.js';
 export { gitVersion, useGit } from './git.js';
 export { gitInUse, gitProgramFlag, gitWarning, repositoryAt, useGitProgram } from './repositoryAt.js';
 export { lastResort, type LastResortOptions } from './lastresort.js';

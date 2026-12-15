@@ -18,6 +18,7 @@ export * from './hub-yours.js';
 export * from './looks.js';
 export * from './outside-links.js';
 export * from './pairing.js';
+export * from './server-own.js';
 export * from './peers.js';
 export * from './person.js';
 export * from './renders.js';

@@ -38,7 +38,7 @@ type Answer = { status: number; body: { code?: string; id?: string; error?: stri
 async function api(p: InstanceType<typeof Paired>, method: string, path: string): Promise<Answer> {
   const got: Answer = { status: 0, body: {} };
   const res = { writeHead: (status: number) => void (got.status = status), end: (text: string) => void (got.body = JSON.parse(text) as Answer['body']) };
-  const req = { method, async *[Symbol.asyncIterator]() {} };
+  const req = { method, headers: {}, async *[Symbol.asyncIterator]() {} };
   await p.api(req as unknown as IncomingMessage, res as unknown as ServerResponse, new URL(`http://x${path}`));
   return got;
 }

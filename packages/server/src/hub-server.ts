@@ -8,7 +8,8 @@ import { existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join, resolve } from 'node:path';
-import { JOINING_MARK, dispatch, gitInUse, readWorkspaceName, repositoryAt, send, sharedWorkspace, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole, isThereFollowing } from '@kuraa-writer/host';
+import { JOINING_MARK, SENT, dispatch, gitInUse, readWorkspaceName, repositoryAt, serve, sharedWorkspace, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole, isThereFollowing } from '@kuraa-writer/host';
+import { SERVER_OWN, type HeldWorkspace, type HeldWorkspaceStatus, type KeyRetired } from '@kuraa-writer/core-routes';
 import pLimit from 'p-limit';
 
 export interface ServerPartOptions {
@@ -27,8 +28,6 @@ const REMOVALS = '.kuraa-server-removed.json';
 
 /** When it found its owner had taken it out of a workspace, and when that one was put on its list (an id given again is another). */
 type Removal = { at: string; added: string };
-
-type Listed = { id: string; name: string; path: string; in: boolean; out?: 'removed' | 'blocked' | 'retired'; opening?: boolean; error?: string };
 
 /** A server's part, for the hub it runs in (HubOptions.server). */
 export class ServerPart implements ServerRole {
@@ -209,24 +208,18 @@ export class ServerPart implements ServerRole {
     if (gone.length) this.hub.log(`[${basename(dir)}] took away ${gone.length} lock${gone.length === 1 ? '' : 's'} git left when stopped`);
   }
 
-  /** Its own routes (0831 R4: a table, as the host's), under the server's API, the access code checked. */
+  /** Its own routes (0831 R4: a table, as the host's; R10e: from their definitions, SERVER_OWN), under the server's API, the access code checked. */
   private readonly routes: RouteIn<Asked>[] = [
-    { method: 'GET', path: '/hub/api/server', handle: async ({ res }) => send(res, 200, { workspaces: await this.listing() }) },
-    // Its key given up (kuraa server new-key, 0112): blocked by itself in every workspace it is in, so no owner need.
-    { method: 'POST', path: '/hub/api/server/retire-key', handle: async ({ res }) => send(res, 200, { workspaces: await this.retireKey() }) },
-    // How it stands (kuraa server status, 0112): since when it runs, and each workspace's members, latest work and size.
-    { method: 'GET', path: '/hub/api/server/status', handle: async ({ res }) => send(res, 200, { started: this.started, git: gitInUse(), workspaces: await this.status() }) },
-    // The same, as metrics a monitor reads (0121: Prometheus's text format), with the access code as a bearer token.
-    {
-      method: 'GET',
-      path: '/hub/api/server/metrics',
-      handle: async ({ res }) => {
-        // Made before anything is sent: one that fails is answered as a failure (dispatch's 500), not an empty 200.
-        const text = await this.metrics();
-        res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' });
-        res.end(text);
-      },
-    },
+    serve(SERVER_OWN.held, {}, async () => ({ workspaces: await this.listing() })),
+    serve(SERVER_OWN.retireKey, {}, async () => ({ workspaces: await this.retireKey() })),
+    serve(SERVER_OWN.status, {}, async () => ({ started: this.started, git: gitInUse(), workspaces: await this.status() })),
+    serve(SERVER_OWN.metrics, {}, async ({ res }) => {
+      // Made before anything is sent: one that fails is answered as a failure (dispatch's 500), not an empty 200.
+      const text = await this.metrics();
+      res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(text);
+      return SENT;
+    }),
   ];
 
   async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
@@ -246,7 +239,7 @@ export class ServerPart implements ServerRole {
    * names this computer's key as a server), or out (0112): taken out by its
    * owner, or blocked; its copy goes within the minute (sweep).
    */
-  private async listing(): Promise<Listed[]> {
+  private async listing(): Promise<HeldWorkspace[]> {
     return Promise.all(this.hub.list().map(async (w) => {
       const out = await this.outOf(w.id);
       return { id: w.id, name: w.name, path: w.path, in: !out && (await this.isIn(w.id)), ...(out ? { out } : {}), ...(this.hub.opening(w.id) ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}) };
@@ -259,7 +252,7 @@ export class ServerPart implements ServerRole {
    * was, and how many members' devices were connected to hear it at once (the
    * others hear it from them).
    */
-  private async retireKey(): Promise<{ id: string; name: string; dropped: boolean; heardBy: number; error?: string }[]> {
+  private async retireKey(): Promise<KeyRetired[]> {
     const out: { id: string; name: string; dropped: boolean; heardBy: number; error?: string }[] = [];
     for (const e of this.hub.entries()) {
       const peers = this.hub.peersOf(e.id);
@@ -300,7 +293,7 @@ export class ServerPart implements ServerRole {
    */
   /** Each workspace it holds: its members, latest work and size (`server status`, and its owner's app: 0638). */
   // Not in, and not out: opening, could not open (why), or open and waiting to be let in (0783), each said as it is.
-  async status(): Promise<{ id: string; name: string; in: boolean; out?: string; opening?: boolean; error?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[]> {
+  async status(): Promise<HeldWorkspaceStatus[]> {
     return Promise.all((await this.listing()).map(async (w) => {
       const m = await this.members(w.id);
       return { id: w.id, name: w.name, in: w.in, ...(w.out ? { out: w.out } : {}), ...(w.opening ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}), online: m.online, devices: m.devices, lastBrought: m.brought, bytes: await this.sizeOf(w.path) };

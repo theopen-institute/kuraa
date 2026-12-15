@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-280 not decided and 376 left for later, in 312 records.
+280 not decided and 375 left for later, in 312 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 45
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
-- [How Kuraa is made](#how-kuraa-is-made): 33
+- [How Kuraa is made](#how-kuraa-is-made): 32
 
 ## Writing in the editor
 
@@ -2305,5 +2305,4 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0831-what-the-core-audit-of-15-december-found.md#later)):
 
 - R7: letGo's device setting (past versions fetched when opened) and its health facts in the `Device`.
-- R10c: `HubOwn`'s six forwards to `HubPerson` (your identity's routes) as a part of the hub of their own.
 - R10e: the core's routes still written out (your identity, accounts, pairing, credentials, tools, renders, features, outside links, drawings, themes, styles, languages, companions; the hub's and the formats'),…

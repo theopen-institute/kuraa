@@ -93,7 +93,7 @@ async function served(): Promise<{ flag: '--dir' | '--workspaces'; dir: string }
       const scratch = join(root, 'scratch');
       mkdirSync(scratch, { recursive: true });
       if (!existsSync(join(scratch, 'scratch.md'))) writeFileSync(join(scratch, 'scratch.md'), SAMPLE);
-      await hub.hub.addFolder(scratch, true, 'Scratch');
+      await hub.hub.places.addFolder(scratch, true, 'Scratch');
     } finally {
       await hub.close();
     }

@@ -35,12 +35,13 @@ import type { PutAway } from './putAway.js';
 import type { SettingsView } from './settings.js';
 import type { DeviceSettings } from './hub-device-settings.js';
 import type { DiskUseReader } from './diskUse.js';
+import type { HubFolders } from './hub-folders.js';
 import type { NewerData } from './base/newerData.js';
 import type { YoursNow } from './yourWorkspaces.js';
 import type { ServerShown } from './yourServers.js';
 import type { ServerGivenShown } from './peers/serverAdd.js';
 import type { BackupMade, BackupOffer } from './backupMaking.js';
-import type { CopiedHere, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerWorkspace, ShownWorkspace } from './hub-types.js';
+import type { CopiedHere, Entry, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
 /** What a server answers to anything but its own few routes (0099). */
 export const HEADLESS = 'This is a Kuraa server: it serves no app, and shows nothing of the workspaces it holds (its `server list` command says which)';
@@ -85,10 +86,6 @@ export interface HubServed {
   join(invitation: string, progress?: string, goOn?: boolean, replaces?: string): Promise<HubWorkspace>;
   joinStatus(progress: string): JoinStatus | null;
   fromRepository(raw: unknown, progress?: string): Promise<{ added: HubWorkspace; yours: boolean }>;
-  openFolder(path: unknown, init: boolean, as?: unknown): Promise<HubWorkspace>;
-  folders(path: string | null, hidden?: boolean): Promise<FolderListing>;
-  found(id: string, path: string): Promise<HubWorkspace>;
-  move(id: string): Promise<HubWorkspace>;
   remove(id: string, o?: { putAway?: boolean }): Promise<PutAway | null>;
   mayDelete(id: string): Promise<string | null>;
   deleteWorkspace(id: string): Promise<PutAway | null>;
@@ -118,6 +115,8 @@ export interface HubParts {
   readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'deviceSlots' | 'setDeviceSlot'>;
   /** What the workspaces here take on the disk (0742). */
   readonly diskReader: Pick<DiskUseReader, 'read'>;
+  /** Its workspaces' folders (hub-folders.ts): one opened, this computer's folders browsed, one found again or moved. */
+  readonly places: Pick<HubFolders, 'openFolder' | 'folders' | 'found' | 'move'>;
 }
 
 /** What the routes are given of the hub's own, beyond its public face and its parts (Hub.forRoutes). */
@@ -381,10 +380,10 @@ const deviceRoutes: HubRoute[] = [
 
 /** The owner's: this computer's folders, Preferences, and components from elsewhere (0047, 0196). */
 const ownerRoutes: HubRoute[] = [
-  route('POST', '/hub/api/workspaces/open', ['owner', 'add'], async ({ hub, req, res }) => {
+  route('POST', '/hub/api/workspaces/open', ['owner', 'add'], async ({ parts, req, res }) => {
     const b = await readBody(req);
     try {
-      return send(res, 201, { workspace: await hub.openFolder(b.path, b.init === true, b.as) });
+      return send(res, 201, { workspace: await parts.places.openFolder(b.path, b.init === true, b.as) });
     } catch (e) {
       const notRepository = (e as { notRepository?: unknown }).notRepository;
       if (notRepository) return send(res, 409, { ...errorBody(e), notRepository });
@@ -400,7 +399,7 @@ const ownerRoutes: HubRoute[] = [
     const { added, yours } = await hub.fromRepository(b.url, b.progress);
     return send(res, 201, { workspace: own.shown(added), ...(yours ? { yours: true } : {}) });
   }),
-  route('GET', '/hub/api/folders', 'owner', async ({ hub, q, res }) => send(res, 200, await hub.folders(q.get('path'), q.get('hidden') === '1'))),
+  route('GET', '/hub/api/folders', 'owner', async ({ parts, q, res }) => send(res, 200, await parts.places.folders(q.get('path'), q.get('hidden') === '1'))),
   route('GET', '/hub/api/settings', 'owner', async ({ hub, res }) => send(res, 200, await hub.settingsView())),
   route('GET', '/hub/api/acknowledgments', 'token', async ({ hub, res }) => send(res, 200, { acknowledgments: await hub.acknowledgments() })),
   route('PUT', '/hub/api/settings', 'owner', { body: { max: PART_BODY } }, async ({ hub, req, res }) => send(res, 200, await hub.saveSettings(await readBody(req)))),
@@ -710,12 +709,12 @@ const workspaceRoutes: HubRoute[] = [
     return send(res, 200, await hub.across.updateImportOf(String(b.workspace ?? ''), String(b.path ?? ''), personOf(b.by)));
   }),
   // Its folder, gone from where the list had it, found where the person says it went (0700 step 3: Find it…).
-  route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/found$/, ['owner', 'add'], async ({ hub, req, res, params }) => {
+  route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/found$/, ['owner', 'add'], async ({ parts, req, res, params }) => {
     const b = await readChecked(req, z.object({ path: z.string() }, { error: 'Where its folder is now (path)' }));
-    return send(res, 200, { workspace: await hub.found(params[0]!, b.path) });
+    return send(res, 200, { workspace: await parts.places.found(params[0]!, b.path) });
   }),
   // Its folder moved out of one a cloud service keeps (0103).
-  route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/move$/, ['owner', 'add'], async ({ hub, res, params }) => send(res, 200, { workspace: await hub.move(params[0]!) })),
+  route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/move$/, ['owner', 'add'], async ({ parts, res, params }) => send(res, 200, { workspace: await parts.places.move(params[0]!) })),
   // Deleted (0545): on all your computers, its folders put away; refused, in words for people, where it may not be.
   route('GET', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/delete$/, ['owner', 'add'], async ({ hub, res, params }) => send(res, 200, { why: await hub.mayDelete(params[0]!) })),
   route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/delete$/, ['owner', 'add'], async ({ hub, res, params }) => send(res, 200, { ok: true, went: await hub.deleteWorkspace(params[0]!) })),

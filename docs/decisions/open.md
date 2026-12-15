@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-280 not decided and 380 left for later, in 311 records.
+280 not decided and 379 left for later, in 311 records.
 
 - [Writing in the editor](#writing-in-the-editor): 33
 - [Formats and files](#formats-and-files): 67
@@ -19,7 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 90
 - [Identity, keys and permissions](#identity-keys-and-permissions): 58
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
-- [Components and the core](#components-and-the-core): 52
+- [Components and the core](#components-and-the-core): 51
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 30
 - [How Kuraa is made](#how-kuraa-is-made): 31
 
@@ -2046,7 +2046,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - `useFeatureHost`: its options made from the state by `makeFeatureApp` (featureApp.ts, 0831 R9), but `person` (the features' `Person` has its colour always); the runtime itself takes options, as its tests make it…
 - `usePageAlone`: `path`.
-- `useAppKeys`: `ready`, `layout`, `notice`.
 - `useFolderViews`: `layout`; `select` (through `openTarget`).
 - `useRooms`: `api`, `settings`, `workspace`, `fileByPath`, `savingBattery`.
 - `useShownFiles`: `api`, `fileByPath`, `person`.

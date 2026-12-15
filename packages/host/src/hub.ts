@@ -269,6 +269,7 @@ export class Hub implements HubServed {
         const s = await this.servers?.accountServer().catch(() => null);
         return s?.kept?.includes(workspace) ? s.name : null;
       },
+      foundYours: (list) => this.yourWorkspaces.foundAt(list),
     });
     // Your servers and what is given to them (0442, 0697, 0698), once the budget is known.
     this.giving = new HubServers({
@@ -1655,6 +1656,8 @@ export class Hub implements HubServed {
     keysHere: () => this.person.keysHere(),
     signInAgain: (line, o) => this.person.signInAgain(line, o),
     signInPreview: (line) => this.person.signInPreview(line),
+    findByRecoveryKey: (line, address) => this.person.findByRecoveryKey(line, address),
+    recoverFound: (line, o) => this.person.recoverFound(line, o),
     log: (m) => this.log(m),
     gate: () => this.gate,
     pass: (req, res, id, path) => this.passing.pass(req, res, id, path),
@@ -1759,6 +1762,7 @@ export class Hub implements HubServed {
     this.giving.accountServer.stop();
     this.giving.givenLinks.stop();
     this.settingsKeys?.close();
+    this.person.close();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
     this.passing.closeSockets();

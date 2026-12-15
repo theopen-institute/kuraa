@@ -85,8 +85,37 @@ export interface HubYoursPort {
   log(m: string): void;
 }
 
+/** A workspace of yours found at the meeting point (0806, step 3): copied from the server that told of it, or the others. */
+export interface FoundYours {
+  src: DeviceSource;
+  also: { key: string; name: string }[];
+}
+
 export class HubYours {
   constructor(private readonly p: HubYoursPort) {}
+
+  /**
+   * The workspaces of yours the meeting point found after a recovery here (0806, step 3), by id: offered beside those
+   * your settings list, as on any computer of yours, until your settings list them or one is copied; kept until the hub
+   * closes.
+   */
+  private readonly found = new Map<string, FoundYours>();
+
+  /** Those found at the meeting point, offered from now on (0806, step 3). */
+  foundAt(list: readonly FoundYours[]): void {
+    for (const w of list) this.found.set(w.src.workspace.id, w);
+  }
+
+  /** Those found at the meeting point that are not here, nor listed by your settings (`listed`), nor on their way. */
+  private foundOffered(listed: ReadonlySet<string>): Offered[] {
+    const held = new Set([...this.p.hosts.values()].flatMap((h) => {
+      const id = h.host.peers?.node.ws.id;
+      return id ? [id] : [];
+    }));
+    return [...this.found.entries()]
+      .filter(([id]) => !held.has(id) && !listed.has(id) && !this.p.joiningWorkspaces.has(id))
+      .map(([id, w]) => ({ id, name: w.src.name, on: [w.src.from.name, ...w.also.map((d) => d.name)] }));
+  }
 
   /**
    * The workspaces this computer holds that sync, as your other computers are told of them (0376): each as its
@@ -118,7 +147,11 @@ export class HubYours {
   async offered(): Promise<Offered[] | null> {
     await this.p.opened();
     // One being copied or joined here already is not offered again: it is listed as opening.
-    return (await this.p.yours()?.offered())?.filter((w) => !this.p.joiningWorkspaces.has(w.id)) ?? null;
+    const all = (await this.p.yours()?.offered()) ?? null;
+    const listed = all?.filter((w) => !this.p.joiningWorkspaces.has(w.id)) ?? null;
+    // And those the meeting point found (0806, step 3), which your settings may not list yet, or ever (none reached).
+    const found = this.found.size ? this.foundOffered(new Set(all?.map((w) => w.id) ?? [])) : [];
+    return listed || found.length ? [...(listed ?? []), ...found] : null;
   }
 
   /**
@@ -284,6 +317,18 @@ export class HubYours {
   }
 
   /**
+   * One the meeting point found copied here (0806, step 3), from the servers that told of it (0789): sealed to them too,
+   * its history then coming as your backup key opens it (or a member's device seals its key for this one).
+   */
+  private copyFound(w: FoundYours): Promise<CopiedHere> {
+    return this.p.copyHere(w.src.workspace, w.src.name, async (dir, id, tell) => {
+      const copied = await this.p.copyFromDevices(dir, id, w.src, [], this.p.o.serversReachMs ?? SERVERS_REACH_MS, tell, { sealedToo: true, list: [w.src.from, ...w.also] });
+      this.found.delete(w.src.workspace.id);
+      return { node: copied.node, ...(copied.sealedWait ? { waiting: true } : {}) };
+    });
+  }
+
+  /**
    * One of them copied here (0376), from the computers of yours that hold it, the latest to say so first; where none of
    * them answers within a while (or none holds it), from its servers, as its records name them (0789); where none of
    * those answers either, or it is sealed to them and a backup is there, from its personal backup (0445). Where it came
@@ -295,6 +340,8 @@ export class HubYours {
     this.p.mayAdd();
     await this.p.opened();
     const found = await this.p.yours()?.source(workspace);
+    const met = found ? null : this.found.get(workspace);
+    if (met) return this.copyFound(met);
     if (!found) throw new HttpError(404, 'That workspace is not on another computer of yours or in a backup of yours, or is here already');
     const { entry, devices, backups } = found;
     return this.p.copyHere(entry.workspace, entry.name, async (dir, id, tell) => {

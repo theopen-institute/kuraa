@@ -41,6 +41,8 @@ export interface SelfContext {
   keys(): PersonKeys;
   /** The commits this device's branches and spaces are at (tips.ts). */
   branchTips(): Promise<string[]>;
+  /** Whether this device holds the workspace yet: not while it joins or copies it (NodeOptions.joining, copying). */
+  holdsWorkspace(): boolean;
   /** A workspace made here founded unsealed (NodeOptions.unsealed: your settings' store, a test's). */
   unsealed(): boolean;
 }
@@ -269,7 +271,11 @@ export class Self {
     // Its person's backup key's X-Wing half (0806), said where it changes.
     const backupXwing = person ? await this.backupXwing(person).catch((e: Error) => (this.ctx.log(`peers: your backup key’s X-Wing half not read: ${e.message}`), null)) : null;
     // Its name too (0332): renamed, it is said again, so the others call it by the new one.
-    const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}:${kept?.proof ?? ''}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${xwing?.proof ?? ''}:${backupXwing?.proof ?? ''}:${revokedStamp}`;
+    // Revocations, each with what this device has seen, are passed on only once it holds the workspace (0806): from a
+    // device still joining or copying it, which has seen none of it, their cutoff would void all the key ever did (0708),
+    // a recovered identity's old devices' founding and the servers they let in among it. Said again once it does.
+    const holds = this.ctx.holdsWorkspace();
+    const said = `${holds ? '' : 'arriving\0'}${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}:${kept?.proof ?? ''}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${xwing?.proof ?? ''}:${backupXwing?.proof ?? ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.ctx.identity.signsWith(key);
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
@@ -278,7 +284,7 @@ export class Self {
       if (xwing) await this.ctx.identity.xwingNamed(xwing);
       // A browser signed out (0454): its present key revoked by its own word, kept by the server device, said here.
       const own = (await revokedKeys(revoked)).filter((r) => r.by === r.key);
-      if (own.length) {
+      if (own.length && holds) {
         const heads = await this.ctx.branchTips();
         for (const r of own) await this.ctx.identity.revokeKey(vouched.id, r.key, r.key, r.proof, heads);
       }
@@ -311,12 +317,12 @@ export class Self {
       if (xwing) await this.ctx.identity.xwingNamed(xwing);
       if (backupXwing) await this.ctx.identity.backupXwingNamed(backupXwing);
       // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
-      const heads = await this.ctx.branchTips();
+      const heads = holds ? await this.ctx.branchTips() : [];
       // Revocations kept before identities had logs were signed by the identity's first key.
-      for (const r of await revokedKeys(revoked)) await this.ctx.identity.revokeKey(person.id, r.by ?? person.events[0]!.key, r.key, r.proof, heads, { lost: r.lost === true });
+      for (const r of holds ? await revokedKeys(revoked) : []) await this.ctx.identity.revokeKey(person.id, r.by ?? person.events[0]!.key, r.key, r.proof, heads, { lost: r.lost === true });
       // Keys no longer theirs since their identity was recovered: revoked here too, for their cutoff. Only with the key in
       // hand: where the key store keeps it (0578), in the recovery itself, never read for this alone.
-      for (const k of inHand ? await this.ctx.identity.droppedKeys(person.id) : []) {
+      for (const k of inHand && holds ? await this.ctx.identity.droppedKeys(person.id) : []) {
         await this.ctx.identity.revokeKey(person.id, person.publicKey.toString('hex'), k, signHex('identity', inHand!, revokeKeyMessage(k)), heads);
       }
     }

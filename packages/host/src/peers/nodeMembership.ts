@@ -106,6 +106,7 @@ export class NodeMembership {
       revokedFile: () => o().revokedFile,
       keys: () => o().keys,
       branchTips: () => branchTips(o().git),
+      holdsWorkspace: () => !o().joining && !o().copying,
       unsealed: () => !!o().unsealed,
     });
     // Letting a device in, and what it reaches of this node.

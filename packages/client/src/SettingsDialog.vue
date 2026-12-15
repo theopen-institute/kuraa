@@ -50,7 +50,7 @@ const person = shallowRef<PersonShell | null>(null);
  * Signing in from another device, or by a server's account (0640), in place of the welcome's questions; by an account
  * at once, where a link named a server (0642).
  */
-const signingIn = ref<'device' | 'account' | null>(props.accountServer ? 'account' : null);
+const signingIn = ref<'device' | 'account' | 'recovery' | null>(props.accountServer ? 'account' : null);
 watch(() => props.accountServer, (g) => {
   if (g) signingIn.value = 'account';
 });
@@ -151,6 +151,15 @@ function onEscape() {
           :about="S.settings.haveKuraaAbout"
           testid="welcome-other-device"
           @open="signingIn = 'device'"
+        />
+        <!-- Your recovery key alone (0806, step 3): every other device of yours lost, your servers give back the rest. -->
+        <SubpanelLink
+          v-if="person && welcome && shell.managesHost"
+          class="welcome-other-device"
+          :title="S.settings.haveRecoveryKey"
+          :about="S.settings.haveRecoveryKeyAbout"
+          testid="welcome-recovery-key"
+          @open="signingIn = 'recovery'"
         />
         <!-- A server's account (0611, 0620), signed in to or made: a way of its own, as anyone may make one (0640). -->
         <SubpanelLink

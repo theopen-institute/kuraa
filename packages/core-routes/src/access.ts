@@ -1,0 +1,127 @@
+// Who may do what in the workspace (0831 R10e): a file's access, a folder's say on what is made in it, permissions,
+// audiences, the owner's reading of a sealed workspace, pages published, its health, and its rules and groups. The
+// host's http.ts answers them (its peerRoutes), the page's hostApi.ts asks them.
+import type { Publications } from '@kuraa-writer/page-kit';
+import { coreRoute, wire } from './route.js';
+
+/** Who may change a file (0066): whether you may, and the rule that says so. */
+export interface FileAccess {
+  canWrite: boolean;
+  rule: { path: string; by: string[]; who: string[] } | null;
+  /** Whether you may make rules (an admin of the workspace). */
+  admin?: boolean;
+  you: string | null;
+  /** Your changes to it that were not kept (0072: you could not change it), newest first. */
+  notKept?: { commit: string; date: string }[];
+  /**
+   * Who reads it: null for everyone in the workspace; else its audience, and that in words (0066). `proposed`, in a
+   * sealed workspace: people its audience names whom no reader has agreed to yet (0073, step 2b).
+   */
+  readers?: { audience: string[]; words: string; proposed?: string[]; asked?: true } | null;
+  /** Where you only read the workspace (0508: not among those chosen to change it): the admins' names, to ask. */
+  onlyReading?: string[];
+}
+
+/** A file's or folder's permissions (0069), for its Permissions… dialog. */
+export interface PermissionsInfo {
+  path: string;
+  folder: boolean;
+  own: { write: string[] | null; read: string[] | null } | null;
+  fromAbove: { write: { path: string; by: string[] } | null; read: { path: string; audience: string[] } | null };
+  readers: string[] | null;
+  admin: boolean;
+  canWrite: boolean;
+  /** Its readers are a space's that someone else chose, which only they or the owner change (0110). */
+  readersLocked?: boolean;
+}
+
+/** The workspace's write rules and groups (0066). */
+export interface RulesInfo {
+  admin: boolean;
+  rules: { path: string; by: string[] }[];
+  groups: { name: string; entries: { who: string; role: 'admin' | 'member'; name: string | null }[] }[];
+  /** Every file's and folder's permission (0069): its path (null: private, not one you know). */
+  permissions?: { path: string | null; private: boolean; write: string[] | null; read: string[] | null }[];
+  /** The owner's alone (0687): files they hold that their file list leaves out, their readers not including them; who reads each in words. */
+  notListed?: { path: string; readers: string }[];
+  /** Changes that did not count, the latest first: refused where they fell in the one order (0504), or of two made at the same time the one giving more (0078); in words, with why, and whether you may make it again (not where that would change nothing). */
+  clashes?: { lost: string; won: string | null; why: string; words: string; redo: boolean }[];
+  /**
+   * Sealed (0073, step 5): spaces you read whose audience proposes someone you have not agreed to (the owner, by the
+   * workspace's rule), each by one of its files, with how many it holds, who reads it now and who is proposed, in words.
+   */
+  asked?: { path: string; files: number; readers: string; proposed: string }[];
+}
+
+/**
+ * What a workspace is made of, counted (0744), for its owner and admins: its records by kind, its history's versions,
+ * its folder's files. Facts alone, as the host's health.ts reads them; what is wrong among them, the page says.
+ */
+export interface WorkspaceHealthInfo {
+  records: {
+    held: number;
+    lastDay: number;
+    weekBefore: number;
+    kinds: { kind: string; held: number; inOrder: number; lastDay: number; lastWeek: number }[];
+    order: { records: number; settled: number; repeats: number } | null;
+    bases: { first: number | null; begunAgain: number; lastDay: number };
+  } | null;
+  history: { versions: number; since: number | null; lastWeek: number; by: { name: string; versions: number }[] } | null;
+  files: { counts: Record<'documents' | 'pictures' | 'pdfs' | 'data' | 'other', number>; bytes: number; largest: { path: string; bytes: number }[] } | null;
+  /** What carried it to how this version has it (0754) since Kuraa started there, and what could not be (`why`). None from a host before. */
+  carries?: { id: string; record: string; what: string; at: number; carried: boolean; why?: string }[];
+  /**
+   * Its past versions of large files (0756): this device's mode, what it let go of, how the devices that keep the whole
+   * history last answered for it (when, how many asked, wrongly, not at all), and what could not be fetched back. None
+   * from a host before.
+   */
+  pastVersions?: {
+    fetched: boolean;
+    letGo: { versions: number; bytes: number };
+    checked: { at: number; asked: number; wrong: number; unanswered: number } | null;
+    lacking: { at: number; versions: number } | null;
+  } | null;
+  /**
+   * The whole copies of it the host knows of (0756), the owner's to keep: itself where it keeps the full history, the
+   * servers, and the devices that said they keep it; with how many devices the workspace has. None from a host before.
+   */
+  wholeCopies?: { devices: number; relying: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] } | null;
+}
+
+/** Whom a permission, a rule or an audience names: people's IDs, `group:<name>`, `admins`. */
+type Whom = string[];
+
+export const ACCESS = {
+  /** Who may change a file (0066), and who reads it. */
+  file: coreRoute({ method: 'GET', path: '/api/access', query: wire<{ path: string }>(), reply: wire<FileAccess>() }),
+  /** Whether you may make a file in a folder ('' the top), by the rules there (0508). */
+  mayMake: coreRoute({ method: 'GET', path: '/api/access/make', query: wire<{ folder: string }>(), reply: wire<{ may?: boolean }>() }),
+  /** A file's or folder's permissions (0069). */
+  permissions: coreRoute({ method: 'GET', path: '/api/permissions', query: wire<{ path: string }>(), reply: wire<PermissionsInfo>() }),
+  /** A file's or folder's permissions said: who may change it, who reads it (null: as its folder says; left out: as it is). */
+  setPermissions: coreRoute({ method: 'POST', path: '/api/permissions', body: wire<{ path: string; write?: Whom | null; read?: Whom | null }>(), reply: wire<PermissionsInfo>() }),
+  /** Who reads a file: everyone in the workspace (null), or an audience (0066); it moves to that audience's space. */
+  audience: coreRoute({ method: 'POST', path: '/api/audience', body: wire<{ path: string; audience: Whom | null }>(), reply: wire<FileAccess>() }),
+  /** Yes, as a reader of a file in a sealed workspace, to whom its audience proposes (0073, step 2b). */
+  agree: coreRoute({ method: 'POST', path: '/api/audience/agree', body: wire<{ path: string }>(), reply: wire<FileAccess>() }),
+  /** No, as a reader of a file in a sealed workspace, to whom its audience proposes (0073, step 5). */
+  decline: coreRoute({ method: 'POST', path: '/api/audience/decline', body: wire<{ path: string }>(), reply: wire<FileAccess>() }),
+  /** Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's. */
+  ownerReads: coreRoute({ method: 'POST', path: '/api/workspace/owner-reads', body: wire<{ on: boolean }>(), reply: wire<{ ownerReads: boolean }>() }),
+  /** A file's pages published (0268). */
+  publications: coreRoute({ method: 'GET', path: '/api/publications', query: wire<{ path: string }>(), reply: wire<Publications>() }),
+  /** A file published as it is now; `update`, a page of it shown as the file is now instead, at the same link. */
+  publish: coreRoute({ method: 'POST', path: '/api/publications', body: wire<{ path: string; update?: string }>(), reply: wire<Publications>() }),
+  /** A page taken away, for good. */
+  unpublish: coreRoute({ method: 'DELETE', path: '/api/publications', query: wire<{ path: string; id: string }>(), reply: wire<Publications>() }),
+  /** What the workspace is made of, counted (0744): its owner's and admins'. */
+  health: coreRoute({ method: 'GET', path: '/api/health', reply: wire<WorkspaceHealthInfo>() }),
+  /** The workspace's rules and groups (0066). */
+  rules: coreRoute({ method: 'GET', path: '/api/rules', reply: wire<RulesInfo>() }),
+  /** A clash's losing change made again, on purpose, after both (0078). */
+  redo: coreRoute({ method: 'POST', path: '/api/clashes/:op/redo', params: { op: '[0-9a-f]{64}' }, reply: wire<RulesInfo>() }),
+  /** Who may change a path (people's IDs, `group:<name>`, `admins`); none takes the rule away. */
+  setRule: coreRoute({ method: 'POST', path: '/api/rules', body: wire<{ path: string; by: Whom }>(), reply: wire<RulesInfo>() }),
+  /** Someone put in a group as admin or member, or taken out (null). */
+  group: coreRoute({ method: 'POST', path: '/api/groups/:group', params: { group: '[a-z0-9][a-z0-9-]{0,39}' }, body: wire<{ who: string; role: 'admin' | 'member' | null }>(), reply: wire<RulesInfo>() }),
+} as const;

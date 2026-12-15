@@ -324,7 +324,11 @@ function onEscape() {
     <div class="modal preferences settings" data-testid="settings-window">
       <div class="settings-layout">
         <nav class="settings-nav" :aria-label="S.sections.label">
-          <h2 id="settings-title">{{ S.preferences.title }}</h2>
+          <!-- The heading, and beside it, small and faint, the release this device's host runs. -->
+          <div class="settings-nav-head">
+            <h2 id="settings-title">{{ S.preferences.title }}</h2>
+            <span v-if="release !== undefined" class="settings-release" data-testid="settings-release" :title="S.sections.release(release)">{{ S.sections.release(release) }}</span>
+          </div>
           <button
             v-for="n in nav"
             :key="n.id"
@@ -346,7 +350,6 @@ function onEscape() {
               <option v-for="w in workspaceChoices" :key="w.id" :value="w.id">{{ w.label }}</option>
             </select>
           </label>
-          <p v-if="release !== undefined" class="settings-release" data-testid="settings-release">{{ S.sections.release(release) }}</p>
         </nav>
         <div ref="content" class="settings-content">
           <header class="settings-head">

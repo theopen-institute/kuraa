@@ -27,7 +27,9 @@ import { MERGE_AUTHOR } from './merging.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { personGate, secretsAnew, settingsKeyAnew, type PersonGate } from './person-acts.js';
 import { pairingRoutes } from './pairing-routes.js';
-import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, tokenOf, type Route as RouteOf } from './http-core.js';
+import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type Route as RouteOf } from './http-core.js';
+import { ACCESS, BACKUPS, FILES, HISTORY, PEERS, RUNS, WORKSPACE, type CommitInfo, type ComponentsInfo, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
+import type { Backups } from '@kuraa-writer/page-kit';
 import { StaticFiles } from './static-files.js';
 import { personRoutes } from './person-routes.js';
 import { hasGitProgram } from './repositoryLibgit.js';
@@ -66,8 +68,8 @@ export interface HostServed {
   readonly formatServices: Pick<FormatServices, 'route'>;
   readonly sharedName: string | null;
   readonly syncNotYet: boolean;
-  components(): Promise<object>;
-  describe(rec: RoomRecord): object;
+  components(): Promise<ComponentsInfo>;
+  describe(rec: RoomRecord): RoomInfo;
   ensureName(): Promise<void>;
   rename(raw: unknown, by?: PresenceUser): Promise<string>;
   fork(o?: { reclaims?: boolean; offer?: boolean }): Promise<void>;
@@ -80,7 +82,7 @@ export interface HostServed {
   treeEntries(paths: string[], branch: string): Promise<TreeEntry[]>;
   setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null>;
   notKept(path: string): Promise<{ commit: string; merge: string }[]>;
-  syncNow(): Promise<{ ok: boolean; message: string; head?: string | null; brought?: number; conflicts?: number }>;
+  syncNow(): Promise<Synced>;
   /** Files deleted outside the app, many at once, held for the person (0821), and their answer. */
   heldDeletions(): string[];
   answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]>;
@@ -157,6 +159,9 @@ function route<H>(method: Route['method'], path: Route['path'], a: Pick<Route, '
   return typeof a === 'function' ? { method, path, handle: a } : { method, path, ...a, handle: b! };
 }
 
+/** A core route served from its definition (0831 R10e), answering through ServedHost; `o`, the most its body may be. */
+const served = servedBy<ServedHost, PersonGate>();
+
 /** Whether a workspace path is a file that is there (itself, not a link to one) and of a kind this host opens. */
 async function isDocument(host: ServedHost, path: string): Promise<boolean> {
   try {
@@ -177,7 +182,7 @@ function requireRunning(host: ServedHost, hint = ''): void {
 }
 
 const workspaceRoutes: Route[] = [
-  route('GET', '/api/workspace', async ({ host, res }) => send(res, 200, {
+  served(WORKSPACE.info, async ({ host }) => ({
     // Its own name, the same on every device (0061), read again in case it was changed outside the app.
     name: (await host.refreshName()) ?? host.name,
     named: host.sharedName !== null,
@@ -191,15 +196,15 @@ const workspaceRoutes: Route[] = [
   })),
 
   // Rename the workspace for everyone (0061): a commit, synced to every device.
-  route('PATCH', '/api/workspace/name', async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ name: opaque, by: opaque }));
-    send(res, 200, { name: await host.rename(b.name, personOf(b.by) ?? undefined) });
+  served(WORKSPACE.rename, async ({ host, body: read }) => {
+    const b = await read(body({ name: opaque, by: opaque }));
+    return { name: await host.rename(b.name, personOf(b.by) ?? undefined) };
   }),
 
   // A copy to send (0701): its files as everyone in it has them (the branch's last commit, what is open committed
   // first) and its settings (.kuraa/) with them, under a folder of its name, as a zip. Not its history, nor a space's
   // files (on refs of their own, never on a branch: spaces.ts), nor who is in it (.git/kuraa).
-  route('GET', '/api/workspace/copy', async ({ host, res }) => {
+  served(WORKSPACE.copy, async ({ host, res }) => {
     await host.serial(() => host.commitAll());
     const head = await host.git.head();
     const tree = head ? await host.git.treeAt(head) : null;
@@ -211,15 +216,16 @@ const workspaceRoutes: Route[] = [
       'content-disposition': contentDisposition(`${name}.zip`),
     });
     res.end(bytes);
+    return SENT;
   }),
 
   // Components: which engines and formats are on. Set by the host's flags; the app only shows them.
-  route('GET', '/api/components', async ({ host, res }) => send(res, 200, await host.components())),
+  served(WORKSPACE.components, async ({ host }) => host.components()),
 
-  route('GET', '/api/rooms', async ({ host, res, q }) => {
+  served(WORKSPACE.room, async ({ host, query }) => {
     // A new document with no file yet (draft=1, 0097): opened empty, its file made when there is first something
     // in it; only where a file could be made by this person (a name that travels, a folder they may change).
-    const asked = query(z.object({ path: given('path'), draft: z.string().optional() }), q);
+    const asked = query(z.object({ path: given('path'), draft: z.string().optional() }));
     const draft = asked.draft === '1';
     if (draft) {
       const path = host.relPath(asked.path);
@@ -227,79 +233,79 @@ const workspaceRoutes: Route[] = [
       if (host.peers && !(await exists(host.resolvePath(path))) && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not make ${path}`);
     }
     const rec = await host.room(asked.path, { draft });
-    send(res, 200, host.describe(rec));
+    return host.describe(rec);
   }),
 
-  route('POST', '/api/versions', async ({ host, req, res }) => {
-    // A message, if one is said; a document's own version, if a path is.
-    const { message, path } = await readChecked(req, body({
+  served(HISTORY.version, async ({ host, body: read }) => {
+    // A message, if one is said; a document's own version, if a path is (null, as the page says none).
+    const { message, path } = await read(body({
       message: z.string().trim().min(1).optional().catch(undefined),
-      path: z.string().min(1).optional().catch(undefined),
+      path: z.string().min(1).nullish().catch(undefined),
     }));
     if (path) {
       const rec = await host.room(path);
-      return send(res, 200, { commit: await host.commitRoom(rec, message) });
+      return { commit: await host.commitRoom(rec, message) };
     }
     await host.serial(() => host.commitAll(message));
-    send(res, 200, { commit: await host.git.head() });
+    return { commit: await host.git.head() };
   }),
 
   // Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821).
-  route('GET', '/api/outside/held', async ({ host, res }) => send(res, 200, { held: host.heldDeletions() })),
-  route('POST', '/api/outside/held', async ({ host, req, res }) => {
-    const { answer } = await readChecked(req, body({ answer: z.enum(['delete', 'restore']) }));
-    send(res, 200, { done: await host.answerHeldDeletions(answer) });
+  served(WORKSPACE.held, async ({ host }) => ({ held: host.heldDeletions() })),
+  served(WORKSPACE.answerHeld, async ({ host, body: read }) => {
+    const { answer } = await read(body({ answer: z.enum(['delete', 'restore']) }));
+    return { done: await host.answerHeldDeletions(answer) };
   }),
 
   // Many files deleted on other devices, put away here (0822): told once, then seen.
-  route('GET', '/api/deleted-elsewhere', async ({ host, res }) => send(res, 200, { notices: host.deletedElsewhere.notices() })),
+  served(WORKSPACE.deletedElsewhere, async ({ host }) => ({ notices: host.deletedElsewhere.notices() })),
   // Put back for everyone, by whoever could have deleted them (0824).
   // This device's history as last checked, and what could not be mended (0826).
-  route('GET', '/api/history-check', async ({ host, res }) => send(res, 200, { checked: await host.historyChecked() })),
-  route('POST', '/api/deleted-elsewhere/put-back', async ({ host, req, res }) => {
-    const { id } = await readChecked(req, body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
-    send(res, 200, { back: await host.putBackDeletedElsewhere(id) });
+  served(WORKSPACE.historyCheck, async ({ host }) => ({ checked: await host.historyChecked() })),
+  served(WORKSPACE.putBack, async ({ host, body: read }) => {
+    const { id } = await read(body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
+    return { back: await host.putBackDeletedElsewhere(id) };
   }),
-  route('POST', '/api/deleted-elsewhere/seen', async ({ host, req, res }) => {
-    const { id } = await readChecked(req, body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
+  served(WORKSPACE.seen, async ({ host, body: read }) => {
+    const { id } = await read(body({ id: z.string().regex(/^[0-9a-f]{16}$/) }));
     host.deletedElsewhere.dismiss(id);
-    send(res, 200, { ok: true });
+    return { ok: true };
   }),
 
-  route('POST', '/api/sync', async ({ host, res }) => {
+  served(WORKSPACE.sync, async ({ host }) => {
     const result = await host.syncNow();
-    send(res, result.ok ? 200 : 409, result);
+    return withStatus(result.ok ? 200 : 409, result);
   }),
 ];
 
 // Running chunks (see runner.ts): progress and outputs reach clients as room
 // messages. Packages for an engine (R): declared per workspace, stored once per host.
 const runRoutes: Route[] = [
-  route('GET', '/api/packages', async ({ host, res, q }) => {
+  served(RUNS.packages, async ({ host, query }) => {
     requireRunning(host);
-    send(res, 200, { packages: await host.runner.listPackages(query(z.object({ engine: given('engine') }), q).engine) });
+    return { packages: await host.runner.listPackages(query(z.object({ engine: given('engine') })).engine) };
   }),
 
-  ...(['install', 'remove'] as const).map((op) => route('POST', `/api/packages/${op}`, async ({ host, req, res }) => {
+  ...(['install', 'remove'] as const).map((op) => served(RUNS[op], async ({ host, body: read }) => {
     requireRunning(host);
     // Packages by `refs` (or `names`, as older clients say), each a name or reference under 200 characters; others passed over.
     const ref = z.string().min(1).max(199);
-    const b = await readChecked(req, body({ engine: given('engine'), refs: z.array(z.unknown()).optional().catch(undefined), names: opaque, by: opaque }));
+    const b = await read(body({ engine: given('engine'), refs: z.array(z.unknown()).optional().catch(undefined), names: opaque, by: opaque }));
     const engine = b.engine;
     const names = checked(passOver(ref), b.refs ?? b.names);
     const user = personOf(b.by);
     const result = op === 'install' ? await host.runner.installPackages(engine, names, user) : await host.runner.removePackages(engine, names, user);
-    send(res, result.ok ? 200 : 422, result);
+    return withStatus(result.ok ? 200 : 422, result);
   })),
 
-  route('GET', '/api/runs', async ({ host, res, q }) => {
-    const path = host.relPath(query(PathIn, q).path);
+  served(RUNS.list, async ({ host, query }) => {
+    const path = host.relPath(query(PathIn).path);
     // With the runs this host asked other devices for (0368): the page's to stop, though it was loaded since.
-    send(res, 200, { runs: await host.runsOf(path), pending: await host.pendingOf(path), session: host.runner.session(path), asked: host.askedOf(path) });
+    return { runs: await host.runsOf(path), pending: await host.pendingOf(path), session: host.runner.session(path), asked: host.askedOf(path) };
   }),
 
-  route('POST', '/api/runs', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ path: given('path'), engine: opaque, chunk: opaque, code: z.string().catch(''), header: z.string().catch('r'), by: opaque }));
+  served(RUNS.run, { body: { max: PART_BODY } }, async ({ host, body: read }) => {
+    const b = await read(body({ path: given('path'), engine: opaque, chunk: opaque, code: z.string().catch(''), header: z.string().catch('r'), by: opaque }));
     const path = host.relPath(b.path);
     // Only for a document that is there (0136): every path code is run for gets a session of its own,
     // a process with the memory a session may use, so a name alone must not start one.
@@ -312,43 +318,34 @@ const runRoutes: Route[] = [
     // Saving battery (0389): a device of the workspace that offers to run it asked first; where none does, run here.
     if (engine && environment?.available && host.budget.budget().battery === 'save' && host.peers) {
       const there = await host.runElsewhere({ path, language, code: b.code, chunk, color: by.color }, { name: by.name, color: by.color });
-      if ('record' in there) {
-        send(res, 202, there.record);
-        return;
-      }
+      if ('record' in there) return withStatus(202, there.record);
     }
-    if (engine && environment?.available) {
-      send(res, 202, host.runner.run(path, { engine, code: b.code, header: b.header, chunk, by }));
-      return;
-    }
+    if (engine && environment?.available) return withStatus(202, host.runner.run(path, { engine, code: b.code, header: b.header, chunk, by }));
     // Not here: a device of the workspace that offers to run it, asked (0368). Its run comes back as that device's.
     const there = await host.runElsewhere({ path, language, code: b.code, chunk, color: by.color }, { name: by.name, color: by.color });
-    if ('record' in there) {
-      send(res, 202, there.record);
-      return;
-    }
+    if ('record' in there) return withStatus(202, there.record);
     // Nowhere: why not here, and why not there (or who could, once online).
     const here = !host.runner.enabled ? 'Running code is off on this host.' : !engine ? `Nothing on this host runs ${language} chunks.` : environment?.message ?? 'No environment to run code in.';
     throw new HttpError(host.runner.enabled && engine ? 503 : 403, [here, there.why].filter(Boolean).join(' '));
   }),
 
-  ...(['interrupt', 'restart', 'clear'] as const).map((op) => route('POST', `/api/runs/${op}`, async ({ host, req, res }) => {
+  ...(['interrupt', 'restart', 'clear'] as const).map((op) => served(RUNS[op], async ({ host, body: read }) => {
     // Clearing outputs runs nothing: those another device published can be cleared on a device that runs no code. And
     // an interrupt reaches the devices this one asked to run code for the document (0368), code running here or not.
     if (op === 'restart') requireRunning(host, ' Whoever runs the host can turn it on.');
-    const b = await readChecked(req, body({ path: given('path'), chunk: ChunkRefIn }));
+    const b = await read(body({ path: given('path'), chunk: ChunkRefIn }));
     const path = host.relPath(b.path);
     if (op === 'interrupt') {
       if (host.runner.enabled) host.runner.interrupt(path);
       host.peers?.stopElsewhere(path);
     } else if (op === 'restart') await host.runner.restart(path);
     else await host.clearRuns(path, b.chunk);
-    send(res, 200, { ok: true });
+    return { ok: true };
   })),
 ];
 
 const fileRoutes: Route[] = [
-  route('GET', '/api/tree', async ({ host, res }) => {
+  served(FILES.tree, async ({ host }) => {
     const branch = (await host.branchName()) ?? 'HEAD';
     // With the files of the spaces this device holds (plain git is kept off them: spaces.ts).
     // Asked while it is still starting to sync (an early answer, its hub handing it on as it opens): only what is not
@@ -379,14 +376,14 @@ const fileRoutes: Route[] = [
     for (const f of files) if (left.has(f.path)) f.unlisted = true;
     // Folders in the order people arranged them (0093), by folder ('' for the top).
     const orders = Object.fromEntries(await readOrders(host.workspaceFiles, paths));
-    send(res, 200, { files, folders: marks.folders, orders });
+    return { files, folders: marks.folders, orders };
   }),
 
   // A document's header fields set (0096: a corkboard's synopsis, an outline's
   // status), open or not; committed, credited to whoever asked.
-  route('POST', '/api/documents/header', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
+  served(FILES.header, { body: { max: PART_BODY } }, async ({ host, body: read }) => {
     const fieldsAre = { error: 'fields: the header fields to set' };
-    const b = await readChecked(req, body({
+    const b = await read(body({
       path: given('path'),
       fields: z.record(z.string(), z.unknown(), fieldsAre).refine((f) => Object.keys(f).length > 0, fieldsAre),
       by: opaque,
@@ -397,27 +394,25 @@ const fileRoutes: Route[] = [
     if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not change ${path}`);
     // Committed with the header changes asked for while it waited its turn (0540): boxes ticked one after another.
     const commit = await host.setHeaderCommitted(path, fields, personOf(b.by));
-    send(res, 200, { path, commit });
+    return { path, commit };
   }),
 
   // A file's fields wherever it keeps them (0766): its header's, its own properties (an Office file's), or beside it
   // (`report.pdf.files/fields.yml`); as YAML, for Document settings to show and change.
-  route('GET', '/api/fields', async ({ host, res, q }) => {
-    send(res, 200, await readFileFields(host, host.relPath(query(PathIn, q).path)));
-  }),
+  served(FILES.fields, async ({ host, query }) => readFileFields(host, host.relPath(query(PathIn).path))),
   // A file's fields set, every one it had replaced (`text`: YAML, null for none), where it keeps them (not a header's);
   // committed, credited to whoever asked.
-  route('POST', '/api/fields', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ path: given('path'), text: z.string().nullable(), by: opaque }));
+  served(FILES.setFields, { body: { max: PART_BODY } }, async ({ host, body: read }) => {
+    const b = await read(body({ path: given('path'), text: z.string().nullable(), by: opaque }));
     const path = host.relPath(b.path);
-    send(res, 200, { path, changed: await writeFileFields(host, path, b.text, personOf(b.by)) });
+    return { path, changed: await writeFileFields(host, path, b.text, personOf(b.by)) };
   }),
 
   // A folder's order (0093): the names of its files and folders, in the order
   // people arranged them; none, the folder's own order file removed.
-  route('POST', '/api/order', async ({ host, req, res }) => {
+  served(FILES.order, async ({ host, body: read }) => {
     const namesAre = { error: 'names: the names of the folder’s files and folders' };
-    const b = await readChecked(req, body({
+    const b = await read(body({
       // The top level, unless a folder is named.
       folder: z.string().catch('').transform((f) => f.replace(/\/+$/, '')),
       names: z.array(z.string(namesAre).regex(/^[^/]+$/, namesAre), namesAre),
@@ -427,16 +422,17 @@ const fileRoutes: Route[] = [
     // Only what is there, each once.
     const names = [...new Set(b.names)].filter((n) => n !== ORDER_FILE && lexists(host.resolvePath(folder ? `${folder}/${n}` : n, { link: 'self' })));
     const commit = await writeOrders(host, new Map([[folder, names]]), `Order ${folder ? `${folder}/` : 'the top level'}`, { check: true });
-    send(res, 200, { folder, names, commit });
+    return { folder, names, commit };
   }),
 
-  route('GET', '/api/files', async ({ host, res, q }) => {
-    const path = host.relPath(query(PathIn, q).path);
+  served(FILES.text, async ({ host, res, q, query }) => {
+    const path = host.relPath(query(PathIn).path);
     // A read that may find nothing (a workspace's bibliography, not made yet): `if-any=1` has none answered as nothing
     // there (204), not as a failure, which a page's console shows as an error each time it reads.
-    const none = () => {
-      if (q.get('if-any') === '1') return void send204(res);
-      throw new HttpError(404, 'No such file');
+    const none = (): typeof SENT => {
+      if (q.get('if-any') !== '1') throw new HttpError(404, 'No such file');
+      send204(res);
+      return SENT;
     };
     // Opened refusing a link, then read from what was opened: a link put anywhere in its path since it was checked is
     // not followed (0037, 0792 F6).
@@ -456,10 +452,11 @@ const fileRoutes: Route[] = [
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
     // A read that fails half-way ends the answer, not the host.
     fh.createReadStream().on('error', () => res.destroy()).pipe(res);
+    return SENT;
   }),
 
-  route('POST', '/api/files', { body: { max: MAX_BODY } }, async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ path: given('path'), content: z.string().catch(''), private: z.boolean().optional().catch(undefined) }));
+  served(FILES.create, { body: { max: MAX_BODY } }, async ({ host, body: read }) => {
+    const b = await read(body({ path: given('path'), content: z.string().catch(''), private: z.boolean().optional().catch(undefined) }));
     const path = host.relPath(b.path);
     checkPortable(path);
     const abs = host.resolvePath(path);
@@ -477,13 +474,13 @@ const fileRoutes: Route[] = [
     });
     // At the top of an arranged folder, and kept there (0306).
     await host.placeNew([path]);
-    send(res, 201, { path, commit });
+    return withStatus(201, { path, commit });
   }),
 
   // A folder. git keeps no empty folders, so it gets a .gitkeep (which clients
   // hide) and is committed, so collaborators and other clones have it too.
-  route('POST', '/api/folders', async ({ host, req, res }) => {
-    const path = host.relPath((await readChecked(req, PathIn)).path).replace(/\/+$/, '');
+  served(FILES.folder, async ({ host, body: read }) => {
+    const path = host.relPath((await read(PathIn)).path).replace(/\/+$/, '');
     if (!path) throw new HttpError(400, 'Missing path');
     checkPortable(path);
     const abs = host.resolvePath(path);
@@ -497,13 +494,13 @@ const fileRoutes: Route[] = [
       return host.makeFiles(turn, [{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(space, [keep], `Create folder ${path}`) : host.commitPaths([keep], `Create folder ${path}`)));
     });
     await host.placeNew([path]);
-    send(res, 201, { path, commit });
+    return withStatus(201, { path, commit });
   }),
 
   // Rename or move a file or folder; for a document, optionally give it a new
   // title too (with `to` the same as `from`, only that).
-  route('PATCH', '/api/files', async ({ host, req, res }) => {
-    const b = await readChecked(req, body({
+  served(FILES.move, async ({ host, body: read }) => {
+    const b = await read(body({
       from: given('from'),
       to: given('to'),
       // On one line, its spaces one each.
@@ -513,46 +510,46 @@ const fileRoutes: Route[] = [
     const to = host.relPath(b.to);
     // As the file tree renames, so a feature's part (0465): file-moves.ts.
     const { commit, left } = await renameFile(host, from, to, b.title !== undefined ? { title: b.title } : {});
-    send(res, 200, { from, to, commit, ...(left.length ? { left } : {}) });
+    return { from, to, commit, ...(left.length ? { left } : {}) };
   }),
 
-  route('DELETE', '/api/files', async ({ host, res, q }) => {
-    const asked = query(PathIn.extend({ unwritten: z.literal('1').optional().catch(undefined) }), q);
+  served(FILES.delete, async ({ host, query }) => {
+    const asked = query(PathIn.extend({ unwritten: z.literal('1').optional().catch(undefined) }));
     const path = host.relPath(asked.path, { link: 'self' });
     // Only where nothing is written in it (0682: a document New file made, left empty): kept, said so, where something
     // is, or it cannot be told; nothing done where it was never made.
     if (asked.unwritten) {
       const abs = host.resolvePath(path, { link: 'self' });
       // Never made (a draft, its room open still): nothing to delete.
-      if (!lexists(abs)) return send(res, 200, { path, commit: null, undo: null, kept: false });
+      if (!lexists(abs)) return { path, commit: null, undo: null, kept: false };
       const type = host.typeFor(path);
       // eslint-disable-next-line kuraa/read-not-absent -- delete of an empty doc refused (kept)
       const text = (await host.liveTextOf(path).catch(() => undefined)) ?? (await readFile(abs, 'utf8').catch(() => null));
-      if (text === null) return send(res, 200, { path, commit: null, undo: null, kept: true });
-      if (!type || !nothingWritten(type, text, (await host.features.draftText(path)) ?? '')) return send(res, 200, { path, commit: null, undo: null, kept: true });
+      if (text === null) return { path, commit: null, undo: null, kept: true };
+      if (!type || !nothingWritten(type, text, (await host.features.draftText(path)) ?? '')) return { path, commit: null, undo: null, kept: true };
       const { commit, undo } = await deleteFile(host, path, { message: `Delete ${path} (nothing written in it)` });
-      return send(res, 200, { path, commit, undo });
+      return { path, commit, undo };
     }
     // As the file tree deletes, so a feature's part (0465): file-moves.ts.
     const { commit, undo } = await deleteFile(host, path);
-    send(res, 200, { path, commit, undo });
+    return { path, commit, undo };
   }),
 
   // A delete undone (0397): what it took away put back where it was, from where the host held it, and committed; in
   // its folder's order where it stood. Refused where it is no longer held (410), or something is there again (409).
   // Text added at a document's end (0391: a `kuraa://add` link, a capture from another app): a paragraph of its own,
   // through its room where it is open; made where it is not there yet. Committed as the person's.
-  route('POST', '/api/files/append', { body: { max: PART_BODY } }, async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ path: given('path'), text: z.string().min(1).max(1_000_000), by: opaque }));
+  served(FILES.append, { body: { max: PART_BODY } }, async ({ host, body: read }) => {
+    const b = await read(body({ path: given('path'), text: z.string().min(1).max(1_000_000), by: opaque }));
     const path = host.relPath(b.path);
     checkPortable(path);
     // Only to a document of a type this host reads as text: never into a PDF's or an image's bytes.
     if (!host.typeFor(path)) throw new HttpError(415, `${path} is not a document text can be added to`);
     const changed = await host.editFile(path, (text) => appended(text, b.text), { message: `Add to ${path}`, by: personOf(b.by) });
-    send(res, 200, { path, changed });
+    return { path, changed };
   }),
-  route('POST', '/api/files/restore', async ({ host, req, res }) => {
-    const { undo } = await readChecked(req, body({ undo: z.string().regex(HELD_ID) }));
+  served(FILES.restore, async ({ host, body: read }) => {
+    const { undo } = await read(body({ undo: z.string().regex(HELD_ID) }));
     const held = await host.deleted.held(undo);
     if (!held) throw new HttpError(410, 'That delete can no longer be undone');
     if (host.peers) {
@@ -567,7 +564,7 @@ const fileRoutes: Route[] = [
     });
     const place = held.place;
     if (place) await followOrders(host, (orders) => ordersAfterRestore(orders, place.folder, place.name, place.after), `Order after restoring ${held.path}`);
-    send(res, 200, { path: held.path, paths: held.paths, commit });
+    return { path: held.path, paths: held.paths, commit };
   }),
 ];
 
@@ -579,20 +576,20 @@ export function appended(text: string | null, added: string): string {
 }
 
 const historyRoutes: Route[] = [
-  route('GET', '/api/history', async ({ host, res, q }) => {
-    const path = host.relPath(query(PathIn, q).path);
+  served(HISTORY.commits, async ({ host, query }) => {
+    const path = host.relPath(query(PathIn).path);
     // --follow crosses renames, so each entry also gives the path the file had in that commit
     // (from --name-only, which git prints after the formatted header).
     // A space's file, from its space's history (0066).
     const ref = host.refFor(path);
     // The file of this name alone (0136): `a*.md` is not every file beginning with a.
     const log = await host.git.fileLog(ref, path, { max: 200 });
-    const commits = log.map((c) => {
+    const commits = log.map((c): CommitInfo => {
       const { subject, body } = subjectAndBody(c.message);
-      const coAuthors = [...body.matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1], email: m[2] }));
+      const coAuthors = [...body.matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1]!, email: m[2]! }));
       // Saves the host made on its own, merges it made, or commits made otherwise (named versions, outside).
       const kind = c.author.email === MERGE_AUTHOR.email ? 'merge' : /^Kuraa-Kind:\s*autosave\s*$/im.test(body) ? 'autosave' : 'commit';
-      return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path: c.path, kind } as { hash: string; author: string; email: string; date: string; subject: string; coAuthors: { name: string | undefined; email: string | undefined }[]; path: string; kind: string };
+      return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path: c.path, kind };
     });
     // Changes not kept (0072): made by someone who may not change the file; in its history, to read and take up.
     const refused = await host.notKept(path);
@@ -606,15 +603,16 @@ const historyRoutes: Route[] = [
         commits.splice(at < 0 ? commits.length : at, 0, { hash: commit, author, email, date, subject, coAuthors: [], path, kind: 'not-kept' });
       }
     }
-    send(res, 200, { commits });
+    return { commits };
   }),
 
-  route('GET', /^\/api\/history\/([0-9a-f]{4,40})$/, async ({ host, res, q, params }) => {
-    const path = host.relPath(query(PathIn, q).path);
-    const text = await host.textAt(params[0]!, path);
+  served(HISTORY.textAt, async ({ host, res, query, params }) => {
+    const path = host.relPath(query(PathIn).path);
+    const text = await host.textAt(params.commit, path);
     if (text === null) throw new HttpError(404, 'Not found at that commit');
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     res.end(text);
+    return SENT;
   }),
 ];
 
@@ -622,7 +620,7 @@ const backupsOf = (host: ServedHost) => {
   if (!host.backups) throw new HttpError(403, 'Personal backups are kept by the computer of yours running this host, while it is not open to the network, or by your device on a server');
   return host.backups;
 };
-const backupsInfo = async (host: ServedHost) => {
+const backupsInfo = async (host: ServedHost): Promise<Backups> => {
   const b = host.backups;
   if (!b) return { canManage: false, kinds: [], backups: [] };
   const kinds = (await b.kinds()).map(({ key, kind }) => ({ key, label: kind.label, description: kind.description ?? '', placeholder: kind.placeholder ?? '', help: kind.help ?? '', ...(kind.credential ? { credential: true } : {}) }));
@@ -630,10 +628,10 @@ const backupsInfo = async (host: ServedHost) => {
   return { canManage: b.kept(), kinds, backups: await b.list() };
 };
 const backupRoutes: Route[] = [
-  route('GET', '/api/backups', async ({ host, res }) => send(res, 200, await backupsInfo(host))),
-  route('POST', '/api/backups', async ({ host, req, res }) => {
+  served(BACKUPS.list, async ({ host }) => backupsInfo(host)),
+  served(BACKUPS.add, async ({ host, body: read }) => {
     const backups = backupsOf(host);
-    const { kind, target } = await readChecked(req, body({ target: given('target'), kind: z.string().optional() }));
+    const { kind, target } = await read(body({ target: given('target'), kind: z.string().optional() }));
     const k = kind ?? (await backups.kinds())[0]?.key;
     if (!k) throw new HttpError(409, 'No kind of personal backup is on for you here (Settings › Components › Personal backup)');
     try {
@@ -641,17 +639,17 @@ const backupRoutes: Route[] = [
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
-    send(res, 201, await backupsInfo(host));
+    return withStatus(201, await backupsInfo(host));
   }),
   // `?repository=1`: the repository Kuraa made for it deleted on its site first (0544); where it could not be, 409 and why.
-  route('DELETE', /^\/api\/backups\/([A-Za-z0-9._-]+)$/, async ({ host, res, params, q }) => {
+  served(BACKUPS.remove, async ({ host, params, q }) => {
     const backups = backupsOf(host);
     try {
-      await backups.remove(params[0]!, { repository: q.get('repository') === '1' });
+      await backups.remove(params.name, { repository: q.get('repository') === '1' });
     } catch (e) {
       throw new HttpError(e instanceof RepositoryNotDeleted ? 409 : 404, (e as Error).message);
     }
-    send(res, 200, await backupsInfo(host));
+    return backupsInfo(host);
   }),
 ];
 
@@ -670,23 +668,23 @@ async function allowed<T>(fn: () => Promise<T>): Promise<T> {
 // the app make and revoke invite links, remove devices and rename this one: every
 // member has the same say (0038).
 const peerRoutes: Route[] = [
-  route('GET', '/api/peers', async ({ host, res }) => {
+  served(PEERS.status, async ({ host }) => {
     const canInvite = !!host.options.invites;
-    if (!host.peers) return send(res, 200, { enabled: false, canInvite });
+    if (!host.peers) return { enabled: false as const, canInvite };
     const status = await host.peers.status();
     // Your settings' own held back too (0745): they are this computer's, said in each workspace's settings.
     const settings = (host.options.settingsHeld?.() ?? []).map((h) => ({ ...h, settings: true as const }));
-    send(res, 200, { enabled: true, canInvite, ...status, writesHeld: [...status.writesHeld, ...settings] });
+    return { enabled: true as const, canInvite, ...status, writesHeld: [...status.writesHeld, ...settings] };
   }),
 
-  route('GET', '/api/peers/links', async ({ host, res }) => {
+  served(PEERS.links, async ({ host }) => {
     if (!host.options.invites) throw new HttpError(403, 'Making invitations from the app is turned off on this host');
-    send(res, 200, { links: host.peers ? await host.peers.links() : [] });
+    return { links: host.peers ? await host.peers.links() : [] };
   }),
 
-  route('POST', '/api/peers/links', async ({ host, req, res }) => {
+  served(PEERS.createLink, async ({ host, body: read }) => {
     const lasts = { error: 'A link lasts some hours (up to a year), or has no expiry (null)' };
-    const b = await readChecked(req, body({
+    const b = await read(body({
       hours: z.union([z.null(), z.coerce.number(lasts).gt(0, lasts).lte(24 * 366, lasts)], lasts),
       once: z.boolean().catch(false),
       // As a member, unless it says admin (0066); or a server (0099: the owner's, for one).
@@ -701,26 +699,26 @@ const peerRoutes: Route[] = [
     // Named before it is shared: whoever joins gets the name (0061).
     await host.ensureName();
     const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes, ...(b.place ? { place: b.place } : {}) }));
-    send(res, 201, { link, ...(await peers.links()).at(-1)! });
+    return withStatus(201, { link, ...(await peers.links()).at(-1)! });
   }),
 
-  route('DELETE', /^\/api\/peers\/links\/([0-9a-f]{16})$/, async ({ host, res, params }) => {
+  served(PEERS.revokeLink, async ({ host, params }) => {
     const peers = await host.peersForInvites();
-    await peers.revokeLink(params[0]!);
-    send(res, 200, { ok: true });
+    await peers.revokeLink(params.id);
+    return { ok: true };
   }),
 
   // Removing a device: permanent, passed on to every device; it keeps its copy.
   // `secret` (0433), for one's own device whose key is revoked: false, no secret made anew, so it may come back by signing
   // in again on it; true (as before), made anew here and in every other workspace it is in. Another's: always made anew.
   // `closeLinks` (0676): every invite link still open closed too, not only the one it joined by.
-  route('DELETE', /^\/api\/peers\/devices\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
+  served(PEERS.removeDevice, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
-    const { secret, closeLinks } = await readChecked(req, body({ secret: z.boolean().optional(), closeLinks: z.boolean().optional() }));
+    const { secret, closeLinks } = await read(body({ secret: z.boolean().optional(), closeLinks: z.boolean().optional() }));
     let revoked: boolean;
     let key: string | null;
     try {
-      ({ revoked, key } = await peers.removeDevice(params[0]!, { secret: secret !== false, closeLinks: closeLinks === true }));
+      ({ revoked, key } = await peers.removeDevice(params.key, { secret: secret !== false, closeLinks: closeLinks === true }));
     } catch (e) {
       // Another copy on this computer (0138): said as it is.
       if (e instanceof HttpError) throw e;
@@ -731,213 +729,211 @@ const peerRoutes: Route[] = [
       await settingsKeyAnew(host, [key]);
     }
     // One's own computer: its key revoked too, where this computer keeps one's identity (0068).
-    send(res, 200, { ok: true, revoked });
+    return { ok: true, revoked };
   }),
 
   // Claim ownership (0753): a fork of this copy, you its owner; reclaiming where you say you are the owner, the places
   // offered back unless `offer` is false.
-  route('GET', '/api/peers/claim', async ({ host, res }) => {
+  served(PEERS.claim, async ({ host }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(409, 'Turn syncing on to claim ownership of this workspace');
-    send(res, 200, await allowed(() => peers.claimPlan()));
+    return allowed(() => peers.claimPlan());
   }),
-  route('POST', '/api/peers/fork', async ({ host, req, res }) => {
+  served(PEERS.fork, async ({ host, req }) => {
     const body = await readBody(req);
     await allowed(() => host.fork({ reclaims: body.reclaims === true, offer: body.offer !== false }));
-    send(res, 200, { ok: true });
+    return { ok: true };
   }),
 
   // Settling begun again (0504, step 4): the owner's, a new base carrying on from the old one's order.
-  route('POST', '/api/peers/settle-again', async ({ host, res }) => {
+  served(PEERS.settleAgain, async ({ host }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(409, 'This workspace is not syncing here, so it has no base to settle its policy in');
     await allowed(() => peers.settleAgain());
-    send(res, 200, { ok: true });
+    return { ok: true };
   }),
 
   // A server taken out (0099): the owner's; it keeps its copy. Invited back by a new link, unless ?for-good=1 (its key
   // lost or stolen), after which that key never comes in again.
-  route('DELETE', /^\/api\/peers\/servers\/([0-9a-f]{64})$/, async ({ host, res, params, q }) => {
+  served(PEERS.removeServer, async ({ host, params, q }) => {
     const peers = await host.peersForInvites();
-    await allowed(() => peers.removeServer(params[0]!, { forGood: q.get('for-good') === '1' }));
-    send(res, 200, await peers.people());
+    await allowed(() => peers.removeServer(params.key, { forGood: q.get('for-good') === '1' }));
+    return peers.people();
   }),
 
   // The workspace's people (0066): an admin makes someone an admin or a member, or takes them out (with their devices).
-  route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
+  served(PEERS.setRole, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
-    const { role } = await readChecked(req, body({ role: z.enum(['admin', 'member'], { error: 'A person is an admin or a member' }) }));
-    await allowed(() => peers.setRole(params[0]!, role));
-    send(res, 200, await peers.people());
+    const { role } = await read(body({ role: z.enum(['admin', 'member'], { error: 'A person is an admin or a member' }) }));
+    await allowed(() => peers.setRole(params.id, role));
+    return peers.people();
   }),
   // Who can change the workspace as a whole (0508): everyone in it, or the people chosen; and whether one person may.
-  route('POST', '/api/peers/changers', async ({ host, req, res }) => {
+  served(PEERS.changers, async ({ host, body: read }) => {
     const peers = await host.peersForInvites();
-    const { to } = await readChecked(req, body({ to: z.enum(['everyone', 'chosen'], { error: 'Everyone, or the people chosen' }) }));
+    const { to } = await read(body({ to: z.enum(['everyone', 'chosen'], { error: 'Everyone, or the people chosen' }) }));
     await allowed(() => peers.setChangers(to));
-    send(res, 200, await peers.people());
+    return peers.people();
   }),
-  route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})\/changes$/, async ({ host, req, res, params }) => {
+  served(PEERS.changes, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
-    const { may } = await readChecked(req, body({ may: z.boolean({ error: 'Whether they may change it' }) }));
-    await allowed(() => peers.setChanges(params[0]!, may));
-    send(res, 200, await peers.people());
+    const { may } = await read(body({ may: z.boolean({ error: 'Whether they may change it' }) }));
+    await allowed(() => peers.setChanges(params.id, may));
+    return peers.people();
   }),
   // The owner gives their role to someone in the workspace (0070), staying an admin.
-  route('POST', /^\/api\/peers\/owner\/([0-9a-f]{64})$/, async ({ host, res, params }) => {
+  served(PEERS.owner, async ({ host, params }) => {
     const peers = await host.peersForInvites();
-    await allowed(() => peers.makeOwner(params[0]!));
-    send(res, 200, await peers.people());
+    await allowed(() => peers.makeOwner(params.id));
+    return peers.people();
   }),
   // Someone who lost their identity recognised in a new one already in (0686): the new one takes their place.
-  route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})\/continues$/, async ({ host, req, res, params }) => {
+  served(PEERS.continues, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
-    const { lost } = await readChecked(req, body({ lost: z.string().regex(/^[0-9a-f]{64}$/, { error: 'Whom they take the place of' }) }));
-    const { spacesLeft } = await allowed(() => peers.recognise(lost, params[0]!));
-    send(res, 200, { ...(await peers.people()), spacesLeft });
+    const { lost } = await read(body({ lost: z.string().regex(/^[0-9a-f]{64}$/, { error: 'Whom they take the place of' }) }));
+    const { spacesLeft } = await allowed(() => peers.recognise(lost, params.id));
+    return { ...(await peers.people()), spacesLeft };
   }),
   // What People proposes (0702, H5): spaces carried over to someone's new identity, places given back, as you chose.
-  route('POST', /^\/api\/peers\/proposals$/, async ({ host, res }) => {
+  served(PEERS.proposals, async ({ host }) => {
     const peers = await host.peersForInvites();
     await allowed(() => peers.acceptProposals());
-    send(res, 200, await peers.people());
+    return peers.people();
   }),
   // `closeLinks` (0676): every invite link still open closed too, not only those they joined by.
-  route('DELETE', /^\/api\/peers\/people\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
+  served(PEERS.removePerson, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
-    const { closeLinks } = await readChecked(req, body({ closeLinks: z.boolean().optional() }));
+    const { closeLinks } = await read(body({ closeLinks: z.boolean().optional() }));
     // A workspace the server keeping your identity gives you to keep (0698): not left from here while it keeps it.
-    if ((await peers.node.me())?.id === params[0]) {
+    if ((await peers.node.me())?.id === params.id) {
       const by = await host.person.keptBy?.(peers.node.ws.id);
       if (by) throw new HttpError(409, `${by} gives you this workspace to keep while it keeps your identity: ask whoever runs it to take you out`);
     }
-    await allowed(() => peers.removePerson(params[0]!, { closeLinks: closeLinks === true }));
-    send(res, 200, await peers.people());
+    await allowed(() => peers.removePerson(params.id, { closeLinks: closeLinks === true }));
+    return peers.people();
   }),
 
   // Who may change what (0066): a file's access; rules and groups.
-  route('GET', '/api/access', async ({ host, res, q }) => {
-    const { path } = query(PathIn, q);
-    send(res, 200, host.peers ? await host.peers.access(path) : { canWrite: true, rule: null, admin: false, you: null, readers: null, notKept: [] });
+  served(ACCESS.file, async ({ host, query }) => {
+    const { path } = query(PathIn);
+    return host.peers ? await host.peers.access(path) : { canWrite: true, rule: null, admin: false, you: null, readers: null, notKept: [] };
   }),
   // Whether this person may make a file in a folder ('' the top), by the rules that hold there (0508): ＋ offered or not.
-  route('GET', '/api/access/make', async ({ host, res, q }) => {
+  served(ACCESS.mayMake, async ({ host, q }) => {
     const folder = (q.get('folder') ?? '').replace(/^\/+|\/+$/g, '');
-    send(res, 200, { may: host.peers ? await host.peers.mayMake(folder) : true });
+    return { may: host.peers ? await host.peers.mayMake(folder) : true };
   }),
   // A file's or folder's permissions (0069): who may change it, who reads it (a folder's: what is made in it).
-  route('GET', '/api/permissions', async ({ host, res, q }) => {
+  served(ACCESS.permissions, async ({ host, query }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Permissions are for a workspace shared with other devices');
-    const raw = query(RulePathIn, q).path;
+    const raw = query(RulePathIn).path;
     const path = raw === '' || raw === '/' ? '' : raw.endsWith('/') ? `${host.relPath(raw.slice(0, -1))}/` : host.relPath(raw);
-    send(res, 200, await peers.permissions(path));
+    return peers.permissions(path);
   }),
-  route('POST', '/api/permissions', async ({ host, req, res }) => {
+  served(ACCESS.setPermissions, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Permissions are for a workspace shared with other devices');
     // Who may change it and who reads it: each a list, null for everyone, or left as it is if not said.
     const list = whom('Name people, groups or admins').nullable().optional();
-    const b = await readChecked(req, body({ path: rulePath, write: list, read: list }));
+    const b = await read(body({ path: rulePath, write: list, read: list }));
     const raw = b.path;
     const path = raw === '' || raw === '/' ? '' : raw.endsWith('/') ? `${host.relPath(raw.slice(0, -1))}/` : host.relPath(raw);
     const change = { write: b.write, read: b.read };
     await allowed(() => peers.setPermissions(path, change));
-    send(res, 200, await peers.permissions(path));
+    return peers.permissions(path);
   }),
   // Who reads a file (0066): everyone in the workspace (null), or an audience; it moves to that audience's space.
-  route('POST', '/api/audience', async ({ host, req, res }) => {
+  served(ACCESS.audience, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
-    const b = await readChecked(req, body({ path: given('path'), audience: whom('An audience is a list of people, groups or admins, or null for everyone').nullable() }));
+    const b = await read(body({ path: given('path'), audience: whom('An audience is a list of people, groups or admins, or null for everyone').nullable() }));
     const path = host.relPath(b.path);
     const audience = b.audience;
     await allowed(() => peers.setAudience(path, audience));
-    send(res, 200, await peers.access(path));
+    return peers.access(path);
   }),
   // A reader's yes to whom a file's audience now names (0073, step 2b), where someone who did not read it added them.
-  route('POST', '/api/audience/agree', async ({ host, req, res }) => {
+  served(ACCESS.agree, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
-    const path = host.relPath((await readChecked(req, body({ path: given('path') }))).path);
+    const path = host.relPath((await read(body({ path: given('path') }))).path);
     await allowed(() => peers.agreeToReaders(path));
-    send(res, 200, await peers.access(path));
+    return peers.access(path);
   }),
   // A reader's no to whom a file's audience proposes (0073, step 5): the audience agreed to said again.
-  route('POST', '/api/audience/decline', async ({ host, req, res }) => {
+  served(ACCESS.decline, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
-    const path = host.relPath((await readChecked(req, body({ path: given('path') }))).path);
+    const path = host.relPath((await read(body({ path: given('path') }))).path);
     await allowed(() => peers.declineReaders(path));
-    send(res, 200, await peers.access(path));
+    return peers.access(path);
   }),
   // Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's word.
-  route('POST', '/api/workspace/owner-reads', async ({ host, req, res }) => {
+  served(ACCESS.ownerReads, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
-    const { on } = await readChecked(req, body({ on: z.boolean() }));
+    const { on } = await read(body({ on: z.boolean() }));
     await allowed(() => peers.ownerReads(on));
-    send(res, 200, { ownerReads: on });
+    return { ownerReads: on };
   }),
   // A file's pages published (0268): listed; published (or one updated, `update`, to the file as it is now); unpublished.
-  route('GET', '/api/publications', async ({ host, res, q }) => {
+  served(ACCESS.publications, async ({ host, query }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
-    send(res, 200, await peers.publications(host.relPath(query(PathIn, q).path)));
+    return peers.publications(host.relPath(query(PathIn).path));
   }),
-  route('POST', '/api/publications', async ({ host, req, res }) => {
+  served(ACCESS.publish, async ({ host, body: read }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
-    const b = await readChecked(req, body({ path: given('path'), update: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }).optional() }));
+    const b = await read(body({ path: given('path'), update: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }).optional() }));
     const path = host.relPath(b.path);
-    send(res, 200, await allowed(() => peers.publish(path, b.update)));
+    return allowed(() => peers.publish(path, b.update));
   }),
-  route('DELETE', '/api/publications', async ({ host, res, q }) => {
+  served(ACCESS.unpublish, async ({ host, query }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
-    const { path, id } = query(z.object({ path: z.string({ error: 'Say which file' }), id: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }) }), q);
-    send(res, 200, await allowed(() => peers.unpublish(host.relPath(path), id)));
+    const { path, id } = query(z.object({ path: z.string({ error: 'Say which file' }), id: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }) }));
+    return allowed(() => peers.unpublish(host.relPath(path), id));
   }),
   // What the workspace is made of, counted (0744): its owner's and admins', who can do something about what it shows;
   // anyone's where it has no policy yet (everyone has the same say) or does not sync.
-  route('GET', '/api/health', async ({ host, res }) => {
+  served(ACCESS.health, async ({ host }) => {
     const peers = host.peers;
     const people = peers ? await peers.people() : null;
     if (people?.founded && !people.admin) throw new HttpError(403, 'A workspace’s health is for its owner and admins');
     const id = peers?.node.identity;
-    send(res, 200, await workspaceHealth({
+    return workspaceHealth({
       dir: host.dir,
       repo: host.git,
       peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), order: () => id.baseOrder(), wholeCopies: () => peers.node.wholeCopies() } : null,
-    }));
+    });
   }),
-  route('GET', '/api/rules', async ({ host, res }) => {
-    send(res, 200, host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] });
-  }),
+  served(ACCESS.rules, async ({ host }) => (host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] })),
   // A clash's losing change made again, on purpose, after both (0078): an admin's (as the change needs).
-  route('POST', /^\/api\/clashes\/([0-9a-f]{64})\/redo$/, async ({ host, res, params }) => {
+  served(ACCESS.redo, async ({ host, params }) => {
     const peers = await host.peersForInvites();
-    await allowed(() => peers.redo(params[0]!));
-    send(res, 200, await peers.rules());
+    await allowed(() => peers.redo(params.op));
+    return peers.rules();
   }),
-  route('POST', '/api/rules', async ({ host, req, res }) => {
+  served(ACCESS.setRule, async ({ host, body: read }) => {
     const peers = await host.peersForInvites();
     const rule = 'A rule has a path and whom it names';
-    const { path, by } = await readChecked(req, body({ path: z.string({ error: rule }), by: whom(rule) }));
+    const { path, by } = await read(body({ path: z.string({ error: rule }), by: whom(rule) }));
     await allowed(() => peers.setRule(path, by));
-    send(res, 200, await peers.rules());
+    return peers.rules();
   }),
-  route('POST', /^\/api\/groups\/([a-z0-9][a-z0-9-]{0,39})$/, async ({ host, req, res, params }) => {
+  served(ACCESS.group, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
     // An admin or a member of the group; anything else, out of it.
-    const { who, role } = await readChecked(req, body({ who: given('who'), role: z.enum(['admin', 'member']).nullable().catch(null) }));
-    await allowed(() => peers.setGroupRole(params[0]!, who, role));
-    send(res, 200, await peers.rules());
+    const { who, role } = await read(body({ who: given('who'), role: z.enum(['admin', 'member']).nullable().catch(null) }));
+    await allowed(() => peers.setGroupRole(params.group, who, role));
+    return peers.rules();
   }),
 
-  route('POST', '/api/peers/name', async ({ host, req, res }) => {
+  served(PEERS.rename, async ({ host, body: read }) => {
     const peers = await host.peersForInvites();
-    const { name } = await readChecked(req, body({ name: given('name') }));
+    const { name } = await read(body({ name: given('name') }));
     try {
       // The device's, in every workspace, where a hub keeps its name (0332); this one's took it with the others.
       if (host.options.renameDevice) await host.options.renameDevice(name);
@@ -945,7 +941,7 @@ const peerRoutes: Route[] = [
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
-    send(res, 200, { name: peers.node.name });
+    return { name: peers.node.name };
   }),
 ];
 

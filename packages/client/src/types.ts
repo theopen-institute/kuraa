@@ -5,6 +5,7 @@ import type { EditorFormat } from '@kuraa-writer/prosemirror-kit';
 import type { Page } from '@kuraa-writer/page-kit';
 import type { SyncState } from '@kuraa-writer/page-kit';
 import type { ConnectionStatus, Peer } from '@kuraa-writer/session/client';
+import type { DeletedElsewhere } from '@kuraa-writer/core-routes';
 import type { RoomInfo } from './api.js';
 import type { ChunkRunner } from './runs.js';
 import type { Settings } from './settings.js';
@@ -88,14 +89,7 @@ export interface WorkspaceLink {
 }
 
 /** Many files deleted on another device, put away on this one (0822). */
-export interface DeletedElsewhere {
-  id: string;
-  at: string;
-  count: number;
-  paths: string[];
-  by: string[];
-  where: { trash: true } | { kept: string };
-}
+export type { DeletedElsewhere };
 
 /**
  * How a document's room stands, as the core keeps it (rooms.ts, 0423 §4) and the shell shows it: the connection, who is

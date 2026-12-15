@@ -1,14 +1,14 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
-import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
+import type { ChunkRef } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
-import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
+import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type InputOptional, type Json, type RouteDef, type RouteInput, type RouteReply, type SlotChoices } from '@kuraa-writer/feature-kit';
+import { ACCESS, addressOf, BACKUPS, FILES, HISTORY, OPENING, PEERS, RUNS, WORKSPACE, WRITING, type Asker, type CoreRoute, type RunRequest } from '@kuraa-writer/core-routes';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
 import type { OfferedLanguage } from './language.js';
 
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, FileFieldsInfo, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo, WorkspaceHealthInfo, SignedLogInfo, ClaimPlan } from './apiTypes.js';
-import type { DeletedElsewhere } from './types.js';
+import type { ToolsInfo, SucceedsInfo, OutsideLinkView, CredentialsInfo, CredentialView, RenderFormat, RenderState, RenderInfo, SignedLogInfo } from './apiTypes.js';
 import type { KeptDrawing, PairingOffer, PairingState } from './apiTypes.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
@@ -82,48 +82,66 @@ export class HostApi {
     return (await (await this.req(path, init)).json()) as T;
   }
 
-  workspace() { return this.json<WorkspaceInfo>('/api/workspace'); }
+  /**
+   * A core route asked as its definition says (0831 R10e): its params in its path, its query, its body as JSON (or
+   * bytes, as their type says, else as bytes); its reply as JSON, the response itself where it is bytes, nothing where
+   * it says none. Fails as every request here does (req).
+   */
+  protected async call<D extends CoreRoute>(def: D, ...[input]: InputOptional<D> extends true ? [RouteInput<D>?] : [RouteInput<D>]): Promise<RouteReply<D>> {
+    const i = (input ?? {}) as { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal };
+    const bytes = isBytes(def.body) ? (i.body as Blob | Uint8Array<ArrayBuffer>) : undefined;
+    const res = await this.req(addressOf(def, i), {
+      ...(def.method === 'GET' ? {} : { method: def.method }),
+      ...(bytes ? { body: bytes, headers: { 'content-type': (bytes instanceof Blob && bytes.type) || 'application/octet-stream' } } : i.body !== undefined ? { body: JSON.stringify(i.body) } : {}),
+      ...(i.signal ? { signal: i.signal } : {}),
+    });
+    if (isBytes(def.reply)) return res as RouteReply<D>;
+    if (!def.reply) return undefined as RouteReply<D>;
+    return (await res.json()) as RouteReply<D>;
+  }
+
+  workspace() { return this.call(WORKSPACE.info); }
   /** Rename the workspace for everyone (0061): committed, and synced to every device. */
   /** A copy of the workspace to send (0701): its files and settings, as a zip, what is open committed first. */
   async workspaceCopy(): Promise<Blob> {
-    return (await this.req('/api/workspace/copy')).blob();
+    return (await this.call(WORKSPACE.copy)).blob();
   }
   async renameWorkspace(name: string, by: { name: string; email: string }) {
-    return (await this.json<{ name: string }>('/api/workspace/name', { method: 'PATCH', body: JSON.stringify({ name, by }) })).name;
+    return (await this.call(WORKSPACE.rename, { body: { name, by } })).name;
   }
   /** `shown`: the page's own workspace's, which its hub opens first the next time it starts. */
-  tree(shown = false) { return this.json<{ files: TreeFile[]; folders?: { path: string; readers?: string; writers?: string }[]; orders?: Record<string, string[]> }>(shown ? '/api/tree?shown=1' : '/api/tree'); }
+  tree(shown = false) { return this.call(FILES.tree, { query: shown ? { shown: '1' } : {} }); }
   /** A folder's order (0093): its files' and folders' names as arranged ('' the top level; none: by name). */
   /** A document's header fields set, open or not (0096). */
-  setHeader(path: string, fields: Record<string, unknown>, by: { name: string; email: string; color: string }) { return this.json<{ path: string; commit: string | null }>('/api/documents/header', { method: 'POST', body: JSON.stringify({ path, fields, by }) }); }
-  setOrder(folder: string, names: string[]) { return this.json<{ folder: string; names: string[] }>('/api/order', { method: 'POST', body: JSON.stringify({ folder, names }) }); }
+  setHeader(path: string, fields: Record<string, unknown>, by: Asker) { return this.call(FILES.header, { body: { path, fields, by } }); }
+  setOrder(folder: string, names: string[]) { return this.call(FILES.order, { body: { folder, names } }); }
   /** A file's fields wherever it keeps them (0766): its header's, its own properties, or beside it; as YAML. */
-  fields(path: string) { return this.json<FileFieldsInfo>(`/api/fields?path=${encodeURIComponent(path)}`); }
+  fields(path: string) { return this.call(FILES.fields, { query: { path } }); }
   /** A file's fields set (`text`: YAML, null for none), every one it had replaced, where it keeps them (not a header's). */
-  setFields(path: string, text: string | null, by: { name: string; email: string; color: string } | null) { return this.json<{ path: string; changed: boolean }>('/api/fields', { method: 'POST', body: JSON.stringify({ path, text, ...(by ? { by } : {}) }) }); }
+  setFields(path: string, text: string | null, by: Asker | null) { return this.call(FILES.setFields, { body: { path, text, ...(by ? { by } : {}) } }); }
   /** A file's or folder's permissions (0069). */
-  permissions(path: string) { return this.json<PermissionsInfo>(`/api/permissions?path=${encodeURIComponent(path)}`); }
+  permissions(path: string) { return this.call(ACCESS.permissions, { query: { path } }); }
   /** Say a file's or folder's permissions: who may change it, who reads it (null: as its folder says; omitted: as it is). */
-  setPermissions(path: string, change: { write?: string[] | null; read?: string[] | null }) { return this.json<PermissionsInfo>('/api/permissions', { method: 'POST', body: JSON.stringify({ path, ...change }) }); }
+  setPermissions(path: string, change: { write?: string[] | null; read?: string[] | null }) { return this.call(ACCESS.setPermissions, { body: { path, ...change } }); }
   /** A file's pages published (0268). */
-  publications(path: string) { return this.json<PublicationsInfo>(`/api/publications?path=${encodeURIComponent(path)}`); }
+  publications(path: string) { return this.call(ACCESS.publications, { query: { path } }); }
   /** Publish a file as it is now; `update`: a page of it, shown as the file is now instead, at the same link. */
-  publish(path: string, update?: string) { return this.json<PublicationsInfo>('/api/publications', { method: 'POST', body: JSON.stringify({ path, ...(update ? { update } : {}) }) }); }
+  publish(path: string, update?: string) { return this.call(ACCESS.publish, { body: { path, ...(update ? { update } : {}) } }); }
   /** Take a page away, for good. */
-  unpublish(path: string, id: string) { return this.json<PublicationsInfo>(`/api/publications?path=${encodeURIComponent(path)}&id=${id}`, { method: 'DELETE' }); }
+  unpublish(path: string, id: string) { return this.call(ACCESS.unpublish, { query: { path, id } }); }
   /** A document's room; with `draft`, one with no file yet may open, empty (0097). */
-  room(path: string, draft = false) { return this.json<RoomInfo>(`/api/rooms?path=${encodeURIComponent(path)}${draft ? '&draft=1' : ''}`); }
+  room(path: string, draft = false) { return this.call(WORKSPACE.room, { query: { path, ...(draft ? { draft: '1' as const } : {}) } }); }
   /**
    * A file's text; refused (404) where there is no such file. Asked `if-any`, so a file not there (often: a bibliography
    * not made yet) is said as nothing there (204), not as a failure in the page's console; an older host's 404 is as before.
    */
   async fileText(path: string) {
-    const res = await this.req(`/api/files?path=${encodeURIComponent(path)}&if-any=1`);
+    const res = await this.call(FILES.text, { query: { path, 'if-any': '1' } });
     if (res.status === 204) throw new ApiError(404, 'No such file');
     return res.text();
   }
   /** A workspace file as it is (an image to show), with its type. */
-  async rawFile(path: string, signal?: AbortSignal) { return (await this.req(`/api/raw?path=${encodeURIComponent(path)}`, signal ? { signal } : {})).blob(); }
+  async rawFile(path: string, signal?: AbortSignal) { return (await this.call(WRITING.raw, { query: { path }, ...(signal ? { signal } : {}) })).blob(); }
   /**
    * A shown type's service's route (0219): /api/formats/<type>/<path>, the body JSON with who asks. The host's answer
    * whatever its status (the view says what went wrong); throws only where the host cannot be reached.
@@ -144,13 +162,11 @@ export class HostApi {
   }
   /** Keep an image beside a document (in images/ next to it); its path, and its address relative to the document. */
   uploadImage(doc: string, name: string, image: Blob, by: { name: string; email: string }) {
-    const q = new URLSearchParams({ doc, name, by: by.name, email: by.email });
-    return this.json<{ path: string; src: string; size: number; removed: string[] }>(`/api/images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
+    return this.call(WRITING.image, { query: { doc, name, by: by.name, email: by.email }, body: image });
   }
   /** Keep an image in a folder ('' the top) as a file of its own (0209); its path, and whether the same image was there already. */
   addFolderImage(folder: string, name: string, image: Blob, by: { name: string; email: string }) {
-    const q = new URLSearchParams({ folder, name, by: by.name, email: by.email });
-    return this.json<{ path: string; size: number; removed: string[]; existed: boolean }>(`/api/folder-images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
+    return this.call(WRITING.folderImage, { query: { folder, name, by: by.name, email: by.email }, body: image });
   }
   /**
    * Keep files of any kind in a folder ('' the top) as they are (0297, 0301), in one commit: each at its path under the
@@ -159,95 +175,94 @@ export class HostApi {
    * Each added (or there already), and each left out, with why.
    */
   addFolderFiles(folder: string, files: { path: string; file: Blob }[], by: { name: string; email: string }, folders: string[] = []) {
-    const q = new URLSearchParams({ folder, by: by.name, email: by.email });
     const head = `${JSON.stringify({ files: files.map((f) => ({ path: f.path, size: f.file.size })), ...(folders.length ? { folders } : {}) })}\n`;
-    return this.json<{ added: { from: string; path: string; size: number; existed: boolean }[]; skipped: { path: string; why: string }[] }>(`/api/folder-files?${q}`, { method: 'POST', body: new Blob([head, ...files.map((f) => f.file)]), headers: { 'content-type': 'application/octet-stream' } });
+    return this.call(WRITING.folderFiles, { query: { folder, by: by.name, email: by.email }, body: new Blob([head, ...files.map((f) => f.file)]) });
   }
   /** How a workspace file would be opened in this computer's own app (0301): in its app, or its folder shown (one that would run). */
-  openFileHow(path: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}`); }
+  openFileHow(path: string) { return this.call(OPENING.how, { query: { path } }); }
   /** Open a workspace file in this computer's own app for its kind, or show it in its folder (0301). */
-  openFile(path: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
+  openFile(path: string) { return this.call(OPENING.open, { query: { path } }); }
   /**
    * Open in… (0527): how it would be opened, and the apps on this computer that open it, the default first; `chooser`
    * where the system shows its own instead (Windows).
    */
-  openWithApps(path: string) { return this.json<{ how: 'app' | 'folder'; apps?: { id: string; name: string; default: boolean }[]; chooser?: boolean }>(`/api/open-file?path=${encodeURIComponent(path)}&apps=1`); }
+  openWithApps(path: string) { return this.call(OPENING.how, { query: { path, apps: '1' } }); }
   /** The file opened in one of those apps (its id), or `chooser`, the system's own Open with dialog (0527). */
-  openFileWith(path: string, app: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}&app=${encodeURIComponent(app)}`, { method: 'POST' }); }
+  openFileWith(path: string, app: string) { return this.call(OPENING.open, { query: { path, app } }); }
   /** A text open here written to its file now, before the file is handed to another app (0527). */
-  async writeOpen(path: string) { await this.req(`/api/write-open?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
+  async writeOpen(path: string) { await this.call(OPENING.writeOpen, { query: { path } }); }
   /** A file or folder dragged out of the page into another app (0469): where it is on this computer, its open texts written first. */
-  dragOut(path: string) { return this.json<{ path: string }>(`/api/drag-out?path=${encodeURIComponent(path)}`, { method: 'POST' }).then((r) => r.path); }
+  dragOut(path: string) { return this.call(OPENING.dragOut, { query: { path } }).then((r) => r.path); }
   /** A file, a folder or the whole workspace ('') shown in this computer's file manager, chosen there (0768); its open texts written first. */
-  async reveal(path: string) { await this.req(`/api/reveal?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
+  async reveal(path: string) { await this.call(OPENING.reveal, { query: { path } }); }
   /** How much the workspace's history takes on the host's computer, in bytes (0108). */
-  storage() { return this.json<{ history: number }>('/api/storage'); }
+  storage() { return this.call(HISTORY.storage); }
   /** Who made a commit, and when (ISO). */
-  commitInfo(hash: string) { return this.json<{ author: string; date: string }>(`/api/commits/${encodeURIComponent(hash)}`); }
-  createFolder(path: string) { return this.json('/api/folders', { method: 'POST', body: JSON.stringify({ path }) }); }
+  commitInfo(hash: string) { return this.call(HISTORY.commit, { params: { hash } }); }
+  createFolder(path: string) { return this.call(FILES.folder, { body: { path } }); }
   /** Text added at a document's end, a paragraph of its own (0391: a `kuraa://add` link); made where it is not there. */
-  appendToFile(path: string, text: string, by: { name: string; email: string } | null) { return this.json<{ path: string; changed: boolean }>('/api/files/append', { method: 'POST', body: JSON.stringify({ path, text, by }) }); }
+  appendToFile(path: string, text: string, by: Asker | null) { return this.call(FILES.append, { body: { path, text, by } }); }
   /** A new file; `private` (0687): read by its maker alone (and the owner, who reads everything: 0110). */
-  createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.json('/api/files', { method: 'POST', body: JSON.stringify({ path, content, ...(o.private ? { private: true } : {}) }) }); }
+  createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.call(FILES.create, { body: { path, content, ...(o.private ? { private: true as const } : {}) } }); }
   /** Rename or move a file or folder; for a document, `title` also gives it a new title (`to` may then equal `from`). */
-  renameFile(from: string, to: string, title?: string) { return this.json('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to, title }) }); }
+  renameFile(from: string, to: string, title?: string) { return this.call(FILES.move, { body: { from, to, title } }); }
   /** Delete a file or folder; `undo`, what puts it back while the host holds it (0397), null where it could not. */
-  deleteFile(path: string) { return this.json<{ path: string; commit: string | null; undo?: string | null }>(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' }); }
+  deleteFile(path: string) { return this.call(FILES.delete, { query: { path } }); }
   /** A document deleted only if nothing is written in it (0682): `kept` where something is; neither where there is no file. */
-  deleteIfUnwritten(path: string) { return this.json<{ path: string; commit: string | null; kept?: boolean }>(`/api/files?path=${encodeURIComponent(path)}&unwritten=1`, { method: 'DELETE' }); }
+  deleteIfUnwritten(path: string) { return this.call(FILES.delete, { query: { path, unwritten: '1' } }); }
   /** A delete undone (0397): what it took away put back, by the `undo` it gave. */
-  restoreDeleted(undo: string) { return this.json<{ path: string; paths: string[]; commit: string | null }>('/api/files/restore', { method: 'POST', body: JSON.stringify({ undo }) }); }
-  version(path: string | null, message: string) { return this.json<{ commit: string | null }>('/api/versions', { method: 'POST', body: JSON.stringify({ path, message }) }); }
-  history(path: string) { return this.json<{ commits: CommitInfo[] }>(`/api/history?path=${encodeURIComponent(path)}`).then((r) => r.commits); }
-  async textAt(commit: string, path: string) { return (await this.req(`/api/history/${encodeURIComponent(commit)}?path=${encodeURIComponent(path)}`)).text(); }
-  components() { return this.json<ComponentsInfo>('/api/components'); }
+  restoreDeleted(undo: string) { return this.call(FILES.restore, { body: { undo } }); }
+  version(path: string | null, message: string) { return this.call(HISTORY.version, { body: { path, message } }); }
+  history(path: string) { return this.call(HISTORY.commits, { query: { path } }).then((r) => r.commits); }
+  async textAt(commit: string, path: string) { return (await this.call(HISTORY.textAt, { params: { commit }, query: { path } })).text(); }
+  components() { return this.call(WORKSPACE.components); }
   /** Tools, and how each stands on the host's computer. */
   tools() { return this.json<ToolsInfo>('/api/tools'); }
   /** Start downloading a tool (or join its download); follow it with tools(). */
   downloadTool(id: string) { return this.json<{ ok: boolean; message: string }>('/api/tools/download', { method: 'POST', body: JSON.stringify({ id }) }); }
   removeTool(id: string) { return this.json<{ ok: boolean; message: string }>('/api/tools/remove', { method: 'POST', body: JSON.stringify({ id }) }); }
-  peers() { return this.json<PeersInfo>('/api/peers'); }
-  peerLinks() { return this.json<{ links: InviteLinkInfo[] }>('/api/peers/links').then((r) => r.links); }
+  peers() { return this.call(PEERS.status); }
+  peerLinks() { return this.call(PEERS.links).then((r) => r.links); }
   /** An invite link: for one person (`once`) or anyone, lasting `hours` (null: no expiry). Turns syncing on if it is not. */
   /** Who may change a file (0066). */
-  access(path: string) { return this.json<FileAccess>(`/api/access?path=${encodeURIComponent(path)}`); }
+  access(path: string) { return this.call(ACCESS.file, { query: { path } }); }
   /** Whether you may make a file in a folder ('' the top), by the rules there (0508); a host from before says nothing: you may. */
-  async mayMake(folder: string) { return (await this.json<{ may?: boolean }>(`/api/access/make?folder=${encodeURIComponent(folder)}`)).may !== false; }
-  rules() { return this.json<RulesInfo>('/api/rules'); }
+  async mayMake(folder: string) { return (await this.call(ACCESS.mayMake, { query: { folder } })).may !== false; }
+  rules() { return this.call(ACCESS.rules); }
   /** What the workspace is made of, counted (0744): its owner's and admins'. */
-  health() { return this.json<WorkspaceHealthInfo>('/api/health'); }
+  health() { return this.call(ACCESS.health); }
   /** Make a clash's losing change again, on purpose, after both (0078). */
-  redoClash(op: string) { return this.json<RulesInfo>(`/api/clashes/${encodeURIComponent(op)}/redo`, { method: 'POST' }); }
+  redoClash(op: string) { return this.call(ACCESS.redo, { params: { op } }); }
   /** Found a workspace from before 0066 again, as its owner (0078). */
   /** Who reads a file: everyone in the workspace (null), or an audience (people's IDs, `group:<name>`, `admins`) (0066). */
-  setAudience(path: string, audience: string[] | null) { return this.json<FileAccess>('/api/audience', { method: 'POST', body: JSON.stringify({ path, audience }) }); }
+  setAudience(path: string, audience: string[] | null) { return this.call(ACCESS.audience, { body: { path, audience } }); }
   /** Say who may change a path (people's IDs, `group:<name>`, `admins`); none takes the rule away. */
   /** Yes, as a reader of a file in a sealed workspace, to whom its audience proposes (0073, step 2b). */
-  agreeToReaders(path: string) { return this.json<FileAccess>('/api/audience/agree', { method: 'POST', body: JSON.stringify({ path }) }); }
+  agreeToReaders(path: string) { return this.call(ACCESS.agree, { body: { path } }); }
   /** No, as a reader of a file in a sealed workspace, to whom its audience proposes (0073, step 5). */
-  declineReaders(path: string) { return this.json<FileAccess>('/api/audience/decline', { method: 'POST', body: JSON.stringify({ path }) }); }
+  declineReaders(path: string) { return this.call(ACCESS.decline, { body: { path } }); }
   /** Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's. */
-  setOwnerReads(on: boolean) { return this.json<{ ownerReads: boolean }>('/api/workspace/owner-reads', { method: 'POST', body: JSON.stringify({ on }) }); }
-  setRule(path: string, by: string[]) { return this.json<RulesInfo>('/api/rules', { method: 'POST', body: JSON.stringify({ path, by }) }); }
+  setOwnerReads(on: boolean) { return this.call(ACCESS.ownerReads, { body: { on } }); }
+  setRule(path: string, by: string[]) { return this.call(ACCESS.setRule, { body: { path, by } }); }
   /** Put someone in a group as admin or member, or take them out (null). */
-  setGroupRole(group: string, who: string, role: 'admin' | 'member' | null) { return this.json<RulesInfo>(`/api/groups/${encodeURIComponent(group)}`, { method: 'POST', body: JSON.stringify({ who, role }) }); }
+  setGroupRole(group: string, who: string, role: 'admin' | 'member' | null) { return this.call(ACCESS.group, { params: { group }, body: { who, role } }); }
   /** Make someone of the workspace an admin or a member (an admin's to do, 0066). */
-  setRole(id: string, role: 'admin' | 'member') { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ role }) }); }
+  setRole(id: string, role: 'admin' | 'member') { return this.call(PEERS.setRole, { params: { id }, body: { role } }); }
   /** Give the owner's role to someone in the workspace (the owner's to do, 0070). */
-  makeOwner(id: string) { return this.json<PeopleInfo>(`/api/peers/owner/${encodeURIComponent(id)}`, { method: 'POST' }); }
+  makeOwner(id: string) { return this.call(PEERS.owner, { params: { id } }); }
   /** Take someone out of the workspace, with their devices (an admin's to do; or yourself). */
   /** Someone who lost their identity (`lost`) recognised in a new one already in (`id`), taking their place (0686). */
-  recognise(id: string, lost: string) { return this.json<PeopleInfo & { spacesLeft: number }>(`/api/peers/people/${encodeURIComponent(id)}/continues`, { method: 'POST', body: JSON.stringify({ lost }) }); }
+  recognise(id: string, lost: string) { return this.call(PEERS.continues, { params: { id }, body: { lost } }); }
   /** Say you are someone here (`lost`) who lost their identity (0689): an admin gives you their place. */
-  removePerson(id: string, closeLinks?: boolean) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE', ...(closeLinks ? { body: JSON.stringify({ closeLinks }) } : {}) }); }
+  removePerson(id: string, closeLinks?: boolean) { return this.call(PEERS.removePerson, { params: { id }, body: closeLinks ? { closeLinks } : undefined }); }
   /** Who can change the workspace as a whole (0508): everyone in it, or the people chosen (the rest reading only). */
-  setChangers(to: 'everyone' | 'chosen') { return this.json<PeopleInfo>('/api/peers/changers', { method: 'POST', body: JSON.stringify({ to }) }); }
+  setChangers(to: 'everyone' | 'chosen') { return this.call(PEERS.changers, { body: { to } }); }
   /** Whether someone may change the workspace, or only read it (0508; an admin's to do). */
-  setChanges(id: string, may: boolean) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}/changes`, { method: 'POST', body: JSON.stringify({ may }) }); }
+  setChanges(id: string, may: boolean) { return this.call(PEERS.changes, { params: { id }, body: { may } }); }
   /** `changes`: whether whoever joins may change the workspace, or only read it (0508); may, if not said. */
   /** `place` (0738): whose place, of someone here who lost their identity, its holder is given as their join counts. */
-  createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean; place?: string }) { return this.json<InviteLinkInfo & { link: string }>('/api/peers/links', { method: 'POST', body: JSON.stringify(o) }); }
-  revokeLink(id: string) { return this.json(`/api/peers/links/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean; place?: string }) { return this.call(PEERS.createLink, { body: o }); }
+  revokeLink(id: string) { return this.call(PEERS.revokeLink, { params: { id } }); }
   /**
    * Show a pairing code (0171): an invite link made here; this device asking to be vouched for (0454: `device`), or to
    * keep your identity (`move`). Its id, its words, and when it ends.
@@ -260,44 +275,44 @@ export class HostApi {
   /** Remove a device from the workspace, for good (it keeps its copy). */
   /** Take a server out of the workspace, for good (0099): the owner's. */
   /** Take a server out (0099): invited back by a new link; `forGood` (its key lost or stolen), never with that key again. The owner's. */
-  removeServer(key: string, forGood = false) { return this.json<PeopleInfo>(`/api/peers/servers/${encodeURIComponent(key)}${forGood ? '?for-good=1' : ''}`, { method: 'DELETE' }); }
+  removeServer(key: string, forGood = false) { return this.call(PEERS.removeServer, { params: { key }, query: forGood ? { 'for-good': '1' } : {} }); }
   /** A device removed from the workspace; one of your own (0433): `secret`, it may be in someone else's hands, so the workspaces it is in get new secrets. */
   removeDevice(key: string, secret?: boolean, closeLinks?: boolean) {
     const said = { ...(secret === undefined ? {} : { secret }), ...(closeLinks ? { closeLinks } : {}) };
-    return this.json<{ ok: boolean; revoked?: boolean }>(`/api/peers/devices/${encodeURIComponent(key)}`, { method: 'DELETE', ...(Object.keys(said).length ? { body: JSON.stringify(said) } : {}) });
+    return this.call(PEERS.removeDevice, { params: { key }, body: Object.keys(said).length ? said : undefined });
   }
-  renameDevice(name: string) { return this.json<{ name: string }>('/api/peers/name', { method: 'POST', body: JSON.stringify({ name }) }); }
+  renameDevice(name: string) { return this.call(PEERS.rename, { body: { name } }); }
   /**
    * Found the workspace again (0688): in its owner's place, who lost their identity; or alone (0138, 0740), out of it
    * with no way back in or beginning it again as its owner (0712), a workspace of your own. This copy the one founded.
    */
   /** Claim ownership (0753): a fork of this copy, you its owner; `reclaims`, you say you are its owner under a new identity. */
   /** What claiming ownership here would do (0753), for its dialog. */
-  claimPlan() { return this.json<ClaimPlan>('/api/peers/claim'); }
-  fork(o: { reclaims?: boolean; offer?: boolean } = {}) { return this.json<{ ok: boolean }>('/api/peers/fork', { method: 'POST', body: JSON.stringify(o) }); }
+  claimPlan() { return this.call(PEERS.claim); }
+  fork(o: { reclaims?: boolean; offer?: boolean } = {}) { return this.call(PEERS.fork, { body: o }); }
   /** What People proposes (0702, H5) done: spaces carried over, places given back. */
-  acceptProposals() { return this.json<PeopleInfo>('/api/peers/proposals', { method: 'POST' }); }
-  settleAgain() { return this.json<{ ok: boolean }>('/api/peers/settle-again', { method: 'POST' }); }
+  acceptProposals() { return this.call(PEERS.proposals); }
+  settleAgain() { return this.call(PEERS.settleAgain); }
   /**
    * Your personal backups of this workspace (0422), by their kind (the kinds the features on for you describe), and
    * whether this host keeps them: from `/api/backups`, in the shape each sync had before.
    */
-  backups() { return this.json<BackupsInfo>('/api/backups'); }
+  backups() { return this.call(BACKUPS.list); }
   /** Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). */
-  heldDeletions() { return this.json<{ held: string[] }>('/api/outside/held'); }
+  heldDeletions() { return this.call(WORKSPACE.held); }
   /** Many files deleted on other devices, put away here (0822), not yet seen; and one seen. */
-  deletedElsewhere() { return this.json<{ notices: DeletedElsewhere[] }>('/api/deleted-elsewhere'); }
+  deletedElsewhere() { return this.call(WORKSPACE.deletedElsewhere); }
   /** This device's history as last checked (0826): what could not be mended, if anything. */
-  historyChecked() { return this.json<{ checked: { at: string; full: boolean; mended: number; problem: string | null } | null }>('/api/history-check'); }
+  historyChecked() { return this.call(WORKSPACE.historyCheck); }
   /** Them put back for everyone: those this person may change (0824). */
-  putBackDeletedElsewhere(id: string) { return this.json<{ back: string[] }>('/api/deleted-elsewhere/put-back', { method: 'POST', body: JSON.stringify({ id }) }); }
-  seenDeletedElsewhere(id: string) { return this.json<{ ok: boolean }>('/api/deleted-elsewhere/seen', { method: 'POST', body: JSON.stringify({ id }) }); }
+  putBackDeletedElsewhere(id: string) { return this.call(WORKSPACE.putBack, { body: { id } }); }
+  seenDeletedElsewhere(id: string) { return this.call(WORKSPACE.seen, { body: { id } }); }
   /** Your answer to them: they go for everyone, or are put back as last saved. */
-  answerHeldDeletions(answer: 'delete' | 'restore') { return this.json<{ done: string[] }>('/api/outside/held', { method: 'POST', body: JSON.stringify({ answer }) }); }
+  answerHeldDeletions(answer: 'delete' | 'restore') { return this.call(WORKSPACE.answerHeld, { body: { answer } }); }
   /** A personal backup added, of a kind: kept in your settings for this workspace, on each of your computers. */
-  addBackup(kind: string, target: string) { return this.json<BackupsInfo>('/api/backups', { method: 'POST', body: JSON.stringify({ kind, target }) }); }
+  addBackup(kind: string, target: string) { return this.call(BACKUPS.add, { body: { kind, target } }); }
   /** One removed; with `repository`, the repository Kuraa made for it deleted on its site first (0544). */
-  removeBackup(name: string, repository = false) { return this.json<BackupsInfo>(`/api/backups/${encodeURIComponent(name)}${repository ? '?repository=1' : ''}`, { method: 'DELETE' }); }
+  removeBackup(name: string, repository = false) { return this.call(BACKUPS.remove, { params: { name }, query: repository ? { repository: '1' } : {} }); }
   /**
    * The person's credentials (0298): every one a component here asks for, whose account each reaches (never the
    * credential), and how it stands for sharing; with an address, the one by site for its site too (an online copy's).
@@ -371,14 +386,14 @@ export class HostApi {
   makeServerDevice(address: string) { return this.json<{ link: string; expires: number; name: string }>('/api/person/server/device', { method: 'POST', body: JSON.stringify({ address }) }); }
   nameKey(key: string, name: string, server: string | null) { return this.json<{ said: number }>('/api/person/keys/name', { method: 'POST', body: JSON.stringify({ key, name, server }) }); }
   /** Sync; how many changes came in, and how many conflicts their merges kept. */
-  sync() { return this.json<{ ok: boolean; message: string; brought?: number; conflicts?: number }>('/api/sync', { method: 'POST' }); }
-  runs(path: string) { return this.json<{ runs: RunRecord[]; pending: RunRecord[]; session: RunSessionInfo; asked?: string[] }>(`/api/runs?path=${encodeURIComponent(path)}`); }
-  run(req: RunRequest) { return this.json<RunRecord>('/api/runs', { method: 'POST', body: JSON.stringify(req) }); }
-  interruptRuns(path: string) { return this.json('/api/runs/interrupt', { method: 'POST', body: JSON.stringify({ path }) }); }
-  restartRuns(path: string) { return this.json('/api/runs/restart', { method: 'POST', body: JSON.stringify({ path }) }); }
-  packages(engine: string) { return this.json<{ packages: PackageInfo[] }>(`/api/packages?engine=${encodeURIComponent(engine)}`).then((r) => r.packages); }
-  installPackages(engine: string, refs: string[], by: { name: string; email: string; color: string }) { return this.json<PackageResult>('/api/packages/install', { method: 'POST', body: JSON.stringify({ engine, refs, by }) }); }
-  removePackages(engine: string, names: string[], by: { name: string; email: string; color: string }) { return this.json<PackageResult>('/api/packages/remove', { method: 'POST', body: JSON.stringify({ engine, names, by }) }); }
+  sync() { return this.call(WORKSPACE.sync); }
+  runs(path: string) { return this.call(RUNS.list, { query: { path } }); }
+  run(req: RunRequest) { return this.call(RUNS.run, { body: req }); }
+  interruptRuns(path: string) { return this.call(RUNS.interrupt, { body: { path } }); }
+  restartRuns(path: string) { return this.call(RUNS.restart, { body: { path } }); }
+  packages(engine: string) { return this.call(RUNS.packages, { query: { engine } }).then((r) => r.packages); }
+  installPackages(engine: string, refs: string[], by: Asker) { return this.call(RUNS.install, { body: { engine, refs, by } }); }
+  removePackages(engine: string, names: string[], by: Asker) { return this.call(RUNS.remove, { body: { engine, names, by } }); }
   /** What a document can be rendered to here, and its latest renders. */
   renders(path: string) { return this.json<RenderInfo>(`/api/renders?path=${encodeURIComponent(path)}`); }
   /**
@@ -477,5 +492,5 @@ export class HostApi {
     if (!def.reply) return undefined;
     return res.json();
   }
-  clearRuns(path: string, chunk?: ChunkRef) { return this.json('/api/runs/clear', { method: 'POST', body: JSON.stringify({ path, chunk }) }); }
+  clearRuns(path: string, chunk?: ChunkRef) { return this.call(RUNS.clear, { body: { path, chunk } }); }
 }

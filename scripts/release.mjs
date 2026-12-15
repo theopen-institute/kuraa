@@ -100,8 +100,15 @@ const sha = (ref) => (ok('rev-parse', '-q', '--verify', `${ref}^{commit}`) ? git
  * es-git commit its sources.json names; `unknown` where the network could not say.
  */
 const libgit2Security = (c) => libgit2Standing(git('show', `${c}:packages/git-native/build/es-git.patch`), undefined, JSON.parse(git('show', `${c}:packages/git-native/build/sources.json`)).esGit.commit);
-const libgit2Unpinned = (c) =>
-  unpinned(JSON.parse(git('show', `${c}:packages/git-native/build/sources.json`)), sha256(execFileSync('git', ['show', `${c}:packages/git-native/build/es-git.patch`], { cwd: ROOT })));
+const libgit2Unpinned = (c) => {
+  const at = (file) => execFileSync('git', ['show', `${c}:packages/git-native/build/${file}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] });
+  // libgit2.patch since 0832; a commit before it has none.
+  let libgit2Patch = null;
+  try {
+    libgit2Patch = sha256(at('libgit2.patch'));
+  } catch { /* none at that commit */ }
+  return unpinned(JSON.parse(git('show', `${c}:packages/git-native/build/sources.json`)), { patch: sha256(at('es-git.patch')), libgit2Patch });
+};
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry-run');

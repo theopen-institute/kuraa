@@ -27,6 +27,10 @@ It puts libgit2 in place too, the host's git: the build of es-git with Kuraa's a
 (`node packages/git-native/build/use-pin.mjs` again if it was offline;
 [0346](../decisions/0346-libgit2-the-hosts-only-git.md)). Where `es-git.patch` has changed since the pin,
 build it instead: `node packages/git-native/build/build-es-git.mjs` (Rust and a C compiler, about a minute).
+Where only `libgit2.patch` has (Kuraa's changes to libgit2 itself), the pin is taken all the same and said:
+the module is the same to the host. CI and a release take only one built with it: a new release of it is made
+by the "Dependency: libgit2" workflow, with a new `release.tag` in `sources.json`, then pinned
+(`node packages/git-native/build/release.mjs --pin`; [0832](../decisions/0832-no-step-taken-on-a-guess.md)).
 
 ## Develop
 

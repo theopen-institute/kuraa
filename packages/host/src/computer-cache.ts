@@ -8,7 +8,8 @@ import { join, resolve } from 'node:path';
 /** Kuraa's folder in this computer's cache. */
 export function computerCacheDir(): string {
   if (process.env.KURAA_CACHE) return resolve(process.env.KURAA_CACHE);
-  const base = process.platform === 'darwin' ? join(homedir(), 'Library', 'Caches')
+  // An Apple device's caches; on an iPhone the app's, as its container's top is not to be written to (0812).
+  const base = process.platform === 'darwin' || (process.platform as string) === 'ios' ? join(homedir(), 'Library', 'Caches')
     : process.platform === 'win32' ? (process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'))
       : (process.env.XDG_CACHE_HOME || join(homedir(), '.cache'));
   return join(base, 'kuraa');

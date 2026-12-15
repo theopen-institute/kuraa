@@ -49,7 +49,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Running code](#running-code): 16 records
 - [Sync, history and backups](#sync-history-and-backups): 118 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 126 records, 7 replaced
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 51 records, 4 replaced
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 52 records, 4 replaced
 - [Components and the core](#components-and-the-core): 62 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 47 records
 - [How Kuraa is made](#how-kuraa-is-made): 51 records
@@ -819,6 +819,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0762](0762-the-command-is-kuraa.md) | The command is kuraa | done |
 | [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md) | A server holds a workspace once, and says why one is not in | done; changed by [0832](0832-no-step-taken-on-a-guess.md) |
 | [0795](0795-each-server-device-in-a-process-of-its-own.md) | Each server device in a process of its own | done |
+| [0833](0833-a-workspace-opens-after-the-lists-turn.md) | A workspace opens after the list's turn | done |
 
 ## Components and the core
 

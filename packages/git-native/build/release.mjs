@@ -20,8 +20,8 @@
 //   node packages/git-native/build/release.mjs --pin
 //     the published release's git-native.json pinned in sources.json (its `release`).
 //
-// A release is made from sources.json's esGit commit and the es-git.patch here; carry.mjs takes it only while they are
-// still those. A new commit or patch is a new release: a new `release.tag` (releases are immutable, 0136).
+// A release is made from sources.json's esGit commit and the es-git.patch and libgit2.patch here; carry.mjs takes it
+// only while they are still those. A new commit or patch is a new release: a new `release.tag` (releases are immutable, 0136).
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -94,7 +94,8 @@ if (argv.includes('--pin')) {
   const manifest = await res.json();
   const now = builtFrom();
   if (manifest.commit !== now.commit || manifest.patch !== now.patch) throw new Error(`${TAG} was built from es-git ${manifest.commit.slice(0, 7)} with a patch ${manifest.patch.slice(0, 12)}, not this checkout's ${now.commit.slice(0, 7)} and ${now.patch.slice(0, 12)}`);
-  sources.release = { tag: TAG, commit: manifest.commit, patch: manifest.patch, platforms: manifest.platforms };
+  if (manifest.libgit2Patch !== now.libgit2Patch) throw new Error(`${TAG} was built with ${manifest.libgit2Patch ? `a libgit2.patch ${manifest.libgit2Patch.slice(0, 12)}` : 'no libgit2.patch'}, not this checkout's ${now.libgit2Patch.slice(0, 12)}`);
+  sources.release = { tag: TAG, commit: manifest.commit, patch: manifest.patch, libgit2Patch: manifest.libgit2Patch, platforms: manifest.platforms };
   writeFileSync(SOURCES, JSON.stringify(sources, null, 2) + '\n');
   say(`pinned ${Object.keys(manifest.platforms).join(', ')} from ${TAG}`);
   exit(0);

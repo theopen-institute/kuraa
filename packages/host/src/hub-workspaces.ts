@@ -3,10 +3,13 @@
 // could not open and whether a newer Kuraa wrote what it needs (0644), the cloud storage service keeping its folder
 // (0103), its own id where it syncs (0394), and its host answering what is read from disk while it opens (hub-pass's
 // EARLY). A host is closed one way (taken off the table first, so no request reaches it closing), and a workspace
-// dropped one way: everything known of it forgotten, then the list saved.
+// dropped one way: everything known of it forgotten, then the list saved. A workspace's opening runs after the list's
+// turn that began it (0831 R10d): what is asked of that workspace in a turn of its own waits for it outside the turn
+// (inTurnOnceOpen), so that a slow one holds no other change.
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Host } from './host.js';
+import type { SerialQueue, Turn } from './base/serial.js';
 import type { KeptHost } from './host-start.js';
 import { renameOver, writeAtomic } from './base/files.js';
 import { OpenHosts } from './workspaces-here.js';
@@ -257,6 +260,28 @@ export class WorkspaceTable {
 
   private over(id: string, until: Promise<void>): void {
     if (this.openings.get(id) === until) this.openings.delete(id);
+  }
+
+  /**
+   * Once workspace `id` is not opening (an opening begun meanwhile waited for too), outside the list's turn (0831 R10d):
+   * whether it is on the list still.
+   */
+  async settled(id: string): Promise<boolean> {
+    for (let w = this.openings.get(id); w; w = this.openings.get(id)) await w.catch(() => undefined);
+    return !!this.get(id);
+  }
+
+  /**
+   * `step` in the list's turn (`serial`) once workspace `id` is not opening (0831 R10d): its opening waited for outside
+   * the turn, so that a slow one (a folder a cloud storage service keeps) holds no other change of the list, nor the
+   * settings; and waited for again where another began before the turn came.
+   */
+  async inTurnOnceOpen<T>(serial: SerialQueue, id: string, step: (turn: Turn) => Promise<T>): Promise<T> {
+    for (;;) {
+      await this.settled(id);
+      const done = await serial(async (turn) => (this.openings.has(id) ? null : { value: await step(turn) }));
+      if (done) return done.value;
+    }
   }
 
   /** Once every workspace that was opening has opened (or could not). */

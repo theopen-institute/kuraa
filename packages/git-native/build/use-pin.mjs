@@ -25,8 +25,12 @@ try {
 
 async function usePin() {
   const sources = readSources();
-  const why = unpinned(sources, builtFrom().patch, [p]);
+  // A pin built before libgit2.patch was as it is (0832) is this computer's all the same, said: CI and a release
+  // build or carry only one built with it.
+  const why = unpinned(sources, builtFrom(), [p], { libgit2: false });
   if (why) throw new Error(`use-pin: no libgit2 for ${p}: ${why}. Build es-git (build-es-git.mjs)`);
+  const older = unpinned(sources, builtFrom(), [p]);
+  if (older) stdout.write(`use-pin: ${older}: taken here all the same, as a release will not be (build-es-git.mjs builds it with it)\n`);
   const { release } = sources;
   const files = release.platforms[p];
 

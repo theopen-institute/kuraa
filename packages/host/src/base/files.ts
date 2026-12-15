@@ -274,9 +274,11 @@ async function placeExclusive(tmp: string, abs: string): Promise<void> {
 
 /**
  * A folder's names made to last (fsync), a file renamed into it: on Linux, where a rename is on the disk only once its
- * folder is. Not on macOS, where it doubled a small write (2.5 ms to 5, measured 2026-12-10) and gives nothing: fsync
- * there never reaches the disk itself (F_FULLFSYNC would, and is asked of no write here). Nor on Windows, where a
- * folder cannot be opened so. Not worth failing a write for.
+ * folder is. Not on macOS, where it doubled a small write (2.5 ms to 5, measured 2026-12-10): Node's sync there is
+ * F_FULLFSYNC (libuv's), which puts the drive's cache on the disk itself, so the file's own sync before its rename has
+ * its bytes there, and APFS keeps its renames in order in its journal: a stop leaves the old file or the new, each
+ * whole (0832: the word here before, that no sync on macOS reaches the disk, was wrong). Nor on Windows, where a folder
+ * cannot be opened so. Not worth failing a write for.
  */
 async function syncFolder(dir: string): Promise<void> {
   if (process.platform !== 'linux' && process.platform !== 'android') return;

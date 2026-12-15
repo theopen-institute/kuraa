@@ -126,7 +126,15 @@ pure moves and narrowed types, behaviour unchanged.
   `PersonStore` owned per hub.
 - **R4. http.ts: the framework apart from the routes.** An `http-core.ts` (`send`, `readChecked`, `requestUrl`,
   `tokenOf`, Context, Route), breaking the 14-file run-time cycle; pairing's Maps (`askings`, `offers`) in an object
-  the hub owns.
+  the hub owns. *Done (http-core): `http-core.ts`, the framework (answers, bodies, tokens, the route table's types and
+  lookup), which imports no route; the page's files served by a `StaticFiles` each server keeps (`static-files.ts`);
+  pairing's offers and waiting requests in `Pairings`, kept by who acts for the person (PersonScope: the hub's, or a host
+  on its own); your identity's routes, its acts and pairing's in `person-routes.ts`, `person-acts.ts` and
+  `pairing-routes.ts`; `YouSource` in a leaf; http.ts and the route modules on the host's ports (HostServed for what
+  http.ts's own routes alone reach), and R1's leftover cycle through host-ports and features broken by a leaf of types
+  (`given-here.ts`). The run-time cycle: 14 files before, none with http.ts now (left: the hub's 4, R5; person.ts's 7,
+  R3). Left in http.ts: the workspace's, runs', files', history's, backups', devices', features' and formats' routes,
+  the request handler and git's backend (1,290 lines from 2,096), each family a clean move when wanted.*
 - **R5. The Hub class by what it does.** `hub.ts:533`: 2,555 lines, 204 members, 69 imports. A registry (open, list,
   add, found), joining and copying, servers and giving, device settings and components; the hub-*.ts files given ports
   in place of HubOptions and KeptHost.

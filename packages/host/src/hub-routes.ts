@@ -13,7 +13,7 @@ import { RENDER_TOOLS_PATH } from '@kuraa-writer/kernel/render-wire';
 import type { RendererPage } from '@kuraa-writer/run-kit';
 import { HttpError } from './errors.js';
 import { errorBody } from './error-kinds.js';
-import { personRequest } from './http.js';
+import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
 import { readBody, readChecked, requestUrl, sameToken, send, tokenOf } from './http-core.js';
 import { body, checked, opaque, personOf } from './input.js';

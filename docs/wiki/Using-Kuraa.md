@@ -402,7 +402,10 @@ not listed is never chosen for you, and **More voices…** at the foot of the pl
 ([0721](../decisions/0721-the-voices-in-the-list.md)). A voice your account with its service cannot use now says so
 in the list (on a free ElevenLabs plan, the voices you added from its Voice Library *need a paid plan*) and is never
 chosen for you; and where a voice cannot read, the player stays open and says why, above its voices, so you can choose another there
-([0785](../decisions/0785-a-voice-its-account-cannot-use.md)).
+([0785](../decisions/0785-a-voice-its-account-cannot-use.md)). The player is one row, a phone's width: back, play,
+forward, the speed, the voice's button and stop; the voice's list, and the voices to download (a dot on the button
+while one is offered), open above it from that button, and open of themselves where a voice cannot read
+([0809](../decisions/0809-the-player-a-phone-holds.md)).
 A PDF is read from a passage you select in it (**Read
 Aloud** in its right-click menu; a click on a word there moves the reading), less its running heads, page numbers, footnotes, captions, equations, references and
 numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)). An EPUB is read the same way, from a

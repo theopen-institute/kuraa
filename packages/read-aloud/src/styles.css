@@ -29,15 +29,50 @@
 .read-aloud-privacy {
   color: var(--muted, #666);
 }
+/* The player: its controls in one row, which a phone's width holds; the voice's row above it once opened. As wide as
+   what it holds (the page's foot centres it), no wider than the foot. */
 .read-aloud-player {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-4);
+  min-width: 0;
   padding: var(--sp-4) var(--sp-8);
   font-size: var(--fs-12);
   color: var(--muted, #666);
 }
+.read-aloud-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.read-aloud-saying {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sp-4);
+  min-width: 0;
+}
+/* A narrow window: what is said beside the buttons on a line of its own above them. */
+@media (max-width: 520px) {
+  .read-aloud-saying {
+    order: -1;
+    flex-basis: 100%;
+  }
+  /* Starting said by the play button alone, so that the row keeps its height. */
+  .read-aloud-starting {
+    display: none;
+  }
+}
+.read-aloud-player[data-state='starting'] .read-aloud-play {
+  opacity: 0.5;
+}
+.read-aloud-voices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4) var(--sp-8);
+  padding-bottom: var(--sp-4);
+}
 button.read-aloud-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -82,13 +117,22 @@ button.read-aloud-text {
 .read-aloud-gap {
   flex: 1;
 }
-.read-aloud-field {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-4);
-  margin-left: 8px;
+button.read-aloud-open {
+  background: var(--selected);
+  color: var(--text, inherit);
 }
-.read-aloud-field select {
+/* Voices that could be downloaded, offered in the folded row. */
+.read-aloud-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+select.read-aloud-speed,
+select.read-aloud-voice {
   font: inherit;
   color: inherit;
   background: transparent;
@@ -96,8 +140,44 @@ button.read-aloud-text {
   border-radius: var(--r-5);
   padding: var(--sp-1) var(--sp-4);
 }
-.read-aloud-field select.read-aloud-voice {
-  max-width: 220px;
+/* The voice's list as wide as the row lets it, its long names cut, not the row widened. */
+select.read-aloud-voice {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 420px;
+}
+/* A touch screen (0318): the buttons a finger's size, 44px, side by side (their size is the room between their
+   marks), so that the row fits beside the window's button at the lower left; the speed as tall. */
+@media (pointer: coarse) {
+  .read-aloud-player {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .read-aloud-controls {
+    gap: var(--sp-4) 0;
+  }
+  button.read-aloud-button {
+    width: 44px;
+    height: 44px;
+  }
+  .read-aloud-button svg {
+    width: 18px;
+    height: 18px;
+  }
+  select.read-aloud-speed,
+  select.read-aloud-voice {
+    min-height: 36px;
+  }
+  select.read-aloud-speed {
+    margin: 0 var(--sp-4);
+  }
+  button.read-aloud-text {
+    min-height: 36px;
+  }
+  .read-aloud-dot {
+    top: 9px;
+    right: 9px;
+  }
 }
 
 /* Voices in the list (0721): read aloud's panel of your settings, a provider's voices folded under its name. */

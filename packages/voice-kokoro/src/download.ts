@@ -15,9 +15,10 @@
 //                            voices/, misaki/), used instead
 //   KURAA_KOKORO_LANGUAGES   a folder laid out as its other languages' (voices/, espeak/), used instead
 //   KURAA_ONNXRUNTIME        a folder of ONNX Runtime's binding and library for this platform, used instead
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
-import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
@@ -75,22 +76,41 @@ function pinnedFolder(o: { id: string; label: string; description: string; versi
         const res = await fetch(want.url, { signal, redirect: 'follow' });
         if (!res.ok || !res.body) throw new Error(`${o.label} could not be downloaded (${name} answered ${res.status}).`);
         const hash = createHash('sha256');
-        const count = new Transform({
-          transform(c: Buffer, _e, done) {
-            hash.update(c);
-            got += c.length;
-            if (Date.now() - said > 250) {
-              said = Date.now();
-              progress(`Downloading ${o.label}: ${mb(got)} of ${mb(total)}`);
-            }
-            done(null, c);
-          },
-        });
+        const counted = (c: Uint8Array) => {
+          hash.update(c);
+          got += c.length;
+          if (Date.now() - said > 250) {
+            said = Date.now();
+            progress(`Downloading ${o.label}: ${mb(got)} of ${mb(total)}`);
+          }
+        };
         const file = join(tmp, name);
         await mkdir(dirname(file), { recursive: true });
-        const body = Readable.fromWeb(res.body as never);
-        if (want.url.endsWith('.br')) await pipeline(body, count, createBrotliDecompress(), createWriteStream(file), { signal });
-        else await pipeline(body, count, createWriteStream(file), { signal });
+        if (want.url.endsWith('.br')) {
+          // Unpacked as it comes (the desktop app's ONNX Runtime, under Node).
+          const count = new Transform({
+            transform(c: Buffer, _e, done) {
+              counted(c);
+              done(null, c);
+            },
+          });
+          await pipeline(Readable.fromWeb(res.body as never), count, createBrotliDecompress(), createWriteStream(file), { signal });
+        } else {
+          // Written as it comes, by the body's reader and a file handle: under Bare too (an iPhone's host, 0812), whose
+          // fetch's body and Node's pipeline do not meet.
+          const reader = res.body.getReader();
+          const out = await open(file, 'w');
+          try {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              counted(value);
+              await out.write(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+            }
+          } finally {
+            await out.close();
+          }
+        }
         const sum = hash.digest('hex');
         if (sum !== want.sha256) throw new Error(`${o.label} was not what it should be (${name}'s checksum is ${sum}): nothing was kept.`);
       }

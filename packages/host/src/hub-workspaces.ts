@@ -66,11 +66,6 @@ export class WorkspaceTable {
     return this.save();
   }
 
-  /** The list, as it is from now, not saved: for a server's start until it uses add. */
-  entriesWithoutSaving(entries: Entry[]): void {
-    this.list = entries;
-  }
-
   /** A workspace put on the list, saved. */
   add(e: Entry): Promise<void> {
     this.list.push(e);
@@ -148,9 +143,8 @@ export class WorkspaceTable {
     try {
       const list = JSON.parse(text) as Entry[];
       if (!Array.isArray(list)) throw new Error('not a list');
-      return list.map(({ id, name, dir, added, removedAt, repository, bookmark }) => ({
+      return list.map(({ id, name, dir, added, repository, bookmark }) => ({
         id, name, dir, added,
-        ...(typeof removedAt === 'string' ? { removedAt } : {}),
         ...(typeof repository === 'string' ? { repository } : {}),
         ...(typeof bookmark === 'string' ? { bookmark } : {}),
       }));

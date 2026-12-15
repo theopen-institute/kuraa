@@ -3,7 +3,7 @@
 // stopped if it is closed first; a failure said, with Try again. Once its text
 // is read, the places in it offered (0202: FilePlaces), for features to mark.
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue';
-import type { FilePlaces, FileSelection, FormatViewContext, PassageMark } from '@kuraa-writer/format-kit';
+import type { FileMenuItem, FilePlaces, FileSelection, FormatViewContext, PassageMark } from '@kuraa-writer/format-kit';
 import { pageAt, type PdfMark, type PdfSelection, type PdfText } from '../pdfText.js';
 import PdfView from './PdfView.vue';
 
@@ -12,6 +12,7 @@ const S = {
   loading: 'Loading…',
   failed: (why: string) => `The PDF could not be had from the host: ${why}`,
   again: 'Try again',
+  copy: 'Copy',
 };
 
 /** RFC 3778, PDF's fragment identifiers: what a W3C FragmentSelector naming a page conforms to. */
@@ -45,6 +46,7 @@ const marks = computed<PdfMark[]>(() => [...layers.value].flatMap(([layer, ms]) 
 const selectionListeners = new Set<(s: FileSelection | null) => void>();
 const clickListeners = new Set<(layer: string, id: string, rect: DOMRect) => void>();
 const pointListeners = new Set<(offset: number) => void>();
+const menuListeners = new Set<(at: { x: number; y: number }) => void>();
 let selection: FileSelection | null = null;
 let offered = false;
 
@@ -78,6 +80,12 @@ function ready(text: PdfText) {
       pointListeners.add(fn);
       return () => pointListeners.delete(fn);
     },
+    // Its right-click menu (0792): Copy, the system's own where it draws the menu, the page's otherwise.
+    onMenu(fn) {
+      menuListeners.add(fn);
+      return () => menuListeners.delete(fn);
+    },
+    menuItems: (): FileMenuItem[] => [{ label: S.copy, edit: 'copy', keys: 'Mod-c', disabled: !selection, testid: 'pdf-menu-copy', run: () => void document.execCommand('copy') }],
   };
   props.ctx.offer(places);
 }
@@ -85,6 +93,13 @@ function ready(text: PdfText) {
 function selected(s: PdfSelection | null) {
   selection = s;
   for (const fn of selectionListeners) fn(s);
+}
+
+/** A right-click on its pages, its selection said: the file's menu, where one listens (the browser's own otherwise). */
+function menu(e: MouseEvent) {
+  if (!menuListeners.size) return;
+  e.preventDefault();
+  for (const fn of menuListeners) fn({ x: e.clientX, y: e.clientY });
 }
 
 function clicked(id: string, rect: DOMRect) {
@@ -99,12 +114,13 @@ onBeforeUnmount(() => {
   selectionListeners.clear();
   clickListeners.clear();
   pointListeners.clear();
+  menuListeners.clear();
 });
 </script>
 
 <template>
   <div class="format-pdf-file" data-testid="pdf-file">
-    <PdfView v-if="blob" ref="view" :blob="blob" :title="ctx.name" :places="!!ctx.offer" :marks="marks" :place="ctx.place" :layer="ctx.layer" :top="ctx.top" @ready="ready" @selection="selected" @mark="clicked" @point="(o) => pointListeners.forEach((fn) => fn(o))" @place="(p) => ctx.keep?.(p)" />
+    <PdfView v-if="blob" ref="view" :blob="blob" :title="ctx.name" :places="!!ctx.offer" :marks="marks" :place="ctx.place" :layer="ctx.layer" :top="ctx.top" @ready="ready" @selection="selected" @mark="clicked" @point="(o) => pointListeners.forEach((fn) => fn(o))" @menu="menu" @place="(p) => ctx.keep?.(p)" />
     <div v-else-if="failed" class="format-pdf-file-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>
       <button type="button" data-testid="pdf-file-again" @click="load">{{ S.again }}</button>

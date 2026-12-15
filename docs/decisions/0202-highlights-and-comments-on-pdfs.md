@@ -4,6 +4,10 @@ area: research
 ---
 # 0202 · Highlights and comments on PDFs
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0792](0792-a-shown-files-right-click-menu.md).
+<!-- /made -->
+
 **Status: built.** A passage of a PDF in the workspace is highlighted or commented on as a document's is. Select
 text in it and a bar above the selection offers **Highlight** and **Comment**. Each is kept in your own file beside
 the PDF (`sources/smith-2020.pdf.annotations/@<identity ID>.jsonld`), as a W3C Web Annotation, and drawn over the

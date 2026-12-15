@@ -54,6 +54,7 @@ export class BookPlaces {
   private readonly selectionListeners = new Set<(s: FileSelection | null) => void>();
   private readonly clickListeners = new Set<(layer: string, id: string, rect: DOMRect) => void>();
   private readonly pointListeners = new Set<(offset: number) => void>();
+  private readonly menuListeners = new Set<(at: { x: number; y: number }) => void>();
   private readonly off: (() => void)[] = [];
 
   constructor(
@@ -83,10 +84,12 @@ export class BookPlaces {
       if (doc.getSelection()?.isCollapsed) this.selectionIn(index);
     };
     const click = (e: MouseEvent) => setTimeout(() => this.clicked(index, e));
+    const menu = (e: MouseEvent) => this.menu(index, e);
     doc.addEventListener('pointerup', made);
     doc.addEventListener('keyup', made);
     doc.addEventListener('selectionchange', changed);
     doc.addEventListener('click', click);
+    doc.addEventListener('contextmenu', menu);
     this.drawn.set(index, {
       doc,
       pieces,
@@ -95,6 +98,7 @@ export class BookPlaces {
         doc.removeEventListener('keyup', made);
         doc.removeEventListener('selectionchange', changed);
         doc.removeEventListener('click', click);
+        doc.removeEventListener('contextmenu', menu);
       },
     });
     // Chapters no longer drawn are let go of.
@@ -173,11 +177,37 @@ export class BookPlaces {
       const r = sel.getRangeAt(0);
       const from = offsetAt(d.pieces, r.startContainer, r.startOffset);
       const to = offsetAt(d.pieces, r.endContainer, r.endOffset);
-      if (from !== null && to !== null && to > from) next = { from, to, rect: this.rectOf(d.doc, r) };
+      // Its page: the book's, as it is read (a column of it), for what goes beside the passage (0792).
+      const page = (this.view as unknown as HTMLElement).getBoundingClientRect?.();
+      if (from !== null && to !== null && to > from) next = { from, to, rect: this.rectOf(d.doc, r), ...(page ? { page } : {}) };
     }
     if (next?.from === this.selected?.from && next?.to === this.selected?.to) return;
     this.selected = next;
     for (const fn of this.selectionListeners) fn(next);
+  }
+
+  /**
+   * A right-click in a chapter (0792), not a finger's (a touch screen's long press is the system's) nor with ⇧ (the
+   * browser's own menu), where one listens: the passage selected said at once, as the right-click left it (a word
+   * selected on a Mac), then the right-click, at its place in the page (its frame's added), for the file's menu.
+   */
+  private menu(index: number, e: MouseEvent): void {
+    const d = this.drawn.get(index);
+    if (!d || !this.menuListeners.size || e.shiftKey) return;
+    if ('pointerType' in e && (e as PointerEvent).pointerType === 'touch') return;
+    e.preventDefault();
+    this.selectionIn(index);
+    const frame = d.doc.defaultView?.frameElement?.getBoundingClientRect();
+    const at = { x: e.clientX + (frame?.left ?? 0), y: e.clientY + (frame?.top ?? 0) };
+    for (const fn of this.menuListeners) fn(at);
+  }
+
+  /** The passage selected copied (the page's menu's Copy: the system's does it itself), from the chapter it is in. */
+  private copy(): void {
+    for (const d of this.drawn.values()) {
+      const sel = d.doc.getSelection();
+      if (sel && !sel.isCollapsed) return void d.doc.execCommand('copy');
+    }
   }
 
   /** A mark clicked (foliate-js's `show-annotation`, from its overlay's hit test). */
@@ -264,6 +294,12 @@ export class BookPlaces {
         this.pointListeners.add(fn);
         return () => this.pointListeners.delete(fn);
       },
+      // Its right-click menu (0792): Copy, the system's own where it draws the menu.
+      onMenu: (fn) => {
+        this.menuListeners.add(fn);
+        return () => this.menuListeners.delete(fn);
+      },
+      menuItems: () => [{ label: 'Copy', edit: 'copy', keys: 'Mod-c', disabled: !this.selected, testid: 'epub-menu-copy', run: () => this.copy() }],
     };
   }
 
@@ -274,5 +310,6 @@ export class BookPlaces {
     this.selectionListeners.clear();
     this.clickListeners.clear();
     this.pointListeners.clear();
+    this.menuListeners.clear();
   }
 }

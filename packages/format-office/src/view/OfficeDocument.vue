@@ -13,12 +13,15 @@
 // words being said marked over its pages, a click's place, all asked of the host's view of reading's own.
 import { computed, h as make, onBeforeUnmount, onMounted, ref, shallowRef, type FunctionalComponent } from 'vue';
 import { Bold, Italic, Plus, Redo2, Trash2, Underline, Undo2, ZoomIn, ZoomOut, type IconNode } from 'lucide';
-import type { FormatViewContext } from '@kuraa-writer/format-kit';
+import type { FileMenuItem, FormatViewContext } from '@kuraa-writer/format-kit';
 import { KEY, LOK, TWIPS_PER_PX, keyInput, rectangle, rectangles, type Headers, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from '../engine/protocol.js';
 import { OfficePlaces } from './officePlaces.js';
 
 /** What it says. */
 const S = {
+  cut: 'Cut',
+  copy: 'Copy',
+  paste: 'Paste',
   opening: 'Opening…',
   needs: 'Office documents are opened and edited here by LibreOffice, which is not on this computer yet.',
   download: (mb: number) => `Download LibreOffice (about ${mb} MB)`,
@@ -136,6 +139,7 @@ async function offerPlaces() {
     layer: () => marks.value,
     scroller: () => scroller.value,
     sizer: () => sizer.value,
+    menuItems,
   }));
   if (!(await p.load()) || !alive || places !== p) {
     if (places === p) places = null;
@@ -784,6 +788,32 @@ function onPaste(e: ClipboardEvent) {
   typed(e.clipboardData?.getData('text/plain') ?? '');
 }
 
+/**
+ * Its own in its right-click menu (0792): Cut and Copy of what LibreOffice has selected, as ⌘X and ⌘C do here; Paste,
+ * the system's own where it draws the menu (a paste, as ⌘V's, into what is typed in), else read from the clipboard
+ * where the browser lets the page. Cut and Paste only where it may be changed.
+ */
+function menuItems(): FileMenuItem[] {
+  const selected = !!places?.places().selection();
+  const paste = async () => {
+    const text = await navigator.clipboard?.readText().catch(() => null);
+    if (text) typed(text);
+    input.value?.focus({ preventScroll: true });
+  };
+  return [
+    ...(readOnly.value ? [] : [{ label: S.cut, keys: 'Mod-x', disabled: !selected, testid: 'office-menu-cut', run: () => void copy(true) }]),
+    { label: S.copy, keys: 'Mod-c', disabled: !selected, testid: 'office-menu-copy', run: () => void copy(false) },
+    ...(readOnly.value ? [] : [{ label: S.paste, keys: 'Mod-v', edit: 'paste' as const, testid: 'office-menu-paste', run: () => void paste() }]),
+  ];
+}
+
+/** A right-click on the pages: the file's menu (0792), LibreOffice not told of it, so what it has selected stays. */
+function onContextMenu(e: MouseEvent) {
+  e.preventDefault();
+  if ('pointerType' in e && (e as PointerEvent).pointerType === 'touch') return;
+  void places?.menu({ x: e.clientX, y: e.clientY });
+}
+
 async function copy(cut: boolean) {
   if (!viewer) return;
   const r = await request('GET', 'selection', { query: { viewer } }).catch(() => null);
@@ -818,6 +848,8 @@ function onMouseDown(e: MouseEvent) {
   if (!sizer.value || e.button > 2) return;
   e.preventDefault();
   input.value?.focus({ preventScroll: true });
+  // A right-click is the file's menu's (0792), for what is selected: LibreOffice's cursor not moved by it.
+  if (e.button === 2) return;
   // ⌥-click while the document is read aloud: the reading moved there, the cursor left where it is (0692), so
   // LibreOffice is not told of it.
   if (e.button === 0 && e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && places?.marking()) {
@@ -984,7 +1016,7 @@ onBeforeUnmount(() => {
           </div>
         </template>
         <div ref="scroller" class="format-office-pages" :class="`format-office-${kind}`" tabindex="-1" @scroll="scheduleLayout">
-          <div ref="sizer" class="format-office-sizer" :style="{ cursor: pointer === 'text' ? 'text' : pointer }" @mousedown="onMouseDown" @contextmenu.prevent>
+          <div ref="sizer" class="format-office-sizer" :style="{ cursor: pointer === 'text' ? 'text' : pointer }" @mousedown="onMouseDown" @contextmenu="onContextMenu">
             <div ref="tiles" class="format-office-tiles" />
             <div ref="marks" class="format-office-marks" />
             <div ref="overlay" class="format-office-overlay" />

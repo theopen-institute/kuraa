@@ -5,8 +5,9 @@
 //
 // The file has no room: what is shown is read from everyone's files (the core's companions), and what you do is
 // written to yours through the host half's `shown` route, one change at a time. Its view (FilePlaces) says what is
-// selected and draws the marks; this draws the rest: a bar by the selection (Highlight, Comment), and a card at a
-// mark with its thread (the comment and its replies, as an inline comment's), or a highlight's maker, and Remove.
+// selected and draws the marks; this draws the rest: what it offers for a passage selected (Highlight, Comment: in the
+// file's right-click menu, 0792), a ＋ in the page's margin to comment on it, and a card at a mark with its thread (the
+// comment and its replies, as an inline comment's), or a highlight's maker, and Remove.
 import type { FeatureMenuItem, FileSelection, Json, PassageMark } from '@kuraa-writer/page-kit';
 import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type AnnotatedFile, type ClientKind, type Item } from '@kuraa-writer/annotations/contract';
 import { composer, openCard, type Card } from './commentbox.js';
@@ -55,6 +56,8 @@ const T = {
 };
 
 const COLOUR = /^#[0-9a-f]{6}$/i;
+/** A new comment (0792): the comment's bubble with ＋ in it. */
+const NEW_COMMENT_ICON = `${COMMENT_ICON} M8 5.25v4.5M5.75 7.5h4.5`;
 /** A highlight with no colour of its maker's kept. */
 const DEFAULT_COLOUR = '#e0b000';
 /** The layer its marks are drawn in: the feature's id. */
@@ -179,7 +182,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
 
   const box = (r: DOMRect) => ({ left: r.left, top: r.top, bottom: r.bottom });
 
-  /** What it offers for a passage selected (0215: in the core's bar above it): Highlight, Comment. */
+  /** What it offers for a passage selected (0215; in the file's right-click menu, 0792): Highlight, Comment. */
   const selectionActions = (sel: FileSelection): FeatureMenuItem[] => (!passage(sel) ? [] : [
     { label: T.highlight, testid: 'pdf-highlight', run: () => void highlight(sel) },
     { label: T.comment, testid: 'pdf-comment', run: () => beginComment(sel) },
@@ -328,7 +331,49 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     card = { card: c, id, view };
   }
 
+  /**
+   * A ＋ to comment on the passage selected (0792, as a document's, 0791): a speech bubble with ＋, beside the page it
+   * ends on, at its first line; just inside the page where the pane has no room beside it. Not on a file edited as it is
+   * shown, which keeps no annotations; gone as the file is scrolled, which would leave it behind.
+   */
+  let plus: HTMLButtonElement | null = null;
+  const hidePlus = () => {
+    plus?.remove();
+    plus = null;
+  };
+  const showPlus = (sel: FileSelection | null) => {
+    hidePlus();
+    if (!sel || places.live || !passage(sel)) return;
+    const at = ctx.layer.getBoundingClientRect();
+    const page = sel.page ?? sel.rect;
+    const size = 26;
+    let left = page.right + 6 - at.left;
+    if (left + size > at.width - 4) left = page.right - size - 6 - at.left;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'comments-shown-new';
+    b.dataset.testid = 'pdf-comment-new';
+    b.title = T.commentOn;
+    b.setAttribute('aria-label', T.commentOn);
+    b.style.left = `${Math.max(4, left)}px`;
+    b.style.top = `${Math.max(4, sel.rect.top - at.top - 4)}px`;
+    b.append(lineIcon(NEW_COMMENT_ICON, 'comments-shown-new-icon'));
+    // Not taking the selection away as it is pressed.
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    b.addEventListener('click', () => {
+      hidePlus();
+      beginComment(sel);
+    });
+    ctx.layer.append(b);
+    plus = b;
+  };
+  const scrolled = () => hidePlus();
+  const scroller = ctx.layer.parentElement;
+  scroller?.addEventListener('scroll', scrolled, { capture: true, passive: true });
+
   const stops = [
+    places.onSelection(showPlus),
+    () => scroller?.removeEventListener('scroll', scrolled, { capture: true }),
     places.onMarkClick((layer, id, rect) => {
       if (layer === LAYER) openMark(id, rect);
     }),
@@ -345,6 +390,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
       unregister(entry);
       closeCard();
       chip?.remove();
+      hidePlus();
       places.mark(LAYER, []);
     },
   };

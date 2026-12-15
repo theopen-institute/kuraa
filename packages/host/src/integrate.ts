@@ -22,7 +22,7 @@ export interface IntegratorPort {
   /** Every type the host has, its features' companions' too, on or not: what merges read files by. */
   mergeTypes(): TypeRegistry;
   rooms(): RoomTable;
-  checkOutside(rec: RoomRecord): Promise<void>;
+  checkOutside(turn: Turn, rec: RoomRecord): Promise<void>;
   makeWayForOwn(turn: Turn, head: string | null, next: string): Promise<void>;
   /** A path the workspace's own branch gave up that a space holds: the space's now (space-moves.ts). */
   showWhatOwnGaveUp(head: string | null, next: string): Promise<void>;
@@ -97,10 +97,10 @@ export class Integrator {
           const rec = this.port.rooms().at(branch, path);
           if (!rec) return;
           // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
-          await this.port.checkOutside(rec);
+          await this.port.checkOutside(turn, rec);
           if (leads(rec)) {
             await this.host.flushNow(rec);
-            await this.host.commitNow(rec);
+            await this.host.commitNow(turn, rec);
           }
         },
       });

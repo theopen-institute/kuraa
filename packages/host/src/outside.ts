@@ -122,19 +122,19 @@ export class OutsideChanges {
     if (!present(join(this.host.dir, path))) {
       const inFolder = [...this.port.rooms().values()].filter((r) => r.path.startsWith(`${path}/`));
       const branch = inFolder.length ? await this.host.git.branch() : null;
-      for (const r of inFolder) if (r.branch === branch) await this.host.serial(() => this.checkOutside(r));
+      for (const r of inFolder) if (r.branch === branch) await this.host.serial((turn) => this.checkOutside(turn, r));
     }
     // Most changes are to files no one has open (a build, an install): don't ask git which branch this is for those.
     if (!this.port.rooms().hasPath(path)) return;
     const rec = await this.port.roomHere(path);
     if (!rec) return;
-    await this.host.serial(() => this.checkOutside(rec));
+    await this.host.serial((turn) => this.checkOutside(turn, rec));
   }
 
   /** Re-check every open room against its file, e.g. after a git operation: each of them, even if one fails. */
-  async checkAll(_turn: Turn): Promise<void> {
+  async checkAll(turn: Turn): Promise<void> {
     for (const rec of [...this.port.rooms().values()]) {
-      await this.checkOutside(rec).catch((e) => this.host.log(`could not check ${rec.path} against its file: ${(e as Error).message}`));
+      await this.checkOutside(turn, rec).catch((e) => this.host.log(`could not check ${rec.path} against its file: ${(e as Error).message}`));
     }
   }
 
@@ -147,7 +147,7 @@ export class OutsideChanges {
    * outside the app on this device's disk is committed as it is, and reaches
    * the room through the device that leads it, by git.
    */
-  async checkOutside(rec: RoomRecord): Promise<void> {
+  async checkOutside(_turn: Turn, rec: RoomRecord): Promise<void> {
     const st = await this.host.readGitState();
     if (pausedBecause(st) || st.branch !== rec.branch) return;
     const abs = this.host.resolvePath(rec.path);
@@ -203,7 +203,7 @@ export class OutsideChanges {
       this.afterGitFor.delete(rec);
       if (![...this.port.rooms().values()].includes(rec)) return;
       await this.host.checkGit();
-      await this.host.serial(() => this.checkOutside(rec));
+      await this.host.serial((turn) => this.checkOutside(turn, rec));
     })().catch((e: Error) => {
       this.afterGitFor.delete(rec);
       this.host.log(`could not check ${rec.path} against its file once git was done: ${e.message}`);

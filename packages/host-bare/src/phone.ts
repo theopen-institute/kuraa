@@ -28,6 +28,8 @@ import pandocFeature from '@kuraa-writer/render-pandoc';
 import pandocPackage from '@kuraa-writer/render-pandoc/package.json' with { type: 'json' };
 import cloudVoicesFeature from '@kuraa-writer/voice-cloud';
 import cloudVoicesPackage from '@kuraa-writer/voice-cloud/package.json' with { type: 'json' };
+import kokoroFeature from '@kuraa-writer/voice-kokoro';
+import kokoroPackage from '@kuraa-writer/voice-kokoro/package.json' with { type: 'json' };
 import { deviceEntry, DevicePeople, FIRST, gitProgramFlag, keepConsole, newHubToken, portFree, refuseDownloads, SettingsStore, type DeviceEntry, type DeviceHubFor, type HostTimings, type PersonStart } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { bench } from './bench.js';
@@ -179,12 +181,13 @@ async function main(): Promise<void> {
         // (0300), by render-pandoc. Your personal backup (0383) is a feature now (0422), among Kuraa's own: over https,
         // with a token you give it or one your other computers share with it (0206); libgit2 signs in with it, and a phone
         // has no SSH key. Cloud voices (0811): a service's voices, with the person's own key, read aloud as on a computer.
+        // Kokoro (0812): its English voices, its model run by the app (`platform.onnx`), downloaded on request.
         hosts: {
           // Kuraa's formats (0634: the host has none of its own), their services and manifests.
           types: standardTypes,
           formatServices: standardFormatServices,
-          features: [...standardFeatures, pandocFeature, cloudVoicesFeature],
-          manifests: [...standardManifests, pandocPackage.kuraa, cloudVoicesPackage.kuraa, ...standardFormatManifests],
+          features: [...standardFeatures, pandocFeature, cloudVoicesFeature, kokoroFeature],
+          manifests: [...standardManifests, pandocPackage.kuraa, cloudVoicesPackage.kuraa, kokoroPackage.kuraa, ...standardFormatManifests],
           languages: standardLanguages,
           ...(env.KURAA_HOST_TIMINGS ? { timings: JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings> } : {}),
         },

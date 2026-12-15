@@ -21,6 +21,7 @@
     "@kuraa-writer/session-prosemirror": "workspace:*",
     "@kuraa-writer/sync-git": "workspace:*",
     "@kuraa-writer/voice-cloud": "workspace:*",
+    "@kuraa-writer/voice-kokoro": "workspace:*",
     "bare-link": "4.5.0",
     "bare-node-runtime": "1.5.6",
     "bare-pack": "3.3.0",

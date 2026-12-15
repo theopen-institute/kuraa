@@ -20,6 +20,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.dragOut': "1.0";
     readonly 'platform.trash': "1.0";
     readonly 'platform.bookmarks': "1.0";
+    readonly 'platform.onnx': "1.0";
 }>;
 /**
  * The older majors of platform-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -559,6 +560,37 @@ interface TrashService {
     put(path: string): Promise<void>;
 }
 
+/** A tensor given to a model or given back: its name in the model, its numbers, and its shape. */
+type OnnxTensor = {
+    name: string;
+    type: 'float32';
+    dims: number[];
+    data: Float32Array;
+} | {
+    name: string;
+    type: 'int64';
+    dims: number[];
+    data: BigInt64Array;
+};
+/** How a model is run: on how many threads (1 where unsaid). */
+interface OnnxOptions {
+    threads?: number;
+}
+/**
+ * A model of the ONNX format run by ONNX Runtime in the device's own app (0812: an iPhone's, whose host runs no native
+ * code of its own but what it carries), the host's side only: Kokoro's voice there. On the CPU; while the app is in the
+ * background, paced to stay within what the system lets an app spend there (iOS ends one that takes 80% of a core
+ * over a minute). One run at a time for each model.
+ */
+interface OnnxService {
+    /** The model in the file at this absolute path, loaded: a number naming it. Thrown where it could not be. */
+    open(path: string, options?: OnnxOptions): Promise<number>;
+    /** A run of the model: its outputs, by the names `outputs` says, each as it gave it. Thrown where it failed. */
+    run(model: number, inputs: OnnxTensor[], outputs: string[]): Promise<OnnxTensor[]>;
+    /** The model let go of (its memory the app's again). */
+    close(model: number): Promise<void>;
+}
+
 /** Where a bookmark's folder is now (BookmarksService.resolve), and whether its bookmark is to be made again. */
 interface BookmarkFound {
     path: string;
@@ -614,6 +646,7 @@ interface PlatformServices {
     wake: WakeService;
     dragOut: DragOutService;
     trash: TrashService;
+    onnx: OnnxService;
     bookmarks: BookmarksService;
 }
 /** A service by its name: 'spelling'. */
@@ -690,6 +723,8 @@ declare const platformServiceLabel: (name: string) => string;
 
 /** Bytes as base64, for a call to the app: what its channel carries (JSON). With no dependency on the page or the host. */
 declare function base64(bytes: Uint8Array): string;
+/** Bytes from base64, as the app's channel carries them back. */
+declare function unbase64(text: string): Uint8Array;
 /** A file's bytes, whichever it was given as. */
 declare const bytesOf: (data: PlatformFile["data"]) => Promise<Uint8Array>;
 /** A notification as the app is given it: only what the contract names, each word a string. */
@@ -713,5 +748,5 @@ declare function makePlatform(report?: PlatformReport, call?: PlatformCall, web?
 /** A device that offers nothing: a page with no app around it, and none of its own. */
 declare const NO_PLATFORM: Platform;
 
-export { NO_PLATFORM, PLATFORM_SERVICES, POINTS, PresenceDeclined, SERVED, TRANSLATIONS, base64, bytesOf, deviceFacts, isPlatformService, makePlatform, notificationJson, openedOf, platformLacks, platformServiceLabel, platformServiceOf, platformVersion, reportFor, reportedVersion, searchItemJson };
-export type { BookmarkFound, BookmarksService, DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechAsk, SpeechHostAsk, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, TrashService, WakeRegistration, WakeService };
+export { NO_PLATFORM, PLATFORM_SERVICES, POINTS, PresenceDeclined, SERVED, TRANSLATIONS, base64, bytesOf, deviceFacts, isPlatformService, makePlatform, notificationJson, openedOf, platformLacks, platformServiceLabel, platformServiceOf, platformVersion, reportFor, reportedVersion, searchItemJson, unbase64 };
+export type { BookmarkFound, BookmarksService, DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OnnxOptions, OnnxService, OnnxTensor, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechAsk, SpeechHostAsk, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, TrashService, WakeRegistration, WakeService };

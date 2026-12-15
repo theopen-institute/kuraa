@@ -8,6 +8,11 @@ use std::ffi::{CStr, CString, c_char};
 use std::path::Path;
 use std::time::Instant;
 
+/// The app's own model runner (apps/tauri/src-tauri/src/onnx.rs, `platform.onnx`), compiled and tried here too, where
+/// ONNX Runtime is linked as the app links it.
+#[path = "../../../../../apps/tauri/src-tauri/src/onnx.rs"]
+pub mod app_onnx;
+
 use ort::session::Session;
 use ort::value::Tensor;
 use serde::{Deserialize, Serialize};

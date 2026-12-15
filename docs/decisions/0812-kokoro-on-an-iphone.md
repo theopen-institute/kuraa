@@ -129,6 +129,29 @@ So the host pronounces, and the model runs either:
 
 **B, then.**
 
+## B as built
+
+The host's reader is the computer's, the app's player plays what it says (0811's way, the host kept running while it
+reads), and only the model's runs go to the app:
+
+1. **`platform.onnx` 1.0** (platform-kit, the host's side, none on a server): `open(path, { threads })`, `run(model,
+   inputs, outputs)`, `close(model)`, tensors of float32 and int64 carried as base64 over the channel to the app (0391).
+   A person part asks for it as system search asks for `platform.searchIndex` (`ctx.service('platform.onnx')`).
+   *Built.*
+2. **The app's runner** (`apps/tauri/src-tauri/src/onnx.rs`, iOS only): ONNX Runtime 1.31.1 (`ort` 2.0.0-rc.15,
+   static), one thread, the CPU arena off; while the app is in the background each run waits until the process's
+   whole CPU time since it went there is under 60% of one core. Swift (`Platform.swift`) calls it on a queue of its own;
+   `Host.swift` tells it the app's going and coming back. Tried on the Mac (`rust/tests/app_onnx.rs`: the fixture's
+   samples as the bench's; paced, 66% of a core). *Built.*
+3. **Kokoro's component on the phone** (`voice-kokoro`, `runtimes: node, bare`): a runner chosen by where it is,
+   onnxruntime-node in a computer's host, the app's (`deviceRunner`) on an iPhone, where its download holds
+   `model_q8f16.onnx` (86 MB) in place of fp16 (163 MB) and its other languages are not offered (espeak is a process).
+   A run given as NaN is said again on two threads there (one on a computer), and a failure if still NaN. The phone's
+   host passes it (phone.ts); its bundle has no onnxruntime-node (build.mjs). *Built.*
+4. **The build**: NuGet's Microsoft.ML.OnnxRuntime 1.31.1 pinned (sha256) in `apps/ios/build.mjs`, its xcframework
+   given to cargo and linked into the app with CoreML, `-lc++ -lz -lsqlite3`. *Built.*
+5. **On the phone**: a reading in front and locked, the first sound, memory, the battery. *Not yet.*
+
 ## Not decided
 
 - **Whether to go on after the spike**: the owner's, on its figures above. Left: a 4 GB phone (iPhone 12, 13), and

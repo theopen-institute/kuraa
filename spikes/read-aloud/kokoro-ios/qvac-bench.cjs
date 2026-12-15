@@ -3,6 +3,7 @@
 // the Rust bench gave them (ONNX Runtime 1.31.1), written as WAVs to compare.
 //   bare spikes/read-aloud/kokoro-ios/qvac-bench.cjs <@qvac/onnx's folder> <bare-fs's folder> <fixture folder> <model> [wav folder]
 /* global Bare */
+/* eslint-disable @typescript-eslint/no-require-imports -- Bare loads CommonJS by path */
 const [onnxDir, fsDir, dir, model, wavDir, optimization = 'all'] = Bare.argv.slice(2)
 const onnx = require(onnxDir)
 const fs = require(fsDir)

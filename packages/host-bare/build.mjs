@@ -112,6 +112,18 @@ const fflateBrowser = {
     b.onResolve({ filter: /^fflate$/ }, (args) => b.resolve('fflate/browser', { kind: args.kind, resolveDir: args.resolveDir }));
   },
 };
+// The phone's host without onnxruntime-node (0812): on an iPhone the app runs Kokoro's model (`platform.onnx`), and
+// onnxruntime-node has no build for it, nor a binding the bundle could load. Asked for, it says so.
+const noOnnxRuntime = {
+  name: 'no-onnxruntime-node',
+  setup(b) {
+    b.onResolve({ filter: /^onnxruntime-node$/ }, () => ({ path: 'onnxruntime-node', namespace: 'no-onnxruntime-node' }));
+    b.onLoad({ filter: /.*/, namespace: 'no-onnxruntime-node' }, () => ({
+      contents: "throw new Error('ONNX Runtime is not in the phone’s host: the app runs the models')",
+      loader: 'js',
+    }));
+  },
+};
 // Node's worker_threads, as Bare has it (bare-worker), loaded when first used, not when imported: bare-worker makes a
 // broadcast channel as it loads, on a SharedArrayBuffer, which Bare on JavaScriptCore has not ("Unsupported operation",
 // 0601 §5 step 3), so that a host there, with no thread of its own (KURAA_GIT_THREAD=0), never loads it.
@@ -286,7 +298,7 @@ const start = [
 ];
 const REACH = argv.includes('--reach');
 if (!REACH) await bundle('host', join(HERE, 'src/main.ts'), start);
-if (!REACH) await bundle('phone', join(HERE, 'src/phone.ts'), start);
+if (!REACH) await bundle('phone', join(HERE, 'src/phone.ts'), start, [noOnnxRuntime]);
 // The notes app's host (src/notes.ts, 0601): one workspace synced, serving nothing; and the floor under it, the sync
 // stack alone (src/sync-floor-probe.ts), on a computer. The notes host runs libgit2 on the host's thread, not on a
 // thread of libgit2's (0266), as a notes workspace's git calls take milliseconds and that thread is a second V8 of its

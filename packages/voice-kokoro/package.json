@@ -13,7 +13,8 @@
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": [
-      "node"
+      "node",
+      "bare"
     ],
     "brings": {
       "features": [
@@ -25,6 +26,9 @@
       "kuraa.host.person": "1.0",
       "kuraa.host.downloads": "1.0",
       "read-aloud.voices": "1.0"
+    },
+    "uses": {
+      "platform.onnx": "1.0"
     },
     "hosts": [
       "huggingface.co",
@@ -42,6 +46,7 @@
   },
   "dependencies": {
     "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/platform-kit": "workspace:*",
     "@kuraa-writer/read-aloud": "workspace:*",
     "misaki-js": "0.2.0",
     "onnxruntime-node": "1.31.1"

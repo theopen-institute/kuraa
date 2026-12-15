@@ -1429,10 +1429,11 @@ button.device-tag:disabled { cursor: progress; }
 /* Over it, what features draw (0202): placed from its top left, taking the pointer only where something is. */
 .shown-file > .shown-file-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
 .shown-file > .shown-file-layer > * { pointer-events: auto; }
-/* Above the passage selected in it (0215): what features offer for it, in one bar. */
-.shown-selection-bar { position: absolute; display: flex; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-8); background: var(--surface); box-shadow: 0 2px 8px rgb(0 0 0 / 0.15); font-size: var(--fs-12); z-index: 1; }
-.shown-selection-bar button { border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-5); cursor: pointer; color: inherit; font: inherit; }
-.shown-selection-bar button:hover:not(:disabled), .shown-selection-bar button:focus-visible { background: var(--accent-soft); }
+/* On a touch screen, at its foot (0794): what features offer for the passage selected, by name, as a document's are in
+   its formatting bar there (0343). On a computer they are in the file's right-click menu. */
+.shown-selection-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); padding: var(--sp-3); padding-bottom: calc(var(--sp-3) + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); font-size: var(--fs-13); z-index: 3; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.shown-selection-foot button { border: 0; background: none; min-height: var(--sp-44); padding: 0 var(--sp-12); border-radius: var(--r-6); cursor: pointer; color: inherit; font: inherit; }
+.shown-selection-foot button:active:not(:disabled), .shown-selection-foot button:focus-visible { background: var(--accent-soft); }
 
 /* The page alone (0120): the open document and nothing else; panels only at its foot. */
 /* What shows round the app (the strip a Mac's window is dragged by, where the app draws no row of its own: the desktop

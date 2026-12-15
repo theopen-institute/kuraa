@@ -561,7 +561,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     });
   }
 
-  const { shownFile } = useShownFrame({ api, features });
+  const { shownFile } = useShownFrame({ api, features, menu: (at, items) => o.window.menu(at, items) });
 
   /** A page part's points as its manifest passed with it says them (Kuraa's own), for before the host has said. */
   const manifestPoints = computed(() => {

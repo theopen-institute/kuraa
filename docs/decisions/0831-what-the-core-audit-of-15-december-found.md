@@ -121,6 +121,8 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
   `apiTypes.ts`'s copy and the client's three kinds of error; the hub's 54 one-line forwarders replaced by the parts
   the routes and the server need; `Runner` split into its environments, tools, packages, sessions and cache; host
   opens out of the hub's one queue; `peers/base/` moved to `src/base/` and its eight re-exporting modules gone.
+  *R10b done (worktree-runner-split): `Runner` split into owned objects, each a module (run-environment.ts,
+  run-tools.ts, run-packages.ts, run-sessions.ts, run-cache.ts), runner.ts (1,551 lines) now their face (297).*
 
 ## 3. Met while building
 

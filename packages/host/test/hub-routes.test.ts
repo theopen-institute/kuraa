@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SERVER_DEVICE_OWNER_OFF, SettingsStore, startHub, type RunningHub } from './kuraa-host.js';
+import { SERVER_DEVICE_OWNER_OFF, startHub, type RunningHub } from './kuraa-host.js';
 import { findRoute } from '../src/http-core.js';
 import { gatesOf, HUB_ROUTES, SERVER_ROUTES, type Gate, type HubRoute } from '../src/hub-routes.js';
 
@@ -162,7 +162,7 @@ describe('the hub’s routes', () => {
   });
 
   it('refuse without the access code, someone not the owner on every owner’s route, adding on a hub of one folder, and a server device’s own anywhere else', async () => {
-    const serverDevice = await started({ root: temp('kuraa-routes-server-device-'), owner: false, settings: new SettingsStore(join(temp('kuraa-routes-settings-'), 'settings.json')) });
+    const serverDevice = await started({ root: temp('kuraa-routes-server-device-'), owner: false });
     for (const [method, path] of HUB) expect((await ask(serverDevice, method, path, 'not-the-code')).status, `${method} ${path}`).toBe(401);
     // Not the owner (and not a server device, whose person's pages reach theirs: 'yours'): refused, saying why.
     for (const [method, path] of HUB.filter(([, , g]) => has(g, 'owner') || has(g, 'yours'))) {

@@ -106,7 +106,7 @@ import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 import type { Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
 
-export type { Copied, CopiedHere, DeviceServer, DeviceServers, DeviceSource, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerHub, ServerRole, ServerWorkspace, ShownWorkspace } from './hub-types.js';
+export type { AppHubOptions, Copied, CopiedHere, DeviceServer, DeviceServers, DeviceSource, Entry, FolderListing, HubCommonOptions, HubList, HubOptions, HubWorkspace, JoinStatus, ServerDeviceHubOptions, ServerGiven, ServerHub, ServerHubOptions, ServerRole, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
 /** Where new workspaces go unless the settings or --workspaces say: in the home folder, which no cloud service keeps (0103). */
 export const defaultWorkspacesFolder = (): string => join(homedir(), 'Kuraa Workspaces');
@@ -395,7 +395,7 @@ export class Hub implements HubServed, HubParts {
 
   /** Why the owner's features are off, where they are. */
   private get ownerOff(): string {
-    return this.o.owner === false ? SERVER_DEVICE_OWNER_OFF : OWNER_OFF;
+    return this.profile.kind === 'serverDevice' ? SERVER_DEVICE_OWNER_OFF : OWNER_OFF;
   }
 
   private mayOwn(): void {

@@ -41,6 +41,13 @@ export interface FileOpsOptions {
   api: () => HostApi;
   /** The files shown. */
   files: () => TreeFile[];
+  /**
+   * The same as the host lists them, without the titles typed in open documents: what is followed as the list changes
+   * (its paths, its folders), not made again for each character typed (0834).
+   */
+  listed: () => readonly TreeFile[];
+  /** A file shown, by path, its title as typed. */
+  fileOf: (path: string) => TreeFile | undefined;
   /** The files the panes show (0178, 0192), the open one among them: one is left once none shows it. */
   shown: () => readonly string[] | undefined;
   /** The document types this client opens; offered when creating a file. */
@@ -144,9 +151,9 @@ export function fileDialogs(o: FileOpsOptions): FileDialogs {
     typeChoices,
     /** The kind of document New file makes: the type that says it is (`defaultNew`), else the first offered. */
     newType: computed(() => (typeChoices.value.find((t) => t.isDefault) ?? typeChoices.value[0])?.id ?? ''),
-    paths: computed(() => o.files().map((f) => f.path)),
+    paths: computed(() => o.listed().map((f) => f.path)),
     typeOf: (p) => o.registry().resolve(p)?.id ?? null,
-    folders: computed(() => foldersOf(o.files())),
+    folders: computed(() => foldersOf(o.listed())),
     foldersIn: async (id) => foldersOf(await o.elsewhere()!.files(id)),
     elsewhere: computed(() => o.elsewhere()),
     workspaceName: computed(() => o.workspaceName()),
@@ -427,11 +434,11 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
 
   // A new document's title, while it is open; once it is left (shown in no pane), its filename is made from that title.
   // Followed from when it is opened, before the file list has it: left before the list has its title, it is named once
-  // it does.
-  watch(() => [selected(), o.files(), o.shown()] as const, ([selected, files, shownNow]) => {
+  // it does. The open one's title followed as it is typed; the others' as the list has them (0834: not the whole list
+  // made again for each character).
+  watch(() => [selected(), o.listed(), o.shown(), selected() ? o.fileOf(selected()!) : undefined] as const, ([selected, , shownNow, file]) => {
     const shown = new Set([...(shownNow ?? []), ...(selected ? [selected] : [])]);
     const left = open && open.path !== selected ? open : null;
-    const file = selected ? files.find((f) => f.path === selected) : undefined;
     if (selected && (!file || 'title' in file) && named(selected) && !byHand.has(selected)) {
       open = open?.path === selected && open.api === o.api() ? open : { path: selected, title: null, api: o.api() };
       if (file) open.title = file.title ?? null;
@@ -446,7 +453,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       if (path === selected || byHand.has(path) || api !== o.api()) aside.delete(path);
       else if (!shown.has(path)) {
         aside.delete(path);
-        const listed = files.find((f) => f.path === path);
+        const listed = o.fileOf(path);
         const title = listed && 'title' in listed ? listed.title : null;
         if (title) void nameAfterTitle({ path, title, api });
         else leftUntitled(path, api);
@@ -455,7 +462,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     // Those left before the list had them with their title: named once it has, unless opened again (then followed as
     // open), renamed by hand, or of another workspace (named when left there).
     for (const [path, w] of waiting) {
-      const listed = files.find((f) => f.path === path);
+      const listed = o.fileOf(path);
       const title = listed && 'title' in listed ? listed.title : null;
       if (path === selected || byHand.has(path) || w.api !== o.api() || Date.now() - w.at > WAIT_MS) waiting.delete(path);
       else if (title) {

@@ -79,8 +79,9 @@ async function make() {
 }
 
 onMounted(() => void ask());
-const stopFiles = ctx.files.onChange(() => {
-  if (state.value === 'draft') void ask();
+// A draft's file made comes with the host's list, not with one file edited alone (0834: a title typed).
+const stopFiles = ctx.files.onChange((file) => {
+  if (!file && state.value === 'draft') void ask();
 });
 onBeforeUnmount(() => {
   gone = true;

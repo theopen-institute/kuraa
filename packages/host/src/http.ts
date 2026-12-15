@@ -22,6 +22,7 @@ import { MERGE_AUTHOR } from './merging.js';
 import { signer } from './signer.js';
 import { oneLine } from './messages.js';
 import { HttpError, NotAllowed } from './errors.js';
+import { hostPerson, keysDo, keysKept, keysSeen, personChanged, personKeys, recoveringHere, secretsAnew, settingsKeyAnew, youSource } from './person-acts.js';
 import { findRoute, readBody, readChecked, requestUrl, sameToken, send, send204, sendFeatureFile, tokenOf, type Route } from './http-core.js';
 import { StaticFiles } from './static-files.js';
 import { hasGitProgram } from './repositoryLibgit.js';
@@ -32,7 +33,7 @@ import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
 import { accountRoutes } from './account-routes.js';
-import { accountAct, callAccount, forgetAccount, handYouAgain, readAccount, tellDeviceGone } from './serverAccount.js';
+import { accountAct, handYouAgain, readAccount, tellDeviceGone } from './serverAccount.js';
 import { boxKeys, keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
@@ -47,7 +48,7 @@ import { COMPONENT_FILE, DOWNLOAD_FILE, notFound, openPathOf, pageFile, prefligh
 import type { Downloads } from './downloads.js';
 import { forServerDevice } from './you-source.js';
 import { recoveryChoice } from './recoveryChoice.js';
-import { recoverIdentity, type Recovering } from './recovery.js';
+import { recoverIdentity } from './recovery.js';
 import { ownerOf } from '@kuraa-writer/host-kit';
 import { fontType } from '@kuraa-writer/theme-kit';
 import { ORDER_FILE, followOrders, ordersAfterRestore, readOrders, writeOrders } from './order.js';
@@ -554,103 +555,6 @@ const historyRoutes: Route[] = [
 // paired and connected. Where invites are on (canInvite: every hub's workspace, 0047), people using
 // the app make and revoke invite links, remove devices and rename this one: every
 // member has the same say (0038).
-// You on this computer (peers/person.ts, 0035), where the one running the host uses it
-// (managePerson: a hub on loopback, 0047): this computer's signing key, your identity if it is here, and your keys
-// the workspace knows of.
-/** person.ts and holder.ts, their acts on keys bound to the host’s person (PersonKeys, 0479): never a default, which would be the first person's. */
-export const personKeys = async (host: Pick<PersonHere, 'keys'>) => {
-  const m = await import('./peers/person.js');
-  const holder = await import('./peers/holder.js');
-  return { ...m, ...holder, ...host.keys };
-};
-export const hostPerson = async (host: PersonHere) => {
-  if (!host.options.managePerson) throw new HttpError(404, 'Your identity is managed only on the computer running this host, while it is not open to the network');
-  const keys = await personKeys(host);
-  const p = await keys.readPerson();
-  const info = await keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);
-  // Said with the ask to renew (0736): where a lost identity is succeeded only by founding again (0738).
-  if (p && info.identity?.renew) {
-    const alone = (await host.person.ownedAlone?.(p.id)) ?? [];
-    if (alone.length) info.identity.ownedAlone = alone;
-  }
-  return info;
-};
-/** What workspaces know of this identity's keys (0433): every workspace on a hub, else this one (PersonScope). */
-const keysSeen = (host: PersonHere, id: string) => host.person.keysSeen(id);
-/** Your settings key made anew (0454: a device removed as lost or stolen, or a recovery), where a hub keeps your store. */
-export const settingsKeyAnew = async (host: PersonHere, except: string[]) => {
-  await host.person.settingsKeyAnew(except).catch((e: Error) => host.log(`your settings' key: ${e.message}`));
-};
-/**
- * The secret made anew where a device that signs with `key` is (0433: one removed that may be in someone else's
- * hands): every workspace on a hub, else this one (PersonScope).
- */
-export const secretsAnew = async (host: PersonHere, key: string, o: { besides?: boolean } = {}) => {
-  // `besides`: in the others only, this one's made anew already (removeDevice).
-  await host.person.secretsAnew(key, o.besides ? host : undefined);
-};
-/** The signing keys workspaces know to be this identity's: every workspace on a hub, else this one (PersonScope). */
-const knownKeys = (host: PersonHere, id: string): Promise<string[]> => host.person.knownKeys(id);
-/**
- * Made, imported or revoked: said now by every workspace that syncs (the hub tells
- * them all), or by this one alone if the host is on its own (PersonScope).
- */
-export const personChanged = (host: PersonHere): Promise<void> => host.person.personChanged();
-/** Your signing keys a move of your identity keeps (0454): those workspaces know to be yours and this device's, and `more`, but those revoked. */
-export const keysKept = async (host: PersonHere, id: string, more: string[] = []): Promise<string[]> => {
-  const keys = await personKeys(host);
-  const gone = new Set((await keys.revokedKeys()).map((r) => r.key));
-  const own = (await keys.signingKey()).publicKey.toString('hex');
-  return [...new Set([...(await knownKeys(host, id)), own, ...more])].filter((k) => !gone.has(k));
-};
-/** Your settings' workspace as a device of it here knows it (0205), for the identity's line; none where not kept here. */
-export const youSource = async (host: PersonHere) => (await host.person.youSource().catch(() => null)) ?? undefined;
-/**
- * Where a server kept your identity, in an account (0611), and this device holds it now (recovered by
- * your recovery key): the account, worth nothing since, deleted by the server on the log that shows it, and
- * this device no longer its. Where the server cannot be told, said in the log (what it kept acts as no one now).
- */
-async function serverLeft(host: PersonHere): Promise<void> {
-  const file = host.keys.file;
-  const account = await readAccount(file);
-  const p = await (await personKeys(host)).readPerson();
-  if (!account || !p) return;
-  try {
-    await callAccount(account.server, '/remove', { email: account.email, person: p.id, events: p.events });
-  } catch (e) {
-    host.log(`your account on ${account.server} was not deleted: ${(e as Error).message}`);
-  }
-  await forgetAccount(file);
-}
-
-/** What recovering your identity reaches on this host (recovery.ts): its keys, and what follows on it (0753). */
-export const recoveringHere = async (host: PersonHere): Promise<Recovering> => {
-  const keys = await personKeys(host);
-  return {
-    from: { scope: host.person, recoveryJudged: keys.recoveryJudged, readPerson: keys.readPerson },
-    recoverPerson: keys.recoverPerson,
-    forgetRevoked: keys.forgetRevoked,
-    restart: async () => {
-      await host.person.comeBack();
-      await personChanged(host);
-    },
-    settingsKeyAnew: (except) => settingsKeyAnew(host, except),
-    serversTold: () => host.person.recovered(),
-    accountLeft: () => serverLeft(host),
-    spacesReopened: (backup) => host.person.spacesReopened(backup),
-    log: (m) => host.log(m),
-  };
-};
-
-export const keysDo = async (fn: () => Promise<unknown>) => {
-  try {
-    await fn();
-  } catch (e) {
-    // The identity's key asked for (0454) stays a 428, for the page to say where it is (or ask the server keeping it, 0702).
-    throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
-  }
-};
-
 /** A server's address as the system's dialog says it (0578): its host name. */
 const serverName = (address: string): string => {
   try {

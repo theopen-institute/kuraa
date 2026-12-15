@@ -2,15 +2,18 @@
 // header's menu, which picks workspaces alone (0500), nor in Settings › You (0690): the app's People menu has them.
 // Where the app has a window for each person (a computer's), or shows everyone's page in its one window, switching to
 // theirs (a phone's, step 6); elsewhere (a browser), nothing is said of them.
-import { computed, onBeforeUnmount, shallowRef, watch, type Ref } from 'vue';
-import type { HubApi, PeopleHere } from './hubApi.js';
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
+import type { PeopleHere } from './hubApi.js';
+import { useShellState } from './shellState.js';
 
 /** Several may be signed in here at once: the app has a window for each, or switches its one between them. */
 export function peopleBeside(here: PeopleHere | null): boolean {
   return !!(here?.windows || here?.switches);
 }
 
-export function usePeopleSignedIn(hub: Readonly<Ref<HubApi>>) {
+/** Takes the window's shared state (0635): the hub, asked who is signed in. */
+export function usePeopleSignedIn() {
+  const { hubApi: hub } = useShellState();
   const here = shallowRef<PeopleHere | null>(null);
   async function load() {
     const asked = hub.value;

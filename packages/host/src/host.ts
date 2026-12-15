@@ -2107,13 +2107,13 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Close a file's room and forget its cache (before a rename or delete): saved first, its people told where it went (room-closing.ts). */
-  dropRoom(path: string, to: string | null = null): Promise<void> {
-    return this.desk.closing.dropRoom(path, to);
+  dropRoom(turn: Turn, path: string, to: string | null = null): Promise<void> {
+    return this.desk.closing.dropRoom(turn, path, to);
   }
 
   /** Close the rooms of every open file under a folder (before the folder moves to `to`, or is deleted). */
-  dropRoomsUnder(folder: string, to: string | null = null): Promise<void> {
-    return this.desk.closing.dropRoomsUnder(folder, to);
+  dropRoomsUnder(turn: Turn, folder: string, to: string | null = null): Promise<void> {
+    return this.desk.closing.dropRoomsUnder(turn, folder, to);
   }
 
   /**

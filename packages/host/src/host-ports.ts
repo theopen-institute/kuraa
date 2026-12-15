@@ -248,8 +248,8 @@ export interface HostRooms {
   room(path: string, o?: { draft?: boolean }): Promise<RoomRecord>;
   roomView(name: string): RoomView | undefined;
   seedOpenRooms(only?: RoomRecord): Promise<void>;
-  dropRoom(path: string, to?: string | null): Promise<void>;
-  dropRoomsUnder(folder: string, to?: string | null): Promise<void>;
+  dropRoom(turn: Turn, path: string, to?: string | null): Promise<void>;
+  dropRoomsUnder(turn: Turn, folder: string, to?: string | null): Promise<void>;
   liveTextOf(path: string): Promise<string | undefined>;
   writeOpen(path: string): Promise<void>;
 }

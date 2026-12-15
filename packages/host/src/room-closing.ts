@@ -40,7 +40,7 @@ export class RoomClosing {
    * Close a file's room and forget its cache (before a rename or delete): saved
    * first, and whoever has it open is told where it went (`to`, null if deleted).
    */
-  async dropRoom(path: string, to: string | null = null): Promise<void> {
+  async dropRoom(_turn: Turn, path: string, to: string | null = null): Promise<void> {
     const key = recordKey((await this.host.branchName()) ?? 'HEAD', path);
     const rec = this.port.rooms().get(key);
     if (rec) {
@@ -87,10 +87,10 @@ export class RoomClosing {
   }
 
   /** Close the rooms of every open file under a folder (before the folder moves to `to`, or is deleted). */
-  async dropRoomsUnder(folder: string, to: string | null = null): Promise<void> {
+  async dropRoomsUnder(turn: Turn, folder: string, to: string | null = null): Promise<void> {
     const prefix = `${folder.replace(/\/+$/, '')}/`;
     const paths = [...new Set([...this.port.rooms().values()].map((r) => r.path).filter((p) => p.startsWith(prefix)))];
-    for (const p of paths) await this.host.dropRoom(p, to === null ? null : `${to.replace(/\/+$/, '')}/${p.slice(prefix.length)}`);
+    for (const p of paths) await this.host.dropRoom(turn, p, to === null ? null : `${to.replace(/\/+$/, '')}/${p.slice(prefix.length)}`);
   }
 
   /**

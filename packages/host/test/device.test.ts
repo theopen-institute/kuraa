@@ -46,6 +46,17 @@ describe("the device's own state", () => {
     expect(d.tools.at(data)).not.toBe(store);
   });
 
+  it('holds what whole copies answered for past versions, for Health: the device’s own, let go of as it closes', async () => {
+    const [d, other] = [new Device(), new Device()];
+    d.pastVersions.noteChecked('/a/.git', { asked: 2, wrong: 1, unanswered: 0 });
+    d.pastVersions.noteLacking('/a/.git', 3);
+    expect(d.pastVersions.checked('/a/.git')).toMatchObject({ asked: 2, wrong: 1 });
+    expect(other.pastVersions.checked('/a/.git')).toBeNull();
+    await d.close();
+    expect(d.pastVersions.checked('/a/.git')).toBeNull();
+    expect(d.pastVersions.lacking('/a/.git')).toBeNull();
+  });
+
   it('tells every listener on it of a credential changed, a feature’s of its own, and no one once closed', async () => {
     const d = new Device();
     const [any, cover, other] = [vi.fn(), vi.fn(), vi.fn()];

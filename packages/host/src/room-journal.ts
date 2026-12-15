@@ -65,8 +65,11 @@ export class RoomJournal {
 
   /** Each room's file operations in turn: begun, appended, ended, never out of order. */
   private readonly turns = new Map<string, SerialQueue>();
-  /** Rooms whose journal is begun (or being begun), with updates waiting to be appended. */
-  private readonly open = new Map<string, { waiting: Uint8Array[]; timer: NodeJS.Timeout | null }>();
+  /**
+   * Rooms whose journal is begun (or being begun), with updates waiting to be appended, and what it was begun from:
+   * begun again from the room as it is then where an append fails (0832).
+   */
+  private readonly open = new Map<string, { waiting: Uint8Array[]; timer: NodeJS.Timeout | null; head: JournalHead; state: () => Uint8Array | null }>();
 
   file(key: string): string {
     return join(this.dir(), hashing('sha1').update(key).digest('hex') + JOURNAL);
@@ -86,6 +89,7 @@ export class RoomJournal {
   took(head: JournalHead, update: Uint8Array, state: () => Uint8Array | null, begins: boolean): void {
     const open = this.open.get(head.key);
     if (open) {
+      open.head = head;
       open.waiting.push(update);
       open.timer ??= setTimeout(() => this.flush(head.key), APPEND_MS);
       return;
@@ -98,7 +102,7 @@ export class RoomJournal {
   private begin(head: JournalHead, state: () => Uint8Array | null): void {
     const now = state();
     if (!now) return;
-    this.open.set(head.key, { waiting: [], timer: null });
+    this.open.set(head.key, { waiting: [], timer: null, head, state });
     void this.turn(head.key)(async () => {
       await writeAtomic(this.file(head.key), Buffer.concat([record(Buffer.from(JSON.stringify(head), 'utf8')), record(now)]));
     }).catch((e: Error) => {
@@ -117,6 +121,7 @@ export class RoomJournal {
     open.timer = null;
     const updates = open.waiting.splice(0);
     if (!updates.length) return Promise.resolve();
+    const begun = open;
     return this.turn(key)(async () => {
       // Only to a journal begun: one that could not be (its folder gone) is not made by an append.
       const fh = await openFile(this.file(key), 'r+');
@@ -129,7 +134,16 @@ export class RoomJournal {
       } finally {
         await fh.close();
       }
-    }).catch((e: Error) => this.log(`could not keep an edit to ${key} as it came: ${e.message}`));
+    }).catch((e: Error) => {
+      // An append cut short, or none made: the journal ends where it went wrong, and an update after it would be read as
+      // part of it, or kept with one before it missing. Begun again whole, from the room as it is now, which holds every
+      // update this one lost (0832).
+      this.log(`could not keep an edit to ${begun.head.path} as it came (${e.message}): its edits kept again from the room as it is`);
+      if (this.open.get(key) !== begun) return;
+      if (begun.timer) clearTimeout(begun.timer);
+      this.open.delete(key);
+      this.begin(begun.head, begun.state);
+    });
   }
 
   /**

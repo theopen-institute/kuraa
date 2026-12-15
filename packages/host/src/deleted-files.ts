@@ -2,14 +2,15 @@
 // tree into the repository's own folder (`.git/kuraa/deleted/<id>/`), which nothing syncs, and moved back on undo.
 // Moving keeps everything git does not: files it ignores or was never told of, a space's files with their space's
 // history beside them, links as links. A rename on one disk costs nothing however much is held; where the repository's
-// folder is on another disk, or a move fails, the delete is a plain one, with no undo.
+// folder is on another disk, or a move fails, it is copied aside and then removed (0832), never removed unkept: where
+// even a copy cannot be made, the delete stops.
 //
 // Held until the host next opens the workspace, for a day at most, and the last HOLD_MOST deletes only: an undo is
 // for what was just done, the history keeps the rest. What is let go of then is put away (`away`: the system's Trash, or
 // kept by Kuraa a while, putAway.ts), never deleted outright (0809): the history keeps only what was committed, and a
 // file git ignores, one too large to commit, or one never told of was held nowhere else.
 import { lstatSync } from 'node:fs';
-import { mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { randomBytes } from './base/crypto.js';
 import { absent, isThere, renameOver, writeAtomic } from './base/files.js';
@@ -172,30 +173,45 @@ export class DeletedFiles {
   }
 }
 
+/** Whether a folder holds any file (or link), however deep: one that cannot be read, taken to (nothing removed for it). */
+async function holdsFiles(dir: string): Promise<boolean> {
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code !== 'ENOENT';
+  }
+  for (const name of names) if (!isFolder(join(dir, name)) || (await holdsFiles(join(dir, name)))) return true;
+  return false;
+}
+
 /** A delete being held: its files taken one by one, then kept (with its note) or dropped. */
 export class Holding {
-  private failed = false;
-
   constructor(readonly id: string, private readonly at: string, private readonly note: HeldNote, private readonly resolve: (path: string) => string, private readonly letGo: () => Promise<void>) {}
 
   /**
    * Take a file or folder away from the working tree into the hold (where the delete would have removed it). Where it
-   * cannot be moved (another disk, a file held open), it is removed, and the delete is held no longer.
+   * cannot be moved (another disk, a file held open), copied there whole, then removed (0832): never removed unkept, as
+   * a file git ignores or was never told of is held nowhere else. Thrown where it cannot be copied either (the delete
+   * stops, and what it took is given back), or removed once copied (given back too, the copy with it).
    */
   async take(path: string): Promise<void> {
     const from = this.resolve(path);
     if (!exists(from)) return;
-    if (!this.failed) {
-      const to = join(this.at, 'files', path);
-      try {
-        await mkdir(dirname(to), { recursive: true });
-        await renameOver(from, to);
-        this.note.paths.push(path);
-        return;
-      } catch {
-        this.failed = true;
-      }
+    const to = join(this.at, 'files', path);
+    await mkdir(dirname(to), { recursive: true });
+    try {
+      await renameOver(from, to);
+      this.note.paths.push(path);
+      return;
+    } catch { /* copied instead, below */ }
+    try {
+      await cp(from, to, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true, errorOnExist: true, force: false });
+    } catch (e) {
+      await rm(to, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+      throw new Error(`${path} could not be kept aside (${(e as Error).message}), so it was not deleted`, { cause: e });
     }
+    this.note.paths.push(path);
     await rm(from, { recursive: true, force: true, maxRetries: 5 });
   }
 
@@ -209,27 +225,33 @@ export class Holding {
     await rmdir(dirname(this.resolve(path))).catch(() => undefined);
   }
 
-  /** Done: its id, to undo it by; null where it could not be held whole (and what was held is let go of: put away). */
+  /** Done: its id, to undo it by; null where nothing was taken. */
   async keep(): Promise<string | null> {
     if (!this.note.paths.length) {
       await rm(this.at, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
       return null;
     }
     await writeAtomic(join(this.at, 'note.json'), JSON.stringify(this.note));
-    if (!this.failed) return this.id;
-    await this.letGo();
-    return null;
+    return this.id;
   }
 
-  /** The delete failed before it was done: what was taken goes back where it was, and nothing is held. */
+  /**
+   * The delete failed before it was done: what was taken goes back where it was, and nothing is held. Into a folder
+   * there again (one only partly removed), what of it is not there; what cannot go back is put away (0832: the Trash),
+   * never removed.
+   */
   async giveBack(): Promise<void> {
-    for (const p of this.note.paths.reverse()) {
-      const to = this.resolve(p);
+    const back = async (from: string, to: string) => {
       if (!exists(to)) {
         await mkdir(dirname(to), { recursive: true }).catch(() => undefined);
-        await renameOver(join(this.at, 'files', p), to).catch(() => undefined);
+        await renameOver(from, to).catch(() => undefined);
+      } else if (isFolder(from) && isFolder(to)) {
+        // eslint-disable-next-line kuraa/read-not-absent -- none put back: what stays in the hold is put away, never removed
+        for (const name of await readdir(from).catch(() => [] as string[])) await back(join(from, name), join(to, name));
       }
-    }
-    await rm(this.at, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+    };
+    for (const p of [...this.note.paths].reverse()) await back(join(this.at, 'files', p), this.resolve(p));
+    if (await holdsFiles(join(this.at, 'files'))) await this.letGo();
+    else await rm(this.at, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
   }
 }

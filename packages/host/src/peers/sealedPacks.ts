@@ -1039,6 +1039,17 @@ export class SealedPacks {
     if (gone) await this.save();
   }
 
+  /**
+   * The signers whose logs this device carries with something in them (0832): the readers whose sealed packs hold what
+   * they say they have, for a server to let go of the plain history it held before the workspace was sealed.
+   */
+  async carriedSigners(): Promise<Set<string>> {
+    const state = await this.load();
+    const out = new Set<string>();
+    for (const [key, x] of Object.entries(state.carried ?? {})) if ((this.carriedOpen.get(key)?.core.length ?? 0) > 0) out.add(x.binding.by);
+    return out;
+  }
+
   /** What a carrier holds of a log (by its key), for the tests: its length, and the blocks here. */
   async carriedHeld(coreKey: string): Promise<{ length: number; held: number[] } | null> {
     const open = this.carriedOpen.get(coreKey);

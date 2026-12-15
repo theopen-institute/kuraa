@@ -11,7 +11,7 @@
 // only once all are sound. So an id in that index is an object the pack holds, whole: only those are taken away, a
 // loose object's file or a pack every one of whose objects it holds. The new pack is written to disk (fsync) before
 // anything is taken away.
-import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { packIndexIds } from './pack-index.js';
 
@@ -28,6 +28,8 @@ export interface Gathering {
   packLimit?: number;
   /** A pack of these objects (deltas found; an id it cannot read, left out), written with its index into the pack folder: its name (`pack-<id>`), or null where none was. */
   write(ids: string[]): string | null;
+  /** A pack's file whose index was lost indexed again, its index written beside it (0832): whether it was. */
+  index?(packFile: string): boolean;
 }
 
 export interface Gathered {
@@ -115,7 +117,7 @@ export function gather(o: Gathering): Gathered | null {
   const ids = [...new Set([...loose, ...[...fromPacks.values()].flat()])];
   if (!ids.length) return null;
   // A pack's file left by an earlier round whose index went (held open on Windows then): taken away now.
-  leftWithoutIndex(packDir);
+  leftWithoutIndex(packDir, o.index);
 
   // The new pack, by the name its writer gives it: never one another writer added meanwhile (a fetch kept). Made of
   // exactly what one here held, it is that one, and holds what it holds.
@@ -142,12 +144,8 @@ export function gather(o: Gathering): Gathered | null {
   let packsRemoved = 0;
   for (const [name, inIt] of fromPacks) {
     if (!made || name === made.name || !inIt.every((id) => holds.has(id))) continue;
-    // Its index first: a reader finds a pack by its index, and an index must never be there without its pack.
-    for (const ext of ['idx', 'pack', 'rev', 'bitmap', 'mtimes']) {
-      try {
-        rmSync(join(packDir, `${name}.${ext}`), { force: true });
-      } catch { /* in use (Windows): left, and gathered again later */ }
-    }
+    // In use (Windows): left, and gathered again later, or its file alone taken away later.
+    takePackAway(packDir, name);
     if (!existsSync(join(packDir, `${name}.pack`))) packsRemoved++;
   }
   return { packed: holds.size, looseRemoved, packsRemoved };
@@ -160,6 +158,8 @@ export interface Dropping {
   drop: ReadonlySet<string>;
   /** As Gathering's: a pack of these objects written into the pack folder, its name, or null. */
   write(ids: string[]): string | null;
+  /** As Gathering's: a pack whose index was lost indexed again. */
+  index?(packFile: string): boolean;
 }
 
 /**
@@ -184,7 +184,7 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
     } catch { /* not empty */ }
   }
   const packDir = join(o.objects, 'pack');
-  leftWithoutIndex(packDir);
+  leftWithoutIndex(packDir, o.index);
   let packsRewritten = 0;
   const stillIn = new Set<string>();
   const held: { name: string; ids: string[] }[] = [];
@@ -239,7 +239,8 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
 /**
  * A pack's files removed, the index first, so no reader takes a pack without one. Whether it is gone: its index is,
  * so neither git nor libgit2 reads it again (both find packs by their indexes). On Windows the pack's own file, held
- * open by a repository that read it, is left: taken away by a later round (`leftWithoutIndex`).
+ * open by a repository that read it, is left, marked as let go of (`.let-go`, 0832): taken away by a later round
+ * (`leftWithoutIndex`), which takes away no other pack without its index.
  */
 function takePackAway(packDir: string, name: string): boolean {
   for (const ext of ['idx', 'pack', 'rev', 'bitmap', 'mtimes']) {
@@ -247,27 +248,59 @@ function takePackAway(packDir: string, name: string): boolean {
       rmSync(join(packDir, `${name}.${ext}`), { force: true });
     } catch { /* in use (Windows) */ }
   }
-  return !existsSync(join(packDir, `${name}.idx`));
+  const indexGone = !existsSync(join(packDir, `${name}.idx`));
+  if (!indexGone) return false;
+  if (existsSync(join(packDir, `${name}.pack`))) {
+    // eslint-disable-next-line kuraa/write-whole -- an empty mark: there or not
+    writeFileSync(join(packDir, `${name}.let-go`), '');
+  } else rmSync(join(packDir, `${name}.let-go`), { force: true });
+  return true;
 }
 
-/** How long a pack's file is left without its index before it is taken as one whose index went: one being written
- * has its index written after it, within moments. */
+/** How long a pack's file is left without its index before it is taken as one whose index was lost: one being
+ * written has its index written after it, within moments. */
 const LEFT_MS = 60 * 60 * 1000;
 
-/** A pack's files whose index went (`takePackAway` or `gather`, its file held open then) taken away, once an hour old. */
-function leftWithoutIndex(packDir: string): void {
+/**
+ * Packs' files without their index. One this housekeeping let go of (`takePackAway`, its file held open then, marked)
+ * taken away. Any other, an hour old, had its index lost, not taken away (0832): it may hold the only copy of what it
+ * holds. Indexed again where `index` can (libgit2's indexer reads each object whole, as a fetched pack's); else left
+ * as it is, where no reader looks at it, and indexed again by a later round.
+ */
+function leftWithoutIndex(packDir: string, index?: (packFile: string) => boolean): number {
+  let indexed = 0;
   const files = new Set(safeList(packDir));
   for (const f of files) {
     const m = /^(pack-[0-9a-f]+)\.pack$/.exec(f);
     if (!m || files.has(`${m[1]}.idx`)) continue;
+    if (files.has(`${m[1]}.let-go`)) {
+      takePackAway(packDir, m[1]!);
+      continue;
+    }
     try {
       if (Date.now() - statSync(join(packDir, f)).mtimeMs < LEFT_MS) continue;
-      // eslint-disable-next-line kuraa/read-not-absent -- not taken away
+      // eslint-disable-next-line kuraa/read-not-absent -- not indexed now; nothing taken away
     } catch {
       continue;
     }
-    takePackAway(packDir, m[1]!);
+    try {
+      if (index?.(join(packDir, f))) indexed++;
+    } catch { /* one cut short or damaged: left as it is */ }
   }
+  // A mark whose pack is gone.
+  for (const f of files) {
+    const m = /^(pack-[0-9a-f]+)\.let-go$/.exec(f);
+    if (m && !files.has(`${m[1]}.pack`)) rmSync(join(packDir, f), { force: true });
+  }
+  return indexed;
+}
+
+/**
+ * Packs without their index looked at (leftWithoutIndex), wherever housekeeping is done, by Kuraa or by a git program
+ * (which neither indexes nor takes away such a pack): how many were indexed again, to be read from now on.
+ */
+export function packsWithoutIndex(objects: string, index: (packFile: string) => boolean): number {
+  return leftWithoutIndex(join(objects, 'pack'), index);
 }
 
 /** A file or folder written to the disk itself, not only to the system's cache. */

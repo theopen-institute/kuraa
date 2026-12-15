@@ -1,5 +1,5 @@
 // Programs the host starts, through one module (0221's step 4, 0321): git (where a git program is chosen, 0288), the
-// system's opener of files (0301), macOS's xattr (cloud.ts), the signer as a program (0743, signerProgram.ts). Nothing
+// system's opener of files (0301), macOS's xattr (cloud.ts), its sysctl (the boot a lock was taken in, processLock.ts), the signer as a program (0743, signerProgram.ts). Nothing
 // else of the host's starts one.
 //
 // Not every device starts programs: a phone's host (iOS lets an app start no other), none does. Under Bare on a computer

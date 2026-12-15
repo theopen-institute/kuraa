@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { bootedAt, holdFolder, holdShared, lockForProcess, lockHolder, takeLock } from '../src/processLock.js';
+import { bootedAt, bootId, holdFolder, holdShared, lockForProcess, lockHolder, takeLock } from '../src/processLock.js';
 import { initWorkspace, startHost } from './kuraa-host.js';
 
 const dirs: string[] = [];
@@ -25,6 +25,18 @@ describe('a lock held by one process', () => {
     expect(await lockForProcess(file)).toEqual({ heldBy: process.ppid });
     // One written with no start in it (before 0121, or by your settings' store before 0497): by a Kuraa long gone.
     expect(lockHolder(String(process.ppid))).toBe(0);
+  });
+
+  it('tells the start of the computer by the kernel’s name for it where there is one, however the clock is set (0832)', () => {
+    const id = bootId();
+    if (!id) return; // Windows: the start's time alone says.
+    // Taken by a holder running now, when the clock said an hour on (or back): held still.
+    expect(lockHolder(`${process.ppid} ${bootedAt() + 3_600_000} ${id}\n`)).toBe(process.ppid);
+    expect(lockHolder(`${process.ppid} ${bootedAt() - 3_600_000} ${id}\n`)).toBe(process.ppid);
+    // Another start's, whenever the clock put it: let go of.
+    expect(lockHolder(`${process.ppid} ${bootedAt()} not-this-boot\n`)).toBe(0);
+    // One before 0832, with no name for its start: by its time, as before.
+    expect(lockHolder(`${process.ppid} ${bootedAt()}\n`)).toBe(process.ppid);
   });
 
   it('is taken over from a process before the computer last started, whose number a running one has now', async () => {

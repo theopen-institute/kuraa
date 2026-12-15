@@ -16,7 +16,7 @@
 //   (records.ts). The config above is what the records this device took say, applied.
 import type { XwingStatement } from './xwingNamed.js';
 import type { BackupXwing } from './backupXwing.js';
-import { hashing } from '../crypto.js';
+import { hashing } from './base/crypto.js';
 import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';

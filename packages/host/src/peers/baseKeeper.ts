@@ -6,7 +6,7 @@
 // One program at a time opens a base (RocksDB's lock): the host's node, never the command line.
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { hashing, randomBytes } from '../crypto.js';
+import { hashing, randomBytes } from './base/crypto.js';
 import { serialQueue } from '../serial.js';
 import type { Identity } from './identity.js';
 import type { PeerLink } from './link.js';

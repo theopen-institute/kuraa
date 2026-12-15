@@ -52,7 +52,7 @@ import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
 import Corestore, { type Core, type Encryption } from 'corestore';
 import { packLogText } from '@kuraa-writer/kernel/signed';
-import { hashing, randomBytes } from '../crypto.js';
+import { hashing, randomBytes } from './base/crypto.js';
 import { writePrivate, type KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';

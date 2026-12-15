@@ -1,7 +1,7 @@
 // A policy operation (0066; what each kind says and who may make it: the top of policy.ts): its kinds, what its maker's
 // signing key signs and its hash, what an invite link's grant and its own key sign (0071, 0121), and its shape as it
 // travels (0163). How the operations are judged is judging.ts's; the policy they make, policy.ts's.
-import { hashing } from '../crypto.js';
+import { hashing } from './base/crypto.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import type { KeyPair } from '../keys.js';

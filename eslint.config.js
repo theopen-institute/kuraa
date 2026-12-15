@@ -90,7 +90,7 @@ const SEALED = COMPONENTS.map(({ dir, p }) => {
 
 // What the host core may not import (its blocks below).
 // What the host asks of a runtime that one has and another may not, each through one module of its own (0221's step 4, 0321).
-const noCrypto = restrict(['node:crypto', 'crypto'], "The host's cryptography goes through its one interface, ./crypto.ts (0321): Node's on a computer, Bare's on a phone.");
+const noCrypto = restrict(['node:crypto', 'crypto'], "The host's cryptography goes through its one interface, peers/base/crypto.ts (0321): Node's on a computer, Bare's on a phone.");
 const noPrograms = restrict(['node:child_process', 'child_process'], 'The host starts programs only through ./programs.ts (0321), which says where none starts (a phone).');
 // The kernel's one entry brings all of it, file names with any-ascii and date-fns among it: the sync core takes it by
 // part (0601 §5 step 3).
@@ -365,13 +365,13 @@ export default tseslint.config(
     // give them are passed in by whoever starts it (the command line, packages/server's host-cli.ts since 0633; the
     // desktop app, the phone, the server and its server devices; tests, through packages/host/test/kuraa-host.ts: 0634).
     files: ['packages/host/src/**'],
-    ignores: ['packages/host/src/crypto.ts', 'packages/host/src/programs.ts'],
+    ignores: ['packages/host/src/peers/base/crypto.ts', 'packages/host/src/programs.ts'],
     rules: merge(...hostCore, noCrypto, noPrograms),
   },
   {
     // Its interfaces to what a runtime may have or lack (0321): the one module of the host's that asks a runtime's
     // crypto itself, and the one that starts programs.
-    files: ['packages/host/src/crypto.ts'],
+    files: ['packages/host/src/peers/base/crypto.ts'],
     rules: merge(...hostCore, noPrograms),
   },
   {

@@ -1041,9 +1041,25 @@ export class LibgitRepository implements Repository {
     const a = from ? await this.treeAt(from) : null;
     const b = await this.treeAt(to);
     if ((from && !a) || !b) throw new Error(`git has no tree at ${!b ? to : from}`);
-    const out: Change[] = [];
-    await this.diff(a, b, '', out);
+    const out = await this.treeChanges(a, b);
     return o.renames ? this.withRenames(a, b, out) : out;
+  }
+
+  /**
+   * What differs between two trees, file by file, in the trees' order (as diff-tree -r says it): libgit2's diff of
+   * them, in its own code (0834: es-git's `diffTreeEntries`, Kuraa's addition), which reads only trees, makes no
+   * object of es-git's, and gives each side's mode as its tree stores it.
+   */
+  private async treeChanges(a: string | null, b: string): Promise<Change[]> {
+    const repo = await this.repo();
+    // TRANSITION(0834, until 0.34): a libgit2 pinned before 0834 has no diffTreeEntries: the trees read here, as before.
+    if (typeof repo.diffTreeEntries !== 'function') {
+      const out: Change[] = [];
+      await this.diff(a, b, '', out);
+      return out;
+    }
+    const side = (s: { mode: string; id: string } | null | undefined) => (s ? { mode: s.mode, oid: s.id } : null);
+    return repo.diffTreeEntries(a, b).map((e) => ({ path: e.path, old: side(e.old), new: side(e.new) }));
   }
 
   /**
@@ -1079,7 +1095,7 @@ export class LibgitRepository implements Repository {
     return out;
   }
 
-  /** What differs between two trees, file by file, in the trees' order (as diff-tree -r says it). */
+  /** What differs between two trees, file by file, in the trees' order (as diff-tree -r says it), each tree read here. */
   private async diff(a: string | null, b: string | null, prefix: string, out: Change[]): Promise<void> {
     if (a === b) return;
     const keyed = (entries: Raw[]) => new Map(entries.map((e) => [sortKey(e.name, e.mode).toString('latin1'), e]));

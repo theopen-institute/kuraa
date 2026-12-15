@@ -50,6 +50,22 @@ async function host(run: RunOptions | undefined, runJson?: object, code = withCo
 /** Providers with nothing loaded, for a runner made here. */
 const none = () => ({ tools: new Map(), renderers: new Map(), devices: new Map(), featureOf: new Map(), acknowledgments: [] });
 
+/**
+ * What the log of a host started with `run` says of running code, the host started all the same with running code
+ * off: what runs code never keeps a workspace from opening (Podman switched off, say, with R still on).
+ */
+async function offBecause(where: string, run: RunOptions, code = withCode([])): Promise<string[]> {
+  const said: string[] = [];
+  const h = await startHost({ dir: where, port: 0, run, log: (m) => said.push(m), ...code });
+  try {
+    const res = await fetch(`${h.url}/api/workspace`, { headers: { authorization: `Bearer ${h.token}` } });
+    expect(((await res.json()) as { run: { enabled: boolean } }).run.enabled).toBe(false);
+  } finally {
+    await h.close();
+  }
+  return said.filter((m) => m.startsWith('running code'));
+}
+
 const api = (path: string, init: RequestInit = {}) =>
   fetch(running!.url + path, { ...init, headers: { authorization: `Bearer ${running!.token}`, 'content-type': 'application/json' } });
 
@@ -90,15 +106,18 @@ describe('what runs code', () => {
   it('runs in the only environment loaded; with several, the operator chooses', async () => {
     await host({ engines: ['echo'], components: [ECHO] }, undefined, withCode(STANDARD_CODE));
     expect(((await (await api('/api/workspace')).json()) as { run: { environment: { id: string } } }).run.environment.id).toBe('podman');
-    await expect(startHost({ dir, port: 0, run: { engines: ['echo'], components: [ECHO, ENVS] } }))
-      .rejects.toThrow('Several environments are loaded (fake, bare, down); choose one with --env.');
-    await expect(startHost({ dir, port: 0, run: { engines: ['echo'], components: [ECHO] } }))
-      .rejects.toThrow('no environment to run code in is loaded');
+    await running!.close();
+    running = null;
+    expect(await offBecause(dir, { engines: ['echo'], components: [ECHO, ENVS] }))
+      .toEqual(['running code is off: several environments are loaded (fake, bare, down); choose one in Settings or with --env']);
+    // No environment loaded at all (Podman switched off): the workspace opens, without running code.
+    expect(await offBecause(dir, { engines: ['echo'], components: [ECHO] }))
+      .toEqual(['running code is off: engines are on, but no environment to run code in is loaded (Podman, say, switched off)']);
   });
 
   it('uses an environment that is not sandboxed only if the operator allows it', async () => {
-    await expect(startHost({ dir: repo(), port: 0, run: { engines: ['echo'], environment: 'bare', components: [ECHO, ENVS] } }))
-      .rejects.toThrow('The environment "bare" is not sandboxed: code would run in bare with whatever rights it has there. Use it only with --allow-unsandboxed.');
+    expect(await offBecause(repo(), { engines: ['echo'], environment: 'bare', components: [ECHO, ENVS] }))
+      .toEqual(['running code is off: the environment "bare" is not sandboxed: code would run in bare with whatever rights it has there. Use it only with --allow-unsandboxed']);
     running = await startHost({ dir, port: 0, run: { engines: ['echo'], environment: 'bare', components: [ECHO, ENVS], allowUnsandboxed: true } });
     expect(((await (await api('/api/workspace')).json()) as { run: { environment: { sandboxed: boolean } } }).run.environment.sandboxed).toBe(false);
     expect((await echo()).text).toContain('[in bare,');
@@ -138,14 +157,15 @@ describe('what runs code', () => {
     expect(((await (await api('/api/workspace')).json()) as { run: { enabled: boolean } }).run.enabled).toBe(false);
     expect((await echo()).status).toBe(403);
     await running!.close();
-    await expect(startHost({ dir, port: 0, run: { engines: ['r'] } })).rejects.toThrow('Unknown engine "r". Known: none.');
+    expect(await offBecause(dir, { engines: ['r'] })).toEqual(['running code: no engine "r" is loaded (known: none); passed over']);
     running = await startHost({ dir, port: 0, run: { engines: ['r'] }, ...withCode(STANDARD_CODE) });
     expect(await echo()).toEqual({ status: 403, text: 'Nothing on this host runs echo chunks.' });
   });
 
-  it('refuses unknown ids, what is not of its point’s shape, and environments that do not say if they are sandboxed', async () => {
-    await expect(startHost({ dir: repo(), port: 0, run: { engines: ['python'] }, ...withCode(STANDARD_CODE) })).rejects.toThrow('Unknown engine "python". Known: r.');
-    await expect(startHost({ dir, port: 0, run: { engines: ['r'], environment: 'docker' }, ...withCode(STANDARD_CODE) })).rejects.toThrow('Unknown environment "docker". Known: podman.');
+  it('passes over unknown ids, and refuses what is not of its point’s shape, and environments that do not say if they are sandboxed', async () => {
+    // Unknown engines and environments are passed over, said in the log: the workspace opens without running code.
+    expect(await offBecause(repo(), { engines: ['python'] }, withCode(STANDARD_CODE))).toEqual(['running code: no engine "python" is loaded (known: r); passed over']);
+    expect(await offBecause(dir, { engines: ['r'], environment: 'docker' }, withCode(STANDARD_CODE))).toEqual(['running code is off: no environment "docker" is loaded (known: podman)']);
     const vague = codeFeature('vague', { environments: [{ id: 'vague', label: 'somewhere', check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } } as never] });
     await expect(startHost({ dir, port: 0, run: { engines: [] }, ...withCode([vague]) })).rejects.toThrow('The feature vague: the environment "vague" must say whether it is sandboxed.');
     // Ids name folders: an engine's or an environment's of other letters is refused.
@@ -179,10 +199,10 @@ describe('what runs code', () => {
     expect([...runProviders([box], [manifestOf('box', { requires: { 'kuraa.run.environments': '1.0' } })]).environments.keys()]).toEqual(['box']);
   });
 
-  it('turns on one engine for each kind of chunk: two for one is refused, not left to the order they were loaded in', async () => {
+  it('turns on one engine for each kind of chunk: two for one leave running off, not left to the order they were loaded in', async () => {
     const twin = codeFeature('twin', { engines: [{ id: 'echo-too', label: 'Echo too', handles: ['ECHO'], open: () => { throw new Error('no'); } } as unknown as Engine] });
-    await expect(startHost({ dir: repo(), port: 0, run: { engines: ['echo', 'echo-too'], environment: 'fake', components: [ECHO, ENVS] }, ...withCode([twin]) }))
-      .rejects.toThrow('The engines "echo" and "echo-too" both run echo chunks: turn on one of them.');
+    expect(await offBecause(repo(), { engines: ['echo', 'echo-too'], environment: 'fake', components: [ECHO, ENVS] }, withCode([twin])))
+      .toEqual(['running code is off: the engines "echo" and "echo-too" both run echo chunks: turn on one of them']);
     running = await startHost({ dir, port: 0, run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS] }, ...withCode([twin]) });
     expect((await echo()).text).toContain('echo hello');
   });

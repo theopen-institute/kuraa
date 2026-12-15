@@ -1,9 +1,11 @@
 // A file shown as it is (0198, 0202, 0215; 0474 §4: the frame for files shown as they are), out of featureHost.ts: the
 // features in use started on it by their contributions to `shown.places`, each guarded and started again as the features
-// in use change, and the bar over a passage selected with what every feature offers for it. A shown file's pane calls
-// `shownFile`; what is drawn is the features'.
+// in use change, and what every feature offers for a passage selected: in the file's right-click menu on a computer,
+// after the view's own Copy (0794), and in a bar at the file's foot on a touch screen, no longer in a bar over the
+// passage. A shown file's pane calls `shownFile`; what is drawn is the features'.
 import { watch, type Ref } from 'vue';
 import type { FilePlaces, FileSelection } from '@kuraa-writer/format-kit';
+import type { FeatureMenuItem, WindowMenuItem } from '@kuraa-writer/page-kit';
 import { SHOWN_PLACES, type ShownParts } from '@kuraa-writer/editor/contract';
 import type { HostApi } from './api.js';
 import type { ActiveFeature } from './features.js';
@@ -15,7 +17,12 @@ export interface ShownFrameOptions {
   api: Readonly<Ref<HostApi>>;
   /** The page parts in use. */
   features: Readonly<Ref<ActiveFeature[]>>;
+  /** The window's menu (0417), at a point: the file's right-click menu (0794). */
+  menu: (at: { x: number; y: number }, items: WindowMenuItem[]) => Promise<void>;
 }
+
+/** Whether the pointer is a finger (a touch screen): its long press is the system's, which selects. */
+const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 export function useShownFrame(o: ShownFrameOptions) {
   const { api, features } = o;
@@ -27,19 +34,10 @@ export function useShownFrame(o: ShownFrameOptions) {
   function shownFile(path: string, type: string, places: FilePlaces, layer: HTMLElement): () => void {
     const host = api.value;
     let started: { id: string; shown: ShownParts | null; stop: (() => void) | null }[] = [];
-    let bar: HTMLElement | null = null;
-    const hideBar = () => {
-      bar?.remove();
-      bar = null;
-    };
-    /**
-     * The passage selected (0215): one bar above it with what every feature offers for it (Highlight, Comment, Quote),
-     * in the order the features are; none where none offers anything. An action chosen hides it.
-     */
-    const showBar = (sel: FileSelection | null) => {
-      hideBar();
-      if (!sel || sel.to <= sel.from || !places.text.slice(sel.from, sel.to).trim()) return;
-      const items = started.flatMap((s) => {
+    /** What every feature offers for a passage selected (Highlight, Comment, Quote, Code), in the order the features are. */
+    const actionsFor = (sel: FileSelection | null): FeatureMenuItem[] => {
+      if (!sel || sel.to <= sel.from || !places.text.slice(sel.from, sel.to).trim()) return [];
+      return started.flatMap((s) => {
         try {
           return s.shown?.selectionActions?.(sel) ?? [];
         } catch (e) {
@@ -47,11 +45,57 @@ export function useShownFrame(o: ShownFrameOptions) {
           return [];
         }
       });
+    };
+    /** An action done, guarded: one that fails says so in the console. */
+    const guarded = (item: FeatureMenuItem) => () => {
+      try {
+        item.run();
+      } catch (e) {
+        console.error(`[kuraa] ${item.label} failed in ${path}`, e);
+      }
+    };
+
+    /**
+     * The file's right-click menu (0794), on a computer: the view's own (Copy; Cut and Paste in an office document),
+     * then what every feature offers for the passage selected; none where there is nothing.
+     */
+    const openMenu = (at: { x: number; y: number }) => {
+      let own: WindowMenuItem[] = [];
+      try {
+        own = (places.menuItems?.() ?? []).map((i) => ({ label: i.label, run: i.run, ...(i.keys ? { keys: i.keys } : {}), ...(i.disabled ? { disabled: true } : {}), ...(i.edit ? { edit: i.edit } : {}), ...(i.testid ? { testid: i.testid } : {}) }));
+      } catch (e) {
+        console.error(`[kuraa] the view of ${path} could not say its menu`, e);
+      }
+      const actions = actionsFor(places.selection()).map((a, n): WindowMenuItem => ({
+        label: a.label,
+        run: guarded(a),
+        ...(a.keys ? { keys: a.keys } : {}),
+        ...(a.disabled ? { disabled: true } : {}),
+        ...(a.title ? { title: a.title } : {}),
+        ...(a.testid ? { testid: a.testid } : {}),
+        ...(n === 0 && own.length ? { divided: true } : {}),
+      }));
+      if (own.length || actions.length) void o.menu(at, [...own, ...actions]);
+    };
+
+    /**
+     * On a touch screen, what features offer for the passage selected, by name, in a bar at the file's foot (0794, as a
+     * document's in its formatting bar, 0343): not over the passage, where the system's own bar for a selection is.
+     * An action chosen hides it.
+     */
+    let foot: HTMLElement | null = null;
+    const hideFoot = () => {
+      foot?.remove();
+      foot = null;
+    };
+    const showFoot = (sel: FileSelection | null) => {
+      hideFoot();
+      if (!coarse()) return;
+      const items = actionsFor(sel);
       if (!items.length) return;
-      const at = layer.getBoundingClientRect();
       const b = document.createElement('div');
-      b.className = 'shown-selection-bar';
-      b.dataset.testid = 'shown-selection-bar';
+      b.className = 'shown-selection-foot';
+      b.dataset.testid = 'shown-selection-foot';
       b.setAttribute('role', 'toolbar');
       for (const item of items) {
         const button = document.createElement('button');
@@ -62,23 +106,19 @@ export function useShownFrame(o: ShownFrameOptions) {
         button.disabled = !!item.disabled;
         // Not taking the selection away as it is pressed.
         button.addEventListener('mousedown', (e) => e.preventDefault());
+        button.addEventListener('pointerdown', (e) => e.preventDefault());
         button.addEventListener('click', () => {
-          hideBar();
-          try {
-            item.run();
-          } catch (e) {
-            console.error(`[kuraa] ${item.label} failed in ${path}`, e);
-          }
+          hideFoot();
+          guarded(item)();
         });
         b.append(button);
       }
-      b.style.left = `${Math.max(4, sel.rect.left - at.left)}px`;
-      b.style.top = `${Math.max(4, sel.rect.top - at.top - 34)}px`;
       layer.append(b);
-      bar = b;
+      foot = b;
     };
+
     const stopAll = () => {
-      hideBar();
+      hideFoot();
       for (const s of started) {
         try {
           s.stop?.();
@@ -105,10 +145,12 @@ export function useShownFrame(o: ShownFrameOptions) {
       }
     };
     start();
-    const offSelection = places.onSelection(showBar);
+    const offSelection = places.onSelection(showFoot);
+    const offMenu = places.onMenu?.(openMenu) ?? (() => undefined);
     const unwatch = watch(() => features.value.filter((f) => contributes(f, SHOWN_PLACES)).map((f) => f.feature.id).join(' '), start);
     return () => {
       offSelection();
+      offMenu();
       unwatch();
       stopAll();
     };

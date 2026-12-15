@@ -1,8 +1,8 @@
-// Records from another device taken (0072, 0136, 0473 M2, 0504, 0517): each as records.ts (judge) says, until no more can
-// be, against what this device knows (its standing); kept all at once, applied, and into the base where this device
-// writes. Past what is worked out or kept (PolicyTooLarge, PeopleTooMany), none of those last offered is taken, the
-// records set back as they were and those refused remembered. Part of Identity (identity.ts), which it reaches through
-// IntakeContext.
+// Records from another device taken (0072, 0136, 0473 M2, 0504, 0517, 0793): each as records.ts (judge) says, until no
+// more can be, against what this device knows (its standing); kept all at once, applied, and into the base where this
+// device writes. Past what is worked out (PolicyTooLarge), none of those last offered is taken, the records set back as
+// they were and those refused remembered. Records of who people are past their maker's share (peopleQuota.ts) are let
+// go of, the rest taken. Part of Identity (identity.ts), which it reaches through IntakeContext.
 import { judge, readRecord, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import type { Policy } from './policy.js';
 import { PolicyTooLarge } from './judging.js';
@@ -13,24 +13,21 @@ import type { DevicesInOut } from './who.js';
 import type { BaseOrder, RecordStore } from './recordStore.js';
 import { BASE_KINDS } from './policyOrder.js';
 import { SECRET_KINDS } from './workspaceSecret.js';
+import { PEOPLE_KINDS, PEOPLE_MOST, overOutsiders, overShares, type PeopleMost } from './peopleQuota.js';
 
 /** The records the policy is worked out from: its operations, and who people are (0099: its memo is keyed on these). */
 export const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key']);
 
 /**
- * The most records of who people are a workspace keeps (as 0136 for its operations, OPERATIONS_KEPT_MOST): their
- * identities' events, vouches, the key each device signs with (0473, M2). Each is taken from whichever device
- * passes it on, before anything shows its maker to be in (records.ts, selfProven), and a device let in can make any
- * number. Past this, none of those last offered is kept, and the device says so. Far more than people make: a
- * workspace has no more people than its operations let in, each with a few of these.
+ * The most records of who people are not in the workspace a device keeps, together (0473 M2; since 0793 each maker's
+ * share counted first, and those of people in the workspace not here: peopleQuota.ts, PEOPLE_MOST).
  */
-export const PEOPLE_RECORDS_MOST = 50_000;
-const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'xwing']);
+export const PEOPLE_RECORDS_MOST = PEOPLE_MOST.outsiders;
 
-/** A workspace's records of who people are, more than are kept (PEOPLE_RECORDS_MOST). */
+/** Records of who people are past their maker's share, let go of (0793): what the device says. */
 export class PeopleTooMany extends Error {
   constructor(readonly records: number) {
-    super(`This workspace's records of people and their keys are too many to keep (${records}): someone in it made far more than people do. Those offered past them are not taken on this device.`);
+    super(`Someone made far more records of who they are, or of their keys, than people do (${records} past their share): those are not kept on this device.`);
     this.name = 'PeopleTooMany';
   }
 }
@@ -68,10 +65,13 @@ export interface IntakeContext {
   markUnapplied(): void;
   /** Forget the policy worked out (its memo): the records it was worked out from were set back. */
   forgetPolicy(): void;
+  /** Whether an identity, or a key, is in the workspace (0793): in it, taken out of it, or a server, as the policy has it; or the person of a device in. */
+  inWorkspace(): Promise<(who: string) => boolean>;
 }
 
 export class RecordIntake {
-  constructor(private readonly ctx: IntakeContext) {}
+  /** `most`: each maker's share of records of who people are (peopleQuota.ts); smaller in tests. */
+  constructor(private readonly ctx: IntakeContext, private readonly most: PeopleMost = PEOPLE_MOST) {}
 
   /** What this device knows, to judge a record by. */
   private async standing(): Promise<Standing> {
@@ -107,7 +107,7 @@ export class RecordIntake {
           if (kept.some((r) => POLICY_KINDS.has(r.kind))) await this.ctx.policy();
           return kept;
         } catch (e) {
-          if (!(e instanceof PolicyTooLarge) && !(e instanceof PeopleTooMany)) throw e;
+          if (!(e instanceof PolicyTooLarge)) throw e;
           await this.setBack(was, e);
           return [];
         }
@@ -122,18 +122,54 @@ export class RecordIntake {
 
   /**
    * Why this workspace's records are no longer taken here, if they are not (0136): with those last
-   * offered, its history of permissions was more than is worked out (PolicyTooLarge), or its records
-   * of who people are more than are kept (PeopleTooMany). Someone in
+   * offered, its history of permissions was more than is worked out (PolicyTooLarge). Someone in
    * the workspace made far more operations than people do, by design; every device they reach
    * would be held for minutes, or stopped, at each start. This device keeps the policy as it was
    * and takes none of them, nor (as each device passes them on with the rest) what comes with them.
+   * Or (0793) that someone's records of who they are went past their share (PeopleTooMany): those are let go of, the
+   * rest taken as ever.
    */
   tooLarge: string | null = null;
   /** Records offered and not kept for that, by signature: not worked out again each time they are passed on. */
   private readonly refused = new Set<string>();
+  /**
+   * Records of who people are let go of past their maker's share (0793), by signature: passed over when offered again,
+   * until a record is taken that may change who ranks where (a key event, a vouch, an operation: peopleQuota.ts).
+   */
+  private readonly overShare = new Set<string>();
 
-  /** The records as they were before some were taken that made the policy too large to work out (or people's records too many); those, remembered as refused. */
-  private async setBack(was: MemberRecord[], why: PolicyTooLarge | PeopleTooMany): Promise<void> {
+  /** Whether a record offered is passed over: let go of past its maker's share, and nothing changed since (takeFromBase). */
+  passedOver(sig: string): boolean {
+    return this.overShare.has(sig);
+  }
+
+  /**
+   * Let go of the records of who people are past their maker's share (0793; peopleQuota.ts), of those kept, but this
+   * device's own: their signatures. In a batch of the store (takeRecords, Identity.takeFromBase).
+   */
+  async letGoPastShares(): Promise<Set<string>> {
+    const list = this.ctx.store.batchList ?? (await this.ctx.records());
+    const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
+    const { over, kept } = overShares(list, this.most);
+    if (kept.size > this.most.outsiders) for (const r of overOutsiders(kept, await this.ctx.inWorkspace(), this.most)) over.add(r);
+    for (const r of over) if (r.by === self) over.delete(r);
+    const gone = new Set<string>();
+    if (!over.size) return gone;
+    await this.ctx.store.drop(over);
+    // Never more remembered than a few floods' worth: past that, forgotten, and worked out again if offered.
+    if (this.overShare.size > 100_000) this.overShare.clear();
+    for (const r of over) {
+      this.overShare.add(r.sig);
+      gone.add(r.sig);
+    }
+    this.tooLarge = new PeopleTooMany(over.size).message;
+    // What those already applied did (who is in, the secret), as the records kept say.
+    this.ctx.markUnapplied();
+    return gone;
+  }
+
+  /** The records as they were before some were taken that made the policy too large to work out; those, remembered as refused. */
+  private async setBack(was: MemberRecord[], why: PolicyTooLarge): Promise<void> {
     const had = new Set(was.map((r) => r.sig));
     // Never more remembered than a few floods' worth: past that, forgotten, and worked out again if offered.
     if (this.refused.size > 100_000) this.refused.clear();
@@ -148,11 +184,11 @@ export class RecordIntake {
 
   private async takeNow(list: unknown[]): Promise<MemberRecord[]> {
     if (this.ctx.unapplied()) await this.ctx.reconcileNow();
-    const known = new Set([...(await this.ctx.records()).map((r) => r.sig), ...this.refused]);
+    const known = new Set([...(await this.ctx.records()).map((r) => r.sig), ...this.refused, ...this.overShare]);
     // Those held already (or refused) passed over before their signatures are checked: every device passes on all it has.
     const sigOf = (v: unknown) => (typeof v === 'object' && v !== null ? (v as { sig?: unknown }).sig : undefined);
     let waiting = list.filter((v) => !known.has(sigOf(v) as string)).map(readRecord).filter((r): r is MemberRecord => !!r);
-    const taken: MemberRecord[] = [];
+    let taken: MemberRecord[] = [];
     if (!waiting.length) return taken;
     let secret = false;
     // What this device knows, read once and kept up to date as records are taken.
@@ -180,12 +216,13 @@ export class RecordIntake {
       if (stale) Object.assign(standing, await this.standing());
       waiting = next;
     }
-    // No more records of who people are than a workspace has (PEOPLE_RECORDS_MOST): past that, none of these is kept
-    // (takeRecords). A count every device holding the same records comes to alike.
+    // No more records of who people are than each maker's share (0793): those past it let go of, whenever they came,
+    // so every device holding the same records keeps the same of them; the rest taken.
+    // Something taken that may change who ranks where, or who is in: those let go of before are judged again when offered.
+    if (taken.some((r) => r.kind === 'key-event' || r.kind === 'vouch' || r.kind === 'policy')) this.overShare.clear();
     if (taken.some((r) => PEOPLE_KINDS.has(r.kind))) {
-      let people = 0;
-      for (const r of this.ctx.store.batchList ?? (await this.ctx.records())) if (PEOPLE_KINDS.has(r.kind)) people++;
-      if (people > PEOPLE_RECORDS_MOST) throw new PeopleTooMany(people);
+      const gone = await this.letGoPastShares();
+      if (gone.size) taken = taken.filter((r) => !gone.has(r.sig));
     }
     if (secret) {
       await this.ctx.applySecret().catch((e: Error) => {

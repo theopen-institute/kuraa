@@ -4,6 +4,10 @@ area: people
 ---
 # 0473 · The second identity review (2026-12-07): what 0454 left open, and the fixes
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0793](0793-each-makers-share-of-records-of-who-people-are.md).
+<!-- /made -->
+
 Follows [0453](0453-identity-review-of-2026-12-07.md), whose fixes it checks, and
 [0454](0454-one-place-holds-your-identity.md), all six of whose steps were built and merged the same day. Interprets
 [0170](0170-signing-in-to-a-server-from-a-browser.md), [0174](0174-keys-a-server-holds-change-no-one.md),

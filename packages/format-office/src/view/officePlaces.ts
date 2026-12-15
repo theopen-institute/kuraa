@@ -7,7 +7,7 @@
 // (`speech()`), and where a stretch is, again after each edit. A stretch LibreOffice selected with other text than the
 // text says (a field, a table: a count of cursor steps that is not a count of characters) is not marked, rather than
 // marked in the wrong place.
-import type { FilePlaces, FileSelection, PassageMark } from '@kuraa-writer/format-kit';
+import type { FileMenuItem, FilePlaces, FileSelection, PassageMark } from '@kuraa-writer/format-kit';
 
 export interface Rect {
   x: number;
@@ -29,6 +29,8 @@ export interface OfficePlacesContext {
   /** What scrolls the pages, and the pages' element in it. */
   scroller(): HTMLElement | null;
   sizer(): HTMLElement | null;
+  /** What the view itself does in its right-click menu (0794): Cut, Copy and Paste. */
+  menuItems(): FileMenuItem[];
 }
 
 /** How long a selection is let settle (dragged, extended with the keys) before its place is asked for. */
@@ -47,10 +49,14 @@ export class OfficePlaces {
   private drawn: { layer: string; mark: PassageMark; rects: Rect[] }[] = [];
   private selected: FileSelection | null = null;
   private settling: ReturnType<typeof setTimeout> | null = null;
+  /** The selection's rectangles waiting to settle, and its place being asked for: what a right-click waits for. */
+  private waiting: Rect[] | null = null;
+  private locating: Promise<void> | null = null;
   private asked = 0;
   private readonly selectionListeners = new Set<(s: FileSelection | null) => void>();
   private readonly clickListeners = new Set<(layer: string, id: string, rect: DOMRect) => void>();
   private readonly pointListeners = new Set<(offset: number) => void>();
+  private readonly menuListeners = new Set<(at: { x: number; y: number }) => void>();
 
   constructor(private readonly o: OfficePlacesContext) {}
 
@@ -138,11 +144,42 @@ export class OfficePlaces {
     if (this.settling) clearTimeout(this.settling);
     this.settling = null;
     const mine = ++this.asked;
+    this.waiting = null;
     if (!rects.length) return this.say(null);
-    this.settling = setTimeout(() => void this.locate(rects, mine), SETTLE_MS);
+    this.waiting = rects;
+    this.settling = setTimeout(() => this.settle(mine), SETTLE_MS);
+  }
+
+  /** The selection waiting to settle, its place asked for now. */
+  private settle(mine: number): void {
+    this.settling = null;
+    const rects = this.waiting;
+    this.waiting = null;
+    if (!rects) return;
+    const p: Promise<void> = this.locate(rects, mine).finally(() => {
+      if (this.locating === p) this.locating = null;
+    });
+    this.locating = p;
+  }
+
+  /**
+   * A right-click on the pages (0794), at a point of the page, where one listens: once the selection has settled (one
+   * just made, its place asked for at once), for the file's menu, which is for it.
+   */
+  async menu(at: { x: number; y: number }): Promise<void> {
+    if (!this.menuListeners.size) return;
+    if (this.settling) {
+      clearTimeout(this.settling);
+      this.settle(this.asked);
+    }
+    await this.locating;
+    for (const fn of this.menuListeners) fn(at);
   }
 
   private async locate(rects: Rect[], mine: number): Promise<void> {
+    // The text not had when the places were offered (LibreOffice, busy with the person's own view, said nothing in time):
+    // asked again, as a selection is only known by its place in it.
+    if (!this.text) await this.load();
     // Its start: the top line's leftmost rectangle's left edge (LibreOffice gives them in no order).
     const top = Math.min(...rects.map((r) => r.y));
     const first = rects.filter((r) => r.y < top + 1).sort((a, b) => a.x - b.x)[0]!;
@@ -236,6 +273,12 @@ export class OfficePlaces {
         this.pointListeners.add(fn);
         return () => this.pointListeners.delete(fn);
       },
+      // Its right-click menu (0794): the view's Cut, Copy and Paste.
+      onMenu: (fn) => {
+        this.menuListeners.add(fn);
+        return () => this.menuListeners.delete(fn);
+      },
+      menuItems: () => this.o.menuItems(),
     };
   }
 
@@ -244,5 +287,6 @@ export class OfficePlaces {
     this.selectionListeners.clear();
     this.clickListeners.clear();
     this.pointListeners.clear();
+    this.menuListeners.clear();
   }
 }

@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
 import { chapterWith, selectIn, simpleBook } from './epubs.js';
+import { rightClickSelection } from './shownMenu.js';
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
@@ -37,10 +38,11 @@ test('an EPUB’s passage highlighted, kept beside it in your own file by its ch
     await expect.poll(() => chapterWith(page, 'grey and wide').then(Boolean), { timeout: 15_000 }).toBe(true);
     const chapter = (await chapterWith(page, 'grey and wide'))!;
 
-    // Highlighted: from the bar above the selection, once the book's places are offered.
+    // Highlighted: from its right-click menu, once the book's places are offered.
     await expect
       .poll(async () => {
         await selectIn(chapter, 'winter');
+        await rightClickSelection(page, chapter);
         return page.getByTestId('pdf-highlight').isVisible();
       })
       .toBe(true);

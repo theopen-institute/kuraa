@@ -28,7 +28,7 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
   device's hub runs in a process of its own, started and stopped as the hub is now, reached by the same proxy
   (`web.ts`), its keys handed to it alone; so each has its own LibreOffice and heap. A separate OS user per person is
   not taken (it needs the server to run as root); the wiki's server page says what is still shared (the server's OS
-  user, its operator, Podman under that user, the page it serves: 0137).
+  user, its operator, Podman under that user, the page it serves: 0137). *Done (server-device-process): [0795](0795-each-server-device-in-a-process-of-its-own.md).*
 - **A2. The identity and policy engine** (`peers/person.ts`, `identity.ts`, `kel.ts`, `members.ts`, `records.ts`,
   `intake.ts`, `cuts.ts`, `gate.ts`, `judging.ts`): the most changed code (56, 52, 36 commits to person, identity,
   members in the five days before), four holes found on 13 December (0708). Property tests (fast-check) that play
@@ -40,7 +40,7 @@ Where the review left a choice, this record takes one, as the owner's *do everyt
     device can fill it; then every batch with a vouch, a new device's key or a key event throws `PeopleTooMany` on
     every device. Revocations still pass. A quota per maker (identity, or device where there is none yet), so one
     maker filling its own share blocks only itself; key events of identities already in, and revocations, always
-    taken.
+    taken. *Done (people-quota): [0793](0793-each-makers-share-of-records-of-who-people-are.md).*
 - **A3. Sealed spaces** (`peers/sealedPacks.ts`, 1,522 lines no test imports directly; `spaceKeyring.ts`,
   `spaceKeys.ts`, `workspaceSecret.ts`, `xwingNamed.ts`): what a carrier that is not a reader learns, keys after a
   reader is removed, epochs on rejoin, a log replayed or cut short. Tests of `sealedPacks.ts` of its own.

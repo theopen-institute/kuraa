@@ -667,7 +667,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
   it('is reached by the app and its page at /auth/api/account/…, and refused to a page elsewhere', async () => {
     // The DHT key its people's apps ask it at (0698), as a server gives it (index.ts): told the app in `offered.at`.
     const x = accounts({ at: 'cd'.repeat(32) });
-    const serverDevices = { onSessionsEnded: () => undefined, session: async () => null, sessionOf: async () => null };
+    const serverDevices = { onSessionsEnded: () => undefined, onDied: () => undefined, session: async () => null, sessionOf: async () => null };
     const site = new Web({ accounts: x.a, domain: 'localhost', origin: 'http://localhost', host: '127.0.0.1', port: 0, staticDir: '/nonexistent', serverDevices: serverDevices as never, server: {} as never, serverKey: SERVER, name: 'Field server' });
     const { port } = await site.start();
     try {

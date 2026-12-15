@@ -402,7 +402,7 @@ in the list (on a free ElevenLabs plan, the voices you added from its Voice Libr
 chosen for you; and where a voice cannot read, the player stays open and says why, above its voices, so you can choose another there
 ([0785](../decisions/0785-a-voice-its-account-cannot-use.md)).
 A PDF is read from a passage you select in it (**Read
-Aloud** beside the selection; a click on a word there moves the reading), less its running heads, page numbers, footnotes, captions, equations, references and
+Aloud** in its right-click menu; a click on a word there moves the reading), less its running heads, page numbers, footnotes, captions, equations, references and
 numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)). An EPUB is read the same way, from a
 passage you select, chapter after chapter, its pages turned as the reading goes on, a click on a word moving it; its
 notes and the numbers calling them, page numbers, tables and figure captions are left out, as are the chapters a book
@@ -810,13 +810,14 @@ width, Find) are in a bar at the top of its pane, where a document's formatting 
 ⋯ menu, drawn as that bar is; an image's, a book's and an office document's are there too, the same way, and each has the
 ⋯ menu a document has, with what applies to a file: **Open in…**, the shortcuts, Delete
 ([decision 0764](../decisions/0764-a-shown-files-bar-where-the-formatting-bar-is.md)). Where comments are on, text selected in it is
-**highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
+**highlighted** or **commented** on from its right-click menu (after **Copy**; on a touch screen from the bar at
+the file's foot), or commented on from the speech bubble with ＋ beside the page, kept in your own file beside it as a document's comments are,
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
 ([decision 0202](../decisions/0202-highlights-and-comments-on-pdfs.md)); the speech bubble at its foot opens the Comments panel,
-which lists them, each opened at its passage. Where coding is on, it is coded as a document is: **Code** in the same bar
+which lists them, each opened at its passage. Where coding is on, it is coded as a document is: **Code** in the same menu
 codes a passage, and **# Code the PDF** at its foot the PDF as a whole; each code drawn over its passage in its colour, a
 click there offering what a coding's tag offers in a document ([decision 0511](../decisions/0511-coding-pdfs.md)). A PDF opens where you left it in its tab, at its page and zoom
-([decision 0214](../decisions/0214-reading-pdfs.md)). **Quote**, in the bar above a passage selected in it, puts the
+([decision 0214](../decisions/0214-reading-pdfs.md)). **Quote**, in the right-click menu of a passage selected in it, puts the
 words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long
 passage a block quote); the PDF's reference is the one its name says (`smith2020.pdf`), else the one chosen the first time,
 kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.md)). An image (PNG, JPEG, GIF, WebP, AVIF) opens
@@ -824,8 +825,9 @@ the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); 
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
 document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. It is drawn as it prints, without the grey lines an editor draws around a table that has no borders, and in its own fonts: those this computer has, or those Google Fonts has openly, fetched once (a document waits a few seconds for them at most) ([0765](../decisions/0765-office-documents-drawn-as-printed-in-their-own-fonts.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
-highlighted, commented on, coded, quoted and read aloud as a PDF's is, from the bar above a passage you select, each kept
-by its chapter and its words ([decision 0693](../decisions/0693-books-and-office-documents-read-aloud.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+highlighted, commented on, coded, quoted and read aloud as a PDF's is, from the right-click menu of a passage you select, each kept
+by its chapter and its words ([decision 0693](../decisions/0693-books-and-office-documents-read-aloud.md)); an Office document's right-click menu has Cut, Copy and Paste,
+then Read Aloud ([decision 0794](../decisions/0794-a-shown-files-right-click-menu.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its text ([decision 0303](../decisions/0303-a-new-document-starts-in-its-text.md)),
 its title above it; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). Left with nothing written in it (no title, no text, or both typed and

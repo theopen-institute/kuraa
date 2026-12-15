@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
 import { pagesPdf } from './pdfs.js';
+import { menuOnSelection } from './shownMenu.js';
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
@@ -88,6 +89,7 @@ test('a PDF’s comments and highlights in the Comments panel, each opened at it
       span.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
     }, words);
     await select('tidal flats');
+    await menuOnSelection(page);
     await page.getByTestId('pdf-comment').click();
     await page.getByTestId('pdf-comment-box').fill('Which winter?');
     await page.getByTestId('pdf-comment-box').press('Enter');
@@ -95,6 +97,7 @@ test('a PDF’s comments and highlights in the Comments panel, each opened at it
     await scrollTo(page, 1);
     await expect(shown.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('estuary');
     await select('estuary');
+    await menuOnSelection(page);
     await page.getByTestId('pdf-highlight').click();
     // The highlight kept and drawn before the panel is opened (Firefox on CI once clicked the button while it was
     // being saved, and no panel came: candidate 0.24.1).

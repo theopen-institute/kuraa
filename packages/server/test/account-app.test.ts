@@ -59,7 +59,7 @@ async function serverWithAccounts(more: { recoveryKey?: Buffer } = {}) {
   const free = await freePort();
   ORIGIN = `http://127.0.0.1:${free}`;
   const accounts = new Accounts({ file, mail: async (m) => void mails.push(m), serverKey: SERVER, name: 'Field server', origin: ORIGIN, now: () => clock.now, ...more });
-  const serverDevices = { onSessionsEnded: () => undefined, session: async () => null, sessionOf: async () => null, findPasskey: async () => null };
+  const serverDevices = { onSessionsEnded: () => undefined, onDied: () => undefined, session: async () => null, sessionOf: async () => null, findPasskey: async () => null };
   const site = new Web({ accounts, domain: 'localhost', origin: ORIGIN, host: '127.0.0.1', port: free, staticDir: '/nonexistent', serverDevices: serverDevices as never, server: {} as never, serverKey: SERVER, sign: (m) => crypto.sign(m, serverPair.secretKey).toString('hex'), name: 'Field server' });
   const { port } = await site.start();
   closing.push(site);

@@ -155,6 +155,8 @@ export interface WebSideOptions {
    * person's server device may keep their devices' pairings, and each feature's credential that says `serverDevice: true`).
    */
   deviceCredentials?: boolean;
+  /** The memory each server device's process may take for its JavaScript, in MiB (`--device-memory`; 0795: default defaultDeviceMemory). */
+  deviceMemory?: number;
   /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
   push?: PushOptions;
   /**
@@ -390,7 +392,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (w.behindProxy && !isLoopback(host) && !w.trustProxy?.length) throw new Error('Behind a proxy on another computer, name it with --trust-proxy');
       const origin = webOrigin(w, port);
       const name = w.name ?? w.domain;
-      serverDevices = new ServerDevices({ data, server: hub.hub, ...(o.runCode ? { runCode: o.runCode } : {}), staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, backups: w.deviceBackups !== false, credentials: w.deviceCredentials !== false,
+      serverDevices = new ServerDevices({ data, server: hub.hub, ...(o.runCode ? { runCode: o.runCode } : {}), staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, backups: w.deviceBackups !== false, credentials: w.deviceCredentials !== false, ...(w.deviceMemory ? { deviceMemory: w.deviceMemory } : {}),
         // This server, as each server device's person's Your servers shows it (0539): as its pairing words name it, and their role.
         here: (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person) }),
         // An account's person's passkeys are their account's (0713: one store), made below where accounts are on.

@@ -581,7 +581,7 @@ export class Identity {
     }
     // Whose each key once a person's and theirs no longer was (who.ts, cut: revoked, or left behind in a recovery), for
     // what it made while it was theirs (0806: SpaceKeyring.take).
-    const onceOfKey = new Map([...w.cut].map(([k, c]) => [k, c.person]));
+    const onceOfKey = new Map([...w.cut].flatMap(([k, c]) => (c.person ? [[k, c.person] as const] : [])));
     return { people, personOfKey, onceOfKey, sealOfKey, boxOfKey };
   }
 

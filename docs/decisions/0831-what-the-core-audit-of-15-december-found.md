@@ -89,7 +89,14 @@ no `deep` watcher, and keeps answers shallow. `kernel` is what devices must agre
 - **R6. The hub's workspaces in one table.** Closing a host and forgetting it is written about seven times
   (`hub.ts`, `hub-folders.ts`, `hub-joins.ts`), in two orders, each forgetting different maps; `ServerPart` changes
   `entries`, `opening` and `Entry.removedAt` itself. A `WorkspaceTable` owns them, with one way each to open, close,
-  drop and move a workspace; then a `HubProfile` says what kind of hub this is, for the 53 `o.server` checks.
+  drop and move a workspace; then a `HubProfile` says what kind of hub this is, for the 53 `o.server` checks. *Done
+  (worktree-workspace-table): `WorkspaceTable` (hub-workspaces.ts) holds the list and its saves and, by id, each one's
+  host, opening, why not open, newer, cloud, own id and early host; a host closed one way (off the table, then closed),
+  a workspace dropped one way (all of it forgotten, then saved), a folder followed one way (`relocate`); hub-folders,
+  hub-joins and hub-pass take it. A server's part keeps its own record of the workspaces it was taken out of
+  (`.kuraa-server-removed.json`), `removedAt` gone from the hub's `Entry`. `HubProfile` (hub-profile.ts) asked by hub.ts,
+  hub-folders, hub-joins, hub-pass, hub-yours and hub-device-services; `o.server` is left only where the server's part
+  is called. Left: hub-routes' two `o.you?.serverDevice`, `HubOptions` not split by kind.*
 - **R7. The device's own state in an object.** About 25 modules keep the device's state in module-level maps and
   variables (stored keys, credentials, downloads, tools, letGo's six maps, the relay, tcp, the DHT, JSON stores' turns,
   the git program wanted). A `Device` the hub makes and hands to each host holds them; one module a merge. *Done in

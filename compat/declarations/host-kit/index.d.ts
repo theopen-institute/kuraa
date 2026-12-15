@@ -774,6 +774,12 @@ interface Download {
      * @since kuraa.host.downloads 1.1
      */
     served?(file: string): Promise<string | null>;
+    /**
+     * Whether it is data alone, nothing in it run as code (0812: Kokoro's model, its voices, misaki's dictionaries): fetched
+     * even on a device where code may not be (an iPhone app, which may download no code), where the rest is refused.
+     * @since kuraa.host.downloads 1.2
+     */
+    data?: boolean;
 }
 /**
  * A file's name as a download serves one to pages (`Download.served`): plain, of a kind a page loads.
@@ -2470,7 +2476,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.host': "6.4";
     readonly 'kuraa.host.person': "1.0";
     readonly 'kuraa.host.credentials': "1.1";
-    readonly 'kuraa.host.downloads': "1.1";
+    readonly 'kuraa.host.downloads': "1.2";
     readonly 'kuraa.linked-documents': "1.0";
     readonly 'kuraa.workspace-index': "1.0";
     readonly 'kuraa.runs': "1.0";

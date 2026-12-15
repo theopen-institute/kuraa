@@ -2,7 +2,7 @@
 // fetched and removed one at a time, and told as one changes.
 import { describe, expect, it, vi } from 'vitest';
 import type { Download } from '@kuraa-writer/host-kit';
-import { Downloads } from '../src/downloads.js';
+import { Downloads, refuseDownloads } from '../src/downloads.js';
 
 function download(id: string, label = id): Download & { finish: () => void } {
   let here = false;
@@ -60,5 +60,20 @@ describe('the downloads service', () => {
     expect(await downloads.remove('svc-model')!.done).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(told).toHaveBeenCalled());
     stop();
+  });
+
+  // Last: a refusal is the process's, for good.
+  it('on a device that downloads no code, refuses all but data alone (0812)', async () => {
+    refuseDownloads('No code here.');
+    const downloads = new Downloads(() => undefined);
+    const program = download('svc-program');
+    const model = { ...download('svc-voice-model'), data: true };
+    downloads.register(() => [{ component: 'tools', download: program }, { component: 'voices', download: model }]);
+    expect(await downloads.states()).toEqual([expect.objectContaining({ id: 'svc-program', unavailable: 'No code here.' }), expect.objectContaining({ id: 'svc-voice-model', unavailable: null })]);
+    expect(downloads.fetch('svc-program')).toMatchObject({ ok: false, message: 'No code here.' });
+    const fetching = downloads.fetch('svc-voice-model')!;
+    expect(fetching.ok).toBe(true);
+    model.finish();
+    expect(await fetching.done).toMatchObject({ ok: true });
   });
 });

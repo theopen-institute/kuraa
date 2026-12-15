@@ -51,7 +51,7 @@ async function sizeOf(dir: string): Promise<number> {
 }
 
 /** A set of pinned files, fetched into a folder of its own: where it is, and it as a download. */
-function pinnedFolder(o: { id: string; label: string; description: string; version: string; folder: string; files: Pinned; own: string }): { dir(): string | null; download: Download } {
+function pinnedFolder(o: { id: string; label: string; description: string; version: string; folder: string; files: Pinned; own: string; data?: boolean }): { dir(): string | null; download: Download } {
   const folder = () => join(cacheDir(), o.folder);
   const dir = (): string | null => {
     const own = process.env[o.own];
@@ -106,6 +106,7 @@ function pinnedFolder(o: { id: string; label: string; description: string; versi
     description: o.description,
     version: o.version,
     downloadBytes: total,
+    ...(o.data ? { data: true } : {}),
     async present() {
       const d = dir();
       if (!d) return null;
@@ -175,6 +176,9 @@ const kokoro = pinnedFolder({
   // Its voices and misaki's files, and the one model this host runs.
   files: Object.fromEntries(Object.entries(K.files as Pinned).filter(([f]) => f === MODEL || !MODELS.includes(f))),
   own: 'KURAA_KOKORO',
+  // Data alone (the model, its voices, misaki's dictionaries and weights), which an iPhone app may fetch (0812); its
+  // other languages carry espeak, a program, and ONNX Runtime is code.
+  data: true,
 });
 
 const languages = pinnedFolder({

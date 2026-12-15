@@ -313,9 +313,11 @@ function onScroll() {
   scrolled = setTimeout(keepScroll, 200);
 }
 
-// What the workspace cites changes as people cite (here, or by typing @): looked at again with the files.
+// What the workspace cites changes as people cite (here, or by typing @): looked at again with the files, not for one
+// edited alone (0834: a title typed, not yet the host's).
 let filesTimer: ReturnType<typeof setTimeout> | null = null;
-const offFiles = props.nav.onChange(() => {
+const offFiles = props.nav.onChange((file) => {
+  if (file) return;
   if (filesTimer) clearTimeout(filesTimer);
   filesTimer = setTimeout(() => {
     void citedAsked.load();

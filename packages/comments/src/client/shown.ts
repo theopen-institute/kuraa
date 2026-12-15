@@ -377,8 +377,11 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     places.onMarkClick((layer, id, rect) => {
       if (layer === LAYER) openMark(id, rect);
     }),
-    // Others' annotations come by git: read again when the host says files changed.
-    ctx.files.onChange(() => void load()),
+    // Others' annotations come by git: read again when the host says files changed, not for one file edited alone here
+    // (0834: a title typed).
+    ctx.files.onChange((file) => {
+      if (!file) void load();
+    }),
   ];
   register(entry);
   void load();

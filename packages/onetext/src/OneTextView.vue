@@ -24,10 +24,15 @@ const folder = tab.folder();
 const chosen = tab.selection();
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
-// What navigation says (the files, the folders' orders), asked again when it says they changed.
+// What navigation says (the files, the folders' orders), asked again when it says they changed; one file edited alone
+// (0834: its title typed), that one taken as told.
 const files = shallowRef<NavigationFile[]>(nav.files());
 const changes = ref(0);
-const stopChange = nav.onChange(() => {
+const stopChange = nav.onChange((file) => {
+  if (file) {
+    files.value = files.value.map((f) => (f.path === file.path ? file : f));
+    return;
+  }
   files.value = nav.files();
   changes.value++;
 });

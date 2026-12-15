@@ -232,7 +232,7 @@ export interface HostGit {
 
 /** Rooms written and committed, and files told changed. */
 export interface HostCommits {
-  flushNow(rec: RoomRecord, at?: GitState): Promise<void>;
+  flushNow(turn: Turn, rec: RoomRecord, at?: GitState): Promise<void>;
   commitRoom(rec: RoomRecord, message?: string): Promise<string | null>;
   commitNow(turn: Turn, rec: RoomRecord, message?: string, at?: GitState): Promise<string | null>;
   commitSoon(name: string, ms?: number): void;

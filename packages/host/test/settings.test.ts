@@ -2,7 +2,7 @@
 // browser, kept by the hub, applied by reopening its workspaces (decision 0047).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Transform } from 'prosemirror-transform';
@@ -163,6 +163,24 @@ describe('settings', () => {
     const aside = readdirSync(join(file, '..')).filter((f) => f.startsWith('settings.json.unreadable-'));
     expect(aside).toHaveLength(1);
     expect(readFileSync(join(file, '..', aside[0]!), 'utf8')).toBe('{ nope');
+    // One that cannot be looked at now (its folder closed to this process): as one that cannot be read, never taken for
+    // none and written over with the defaults (0832).
+    const closed = join(temp('kuraa-settings-closed-'), 'inner');
+    mkdirSync(closed);
+    writeFileSync(join(closed, 'settings.json'), JSON.stringify({ memory: '3g' }));
+    chmodSync(closed, 0o000);
+    let blind: SettingsStore;
+    try {
+      blind = new SettingsStore(join(closed, 'settings.json'));
+    } finally {
+      chmodSync(closed, 0o755);
+    }
+    expect(blind.current).toEqual(DEFAULT_SETTINGS);
+    // Open again by the time it is saved (a passing failure): the file set aside first, what it held kept.
+    expect(await blind.save({ ...blind.saved, memory: '2g' })).toBe(true);
+    const keptAside = readdirSync(closed).filter((f) => f.startsWith('settings.json.unreadable-'));
+    expect(keptAside).toHaveLength(1);
+    expect(JSON.parse(readFileSync(join(closed, keptAside[0]!), 'utf8'))).toEqual({ memory: '3g' });
   });
 
   it('keep packages and tools only in an empty folder, a new one, or one already used for them', async () => {

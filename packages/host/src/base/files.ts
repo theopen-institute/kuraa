@@ -2,7 +2,7 @@
 // 0792 R2).
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from './crypto.js';
-import { constants, lstatSync, readdirSync, readFileSync, renameSync } from 'node:fs';
+import { constants, lstatSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { access, chmod, link, lstat, mkdir, open, readdir, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
@@ -164,6 +164,23 @@ export function readIfThereSync(abs: string): string | null {
 export function isThere(abs: string): boolean {
   try {
     lstatSync(abs);
+    return true;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return false;
+    throw e;
+  }
+}
+
+/**
+ * Whether something is at a path, following a link there as existsSync does (a link to nothing is nothing). Unlike
+ * existsSync, only "no such file" (or a folder on the way that is a file) is nothing: any other failure to look (a disk's
+ * error, a permission, too many files open) is thrown, never taken for a name free to write to, a file gone, or a key
+ * never made (0832).
+ */
+export function isThereFollowing(abs: string): boolean {
+  try {
+    statSync(abs);
     return true;
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;

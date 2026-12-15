@@ -103,6 +103,7 @@ export function gitVersion(): string {
  */
 function macStub(command: string): boolean {
   if (process.platform !== 'darwin' || command !== 'git') return false;
+  // eslint-disable-next-line kuraa/read-not-absent -- a program looked for: libgit2 does the work
   const found = (process.env.PATH ?? '').split(delimiter).filter(Boolean).map((d) => join(d, 'git')).find((p) => existsSync(p));
   if (found !== '/usr/bin/git') return false;
   try {
@@ -119,6 +120,7 @@ function macStub(command: string): boolean {
  */
 function notStarted(e: NodeJS.ErrnoException, dir: string | undefined): Error {
   if (e.code !== 'ENOENT') return e;
+  // eslint-disable-next-line kuraa/read-not-absent -- only what the error says
   if (dir && !existsSync(dir)) return new Error(`${dir} is gone: git cannot run there`);
   return new Error(`git could not be started (${program.command}): is git installed, and on the PATH?`);
 }

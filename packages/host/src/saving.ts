@@ -13,7 +13,7 @@ import { HttpError } from './base/errors.js';
 import { exists, isFolder, readNoFollow, writeAtomic, writeAtomicOver } from './base/files.js';
 import { blobId } from './git.js';
 import { pausedBecause, type GitState } from './git-state.js';
-import { assertInTurn } from './base/serial.js';
+import { assertInTurn, type Turn } from './base/serial.js';
 import { FOLDER_AWAY } from './workspace-folder.js';
 import type { HostPorts } from './host-ports.js';
 import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';
@@ -192,11 +192,11 @@ export class Saving {
   async commitRoom(rec: RoomRecord, message?: string): Promise<string | null> {
     // A named version of a room another device leads: made there, where its text is written (0077).
     if (message !== undefined && !leads(rec) && this.host.peerRooms) return this.host.peerRooms.askVersion(rec.room, message);
-    return this.host.serial(async () => {
+    return this.host.serial(async (turn) => {
       // Where git is, read once for the write and the commit (0613 2H): nothing here moves it between the two.
       const at = await this.host.readGitState();
       await this.host.flushNow(rec, at);
-      return this.host.commitNow(rec, message, at);
+      return this.host.commitNow(turn, rec, message, at);
     });
   }
 
@@ -206,7 +206,7 @@ export class Saving {
    * onto that branch by its ref alone (commitToBranch), never onto another's.
    * Nothing is committed while git is in the middle of an operation. `at`: where git is, as its caller has just read it.
    */
-  async commitNow(rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
+  async commitNow(_turn: Turn, rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
     // Committed by the device that leads the room's session (0077); a named version is asked of it (commitRoom).
     if (!leads(rec) || rec.gone) return null;
     const st = at ?? (await this.host.readGitState());
@@ -317,7 +317,7 @@ export class Saving {
    * Flush and commit every open room: each of them, even if one fails (the first failure is thrown after). Not that
    * of a room for another branch: what is brought in or synced is not held up by it (said, and tried again: saveFailed).
    */
-  async commitAll(message?: string): Promise<void> {
+  async commitAll(turn: Turn, message?: string): Promise<void> {
     const branch = (await this.host.readGitState()).branch;
     let failed: unknown = null;
     for (const rec of [...this.port.rooms().values()]) {
@@ -325,7 +325,7 @@ export class Saving {
         // Read once for each room's write and commit (0613 2H): afresh for the next, as git may be busy by then.
         const at = await this.host.readGitState();
         await this.host.flushNow(rec, at);
-        await this.host.commitNow(rec, message, at);
+        await this.host.commitNow(turn, rec, message, at);
       } catch (e) {
         if (rec.branch !== branch) continue;
         failed ??= e;
@@ -373,7 +373,7 @@ export class Saving {
    * (0082): the leader writes the document, and its own person's files; each
    * person's are their own device's to write, and to commit, as their own.
    */
-  async writeOwn(rec: RoomRecord, leaving = false): Promise<void> {
+  async writeOwn(_turn: Turn, rec: RoomRecord, leaving = false): Promise<void> {
     stopTimers(rec, ['own']);
     // (Leaving a session another device led: this device no longer in it, so it "leads" its room, but wrote nothing of it.)
     if ((leads(rec) && !leaving) || !this.host.features.keepsRoomState()) return;
@@ -417,9 +417,9 @@ export class Saving {
   /**
    * Commit the files a host before this one wrote from their rooms and did not commit (markWritten), as
    * its rooms' saves are committed. Only on the branch they were written on, and only what is there now
-   * as text; a file since deleted is left to whoever deleted it. Call inside serial().
+   * as text; a file since deleted is left to whoever deleted it.
    */
-  async commitWrittenBefore(): Promise<void> {
+  async commitWrittenBefore(_turn: Turn): Promise<void> {
     const marks = await this.port.roomCache().writtenMarks();
     if (!marks.length) return;
     const st = await this.host.readGitState();

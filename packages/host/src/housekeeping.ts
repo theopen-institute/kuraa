@@ -12,6 +12,7 @@
 // loose object's file or a pack every one of whose objects it holds. The new pack is written to disk (fsync) before
 // anything is taken away.
 import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { isThereFollowing } from './base/files.js';
 import { join } from 'node:path';
 import { packIndexIds } from './pack-index.js';
 
@@ -146,6 +147,7 @@ export function gather(o: Gathering): Gathered | null {
     if (!made || name === made.name || !inIt.every((id) => holds.has(id))) continue;
     // In use (Windows): left, and gathered again later, or its file alone taken away later.
     takePackAway(packDir, name);
+    // eslint-disable-next-line kuraa/read-not-absent -- a count only
     if (!existsSync(join(packDir, `${name}.pack`))) packsRemoved++;
   }
   return { packed: holds.size, looseRemoved, packsRemoved };
@@ -248,9 +250,9 @@ function takePackAway(packDir: string, name: string): boolean {
       rmSync(join(packDir, `${name}.${ext}`), { force: true });
     } catch { /* in use (Windows) */ }
   }
-  const indexGone = !existsSync(join(packDir, `${name}.idx`));
+  const indexGone = !isThereFollowing(join(packDir, `${name}.idx`));
   if (!indexGone) return false;
-  if (existsSync(join(packDir, `${name}.pack`))) {
+  if (isThereFollowing(join(packDir, `${name}.pack`))) {
     // eslint-disable-next-line kuraa/write-whole -- an empty mark: there or not
     writeFileSync(join(packDir, `${name}.let-go`), '');
   } else rmSync(join(packDir, `${name}.let-go`), { force: true });

@@ -25,7 +25,7 @@ import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'no
 import { join, resolve } from 'node:path';
 import { TOOL_REPLY_PREFIX, type Environment, type PathView, type Policy, type Tool, type ToolCommand } from '@kuraa-writer/run-kit';
 import { emptiedDir } from '@kuraa-writer/run-kit/node';
-import { writeAtomic } from './base/files.js';
+import { writeAtomic, isThereFollowing } from './base/files.js';
 
 /** What tool.json records. */
 export interface ToolRecord {
@@ -173,6 +173,7 @@ export class ToolStore {
     const dir = this.folder(tool, arch);
     try {
       const r = JSON.parse(await readFile(join(dir, 'tool.json'), 'utf8')) as ToolRecord;
+      // eslint-disable-next-line kuraa/read-not-absent -- can be reinstalled
       if (!existsSync(join(dir, 'files'))) return null;
       return { ...r, parts: strings(r.parts), added: Array.isArray(r.added) ? r.added : [] };
       // eslint-disable-next-line kuraa/read-not-absent -- can be reinstalled
@@ -289,7 +290,7 @@ export class ToolStore {
         await writeFile(join(staging, 'tool.json'), `${JSON.stringify(record, null, 2)}\n`);
         const dest = this.folder(tool, arch);
         // Another host on this computer may have installed it meanwhile: keep theirs.
-        if (!existsSync(dest)) await rename(staging, dest);
+        if (!isThereFollowing(dest)) await rename(staging, dest);
         return { ok: true, message: `${tool.label} is downloaded: ${mb(record.size)} on this computer.`, log };
       } finally {
         await rm(staging, { recursive: true, force: true }).catch(() => undefined);

@@ -156,7 +156,7 @@ export class OutsideMoves {
   async commit(turn: Turn, moves: readonly OutsideMove[]): Promise<() => Promise<void>> {
     for (const m of moves) {
       for (const b of m.beside.filter((x) => x.carry)) {
-        await this.host.dropRoomsUnder(b.from);
+        await this.host.dropRoomsUnder(turn, b.from);
         await mkdir(dirname(this.host.resolvePath(b.to)), { recursive: true });
         await renameOver(this.host.resolvePath(b.from, { link: 'self' }), this.host.resolvePath(b.to));
         // The folder it was in, where the document's going left it empty (never the workspace's own).

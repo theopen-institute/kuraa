@@ -102,9 +102,9 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
   for (const [, c] of companions) if (lexists(host.resolvePath(c, { link: 'self' })) && !caseOnly) throw new HttpError(409, `${c} already exists`);
   const commit = await host.serial(async (turn) => {
     await host.requireWritable();
-    if (isFolder) await host.dropRoomsUnder(from, to);
-    else await host.dropRoom(from, to);
-    for (const [c] of companions) await host.dropRoomsUnder(c);
+    if (isFolder) await host.dropRoomsUnder(turn, from, to);
+    else await host.dropRoom(turn, from, to);
+    for (const [c] of companions) await host.dropRoomsUnder(turn, c);
     await mkdir(dirname(absTo), { recursive: true });
     if (caseOnly) {
       // Through a name of its own, so every file system takes the new case (git.stage and
@@ -168,12 +168,12 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
   // busy (another program has a file open, for a moment) as a removal was.
   const holding = await host.deleted.begin(path, place);
   let undo: string | null = null;
-  const commit = await host.serial(async () => {
+  const commit = await host.serial(async (turn) => {
     await host.requireWritable();
     try {
       // A folder's open rooms go with it.
-      if (isFolder) await host.dropRoomsUnder(path);
-      else await host.dropRoom(path);
+      if (isFolder) await host.dropRoomsUnder(turn, path);
+      else await host.dropRoom(turn, path);
       // Which space each file of one taken is in (0613 H1): an undo puts it back there, never onto the workspace's own branch.
       const inSpaces = async (paths: string[]) => {
         if (host.spaces?.ids().length) holding.inSpaces((await host.spaces.spacesOf(paths, await host.branchName())).inSpaces);
@@ -193,7 +193,7 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
           await holding.tidyAbove(c);
         }
         if (ownFiles) {
-          await host.dropRoomsUnder(ownFiles);
+          await host.dropRoomsUnder(turn, ownFiles);
           await holding.take(ownFiles);
         }
         commit = await host.commitPaths([path, ...companions, ...(ownFiles ? [ownFiles] : [])], o.message ?? `Delete ${path}`, o.by ?? []);

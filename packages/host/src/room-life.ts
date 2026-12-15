@@ -4,6 +4,7 @@
 import type { ParsedDocument } from '@kuraa-writer/kernel';
 import { vectorOf, type FeatureView, type PresenceUser, type Relay, type RoomSeed } from '@kuraa-writer/session/server';
 import { decodeDoc, encodeDoc, featuresOfState, roomContent } from '@kuraa-writer/session-prosemirror/server';
+import type { Turn } from './base/serial.js';
 import type { HostPorts } from './host-ports.js';
 import type { RoomCache } from './room-cache.js';
 import { clearTimers, leads, roomKey, type RoomRecord, type RoomTable } from './room-records.js';
@@ -17,7 +18,7 @@ export interface RoomLifePort {
   rooms(): RoomTable;
   relay(): Relay;
   roomCache(): RoomCache;
-  writeOwn(rec: RoomRecord, leaving?: boolean): Promise<void>;
+  writeOwn(turn: Turn, rec: RoomRecord, leaving?: boolean): Promise<void>;
   saveUnsaved(rec: RoomRecord): Promise<void>;
   keepRecord(rec: RoomRecord): void;
 }
@@ -100,7 +101,7 @@ export class RoomLife {
     if (this.port.closed()) return;
     // Written and committed by the device that leads the session (0077); this person's own annotations, by their device (0082).
     if (!leads(rec)) {
-      if (this.host.features.keepsRoomState() && !rec.timers.own) rec.timers.own = setTimeout(() => void this.host.serial(() => this.port.writeOwn(rec)).catch((e) => this.host.log(`could not write your own beside ${rec.path}: ${e}`)), this.host.timings.flushMs);
+      if (this.host.features.keepsRoomState() && !rec.timers.own) rec.timers.own = setTimeout(() => void this.host.serial((turn) => this.port.writeOwn(turn, rec)).catch((e) => this.host.log(`could not write your own beside ${rec.path}: ${e}`)), this.host.timings.flushMs);
       return;
     }
     const t = rec.timers;
@@ -121,9 +122,9 @@ export class RoomLife {
     if (!rec) return;
     // Leaving a file saves it, by the device that leads its session; the room stays open, in its session, a while.
     if (leads(rec)) {
-      void this.host.serial(async () => {
+      void this.host.serial(async (turn) => {
         await this.host.flushNow(rec);
-        await this.host.commitNow(rec);
+        await this.host.commitNow(turn, rec);
       }).catch((e) => this.host.log(`saving on leaving failed: ${e}`));
     }
     rec.used();
@@ -148,17 +149,17 @@ export class RoomLife {
     rec.leaveSession();
     rec.stateLeft(state);
     if (!leading) rec.editsLeftToLeader();
-    void this.host.serial(async () => {
+    void this.host.serial(async (turn) => {
       if (leading) {
         try {
           await this.host.flushNow(rec);
-          await this.host.commitNow(rec);
+          await this.host.commitNow(turn, rec);
         } catch (e) {
           this.host.log(`could not save ${rec.path} on leaving it: ${(e as Error).message}`);
         }
       } else {
         // Not led here: this person's own, from the session as it was left (0082).
-        await this.port.writeOwn(rec, true).catch((e) => this.host.log(`could not save your own beside ${rec.path} on leaving it: ${(e as Error).message}`));
+        await this.port.writeOwn(turn, rec, true).catch((e) => this.host.log(`could not save your own beside ${rec.path} on leaving it: ${(e as Error).message}`));
       }
       if (!rec.dirty) rec.stateWritten();
       this.host.peerRooms?.left(key, rec.baseCommit, vectorOf(state));
@@ -209,7 +210,7 @@ export class RoomLife {
       this.port.relay().release(rec.room);
       return;
     }
-    this.host.serial(async () => {
+    this.host.serial(async (turn) => {
       // Not if it was taken up again meanwhile.
       if (this.port.relay().clients(rec.room) > 0 || this.port.relay().isOpen(rec.room) || this.port.rooms().get(rec.key) !== rec || rec.timers.drop) return;
       // Edits still to save (a commit that failed, saving paused): saved now if they can be; if not, kept, and
@@ -217,7 +218,7 @@ export class RoomLife {
       if (rec.dirty || rec.uncommitted) {
         try {
           await this.host.flushNow(rec);
-          await this.host.commitNow(rec);
+          await this.host.commitNow(turn, rec);
         } catch {
           // Said, and tried again (saveFailed).
         }

@@ -211,8 +211,11 @@ export function withStatus<T>(status: number, value: T): WithStatus<T> {
 type ShapeOf<D, K extends 'query' | 'body' | 'reply'> = D extends { readonly [P in K]?: infer S } ? S : never;
 /** What a core route's query, body or reply is, as its definition says (its wire type); never for bytes. */
 type WireOf<S> = S extends Bytes ? never : S extends StandardSchemaV1 ? StandardSchemaV1.InferInput<S> : never;
-/** A schema of the host's, for what a route is sent: it takes what the definition says is sent, or says what it does not. */
-type Taking<S extends z.ZodType, T> = [T] extends [never] ? { 'the route says it is sent none': never } : [T] extends [z.input<S>] ? unknown : { 'the route says it is sent what this does not take': T };
+/**
+ * A schema of the host's, for what a route is sent: it takes what the definition says is sent, or says what it does not.
+ * Each field as its type; whether one may be left out is the schema's to say (one it catches may be: input.ts).
+ */
+type Taking<S extends z.ZodType, T> = [T] extends [never] ? { 'the route says it is sent none': never } : [T] extends [Partial<z.input<S>>] ? unknown : { 'the route says it is sent what this does not take': T; 'it takes': z.input<S> };
 
 /** What a core route's handler gives back: its reply, sent (200), or with a status (withStatus); or SENT. */
 export type CoreAnswer<D> = WireOf<ShapeOf<D, 'reply'>> | WithStatus<WireOf<ShapeOf<D, 'reply'>>> | typeof SENT;
@@ -225,7 +228,8 @@ export type CoreAnswer<D> = WireOf<ShapeOf<D, 'reply'>> | WithStatus<WireOf<Shap
 export interface Served<H, D extends CoreRoute> extends Omit<Context<H>, 'params'> {
   params: ParamsOf<D['path']>;
   query<S extends z.ZodType>(schema: S & Taking<S, WireOf<ShapeOf<D, 'query'>>>): z.output<S>;
-  body<S extends z.ZodType>(schema: S & Taking<S, WireOf<ShapeOf<D, 'body'>>>): Promise<z.output<S>>;
+  /** None sent (a body the definition says may be left out) is read as {}. */
+  body<S extends z.ZodType>(schema: S & Taking<S, Exclude<WireOf<ShapeOf<D, 'body'>>, undefined>>): Promise<z.output<S>>;
 }
 
 /**

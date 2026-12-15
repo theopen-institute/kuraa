@@ -61,7 +61,6 @@ import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { withServerSets } from './serverSets.js';
 import type { YouSettings } from './you.js';
-import type { ServerGivenShown } from './peers/serverAdd.js';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { HubNodes } from './hub-nodes.js';
@@ -89,7 +88,7 @@ import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
-import { YourServers, type ServerShown } from './yourServers.js';
+import { YourServers } from './yourServers.js';
 import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
 import { decodeLink } from './peers/invite.js';
 import { PersonKeys, personOf } from './peers/personKeys.js';
@@ -107,7 +106,7 @@ import { heardNewerData } from './peers/versions.js';
 import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
 import { startLibgitThread } from './repositoryThreaded.js';
-import type { CopiedHere, DeviceSource, Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ServerWorkspace, ShownWorkspace, SwitchOptions } from './hub-types.js';
+import type { CopiedHere, DeviceSource, Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
 
 export type { Copied, CopiedHere, DeviceServer, DeviceServers, DeviceSource, Entry, FolderListing, HubList, HubOptions, HubWorkspace, JoinStatus, ServerGiven, ServerHub, ServerRole, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
@@ -1106,7 +1105,7 @@ export class Hub implements HubServed, HubParts {
       if (!s) continue;
       tell('server', s.name);
       try {
-        await this.giveToServer(key, made.id);
+        await this.giving.giveToServer(key, made.id);
         given.push({ key, name: s.name });
       } catch (e) {
         given.push({ key, name: s.name, error: (e as Error).message });
@@ -1153,33 +1152,8 @@ export class Hub implements HubServed, HubParts {
     return backupSignIn(this.personFile, this.you ?? null, `https://${site.replace(/_(\d+)$/, ':$1')}/`);
   }
 
-  /** Your servers and what is given to them (hub-servers.ts). */
-  private readonly giving: HubServers;
-
-  /** Your servers (0442), as a page is shown them; null where your settings are not kept here. */
-  yourServers(): Promise<ServerShown[] | null> {
-    return this.giving.yourServers();
-  }
-
-  /** A server of yours added to one of the hub's workspaces (0442), by a link for a server made there. */
-  giveToServer(serverKey: string, workspace: string): Promise<void> {
-    return this.giving.giveToServer(serverKey, workspace);
-  }
-
-  /** Each of the hub's workspaces as a server of yours sees it (0718): whether it holds each, and whether you may add it. */
-  workspacesForServer(serverKey: string): Promise<ServerWorkspace[]> {
-    return this.giving.workspacesForServer(serverKey);
-  }
-
-  /** A workspace of the hub's given by a server of yours to its accounts' people (0698). */
-  giveWorkspace(serverKey: string, workspace: string, whom: { domains: string[]; emails: string[]; kept: boolean }): Promise<ServerGivenShown[]> {
-    return this.giving.giveWorkspace(serverKey, workspace, whom);
-  }
-
-  /** A workspace no longer given by a server of yours (0698), by its own id: the links it had left taken back here. */
-  ungiveWorkspace(serverKey: string, workspace: string): Promise<ServerGivenShown[]> {
-    return this.giving.ungiveWorkspace(serverKey, workspace);
-  }
+  /** Your servers and what is given to them (hub-servers.ts): the routes'. */
+  readonly giving: HubServers;
 
   /** Your settings, with what the server keeping your identity sets for you laid over them (0699); null where not kept here. */
   private async yoursSet(): Promise<YouSettings | null> {
@@ -1523,7 +1497,6 @@ export class Hub implements HubServed, HubParts {
     keys: () => this.keys,
     readOwnIds: () => this.readOwnIds(),
     shown: (w) => this.shown(w),
-    deviceServers: () => this.giving.deviceServers(),
     keysHere: () => this.person.keysHere(),
     signInAgain: (line, o) => this.person.signInAgain(line, o),
     signInPreview: (line) => this.person.signInPreview(line),

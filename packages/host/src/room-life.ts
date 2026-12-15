@@ -52,7 +52,7 @@ export class RoomLife {
     // Moved to another device's session (switchRoom): its state, as it came.
     if (rec.session && rec.state) {
       const state = rec.state;
-      rec.state = null;
+      rec.stateOpened();
       return { state };
     }
     const joined = !rec.dirty && this.host.peerRooms ? await this.host.peerRooms.join(roomKey(rec)).catch(() => null) : null;
@@ -73,7 +73,7 @@ export class RoomLife {
     // Afresh, written by a client id of its own: never the state of a session before.
     const doc = this.current(rec);
     const state = encodeDoc(doc, seeding?.(rec.type, doc, this.parsedOf(rec, doc)));
-    rec.state = null;
+    rec.stateOpened();
     // Edits kept from before are now in the room's state, where a feature on seeded from them; else they wait to be written (flushNow).
     if (seeding) rec.keptCompanions = null;
     rec.fileHolds(rec.dirty ? null : vectorOf(state));
@@ -140,13 +140,13 @@ export class RoomLife {
     const rec = this.port.rooms().named(room);
     if (!rec || !rec.session) return;
     // What it held, for whatever writes it now (stopping: close, which saves every room).
-    rec.state = state;
+    rec.stateLeft(state);
     if (this.port.closed()) return;
     const key = roomKey(rec);
     const leading = leads(rec);
     this.port.rooms().renew(rec, this.host.workspace);
     rec.leaveSession();
-    rec.state = state;
+    rec.stateLeft(state);
     if (!leading) rec.editsLeftToLeader();
     void this.host.serial(async () => {
       if (leading) {
@@ -160,7 +160,7 @@ export class RoomLife {
         // Not led here: this person's own, from the session as it was left (0082).
         await this.port.writeOwn(rec, true).catch((e) => this.host.log(`could not save your own beside ${rec.path} on leaving it: ${(e as Error).message}`));
       }
-      if (!rec.dirty) rec.state = null;
+      if (!rec.dirty) rec.stateWritten();
       this.host.peerRooms?.left(key, rec.baseCommit, vectorOf(state));
       if (rec.releasing && !this.port.relay().clients(rec.room) && !rec.dirty && !rec.uncommitted) await this.forget(rec);
       else {

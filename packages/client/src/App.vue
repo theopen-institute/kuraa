@@ -737,13 +737,11 @@ async function openMatch(p: string, target: MatchTarget) {
 
 // Who may change each pane's file, its link outside the workspace, whether the workspace syncs with other devices:
 // whether a pane's document is shown or edited (paneAccess.ts).
-const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
+const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, accessOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
   api,
   savingBattery,
   ready,
   layout,
-  paneOf,
-  noPane: NO_PANE,
   pathOf,
   historyKey,
   person,
@@ -1514,6 +1512,7 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   docs,
   api,
   readOnlyIn,
+  accessOf,
   view,
   restoreVersion,
   fh,

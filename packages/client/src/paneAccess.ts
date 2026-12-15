@@ -1,17 +1,10 @@
 // Who may change each pane's file (0066, App.vue's), its link to something outside the workspace (0191), and whether
-// the workspace syncs with other devices: together, whether a pane's document is shown or edited (0136).
-import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue';
-import type { FileAccess, HostApi, ImportStanding, OutsideLinkView } from './api.js';
+// the workspace syncs with other devices: together, whether a pane's document is shown or edited (0136). Who may change
+// each file and its link are asked of the host as queries (hostQueries.ts), one for each file shown.
+import { computed, ref, watch, type Ref } from 'vue';
+import type { HostApi, ImportStanding } from './api.js';
+import { useFileQueries } from './hostQueries.js';
 import * as L from './layout.js';
-
-/** A pane's own, as far as who may change its file goes. */
-export interface AccessPane {
-  /** Who may change the file shown (0066), and which file that was said of; null until known. */
-  access: FileAccess | null;
-  accessKnown: boolean;
-  accessOf: string | null;
-  accessAsked: number;
-}
 
 export interface PaneAccessContext {
   api: Readonly<Ref<HostApi>>;
@@ -20,9 +13,6 @@ export interface PaneAccessContext {
   /** Whether the workspace is open. */
   ready: Readonly<Ref<boolean>>;
   layout: Readonly<Ref<L.Layout>>;
-  paneOf: (group: string) => AccessPane;
-  /** What `paneOf` gives for a group that has no pane (any more): nothing is asked for it. */
-  noPane: AccessPane;
   pathOf: (group: string) => string | null;
   /** Goes up as the history moves: asked again. */
   historyKey: Readonly<Ref<number>>;
@@ -71,60 +61,24 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   }
 
   /**
-   * Ask again who may change a pane's file. The last asked wins, for the file still shown there. What was
-   * known of another file is let go of at once (0136): the next document opened read-only, with
-   * the bar saying why, where the one before it was, and one that may not be changed could be
-   * typed in until the answer came where the one before could.
+   * Who may change each pane's file, and its link outside the workspace: asked of the host for each file shown, as it is
+   * shown, as the history moves, and every few seconds, as rules come from other devices too (hostQueries.ts). What is
+   * known of one file is never another's (0136): the next document opened read-only, with the bar saying why, where the
+   * one before it was, and one that may not be changed could be typed in until the answer came where the one before could.
    */
-  async function loadAccess(group: string) {
-    const pane = ctx.paneOf(group);
-    if (pane === ctx.noPane) return;
-    const n = ++pane.accessAsked;
-    const p = pathOf(group);
-    const asked = api.value;
-    const of = p ? `${asked.baseUrl}|${p}` : null;
-    if (pane.accessOf !== of) {
-      pane.accessOf = of;
-      pane.access = null;
-      pane.accessKnown = false;
-    }
-    if (!p) return;
-    const still = () => n === pane.accessAsked && pathOf(group) === p && asked === api.value;
-    try {
-      const a = await asked.access(p);
-      if (!still()) return;
-      pane.access = a;
-      pane.accessKnown = true;
-    } catch {
-      // Not answered (offline, say): what was known of this file stands, and one nothing is known of
-      // may be typed in. The host keeps only what this person may change, whatever is offered here.
-      if (still()) pane.accessKnown = true;
-    }
-  }
-  const loadAllAccess = () => Object.keys(layout.value.groups).forEach((g) => void loadAccess(g));
-  /** Each open document's link to something outside the workspace (0191), by host and path: null where it has none; replaced whole as one changes. */
-  const outsideLinks = shallowRef(new Map<string, OutsideLinkView | null>());
-  const linkKey = (p: string) => `${api.value.baseUrl}|${p}`;
-  async function loadOutsideLink(p: string) {
-    const asked = api.value;
-    try {
-      let l = await asked.outsideLink(p);
-      // An import (0415, step 2): how it stands against its source, where the hub holds that.
-      if (l?.state === 'pinned' && ctx.imports) l = { ...l, standing: await ctx.imports.standing(p).catch(() => null) };
-      if (asked !== api.value) return;
-      const was = outsideLinks.value.get(linkKey(p));
-      if (JSON.stringify(was ?? null) !== JSON.stringify(l)) outsideLinks.value = new Map(outsideLinks.value).set(linkKey(p), l);
-    } catch {
-      // Not answered (offline, or a host from before 0191): what was known stands.
-    }
-  }
-  const loadAllLinks = () => {
-    for (const g of Object.keys(layout.value.groups)) {
-      const p = pathOf(g);
-      if (p) void loadOutsideLink(p);
-    }
-  };
-  const linkOf = (p: string | null | undefined) => (p ? outsideLinks.value.get(linkKey(p)) ?? null : null);
+  const files = useFileQueries({
+    api,
+    paths: () => L.groupsShown(layout.value).map(pathOf).filter((p): p is string => !!p),
+    savingBattery: ctx.savingBattery,
+    ...(ctx.imports ? { standing: (p: string) => ctx.imports!.standing(p) } : {}),
+  });
+  watch(ctx.historyKey, () => files.load());
+  /** Who may change the files shown, asked again (permissions saved). */
+  const loadAllAccess = () => files.loadAccess();
+  /** Each open document's link to something outside the workspace (0191): null where it has none. */
+  const linkOf = (p: string | null | undefined) => (p ? files.linkOf(p) : null);
+  /** Who may change a file shown (0066): undefined until the host has said (or failed to), null where it could not. */
+  const accessOf = (p: string | null | undefined) => (p ? files.accessOf(p) : undefined);
   /** What the banner above a linked document asks: kept in step here instead, or unlinked; the link asked again after. */
   async function linkAct(p: string, what: 'take-over' | 'unlink' | 'update') {
     try {
@@ -132,7 +86,7 @@ export function usePaneAccess(ctx: PaneAccessContext) {
       else if (what === 'take-over') await api.value.takeOverOutside(p, ctx.person());
       else await api.value.unlinkOutside(p, ctx.person());
     } finally {
-      await loadOutsideLink(p);
+      await files.loadLink(p);
     }
   }
   /**
@@ -141,41 +95,16 @@ export function usePaneAccess(ctx: PaneAccessContext) {
    * otherwise: a document just made here, or a workspace not shared, which has no rules.
    */
   function readOnlyIn(group: string): boolean {
-    const pane = ctx.paneOf(group);
     const p = pathOf(group);
     // Linked to what is kept in step from there only (0191: a notebook): the source's, not typed in here.
     if (p && linkOf(p)?.both === false) return true;
-    if (pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}`) return pane.access.canWrite === false;
-    if (!p || pane.accessKnown || ctx.isDraft(p) || ctx.madeHere(p)) return false;
+    const access = accessOf(p);
+    if (access && p) return access.canWrite === false;
+    if (!p || access !== undefined || ctx.isDraft(p) || ctx.madeHere(p)) return false;
     return !(sharedKnown.value && !sharedWithDevices.value);
   }
   /** Whether the open document is shown, not edited. */
   const readOnly = computed(() => readOnlyIn(layout.value.active));
-  // Asked as each pane's file changes, and as the history moves.
-  watch(() => L.groupsShown(layout.value).map((g) => `${g}:${pathOf(g) ?? ''}`).join('\n'), (now, was) => {
-    const before = new Set((was ?? '').split('\n'));
-    for (const line of now.split('\n')) {
-      if (before.has(line)) continue;
-      void loadAccess(line.slice(0, line.indexOf(':')));
-      const p = line.slice(line.indexOf(':') + 1);
-      if (p) void loadOutsideLink(p);
-    }
-  }, { immediate: true });
-  watch([ctx.historyKey, api], () => {
-    loadAllAccess();
-    loadAllLinks();
-  });
-  // Rules come from other devices too: asked again now and then, a minute apart while the device saves its battery (0389).
-  let accessTimer: ReturnType<typeof setTimeout> | undefined;
-  const askAgain = () => {
-    accessTimer = setTimeout(() => {
-      loadAllAccess();
-      loadAllLinks();
-      askAgain();
-    }, ctx.savingBattery() ? 60_000 : 10_000);
-  };
-  askAgain();
-  onBeforeUnmount(() => clearTimeout(accessTimer));
 
   // Whether it syncs with other devices: asked of each workspace as it opens.
   watch([api, ctx.ready], () => {
@@ -186,5 +115,5 @@ export function usePaneAccess(ctx: PaneAccessContext) {
     if (ctx.ready.value) void checkShared();
   }, { immediate: true });
 
-  return { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly };
+  return { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, accessOf, linkAct, readOnlyIn, readOnly };
 }

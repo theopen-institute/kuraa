@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WorkspaceTable } from '../src/hub-workspaces.js';
+import { serialQueue } from '../src/base/serial.js';
 import type { KeptHost } from '../src/host-start.js';
 import type { Host } from '../src/host.js';
 import type { Entry } from '../src/hub-types.js';
@@ -86,6 +87,32 @@ describe('a hub’s table of workspaces', () => {
     await second;
     expect(t.opening('thesis')).toBe(false);
     await t.allOpened();
+  });
+
+  it('runs a step for a workspace in the list’s turn once it is not opening, waiting outside the turn (0831 R10d)', async () => {
+    const { t } = table();
+    await t.add(entry('thesis'));
+    const serial = serialQueue();
+    let opened!: () => void;
+    void t.openingUntil('thesis', new Promise<void>((r) => (opened = r)));
+    const ran: string[] = [];
+    const removing = t.inTurnOnceOpen(serial, 'thesis', async () => void ran.push('thesis, once open'));
+    // Meanwhile the list's turn is free: a change of another kind goes at once.
+    await serial(async () => void ran.push('a setting'));
+    expect(ran).toEqual(['a setting']);
+    // Opened again before its turn came (settings applied): waited for too.
+    let again!: () => void;
+    const reopening = new Promise<void>((r) => (again = r));
+    opened();
+    void t.openingUntil('thesis', reopening);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(ran).toEqual(['a setting']);
+    again();
+    await removing;
+    expect(ran).toEqual(['a setting', 'thesis, once open']);
+    // Not on the list: settled at once, and said so.
+    expect(await t.settled('diary')).toBe(false);
+    expect(await t.settled('thesis')).toBe(true);
   });
 
   it('follows a folder moved: its entry and the list, why it was not open forgotten', async () => {

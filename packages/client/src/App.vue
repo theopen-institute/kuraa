@@ -1021,7 +1021,7 @@ const { refreshTree, treeSoon, shownDrawn, movedAtOnce, removedAtOnce } = useWor
 // (workspaceSync.ts).
 // Several people signed in at once (0479, step 5): the window's colour band. Who is signed in, and signing in someone
 // else, are in Settings › You and the app's People menu, not the header's.
-const { several: severalSignedIn } = usePeopleSignedIn(hubApi);
+const { several: severalSignedIn } = usePeopleSignedIn();
 const { link, loadLink, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   arranged,
   canAdd,

@@ -1,12 +1,12 @@
 // What the window reads of the open workspace's host again and again (0831 R9), as queries of the page's cache (0363,
 // forApi.ts): how the workspace syncs (its devices and people, your backups, deletions held or made elsewhere, its
-// history checked). Each answer kept under the host it is from, so one asked of a workspace no longer open never lands
+// history checked); who may change each file shown and its link outside the workspace (0066, 0191). Each answer kept under the host it is from, so one asked of a workspace no longer open never lands
 // on the one open (no "asked !== api" guards); read again as the host's change feed says it changed (0622: the feed's
 // `told` asks again whatever is kept under its topic, these too) and every few seconds only where it does not; and not
 // at all while the window is hidden (a query's interval waits for the page to be seen again).
 import { computed, type Ref } from 'vue';
-import { useQuery } from '@tanstack/vue-query';
-import type { HostApi } from './api.js';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/vue-query';
+import type { FileAccess, HostApi, ImportStanding, OutsideLinkView } from './api.js';
 import type { FeedTopic } from './changes.js';
 import { pollUnlessFed } from './feedSays.js';
 import { hostQueryKey } from './forApi.js';
@@ -81,4 +81,83 @@ export function useWorkspaceLink(o: WorkspaceLinkOptions) {
   }
 
   return { link, load };
+}
+
+/** Who may change a file, and its link, asked again this often while it is shown; a minute apart while the device saves its battery (0389). */
+const FILE_MS = 10_000;
+const FILE_SAVING_MS = 60_000;
+
+/** What a file's query holds: which host and file it was said of, and what was said (null: nothing, or none). */
+interface Said<T> {
+  of: string;
+  said: T | null;
+}
+
+export interface FileQueriesOptions {
+  api: Readonly<Ref<HostApi>>;
+  /** The files shown now: each asked of while it is. */
+  paths: () => readonly string[];
+  savingBattery: () => boolean;
+  /** How an import stands against the workspace it is from (0415, step 2): where the page has a hub that may hold that workspace. */
+  standing?: (path: string) => Promise<ImportStanding | null>;
+}
+
+/**
+ * Who may change each file shown (0066) and its link to something outside the workspace (0191), one query each for each
+ * file, kept under the host and the file: read again every ten seconds while shown (rules come from other devices too),
+ * and as `load` says (the history moved, permissions saved). Not answered (offline, a host from before 0191), what was
+ * known of the file stands.
+ */
+export function useFileQueries(o: FileQueriesOptions) {
+  const client = useQueryClient();
+  const every = () => (o.savingBattery() ? FILE_SAVING_MS : FILE_MS);
+  const ofPath = (api: HostApi, p: string) => `${api.baseUrl}|${p}`;
+  /** One query of `what` for each file shown; what it says by host and file (none: not known yet). */
+  function perFile<T>(what: string, ask: (api: HostApi, p: string) => Promise<T | null>) {
+    return useQueries({
+      queries: () => {
+        const api = o.api.value;
+        return [...new Set(o.paths())].map((p) => {
+          const queryKey = keyOf(api, what, p);
+          return {
+            queryKey,
+            queryFn: async (): Promise<Said<T>> => {
+              try {
+                return { of: ofPath(api, p), said: await ask(api, p) };
+              } catch {
+                // Not answered: what was known stands; nothing known, nothing said (which is known now).
+                return client.getQueryData<Said<T>>(queryKey) ?? { of: ofPath(api, p), said: null };
+              }
+            },
+            refetchInterval: every,
+          };
+        });
+      },
+      combine: (results) => new Map(results.flatMap((r) => (r.data ? [[r.data.of, r.data.said] as const] : []))),
+      // The host's answers as they came: only read.
+      shallow: true,
+    });
+  }
+  const access = perFile<FileAccess>('access', (api, p) => api.access(p));
+  const links = perFile<OutsideLinkView>('outside-link', async (api, p) => {
+    const l = await api.outsideLink(p);
+    // An import (0415, step 2): how it stands against its source, where the hub holds that.
+    return l?.state === 'pinned' && o.standing ? { ...l, standing: await o.standing(p).catch(() => null) } : l;
+  });
+
+  return {
+    /** Who may change a file shown: undefined until the host has answered (or failed to), null where it could not say. */
+    accessOf: (p: string): FileAccess | null | undefined => access.value.get(ofPath(o.api.value, p)),
+    /** A file's link outside the workspace: null where it has none, or nothing is known. */
+    linkOf: (p: string): OutsideLinkView | null => links.value.get(ofPath(o.api.value, p)) ?? null,
+    /** Both asked again, for every file shown (the history moved). */
+    load: () => {
+      void client.invalidateQueries({ queryKey: hostQueryKey(o.api.value, 'access') });
+      void client.invalidateQueries({ queryKey: hostQueryKey(o.api.value, 'outside-link') });
+    },
+    /** Who may change files asked again, for every file shown (permissions saved). */
+    loadAccess: () => void client.invalidateQueries({ queryKey: hostQueryKey(o.api.value, 'access') }),
+    /** A file's link asked again now. */
+    loadLink: (p: string) => client.refetchQueries({ queryKey: keyOf(o.api.value, 'outside-link', p), exact: true }),
+  };
 }
